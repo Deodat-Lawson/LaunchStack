@@ -57,6 +57,9 @@ const IMPORTS = [
     },
 ];
 
+// Links to the deployment guide opt out of prefetching. The guide is a static
+// page now, so Next would fetch all of it (script, styles and payload, about
+// 34 kB) on every visit to this page, for a link most visitors never follow.
 export function LandingClient() {
     const [menuOpen, setMenuOpen] = useState(false);
     const [selectedImport, setSelectedImport] = useState(0);
@@ -77,7 +80,7 @@ export function LandingClient() {
                         <a href="#features">Product</a>
                         <a href="#sources">Your stack</a>
                         <Link href="/pricing">Pricing</Link>
-                        <Link href="/deployment">
+                        <Link href="/deployment" prefetch={false}>
                             Resources <ArrowUpRight size={12} aria-hidden="true" />
                         </Link>
                     </div>
@@ -136,7 +139,7 @@ export function LandingClient() {
                         <Link href="/pricing" onClick={closeMenu}>
                             Pricing
                         </Link>
-                        <Link href="/deployment" onClick={closeMenu}>
+                        <Link href="/deployment" prefetch={false} onClick={closeMenu}>
                             Deployment guide
                         </Link>
                         <a href={SIGN_IN_URL}>Log in</a>
@@ -351,7 +354,7 @@ export function LandingClient() {
                                 files, recordings, zipped repositories, and configured workspace
                                 connections.
                             </p>
-                            <Link href="/deployment" className={s.inlineLink}>
+                            <Link href="/deployment" prefetch={false} className={s.inlineLink}>
                                 See how to get started <ArrowUpRight size={15} aria-hidden="true" />
                             </Link>
                             <div className={s.fileTypes}>
@@ -506,7 +509,7 @@ export function LandingClient() {
                             <a href={SIGN_UP_URL} className={s.primaryButton}>
                                 Start building <ArrowUpRight size={17} aria-hidden="true" />
                             </a>
-                            <Link href="/deployment">
+                            <Link href="/deployment" prefetch={false}>
                                 Host it yourself <ArrowUpRight size={16} aria-hidden="true" />
                             </Link>
                         </div>
@@ -535,7 +538,9 @@ export function LandingClient() {
                         </div>
                         <div>
                             <h3>Build with us</h3>
-                            <Link href="/deployment">Documentation</Link>
+                            <Link href="/deployment" prefetch={false}>
+                                Documentation
+                            </Link>
                             <a href={GITHUB_REPO} target="_blank" rel="noopener noreferrer">
                                 GitHub <ArrowUpRight size={12} aria-hidden="true" />
                             </a>

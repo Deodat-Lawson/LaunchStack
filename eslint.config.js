@@ -194,6 +194,8 @@ const eslintConfig = [
             "**/.next/**",
             "**/node_modules/**",
             "**/dist/**",
+            // The public site's static export (`next build` in apps/landing).
+            "apps/landing/out/**",
             // Generated migration SQL + drizzle journal/snapshots.
             "**/drizzle/**",
             "**/next-env.d.ts",

@@ -26,7 +26,7 @@ const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" wi
   <circle cx="18" cy="54" r="2.4" fill="#ffffff" opacity="0.85"/>
 </svg>`;
 
-/** ASCII-only markup, so `btoa` is safe on the edge runtime. */
+/** ASCII-only markup, so `btoa` is safe. */
 export const MARK_DATA_URI = `data:image/svg+xml;base64,${btoa(MARK_SVG)}`;
 
 /** The mark at `size` px square, ready to drop into an `ImageResponse` tree. */

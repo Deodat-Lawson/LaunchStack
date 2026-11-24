@@ -8,7 +8,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createJob, getJob, pauseJob, archiveJob } from "../src/jobs";
+import { createJob, getJob, pauseJob, archiveJob, updateJob } from "../src/jobs";
 import { createManualRun, finishRun, claimRun } from "../src/runs";
 import { runSchedulerTick } from "../src/tick";
 
@@ -163,6 +163,69 @@ describe.skipIf(!TEST_DATABASE_URL)("scheduler tick (integration)", () => {
         expect(completed.completedAt).not.toBeNull();
         // The run history stays available.
         expect((await runsOfJob(ctx, job.id)).map(r => r.status)).toEqual(["succeeded"]);
+    });
+
+    it("completes a one-time job that was paused while its run was under way", async () => {
+        ctx.clock.set("2026-06-09T12:00:00.000Z");
+        const job = await createJob(ctx.deps, {
+            ...base(),
+            schedule: { kind: "once", at: new Date("2026-06-09T12:00:00.000Z") },
+        });
+        await tick();
+        const [run] = await runsOfJob(ctx, job.id);
+        await claimRun(ctx.deps, { runId: run!.id, claimToken: "inngest-run-test-paused-once" });
+        // Pausing stops a job from firing. It does not undo the run under way.
+        expect((await pauseJob(ctx.deps, ctx.companyId, job.id)).status).toBe("paused");
+        await finishRun(ctx.deps, {
+            runId: run!.id,
+            claimToken: "inngest-run-test-paused-once",
+            outcome: { status: "succeeded", result: { ok: true } },
+        });
+        const after = (await getJob(ctx.deps, ctx.companyId, job.id))!;
+        expect(after.status).toBe("completed");
+        expect(after.completedAt).not.toBeNull();
+        expect(after.nextRunAt).toBeNull();
+    });
+
+    it("leaves a one-time job armed when it was given a new instant while its run was under way", async () => {
+        ctx.clock.set("2026-06-10T12:00:00.000Z");
+        const job = await createJob(ctx.deps, {
+            ...base(),
+            schedule: { kind: "once", at: new Date("2026-06-10T12:00:00.000Z") },
+        });
+        await tick();
+        const [first] = await runsOfJob(ctx, job.id);
+        await claimRun(ctx.deps, { runId: first!.id, claimToken: "inngest-run-test-moved-1" });
+        // While that run works, the job is pointed at tomorrow morning.
+        const moved = await updateJob(ctx.deps, ctx.companyId, job.id, {
+            schedule: { kind: "once", at: new Date("2026-06-11T09:00:00.000Z") },
+        });
+        expect(iso(moved.nextRunAt)).toBe("2026-06-11T09:00:00.000Z");
+        await finishRun(ctx.deps, {
+            runId: first!.id,
+            claimToken: "inngest-run-test-moved-1",
+            outcome: { status: "succeeded", result: { ok: true } },
+        });
+        // The first run's outcome does not close a job that is armed again.
+        const armed = (await getJob(ctx.deps, ctx.companyId, job.id))!;
+        expect(armed.status).toBe("active");
+        expect(iso(armed.nextRunAt)).toBe("2026-06-11T09:00:00.000Z");
+
+        // It fires at its new instant, and that run's outcome completes it.
+        ctx.clock.set("2026-06-11T09:00:02.000Z");
+        await tick();
+        const runs = await runsOfJob(ctx, job.id);
+        expect(runs.map(r => [iso(r.scheduled_instant), r.status])).toEqual([
+            ["2026-06-10T12:00:00.000Z", "succeeded"],
+            ["2026-06-11T09:00:00.000Z", "queued"],
+        ]);
+        await claimRun(ctx.deps, { runId: runs[1]!.id, claimToken: "inngest-run-test-moved-2" });
+        await finishRun(ctx.deps, {
+            runId: runs[1]!.id,
+            claimToken: "inngest-run-test-moved-2",
+            outcome: { status: "succeeded", result: { ok: true } },
+        });
+        expect((await getJob(ctx.deps, ctx.companyId, job.id))!.status).toBe("completed");
     });
 
     it("completes a one-time job on a failed outcome too", async () => {

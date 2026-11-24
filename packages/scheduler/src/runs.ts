@@ -20,7 +20,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 
 import { SchedulerNotFoundError, SchedulerStateError } from "./errors";
 import type { SchedulerDeps, SchedulerExecutor, SchedulerTx } from "./ports";
@@ -702,8 +702,10 @@ export type FinishRunResult =
  * "A one-time job is marked complete after a terminal outcome": the job row
  * is updated here, in the same transaction as the run, so the two can never
  * disagree. A manual run does not complete its job — the job's own slot has
- * not fired. A recurring job is not touched at all: its next run was computed
- * when this slot was taken and stays what it was.
+ * not fired. Nor does the run of a one-time job that has since been given a
+ * new instant: that job is armed again. A recurring job is not touched at
+ * all: its next run was computed when this slot was taken and stays what it
+ * was.
  */
 export async function endRunInTx(
     tx: SchedulerTx,
@@ -771,6 +773,10 @@ export async function endRunInTx(
     }
 
     if (run.trigger !== "manual") {
+        // The job's slot was taken (it is disarmed) and this was its run, so
+        // the job is done. A paused job counts: pausing stops a job from
+        // firing, it does not undo a run already under way. A job that was
+        // given a new instant meanwhile is armed again, and is left alone.
         await tx
             .update(schedulerJobs)
             .set({ status: "completed", completedAt: now, updatedAt: now })
@@ -778,7 +784,8 @@ export async function endRunInTx(
                 and(
                     eq(schedulerJobs.id, run.jobId),
                     eq(schedulerJobs.scheduleKind, "once"),
-                    eq(schedulerJobs.status, "active")
+                    inArray(schedulerJobs.status, ["active", "paused"]),
+                    isNull(schedulerJobs.nextRunAt)
                 )
             );
     }

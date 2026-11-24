@@ -89,7 +89,9 @@ child tasks finish.** One service does this for every subapp:
 
 11. The worker saves the final status and result. **A one-time job is marked
     complete after a terminal outcome**, in the same transaction as the run,
-    and its run history stays. **A recurring job keeps its previously
+    and its run history stays. That holds when the job was paused while its
+    run was under way; a job given a new instant meanwhile is armed again and
+    completes after that one instead. **A recurring job keeps its previously
     calculated next run**: recording an outcome never touches the schedule.
 12. **Missed-run policy.** A slot found more than the job's grace late
     (default 60 s) — typically after the worker was down — is handled by the

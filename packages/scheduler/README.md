@@ -173,9 +173,11 @@ A child that does not deliver is recorded on its own row, one of three ways:
 | it ran out of its own time    | `timed_out`, error code `timeout`; the child stopped and recorded this itself |
 | the run's deadline came first | `timed_out`, with `timedOutAt`; the child is still working                    |
 
-The parent waits for each child five seconds longer than the child's limit,
-so a child that runs out of time says so itself, and it goes on as soon as
-the last child has answered. Then:
+A child's limit is counted from when the child starts, not from when the
+parent asked for it: children of one workspace run a few at a time, so some
+start late, and they still get their full time. The parent waits for all of
+them until the run's deadline, and goes on as soon as the last one has
+answered. Then:
 
 - a job with `allowPartialResults: true` finishes as `partial`; the run's
   `missing` lists each child that did not deliver and why, and the last phase

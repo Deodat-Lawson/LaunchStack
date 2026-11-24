@@ -103,14 +103,15 @@ child tasks finish.** One service does this for every subapp:
     on the child. For a job that allows partial results the parent finishes
     as `partial` and names what is missing (`missing` on the run, and in what
     the last phase is told); otherwise the run fails with `children_failed`.
-    There are two clocks. A child has its own time limit; when it runs out,
-    the child stops and records `timed_out` itself. The run's deadline is
-    when the parent stops waiting: each `step.invoke` waits for the child's
-    limit plus five seconds, or until the deadline, whichever is first. The
-    margin is what keeps the two from racing: without it a child's own
-    timeout and the parent's wait would end together, and which of them
-    recorded the outcome would be chance. The last phase runs after the
-    deadline if need be, inside the finish allowance of item 15.
+    There are two clocks. A child has its own time limit, counted from when
+    it starts; when it runs out, the child stops and records `timed_out`
+    itself. The run's deadline is when the parent stops waiting: every
+    `step.invoke` waits until then. It does not wait for "the child's limit":
+    children of one workspace run a few at a time, so a child may start long
+    after the parent asked for it, and a wait measured from the asking would
+    give up on children that were still inside both their own limit and the
+    run's deadline. The last phase runs after the deadline if need be, inside
+    the finish allowance of item 15.
 14. **A late child keeps its history.** A child that finishes after the
     parent stopped waiting still writes its own outcome; the row is flagged
     `late` and keeps the time the parent gave up. The parent's result is not

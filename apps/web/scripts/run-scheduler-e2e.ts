@@ -847,14 +847,57 @@ const scenarios: Array<{
                     run.missing[0]!.status === "timed_out",
                 `missing names part-2 (${run.missing?.[0]?.reason})`
             );
-            // The parent waits 5 s longer than the child's limit. Had it waited
-            // that out, it would have finished at least 5 s after the child.
+            // The parent's own wait runs to the run's deadline, half an hour away.
             const resumed = run.finishedAt!.getTime() - stuck.finishedAt!.getTime();
             check.expect(
                 resumed < 5000,
-                `the parent went on when the child reported (${resumed} ms later), not at the end of its own wait`
+                `the parent went on when the child reported (${resumed} ms later), not at its own deadline`
             );
             check.expect(run.result === null, "no result was recorded");
+        },
+    },
+    {
+        id: "queued-children",
+        title: "Children that have to queue behind others of their workspace are still waited for, and each gets its own full time",
+        async run(stage: Stage, check: Check) {
+            // Six child tasks of one workspace run at a time. Eight are asked
+            // for, each working 6.5 s under a 7 s limit of its own, so the last
+            // two cannot start until a place frees up, some 6.5 s in.
+            const job = await oneTimeJob(
+                stage,
+                "E2E queued children",
+                { children: 8, childDelayMs: 6500, childTimeoutSeconds: 7 },
+                { runTimeoutSeconds: 120 }
+            );
+            const run = await finishedRun(stage, job.id, 180_000);
+            check.expect(run.status === "succeeded", `run ${run.id} succeeded (was ${run.status})`);
+            check.expect(
+                run.children.length === 8 &&
+                    run.children.every(
+                        child =>
+                            child.status === "succeeded" && !child.late && child.timedOutAt === null
+                    ),
+                "all eight children delivered: none timed out, none was given up on"
+            );
+            const starts = run.children
+                .map(child => child.startedAt!.getTime())
+                .sort((one, other) => one - other);
+            const offsets = starts.map(start => start - starts[0]!);
+            check.fact(
+                `children started ${offsets.map(offset => (offset / 1000).toFixed(1)).join(", ")} s after the first`
+            );
+            const queued = offsets.filter(offset => offset > 3000).length;
+            check.expect(
+                queued === 2,
+                `${queued} of the eight had to wait for a place: six run at a time`
+            );
+            const lastFinished =
+                Math.max(...run.children.map(child => child.finishedAt!.getTime())) -
+                run.waitingSince!.getTime();
+            check.expect(
+                lastFinished > 7000,
+                `the last child finished ${lastFinished} ms after the parent began to wait, which is longer than any one child's 7 s limit: the parent waits until the run's deadline, and a child's limit is counted from its own start`
+            );
         },
     },
     {

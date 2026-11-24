@@ -306,8 +306,8 @@ describe.skipIf(!TEST_DATABASE_URL)("run executor (integration)", () => {
         expect(planned.state).toBe("delegated");
         if (planned.state !== "delegated") return;
         expect(planned.children.map(child => child.childKey)).toEqual(["pricing", "pipeline"]);
-        // The parent waits for each child's own time limit plus a short margin.
-        expect(planned.children.map(child => child.waitMs)).toEqual([605_000, 605_000]);
+        // The parent waits for its children until the run's deadline, half an hour away.
+        expect(planned.children.map(child => child.waitMs)).toEqual([1_800_000, 1_800_000]);
         const waiting = (await run(service, runId))!;
         expect(waiting.status).toBe("waiting_for_children");
         expect(waiting.children.map(child => [child.childKey, child.status])).toEqual([
@@ -606,8 +606,8 @@ describe.skipIf(!TEST_DATABASE_URL)("run executor (integration)", () => {
             await service.executor.claim({ runId, claimToken: parent });
             const planned = await service.executor.plan({ runId, claimToken: parent });
             if (planned.state !== "delegated") throw new Error("expected a plan");
-            // Five seconds for the child, and the parent waits a little longer than that.
-            expect(planned.children[0]!.waitMs).toBe(10_000);
+            // Five seconds for the child. The parent waits until the run's deadline.
+            expect(planned.children[0]!.waitMs).toBe(1_800_000);
 
             const worker = token();
             const taskId = planned.children[0]!.taskId;
@@ -979,6 +979,38 @@ describe.skipIf(!TEST_DATABASE_URL)("run executor (integration)", () => {
             });
             expect((await run(service, runId))!.errorCode).toBe("deadline_exceeded");
             expect(model.calls).toHaveLength(0);
+        });
+
+        it("waits until the run's deadline, not for a child's own limit: a child may start late", async () => {
+            const { service } = scheduler();
+            const { runId } = await queued(service, {
+                subapp: "scheduler",
+                workflow: "smoke",
+                input: { children: 2 },
+                runTimeoutSeconds: 900,
+                childTimeoutSeconds: 60,
+            });
+            const parent = token();
+            await service.executor.claim({ runId, claimToken: parent });
+            const planned = await service.executor.plan({ runId, claimToken: parent });
+            if (planned.state !== "delegated") throw new Error("expected a plan");
+            // 15 minutes for the run, one for each child: the parent waits the 15.
+            expect(planned.children.map(child => child.waitMs)).toEqual([900_000, 900_000]);
+
+            // The second child sits in the queue for five minutes, far longer
+            // than its own minute, and then starts. Its minute begins now.
+            ctx.clock.advance(300_000);
+            const worker = token();
+            const late = planned.children[1]!.taskId;
+            expect(
+                await service.executor.claimChild({ taskId: late, claimToken: worker })
+            ).toMatchObject({ state: "claimed" });
+            expect(
+                await service.executor.executeChild({ taskId: late, claimToken: worker })
+            ).toEqual({ taskId: late, childKey: "part-2", status: "succeeded", late: false });
+            const child = (await run(service, runId))!.children[1]!;
+            expect(child.startedAt!.getTime() - child.createdAt.getTime()).toBe(300_000);
+            expect(child).toMatchObject({ status: "succeeded", late: false, timedOutAt: null });
         });
 
         it("never waits for a child past the parent's deadline", async () => {

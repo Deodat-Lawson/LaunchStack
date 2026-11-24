@@ -214,9 +214,10 @@ Each child row says how it ended:
 | any status with `late = true`                               | the child finished after the parent stopped waiting; the row holds what it really did, and `timed_out_at` when the parent gave up | if it happens often, the job's `run_timeout_seconds` is too short for its children            |
 | `cancelled`                                                 | the run was cancelled (`run_cancelled`), or had already ended when the child was due to start (`run_ended`)                       | nothing                                                                                       |
 
-The parent waits for a child five seconds longer than the child's own limit,
-and never past the run's deadline. The parent's result is not rewritten when
-a late child comes in.
+A child's limit is counted from when the child starts. The parent waits for
+its children until the run's deadline, so a child that had to queue behind
+others of its workspace (six run at a time) is not given up on early. The
+parent's result is not rewritten when a late child comes in.
 
 ## Turning things off
 
@@ -240,8 +241,9 @@ Worker environment (validated at startup, `apps/worker/src/env.ts`):
 The rest is code (`DEFAULT_SCHEDULER_CONFIG` in `packages/scheduler/src/config.ts`):
 25 due jobs per pass (a full batch is followed by the next pass at once),
 dispatch backoff 5 s doubling to 5 min, re-dispatch after 10 min up to 5
-times, queued expiry 24 h, finish allowance 15 min, at most 12 children per
-run, inputs up to 64 KB, results up to 512 KB, 1000 jobs per workspace.
+times, queued expiry 24 h, finish allowance 15 min, a look for cancellation
+every 5 s while a phase works, at most 12 children per run, inputs up to
+64 KB, results up to 512 KB, 1000 jobs per workspace.
 Per-job settings (`missed_run_policy`, `misfire_grace_seconds`,
 `allow_partial_results`, `run_timeout_seconds`, `child_timeout_seconds`) are
 set by the subapp that creates the job.

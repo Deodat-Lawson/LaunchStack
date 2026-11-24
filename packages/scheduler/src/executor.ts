@@ -101,7 +101,7 @@ export type ClaimStepResult =
 export interface DelegatedChild {
     taskId: number;
     childKey: string;
-    /** How long the parent waits for this child, from now. */
+    /** How long the parent waits for this child, from now: until the run's deadline. */
     waitMs: number;
 }
 
@@ -159,13 +159,6 @@ export interface RunExecutorOptions {
     /** How a workflow's model spec becomes a callable model. Default: the deployment's chat models. */
     models?: ModelPortFactory;
 }
-
-/**
- * How much longer than a child's own time limit its parent waits for it.
- * Covers the child's start-up and the trip its outcome makes back through
- * Inngest; without it the two timeouts would race.
- */
-export const CHILD_WAIT_MARGIN_MS = 5000;
 
 interface TerminalFault {
     status: "failed" | "timed_out";
@@ -439,26 +432,19 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
     function delegated(run: SchedulerRunRow, children: SchedulerChildTaskRow[]): PlanStepResult {
         const now = deps.clock.now().getTime();
         const untilDeadline = run.deadlineAt ? run.deadlineAt.getTime() - now : 0;
+        // The parent waits for its children until the run's deadline, and no
+        // longer. Not for "the child's own limit": that is counted from when
+        // the child starts, and a child may start late, queued behind others
+        // of its workspace. Whole seconds, rounded up: Inngest waits in whole
+        // seconds and drops the rest, and under one second is no wait at all.
+        const waitMs = Math.max(1000, Math.ceil(untilDeadline / 1000) * 1000);
         return {
             state: "delegated",
             runId: run.id,
             children: children.map(child => ({
                 taskId: child.id,
                 childKey: child.childKey,
-                // The child's own time plus a margin, so a child that runs out
-                // of time says so itself before the parent stops waiting; cut
-                // short at the parent's deadline. Whole seconds, rounded up:
-                // Inngest waits in whole seconds and drops the rest, and a wait
-                // under one second would not be a wait at all.
-                waitMs: Math.max(
-                    1000,
-                    Math.ceil(
-                        Math.min(
-                            child.timeoutSeconds * 1000 + CHILD_WAIT_MARGIN_MS,
-                            untilDeadline
-                        ) / 1000
-                    ) * 1000
-                ),
+                waitMs,
             })),
         };
     }

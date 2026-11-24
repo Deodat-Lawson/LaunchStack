@@ -154,7 +154,7 @@ export const schedulerJobs = pgTable(
         allowPartialResults: boolean("allow_partial_results").notNull().default(false),
         /** From claim until the parent stops waiting for children. */
         runTimeoutSeconds: integer("run_timeout_seconds").notNull().default(1800),
-        /** Longest a child may run. The parent waits that long (plus a short margin), or until the deadline. */
+        /** Longest a child may run, counted from when it starts. The parent waits until the run's deadline. */
         childTimeoutSeconds: integer("child_timeout_seconds").notNull().default(600),
         /** Handed to the workflow as its input on every run. */
         input: jsonb("input").$type<JsonObject>().notNull().default({}),

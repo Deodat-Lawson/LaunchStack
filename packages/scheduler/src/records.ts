@@ -1,0 +1,227 @@
+/**
+ * The shapes callers get back, and the mapping from table rows to them.
+ * Rows stay private to the service so a column can change without changing
+ * what a subapp sees.
+ */
+import { InvalidScheduleError } from "./errors";
+import { parseSchedule, type Schedule, type ScheduleSpec } from "./schedule";
+import type {
+    ChildTaskStatus,
+    JobStatus,
+    MissedRunPolicy,
+    RunStatus,
+    RunTrigger,
+    SchedulerChildTaskRow,
+    SchedulerJobRow,
+    SchedulerRunRow,
+} from "./schema";
+import type { JsonObject, JsonValue, MissingChild, TokenUsage } from "./types";
+
+/** A job's schedule as stored: the caller's spec with defaults filled in. */
+export type StoredSchedule =
+    | { kind: "once"; at: Date }
+    | { kind: "interval"; everySeconds: number }
+    | { kind: "cron"; expression: string; timezone: string };
+
+export interface SchedulerJob {
+    id: number;
+    companyId: bigint;
+    subapp: string;
+    workflow: string;
+    jobKey: string | null;
+    name: string;
+    status: JobStatus;
+    schedule: StoredSchedule;
+    /** The next slot; null when the job is disarmed. */
+    nextRunAt: Date | null;
+    missedRunPolicy: MissedRunPolicy;
+    misfireGraceSeconds: number;
+    allowPartialResults: boolean;
+    runTimeoutSeconds: number;
+    childTimeoutSeconds: number;
+    input: JsonObject;
+    createdBy: string | null;
+    /** Why the scheduler paused the job, when it did. */
+    lastError: string | null;
+    completedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface SchedulerRun {
+    id: number;
+    companyId: bigint;
+    jobId: number;
+    scheduledInstant: Date;
+    trigger: RunTrigger;
+    status: RunStatus;
+    missedSlots: number;
+    subapp: string;
+    workflow: string;
+    input: JsonObject;
+    allowPartialResults: boolean;
+    runTimeoutSeconds: number;
+    childTimeoutSeconds: number;
+    createdBy: string | null;
+    traceId: string;
+    definitionVersion: string | null;
+    definitionHash: string | null;
+    modelId: string | null;
+    result: JsonValue | null;
+    /** Children the result was produced without. Null unless the run finished partial or failed for that reason. */
+    missing: MissingChild[] | null;
+    errorCode: string | null;
+    errorMessage: string | null;
+    usage: TokenUsage | null;
+    startedAt: Date | null;
+    deadlineAt: Date | null;
+    waitingSince: Date | null;
+    finishedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface SchedulerChildTask {
+    id: number;
+    runId: number;
+    childKey: string;
+    position: number;
+    title: string;
+    instructions: string;
+    input: JsonObject;
+    skills: string[] | null;
+    status: ChildTaskStatus;
+    attempts: number;
+    timeoutSeconds: number;
+    result: JsonValue | null;
+    errorCode: string | null;
+    errorMessage: string | null;
+    timedOutAt: Date | null;
+    late: boolean;
+    usage: TokenUsage | null;
+    modelId: string | null;
+    startedAt: Date | null;
+    finishedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface SchedulerRunWithChildren extends SchedulerRun {
+    children: SchedulerChildTask[];
+}
+
+/** The stored schedule of a job row; throws when the row does not describe one. */
+export function storedScheduleOf(row: SchedulerJobRow): StoredSchedule {
+    switch (row.scheduleKind) {
+        case "once":
+            if (!row.runAt) break;
+            return { kind: "once", at: row.runAt };
+        case "interval":
+            if (!row.intervalSeconds) break;
+            return { kind: "interval", everySeconds: row.intervalSeconds };
+        case "cron":
+            if (!row.cronExpression) break;
+            return { kind: "cron", expression: row.cronExpression, timezone: row.timezone };
+    }
+    throw new InvalidScheduleError(`Job ${row.id} has an incomplete ${row.scheduleKind} schedule`);
+}
+
+/**
+ * A job row's schedule, parsed for slot arithmetic. The stored value was
+ * validated when it was written, so a failure here means the row was edited
+ * by hand; interval bounds are not re-applied (an operator may have lowered them).
+ */
+export function scheduleOfRow(row: SchedulerJobRow): Schedule {
+    const stored = storedScheduleOf(row);
+    const spec: ScheduleSpec = stored;
+    return parseSchedule(spec, {
+        minIntervalSeconds: 1,
+        maxIntervalSeconds: Number.MAX_SAFE_INTEGER,
+    });
+}
+
+export function toJob(row: SchedulerJobRow): SchedulerJob {
+    return {
+        id: row.id,
+        companyId: row.companyId,
+        subapp: row.subapp,
+        workflow: row.workflow,
+        jobKey: row.jobKey,
+        name: row.name,
+        status: row.status,
+        schedule: storedScheduleOf(row),
+        nextRunAt: row.nextRunAt,
+        missedRunPolicy: row.missedRunPolicy,
+        misfireGraceSeconds: row.misfireGraceSeconds,
+        allowPartialResults: row.allowPartialResults,
+        runTimeoutSeconds: row.runTimeoutSeconds,
+        childTimeoutSeconds: row.childTimeoutSeconds,
+        input: row.input,
+        createdBy: row.createdBy,
+        lastError: row.lastError,
+        completedAt: row.completedAt,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+    };
+}
+
+export function toRun(row: SchedulerRunRow): SchedulerRun {
+    return {
+        id: row.id,
+        companyId: row.companyId,
+        jobId: row.jobId,
+        scheduledInstant: row.scheduledInstant,
+        trigger: row.trigger,
+        status: row.status,
+        missedSlots: row.missedSlots,
+        subapp: row.subapp,
+        workflow: row.workflow,
+        input: row.input,
+        allowPartialResults: row.allowPartialResults,
+        runTimeoutSeconds: row.runTimeoutSeconds,
+        childTimeoutSeconds: row.childTimeoutSeconds,
+        createdBy: row.createdBy,
+        traceId: row.traceId,
+        definitionVersion: row.definitionVersion,
+        definitionHash: row.definitionHash,
+        modelId: row.modelId,
+        result: row.result ?? null,
+        missing: row.missing ?? null,
+        errorCode: row.errorCode,
+        errorMessage: row.errorMessage,
+        usage: row.usage ?? null,
+        startedAt: row.startedAt,
+        deadlineAt: row.deadlineAt,
+        waitingSince: row.waitingSince,
+        finishedAt: row.finishedAt,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+    };
+}
+
+export function toChildTask(row: SchedulerChildTaskRow): SchedulerChildTask {
+    return {
+        id: row.id,
+        runId: row.runId,
+        childKey: row.childKey,
+        position: row.position,
+        title: row.title,
+        instructions: row.instructions,
+        input: row.input,
+        skills: row.skills ?? null,
+        status: row.status,
+        attempts: row.attempts,
+        timeoutSeconds: row.timeoutSeconds,
+        result: row.result ?? null,
+        errorCode: row.errorCode,
+        errorMessage: row.errorMessage,
+        timedOutAt: row.timedOutAt,
+        late: row.late,
+        usage: row.usage ?? null,
+        modelId: row.modelId,
+        startedAt: row.startedAt,
+        finishedAt: row.finishedAt,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+    };
+}

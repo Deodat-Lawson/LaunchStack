@@ -172,9 +172,10 @@ child tasks finish.** One service does this for every subapp:
 - A subapp gets a schedule, exactly-once slots, durable dispatch, parallel
   child agents and a recorded outcome by registering a workflow and creating
   a job. No subapp uses it yet.
-- The worker runs one more loop: one indexed query per tick (5 s by default)
-  when nothing is due. `SCHEDULER_ENABLED=false` turns the loop off in a
-  worker that should only host functions.
+- The worker runs one more loop: two small indexed queries per pass (5 s by
+  default) when nothing is due, one for due jobs and one for due dispatches.
+  `SCHEDULER_ENABLED=false` turns the loop off in a worker that should only
+  host functions.
 - A deployment whose worker is not registered with Inngest creates runs that
   stay queued, are re-dispatched, and fail as `never_started` after a day.
   The runbook's smoke check finds this in seconds.

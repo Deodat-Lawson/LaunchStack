@@ -79,9 +79,10 @@ queued ──claim──▶ running ──plan──▶ waiting_for_children ─
    returns a **child-task plan**: up to `maxChildren` tasks, each with a
    stable id it chose (`pricing`, `pipeline`, …).
 3. **Children.** The plan and its child ids are saved, the run becomes
-   `waiting_for_children`, and every child is started at once with
-   `step.invoke()`. Each child is its own agent and sees only its own task.
-   The parent holds no execution slot while it waits.
+   `waiting_for_children`, and every child is invoked at once with
+   `step.invoke()`. They run in parallel, six of a workspace's children at a
+   time; the rest wait their turn. Each child is its own agent and sees only
+   its own task. The parent holds no execution slot while it waits.
 4. **Finish.** When the children's outcomes are in (or the wait is over) the
    last agent phase reads them from Postgres and writes the result.
 
@@ -249,8 +250,8 @@ play the worker's steps; `model.calls` holds what the model was shown.
 
 Nothing here reads `process.env`. `createScheduler({ config })` takes
 overrides for the batch sizes, the dispatch backoff, the re-dispatch and
-expiry thresholds and the limits (children per run, input and result sizes,
-jobs per workspace); `DEFAULT_SCHEDULER_CONFIG` is what a deployment gets
+expiry thresholds, how often a working phase looks for a cancellation, and
+the limits (children per run, input and result sizes, jobs per workspace); `DEFAULT_SCHEDULER_CONFIG` is what a deployment gets
 otherwise. The worker's own switches (`SCHEDULER_ENABLED`,
 `SCHEDULER_TICK_MS`, `SCHEDULER_RECONCILE_INTERVAL_MS`) are in
 `apps/worker/src/env.ts`.

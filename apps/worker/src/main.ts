@@ -7,6 +7,8 @@
  * 2. The Inngest serve endpoint for the remaining background verticals
  *    (trend search, prospector, founder review, predictive analysis,
  *    website crawl, document modify, reindex), moved from apps/web.
+ * 3. The scheduler loop (ADR-017): turns due jobs into runs and hands them
+ *    to Inngest, whose functions (served here) execute them.
  *
  * Boot order matters: the engine (shared composition root from apps/web)
  * must be configured before any port touches the DB or providers.
@@ -79,6 +81,9 @@ async function main(): Promise<void> {
         { createStorageDeletionPort },
         { createMetricsHandler },
         { env },
+        { getScheduler },
+        { refreshSchedulerBacklog },
+        { startSchedulerLoop },
     ] = await Promise.all([
         import("./inngest"),
         import("./ports/ingestion"),
@@ -88,6 +93,9 @@ async function main(): Promise<void> {
         import("./ports/storage-deletion"),
         import("./metrics-http"),
         import("~/env"),
+        import("~/server/scheduler"),
+        import("~/server/metrics/scheduler"),
+        import("./scheduler-loop"),
     ]);
 
     const clock = { now: () => new Date() };
@@ -110,6 +118,30 @@ async function main(): Promise<void> {
 
     let stopping = false;
     let tickRunning = false;
+
+    // Built before the Inngest handler so the scheduler's functions log
+    // through the worker's JSON logger from their first step.
+    const scheduler = getScheduler({ logger });
+    const schedulerLoop = workerEnv.SCHEDULER_ENABLED
+        ? startSchedulerLoop({
+              scheduler,
+              logger,
+              tickMs: workerEnv.SCHEDULER_TICK_MS,
+              reconcileMs: workerEnv.SCHEDULER_RECONCILE_INTERVAL_MS,
+              refreshBacklog: refreshSchedulerBacklog,
+          })
+        : null;
+    logger.info(
+        {
+            enabled: workerEnv.SCHEDULER_ENABLED,
+            tickMs: workerEnv.SCHEDULER_TICK_MS,
+            reconcileMs: workerEnv.SCHEDULER_RECONCILE_INTERVAL_MS,
+            workflows: scheduler.registry.list().map(w => `${w.subapp}/${w.name}`),
+        },
+        workerEnv.SCHEDULER_ENABLED
+            ? "scheduler loop starting"
+            : "scheduler loop disabled (SCHEDULER_ENABLED); this worker still runs scheduler functions"
+    );
 
     const inngestHandler = createInngestHandler();
     const metricsHandler = createMetricsHandler({
@@ -151,7 +183,17 @@ async function main(): Promise<void> {
                     }
                     const dead = await outbox.countDead();
                     res.writeHead(200, { "Content-Type": "application/json" });
-                    res.end(JSON.stringify({ status: "ready", deadOutboxEvents: dead }));
+                    res.end(
+                        JSON.stringify({
+                            status: "ready",
+                            deadOutboxEvents: dead,
+                            // Reported, not gating: a stalled scheduler loop must
+                            // not take ingestion out of rotation with it.
+                            scheduler: schedulerLoop
+                                ? { enabled: true, ...schedulerLoop.status() }
+                                : { enabled: false },
+                        })
+                    );
                 } catch (error) {
                     res.writeHead(503, { "Content-Type": "application/json" });
                     res.end(
@@ -280,6 +322,14 @@ async function main(): Promise<void> {
         logger.info({ signal }, "worker shutting down");
         clearInterval(reclaimTimer);
         server.close();
+        // Stop scheduling first. A pass in flight finishes its current job's
+        // transaction; anything it did not reach is still due for the next worker.
+        if (schedulerLoop) {
+            await Promise.race([
+                schedulerLoop.stop(),
+                new Promise(resolve => setTimeout(resolve, 10_000)),
+            ]);
+        }
         // Let an in-flight tick finish its current handler before closing the
         // pool — but never block past the deadline: an unconditional `await loop`
         // here would wait for the in-flight handler regardless, making the 30s

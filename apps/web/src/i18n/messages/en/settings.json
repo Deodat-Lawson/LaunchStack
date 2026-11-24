@@ -1604,7 +1604,8 @@
         "meetings": "Meetings",
         "vantage": "Vantage",
         "companyProfile": "Company profile",
-        "ingestion": "Document processing"
+        "ingestion": "Document processing",
+        "scheduledJobs": "Scheduled jobs"
       },
       "routes": {
         "default": "Standard",

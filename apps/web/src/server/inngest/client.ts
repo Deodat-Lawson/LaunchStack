@@ -232,6 +232,42 @@ export type AssistantConversationFollowUpEvent = {
     };
 };
 
+/**
+ * A scheduler run to execute (ADR-017). Sent from the dispatch outbox; the
+ * dispatch row's event id is the Inngest event id, so a retried send is one event.
+ */
+export type SchedulerRunEvent = {
+    name: "scheduler/run.requested";
+    data: {
+        runId: number;
+        /** Serialized bigint — event payloads must be JSON. */
+        companyId: string;
+        /** 0 for the first dispatch of a run, n for its n-th re-dispatch. */
+        generation: number;
+    };
+};
+
+/** One child task of a scheduler run. Started by the parent with `step.invoke`. */
+export type SchedulerChildTaskEvent = {
+    name: "scheduler/child-task.requested";
+    data: {
+        taskId: number;
+        runId: number;
+        /** Serialized bigint — event payloads must be JSON. */
+        companyId: string;
+    };
+};
+
+/** A scheduler run was cancelled; its functions stop where they are waiting. */
+export type SchedulerRunCancelledEvent = {
+    name: "scheduler/run.cancelled";
+    data: {
+        runId: number;
+        /** Serialized bigint — event payloads must be JSON. */
+        companyId: string;
+    };
+};
+
 export type Events =
     | TrendSearchEvent
     | ClientProspectorEvent
@@ -254,7 +290,10 @@ export type Events =
     | ScenarioRunV2Event
     | ExtractionRunEvent
     | MarketingRunEvent
-    | AssistantConversationFollowUpEvent;
+    | AssistantConversationFollowUpEvent
+    | SchedulerRunEvent
+    | SchedulerChildTaskEvent
+    | SchedulerRunCancelledEvent;
 
 /**
  * Create the Inngest client.

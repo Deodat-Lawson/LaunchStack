@@ -31,6 +31,27 @@ const schema = z.object({
         .default(60 * 60_000),
     /** How often the stale-claim reclaimer runs. */
     OUTBOX_RECLAIM_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
+    /**
+     * The scheduler loop (ADR-017): turns due jobs into runs and hands them
+     * to Inngest. On unless set to false/0/off/no — the switch for running a
+     * worker that should not schedule (for example a second pool that only
+     * hosts Inngest functions).
+     */
+    SCHEDULER_ENABLED: z
+        .string()
+        .optional()
+        .transform(
+            value => !["false", "0", "off", "no"].includes((value ?? "").trim().toLowerCase())
+        ),
+    /** How often the scheduler looks for due jobs. A job starts at most this long after its slot. */
+    SCHEDULER_TICK_MS: z.coerce.number().int().min(250).max(300_000).default(5000),
+    /** How often the scheduler rescues runs nothing is driving and refreshes its backlog metrics. */
+    SCHEDULER_RECONCILE_INTERVAL_MS: z.coerce
+        .number()
+        .int()
+        .min(5000)
+        .max(3_600_000)
+        .default(60_000),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 });
 

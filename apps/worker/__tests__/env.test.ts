@@ -14,6 +14,37 @@ describe("parseWorkerEnv", () => {
         expect(env.LOG_LEVEL).toBe("info");
     });
 
+    it("runs the scheduler loop unless it is switched off", () => {
+        const defaults = parseWorkerEnv({} as NodeJS.ProcessEnv);
+        expect(defaults.SCHEDULER_ENABLED).toBe(true);
+        expect(defaults.SCHEDULER_TICK_MS).toBe(5000);
+        expect(defaults.SCHEDULER_RECONCILE_INTERVAL_MS).toBe(60_000);
+
+        for (const off of ["false", "0", "off", "no", "FALSE", " Off "]) {
+            expect(
+                parseWorkerEnv({ SCHEDULER_ENABLED: off } as NodeJS.ProcessEnv).SCHEDULER_ENABLED
+            ).toBe(false);
+        }
+        // Anything else leaves it on: a typo must not silently stop every schedule.
+        for (const on of ["true", "1", "yes", "", "flase"]) {
+            expect(
+                parseWorkerEnv({ SCHEDULER_ENABLED: on } as NodeJS.ProcessEnv).SCHEDULER_ENABLED
+            ).toBe(true);
+        }
+    });
+
+    it("keeps the scheduler's intervals within sane bounds", () => {
+        expect(
+            parseWorkerEnv({ SCHEDULER_TICK_MS: "1000" } as NodeJS.ProcessEnv).SCHEDULER_TICK_MS
+        ).toBe(1000);
+        expect(() => parseWorkerEnv({ SCHEDULER_TICK_MS: "10" } as NodeJS.ProcessEnv)).toThrow(
+            /SCHEDULER_TICK_MS/
+        );
+        expect(() =>
+            parseWorkerEnv({ SCHEDULER_RECONCILE_INTERVAL_MS: "100" } as NodeJS.ProcessEnv)
+        ).toThrow(/SCHEDULER_RECONCILE_INTERVAL_MS/);
+    });
+
     it("coerces numeric strings", () => {
         const env = parseWorkerEnv({
             WORKER_PORT: "9000",

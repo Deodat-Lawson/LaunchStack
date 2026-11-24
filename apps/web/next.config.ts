@@ -37,6 +37,7 @@ const config: NextConfig = {
         "@launchstack/indexing",
         "@launchstack/retrieval",
         "@launchstack/orchestration",
+        "@launchstack/scheduler",
         "@launchstack/collab",
         "@launchstack/simulation",
         "@launchstack/editing",

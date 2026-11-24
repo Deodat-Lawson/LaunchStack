@@ -455,7 +455,7 @@ const scenarios: Array<{
     },
     {
         id: "two-workers",
-        title: "Two workers ticking the same database still create one run per slot",
+        title: "Two workers ticking the same database both create runs, and still exactly one per slot",
         async run(stage: Stage, check: Check) {
             const second = startWorker(
                 "worker-b",
@@ -466,40 +466,68 @@ const scenarios: Array<{
             try {
                 await workerReady(second);
                 check.fact(`second worker up on :${second.port}, scheduler loop on, same database`);
-                // Three waves of jobs all due at once, so both loops find them in the same second.
+                // Each worker's log says which runs its own loop created.
+                const createdBy = (worker: Worker, among: ReadonlySet<number>) =>
+                    linesInWorkerLog(worker, line =>
+                        line.includes('"msg":"scheduler created a run"')
+                    ).filter(line => among.has((JSON.parse(line) as { jobId: number }).jobId))
+                        .length;
+                // Waves of 20 jobs due at one instant, a random part of a second
+                // ahead so the two loops' rhythms cannot line up against it. At
+                // least three waves, and more until each loop has created some of
+                // the runs: if one worker took them all, nothing was contested.
                 const jobIds: number[] = [];
-                for (let wave = 0; wave < 3; wave++) {
-                    const at = new Date(Date.now() + 1200);
+                let waves = 0;
+                let byFirst = 0;
+                let bySecond = 0;
+                while (waves < 12 && (waves < 3 || byFirst === 0 || bySecond === 0)) {
+                    const at = new Date(Date.now() + 800 + Math.floor(Math.random() * 1000));
                     const created = await Promise.all(
-                        Array.from({ length: 10 }, (_, index) =>
+                        Array.from({ length: 20 }, (_, index) =>
                             stage.scheduler.jobs.create({
                                 companyId: stage.companyId,
                                 subapp: "scheduler",
                                 workflow: "smoke",
-                                name: `E2E race ${wave}-${index}`,
+                                name: `E2E race ${waves}-${index}`,
                                 schedule: { kind: "once", at },
                                 input: { children: 0 },
                             })
                         )
                     );
                     jobIds.push(...created.map(job => job.id));
-                    await sleep(2500);
+                    waves += 1;
+                    await sleep(3000);
+                    const among = new Set(jobIds);
+                    byFirst = createdBy(stage.workerA, among);
+                    bySecond = createdBy(second, among);
                 }
+                const total = jobIds.length;
                 await waitUntil(
-                    "all 30 racing jobs to complete",
+                    `all ${total} racing jobs to complete`,
                     async () => {
                         const rows = await stage.handle.client`
                             SELECT count(*)::int AS done FROM pdr_ai_v2_scheduler_jobs
                             WHERE id IN ${stage.handle.client(jobIds)} AND status = 'completed'`;
-                        return Number(rows[0]!.done) === jobIds.length;
+                        return Number(rows[0]!.done) === total;
                     },
-                    120_000,
+                    180_000,
                     500
+                );
+                const among = new Set(jobIds);
+                byFirst = createdBy(stage.workerA, among);
+                bySecond = createdBy(second, among);
+                check.expect(
+                    byFirst > 0 && bySecond > 0,
+                    `both workers' loops created runs: ${byFirst} by the first, ${bySecond} by the second, of ${total} jobs due in ${waves} waves`
+                );
+                check.expect(
+                    byFirst + bySecond === total,
+                    "between them they created one run per job, no more"
                 );
                 const perJob = await stage.handle.client`
                     SELECT job_id, count(*)::int AS runs FROM pdr_ai_v2_scheduler_runs
                     WHERE job_id IN ${stage.handle.client(jobIds)} GROUP BY job_id`;
-                check.expect(perJob.length === 30, "all 30 jobs have a run");
+                check.expect(perJob.length === total, `all ${total} jobs have a run`);
                 check.expect(
                     perJob.every(row => Number(row.runs) === 1),
                     "every job has exactly one run"
@@ -514,14 +542,8 @@ const scenarios: Array<{
                     WHERE job_id IN ${stage.handle.client(jobIds)} GROUP BY status`;
                 check.expect(
                     statuses.length === 1 && statuses[0]!.status === "succeeded",
-                    "all 30 runs succeeded"
+                    `all ${total} runs succeeded`
                 );
-                const logB = run("grep", [
-                    "-c",
-                    "scheduler created a run",
-                    path.join(LOG_DIR, `scheduler-e2e-${STAMP}-worker-b.log`),
-                ]).trim();
-                check.fact(`the second worker's own loop created ${logB} of the runs`);
             } finally {
                 signalWorker(second, "SIGTERM");
                 const code = await Promise.race([second.exit, sleep(45_000).then(() => -1)]);

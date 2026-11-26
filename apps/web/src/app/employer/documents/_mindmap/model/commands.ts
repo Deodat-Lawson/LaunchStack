@@ -962,6 +962,22 @@ export function toggleLock(store: EditorStore): void {
     );
 }
 
+/**
+ * Unlock one shape and select it: what a press on its padlock does.
+ *
+ * A locked shape lets every press through to whatever is under it, which is
+ * the point of locking it. So it cannot be selected on the canvas, and
+ * `toggleLock` only ever acts on the selection: without this, locking a
+ * shape was a one-way trip unless the Outline panel happened to be open.
+ */
+export function unlockNode(store: EditorStore, id: string): void {
+    if (!nodeById(activePage(store.getState().doc), id)?.locked) return;
+    store.updatePage(page => mapNodes(page, [id], nd => ({ ...nd, locked: false })), {
+        label: "Unlock",
+    });
+    store.selectNodes([id]);
+}
+
 /** Restyle the whole active page to a named theme. */
 export function applyTheme(store: EditorStore, themeId: string): void {
     const theme = THEME_BY_ID[themeId];

@@ -166,6 +166,19 @@ of step):
   Tab never clones a frame or a group: on an empty frame it adds the first
   step inside, otherwise it does nothing.
 
+A **locked** shape (⌘L, the menu, the inspector) takes no pointer at all:
+presses fall through to whatever is under it, which is why people lock a
+backdrop, and why it cannot be selected on the canvas. Its padlock is the way
+back. With the Select tool the padlock is a button (`UnlockButton` in
+`ui/Canvas.tsx`, handled in `useCanvasInteractions`, `unlockNode` in
+`model/commands.ts`): a click unlocks the shape and selects it, as one undo
+step. It is a click and nothing else: a drag from it, a pan (Space, the
+middle or the right button) and a right-click leave the lock alone, and the
+second click of a double-click there does not go on to open the label. The
+target is painted with its shape, not with the chrome above everything, so a
+box lying over that corner takes the press instead. The Outline panel's
+padlocks unlock from the list without selecting.
+
 ## Keyboard
 
 `ui/useKeyboard.ts` is the whole map, and its `SHORTCUTS` table is the

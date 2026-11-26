@@ -963,4 +963,16 @@ describe("shape palette and toolbar", () => {
         // absence assertion uses a palette-only tile.
         expect(screen.queryByLabelText("Trapezoid")).toBeNull();
     });
+
+    it("offers no Group tile, which placed nothing; a search for one finds the frame", async () => {
+        // A group is made from a selection (⌘G): the store removes an empty
+        // one as it is written, so the tile armed a tool that drew nothing.
+        const user = userEvent.setup();
+        mountChrome();
+        expect(screen.queryByLabelText("Group")).toBeNull();
+        expect(screen.getAllByLabelText("Swimlane (rows)").length).toBeGreaterThan(0);
+        await user.type(screen.getByPlaceholderText("Search shapes…"), "group");
+        expect(screen.queryByLabelText("Group")).toBeNull();
+        expect(screen.getAllByLabelText("Frame").length).toBeGreaterThan(0);
+    });
 });

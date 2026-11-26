@@ -143,8 +143,10 @@ export interface ShapeDef {
     chromeless?: boolean;
     /**
      * Kept in the registry so existing documents render, but not offered in
-     * the palette: another tile with the same silhouette carries this shape's
-     * keywords (the diamond is the decision, the cylinder is the database).
+     * the palette, the "Change shape" menu or the inspector's shape list.
+     * Either another tile with the same silhouette carries this shape's
+     * keywords (the diamond is the decision, the cylinder is the database),
+     * or the shape cannot be placed by itself at all (a group).
      */
     paletteHidden?: boolean;
     /**
@@ -1475,6 +1477,11 @@ const CONTAINERS: ShapeDef[] = [
         minSize: { w: 20, h: 20 },
         container: true,
         chromeless: true,
+        // A group is made from a selection (⌘G), never placed: an empty one
+        // is removed the moment it is written (`containers.ts`), so its tile
+        // in the library placed nothing, and "Change shape › Group" turned a
+        // box into something that then vanished.
+        paletteHidden: true,
         geometry: (w, h) => ({
             path: poly([
                 [0, 0],
@@ -1488,7 +1495,9 @@ const CONTAINERS: ShapeDef[] = [
         id: "frame",
         name: "Frame",
         category: "Containers",
-        keywords: ["board", "section", "area", "artboard"],
+        // "group": the group itself is not offered (see above), and someone
+        // searching the library for one wants a container they can place.
+        keywords: ["board", "section", "area", "artboard", "group"],
         defaultSize: { w: 420, h: 300 },
         minSize: { w: 60, h: 60 },
         container: true,

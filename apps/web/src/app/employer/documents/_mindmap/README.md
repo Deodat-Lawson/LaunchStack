@@ -150,7 +150,10 @@ of step):
   (Figma's and PowerPoint's rule). A double-click goes inside and selects the
   box; from there a click picks another member, and a double-click opens a
   label. The group follows a member that moves, grows or goes; an empty group
-  goes too.
+  goes too. So a group is made from a selection and never placed: the shape
+  stays in the registry (`paletteHidden`) but the library, "Change shape" and
+  the inspector's shape list do not offer it, and a library search for
+  "group" offers the frame.
 - A **frame** grows to hold a child that lands past its edge — added by
   Tab, the menu or the Steps panel, dropped, drawn, or dragged — and never
   shrinks on its own. Only at a commit: while a box is dragged the frame

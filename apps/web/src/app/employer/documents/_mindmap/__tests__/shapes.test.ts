@@ -213,4 +213,16 @@ describe("the offered palette", () => {
             expect(shapeDef(dupe.id).id).toBe(dupe.id);
         }
     });
+
+    it("does not offer a group, which cannot be placed; a search for one offers the frame", () => {
+        // A group is made from a selection (⌘G). The store removes an empty
+        // one as it is written, so the library's Group tile placed nothing.
+        expect(offered.map(s => s.id)).not.toContain("group");
+        const found = searchShapes("group").map(s => s.id);
+        expect(found).toContain("frame");
+        expect(found).not.toContain("group");
+        // Still in the registry: ⌘G makes one, and saved diagrams draw theirs.
+        expect(shapeDef("group").container).toBe(true);
+        expect(isContainer("group")).toBe(true);
+    });
 });

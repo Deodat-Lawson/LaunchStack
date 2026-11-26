@@ -203,6 +203,14 @@ rather than doubling it, and a missing one (jsdom) still leaves it there. If
 focus ever slips out of an open field, the next character pulls it back in
 (`focusEditorField`) and Enter or Esc still finish the label.
 
+Opening a label any other way — a double-click, Enter, a frame fresh from the
+Frame tool — selects its words: typing replaces them, and an arrow key first
+adds to them. `TextEditorOverlay` writes the words into the field and selects
+them in the same layout pass. Selecting first selected whatever the last
+session had left in the field, and React's write of the new words then put
+the caret at their end, so only a label reopened straight after being edited
+came up selected.
+
 Every structural edit — add, outdent, reorder, delete — runs its auto-arrange
 pass inside `store.group`, so one ⌘Z takes back the edit and the layout
 together.

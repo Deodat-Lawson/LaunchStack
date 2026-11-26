@@ -730,8 +730,8 @@ function PipelineStagesPanel({ stages }: { stages: PipelineStagesUI }) {
 }
 
 /**
- * Each claim with its verdict: stated in a document, contradicted by one,
- * not stated, or not checked. It used to show a similarity percentage and a
+ * Each claim with its verdict: stated in a document or the company profile,
+ * contradicted by one, not stated, or not checked. It used to show a similarity percentage and a
  * green tick for anything similar, which read as "verified" and was not.
  */
 function ClaimSourcesPanel({
@@ -784,6 +784,7 @@ function ClaimSourcesPanel({
                             <div className="text-ink-3">
                                 {claimVerdict(t, {
                                     support: claim.support,
+                                    source: claim.match?.source,
                                     sourceDoc: claim.match?.sourceDoc ?? null,
                                 })}
                             </div>

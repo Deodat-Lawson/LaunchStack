@@ -146,14 +146,19 @@ export interface ContentVariantUI {
     mediaType: "image" | "video";
 }
 
+/** Where a claim's passage came from (claim-evidence's `ClaimSourceKind`). */
+export type ClaimSourceKindUI = "document" | "company-profile";
+
 export interface ClaimSourceMatchUI {
+    /** Absent on runs stored before the company profile was a source: a document. */
+    source?: ClaimSourceKindUI;
     sourceDoc: string;
     excerpt: string;
     /** Retrieval score of the match — similarity, not a truth judgment. Not shown. */
     relevance: number | null;
 }
 
-/** Whether a document passage states the claim (claim-evidence's verdict). */
+/** Whether a document passage, or the company profile, states the claim (claim-evidence's verdict). */
 export type ClaimSupportUI = "supported" | "contradicted" | "unsupported" | "unchecked";
 
 export interface ClaimSourceUI {
@@ -170,6 +175,8 @@ export interface ClaimGateClaimUI {
     claim: string;
     support: ClaimSupportUI;
     reason: string | null;
+    /** Absent from servers and stored drafts older than the profile source. */
+    source?: ClaimSourceKindUI | null;
     sourceDoc: string | null;
 }
 

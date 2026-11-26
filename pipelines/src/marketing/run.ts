@@ -475,7 +475,8 @@ export async function runMarketingPipeline(args: {
         strategies.find(s => "variantId" in bestVariant && s.variantId === bestVariant.variantId) ??
         strategies[0];
 
-    // 5) Look up knowledge-base sources for the best variant's claims
+    // 5) Check the best variant's claims against the company's documents and
+    // its own profile (claim-evidence reads the profile itself)
     const checked = await stage<ClaimEvidenceResult>({
         id: "verifying-claims",
         policy: "degradable",
@@ -488,25 +489,28 @@ export async function runMarketingPipeline(args: {
         },
         run: () => checkClaimSources({ companyId: args.companyId, message: bestVariant.message }),
         report: result => {
-            const supported = result.claims.filter(c => c.support === "supported").length;
-            const review = result.claims.length - supported;
+            const supported = result.claims.filter(c => c.support === "supported");
+            const byProfile = supported.filter(c => c.match?.source === "company-profile").length;
+            const review = result.claims.length - supported.length;
             const truncationNote =
                 result.totalClaimsFound > result.claims.length
                     ? ` (checked ${result.claims.length} of ${result.totalClaimsFound} found)`
                     : "";
+            const profileNote = byProfile > 0 ? ` (${byProfile} by the company profile)` : "";
             return {
-                detail: `${result.claims.length} claim${result.claims.length !== 1 ? "s" : ""}, ${supported} supported by your documents${truncationNote}`,
+                detail: `${result.claims.length} claim${result.claims.length !== 1 ? "s" : ""}, ${supported.length} supported by your documents or company profile${truncationNote}`,
                 data: {
                     claims: result.claims.map(c => ({
                         claim: c.claim.slice(0, 100),
                         support: c.support,
+                        source: c.match ? (c.match.source ?? "document") : null,
                         sourceDoc: c.match?.sourceDoc ?? null,
                     })),
                 },
                 narration:
                     review === 0
-                        ? `Checking each claim against the company's documents... all ${result.claims.length} are stated in a document.`
-                        : `Checking each claim against the company's documents... ${supported}/${result.claims.length} are stated in a document; ${review} need${review === 1 ? "s" : ""} a person to check before posting.`,
+                        ? `Checking each claim against the company's documents and profile... all ${result.claims.length} are stated in one${profileNote}.`
+                        : `Checking each claim against the company's documents and profile... ${supported.length}/${result.claims.length} are stated in one${profileNote}; ${review} need${review === 1 ? "s" : ""} a person to check before posting.`,
             };
         },
     });

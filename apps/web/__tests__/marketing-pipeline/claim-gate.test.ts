@@ -11,6 +11,11 @@ jest.mock("@launchstack/tools/grounded-retrieval", () => ({
 jest.mock("~/server/workspace-models/scope", () => ({
     withWorkspaceChatModels: (_company: unknown, _use: unknown, fn: () => unknown) => fn(),
 }));
+/** The workspace's company profile; empty unless a test fills it. */
+const mockProfile = jest.fn();
+jest.mock("@launchstack/tools/company-context", () => ({
+    getCompanyProfileLines: (...args: unknown[]) => mockProfile(...args),
+}));
 
 import * as claimEvidence from "@launchstack/tools/claim-evidence";
 import { claimGate } from "~/server/brand/claim-gate";
@@ -26,6 +31,7 @@ const CLAIMS = [
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockProfile.mockResolvedValue([]);
     mockRetrieve.mockImplementation(async ({ query }: { query: string }) => ({
         results:
             query === CLAIMS[5]
@@ -65,6 +71,86 @@ it("allows a post with more than five claims when every claim is supported", asy
     }));
     expect(await claimGate(1n, "reviewer", CLAIMS.join(". "))).toBeNull();
     expect(mockRetrieve).toHaveBeenCalledTimes(6);
+});
+
+describe("with a company profile", () => {
+    const PROFILE = [
+        { label: "Company name", text: "Harbor Coffee" },
+        { label: "Company description", text: "Harbor Coffee roasts beans for cafes." },
+        { label: "Company description", text: "It ships within the city only." },
+    ];
+    const FROM_PROFILE = "We roast beans for cafes";
+    const NOT_SO = "We ship worldwide";
+    const FROM_NOWHERE = "Our coffee cures diabetes";
+
+    /** No document says any of it; the profile judgment answers per claim. */
+    function workspace(claims: string[], profile: Record<string, [string, number]>) {
+        mockProfile.mockResolvedValue(PROFILE);
+        mockRetrieve.mockResolvedValue({ results: [] });
+        mockInvoke.mockImplementation(async (_model, _schema, _messages, name: string) => ({
+            result:
+                name === "claim_list"
+                    ? { claims }
+                    : {
+                          verdicts: claims.map((claim, index) => ({
+                              index,
+                              verdict: profile[claim]?.[0] ?? "unsupported",
+                              line: profile[claim]?.[1] ?? 0,
+                              reason: "From the profile.",
+                          })),
+                      },
+        }));
+    }
+
+    it("does not ask about a post that restates the company profile", async () => {
+        workspace([FROM_PROFILE], { [FROM_PROFILE]: ["supported", 2] });
+        expect(await claimGate(9n, "reviewer", "We roast beans for cafes.")).toBeNull();
+        expect(mockProfile).toHaveBeenCalledWith({ companyId: 9 });
+        // The documents had no passage, so only the profile was asked.
+        expect(mockInvoke.mock.calls.map(call => call[3])).toEqual([
+            "claim_list",
+            "claim_profile_judgment",
+        ]);
+    });
+
+    it("still asks about what neither states and what the profile contradicts", async () => {
+        workspace([FROM_PROFILE, NOT_SO, FROM_NOWHERE], {
+            [FROM_PROFILE]: ["supported", 2],
+            [NOT_SO]: ["contradicted", 3],
+        });
+        expect(await claimGate(9n, "reviewer", "A post")).toEqual({
+            code: "unsupported_claims",
+            unavailable: false,
+            claims: [
+                {
+                    claim: NOT_SO,
+                    support: "contradicted",
+                    reason: "From the profile.",
+                    source: "company-profile",
+                    sourceDoc: "Company profile",
+                },
+                {
+                    claim: FROM_NOWHERE,
+                    support: "unsupported",
+                    // No passage was found, so the profile's reason is the one shown.
+                    reason: "From the profile.",
+                    source: null,
+                    sourceDoc: null,
+                },
+            ],
+        });
+    });
+
+    it("asks when the profile cannot be read: unknown is not backed", async () => {
+        workspace([FROM_PROFILE], { [FROM_PROFILE]: ["supported", 2] });
+        mockProfile.mockRejectedValue(new Error("database offline"));
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        expect(await claimGate(9n, "reviewer", "We roast beans for cafes.")).toMatchObject({
+            code: "unsupported_claims",
+            claims: [{ claim: FROM_PROFILE, support: "unchecked" }],
+        });
+        expect(warn).toHaveBeenCalled();
+    });
 });
 
 it("blocks when the claim check cannot run", async () => {

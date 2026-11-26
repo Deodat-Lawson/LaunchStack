@@ -63,6 +63,17 @@ function seed(platform = "linkedin") {
                     support: "unsupported",
                     match: null,
                 },
+                {
+                    claim: "Built for small operations teams",
+                    support: "supported",
+                    reason: "The description says it is built for small operations teams.",
+                    match: {
+                        source: "company-profile",
+                        sourceDoc: "Company profile",
+                        excerpt: "It is built for small operations teams.",
+                        relevance: null,
+                    },
+                },
             ],
         },
     };
@@ -102,7 +113,27 @@ it("opens a finished run on its draft, with everything else one tab away", async
     await waitFor(() =>
         expect(screen.getByText("A human on every first call")).toBeInTheDocument()
     );
-    expect(screen.getByText("Not stated in your documents")).toBeInTheDocument();
+    expect(screen.getByText("Not stated in your documents or company profile")).toBeInTheDocument();
+    // A stored claim with no `source` (older runs) names its document.
+    expect(screen.getByText("Stated in Handbook")).toBeInTheDocument();
+});
+
+it("names the company profile as the source of a claim it states", async () => {
+    seed();
+    render(<MarketingPipelineWorkspace embedded />);
+    const tabs = await screen.findByRole("tablist");
+    // Two of three supported; the profile-backed claim is not one "to review".
+    expect(within(tabs).getByRole("tab", { name: /Claims/ }).textContent).toBe("Claims1");
+    fireEvent.mouseDown(within(tabs).getByRole("tab", { name: /Claims/ }));
+    const claim = await screen.findByText("Built for small operations teams");
+    const row = claim.parentElement!;
+    expect(within(row).getByText("Stated in your company profile")).toBeInTheDocument();
+    expect(within(row).getByText(/It is built for small operations teams\./)).toBeInTheDocument();
+    expect(
+        screen.getByText(
+            "Claims checked against your documents and company profile (2/3 supported)"
+        )
+    ).toBeInTheDocument();
 });
 
 it("keeps past campaigns in a drawer behind History, not a column", async () => {

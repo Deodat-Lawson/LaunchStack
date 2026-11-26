@@ -3,6 +3,7 @@ import {
     SHAPE_BY_ID,
     SHAPE_CATEGORIES,
     isContainer,
+    labelIsCaption,
     searchShapes,
     shapeDef,
     shapeGeometry,
@@ -142,6 +143,26 @@ describe("lookups", () => {
         expect(isContainer("frame")).toBe(true);
         expect(isContainer("group")).toBe(true);
         expect(isContainer("rectangle")).toBe(false);
+    });
+});
+
+describe("captions", () => {
+    it("knows the shapes whose label sits outside them: an actor, an interface, a frame", () => {
+        // Pinned as a list on purpose. Nothing that fits a box to its label
+        // may size one of these by it, so a new shape with a label outside
+        // its box should be noticed here, not found as a figure that grows.
+        const captioned = SHAPES.filter(
+            s => s.holdsText !== false && labelIsCaption(s.id, s.defaultSize.w, s.defaultSize.h)
+        ).map(s => s.id);
+        expect(captioned.sort()).toEqual(["frame", "uml-actor", "uml-interface"]);
+    });
+
+    it("says so at any size, and never of a label a box holds", () => {
+        expect(labelIsCaption("uml-actor", 30, 50)).toBe(true);
+        expect(labelIsCaption("uml-actor", 400, 650)).toBe(true);
+        for (const held of ["process", "decision", "sticky", "uml-class", "swimlane-h"]) {
+            expect(labelIsCaption(held, 160, 80)).toBe(false);
+        }
     });
 });
 

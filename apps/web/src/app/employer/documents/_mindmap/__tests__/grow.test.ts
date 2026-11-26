@@ -1,6 +1,6 @@
 import { createNode } from "../model/factory";
 import { GROW_MAX_TEXT_WIDTH, growsWithText, sizeForText } from "../model/grow";
-import { shapeTextBox } from "../model/shapes";
+import { SHAPES, shapeTextBox } from "../model/shapes";
 import { layoutText } from "../model/text";
 
 /**
@@ -72,5 +72,72 @@ describe("sizeForText", () => {
         expect(sizeForText(frame, LONG)).toMatchObject({ w: frame.w, h: frame.h });
         const locked = { ...createNode({ shape: "process", x: 0, y: 0 }), locked: true };
         expect(growsWithText(locked)).toBe(false);
+    });
+
+    // An actor's and an interface's label is a caption under the figure, in a
+    // strip 24 px high whatever the figure's size. The first letter typed
+    // used to make the figure 15,449,492 px tall: the search for a height
+    // whose strip would hold the line never found one.
+    it.each(["uml-actor", "uml-interface"] as const)(
+        "does not size a %s by the caption under it",
+        shape => {
+            const figure = createNode({ shape, x: 40, y: 60 });
+            expect(growsWithText(figure)).toBe(false);
+            const drawn = { x: 40, y: 60, w: figure.w, h: figure.h };
+            for (const words of ["C", "Customer", LONG, `${LONG}\n${LONG}`]) {
+                expect(sizeForText(figure, words)).toEqual(drawn);
+            }
+            // In a browser one line of 13 px type is already taller than the
+            // strip; a bigger size says the same under Jest's measuring.
+            const loud = { ...figure, textStyle: { ...figure.textStyle, size: 28 } };
+            expect(sizeForText(loud, "C")).toEqual(drawn);
+        }
+    );
+
+    // A class's and an entity's title sits in a band at the top that stops
+    // growing at 30-odd px. A title long enough to wrap used to make the box
+    // millions of px tall for the same reason.
+    it.each(["uml-class", "erd-entity"] as const)(
+        "widens a %s for a long title and leaves its height, which buys the title no room",
+        shape => {
+            const box = createNode({ shape, x: 0, y: 0 });
+            expect(growsWithText(box)).toBe(true);
+            const r = sizeForText(box, `${LONG}. ${LONG}.`);
+            expect(r.w).toBeGreaterThan(box.w);
+            // The box is sized in whole px, so its text area may be one over.
+            expect(shapeTextBox(shape, r.w, r.h).w).toBeLessThanOrEqual(GROW_MAX_TEXT_WIDTH + 1);
+            expect(r.h).toBe(box.h);
+        }
+    );
+
+    // The tallest honest answer here is a 130 px star holding 221 characters
+    // of 28 px type at its drawn width: about 5,400 px. The runaway was
+    // 9.5 million and up, so the line is drawn well between the two.
+    it("never makes any shape in the registry absurdly big, whatever is typed", () => {
+        const ABSURD = 20000;
+        const labels = [
+            "C",
+            "Customer",
+            LONG,
+            `${LONG}. ${LONG}. ${LONG}.`,
+            "one\ntwo\nthree\nfour\nfive",
+        ];
+        for (const def of SHAPES) {
+            const drawn = createNode({ shape: def.id, x: 0, y: 0 });
+            for (const size of [drawn.textStyle.size, 28]) {
+                const node = { ...drawn, textStyle: { ...drawn.textStyle, size } };
+                for (const keepWidth of [false, true]) {
+                    for (const words of labels) {
+                        const r = sizeForText(node, words, { keepWidth });
+                        const where = `${def.id}, ${size}px type, "${words.slice(0, 12)}"`;
+                        expect([where, Number.isFinite(r.w) && Number.isFinite(r.h)]).toEqual([
+                            where,
+                            true,
+                        ]);
+                        expect([where, r.w < ABSURD && r.h < ABSURD]).toEqual([where, true]);
+                    }
+                }
+            }
+        }
     });
 });

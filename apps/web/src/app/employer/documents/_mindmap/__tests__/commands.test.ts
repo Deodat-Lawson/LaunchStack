@@ -10,6 +10,7 @@ import {
     deleteSelection,
     distributeSelection,
     duplicateSelection,
+    fitNodeToText,
     flipSelection,
     groupSelection,
     matchSize,
@@ -538,5 +539,33 @@ describe("search", () => {
     it("returns nothing for an empty query", () => {
         const store = storeWith({ nodes: [node("a", { text: "x" })] });
         expect(searchDoc(store.getState().doc, "   ")).toEqual([]);
+    });
+});
+
+describe("fit to text", () => {
+    const words = "Customer service desk, weekdays only, nine to five, closed on public holidays";
+
+    it("grows a box to hold its label", () => {
+        const store = storeWith({ nodes: [node("box", { text: words })] });
+        fitNodeToText(store, ["box"]);
+        expect(page(store).nodes[0]!.h).toBeGreaterThan(50);
+    });
+
+    it("leaves alone a shape whose label is a caption outside it", () => {
+        // An actor's figure was stretched to 85 x 220 by the caption under
+        // it, and a frame gained a few px with every use.
+        const drawn = (["uml-actor", "uml-interface", "frame"] as const).map(shape => ({
+            ...createNode({ shape, x: 0, y: 0, text: words }),
+            id: shape,
+        }));
+        const store = storeWith({ nodes: drawn });
+        fitNodeToText(
+            store,
+            drawn.map(n => n.id)
+        );
+        for (const was of drawn) {
+            const now = page(store).nodes.find(n => n.id === was.id)!;
+            expect([was.id, now.w, now.h]).toEqual([was.id, was.w, was.h]);
+        }
     });
 });

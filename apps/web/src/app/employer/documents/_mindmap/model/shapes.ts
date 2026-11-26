@@ -1607,6 +1607,17 @@ export function shapeTextBox(id: string, w: number, h: number): Rect {
     return d.textBox ? d.textBox(w, h) : insetBox(w, h);
 }
 
+/**
+ * Whether the shape's label sits wholly outside its own box at that size: a
+ * caption (under an actor's stick figure, under an interface's circle, over a
+ * frame) rather than words the box holds. No size of the shape makes room
+ * for a caption, so nothing that fits a box to its label sizes one by it.
+ */
+export function labelIsCaption(id: string, w: number, h: number): boolean {
+    const box = shapeTextBox(id, w, h);
+    return box.y >= h || box.y + box.h <= 0 || box.x >= w || box.x + box.w <= 0;
+}
+
 export function shapePorts(id: string): readonly Exclude<PortId, "auto">[] {
     return shapeDef(id).ports ?? DEFAULT_PORTS;
 }

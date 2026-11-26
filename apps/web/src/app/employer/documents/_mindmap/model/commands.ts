@@ -75,7 +75,7 @@ import {
     themeMode,
     type ThemeMode,
 } from "./palette";
-import { isContainer, shapeDef, shapeTextBox } from "./shapes";
+import { isContainer, labelIsCaption, shapeDef, shapeTextBox } from "./shapes";
 import { containerAt } from "./containers";
 import { applyThemeToDoc, paintTopics, recolourTopics, topicType } from "./theme";
 import type { CommitOptions, EditorStore } from "./store";
@@ -1022,9 +1022,13 @@ export function setVAlign(store: EditorStore, valign: VAlign): void {
     styleTextSelection(store, { valign }, "Align text");
 }
 
-/** Width grows (never shrinks), height hugs the wrapped label. */
+/**
+ * Width grows (never shrinks), height hugs the wrapped label. A shape whose
+ * label is a caption outside it (an actor, an interface, a frame) is left
+ * alone: its size has nothing to do with how its caption fits.
+ */
 function fitToLabel(nd: DiagramNode): DiagramNode {
-    if (!nd.text.trim()) return nd;
+    if (!nd.text.trim() || labelIsCaption(nd.shape, nd.w, nd.h)) return nd;
     const box = shapeTextBox(nd.shape, nd.w, nd.h);
     const padX = nd.w - box.w;
     const padY = nd.h - box.h;

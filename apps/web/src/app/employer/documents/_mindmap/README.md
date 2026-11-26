@@ -392,6 +392,17 @@ down — and a rotated box grows about its centre. A sticky note keeps its
 width and grows down (FigJam); frames and lanes are sized by their contents,
 not their titles.
 
+Two kinds of label do not size their shape. A caption drawn outside it (under
+an actor's stick figure, under an interface's circle, over a frame) is not
+the figure's business: `labelIsCaption` says which shapes those are, and
+typing (`growsWithText`), Fit to text (`fitToLabel`) and an agent's rename
+(`growToLabel`) all leave such a figure the size it is. And while typing, a
+text area that stops growing however big the shape gets (a class's or an
+entity's title band) leaves that side alone: the box widens for a long title
+but does not get taller, because more height buys the title no room.
+`smallestFitting` answers "nothing fits" with the size the box has; it used
+to answer with wherever its search gave up, which was millions of px.
+
 The text field previews it live (`previewTextGrowth`, transient) and
 `commitNodeText` lands words and size as **one** undo step: it rolls the
 previews back first, so the entry starts from the box as it was. Opening a

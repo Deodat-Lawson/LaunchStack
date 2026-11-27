@@ -126,6 +126,22 @@ jobs:
           pnpm --filter @launchstack/orchestration
           --filter @launchstack/indexing test
 
+      # The compositions tier: Prospects, Scenarios, marketing, connectors.
+      # The `build` job compiles this package, but no step ran its tests, so
+      # a green PR said nothing about `pipelines/**/*.test.ts`.
+      # TEST_DATABASE_URL switches on the Scenarios v2 store tests, which
+      # build and drop a throwaway database on the service above; without it
+      # they skip and the step stays green. What still skips here, by design:
+      # the company-search replays that need the recordings, which are never
+      # committed (they hold contact details).
+      # The suite calls no model and nothing on the network, so it gets no
+      # key: the job's OPENAI_API_KEY is a real secret when one is set.
+      - name: Pipelines tests (unit + integration, real Postgres)
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+          OPENAI_API_KEY: ""
+        run: pnpm --filter @launchstack/pipelines test
+
       # Blocking and complete (ADR-006): the nine formerly-excluded legacy
       # suites are fixed and run with everything else.
       - name: Web tests

@@ -316,6 +316,13 @@ it ("OpenStreetMap" for keyless; "Sample …" for fixtures). There is no
 startup directory any more: it answered every segment with software
 companies, whatever the segment sold.
 
+**Areas.** On a segment with several areas, a company is filed under the area
+its own listing names: the city or region the search returned for it, else a
+city of the segment's that its name or description names. A listing that names
+none of them is kept under the first area in its country, and the fit check
+after research then asks about every area of the run, not that one. A lead an
+earlier run filed keeps the area it was filed under.
+
 1. Open Prospects with no program: the rail says "No segment"; New segment
    (segment switcher → New segment) asks for a name, what you sell,
    industries and two-letter countries and creates the program.

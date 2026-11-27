@@ -29,6 +29,19 @@ const store = vi.hoisted(() => ({
         segmentKey: string;
         verdicts: Array<{ resolveKey: string; name: string; text: string; fit: boolean }>;
     }>,
+    /** The relationships the run filed, as upsertCandidateRelationships returned them. */
+    filed: [] as Array<{
+        id: string;
+        orgId: string;
+        kind: string;
+        territory: unknown;
+        stage: string;
+    }>,
+    /** What research came to, by relationship id (setResearchResult). */
+    researched: new Map<
+        string,
+        { fitBreakdown: { territoryMatch: number }; riskFlags: string[] }
+    >(),
 }));
 
 vi.mock("@launchstack/tools/company-context", () => ({
@@ -66,15 +79,31 @@ vi.mock("./db", () => ({
     upsertCandidateRelationships: async ({
         items,
     }: {
-        items: Array<{ orgId: string; kind: string }>;
+        items: Array<{ orgId: string; kind: string; territory: unknown }>;
     }) => {
         store.shortlist = items.map(item => item.orgId);
-        return items.map((item, i) => ({ id: `rel-${i}`, ...item, stage: "lead" }));
+        store.filed = items.map((item, i) => ({ id: `rel-${i}`, ...item, stage: "lead" }));
+        return store.filed;
     },
+    // What enrichCandidate reads and writes: the rows prepareRun left.
+    getRelationship: async (id: string) => store.filed.find(r => r.id === id) ?? null,
+    getOrg: async (id: string) => {
+        const org = store.upserted[Number(id.replace("org-", ""))];
+        return org ? { ...org, id, kgEntityId: 1, sizeBand: null } : null;
+    },
+    listEvidenceForOrg: async () => [],
+    setResearchResult: async (
+        id: string,
+        _companyId: bigint,
+        result: { fitBreakdown: { territoryMatch: number }; riskFlags: string[] }
+    ) => {
+        store.researched.set(id, result);
+    },
+    addEvent: async () => undefined,
 }));
 
 import { createFixturePorts } from "./fixture";
-import { prepareRun, type DistributionPorts } from "./run";
+import { enrichCandidate, prepareRun, type DistributionPorts } from "./run";
 import { fakeEmbed } from "./semantic.fixture";
 import { LEARNING_ROUND, segmentKey } from "./shortlist";
 
@@ -200,6 +229,8 @@ beforeEach(() => {
     store.wonCalls = 0;
     store.examples = [];
     store.saved = [];
+    store.filed = [];
+    store.researched = new Map();
 });
 
 describe("prepareRun discovery", () => {
@@ -600,5 +631,322 @@ describe("prepareRun with a ranking that learns", () => {
         const narrowed = segmentKey(store.program as ProgramRecord, options);
         expect(store.saved[0]!.segmentKey).toBe(narrowed);
         expect(narrowed).not.toBe(segmentKey(store.program as ProgramRecord));
+    });
+});
+
+describe("filing a company under one of the segment's areas", () => {
+    // A segment with two areas in one country, each searched on its own.
+    const oslo = { country: "NO", region: "Oslo" };
+    const bergen = { country: "NO", region: "Bergen" };
+    const twoAreas = {
+        ...program,
+        name: "NO fulfilment",
+        targetTerritories: [oslo, bergen],
+    } satisfies ProgramRecord;
+    /** What a run of the whole segment asks: its one kind of buyer, in either area. */
+    const runKey = segmentKey(twoAreas);
+    /** The narrower question "in Bergen?", and "in Oslo?". */
+    const bergenKey = segmentKey(twoAreas, { territories: [bergen] });
+    const osloKey = segmentKey(twoAreas, { territories: [oslo] });
+
+    const about = (domain: string, title: string, description: string): CompanyHit => ({
+        ...hit(domain, title),
+        description,
+    });
+    /** One company per area's search, each listing naming the area that found it. */
+    const oneInEach = (query: string): CompanyHit[] => [
+        query.endsWith("Oslo")
+            ? about(
+                  "oslo-fulfilment.example",
+                  "Oslo Fulfilment AS",
+                  "Fulfilment and warehousing for webshops in Oslo."
+              )
+            : about(
+                  "bergen-fulfilment.example",
+                  "Bergen Fulfilment AS",
+                  "Fulfilment and warehousing for webshops in Bergen."
+              ),
+    ];
+
+    interface Scene {
+        /** What each area's company search returns, by its query. */
+        found: (query: string) => CompanyHit[];
+        /** The areas this run covers, when it narrows the segment's. */
+        runAreas?: Array<{ country: string; region: string }>;
+        /** Companies the fit check turns away once research is in. */
+        ruledOutByResearch?: string[];
+        /** Changes to the filed relationships between the shortlist and research. */
+        beforeResearch?: () => void;
+    }
+
+    /**
+     * A whole run over the segment with no model and no database: company
+     * search per area, a fit check that remembers what it was asked, and
+     * research that reads nothing. What it came to for each company: the area
+     * it was filed under, the areas the fit check after research named, the
+     * key that check's verdict was kept under, and whether its score calls it
+     * outside the segment's area.
+     */
+    async function runOver(scene: Scene) {
+        store.program = twoAreas;
+        if (scene.runAreas)
+            store.run = { ...run, options: { ...run.options, territories: scene.runAreas } };
+        let researching = false;
+        const asked: Array<{ where: string; names: string[] }> = [];
+        const ports: DistributionPorts = {
+            ...livePorts({ described: [], searches: [] }),
+            plan: async () => ({
+                plan: {
+                    adjacentBrands: [],
+                    strategy: "",
+                    queries: (scene.runAreas ?? [oslo, bergen]).map(territory => ({
+                        kind: "web" as const,
+                        territory,
+                        partnerKind: "distributor" as const,
+                        query: `fulfilment warehouses ${territory.region}`,
+                        label: "directory",
+                        rationale: "r",
+                    })),
+                },
+                playbookHash: "test",
+            }),
+            searchCompanies: async query =>
+                query.startsWith("Companies similar to") ? [] : scene.found(query),
+            judgeFit: async ({ where, candidates }) => {
+                asked.push({ where, names: candidates.map(c => c.name) });
+                return new Map(
+                    candidates.map(c => [
+                        c.id,
+                        researching && scene.ruledOutByResearch?.includes(c.name)
+                            ? { fit: false, reason: "Closed last year." }
+                            : { fit: true, reason: "Fulfilment." },
+                    ])
+                );
+            },
+            profile: async () => ({
+                outcome: { status: "gate_failed", dossier: null, errors: [] },
+                evidence: [],
+                fetchedUrls: [],
+                turns: 0,
+                usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                playbookHash: "test",
+                promptVersion: "test",
+            }),
+        };
+
+        const prepared = await prepareRun(ctx, ports);
+        const listingsAskedAbout = asked.map(a => a.where);
+        scene.beforeResearch?.();
+
+        researching = true;
+        asked.length = 0;
+        for (const relationshipId of prepared.candidateRelationshipIds)
+            await enrichCandidate(ctx, ports, { relationshipId, profile: prepared.profile });
+        const askedAfterResearch = new Map(asked.map(a => [a.names[0]!, a.where]));
+        const keptUnder = new Map(
+            store.saved
+                .filter(save => save.basis === "research")
+                .map(save => [save.verdicts[0]!.name, save.segmentKey])
+        );
+
+        const companies = Object.fromEntries(
+            store.filed.map(relationship => {
+                const org = store.upserted[Number(relationship.orgId.replace("org-", ""))]!;
+                return [
+                    org.name,
+                    {
+                        filedUnder: relationship.territory,
+                        askedAfterResearch: askedAfterResearch.get(org.name),
+                        verdictKeptUnder: keptUnder.get(org.name),
+                        calledOutsideTheArea: store.researched
+                            .get(relationship.id)!
+                            .riskFlags.includes("outside the segment's area"),
+                    },
+                ];
+            })
+        );
+        return { listingsAskedAbout, companies };
+    }
+
+    /** The relationship a run filed for a company, by the company's name. */
+    const relationshipOf = (name: string) =>
+        store.filed.find(r => r.orgId === `org-${store.upserted.findIndex(o => o.name === name)}`)!;
+
+    it("files a company under the area its listing names, and research's fit check asks about that area", async () => {
+        const seen = await runOver({ found: oneInEach });
+
+        expect(seen).toEqual({
+            // The listings are judged against both areas at once.
+            listingsAskedAbout: ["Oslo, Norway; Bergen, Norway"],
+            companies: {
+                "Oslo Fulfilment AS": {
+                    filedUnder: oslo,
+                    askedAfterResearch: "Oslo, Norway",
+                    // A yes holds for the run's wider question too.
+                    verdictKeptUnder: runKey,
+                    calledOutsideTheArea: false,
+                },
+                "Bergen Fulfilment AS": {
+                    filedUnder: bergen,
+                    askedAfterResearch: "Bergen, Norway",
+                    verdictKeptUnder: runKey,
+                    calledOutsideTheArea: false,
+                },
+            },
+        });
+    });
+
+    it("reads the area from the listing's own words when another area's search found the company", async () => {
+        // The Oslo search returns a Bergen company: gather keeps no region for
+        // it, and only its description says where it is.
+        const seen = await runOver({
+            found: query =>
+                query.endsWith("Oslo")
+                    ? [
+                          about(
+                              "vestland-fulfilment.example",
+                              "Vestland Fulfilment AS",
+                              "Fulfilment and warehousing for webshops in Bergen."
+                          ),
+                      ]
+                    : [],
+        });
+
+        expect(seen.companies).toEqual({
+            "Vestland Fulfilment AS": {
+                filedUnder: bergen,
+                askedAfterResearch: "Bergen, Norway",
+                verdictKeptUnder: runKey,
+                calledOutsideTheArea: false,
+            },
+        });
+    });
+
+    it("keeps research's no about the one area a listing names apart from the run's answer", async () => {
+        const seen = await runOver({
+            found: oneInEach,
+            ruledOutByResearch: ["Bergen Fulfilment AS"],
+        });
+
+        // A no about Bergen says nothing about Oslo: kept under its own question.
+        expect(bergenKey).not.toBe(runKey);
+        expect(seen.companies["Bergen Fulfilment AS"]).toMatchObject({
+            askedAfterResearch: "Bergen, Norway",
+            verdictKeptUnder: bergenKey,
+        });
+        expect(seen.companies["Oslo Fulfilment AS"]).toMatchObject({
+            askedAfterResearch: "Oslo, Norway",
+            verdictKeptUnder: runKey,
+        });
+    });
+
+    it("keeps today's area for a listing that names none, and then asks research's fit check about every area of the run", async () => {
+        const seen = await runOver({
+            // Found by the Bergen search; neither says where it is.
+            found: query =>
+                query.endsWith("Bergen")
+                    ? [
+                          about(
+                              "silent-fulfilment.example",
+                              "Silent Fulfilment AS",
+                              "Fulfilment and warehousing for webshops."
+                          ),
+                          about(
+                              "nordic-fulfilment.example",
+                              "Nordic Fulfilment AS",
+                              "Fulfilment and warehousing for webshops across Norway."
+                          ),
+                      ]
+                    : [],
+            ruledOutByResearch: ["Nordic Fulfilment AS"],
+        });
+
+        const unknownArea = {
+            // The first of the run's areas (in the company's country, when that is known).
+            filedUnder: oslo,
+            askedAfterResearch: "Oslo, Norway; Bergen, Norway",
+            // The question the run's listings were asked, so the run's answer, yes or no.
+            verdictKeptUnder: runKey,
+        };
+        expect(Object.keys(seen.companies).sort()).toEqual([
+            "Nordic Fulfilment AS",
+            "Silent Fulfilment AS",
+        ]);
+        expect(seen.companies["Silent Fulfilment AS"]).toEqual({
+            ...unknownArea,
+            calledOutsideTheArea: false,
+        });
+        expect(seen.companies["Nordic Fulfilment AS"]).toMatchObject(unknownArea);
+        expect(store.upserted.map(o => [o.name, o.country, o.region]).sort()).toEqual([
+            ["Nordic Fulfilment AS", "NO", null],
+            ["Silent Fulfilment AS", null, null],
+        ]);
+    });
+
+    it("asks about the run's own areas, not the segment's, when a run covers part of the segment", async () => {
+        const seen = await runOver({
+            runAreas: [bergen],
+            found: () => [
+                about(
+                    "silent-fulfilment.example",
+                    "Silent Fulfilment AS",
+                    "Fulfilment and warehousing for webshops."
+                ),
+            ],
+        });
+
+        expect(seen).toEqual({
+            listingsAskedAbout: ["Bergen, Norway"],
+            companies: {
+                "Silent Fulfilment AS": {
+                    filedUnder: bergen,
+                    askedAfterResearch: "Bergen, Norway",
+                    verdictKeptUnder: bergenKey,
+                    calledOutsideTheArea: false,
+                },
+            },
+        });
+        // The run over Bergen alone asks the narrower question itself.
+        expect(segmentKey(twoAreas, { territories: [bergen] })).toBe(bergenKey);
+    });
+
+    it("asks about every area of the run for a relationship that has no area", async () => {
+        // An imported partner, say: nothing was ever filed for it.
+        const seen = await runOver({
+            found: oneInEach,
+            beforeResearch: () => {
+                relationshipOf("Bergen Fulfilment AS").territory = null;
+            },
+        });
+
+        expect(seen.companies["Bergen Fulfilment AS"]).toMatchObject({
+            filedUnder: null,
+            askedAfterResearch: "Oslo, Norway; Bergen, Norway",
+            verdictKeptUnder: runKey,
+        });
+    });
+
+    it("asks about every area of the run for a lead an earlier run filed under the wrong one", async () => {
+        // A relationship that already exists is left as it was filed, so a
+        // lead from before listings were read for their area still says Oslo.
+        const seen = await runOver({
+            found: oneInEach,
+            beforeResearch: () => {
+                relationshipOf("Bergen Fulfilment AS").territory = oslo;
+            },
+            ruledOutByResearch: ["Oslo Fulfilment AS"],
+        });
+
+        expect(seen.companies["Bergen Fulfilment AS"]).toMatchObject({
+            filedUnder: oslo,
+            askedAfterResearch: "Oslo, Norway; Bergen, Norway",
+            verdictKeptUnder: runKey,
+        });
+        // The company the listing does place in Oslo is still asked about Oslo alone.
+        expect(seen.companies["Oslo Fulfilment AS"]).toMatchObject({
+            filedUnder: oslo,
+            askedAfterResearch: "Oslo, Norway",
+            verdictKeptUnder: osloKey,
+        });
     });
 });

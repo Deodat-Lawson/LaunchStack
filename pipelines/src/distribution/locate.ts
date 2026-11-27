@@ -81,6 +81,52 @@ export function bestTerritoryFit(
     return territories.length === 0 ? "unknown" : best;
 }
 
+/** What a listing gives to place a company by: its location fields and its own words. */
+export interface Listing {
+    country: string | null;
+    region?: string | null;
+    city?: string | null;
+    name?: string | null;
+    description?: string | null;
+}
+
+/**
+ * Whether a company's own listing places it in a territory. Its country and
+ * city decide when they say (territoryFit). When they do not, its words may:
+ * gather reads a region only for the area whose search found a company, so
+ * one found while searching Oslo has "Bergen" in its description and nowhere
+ * else. A country or city known to be elsewhere is not overruled by words.
+ */
+export function listingPlacesIn(listing: Listing, territory: Territory): boolean {
+    const fit = territoryFit(listing, territory);
+    if (fit !== "unknown") return fit === "in";
+    if (!territory.region) return false;
+    const words = [listing.region, listing.city, listing.name, listing.description]
+        .filter((w): w is string => Boolean(w))
+        .join(" ");
+    return mentionsPlace(words, territory.region);
+}
+
+/**
+ * The one of several territories a company's listing places it in: the area
+ * a run files it under. A city or region the listing names is closer than
+ * the whole country around it, and what its fields say goes before its
+ * words. Among equals, the first in the list. Null when the listing names
+ * none of them.
+ */
+export function territoryOfListing(
+    listing: Listing,
+    territories: readonly Territory[]
+): Territory | null {
+    const fits = territories.filter(t => territoryFit(listing, t) === "in");
+    return (
+        fits.find(t => t.region) ??
+        territories.find(t => t.region && listingPlacesIn(listing, t)) ??
+        fits[0] ??
+        null
+    );
+}
+
 /** A two-letter code we know, upper-cased; null otherwise. */
 function knownCode(token: string): string | null {
     const code = token.trim().toUpperCase();

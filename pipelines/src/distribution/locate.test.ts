@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import {
     bestTerritoryFit,
+    listingPlacesIn,
     locateFromEvidence,
     mentionsPlace,
     parsePlace,
     parsePlaces,
     placeLabel,
     territoryFit,
+    territoryOfListing,
 } from "./locate";
 
 describe("locateFromEvidence", () => {
@@ -121,5 +123,87 @@ describe("parsePlace", () => {
     it("labels a territory for people", () => {
         expect(placeLabel({ country: "US", region: "Baltimore" })).toBe("Baltimore, United States");
         expect(placeLabel({ country: "NL" })).toBe("Netherlands");
+    });
+});
+
+describe("territoryOfListing", () => {
+    const oslo = { country: "NO", region: "Oslo" };
+    const bergen = { country: "NO", region: "Bergen" };
+    const norway = { country: "NO" };
+    const sweden = { country: "SE" };
+    /** A listing with nothing but what a test gives it. */
+    const listing = (given: Parameters<typeof listingPlacesIn>[0]) => given;
+
+    it("is the area the listing's fields put the company in, not the first in its country", () => {
+        const inBergen = listing({ country: "NO", region: "Bergen", city: "Bergen" });
+        expect(territoryOfListing(inBergen, [oslo, bergen])).toEqual(bergen);
+        expect(territoryOfListing(inBergen, [bergen, oslo])).toEqual(bergen);
+        expect(territoryOfListing(listing({ country: "SE" }), [oslo, sweden])).toEqual(sweden);
+    });
+
+    it("reads the listing's own words when its fields name no city", () => {
+        // Found while searching Oslo: gather kept no region, the description names Bergen.
+        const words = listing({
+            country: "NO",
+            name: "Vestland Fulfilment AS",
+            description: "Fulfilment and warehousing for webshops in Bergen.",
+        });
+        expect(territoryOfListing(words, [oslo, bergen])).toEqual(bergen);
+        expect(listingPlacesIn(words, bergen)).toBe(true);
+        expect(listingPlacesIn(words, oslo)).toBe(false);
+        // No country known either: naming the city is enough, in the words or in a field.
+        expect(territoryOfListing({ ...words, country: null }, [oslo, bergen])).toEqual(bergen);
+        expect(
+            territoryOfListing(listing({ country: null, city: "Bergen" }), [oslo, bergen])
+        ).toEqual(bergen);
+        // The name counts, as a whole word.
+        const named = listing({ country: null, name: "Bergen Fulfilment AS" });
+        expect(territoryOfListing(named, [oslo, bergen])).toEqual(bergen);
+        expect(territoryOfListing(listing({ country: null, name: "Bergenser AS" }), [bergen])).toBe(
+            null
+        );
+    });
+
+    it("names none when the listing says nothing about where", () => {
+        const silent = listing({ country: "NO", description: "Fulfilment for webshops." });
+        expect(territoryOfListing(silent, [oslo, bergen])).toBeNull();
+        expect(territoryOfListing(listing({ country: null }), [oslo, bergen, sweden])).toBeNull();
+        expect(territoryOfListing(silent, [])).toBeNull();
+        expect(listingPlacesIn(silent, oslo)).toBe(false);
+    });
+
+    it("lets fields go before words, and a city before the country around it", () => {
+        // Fields say Oslo; the description also mentions Bergen.
+        const both = listing({
+            country: "NO",
+            region: "Oslo",
+            description: "Warehouses in Oslo and Bergen.",
+        });
+        expect(territoryOfListing(both, [bergen, oslo])).toEqual(oslo);
+        // Words alone: the first area they name, in the list's order.
+        const wordsOnly = listing({ country: "NO", description: "Warehouses in Oslo and Bergen." });
+        expect(territoryOfListing(wordsOnly, [bergen, oslo])).toEqual(bergen);
+        // A segment with a country and a city in it: the city when the listing names it,
+        expect(territoryOfListing(both, [norway, oslo])).toEqual(oslo);
+        expect(territoryOfListing(wordsOnly, [norway, bergen])).toEqual(bergen);
+        // the country when it names no city of the segment's.
+        const elsewhere = listing({ country: "NO", region: "Tromso" });
+        expect(territoryOfListing(elsewhere, [oslo, norway])).toEqual(norway);
+    });
+
+    it("does not let words overrule a country or city known to be elsewhere", () => {
+        const swedish = listing({
+            country: "SE",
+            description: "Ships from Gothenburg to Oslo and Bergen.",
+        });
+        expect(territoryOfListing(swedish, [oslo, bergen])).toBeNull();
+        expect(listingPlacesIn(swedish, oslo)).toBe(false);
+        const inOslo = listing({ country: "NO", city: "Oslo", description: "Also in Bergen." });
+        expect(listingPlacesIn(inOslo, bergen)).toBe(false);
+        // A whole country is named by the country field alone.
+        expect(listingPlacesIn(listing({ country: null, description: "Norway" }), norway)).toBe(
+            false
+        );
+        expect(listingPlacesIn(listing({ country: "NO" }), norway)).toBe(true);
     });
 });

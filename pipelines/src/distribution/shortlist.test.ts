@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { createShortlistLearner } from "./learn";
 import type { FitVerdict } from "./semantic";
-import { fillShortlist, LEARNING_ROUND, segmentKey, type ShortlistCandidate } from "./shortlist";
+import {
+    fillShortlist,
+    LEARNING_ROUND,
+    researchVerdictKey,
+    segmentKey,
+    type ShortlistCandidate,
+} from "./shortlist";
 import type { PartnerKind } from "./types";
 
 const candidates = (count: number): ShortlistCandidate[] =>
@@ -83,6 +89,64 @@ describe("segmentKey", () => {
             segmentKey(segment)
         );
         expect(segmentKey(segment, null)).toBe(segmentKey(segment));
+    });
+});
+
+describe("researchVerdictKey", () => {
+    const segment = {
+        offering: "Picking robots for fulfilment warehouses",
+        categories: ["fulfilment", "3PL"],
+        constraints: null,
+        partnerKinds: ["distributor", "retailer"] as PartnerKind[],
+        targetTerritories: [{ country: "NL" }, { country: "BE", region: "Flanders" }],
+    };
+    const netherlands = { country: "NL" };
+    const distributor: PartnerKind = "distributor";
+    /** What research asked about: a distributor in the Netherlands. */
+    const narrower = segmentKey(segment, {
+        partnerKinds: [distributor],
+        territories: [netherlands],
+    });
+
+    it("is the run's key either way when the run asks for one kind in one area", () => {
+        const run = { partnerKinds: [distributor], territories: [netherlands] };
+        const asked = { program: segment, run, kind: distributor, territory: netherlands };
+        expect(segmentKey(segment, run)).toBe(narrower);
+        expect(researchVerdictKey({ ...asked, fit: true })).toBe(narrower);
+        expect(researchVerdictKey({ ...asked, fit: false })).toBe(narrower);
+    });
+
+    it("keeps a yes under the run's wider key and a no under the narrower question's", () => {
+        // The run asks for both kinds in both areas.
+        const asked = { program: segment, kind: distributor, territory: netherlands };
+        expect(narrower).not.toBe(segmentKey(segment));
+        expect(researchVerdictKey({ ...asked, fit: true })).toBe(segmentKey(segment));
+        expect(researchVerdictKey({ ...asked, fit: false })).toBe(narrower);
+        // A run over one kind in both areas is still wider than what research asked.
+        const run = { partnerKinds: [distributor] };
+        expect(segmentKey(segment, run)).not.toBe(narrower);
+        expect(researchVerdictKey({ ...asked, run, fit: true })).toBe(segmentKey(segment, run));
+        expect(researchVerdictKey({ ...asked, run, fit: false })).toBe(narrower);
+    });
+
+    it("keeps a yes the run did not ask about under the narrower question's key", () => {
+        const asked = { program: segment, kind: distributor, territory: netherlands };
+        // Filed under the Netherlands by an earlier run, researched again by a run for Flanders.
+        const elsewhere = { territories: [{ country: "BE", region: "Flanders" }] };
+        expect(researchVerdictKey({ ...asked, run: elsewhere, fit: true })).toBe(narrower);
+        // Filed as a distributor, researched again by a run for retailers.
+        const otherKind = { partnerKinds: ["retailer"] as PartnerKind[] };
+        expect(researchVerdictKey({ ...asked, run: otherKind, fit: true })).toBe(narrower);
+    });
+
+    it("takes all the segment's areas as asked when the relationship has none", () => {
+        const asked = { program: segment, kind: distributor, territory: null };
+        const allAreas = segmentKey(segment, { partnerKinds: [distributor] });
+        expect(researchVerdictKey({ ...asked, fit: false })).toBe(allAreas);
+        // A yes for "in any of the areas" answers a run over all of them, not a run over one.
+        expect(researchVerdictKey({ ...asked, fit: true })).toBe(segmentKey(segment));
+        const oneArea = { territories: [netherlands] };
+        expect(researchVerdictKey({ ...asked, run: oneArea, fit: true })).toBe(allAreas);
     });
 });
 

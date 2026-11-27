@@ -3,8 +3,9 @@
  * database: the fit check's verdicts (one row per company, research outranks
  * a later look at the listing), people's own decisions read from the stage of
  * the deal, a second run of a segment that starts from what the first one
- * learned, and a segment whose area moved, which starts the fit check's
- * verdicts afresh. Gated like the other integration suites.
+ * learned, research's narrower no on a segment with two kinds of buyer, and a
+ * segment whose area moved, which starts the fit check's verdicts afresh.
+ * Gated like the other integration suites.
  */
 import { eq } from "drizzle-orm";
 
@@ -428,6 +429,129 @@ describeDb("fit verdicts between runs", () => {
         expect(known.find(e => e.resolveKey === partner.org.resolveKey)).toMatchObject({
             source: "research",
             good: false,
+        });
+    });
+
+    it("keeps research's no about one kind of buyer apart from the whole segment's answer", async () => {
+        // A segment that sells to two kinds of buyer: the run asks the listings about both,
+        // research asks about the one kind each company was filed under.
+        const program = await createProgram({
+            companyId,
+            userId: "u1",
+            input: {
+                name: "Two kinds",
+                offering: "Picking robots for fulfilment warehouses",
+                categories: ["fulfilment"],
+                hsCodes: [],
+                targetTerritories: [{ country: "NL" }],
+                partnerKinds: ["distributor", "retailer"],
+                constraints: null,
+                knownPartnerDomains: [],
+                customerDomains: [],
+            },
+        });
+        const run = await createRun({
+            companyId,
+            programId: program.id,
+            userId: "u1",
+            options: { maxCandidates: 25, mode: "live" },
+        });
+        const ctx = { runId: run.id, companyId, programId: program.id };
+        const prepared = await prepareRun(ctx, ports(pool("Kinds"), []));
+        const runKey = segmentKey(program, run.options);
+
+        const partners = await listPartners(companyId, { programId: program.id });
+        const [ruledOut, confirmed] = prepared.candidateRelationshipIds
+            .slice(0, 2)
+            .map(id => partners.find(item => item.relationship.id === id)!);
+        const askedKey = (partner: (typeof partners)[number]) =>
+            segmentKey(program, {
+                partnerKinds: [partner.relationship.kind],
+                territories: partner.relationship.territory
+                    ? [partner.relationship.territory]
+                    : undefined,
+            });
+        expect(askedKey(ruledOut!)).not.toBe(runKey);
+
+        const research = (fit: boolean): DistributionPorts => ({
+            ...ports([], []),
+            profile: async () => ({
+                outcome: { status: "gate_failed", dossier: null, errors: [] },
+                evidence: [],
+                fetchedUrls: [],
+                turns: 0,
+                usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                playbookHash: "test",
+                promptVersion: "test",
+            }),
+            judgeFit: async ({ candidates }) =>
+                new Map(
+                    candidates.map(c => [
+                        c.id,
+                        { fit, reason: fit ? "Buys these." : "Not a distributor." },
+                    ])
+                ),
+        });
+        await enrichCandidate(ctx, research(false), {
+            relationshipId: ruledOut!.relationship.id,
+            profile: prepared.profile,
+        });
+        await enrichCandidate(ctx, research(true), {
+            relationshipId: confirmed!.relationship.id,
+            profile: prepared.profile,
+        });
+
+        const rowOf = async (partner: (typeof partners)[number]) => {
+            const rows = await testDb.db
+                .select()
+                .from(distributionFitVerdicts)
+                .where(eq(distributionFitVerdicts.programId, program.id));
+            return rows.find(row => row.resolveKey === partner.org.resolveKey)!;
+        };
+        // The no says "not as this kind, here": kept under that question, not the run's.
+        expect(await rowOf(ruledOut!)).toMatchObject({
+            basis: "research",
+            fit: false,
+            segmentKey: askedKey(ruledOut!),
+        });
+        // The yes holds for the run's wider question too.
+        expect(await rowOf(confirmed!)).toMatchObject({
+            basis: "research",
+            fit: true,
+            segmentKey: runKey,
+        });
+
+        // The next run of the whole segment starts from the yes and knows nothing of the no.
+        const known = await listFitExamples({
+            companyId,
+            programId: program.id,
+            segmentKey: runKey,
+        });
+        const by = new Map(known.map(e => [e.resolveKey, e]));
+        expect(by.has(ruledOut!.org.resolveKey)).toBe(false);
+        expect(by.get(confirmed!.org.resolveKey)).toMatchObject({ source: "research", good: true });
+
+        // And its look at the listing counts again: the narrower no does not stand in its way.
+        await saveFitVerdicts({
+            companyId,
+            programId: program.id,
+            runId: run.id,
+            basis: "listing",
+            segmentKey: runKey,
+            verdicts: [
+                {
+                    resolveKey: ruledOut!.org.resolveKey,
+                    name: ruledOut!.org.name,
+                    text: `${ruledOut!.org.name}. ${OPERATOR}`,
+                    fit: true,
+                    reason: "Runs a warehouse.",
+                },
+            ],
+        });
+        expect(await rowOf(ruledOut!)).toMatchObject({
+            basis: "listing",
+            fit: true,
+            segmentKey: runKey,
         });
     });
 

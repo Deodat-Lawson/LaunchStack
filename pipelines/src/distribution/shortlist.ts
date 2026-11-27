@@ -74,6 +74,41 @@ export function segmentKey(
         .slice(0, 32);
 }
 
+/**
+ * The key a verdict of the fit check after research is kept under. That check
+ * asks a narrower question than the run's look at the listings: would this
+ * company buy as the one kind of buyer, in the one area, it was filed under?
+ *
+ * A yes to that is a yes to every question that asks for that kind and area
+ * among others, so it is kept under the run's key and the next run of the
+ * segment starts from it. A no rules out that kind in that area and nothing
+ * more (a company filed under the segment's first area may sit in its
+ * second), so it is kept under the narrower question's own key, where it
+ * cannot stand in for the segment's answer. So is a yes to a kind or area the
+ * run did not ask for. A run that asks for one kind in one area has the same
+ * key both ways.
+ */
+export function researchVerdictKey(args: {
+    program: Parameters<typeof segmentKey>[0];
+    /** The run's own narrowing of the segment (its options), when it has one. */
+    run?: Parameters<typeof segmentKey>[1];
+    /** What the check after research asked about: the relationship's kind and area. */
+    kind: PartnerKind;
+    territory: Territory | null;
+    fit: boolean;
+}): string {
+    const { program, run, kind, territory } = args;
+    // With no area on the relationship the check names all of the segment's.
+    const askedTerritories = territory ? [territory] : program.targetTerritories;
+    const asked = segmentKey(program, { partnerKinds: [kind], territories: askedTerritories });
+    if (!args.fit) return asked;
+    const kinds = run?.partnerKinds?.length ? run.partnerKinds : program.partnerKinds;
+    const territories = run?.territories?.length ? run.territories : program.targetTerritories;
+    const places = new Set(territories.map(placeLabel));
+    const within = kinds.includes(kind) && askedTerritories.every(t => places.has(placeLabel(t)));
+    return within ? segmentKey(program, run) : asked;
+}
+
 export interface FillShortlistArgs {
     /** Candidates in the fixed ranking's order, best first. */
     queue: readonly ShortlistCandidate[];

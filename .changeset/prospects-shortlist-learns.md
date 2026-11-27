@@ -20,7 +20,12 @@ The Prospects fit check learns as it goes, and a run keeps what it learned.
   deals to (`fitDecision`). The fit check's verdicts are kept under the
   question they answered (`segmentKey`: offering, categories, constraints,
   buyer kinds and area, as the run narrowed them), so a segment that was
-  rewritten or moved starts afresh. People's decisions always count.
+  rewritten or moved starts afresh. The check after research asks about the
+  one kind of buyer and the one area a company was filed under: its yes is
+  kept under the run's key, its no under that narrower question's own key
+  (`researchVerdictKey`), so on a segment with several kinds or areas a no to
+  one of them is not taken for the segment's answer. People's decisions
+  always count.
 - A fit check that breaks off part-way no longer leaves a shortlist of only
   the companies it got through: the places it left open go to the next
   companies down the ranking, unchecked. A company named outside the

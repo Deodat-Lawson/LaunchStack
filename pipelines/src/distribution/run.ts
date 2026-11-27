@@ -53,7 +53,7 @@ import {
     type JudgeFit,
     type Relevance,
 } from "./semantic";
-import { fillShortlist, segmentKey } from "./shortlist";
+import { fillShortlist, researchVerdictKey, segmentKey } from "./shortlist";
 import type {
     DiscoveryPlan,
     FitCheckSummary,
@@ -871,8 +871,11 @@ export async function enrichCandidate(
                 console.info(`${LOG_PREFIX} research ruled out ${org.name}: ${verdict.reason}`);
             }
             // What research found outranks the look at the listing: the next
-            // run's ranking learns from it, under the listing's own words and
-            // the key this run's listing verdicts are kept under.
+            // run's ranking learns from it, under the listing's own words. The
+            // question above is narrower than the run's (this one kind, in
+            // this one area), so the verdict is kept under the question it
+            // answers: a yes under the key this run's listing verdicts are
+            // kept under, a no under the narrower question's own key.
             if (verdict)
                 await db
                     .getRun(ctx.runId, ctx.companyId)
@@ -882,7 +885,13 @@ export async function enrichCandidate(
                             programId: ctx.programId,
                             runId: ctx.runId,
                             basis: "research",
-                            segmentKey: segmentKey(program, run?.options),
+                            segmentKey: researchVerdictKey({
+                                program,
+                                run: run?.options,
+                                kind: relationship.kind,
+                                territory: relationship.territory,
+                                fit: verdict.fit,
+                            }),
                             verdicts: [
                                 {
                                     resolveKey: org.resolveKey,

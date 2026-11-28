@@ -173,9 +173,10 @@ export interface FillShortlistArgs {
      * verdict is the answer, taken and taught to the learner exactly as the
      * judge's would be. So a round is the same companies' turns either way,
      * and when the judge would have said what the kept verdicts say, the list
-     * is the very one a run that asks about everyone makes. Nobody jumps the
-     * queue for being known, and a company nobody has judged yet gets its
-     * look as before.
+     * is the very one a run that asks about everyone makes. (With `maxChecks`
+     * the run can go further than that one: a verdict in hand is not a check.
+     * A run does not set it.) Nobody jumps the queue for being known, and a
+     * company nobody has judged yet gets its look as before.
      */
     known?: ReadonlyMap<string, FitVerdict> | null;
     /**

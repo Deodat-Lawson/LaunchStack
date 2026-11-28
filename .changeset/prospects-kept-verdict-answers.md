@@ -10,9 +10,10 @@ chat model about the same company again.
   and its verdict is the answer, taken and taught to the learner exactly as
   the judge's would be. So a round is the same companies' turns with or
   without them, and when the judge would have repeated the kept verdicts the
-  shortlist is the very one a run that asks about everyone makes. The result
-  gains `known` (the ids answered that way, in order); `checked`, `rounds`
-  and `verdicts` count only what `judge` was asked.
+  shortlist is the very one a run that asks about everyone makes (without
+  `maxChecks`, which a run does not set: a verdict in hand is not a check).
+  The result gains `known` (the ids answered that way, in order); `checked`,
+  `rounds` and `verdicts` count only what `judge` was asked.
 - `standingVerdict` decides whether a kept verdict still answers for a
   company that was gathered again. The question is matched by the caller: the
   verdict was kept under the run's `segmentKey`. A verdict given on the
@@ -32,8 +33,9 @@ chat model about the same company again.
   person's decision outranks the fit check's, here as in `listFitExamples`.
   Without this a research no could keep a company a person had qualified off
   the run's list.
-- `saveFitVerdicts` writes only what the fit check said in this run, so a
-  verdict that answered keeps its date and does not outlive its 90 days. A
+- The resolve step keeps only what the fit check said in this run (it passes
+  `saveFitVerdicts` those verdicts and no others), so a verdict that answered
+  keeps its date and does not outlive its 90 days. In `saveFitVerdicts`, a
   later look at the listing still leaves a research verdict for the same
   question in place, but only while that verdict answers: a yes from research
   older than 90 days is replaced by what the listing says now.
@@ -41,8 +43,9 @@ chat model about the same company again.
   asked about. `rejected` counts a kept no that answered as well.
 
 A failure to read the kept verdicts never stops a run: every company is
-asked about, as on a first run. The fit check after research still asks every
-time, since it reads what research found, not the listing. On a segment with
-several kinds of buyer or areas, research's no is kept under its narrower
-question (`researchVerdictKey`) and does not answer a run of the whole
-segment.
+asked about, as on a first run. What is spared is the look at the listings: a
+company that makes the list is still researched, and the fit check after
+research still asks every time, since it reads what research found, not the
+listing. Research may ask a narrower question than the run (one kind of buyer,
+one area); its no is then kept under that question (`researchVerdictKey`) and
+does not answer a run of the whole segment.

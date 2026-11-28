@@ -322,9 +322,18 @@ ranking from them and from your own decisions on its deals (qualified,
 pursued or won is a yes; Not a fit is a no). The fit check's verdicts answer
 one question: rewrite what the segment sells, who buys it or what rules a
 company out, or move its area, and they start afresh; your own decisions
-always count. The run sheet's Shortlist step has a Fit check row: how many
-companies were read, how many were turned away and, from the second run on,
-how many earlier verdicts the ranking started from. If the fit check fails
+always count. A kept verdict is also the answer the next time the same
+company is gathered for the same question: the run does not ask the chat
+model about it again. A verdict given on a listing answers for 90 days, as
+long as the listing reads as it did; a yes from research answers for 90 days
+whatever the listing says; a no from research stands, so that company is
+neither read nor researched again. To see it, run a segment twice: the
+second run reads only companies the first never got an answer on. The run
+sheet's Shortlist step has a Fit check row: how many companies were read,
+how many were known (answered by a kept verdict, said only when there were
+any: "5 read, 12 known, 1 turned away") and how many were turned away. On a
+later run where none were known, the right of the row says how many earlier
+verdicts the ranking started from. If the fit check fails
 part-way the row says where it stopped, and the places it left open go to the
 next companies by meaning, unchecked (a company named outside the area that
 was never read stays out); the run's warnings say so. They also say how many

@@ -5,9 +5,14 @@
  * the deal, a second run of a segment that starts from what the first one
  * learned, research's narrower no on a segment with two kinds of buyer, and a
  * segment whose area moved, which starts the fit check's verdicts afresh.
+ *
+ * And a kept verdict as the answer: a later run of the same segment asks the
+ * fit check only about companies it has no standing verdict on (ninety days
+ * for a verdict on an unchanged listing and for research's yes; research's no
+ * stands).
  * Gated like the other integration suites.
  */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { configureDatabase } from "@launchstack/store/client";
 import { company } from "@launchstack/store/schema";
@@ -22,6 +27,7 @@ import {
     createRun,
     importPartners,
     listFitExamples,
+    listKeptVerdicts,
     listPartners,
     saveFitVerdicts,
     transitionStage,
@@ -618,5 +624,357 @@ describeDb("fit verdicts between runs", () => {
         const stored = await keysStored();
         expect(stored.get(belgian)).toBe(second.rounds.flat().length);
         expect(stored.get(dutch)).toBe(firstAsked);
+    });
+
+    describe("a kept verdict as the answer", () => {
+        const DAY = 24 * 60 * 60 * 1000;
+        /** One run of a segment over these companies; `byWords` takes the fixed order. */
+        const start = async (program: { id: string }, companies: CompanyHit[], byWords = false) => {
+            const run = await createRun({
+                companyId,
+                programId: program.id,
+                userId: "u1",
+                options: { maxCandidates: 25, mode: "live" },
+            });
+            const rounds: string[][] = [];
+            const prepared = await prepareRun(
+                { runId: run.id, companyId, programId: program.id },
+                { ...ports(companies, rounds), ...(byWords ? { embed: null } : {}) }
+            );
+            return { run, rounds, prepared, asked: rounds.flat() };
+        };
+        const rowsOf = async (program: { id: string }) =>
+            new Map(
+                (
+                    await testDb.db
+                        .select()
+                        .from(distributionFitVerdicts)
+                        .where(eq(distributionFitVerdicts.programId, program.id))
+                ).map(row => [row.name, row])
+            );
+        /** Change a kept row behind the pipeline's back, as time or a rewritten listing would. */
+        const alter = (
+            program: { id: string },
+            name: string,
+            set: Partial<{ judgedAt: Date; text: string }>
+        ) =>
+            testDb.db
+                .update(distributionFitVerdicts)
+                .set(set)
+                .where(
+                    and(
+                        eq(distributionFitVerdicts.programId, program.id),
+                        eq(distributionFitVerdicts.name, name)
+                    )
+                );
+        /** Research on one shortlisted company, ending in the fit check's yes or no. */
+        const research = async (
+            program: { id: string },
+            run: { id: string },
+            profile: Awaited<ReturnType<typeof prepareRun>>["profile"],
+            name: string,
+            fit: boolean
+        ) => {
+            const partner = (await listPartners(companyId, { programId: program.id })).find(
+                item => item.org.name === name
+            )!;
+            await enrichCandidate(
+                { runId: run.id, companyId, programId: program.id },
+                {
+                    ...ports([], []),
+                    profile: async () => ({
+                        outcome: { status: "gate_failed", dossier: null, errors: [] },
+                        evidence: [],
+                        fetchedUrls: [],
+                        turns: 0,
+                        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                        playbookHash: "test",
+                        promptVersion: "test",
+                    }),
+                    judgeFit: async ({ candidates }) =>
+                        new Map(
+                            candidates.map(c => [
+                                c.id,
+                                { fit, reason: fit ? "Buys these." : "Closed last year." },
+                            ])
+                        ),
+                },
+                { relationshipId: partner.relationship.id, profile }
+            );
+            return partner;
+        };
+
+        it("asks a later run of the segment only about companies it has no standing verdict on", async () => {
+            const program = await newProgram("Same pool again");
+            const companies = pool("Again");
+
+            const first = await start(program, companies);
+            const judged = new Set(first.asked);
+            expect(first.prepared.fitCheck!.known).toBeUndefined();
+            const kept = await rowsOf(program);
+            expect(kept.size).toBe(judged.size);
+
+            // The same companies are gathered again.
+            const second = await start(program, companies);
+            expect(second.asked.filter(name => judged.has(name))).toEqual([]);
+            expect(second.prepared.fitCheck).toMatchObject({
+                checked: second.asked.length,
+                learning: true,
+                startedFrom: judged.size,
+            });
+            expect(second.prepared.fitCheck!.known).toBeGreaterThan(0);
+            expect(second.prepared.fitCheck!.checked).toBeLessThan(
+                first.prepared.fitCheck!.checked
+            );
+            expect(second.prepared.candidateRelationshipIds).toHaveLength(25);
+
+            // A verdict that answered keeps its run and its date: it is not written
+            // back as today's. What was asked this time is kept under this run.
+            const after = await rowsOf(program);
+            expect(after.size).toBe(judged.size + second.asked.length);
+            for (const [name, row] of kept) {
+                expect(after.get(name)!.runId).toBe(first.run.id);
+                expect(after.get(name)!.judgedAt.getTime()).toBe(row.judgedAt.getTime());
+            }
+            for (const name of second.asked) expect(after.get(name)!.runId).toBe(second.run.id);
+
+            // And once more: nobody either run was told about is asked again.
+            const third = await start(program, companies);
+            expect(
+                third.asked.filter(name => judged.has(name) || second.asked.includes(name))
+            ).toEqual([]);
+        });
+
+        it("asks again where a verdict ran out or the listing changed, lets research's no stand, and keeps the same list otherwise", async () => {
+            const program = await newProgram("Standing verdicts");
+            const companies = pool("Kept");
+            const name = (rest: string) => `Kept ${rest}`;
+
+            // By words the order of turns is the same on every run: all sixty are asked about.
+            const first = await start(program, companies, true);
+            expect(first.asked).toHaveLength(60);
+            const shortlistOf = async (prepared: (typeof first)["prepared"]) => {
+                const partners = await listPartners(companyId, { programId: program.id });
+                return prepared.candidateRelationshipIds.map(
+                    id => partners.find(item => item.relationship.id === id)!.org.name
+                );
+            };
+            const before = await shortlistOf(first.prepared);
+            expect(before).toHaveLength(25);
+
+            // Nothing changed: the second run asks nobody and makes the same list.
+            const same = await start(program, companies, true);
+            expect(same.rounds).toEqual([]);
+            expect(same.prepared.fitCheck).toMatchObject({
+                checked: 0,
+                known: 60,
+                rounds: 0,
+                rejected: 30,
+            });
+            expect(await shortlistOf(same.prepared)).toEqual(before);
+
+            // Research rules one company out and confirms two.
+            const profile = first.prepared.profile;
+            const ruledOut = await research(program, first.run, profile, name("Operator 7"), false);
+            await research(program, first.run, profile, name("Operator 8"), true);
+            await research(program, first.run, profile, name("Operator 9"), true);
+            const key = segmentKey(program);
+            expect((await rowsOf(program)).get(name("Operator 7"))).toMatchObject({
+                basis: "research",
+                fit: false,
+                segmentKey: key,
+            });
+
+            // Time passes: two listing verdicts and one of research's yes are past
+            // ninety days, research's no is over a year old, and one listing was
+            // judged on other words than it shows today.
+            const tooOld = new Date(Date.now() - 91 * DAY);
+            await alter(program, name("Operator 3"), { judgedAt: tooOld });
+            await alter(program, name("Agency 2"), { judgedAt: tooOld });
+            await alter(program, name("Operator 9"), { judgedAt: tooOld });
+            await alter(program, name("Operator 7"), {
+                judgedAt: new Date(Date.now() - 400 * DAY),
+                text: "Kept Operator 7 BV.",
+            });
+            await alter(program, name("Operator 8"), { text: "Kept Operator 8 BV." });
+            await alter(program, name("Operator 5"), {
+                text: "Kept Operator 5. Web design studio.",
+            });
+
+            const again = await start(program, companies, true);
+            expect([...again.asked].sort()).toEqual(
+                ["Agency 2", "Operator 3", "Operator 5", "Operator 9"].map(name)
+            );
+            expect(again.prepared.fitCheck).toMatchObject({
+                checked: 4,
+                known: 56,
+                // The thirty agencies, and the company research ruled out.
+                rejected: 31,
+            });
+            const list = await shortlistOf(again.prepared);
+            expect(list).toHaveLength(25);
+            expect(list).not.toContain(name("Operator 7"));
+            expect(list).toContain(name("Operator 8"));
+            // The company research ruled out is not researched a second time either.
+            expect(again.prepared.candidateRelationshipIds).not.toContain(ruledOut.relationship.id);
+
+            const rows = await rowsOf(program);
+            // Research's no stands as it was; its confirmed yes still answers.
+            expect(rows.get(name("Operator 7"))).toMatchObject({
+                basis: "research",
+                fit: false,
+                runId: first.run.id,
+            });
+            expect(rows.get(name("Operator 8"))).toMatchObject({
+                basis: "research",
+                fit: true,
+                runId: first.run.id,
+            });
+            // Research's yes had run out, so what the listing says now is kept in its place.
+            expect(rows.get(name("Operator 9"))).toMatchObject({
+                basis: "listing",
+                fit: true,
+                runId: again.run.id,
+            });
+            // The ones asked again are kept afresh, on today's words.
+            for (const asked of ["Agency 2", "Operator 3", "Operator 5"].map(name)) {
+                const row = rows.get(asked)!;
+                expect(row.runId).toBe(again.run.id);
+                expect(Date.now() - row.judgedAt.getTime()).toBeLessThan(DAY);
+            }
+            expect(rows.get(name("Operator 5"))!.text).toContain(OPERATOR);
+
+            // So the next run asks nobody.
+            const next = await start(program, companies, true);
+            expect(next.rounds).toEqual([]);
+            expect(next.prepared.fitCheck).toMatchObject({ checked: 0, known: 60, rejected: 31 });
+        });
+
+        it("reads kept verdicts for one question and the companies asked for, however many", async () => {
+            const program = await newProgram("Kept rows");
+            const key = segmentKey(program);
+            const other = segmentKey({
+                ...program,
+                offering: "Shelving for fulfilment warehouses",
+            });
+            const verdicts = (from: number, count: number, fit: boolean) =>
+                Array.from({ length: count }, (_, i) => ({
+                    resolveKey: `d:kept-${from + i}.example`,
+                    name: `Kept ${from + i}`,
+                    text: `Kept ${from + i}. ${fit ? OPERATOR : AGENCY}`,
+                    fit,
+                    reason: fit ? "Runs a warehouse." : null,
+                }));
+            const save = (segment: string, rows: ReturnType<typeof verdicts>) =>
+                saveFitVerdicts({
+                    companyId,
+                    programId: program.id,
+                    runId: null,
+                    basis: "listing",
+                    segmentKey: segment,
+                    verdicts: rows,
+                });
+            // More rows than one query asks for at a time, and some under another question.
+            await save(key, verdicts(0, 620, true));
+            await save(other, verdicts(620, 5, false));
+
+            const asked = [
+                ...Array.from({ length: 610 }, (_, i) => `d:kept-${i}.example`),
+                "d:kept-622.example",
+                "d:never-met.example",
+                // A key given twice is one company.
+                "d:kept-0.example",
+            ];
+            const kept = await listKeptVerdicts({
+                companyId,
+                programId: program.id,
+                segmentKey: key,
+                resolveKeys: asked,
+            });
+            expect(kept).toHaveLength(610);
+            expect(new Set(kept.map(row => row.resolveKey)).size).toBe(610);
+            expect(kept[0]).toMatchObject({
+                basis: "listing",
+                fit: true,
+                reason: "Runs a warehouse.",
+            });
+            expect(kept[0]!.judgedAt).toBeInstanceOf(Date);
+            expect(kept.find(row => row.resolveKey === "d:kept-3.example")!.text).toBe(
+                `Kept 3. ${OPERATOR}`
+            );
+            // The other question's verdicts are its own.
+            const others = await listKeptVerdicts({
+                companyId,
+                programId: program.id,
+                segmentKey: other,
+                resolveKeys: asked,
+            });
+            expect(others.map(row => [row.resolveKey, row.fit, row.reason])).toEqual([
+                ["d:kept-622.example", false, null],
+            ]);
+            expect(
+                await listKeptVerdicts({
+                    companyId,
+                    programId: program.id,
+                    segmentKey: key,
+                    resolveKeys: [],
+                })
+            ).toEqual([]);
+        });
+
+        it("lets a look at the listing replace research's yes once it has run out, never research's no", async () => {
+            const program = await newProgram("Research ages");
+            const key = segmentKey(program);
+            const verdict = (name: string, fit: boolean) => ({
+                resolveKey: `d:${name}.example`,
+                name,
+                text: `${name}. ${OPERATOR}`,
+                fit,
+                reason: fit ? "Runs a warehouse." : "Closed last year.",
+            });
+            const save = (
+                basis: "listing" | "research",
+                ...verdicts: ReturnType<typeof verdict>[]
+            ) =>
+                saveFitVerdicts({
+                    companyId,
+                    programId: program.id,
+                    runId: null,
+                    basis,
+                    segmentKey: key,
+                    verdicts,
+                });
+            const state = async () =>
+                Object.fromEntries(
+                    [...(await rowsOf(program)).values()].map(row => [
+                        row.name,
+                        `${row.basis}:${row.fit}`,
+                    ])
+                );
+
+            await save(
+                "research",
+                verdict("fresh", true),
+                verdict("aged", true),
+                verdict("out", false)
+            );
+            await alter(program, "aged", { judgedAt: new Date(Date.now() - 91 * DAY) });
+            await alter(program, "out", { judgedAt: new Date(Date.now() - 400 * DAY) });
+
+            await save(
+                "listing",
+                verdict("fresh", false),
+                verdict("aged", false),
+                verdict("out", true)
+            );
+            expect(await state()).toEqual({
+                // Research's recent yes still outranks the listing.
+                fresh: "research:true",
+                // Past ninety days a run asks again, and keeps what it hears.
+                aged: "listing:false",
+                // Research's no stands however old it is.
+                out: "research:false",
+            });
+        });
     });
 });

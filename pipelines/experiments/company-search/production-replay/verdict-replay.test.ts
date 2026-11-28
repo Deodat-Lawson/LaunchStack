@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SIMULATION } from "../e4-whom-to-check/config";
+import { AGAIN_POOLS } from "./later-run";
 import { offlineEmbedder, REPLAY_MODELS } from "./models";
 import { JUDGED_SEGMENT, readVerdictResults } from "./run";
 import { LOCAL_MODEL, recordingsPresent } from "./vectors";
@@ -53,6 +54,25 @@ describe.skipIf(!recorded)("production replay: the shortlist on real fit-check v
                 // poorly against an English brief), real verdicts rescue it.
                 if (model.id === LOCAL_MODEL)
                     expect(summary.judged.vsToday.learner.found100.mean).toBeGreaterThan(30);
+
+                // The same segment run again: a kept verdict answers at the company's
+                // turn, so the turns and the list are those of a run that asks about
+                // everyone, and the fit check hears of fewer companies.
+                for (const pool of AGAIN_POOLS) {
+                    const again = summary.laterRun.again[pool];
+                    expect(again.sameList).toBe(25);
+                    expect(again.keptAnswers.asked + again.keptAnswers.known).toBeCloseTo(
+                        again.asksAgain.asked,
+                        1
+                    );
+                    expect(again.keptAnswers.asked).toBeLessThan(again.asksAgain.asked);
+                    expect(again.keptAnswers.calls).toBeLessThanOrEqual(again.asksAgain.calls);
+                    expect(again.saved.asked.lo).toBeGreaterThan(0);
+                }
+                // The more of the companies a run has met, the more it is spared.
+                expect(summary.laterRun.again.same.savedShare).toBeGreaterThan(
+                    summary.laterRun.again.halfNew.savedShare
+                );
 
                 if (full) expect(summary).toEqual(readVerdictResults()?.byEmbedding[model.id]);
             },

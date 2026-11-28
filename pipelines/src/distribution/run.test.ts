@@ -27,8 +27,29 @@ const store = vi.hoisted(() => ({
     saved: [] as Array<{
         basis: string;
         segmentKey: string;
-        verdicts: Array<{ resolveKey: string; name: string; text: string; fit: boolean }>;
+        verdicts: Array<{
+            resolveKey: string;
+            name: string;
+            text: string;
+            fit: boolean;
+            reason?: string | null;
+        }>;
     }>,
+    /** The kept verdicts table, as listKeptVerdicts reads it: one row per company. */
+    kept: [] as Array<{
+        resolveKey: string;
+        name: string;
+        text: string;
+        fit: boolean;
+        reason: string | null;
+        basis: "listing" | "research";
+        segmentKey: string;
+        judgedAt: Date;
+    }>,
+    /** Every listKeptVerdicts call. */
+    keptReads: [] as Array<{ segmentKey: string; resolveKeys: readonly string[] }>,
+    /** Set to make listKeptVerdicts fail. */
+    keptError: null as Error | null,
 }));
 
 vi.mock("@launchstack/tools/company-context", () => ({
@@ -62,6 +83,14 @@ vi.mock("./db", () => ({
     listFitExamples: async () => store.examples,
     saveFitVerdicts: async (args: (typeof store.saved)[number]) => {
         store.saved.push(args);
+    },
+    // As the query does: this question's verdicts on these companies, nobody else's.
+    listKeptVerdicts: async (args: (typeof store.keptReads)[number]) => {
+        store.keptReads.push(args);
+        if (store.keptError) throw store.keptError;
+        return store.kept.filter(
+            row => row.segmentKey === args.segmentKey && args.resolveKeys.includes(row.resolveKey)
+        );
     },
     upsertCandidateRelationships: async ({
         items,
@@ -200,6 +229,9 @@ beforeEach(() => {
     store.wonCalls = 0;
     store.examples = [];
     store.saved = [];
+    store.kept = [];
+    store.keptReads = [];
+    store.keptError = null;
 });
 
 describe("prepareRun discovery", () => {
@@ -600,5 +632,237 @@ describe("prepareRun with a ranking that learns", () => {
         const narrowed = segmentKey(store.program as ProgramRecord, options);
         expect(store.saved[0]!.segmentKey).toBe(narrowed);
         expect(narrowed).not.toBe(segmentKey(store.program as ProgramRecord));
+    });
+
+    describe("on a segment it has run before", () => {
+        const DAY = 24 * 60 * 60 * 1000;
+        /**
+         * Put what the run just kept into the table, one row per company as
+         * ./db's saveFitVerdicts keeps them, and clear the slate for the next run.
+         */
+        function keep(): void {
+            for (const call of store.saved)
+                for (const v of call.verdicts) {
+                    const row = {
+                        resolveKey: v.resolveKey,
+                        name: v.name,
+                        text: v.text,
+                        fit: v.fit,
+                        reason: v.reason ?? null,
+                        basis: call.basis as "listing" | "research",
+                        segmentKey: call.segmentKey,
+                        judgedAt: new Date(),
+                    };
+                    const at = store.kept.findIndex(k => k.resolveKey === row.resolveKey);
+                    if (at < 0) store.kept.push(row);
+                    else store.kept[at] = row;
+                }
+            store.examples = store.kept.map(row => ({
+                resolveKey: row.resolveKey,
+                text: row.text,
+                good: row.fit,
+                source: row.basis,
+            }));
+            store.saved = [];
+            store.keptReads = [];
+            store.upserted = [];
+            store.shortlist = [];
+        }
+        const keptOn = (name: string) => store.kept.find(row => row.name === name)!;
+        /** Companies matched by words: the fixed order, the same turns on every run. */
+        const byWords = (rounds: string[][]): DistributionPorts => ({
+            ...learningPorts(rounds),
+            embed: null,
+        });
+        const savedNames = (): string[] =>
+            store.saved.flatMap(call => call.verdicts.map(v => v.name)).sort();
+
+        it("asks the fit check only about companies it has no standing verdict on", async () => {
+            const first: string[][] = [];
+            await prepareRun(ctx, learningPorts(first));
+            const judged = new Set(first.flat());
+            keep();
+
+            // What the second run does when it asks about everyone again: the same
+            // start, with no kept verdict to answer for anybody.
+            const table = store.kept;
+            store.kept = [];
+            const everyone: string[][] = [];
+            await prepareRun(ctx, learningPorts(everyone));
+            const asksAgain = { asked: everyone.flat(), list: shortlisted() };
+            expect(asksAgain.asked.filter(name => judged.has(name)).length).toBeGreaterThan(0);
+            store.kept = table;
+            store.saved = [];
+            store.keptReads = [];
+
+            const second: string[][] = [];
+            const prepared = await prepareRun(ctx, learningPorts(second));
+            const asked = second.flat();
+
+            // Nobody the first run got an answer on is asked about a second time:
+            // the fit check hears of the others, in the order it would have.
+            expect(asked.filter(name => judged.has(name))).toEqual([]);
+            expect(asked).toEqual(asksAgain.asked.filter(name => !judged.has(name)));
+            expect(prepared.fitCheck).toMatchObject({
+                checked: asked.length,
+                known: asksAgain.asked.length - asked.length,
+                learning: true,
+                // The ranking still starts from everything the first run learned.
+                startedFrom: judged.size,
+            });
+            expect(prepared.fitCheck!.known).toBeGreaterThan(0);
+            // And the list is the very one asking about everyone again would make.
+            expect(shortlisted()).toEqual(asksAgain.list);
+            expect(shortlisted()).toHaveLength(25);
+            expect(shortlisted().every(isOperator)).toBe(true);
+            // Only what the fit check said this time is kept: an answer taken
+            // from the table is not written back under today's date.
+            expect(savedNames()).toEqual([...asked].sort());
+            // One read, for this run's question and this run's companies.
+            expect(store.keptReads).toHaveLength(1);
+            expect(store.keptReads[0]!.segmentKey).toBe(segmentKey(program));
+            expect(store.keptReads[0]!.resolveKeys).toHaveLength(companies.length);
+        });
+
+        it("asks nobody and makes the same list when every verdict still stands", async () => {
+            const first: string[][] = [];
+            await prepareRun(ctx, byWords(first));
+            const judged = first.flat();
+            const before = shortlisted();
+            expect(before).toHaveLength(25);
+            keep();
+
+            const second: string[][] = [];
+            const prepared = await prepareRun(ctx, byWords(second));
+
+            expect(second).toEqual([]);
+            expect(prepared.fitCheck).toEqual({
+                checked: 0,
+                known: judged.length,
+                rounds: 0,
+                rejected: judged.filter(name => !isOperator(name)).length,
+                learning: false,
+                startedFrom: 0,
+            });
+            expect(shortlisted()).toEqual(before);
+            expect(prepared.warnings.join(" ")).toContain(
+                `${judged.filter(name => !isOperator(name)).length} the fit check judged`
+            );
+            expect(savedNames()).toEqual([]);
+        });
+
+        it("asks again where a verdict is too old or was given on other words, and lets research's no stand", async () => {
+            const first: string[][] = [];
+            await prepareRun(ctx, byWords(first));
+            const judged = first.flat();
+            keep();
+
+            const tooOld = new Date(Date.now() - 91 * DAY);
+            // Given on the listing more than ninety days ago: a yes, and a no.
+            keptOn("Operator 3").judgedAt = tooOld;
+            keptOn("Agency 2").judgedAt = tooOld;
+            // The listing read differently when this one was judged.
+            keptOn("Operator 5").text = "Operator 5. Web design studio.";
+            // Research ruled this one out over a year ago, and its listing has changed since.
+            Object.assign(keptOn("Operator 7"), {
+                basis: "research",
+                fit: false,
+                reason: "Closed last year.",
+                text: "Operator 7 BV.",
+                judgedAt: new Date(Date.now() - 400 * DAY),
+            });
+            // Research confirmed this one last week, on other words than today's listing.
+            Object.assign(keptOn("Operator 8"), { basis: "research", text: "Operator 8 BV." });
+            // And this one more than ninety days ago.
+            Object.assign(keptOn("Operator 9"), {
+                basis: "research",
+                text: "Operator 9 BV.",
+                judgedAt: tooOld,
+            });
+
+            const second: string[][] = [];
+            const prepared = await prepareRun(ctx, byWords(second));
+
+            expect(second.flat().sort()).toEqual([
+                "Agency 2",
+                "Operator 3",
+                "Operator 5",
+                "Operator 9",
+            ]);
+            expect(prepared.fitCheck).toMatchObject({
+                checked: 4,
+                known: judged.length - 4,
+                // Every agency as before, and the company research had ruled out.
+                rejected: judged.filter(name => !isOperator(name)).length + 1,
+            });
+            const names = shortlisted();
+            expect(names).toHaveLength(25);
+            expect(names).not.toContain("Operator 7");
+            expect(names).toContain("Operator 8");
+            expect(savedNames()).toEqual(["Agency 2", "Operator 3", "Operator 5", "Operator 9"]);
+        });
+
+        it("starts afresh when the segment asks another question", async () => {
+            const first: string[][] = [];
+            await prepareRun(ctx, byWords(first));
+            keep();
+            store.program = { ...program, offering: "Shelving for fulfilment warehouses" };
+
+            const second: string[][] = [];
+            const prepared = await prepareRun(ctx, byWords(second));
+            expect(store.keptReads[0]!.segmentKey).not.toBe(segmentKey(program));
+            expect(second.flat().length).toBeGreaterThanOrEqual(25);
+            expect(prepared.fitCheck!.known).toBeUndefined();
+        });
+
+        it("asks about everyone when the kept verdicts cannot be read", async () => {
+            const first: string[][] = [];
+            await prepareRun(ctx, byWords(first));
+            keep();
+            store.keptError = new Error("database down");
+
+            const second: string[][] = [];
+            const prepared = await prepareRun(ctx, byWords(second));
+            expect(second.flat().sort()).toEqual([...first.flat()].sort());
+            expect(prepared.fitCheck!.known).toBeUndefined();
+            expect(shortlisted()).toHaveLength(25);
+        });
+
+        it("does not hand a place a broken-off fit check left open to a company turned away before", async () => {
+            // An earlier run was told no about everyone; research's no on the agencies stands.
+            const ports = byWords([]);
+            await prepareRun(ctx, {
+                ...ports,
+                judgeFit: async ({ candidates }) =>
+                    new Map(candidates.map(c => [c.id, { fit: false, reason: "No." }])),
+            });
+            keep();
+            store.kept = store.kept.filter(row => !isOperator(row.name));
+            for (const row of store.kept) row.basis = "research";
+            store.examples = store.examples.filter(e => !isOperator(e.text));
+            expect(store.kept).toHaveLength(AGENCIES);
+
+            // This run's fit check fails on its first call.
+            const prepared = await prepareRun(ctx, {
+                ...learningPorts([]),
+                judgeFit: async () => {
+                    throw new Error("model down");
+                },
+            });
+
+            expect(prepared.fitCheck).toMatchObject({ checked: 0, incomplete: true });
+            // By meaning alone the agencies lead the ranking; none of them gets a place.
+            const names = shortlisted();
+            expect(names).toHaveLength(25);
+            expect(names.every(isOperator)).toBe(true);
+            expect(prepared.warnings.some(w => w === COULD_NOT_RUN || w === COULD_NOT_FINISH)).toBe(
+                true
+            );
+        });
+
+        it("reads no kept verdicts when there is no fit check to spare", async () => {
+            await prepareRun(ctx, learningPorts([], false));
+            expect(store.keptReads).toEqual([]);
+        });
     });
 });

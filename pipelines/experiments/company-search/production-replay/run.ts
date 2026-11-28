@@ -143,6 +143,8 @@ function verdictDesign(byEmbedding: Record<string, unknown>): Record<string, unk
         candidates: `a seed's ${SIMULATION.subsample * 100}% draw of the pool, in today's order`,
         laterRun:
             "the pool is split in two at random. A first run fills its shortlist on one half with the learner and keeps its verdicts; a second run meets the other half three ways: today's ranking, the learner starting from nothing (`fresh`), and the learner starting from the kept verdicts (`seeded`)",
+        sameSegmentAgain:
+            "`laterRun.again`: a second run gathers companies the first one met, either its whole half again (`same`) or half of that half and as many new companies (`halfNew`), and fills 25 places from the learner started on the kept verdicts. `asksAgain` puts everyone whose turn comes to the fit check; `keptAnswers` takes the first run's verdict for a company it met (src/distribution/shortlist.ts, `known`). `asked` is companies the fit check is asked about, `calls` its model calls at twenty companies a call, `sameList` the places of the two shortlists that hold the same company. Every kept verdict stands here: the listings do not change and no time passes",
         embeddingModels: embeddingModels(byEmbedding),
         intervals:
             "95% percentile bootstrap over the seeds of this one pool: they say how stable the figure is on this pool, not how far it carries to another",

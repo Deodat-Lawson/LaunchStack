@@ -132,7 +132,7 @@ const run = (over: Partial<RunRecord>): RunRecord => ({
 /** A completed run whose shortlist went through the fit check. */
 const fitChecked = (
     startedFrom: number,
-    over: { checked?: number; incomplete?: boolean } = {}
+    over: { checked?: number; known?: number; rejected?: number; incomplete?: boolean } = {}
 ): RunRecord =>
     run({
         summary: {
@@ -157,6 +157,9 @@ describe("adapter copies say their English field exactly", () => {
             toRunDto(fitChecked(1)),
             toRunDto(fitChecked(0, { checked: 10, incomplete: true })),
             toRunDto(fitChecked(2, { checked: 0, incomplete: true })),
+            toRunDto(fitChecked(18, { checked: 5, known: 12, rejected: 1 })),
+            toRunDto(fitChecked(18, { checked: 0, known: 17, rejected: 2 })),
+            toRunDto(fitChecked(18, { checked: 0, known: 12, incomplete: true })),
             toRunDto(run({ status: "enriching", summary: null }), {
                 profiled: 1,
                 shortlisted: 3,
@@ -334,6 +337,26 @@ describe("in Chinese", () => {
         expect(en(row(35).rightCopy)).toBe("35 earlier verdicts");
         expect(en(row(1).rightCopy)).toBe("1 earlier verdict");
         expect(zh(row(1).rightCopy)).toBe("此前 1 条判断");
+    });
+
+    it("words a fit check that did not have to ask about every company", () => {
+        const row = (over: Parameters<typeof fitChecked>[1]) =>
+            toRunDto(fitChecked(18, over)).steps.find(s => s.id === "shortlist")!.children![0]!;
+        const again = row({ checked: 5, known: 12, rejected: 1 });
+        expect(en(again.detailCopy)).toBe("5 read, 12 known, 1 turned away");
+        expect(zh(again.detailCopy)).toBe("已读 5 家，已知 12 家，排除 1 家");
+        // No room on the row for the count of earlier verdicts as well.
+        expect(again.rightCopy).toBeNull();
+        const all = row({ checked: 0, known: 17, rejected: 2 });
+        expect(en(all.detailCopy)).toBe("0 read, 17 known, 2 turned away");
+        expect(zh(all.detailCopy)).toBe("已读 0 家，已知 17 家，排除 2 家");
+        // It broke off after kept verdicts had already answered for some.
+        const stopped = row({ checked: 0, known: 12, incomplete: true });
+        expect(en(stopped.detailCopy)).toBe("stopped after 0 read, 12 known");
+        expect(zh(stopped.detailCopy)).toBe("已读 0 家、已知 12 家后中断");
+        const later = row({ checked: 10, known: 3, incomplete: true });
+        expect(en(later.detailCopy)).toBe("stopped after 10 read, 3 known");
+        expect(zh(later.detailCopy)).toBe("已读 10 家、已知 3 家后中断");
     });
 
     it("words a fit check that broke off", () => {

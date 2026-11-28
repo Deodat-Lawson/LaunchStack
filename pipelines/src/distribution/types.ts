@@ -246,9 +246,19 @@ export interface SourceCount {
 export interface FitCheckSummary {
     /** Companies the fit check was asked about. */
     checked: number;
+    /**
+     * Companies whose turn came and who were not asked about: an earlier run's
+     * kept verdict still answered for them (./shortlist's standingVerdict).
+     * Absent when there were none, and on runs from before kept verdicts were
+     * taken as answers.
+     */
+    known?: number;
     /** Rounds of asking. The fit check makes one model call per twenty companies of a round. */
     rounds: number;
-    /** Companies it judged would not buy this, or are elsewhere. */
+    /**
+     * Companies judged not to buy this, or to be elsewhere: by this run's
+     * checks, or by a kept verdict that answered for them.
+     */
     rejected: number;
     /** The ranking re-ranked who was left after every round (./learn). */
     learning: boolean;

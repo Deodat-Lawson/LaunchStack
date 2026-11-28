@@ -51,10 +51,11 @@ import {
     relevanceOf,
     relevanceShare,
     type EmbedTexts,
+    type FitVerdict,
     type JudgeFit,
     type Relevance,
 } from "./semantic";
-import { fillShortlist, researchVerdictKey, segmentKey } from "./shortlist";
+import { fillShortlist, researchVerdictKey, segmentKey, standingVerdict } from "./shortlist";
 import type {
     DiscoveryPlan,
     FitCheckSummary,
@@ -205,6 +206,43 @@ export interface PrepareRunResult {
     profile: SellerProfile;
     /** What the fit check of the shortlist came to; absent when there was none. */
     fitCheck?: FitCheckSummary;
+}
+
+/**
+ * The verdicts earlier runs kept on the queue's companies that still answer
+ * this run's question (./shortlist's standingVerdict), by resolve key. The fit
+ * check is not asked about such a company again: when its turn comes, the kept
+ * verdict is the answer. A failure here never stops a run: without them every
+ * company is asked about, as on a first run.
+ */
+async function standingVerdicts(args: {
+    ctx: RunContext;
+    /** ./shortlist's segmentKey of what this run asks the fit check. */
+    verdictKey: string;
+    /** Each queued company's listing as this run reads it, by resolve key. */
+    textOf: ReadonlyMap<string, string>;
+}): Promise<Map<string, FitVerdict>> {
+    const standing = new Map<string, FitVerdict>();
+    try {
+        const kept = await db.listKeptVerdicts({
+            companyId: args.ctx.companyId,
+            programId: args.ctx.programId,
+            segmentKey: args.verdictKey,
+            resolveKeys: [...args.textOf.keys()],
+        });
+        const now = new Date();
+        for (const row of kept) {
+            const listing = args.textOf.get(row.resolveKey);
+            const verdict = listing === undefined ? null : standingVerdict(row, listing, now);
+            if (verdict) standing.set(row.resolveKey, verdict);
+        }
+    } catch (error) {
+        console.warn(
+            `${LOG_PREFIX} kept verdicts unavailable; every company is asked about:`,
+            error
+        );
+    }
+    return standing;
 }
 
 /**
@@ -455,7 +493,9 @@ export async function prepareRun(
             // - what it is, by meaning: it must read more like the segment's
             //   buyer than like business in general (./semantic);
             // - and, with a chat model, the closest ones are asked "would this
-            //   business buy this?"; a no takes a company off the list.
+            //   business buy this?"; a no takes a company off the list. A
+            //   company an earlier run asked the same thing about is not asked
+            //   again while that verdict stands: it is the answer.
             const fitOf = new Map(orgs.map(o => [o.resolveKey, bestTerritoryFit(o, territories)]));
             const isOut = (o: ResolvedOrg) => fitOf.get(o.resolveKey) === "out";
             let outOfArea = ports.judgeFit ? 0 : orgs.filter(isOut).length;
@@ -495,7 +535,8 @@ export async function prepareRun(
             };
 
             let notBuyers = 0;
-            // Companies the fit check saw; the shortlist comes from these alone,
+            // Companies whose turn came at the fit check, asked about or
+            // answered by a kept verdict; the shortlist comes from these alone,
             // unless the check broke off: then the places it left open go to
             // the next companies down the ranking, unchecked (those named
             // outside the area stay out, as they do with no fit check at all).
@@ -508,6 +549,13 @@ export async function prepareRun(
             // fit check's verdicts round by round, and from what earlier runs
             // and people's own decisions already said about this segment.
             const queue = [...orgs].sort(byRank);
+            const textOf = new Map(queue.map(o => [o.resolveKey, companyText(o)]));
+            // Companies an earlier run already has an answer on, for this very
+            // question: the fit check is not asked about them a second time.
+            const known: ReadonlyMap<string, FitVerdict> =
+                ports.judgeFit && queue.length > 0
+                    ? await standingVerdicts({ ctx, verdictKey, textOf })
+                    : new Map();
             const learner = await startLearner({
                 ctx,
                 relevance,
@@ -522,7 +570,6 @@ export async function prepareRun(
                 const judgeFit = ports.judgeFit;
                 const brief = buyerBrief(program, partnerKinds, profile);
                 const where = territories.map(placeLabel).join("; ");
-                const textOf = new Map(queue.map(o => [o.resolveKey, companyText(o)]));
                 // Down the ranking until the shortlist is full or no one is left.
                 const outcome = await fillShortlist({
                     queue: queue.map(o => ({
@@ -532,6 +579,7 @@ export async function prepareRun(
                     })),
                     wanted: options.maxCandidates,
                     judge: batch => judgeFit({ brief, where, seller: profile, candidates: batch }),
+                    known,
                     learner,
                     tierOf: index => FIT_RANK[fitOf.get(queue[index]!.resolveKey) ?? "unknown"],
                 });
@@ -546,15 +594,24 @@ export async function prepareRun(
                     console.warn(
                         `${LOG_PREFIX} the ranking could not go on learning; the fixed order took over`
                     );
-                const seen = new Set(outcome.checked);
+                // Everyone whose turn came: asked about now, or answered by a kept verdict.
+                const answered = new Set(outcome.known);
+                const seen = new Set([...outcome.known, ...outcome.checked]);
                 const rejected = new Set<string>();
                 for (const o of queue) {
-                    const verdict = outcome.verdicts.get(o.resolveKey);
+                    const fresh = outcome.verdicts.get(o.resolveKey);
+                    const verdict =
+                        fresh ?? (answered.has(o.resolveKey) ? known.get(o.resolveKey) : undefined);
                     if (!verdict || verdict.fit) continue;
                     rejected.add(o.resolveKey);
-                    console.info(`${LOG_PREFIX} fit check left out ${o.name}: ${verdict.reason}`);
+                    console.info(
+                        `${LOG_PREFIX} ${fresh ? "fit check" : "an earlier verdict"} left out ${o.name}: ${verdict.reason}`
+                    );
                 }
-                // Kept for the next run's ranking to start from.
+                // Kept for the next run: its ranking starts from them, and they
+                // answer for these companies while they stand. Only what the fit
+                // check said just now: a verdict that answered from an earlier
+                // run keeps its own date, so it does not outlive its time.
                 try {
                     await db.saveFitVerdicts({
                         companyId: ctx.companyId,
@@ -582,6 +639,7 @@ export async function prepareRun(
                 }
                 fitCheck = {
                     checked: outcome.checked.length,
+                    ...(outcome.known.length > 0 ? { known: outcome.known.length } : {}),
                     rounds: outcome.rounds,
                     rejected: rejected.size,
                     learning: learner !== null && !outcome.learnerQuit,
@@ -609,11 +667,14 @@ export async function prepareRun(
 
             const ranked = [...orgs].sort(byRank);
             const read = checked;
+            // A place the check left open never goes to a company an earlier
+            // run already turned away, whether or not its turn had come.
+            const turnedAwayBefore = (o: ResolvedOrg) => known.get(o.resolveKey)?.fit === false;
             const shortlist = (
-                read && brokeOff
+                brokeOff
                     ? [
-                          ...ranked.filter(o => read.has(o.resolveKey)),
-                          ...ranked.filter(o => !read.has(o.resolveKey)),
+                          ...ranked.filter(o => read?.has(o.resolveKey)),
+                          ...ranked.filter(o => !read?.has(o.resolveKey) && !turnedAwayBefore(o)),
                       ]
                     : ranked.filter(o => !read || read.has(o.resolveKey))
             ).slice(0, options.maxCandidates);
@@ -687,7 +748,7 @@ export async function prepareRun(
             };
         },
         report: value => ({
-            detail: `${value.resolved} organisations, ${value.excluded} excluded, ${value.candidateIds.length} shortlisted${value.fitCheck ? `, ${value.fitCheck.checked} checked for fit in ${value.fitCheck.rounds} round${value.fitCheck.rounds === 1 ? "" : "s"}` : ""}`,
+            detail: `${value.resolved} organisations, ${value.excluded} excluded, ${value.candidateIds.length} shortlisted${value.fitCheck ? `, ${value.fitCheck.checked} checked for fit in ${value.fitCheck.rounds} round${value.fitCheck.rounds === 1 ? "" : "s"}${value.fitCheck.known ? `, ${value.fitCheck.known} known from earlier runs` : ""}` : ""}`,
         }),
     });
 

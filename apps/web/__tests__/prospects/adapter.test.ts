@@ -391,6 +391,102 @@ describe("runs", () => {
         expect(one.right).toBe("1 earlier verdict");
     });
 
+    it("says how many companies an earlier run's verdict answered for", () => {
+        const row = (fitCheck: {
+            checked: number;
+            known?: number;
+            rounds: number;
+            rejected: number;
+            learning: boolean;
+            startedFrom: number;
+            incomplete?: boolean;
+        }) =>
+            toRunDto(run({ status: "completed", summary: { ...summary, fitCheck } })).steps.find(
+                s => s.id === "shortlist"
+            )!.children![0]!;
+
+        // A later run of the same segment: five read, twelve not asked about again.
+        const again = row({
+            checked: 5,
+            known: 12,
+            rounds: 1,
+            rejected: 1,
+            learning: true,
+            startedFrom: 18,
+        });
+        // The row has no room for the note on the right as well: with "known"
+        // in it, the count of earlier verdicts is left out.
+        expect([again.detail, again.right, again.status]).toEqual([
+            "5 read, 12 known, 1 turned away",
+            null,
+            "done",
+        ]);
+        expect(again.detailCopy).toEqual({
+            key: "growth.server.runs.fitReadKnown",
+            values: { checked: "5", known: "12", rejected: "1" },
+        });
+        expect(again.rightCopy).toBeNull();
+
+        // Every company that came up was known: nothing was read, and it is no failure.
+        const all = row({
+            checked: 0,
+            known: 17,
+            rounds: 0,
+            rejected: 2,
+            learning: true,
+            startedFrom: 18,
+        });
+        expect([all.detail, all.status]).toEqual(["0 read, 17 known, 2 turned away", "done"]);
+
+        // Nothing known: the row reads as it does on a first run.
+        const none = row({
+            checked: 17,
+            known: 0,
+            rounds: 2,
+            rejected: 1,
+            learning: true,
+            startedFrom: 0,
+        });
+        expect(none.detail).toBe("17 read, 1 turned away");
+        expect(none.detailCopy).toEqual({
+            key: "growth.server.runs.fitRead",
+            values: { checked: "17", rejected: "1" },
+        });
+        // And a later run that met nobody it knew still says what its ranking started from.
+        const allNew = row({
+            checked: 30,
+            known: 0,
+            rounds: 3,
+            rejected: 5,
+            learning: true,
+            startedFrom: 35,
+        });
+        expect([allNew.detail, allNew.right]).toEqual([
+            "30 read, 5 turned away",
+            "35 earlier verdicts",
+        ]);
+
+        // The model failed on its first call, after twelve verdicts had answered.
+        const stopped = row({
+            checked: 0,
+            known: 12,
+            rounds: 0,
+            rejected: 3,
+            learning: true,
+            startedFrom: 18,
+            incomplete: true,
+        });
+        expect([stopped.detail, stopped.right, stopped.status]).toEqual([
+            "stopped after 0 read, 12 known",
+            null,
+            "failed",
+        ]);
+        expect(stopped.detailCopy).toEqual({
+            key: "growth.server.runs.fitStoppedKnown",
+            values: { checked: "0", known: "12" },
+        });
+    });
+
     it("shows a fit check that broke off as failed, with what it got through", () => {
         const row = (checked: number, rejected: number) =>
             toRunDto(

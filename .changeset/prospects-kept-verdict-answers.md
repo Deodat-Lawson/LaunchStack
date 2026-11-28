@@ -26,6 +26,12 @@ chat model about the same company again.
   run's "left out" warning with the fit check's own. A fit check that breaks
   off does not hand a place it left open to a company an earlier run turned
   away.
+- A company a person has already decided on in the segment (qualified,
+  pursued, won or not a fit, as `fitDecision` reads the deal's stage) gets no
+  kept verdict from `listKeptVerdicts`, so it is asked about as before: a
+  person's decision outranks the fit check's, here as in `listFitExamples`.
+  Without this a research no could keep a company a person had qualified off
+  the run's list.
 - `saveFitVerdicts` writes only what the fit check said in this run, so a
   verdict that answered keeps its date and does not outlive its 90 days. A
   later look at the listing still leaves a research verdict for the same

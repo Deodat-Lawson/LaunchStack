@@ -5,7 +5,7 @@
  * them reaches the shortlist even when a vendor sends them back. Fixture
  * ports (no company index) keep the old path and skip lookalikes.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ResolvedOrg } from "@launchstack/tools/org-resolver";
 import type { CompanyHit } from "@launchstack/tools/web-research";
@@ -27,29 +27,8 @@ const store = vi.hoisted(() => ({
     saved: [] as Array<{
         basis: string;
         segmentKey: string;
-        verdicts: Array<{
-            resolveKey: string;
-            name: string;
-            text: string;
-            fit: boolean;
-            reason?: string | null;
-        }>;
+        verdicts: Array<{ resolveKey: string; name: string; text: string; fit: boolean }>;
     }>,
-    /** The kept verdicts table, as listKeptVerdicts reads it: one row per company. */
-    kept: [] as Array<{
-        resolveKey: string;
-        name: string;
-        text: string;
-        fit: boolean;
-        reason: string | null;
-        basis: "listing" | "research";
-        segmentKey: string;
-        judgedAt: Date;
-    }>,
-    /** Every listKeptVerdicts call. */
-    keptReads: [] as Array<{ segmentKey: string; resolveKeys: readonly string[] }>,
-    /** Set to make listKeptVerdicts fail. */
-    keptError: null as Error | null,
 }));
 
 vi.mock("@launchstack/tools/company-context", () => ({
@@ -63,6 +42,24 @@ vi.mock("@launchstack/tools/company-context", () => ({
     }),
     buildCompanyKnowledgeContext: async () => "",
     formatCompanyIdentity: () => "Company: Seller BV.",
+}));
+
+/** The kept verdicts table, as listKeptVerdicts reads it: one row per company. */
+const keptTable = vi.hoisted(() => ({
+    rows: [] as Array<{
+        resolveKey: string;
+        name: string;
+        text: string;
+        fit: boolean;
+        reason: string | null;
+        basis: "listing" | "research";
+        segmentKey: string;
+        judgedAt: Date;
+    }>,
+    /** Every listKeptVerdicts call. */
+    reads: [] as Array<{ segmentKey: string; resolveKeys: readonly string[] }>,
+    /** Set to make listKeptVerdicts fail. */
+    error: null as Error | null,
 }));
 
 vi.mock("./db", () => ({
@@ -85,10 +82,10 @@ vi.mock("./db", () => ({
         store.saved.push(args);
     },
     // As the query does: this question's verdicts on these companies, nobody else's.
-    listKeptVerdicts: async (args: (typeof store.keptReads)[number]) => {
-        store.keptReads.push(args);
-        if (store.keptError) throw store.keptError;
-        return store.kept.filter(
+    listKeptVerdicts: async (args: (typeof keptTable.reads)[number]) => {
+        keptTable.reads.push(args);
+        if (keptTable.error) throw keptTable.error;
+        return keptTable.rows.filter(
             row => row.segmentKey === args.segmentKey && args.resolveKeys.includes(row.resolveKey)
         );
     },
@@ -229,9 +226,6 @@ beforeEach(() => {
     store.wonCalls = 0;
     store.examples = [];
     store.saved = [];
-    store.kept = [];
-    store.keptReads = [];
-    store.keptError = null;
 });
 
 describe("prepareRun discovery", () => {
@@ -635,6 +629,13 @@ describe("prepareRun with a ranking that learns", () => {
     });
 
     describe("on a segment it has run before", () => {
+        const emptyTable = () => {
+            keptTable.rows = [];
+            keptTable.reads = [];
+            keptTable.error = null;
+        };
+        beforeEach(emptyTable);
+        afterEach(emptyTable);
         const DAY = 24 * 60 * 60 * 1000;
         /**
          * Put what the run just kept into the table, one row per company as
@@ -648,27 +649,27 @@ describe("prepareRun with a ranking that learns", () => {
                         name: v.name,
                         text: v.text,
                         fit: v.fit,
-                        reason: v.reason ?? null,
+                        reason: (v as { reason?: string | null }).reason ?? null,
                         basis: call.basis as "listing" | "research",
                         segmentKey: call.segmentKey,
                         judgedAt: new Date(),
                     };
-                    const at = store.kept.findIndex(k => k.resolveKey === row.resolveKey);
-                    if (at < 0) store.kept.push(row);
-                    else store.kept[at] = row;
+                    const at = keptTable.rows.findIndex(k => k.resolveKey === row.resolveKey);
+                    if (at < 0) keptTable.rows.push(row);
+                    else keptTable.rows[at] = row;
                 }
-            store.examples = store.kept.map(row => ({
+            store.examples = keptTable.rows.map(row => ({
                 resolveKey: row.resolveKey,
                 text: row.text,
                 good: row.fit,
                 source: row.basis,
             }));
             store.saved = [];
-            store.keptReads = [];
+            keptTable.reads = [];
             store.upserted = [];
             store.shortlist = [];
         }
-        const keptOn = (name: string) => store.kept.find(row => row.name === name)!;
+        const keptOn = (name: string) => keptTable.rows.find(row => row.name === name)!;
         /** Companies matched by words: the fixed order, the same turns on every run. */
         const byWords = (rounds: string[][]): DistributionPorts => ({
             ...learningPorts(rounds),
@@ -685,15 +686,15 @@ describe("prepareRun with a ranking that learns", () => {
 
             // What the second run does when it asks about everyone again: the same
             // start, with no kept verdict to answer for anybody.
-            const table = store.kept;
-            store.kept = [];
+            const table = keptTable.rows;
+            keptTable.rows = [];
             const everyone: string[][] = [];
             await prepareRun(ctx, learningPorts(everyone));
             const asksAgain = { asked: everyone.flat(), list: shortlisted() };
             expect(asksAgain.asked.filter(name => judged.has(name)).length).toBeGreaterThan(0);
-            store.kept = table;
+            keptTable.rows = table;
             store.saved = [];
-            store.keptReads = [];
+            keptTable.reads = [];
 
             const second: string[][] = [];
             const prepared = await prepareRun(ctx, learningPorts(second));
@@ -719,9 +720,9 @@ describe("prepareRun with a ranking that learns", () => {
             // from the table is not written back under today's date.
             expect(savedNames()).toEqual([...asked].sort());
             // One read, for this run's question and this run's companies.
-            expect(store.keptReads).toHaveLength(1);
-            expect(store.keptReads[0]!.segmentKey).toBe(segmentKey(program));
-            expect(store.keptReads[0]!.resolveKeys).toHaveLength(companies.length);
+            expect(keptTable.reads).toHaveLength(1);
+            expect(keptTable.reads[0]!.segmentKey).toBe(segmentKey(program));
+            expect(keptTable.reads[0]!.resolveKeys).toHaveLength(companies.length);
         });
 
         it("asks nobody and makes the same list when every verdict still stands", async () => {
@@ -810,7 +811,7 @@ describe("prepareRun with a ranking that learns", () => {
 
             const second: string[][] = [];
             const prepared = await prepareRun(ctx, byWords(second));
-            expect(store.keptReads[0]!.segmentKey).not.toBe(segmentKey(program));
+            expect(keptTable.reads[0]!.segmentKey).not.toBe(segmentKey(program));
             expect(second.flat().length).toBeGreaterThanOrEqual(25);
             expect(prepared.fitCheck!.known).toBeUndefined();
         });
@@ -819,7 +820,7 @@ describe("prepareRun with a ranking that learns", () => {
             const first: string[][] = [];
             await prepareRun(ctx, byWords(first));
             keep();
-            store.keptError = new Error("database down");
+            keptTable.error = new Error("database down");
 
             const second: string[][] = [];
             const prepared = await prepareRun(ctx, byWords(second));
@@ -837,10 +838,10 @@ describe("prepareRun with a ranking that learns", () => {
                     new Map(candidates.map(c => [c.id, { fit: false, reason: "No." }])),
             });
             keep();
-            store.kept = store.kept.filter(row => !isOperator(row.name));
-            for (const row of store.kept) row.basis = "research";
+            keptTable.rows = keptTable.rows.filter(row => !isOperator(row.name));
+            for (const row of keptTable.rows) row.basis = "research";
             store.examples = store.examples.filter(e => !isOperator(e.text));
-            expect(store.kept).toHaveLength(AGENCIES);
+            expect(keptTable.rows).toHaveLength(AGENCIES);
 
             // This run's fit check fails on its first call.
             const prepared = await prepareRun(ctx, {
@@ -862,7 +863,7 @@ describe("prepareRun with a ranking that learns", () => {
 
         it("reads no kept verdicts when there is no fit check to spare", async () => {
             await prepareRun(ctx, learningPorts([], false));
-            expect(store.keptReads).toEqual([]);
+            expect(keptTable.reads).toEqual([]);
         });
     });
 });

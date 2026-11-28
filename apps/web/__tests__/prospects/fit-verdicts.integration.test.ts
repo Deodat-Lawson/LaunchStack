@@ -850,6 +850,68 @@ describeDb("fit verdicts between runs", () => {
             expect(next.prepared.fitCheck).toMatchObject({ checked: 0, known: 60, rejected: 31 });
         });
 
+        it("asks again about a company a person has decided on, whatever the fit check kept", async () => {
+            const program = await newProgram("Person decides");
+            const companies = pool("Decided");
+            const name = (rest: string) => `Decided ${rest}`;
+            const first = await start(program, companies, true);
+            expect(first.asked).toHaveLength(60);
+
+            // Research rules one shortlisted company out, and a person qualifies it all the same.
+            const overruled = await research(
+                program,
+                first.run,
+                first.prepared.profile,
+                name("Operator 4"),
+                false
+            );
+            expect((await rowsOf(program)).get(name("Operator 4"))).toMatchObject({
+                basis: "research",
+                fit: false,
+            });
+            await transitionStage({
+                companyId,
+                relationshipId: overruled.relationship.id,
+                to: "qualified",
+                actorUserId: "u1",
+            });
+            // A person qualifies another, whose kept verdict says yes as well.
+            const agreed = (await listPartners(companyId, { programId: program.id })).find(
+                item => item.org.name === name("Operator 6")
+            )!;
+            await transitionStage({
+                companyId,
+                relationshipId: agreed.relationship.id,
+                to: "qualified",
+                actorUserId: "u1",
+            });
+
+            // Neither kept verdict answers any more; every other one still does.
+            const everyone = [...(await rowsOf(program)).values()].map(row => row.resolveKey);
+            expect(everyone).toHaveLength(60);
+            const kept = await listKeptVerdicts({
+                companyId,
+                programId: program.id,
+                segmentKey: segmentKey(program),
+                resolveKeys: everyone,
+            });
+            expect(kept).toHaveLength(58);
+            const keys = new Set(kept.map(row => row.resolveKey));
+            expect(keys.has(overruled.org.resolveKey)).toBe(false);
+            expect(keys.has(agreed.org.resolveKey)).toBe(false);
+
+            // The next run asks about those two, as it did before kept verdicts were answers,
+            // and research's no does not keep the company the person qualified off its list.
+            const second = await start(program, companies, true);
+            expect([...second.asked].sort()).toEqual([name("Operator 4"), name("Operator 6")]);
+            expect(second.prepared.fitCheck).toMatchObject({ checked: 2, known: 58, rejected: 30 });
+            // Research's no is still kept; only the person's decision set it aside.
+            expect((await rowsOf(program)).get(name("Operator 4"))).toMatchObject({
+                basis: "research",
+                fit: false,
+            });
+        });
+
         it("reads kept verdicts for one question and the companies asked for, however many", async () => {
             const program = await newProgram("Kept rows");
             const key = segmentKey(program);

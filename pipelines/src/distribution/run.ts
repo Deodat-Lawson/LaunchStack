@@ -212,8 +212,9 @@ export interface PrepareRunResult {
  * The verdicts earlier runs kept on the queue's companies that still answer
  * this run's question (./shortlist's standingVerdict), by resolve key. The fit
  * check is not asked about such a company again: when its turn comes, the kept
- * verdict is the answer. A failure here never stops a run: without them every
- * company is asked about, as on a first run.
+ * verdict is the answer. A company a person has decided on has none (./db's
+ * listKeptVerdicts): it is asked about as before. A failure here never stops a
+ * run: without them every company is asked about, as on a first run.
  */
 async function standingVerdicts(args: {
     ctx: RunContext;

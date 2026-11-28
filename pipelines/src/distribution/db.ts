@@ -1029,6 +1029,13 @@ const KEPT_VERDICT_KEYS = 500;
  * The fit check's kept verdicts on these companies for the question a run
  * asks, at most one per company. Whether a verdict still answers for its
  * company is not decided here (./shortlist's standingVerdict).
+ *
+ * A company a person has already decided on in this program (qualified,
+ * pursued, won or not a fit: ./stages' fitDecision) gets none. Their decision
+ * outranks the fit check's, as in listFitExamples, so the fit check's old
+ * verdict must not answer for it; such a company is asked about as it always
+ * was. A run meets few of them: one a person has pursued or turned down is
+ * not gathered again (listExclusions).
  */
 export async function listKeptVerdicts(args: {
     companyId: bigint;
@@ -1041,6 +1048,21 @@ export async function listKeptVerdicts(args: {
     const db = getDb();
     const out: KeptFitVerdict[] = [];
     for (let i = 0; i < keys.length; i += KEPT_VERDICT_KEYS) {
+        const chunk = keys.slice(i, i + KEPT_VERDICT_KEYS);
+        const deals = await db
+            .select({ resolveKey: partnerOrgs.resolveKey, stage: partnerRelationships.stage })
+            .from(partnerRelationships)
+            .innerJoin(partnerOrgs, eq(partnerOrgs.id, partnerRelationships.orgId))
+            .where(
+                and(
+                    eq(partnerRelationships.companyId, args.companyId),
+                    eq(partnerRelationships.programId, args.programId),
+                    inArray(partnerOrgs.resolveKey, chunk)
+                )
+            );
+        const decided = new Set(
+            deals.filter(deal => fitDecision(deal.stage) !== null).map(deal => deal.resolveKey)
+        );
         const rows = await db
             .select({
                 resolveKey: distributionFitVerdicts.resolveKey,
@@ -1056,13 +1078,10 @@ export async function listKeptVerdicts(args: {
                     eq(distributionFitVerdicts.companyId, args.companyId),
                     eq(distributionFitVerdicts.programId, args.programId),
                     eq(distributionFitVerdicts.segmentKey, args.segmentKey),
-                    inArray(
-                        distributionFitVerdicts.resolveKey,
-                        keys.slice(i, i + KEPT_VERDICT_KEYS)
-                    )
+                    inArray(distributionFitVerdicts.resolveKey, chunk)
                 )
             );
-        out.push(...rows);
+        out.push(...rows.filter(row => !decided.has(row.resolveKey)));
     }
     return out;
 }

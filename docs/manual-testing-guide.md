@@ -327,8 +327,13 @@ company is gathered for the same question: the run does not ask the chat
 model about it again. A verdict given on a listing answers for 90 days, as
 long as the listing reads as it did; a yes from research answers for 90 days
 whatever the listing says; a no from research stands, so that company is
-neither read nor researched again. To see it, run a segment twice: the
-second run reads only companies the first never got an answer on. The run
+neither read nor researched again. (On a segment with several kinds of buyer
+or areas, research asks about the one kind and area a company was filed
+under, so its no does not answer a run of the whole segment.) A company you
+have already decided on, for example one you qualified, is read again as
+before: your decision outranks the fit check's. To see it, run a segment
+twice: the second run reads only companies the first never got an answer
+on. The run
 sheet's Shortlist step has a Fit check row: how many companies were read,
 how many were known (answered by a kept verdict, said only when there were
 any: "5 read, 12 known, 1 turned away") and how many were turned away. On a

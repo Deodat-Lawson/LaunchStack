@@ -836,6 +836,7 @@ export function useMarketingPipelineController(options: { debug: boolean }) {
                     claim: c.claim,
                     support: c.support,
                     reason: c.reason ?? null,
+                    source: c.match?.source ?? null,
                     sourceDoc: c.match?.sourceDoc ?? null,
                 })),
             });

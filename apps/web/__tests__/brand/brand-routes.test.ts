@@ -114,7 +114,8 @@ jest.mock("~/server/brand/post-views", () => ({
 jest.mock("~/server/brand/publish", () => ({ publishForWorkspace: jest.fn() }));
 const mockClaimGate = jest.fn().mockResolvedValue(null);
 jest.mock("~/server/brand/claim-gate", () => ({
-    CLAIM_GATE_MESSAGE: "Some claims in this post aren't backed by your documents.",
+    CLAIM_GATE_MESSAGE:
+        "Some claims in this post aren't backed by your documents or company profile.",
     claimGate: (...a: unknown[]) => mockClaimGate(...a),
 }));
 jest.mock("~/server/db", () => ({ db: {} }));

@@ -4,7 +4,7 @@ import type { VantageTask } from "~/server/vantage/v2/contracts";
 export type V2Settings = {
     goals: string[];
     personaIds: string[];
-    personas: { id: string; name: string }[];
+    personas: { id: string; name: string; role: string }[];
 };
 export type V2Task = {
     id: string;

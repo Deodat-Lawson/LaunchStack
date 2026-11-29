@@ -738,6 +738,9 @@
       "versionShort": "版本 {version}"
     },
     "setupChecklist": "设置清单",
+    "contextRequiredBadge": "生成周报前必填",
+    "contextOptionalBadge": "可选",
+    "contextRequiredHint": "请选择公司成员可读取的公司架构文档。工作区指定的其他必读文档也必须可供公司成员读取。",
     "yourRole": "你的角色",
     "companyDocuments": "公司文档",
     "yourStarredDocuments": "你的星标文档",
@@ -810,6 +813,11 @@
     }
   },
   "v2": {
+    "settingsTitle": "设置",
+    "settingsSaved": "设置已保存。",
+    "settingsLoading": "正在加载设置…",
+    "settingsLoadFailed": "无法加载设置。请刷新后重试。",
+    "settingsSaveFailed": "无法保存设置。请重试。",
     "title": "\u8ba1\u5212\u4e0e\u8fdb\u5ea6",
     "description": "\u5c06\u5df2\u63a5\u53d7\u7684\u7b80\u62a5\u8f6c\u6210\u5f85\u529e\u5de5\u4f5c\u3002\u8bf7\u5148\u7f16\u8f91\u8ba1\u5212\uff0c\u518d\u6279\u51c6\u5f53\u524d\u7684\u786e\u5207\u7248\u672c\u3002",
     "goals": "\u4f60\u7684\u957f\u671f\u76ee\u6807",

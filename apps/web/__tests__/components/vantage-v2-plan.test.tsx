@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { renderWithLocale } from "~/i18n/testing/render";
 import { V2PlanPanel } from "~/app/employer/tools/vantage/_components/V2PlanPanel";
+import { V2SettingsPanel } from "~/app/employer/tools/vantage/_components/V2SettingsPanel";
 import { v2Api, type V2Plan } from "~/app/employer/tools/vantage/v2-api";
 import { VantageApiError } from "~/app/employer/tools/vantage/api";
 
@@ -71,6 +72,8 @@ test("top-level proposals appear as editable tasks under the accepted decision t
     expect(await screen.findByRole("heading", { name: "Choose an option" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Task title" })).toHaveValue("Compare options");
     expect(screen.getByRole("button", { name: "Remove task" })).toBeEnabled();
+    expect(screen.queryByRole("textbox", { name: "Your long-term goals" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save goals and agents" })).not.toBeInTheDocument();
 });
 
 test("approval binds exact displayed version/hash and stale approval refreshes without replay", async () => {
@@ -232,7 +235,7 @@ test("read-only access disables mutations and Chinese controls render", async ()
         "zh-CN"
     );
     expect(await screen.findByRole("button", { name: "批准整个计划" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "保存目标与智能体" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "保存目标与智能体" })).not.toBeInTheDocument();
 });
 
 test("editing a persona criterion asks the owner to classify the revised work before saving", async () => {
@@ -245,7 +248,7 @@ test("editing a persona criterion asks the owner to classify the revised work be
     jest.mocked(v2Api.settings).mockResolvedValue({
         goals: [],
         personaIds: ["agent"],
-        personas: [{ id: "agent", name: "Analyst" }],
+        personas: [{ id: "agent", name: "Analyst", role: "Research lead" }],
     });
     renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
     fireEvent.change(await screen.findByRole("textbox", { name: "Acceptance criterion" }), {
@@ -391,4 +394,72 @@ test("an accepted result stays visible without asking the owner to review it aga
     renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
     expect(await screen.findByText("A comparison the owner accepted")).toBeInTheDocument();
     expect(screen.queryByText("Agent draft awaiting your review.")).not.toBeInTheDocument();
+});
+
+test("settings stay collapsed until needed and confirm a successful save", async () => {
+    const agent = { id: "agent", name: "Analyst", role: "Research lead" };
+    jest.mocked(v2Api.settings).mockResolvedValue({
+        goals: ["Reduce churn"],
+        personaIds: [],
+        personas: [agent],
+    });
+    jest.mocked(v2Api.saveSettings).mockResolvedValue({
+        goals: ["Promote activation"],
+        personaIds: [agent.id],
+        personas: [agent],
+    });
+    renderWithLocale(<V2SettingsPanel canEdit />, "en");
+    const disclosure = screen.getByRole("button", { name: "Settings" });
+    expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    expect(v2Api.settings).not.toHaveBeenCalled();
+    fireEvent.click(disclosure);
+    const goals = await screen.findByRole("textbox", { name: "Your long-term goals" });
+    expect(goals).toHaveValue("Reduce churn");
+    fireEvent.change(goals, { target: { value: "  Promote activation\n\n" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Analyst (Research lead)" }));
+    fireEvent.click(disclosure);
+    expect(screen.queryByRole("textbox", { name: "Your long-term goals" })).not.toBeInTheDocument();
+    fireEvent.click(disclosure);
+    expect(screen.getByRole("checkbox", { name: "Analyst (Research lead)" })).toBeChecked();
+    expect(v2Api.settings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Settings saved.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save goals and agents" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Settings saved.");
+    expect(v2Api.saveSettings).toHaveBeenCalledWith({
+        goals: ["Promote activation"],
+        personaIds: [agent.id],
+    });
+    expect(screen.getByRole("textbox", { name: "Your long-term goals" })).toHaveValue(
+        "Promote activation"
+    );
+});
+
+test("Chinese settings confirm the save and respect read-only access", async () => {
+    jest.mocked(v2Api.saveSettings).mockResolvedValue({
+        goals: ["Reduce churn"],
+        personaIds: [],
+        personas: [],
+    });
+    const settings = renderWithLocale(<V2SettingsPanel canEdit={false} />, "zh-CN");
+    fireEvent.click(screen.getByRole("button", { name: "设置" }));
+    const save = await screen.findByRole("button", { name: "保存目标与智能体" });
+    expect(save).toBeDisabled();
+    expect(v2Api.saveSettings).not.toHaveBeenCalled();
+    settings.unmount();
+    renderWithLocale(<V2SettingsPanel canEdit />, "zh-CN");
+    fireEvent.click(screen.getByRole("button", { name: "设置" }));
+    fireEvent.click(await screen.findByRole("button", { name: "保存目标与智能体" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("设置已保存。");
+});
+
+test("a failed settings save preserves the draft and shows no confirmation", async () => {
+    jest.mocked(v2Api.saveSettings).mockRejectedValue(new Error());
+    renderWithLocale(<V2SettingsPanel canEdit />, "en");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    const goals = await screen.findByRole("textbox", { name: "Your long-term goals" });
+    fireEvent.change(goals, { target: { value: "Draft goal" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save goals and agents" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save settings.");
+    expect(goals).toHaveValue("Draft goal");
+    expect(screen.queryByText("Settings saved.")).not.toBeInTheDocument();
 });

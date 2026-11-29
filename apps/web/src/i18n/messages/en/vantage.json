@@ -738,6 +738,9 @@
       "versionShort": "Version {version}"
     },
     "setupChecklist": "Setup checklist",
+    "contextRequiredBadge": "Required before generating",
+    "contextOptionalBadge": "Optional",
+    "contextRequiredHint": "Choose a Company Architecture document readable by company members. Any other workspace-required documents must also be readable by company members.",
     "yourRole": "Your role",
     "companyDocuments": "Company documents",
     "yourStarredDocuments": "Your starred documents",
@@ -812,6 +815,11 @@
   "v2": {
     "title": "Plan and progress",
     "description": "Turn this accepted brief into proposed work. Edit the plan before approving its exact version.",
+    "settingsTitle": "Settings",
+    "settingsSaved": "Settings saved.",
+    "settingsLoading": "Loading settings…",
+    "settingsLoadFailed": "Could not load settings. Refresh and try again.",
+    "settingsSaveFailed": "Could not save settings. Try again.",
     "goals": "Your long-term goals",
     "goalsHint": "One goal per line. Goals guide future briefs while independent exploration stays available.",
     "agents": "Available agents",

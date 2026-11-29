@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, CircleAlert } from "lucide-react";
+import { Check, ChevronDown, Circle, CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { parseIsoDate, weekStartOf } from "@launchstack/pipelines/vantage/week";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent } from "~/components/ui/card";
+import { Card } from "~/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { cn } from "~/lib/utils";
 import styles from "../_components/review-layout.module.css";
@@ -27,6 +27,7 @@ import { useWeeklyReviewData } from "../_lib/useWeeklyReviewData";
 import { useWeeklyReviewErrorText } from "../_lib/weekly-review-errors";
 import { ReviewBusinessRoleForm } from "../_components/ReviewBusinessRoleForm";
 import { PersonalTopics } from "../_components/PersonalTopics";
+import { V2SettingsPanel } from "../_components/V2SettingsPanel";
 import {
     SourceScopeEditor,
     type SourceChoice,
@@ -39,6 +40,7 @@ export function ContextScreen({ week: initialWeek }: { week?: string | null }) {
     const errorText = useWeeklyReviewErrorText();
     const week = weekStartOf(parseIsoDate(initialWeek) ?? new Date());
     const data = useWeeklyReviewData(week, { includeReport: false });
+    const [topicsOpen, setTopicsOpen] = useState(false);
     const href = "/?week=" + encodeURIComponent(week);
     const goToWeek = (
         <Button asChild>
@@ -68,7 +70,6 @@ export function ContextScreen({ week: initialWeek }: { week?: string | null }) {
                     </p>
                 ) : null}
                 {data.enabled === false ? <p>{t("contextDisabled")}</p> : null}
-                {data.enabled ? <PersonalTopics /> : null}
                 {data.enabled && loaded && context && role ? (
                     <ContextForms
                         key={`${context.policy?.version ?? 0}:${context.preferences?.version ?? 0}:${role.version}`}
@@ -77,6 +78,19 @@ export function ContextScreen({ week: initialWeek }: { week?: string | null }) {
                         reload={data.reloadContext}
                         goToWeek={goToWeek}
                     />
+                ) : null}
+                {data.enabled ? (
+                    <ContextSection
+                        id="topics"
+                        title={t("personalTopics.title")}
+                        open={topicsOpen}
+                        onOpenChange={setTopicsOpen}
+                    >
+                        <PersonalTopics />
+                    </ContextSection>
+                ) : null}
+                {data.enabled && loaded && context?.v2Enabled === true && role ? (
+                    <V2SettingsPanel canEdit={role.canEdit} />
                 ) : null}
             </div>
         </div>
@@ -88,20 +102,23 @@ function ContextSection({
     id,
     title,
     summary,
-    done,
+    done = false,
+    required = false,
     open,
     onOpenChange,
     children,
 }: {
-    id: Section;
+    id: Section | "topics";
     title: string;
-    summary: string;
-    done: boolean;
+    summary?: string;
+    done?: boolean;
+    required?: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     children: ReactNode;
 }) {
-    const Icon = done ? Check : CircleAlert;
+    const t = useTranslations("vantage.weeklyReview");
+    const Icon = done ? Check : required ? CircleAlert : Circle;
     return (
         <Card
             id={`context-${id}`}
@@ -112,6 +129,7 @@ function ContextSection({
                     <CollapsibleTrigger asChild>
                         <Button
                             aria-label={title}
+                            aria-describedby={`context-${id}-requirement`}
                             variant="ghost"
                             className="h-auto w-full justify-start gap-3 whitespace-normal p-5 text-left hover:bg-transparent"
                         >
@@ -120,16 +138,37 @@ function ContextSection({
                                     "flex size-8 shrink-0 items-center justify-center rounded-full",
                                     done
                                         ? "bg-success-soft text-success-ink"
-                                        : "bg-warn-soft text-warn-ink"
+                                        : required
+                                          ? "bg-warn-soft text-warn-ink"
+                                          : "bg-panel-2 text-muted-foreground"
                                 )}
                             >
                                 <Icon className="size-4" aria-hidden="true" />
                             </span>
                             <span className="min-w-0 flex-1 space-y-1">
-                                <span className={cn(styles.heading, "block")}>{title}</span>
-                                <span className={cn(styles.label, "block truncate")}>
-                                    {summary}
+                                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                    <span className={styles.heading}>{title}</span>
+                                    <span
+                                        id={`context-${id}-requirement`}
+                                        className={cn(
+                                            "rounded px-2 py-0.5 text-xs font-medium",
+                                            required
+                                                ? "bg-warn-soft text-warn-ink"
+                                                : "bg-panel-2 text-muted-foreground"
+                                        )}
+                                    >
+                                        {t(
+                                            required
+                                                ? "contextRequiredBadge"
+                                                : "contextOptionalBadge"
+                                        )}
+                                    </span>
                                 </span>
+                                {summary ? (
+                                    <span className={cn(styles.label, "block truncate")}>
+                                        {summary}
+                                    </span>
+                                ) : null}
                             </span>
                             <ChevronDown
                                 className={cn(
@@ -189,27 +228,9 @@ function ContextForms({
     const companyDone = Boolean(policy?.architecture_document_id) && !policy?.hasHiddenSources;
     const starsDone =
         Boolean(preferences?.star_document_ids.length) && !preferences?.hasHiddenSources;
-    const [openSection, setOpenSection] = useState<Section | "">(() =>
-        roleContext.enabled && !roleDone
-            ? "role"
-            : !companyDone
-              ? "company"
-              : !starsDone
-                ? "stars"
-                : ""
-    );
+    const [openSection, setOpenSection] = useState<Section | "">(companyDone ? "" : "company");
     const sectionChange = (section: Section) => (open: boolean) =>
         setOpenSection(open ? section : "");
-    function openStep(section: Section) {
-        setOpenSection(section);
-        requestAnimationFrame(() => {
-            const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-            document.getElementById(`context-${section}`)?.scrollIntoView?.({
-                block: "start",
-                behavior: reduceMotion ? "auto" : "smooth",
-            });
-        });
-    }
     const companyBlocked = busy || !context.canConfigure || Boolean(policy?.hasHiddenSources);
     const starsBlocked = busy || Boolean(preferences?.hasHiddenSources);
     const sameIds = (a: string[], b: string[]) =>
@@ -300,86 +321,10 @@ function ContextForms({
         );
     return (
         <div className="space-y-5">
-            <Card className={cn(styles.panel, "gap-0")}>
-                <CardContent className="space-y-5 p-5">
-                    <h2 className={styles.label}>{t("setupChecklist")}</h2>
-                    <ol className="grid gap-2 sm:grid-cols-3" aria-label={t("setupChecklist")}>
-                        {(
-                            [
-                                ["role", "yourRole", roleDone, roleContext.enabled],
-                                ["company", "companyDocuments", companyDone, true],
-                                ["stars", "yourStarredDocuments", starsDone, true],
-                            ] as const
-                        ).map(([id, key, done, available]) => {
-                            const Icon = done ? Check : CircleAlert;
-                            return (
-                                <li key={id}>
-                                    <Button
-                                        variant="ghost"
-                                        disabled={!available}
-                                        aria-label={t("openContextSection", { section: t(key) })}
-                                        aria-controls={`context-${id}`}
-                                        aria-expanded={openSection === id}
-                                        onClick={() => openStep(id)}
-                                        className="h-auto w-full justify-start gap-3 whitespace-normal rounded-lg px-3 py-3 text-left"
-                                    >
-                                        <span
-                                            className={cn(
-                                                "flex size-7 shrink-0 items-center justify-center rounded-full",
-                                                done
-                                                    ? "bg-success-soft text-success-ink"
-                                                    : "bg-warn-soft text-warn-ink"
-                                            )}
-                                        >
-                                            <Icon className="size-4" aria-hidden="true" />
-                                        </span>
-                                        <span className="min-w-0 space-y-1">
-                                            <span className={cn(styles.body, "block")}>
-                                                {t(key)}
-                                            </span>
-                                            <span className={cn(styles.label, "block")}>
-                                                {t(done ? "done" : "notSet")}
-                                            </span>
-                                        </span>
-                                    </Button>
-                                </li>
-                            );
-                        })}
-                    </ol>
-                    {companyDone && (!roleContext.enabled || roleDone) ? goToWeek : null}
-                </CardContent>
-            </Card>
-            {roleContext.enabled ? (
-                <ContextSection
-                    id="role"
-                    title={t("yourRole")}
-                    summary={roleContext.role?.primaryRole ?? t("notSet")}
-                    done={roleDone}
-                    open={openSection === "role"}
-                    onOpenChange={sectionChange("role")}
-                >
-                    <div className="space-y-4">
-                        {!roleContext.canEdit ? <p>{t("roleReadOnly")}</p> : null}
-                        <ReviewBusinessRoleForm
-                            role={roleContext.role}
-                            disabled={busy || !roleContext.canEdit}
-                            onSave={role =>
-                                act("role", t("savedRole"), () =>
-                                    weeklyReviewApi.saveRole(
-                                        role
-                                            ? { ...role, expectedVersion: roleContext.version }
-                                            : { role: null, expectedVersion: roleContext.version }
-                                    )
-                                )
-                            }
-                        />
-                        {errors.role ? <p role="alert">{errors.role}</p> : null}
-                    </div>
-                </ContextSection>
-            ) : null}
             <ContextSection
                 id="company"
                 title={t("companyDocuments")}
+                required
                 summary={
                     companyDone
                         ? t("contextCompanySummary", {
@@ -392,7 +337,7 @@ function ContextForms({
                 onOpenChange={sectionChange("company")}
             >
                 <div className="space-y-4">
-                    <p className={cn(styles.label, styles.prose)}>{t("contextHelp")}</p>
+                    <p className={cn(styles.label, styles.prose)}>{t("contextRequiredHint")}</p>
                     {policy?.hasHiddenSources ? (
                         <p role="alert">{t("hiddenConfiguration")}</p>
                     ) : null}
@@ -469,6 +414,35 @@ function ContextForms({
                     {errors.company ? <p role="alert">{errors.company}</p> : null}
                 </div>
             </ContextSection>
+            {companyDone ? goToWeek : null}
+            {roleContext.enabled ? (
+                <ContextSection
+                    id="role"
+                    title={t("yourRole")}
+                    summary={roleContext.role?.primaryRole ?? t("notSet")}
+                    done={roleDone}
+                    open={openSection === "role"}
+                    onOpenChange={sectionChange("role")}
+                >
+                    <div className="space-y-4">
+                        {!roleContext.canEdit ? <p>{t("roleReadOnly")}</p> : null}
+                        <ReviewBusinessRoleForm
+                            role={roleContext.role}
+                            disabled={busy || !roleContext.canEdit}
+                            onSave={role =>
+                                act("role", t("savedRole"), () =>
+                                    weeklyReviewApi.saveRole(
+                                        role
+                                            ? { ...role, expectedVersion: roleContext.version }
+                                            : { role: null, expectedVersion: roleContext.version }
+                                    )
+                                )
+                            }
+                        />
+                        {errors.role ? <p role="alert">{errors.role}</p> : null}
+                    </div>
+                </ContextSection>
+            ) : null}
             <ContextSection
                 id="stars"
                 title={t("yourStarredDocuments")}

@@ -14,6 +14,13 @@ import {
 } from "~/app/employer/tools/vantage/api";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn() } }));
+jest.mock("~/app/employer/tools/vantage/_components/V2SettingsPanel", () => ({
+    V2SettingsPanel: ({ canEdit }: { canEdit: boolean }) => (
+        <section aria-label="V2 settings fixture">
+            <button disabled={!canEdit}>Save V2 settings</button>
+        </section>
+    ),
+}));
 
 jest.mock("~/components/ui/select", () => {
     const SelectItem = ({ value, children }: { value: string; children: React.ReactNode }) => (
@@ -153,18 +160,18 @@ function openSection(title: string) {
     if (trigger.getAttribute("aria-expanded") !== "true") fireEvent.click(trigger);
 }
 function card(title: string) {
-    if (title !== "Setup checklist") openSection(title);
+    openSection(title);
     return screen.getByRole("heading", { name: title }).closest<HTMLElement>('[data-slot="card"]')!;
 }
 async function renderContext(openRole = true) {
     renderWithLocale(<ContextScreen week="2026-11-12" />, "en");
-    await screen.findByRole("heading", { name: "Setup checklist" });
+    await screen.findByRole("heading", { name: "Company documents" });
     if (openRole && roleContext.enabled) openSection("Your role");
 }
 
 it("loads setup without report calls, collapses completed sections and anchors the week", async () => {
     await renderContext(false);
-    for (const section of ["Your role", "Company documents", "Your starred documents"])
+    for (const section of ["Your role", "Company documents", "Your starred documents", "My topics"])
         expect(screen.getByRole("button", { name: section })).toHaveAttribute(
             "aria-expanded",
             "false"
@@ -174,7 +181,22 @@ it("loads setup without report calls, collapses completed sections and anchors t
     expect(screen.getByText("1 of 8 starred")).toBeInTheDocument();
     expect(weeklyReviewApi.list).not.toHaveBeenCalled();
     expect(weeklyReviewApi.get).not.toHaveBeenCalled();
-    expect(within(card("Setup checklist")).getAllByText("Done")).toHaveLength(3);
+    expect(screen.queryByRole("heading", { name: "Setup checklist" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Your role")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Company documents" })).toHaveAccessibleDescription(
+        "Required before generating"
+    );
+    expect(screen.getByRole("button", { name: "Your role" })).toHaveAccessibleDescription(
+        "Optional"
+    );
+    expect(
+        screen.getByRole("button", { name: "Your starred documents" })
+    ).toHaveAccessibleDescription("Optional");
+    expect(screen.getByRole("button", { name: "My topics" })).toHaveAccessibleDescription(
+        "Optional"
+    );
+    openSection("My topics");
+    expect(screen.getAllByRole("heading", { name: "My topics" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Go to This week" })).toHaveAttribute(
         "href",
         "/employer/documents?feature=vantage&at=%2F%3Fweek%3D2026-11-09"
@@ -190,44 +212,70 @@ it("loads setup without report calls, collapses completed sections and anchors t
     expect(screen.getByRole("button", { name: "Save personal stars" })).toBeDisabled();
 });
 
-it.each(["role", "company", "stars"] as const)(
-    "opens the first incomplete %s section on load",
-    async missing => {
-        if (missing === "role") roleContext = { ...roleContext, role: null };
-        if (missing === "company") context = { ...context, policy: null };
-        if (missing === "stars")
-            context = {
-                ...context,
-                preferences: { ...context.preferences!, star_document_ids: [] },
-            };
+it("opens required setup first and leaves unset optional sections collapsed", async () => {
+    roleContext = { ...roleContext, role: null };
+    context = {
+        ...context,
+        policy: null,
+        preferences: { ...context.preferences!, star_document_ids: [] },
+    };
+    await renderContext(false);
+    expect(screen.getByRole("button", { name: "Company documents" })).toHaveAttribute(
+        "aria-expanded",
+        "true"
+    );
+    expect(screen.getByText(/Choose a Company Architecture document/)).toBeVisible();
+    for (const name of ["Your role", "Your starred documents", "My topics"])
+        expect(screen.getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: "Go to This week" })).not.toBeInTheDocument();
+});
+
+it("allows This week with only saved Company Architecture", async () => {
+    roleContext = { ...roleContext, role: null };
+    context = {
+        ...context,
+        policy: { ...context.policy!, required_document_ids: [] },
+        preferences: null,
+    };
+    await renderContext(false);
+    expect(screen.getByRole("link", { name: "Go to This week" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Your role" })).toHaveAttribute(
+        "aria-expanded",
+        "false"
+    );
+});
+
+it.each([true, false])(
+    "shows the separate V2 settings only when v2Enabled is %s",
+    async v2Enabled => {
+        context = { ...context, v2Enabled };
         await renderContext(false);
-        for (const [id, label] of [
-            ["role", "Your role"],
-            ["company", "Company documents"],
-            ["stars", "Your starred documents"],
-        ])
-            expect(screen.getByRole("button", { name: label })).toHaveAttribute(
-                "aria-expanded",
-                String(id === missing)
-            );
+        const settings = screen.queryByRole("region", { name: "V2 settings fixture" });
+        if (v2Enabled) expect(settings).toBeVisible();
+        else expect(settings).not.toBeInTheDocument();
+        expect(weeklyReviewApi.list).not.toHaveBeenCalled();
+        expect(weeklyReviewApi.get).not.toHaveBeenCalled();
     }
 );
 
-it("stepper opens and scrolls the selected section without losing a collapsed role draft", async () => {
-    const frame = jest
-        .spyOn(window, "requestAnimationFrame")
-        .mockImplementation((callback: FrameRequestCallback) => {
-            callback(0);
-            return 1;
-        });
+it.each([true, false])(
+    "uses current document editing permission (%s) in V2 settings",
+    async canEdit => {
+        context = { ...context, v2Enabled: true, canConfigure: false };
+        roleContext = { ...roleContext, role: null, canEdit };
+        await renderContext(false);
+        const save = screen.getByRole("button", { name: "Save V2 settings" });
+        if (canEdit) expect(save).toBeEnabled();
+        else expect(save).toBeDisabled();
+    }
+);
+
+it("switches sections without losing a collapsed role draft", async () => {
     await renderContext();
     fireEvent.change(screen.getByLabelText("Responsibilities"), {
         target: { value: "Unsaved founder responsibility" },
     });
-    const company = document.getElementById("context-company")!;
-    const scroll = jest.fn();
-    company.scrollIntoView = scroll;
-    fireEvent.click(screen.getByRole("button", { name: "Open Company documents" }));
+    fireEvent.click(screen.getByRole("button", { name: "Company documents" }));
     expect(screen.getByRole("button", { name: "Company documents" })).toHaveAttribute(
         "aria-expanded",
         "true"
@@ -236,13 +284,11 @@ it("stepper opens and scrolls the selected section without losing a collapsed ro
         "aria-expanded",
         "false"
     );
-    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: "start" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open Your role" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your role" }));
     expect(screen.getByLabelText("Responsibilities")).toHaveValue("Unsaved founder responsibility");
     expect(weeklyReviewApi.saveRole).not.toHaveBeenCalled();
     expect(weeklyReviewApi.savePolicy).not.toHaveBeenCalled();
     expect(weeklyReviewApi.saveStars).not.toHaveBeenCalled();
-    frame.mockRestore();
 });
 
 it("tracks unsaved edits without marking setup complete and filters document choices", async () => {
@@ -253,7 +299,8 @@ it("tracks unsaved edits without marking setup complete and filters document cho
     };
     roleContext = { ...roleContext, role: null };
     await renderContext();
-    expect(within(card("Setup checklist")).getAllByText("Not set")).toHaveLength(3);
+    expect(within(card("Company documents")).getByText("Not set")).toBeVisible();
+    card("Your role");
     fireEvent.change(screen.getByLabelText("Primary business role"), {
         target: { value: "Founder" },
     });
@@ -266,7 +313,7 @@ it("tracks unsaved edits without marking setup complete and filters document cho
     fireEvent.click(within(card("Your starred documents")).getByLabelText("Finance"));
     expect(screen.getByText("1 of 8 Starred")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save personal stars" })).toBeEnabled();
-    expect(within(card("Setup checklist")).getAllByText("Not set")).toHaveLength(3);
+    expect(within(card("Company documents")).getByText("Not set")).toBeVisible();
     expect(screen.queryByRole("link", { name: "Go to This week" })).not.toBeInTheDocument();
 });
 
@@ -343,6 +390,7 @@ it("honors hidden configuration and current editing capabilities", async () => {
     await renderContext();
     expect(screen.getByLabelText("Primary business role")).toBeDisabled();
     expect(within(card("Company documents")).getByLabelText("Roadmap")).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Go to This week" })).not.toBeInTheDocument();
     expect(within(card("Your starred documents")).getByLabelText("Roadmap")).toBeDisabled();
     expect(
         within(card("Your role")).getByRole("button", { name: "Clear business role" })
@@ -441,9 +489,15 @@ it("leaves a failed scope clear actionable with its localized admission message"
     chooseScope();
     fireEvent.click(await screen.findByRole("button", { name: "Clear pinned scope" }));
     await waitFor(() =>
-        expect(screen.getAllByRole("alert").some(alert => alert.textContent?.includes(
-            "The text for this document is not available yet. Check its source preview and try again."
-        ))).toBe(true)
+        expect(
+            screen
+                .getAllByRole("alert")
+                .some(alert =>
+                    alert.textContent?.includes(
+                        "The text for this document is not available yet. Check its source preview and try again."
+                    )
+                )
+        ).toBe(true)
     );
     expect(screen.getByRole("button", { name: "Clear pinned scope" })).toBeEnabled();
 });
@@ -516,7 +570,8 @@ it("reapproves one personal pin through normal PATCH without dropping another sc
 it("hides the role editor when retrieval is disabled without inferring a role", async () => {
     roleContext = { ...roleContext, enabled: false, role: null };
     renderWithLocale(<ContextScreen week="2026-11-09" />, "en");
-    await screen.findByRole("heading", { name: "Setup checklist" });
+    await screen.findByRole("heading", { name: "Company documents" });
     expect(screen.queryByLabelText("Primary business role")).not.toBeInTheDocument();
-    expect(within(card("Setup checklist")).getByText("Not set")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Your role" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to This week" })).toBeVisible();
 });

@@ -65,8 +65,7 @@ export function PersonalTopics() {
         }
     }
     return (
-        <section className="space-y-4 rounded-lg border p-4">
-            <h2 className="text-lg font-semibold">{t("title")}</h2>
+        <div className="space-y-4">
             {error ? <p role="alert">{t(error)}</p> : null}
             {topics.map(topic => (
                 <div key={topic.id} className="flex items-center gap-3">
@@ -160,6 +159,6 @@ export function PersonalTopics() {
                     ) : null}
                 </form>
             ) : null}
-        </section>
+        </div>
     );
 }

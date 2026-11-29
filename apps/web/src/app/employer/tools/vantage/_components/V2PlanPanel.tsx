@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import {
@@ -51,8 +50,6 @@ export function V2PlanPanel({
 }) {
     const t = useTranslations("vantage.v2");
     const [settings, setSettings] = useState<V2Settings | null>(null);
-    const [goals, setGoals] = useState("");
-    const [personas, setPersonas] = useState<string[]>([]);
     const [plan, setPlan] = useState<V2Plan | null>(null);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -95,14 +92,12 @@ export function V2PlanPanel({
         let cancelled = false;
         setLoading(true);
         Promise.all([
-            v2Api.settings(),
+            reviewId ? v2Api.settings() : Promise.resolve(null),
             reviewId ? v2Api.plan(reviewId) : Promise.resolve({ plan: null }),
         ])
             .then(([nextSettings, response]) => {
                 if (cancelled) return;
                 setSettings(nextSettings);
-                setGoals(nextSettings.goals.join("\n"));
-                setPersonas(nextSettings.personaIds);
                 setPlan(response.plan);
                 loadedVersions.current = new Map(
                     response.plan?.tasks.map(task => [task.id, task.version]) ?? []
@@ -120,14 +115,14 @@ export function V2PlanPanel({
         };
     }, [reviewId, t]);
 
-    async function mutate(operation: () => Promise<unknown>, reload = true) {
+    async function mutate(operation: () => Promise<unknown>) {
         if (!canEdit || pending.current || refreshRequired) return;
         pending.current = true;
         setBusy(true);
         setError(null);
         try {
             await operation();
-            if (reload) await refresh();
+            await refresh();
         } catch (cause) {
             if (!alive.current) return;
             if (cause instanceof VantageApiError && cause.status === 409) {
@@ -138,7 +133,7 @@ export function V2PlanPanel({
                 } catch {
                     setError(t("refreshFailed"));
                 }
-            } else if (cause instanceof VantageApiError && cause.status === 503 && plan && reload) {
+            } else if (cause instanceof VantageApiError && cause.status === 503 && plan) {
                 setRefreshRequired(true);
                 setError(t("temporarilyUnavailable"));
             } else setError(t("unavailable"));
@@ -175,14 +170,6 @@ export function V2PlanPanel({
         }, 5000);
         return () => clearInterval(timer);
     }, [active, busy, refreshRequired, dirty.size, refresh, t]);
-    const goalLines = goals
-        .split("\n")
-        .map(goal => goal.trim())
-        .filter(Boolean);
-    const validSettings =
-        goalLines.length <= 10 &&
-        goalLines.every(goal => goal.length <= 600) &&
-        personas.length <= 12;
     const retrieval = review?.evidence.topicRetrieval;
     const degradation =
         retrieval && typeof retrieval === "object" && "degradation" in retrieval
@@ -208,60 +195,6 @@ export function V2PlanPanel({
                 </p>
             ) : null}
             <FormError message={error} />
-            {settings ? (
-                <fieldset disabled={!canEdit || busy || refreshRequired} className="space-y-3">
-                    <Field label={t("goals")} htmlFor="v2-goals" hint={t("goalsHint")}>
-                        <Textarea
-                            id="v2-goals"
-                            value={goals}
-                            onChange={event => setGoals(event.target.value)}
-                        />
-                    </Field>
-                    <div className="space-y-2">
-                        <p className="text-ink-2 text-sm">{t("agents")}</p>
-                        {settings.personas.map(persona => (
-                            <label key={persona.id} className="flex items-center gap-2">
-                                <Checkbox
-                                    checked={personas.includes(persona.id)}
-                                    onCheckedChange={checked =>
-                                        setPersonas(previous =>
-                                            checked === true
-                                                ? [...previous, persona.id]
-                                                : previous.filter(id => id !== persona.id)
-                                        )
-                                    }
-                                />
-                                {persona.name}
-                            </label>
-                        ))}
-                        {!settings.personas.length ? (
-                            <p className="text-ink-3 text-sm">{t("noAgents")}</p>
-                        ) : null}
-                    </div>
-                    <Button
-                        variant="outline"
-                        disabled={!validSettings}
-                        onClick={() =>
-                            void mutate(async () => {
-                                const saved = await v2Api.saveSettings({
-                                    goals: goals
-                                        .split("\n")
-                                        .map(goal => goal.trim())
-                                        .filter(Boolean),
-                                    personaIds: personas,
-                                });
-                                if (alive.current) {
-                                    setSettings(saved);
-                                    setGoals(saved.goals.join("\n"));
-                                    setPersonas(saved.personaIds);
-                                }
-                            }, false)
-                        }
-                    >
-                        {t("saveSettings")}
-                    </Button>
-                </fieldset>
-            ) : null}
             {loading ? (
                 <p role="status" className="text-ink-3 text-sm">
                     {t("loading")}

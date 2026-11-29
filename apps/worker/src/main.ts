@@ -36,6 +36,14 @@ import { createLogger } from "./logger";
 const SCHEDULER_BACKLOG_REFRESH_MS = 15_000;
 
 async function main(): Promise<void> {
+    const workerDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+    // The root .env first, before anything reads the environment: the
+    // worker's own settings (the scheduler's switch among them) may be set
+    // there, and so may CHAT_MODELS_CONFIG below. Same precedence as dotenv:
+    // variables already set win, so a deployment's environment is untouched.
+    const rootEnv = path.resolve(workerDir, "../../.env");
+    if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
     const workerEnv = parseWorkerEnv();
     const logger = createLogger(workerEnv.LOG_LEVEL);
 
@@ -47,12 +55,6 @@ async function main(): Promise<void> {
     // relative path degrades gracefully instead of crash-looping the container.
     // Startup-time resolution only — never mutated after boot.
     {
-        const workerDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-        // The root .env is otherwise loaded only when ~/env is imported below —
-        // after this block — so a CHAT_MODELS_CONFIG set there lost to the
-        // default. Same precedence as dotenv: variables already set win.
-        const rootEnv = path.resolve(workerDir, "../../.env");
-        if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
         const resolved = resolveChatModelsConfig({
             configured: process.env.CHAT_MODELS_CONFIG,
             workerDir,

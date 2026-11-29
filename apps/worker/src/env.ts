@@ -32,19 +32,33 @@ const schema = z.object({
     /** How often the stale-claim reclaimer runs. */
     OUTBOX_RECLAIM_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
     /**
-     * The scheduler loop (ADR-017): turns due jobs into runs and hands them
-     * to Inngest. On unless set to false/0/off/no — the switch for running a
-     * worker that should not schedule (for example a second pool that only
-     * hosts Inngest functions).
+     * The scheduler loops (ADR-017): they turn due jobs into runs, hand them
+     * to Inngest and rescue what got stuck. On unless set to false/0/off/no —
+     * the switch for running a worker that should not schedule (for example
+     * a second pool that only hosts Inngest functions). Anything else than a
+     * plain yes or no is refused at startup: a mistyped "off" must not leave
+     * the loops running.
      */
     SCHEDULER_ENABLED: z
         .string()
         .optional()
-        .transform(
-            value => !["false", "0", "off", "no"].includes((value ?? "").trim().toLowerCase())
-        ),
-    /** How often the scheduler looks for due jobs. A job starts at most this long after its slot. */
-    SCHEDULER_TICK_MS: z.coerce.number().int().min(250).max(300_000).default(5000),
+        .transform((value, context) => {
+            const text = (value ?? "").trim().toLowerCase();
+            if (["", "true", "1", "on", "yes"].includes(text)) return true;
+            if (["false", "0", "off", "no"].includes(text)) return false;
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "must be true/1/on/yes or false/0/off/no",
+            });
+            return z.NEVER;
+        }),
+    /**
+     * How often the scheduler looks for due jobs: a job starts about this
+     * long after its slot at most. No longer than a minute, which is the
+     * shortest interval a job may have: a loop that looks less often than a
+     * job fires would always be behind it.
+     */
+    SCHEDULER_TICK_MS: z.coerce.number().int().min(250).max(60_000).default(5000),
     /** How often the scheduler rescues runs nothing is driving. */
     SCHEDULER_RECONCILE_INTERVAL_MS: z.coerce
         .number()

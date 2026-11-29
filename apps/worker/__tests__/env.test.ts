@@ -25,11 +25,18 @@ describe("parseWorkerEnv", () => {
                 parseWorkerEnv({ SCHEDULER_ENABLED: off } as NodeJS.ProcessEnv).SCHEDULER_ENABLED
             ).toBe(false);
         }
-        // Anything else leaves it on: a typo must not silently stop every schedule.
-        for (const on of ["true", "1", "yes", "", "flase"]) {
+        for (const on of ["true", "1", "yes", "on", "", " TRUE "]) {
             expect(
                 parseWorkerEnv({ SCHEDULER_ENABLED: on } as NodeJS.ProcessEnv).SCHEDULER_ENABLED
             ).toBe(true);
+        }
+        // Neither a yes nor a no is refused at startup. A mistyped "false"
+        // must not leave the loops running, and a mistyped "true" must not
+        // stop every schedule, so the worker says so instead of guessing.
+        for (const unclear of ["flase", "disabled", "2", "nope"]) {
+            expect(() =>
+                parseWorkerEnv({ SCHEDULER_ENABLED: unclear } as NodeJS.ProcessEnv)
+            ).toThrow(/SCHEDULER_ENABLED: must be true\/1\/on\/yes or false\/0\/off\/no/);
         }
     });
 
@@ -38,6 +45,13 @@ describe("parseWorkerEnv", () => {
             parseWorkerEnv({ SCHEDULER_TICK_MS: "1000" } as NodeJS.ProcessEnv).SCHEDULER_TICK_MS
         ).toBe(1000);
         expect(() => parseWorkerEnv({ SCHEDULER_TICK_MS: "10" } as NodeJS.ProcessEnv)).toThrow(
+            /SCHEDULER_TICK_MS/
+        );
+        // No longer than the shortest interval a job may have.
+        expect(
+            parseWorkerEnv({ SCHEDULER_TICK_MS: "60000" } as NodeJS.ProcessEnv).SCHEDULER_TICK_MS
+        ).toBe(60_000);
+        expect(() => parseWorkerEnv({ SCHEDULER_TICK_MS: "60001" } as NodeJS.ProcessEnv)).toThrow(
             /SCHEDULER_TICK_MS/
         );
         expect(() =>

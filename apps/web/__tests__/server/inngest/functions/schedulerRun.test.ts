@@ -1,8 +1,9 @@
 /**
- * The scheduler's two Inngest functions (ADR-017): the parent claims, plans,
- * invokes every child in parallel, then finishes from the stored outcomes;
- * the child claims and executes. Each step that can call a model runs in the
- * workspace's model scope, counted against the job's creator.
+ * The scheduler's two Inngest functions (ADR-017): the parent claims and
+ * plans in one step, invokes every child in parallel, then finishes from the
+ * stored outcomes; the child claims and executes in one step. Each step that
+ * can call a model runs in the workspace's model scope, counted against the
+ * job's creator.
  */
 type Outcome = Record<string, unknown>;
 type Step = {
@@ -16,6 +17,7 @@ type Handler = (ctx: {
     event: { data: Record<string, unknown> };
     step: Step;
     runId: string;
+    attempt?: number;
 }) => Promise<Outcome>;
 type FailureHandler = (ctx: {
     error: Error;
@@ -130,7 +132,10 @@ describe("scheduler-run", () => {
         const step = recordingStep();
         const result = await parent.handler({ event: runEvent, step, runId: "inngest-run-test-b" });
         expect(result).toEqual({ runId: 41, state: "skipped", reason: "already_claimed" });
-        expect(step.names).toEqual(["claim"]);
+        // One step: the claim is made where the work would start.
+        expect(step.names).toEqual(["plan"]);
+        // A delivery that is refused does not enter the workspace's models.
+        expect(withWorkspaceChatModels).not.toHaveBeenCalled();
         expect(executor.claim).toHaveBeenCalledWith({
             runId: 41,
             claimToken: "inngest-run-test-b",
@@ -143,9 +148,15 @@ describe("scheduler-run", () => {
         executor.plan.mockResolvedValue({ state: "finished", runId: 41, status: "succeeded" });
         const step = recordingStep();
         const result = await parent.handler({ event: runEvent, step, runId: "inngest-run-test-a" });
-        expect(step.names).toEqual(["claim", "plan"]);
+        expect(step.names).toEqual(["plan"]);
         expect(result).toEqual({ state: "finished", runId: 41, status: "succeeded" });
         expect(executor.finish).not.toHaveBeenCalled();
+        // With attempts left, a fault that may pass is the host's to retry.
+        expect(executor.plan).toHaveBeenCalledWith({
+            runId: 41,
+            claimToken: "inngest-run-test-a",
+            lastAttempt: false,
+        });
         // The first phase refuses to start for a creator at their AI allowance.
         expect(withWorkspaceChatModels).toHaveBeenCalledTimes(1);
         expect(withWorkspaceChatModels).toHaveBeenCalledWith(
@@ -181,7 +192,6 @@ describe("scheduler-run", () => {
 
         const result = await parent.handler({ event: runEvent, step, runId: "inngest-run-test-a" });
         expect(step.names).toEqual([
-            "claim",
             "plan",
             "child-pricing",
             "child-pipeline",
@@ -218,6 +228,8 @@ describe("scheduler-run", () => {
         expect(executor.finish).toHaveBeenCalledWith({
             runId: 41,
             claimToken: "inngest-run-test-a",
+            lastAttempt: false,
+            gaveUp: [],
         });
         // The last phase is counted but never refused midway.
         expect(withWorkspaceChatModels).toHaveBeenLastCalledWith(
@@ -251,11 +263,47 @@ describe("scheduler-run", () => {
             status: "partial",
             children: [
                 { childKey: "ok", status: "succeeded" },
-                { childKey: "slow", status: "unavailable" },
-                { childKey: "broken", status: "unavailable" },
+                {
+                    childKey: "slow",
+                    status: "unavailable",
+                    error: "Timed out waiting for invoked function",
+                },
+                { childKey: "broken", status: "unavailable", error: "Invoked function failed" },
             ],
         });
         expect(executor.finish).toHaveBeenCalledTimes(1);
+        // The children that handed nothing back are named to the last step,
+        // which decides from the run's own deadline what that means.
+        expect(executor.finish).toHaveBeenCalledWith({
+            runId: 41,
+            claimToken: "inngest-run-test-a",
+            lastAttempt: false,
+            gaveUp: [
+                { childKey: "slow", error: "Timed out waiting for invoked function" },
+                { childKey: "broken", error: "Invoked function failed" },
+            ],
+        });
+    });
+
+    it("tells a step when it is on its last attempt", async () => {
+        executor.claim.mockResolvedValue(CLAIMED);
+        executor.plan.mockResolvedValue({
+            state: "delegated",
+            runId: 41,
+            children: [{ taskId: 501, childKey: "only", waitMs: 1000 }],
+        });
+        executor.finish.mockResolvedValue({ state: "finished", runId: 41, status: "succeeded" });
+        // Attempts count from zero; with two retries the third is the last.
+        await parent.handler({
+            event: runEvent,
+            step: recordingStep(),
+            runId: "inngest-run-test-a",
+            attempt: 2,
+        });
+        expect(executor.plan).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: true }));
+        expect(executor.finish).toHaveBeenCalledWith(
+            expect.objectContaining({ lastAttempt: true })
+        );
     });
 
     it("counts a workflow with no usage feature of its own as scheduled jobs", async () => {
@@ -285,16 +333,25 @@ describe("scheduler-run", () => {
         });
     });
 
-    it("never throws from the failure handler", async () => {
+    it("lets a failure to record the failure reach Inngest, which runs the handler once more", async () => {
+        // What made the steps fail is most often the database, which the
+        // handler needs too. Swallowing this would leave the run `running`
+        // until its deadline, with the real error recorded nowhere.
         executor.failRun.mockRejectedValueOnce(new Error("database is down"));
-        const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
         await expect(
             parent.options.onFailure({
                 error: new Error("boom"),
                 event: { data: { run_id: "inngest-run-test-a", event: runEvent } },
             })
-        ).resolves.toBeUndefined();
-        spy.mockRestore();
+        ).rejects.toThrow("database is down");
+    });
+
+    it("does nothing for a failure event that names no run", async () => {
+        await parent.options.onFailure({
+            error: new Error("boom"),
+            event: { data: { run_id: "inngest-run-test-a", event: { data: {} } } },
+        });
+        expect(executor.failRun).not.toHaveBeenCalled();
     });
 });
 
@@ -336,7 +393,9 @@ describe("scheduler-child-task", () => {
             step,
             runId: "inngest-run-test-c",
         });
-        expect(step.names).toEqual(["claim", "execute"]);
+        // One step: the child's time limit counts from its claim, so the
+        // claim is made when the work begins, not while it waits for a slot.
+        expect(step.names).toEqual(["execute"]);
         expect(executor.claimChild).toHaveBeenCalledWith({
             taskId: 501,
             claimToken: "inngest-run-test-c",
@@ -344,6 +403,7 @@ describe("scheduler-child-task", () => {
         expect(executor.executeChild).toHaveBeenCalledWith({
             taskId: 501,
             claimToken: "inngest-run-test-c",
+            lastAttempt: false,
         });
         expect(withWorkspaceChatModels).toHaveBeenCalledWith(
             7n,
@@ -371,9 +431,20 @@ describe("scheduler-child-task", () => {
             step,
             runId: "inngest-run-test-c",
         });
-        expect(step.names).toEqual(["claim"]);
+        expect(step.names).toEqual(["execute"]);
         expect(executor.executeChild).not.toHaveBeenCalled();
+        expect(withWorkspaceChatModels).not.toHaveBeenCalled();
         expect(result).toEqual({ taskId: 501, childKey: null, status: "timed_out", late: false });
+    });
+
+    it("lets a failure to record the child's failure reach Inngest", async () => {
+        executor.failChild.mockRejectedValueOnce(new Error("database is down"));
+        await expect(
+            child.options.onFailure({
+                error: new Error("out of retries"),
+                event: { data: { run_id: "inngest-run-test-c", event: childEvent } },
+            })
+        ).rejects.toThrow("database is down");
     });
 
     it("records the child's failure when Inngest gives up on it", async () => {

@@ -1,21 +1,23 @@
 /**
  * The scheduler's loops in the worker (ADR-017).
  *
- * Two loops, so that neither can hold up the other:
+ * Three loops, so that none can hold up another:
  *
  * - **Creating.** Every `tickMs`: due jobs become runs, each with a pending
- *   dispatch. Every `reconcileMs` the same loop runs one reconciler pass.
- *   This touches only Postgres.
- * - **Sending.** Pending dispatches go to Inngest. It is woken whenever the
- *   first loop has written some, and otherwise looks every `tickMs` for ones
- *   whose retry has come due. A slow or unreachable Inngest stalls this loop
- *   and nothing else: slots are still taken on time.
+ *   dispatch. This touches only Postgres, and waits on no lock.
+ * - **Sending.** Pending dispatches go to Inngest. It is woken whenever
+ *   another loop has written some, and otherwise looks every `tickMs` for
+ *   ones whose retry has come due. A slow or unreachable Inngest stalls this
+ *   loop and nothing else: slots are still taken on time.
+ * - **Reconciling.** Every `reconcileMs`: runs nothing is driving are rescued
+ *   or ended. Whatever that pass meets, slots are still taken on time.
  *
- * A pass is followed by the next one at once only while it is getting
- * somewhere — a full batch, some of it dealt with. A full batch that could not
- * be dealt with (the writes are failing, the rows are locked) waits out the
- * interval like any other, so a fault can never become a spin. An idle
- * scheduler costs two small indexed queries per interval.
+ * A pass is followed by the next one at once only while there is more it can
+ * do: it stopped at its budget, or a job it dealt with is due again. A pass
+ * that could not get anywhere (the writes are failing, the rows are locked)
+ * waits out the interval like any other, so a fault can never become a spin.
+ * An idle scheduler costs two small indexed queries per interval, and a
+ * reading of the database's clock every half minute.
  *
  * Nothing here decides anything about a job: the passes are safe to run from
  * any number of workers at once, and a pass that throws is logged and the
@@ -29,7 +31,7 @@ export interface SchedulerLoopOptions {
     logger: LoggerPort;
     tickMs: number;
     reconcileMs: number;
-    /** Test seam for the wall clock. */
+    /** A timer that only moves forward, for the ages in `status`. Default: `performance.now`. */
     now?: () => number;
 }
 
@@ -43,11 +45,16 @@ export interface SchedulerLoopStatus {
     lastDrainAgeMs: number | null;
     /** The last sending pass's error, cleared by the next pass that succeeds. */
     lastDrainError: string | null;
+    /** Milliseconds since a reconciler pass last completed; null before the first. */
+    lastReconcileAgeMs: number | null;
+    /** What the last reconciler pass could not do, cleared by the next pass that does all of it. */
+    lastReconcileError: string | null;
+    reconciles: number;
 }
 
 export interface SchedulerLoop {
     status(): SchedulerLoopStatus;
-    /** Stop after the passes in flight. Resolves once both loops have ended. */
+    /** Stop after the passes in flight. Resolves once all three loops have ended. */
     stop(): Promise<void>;
 }
 
@@ -114,17 +121,23 @@ function napper() {
 
 export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop {
     const { scheduler, logger } = options;
-    const now = options.now ?? Date.now;
+    // Ages are measured on a timer that a change to the host's clock cannot
+    // move: a clock put back must not make a healthy loop look dead, or a
+    // dead one healthy.
+    const now = options.now ?? (() => performance.now());
     let stopping = false;
     let lastTickAt: number | null = null;
     let lastError: string | null = null;
     let ticks = 0;
-    let lastReconcileAt = 0;
     let lastDrainAt: number | null = null;
     let lastDrainError: string | null = null;
+    let lastReconcileAt: number | null = null;
+    let lastReconcileError: string | null = null;
+    let reconciles = 0;
 
     const creatingNap = napper();
     const sendingNap = napper();
+    const reconcilingNap = napper();
     /** Set when dispatches were written; read and cleared by the sending loop. */
     let somethingToSend = false;
     const kickSending = () => {
@@ -132,18 +145,38 @@ export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop
         sendingNap.wake();
     };
 
-    const creating = (async () => {
+    /**
+     * Run `pass` for ever, `rest` apart. Whatever a pass throws is the
+     * pass's own to catch; this is the last line, so that a fault in the
+     * catching itself (a logger that throws) cannot end a loop for good.
+     */
+    const loop = async (name: string, rest: () => Promise<void>, pass: () => Promise<boolean>) => {
         while (!stopping) {
-            let gettingSomewhere = false;
-            let wrote = false;
+            let again = false;
+            try {
+                again = await pass();
+            } catch (error) {
+                try {
+                    logger.error({ loop: name, error: errorText(error) }, "scheduler loop fault");
+                } catch {
+                    // Nothing left to report it with.
+                }
+            }
+            if (stopping) break;
+            if (!again) await rest();
+        }
+    };
+
+    const creating = loop(
+        "creating",
+        () => creatingNap.nap(options.tickMs),
+        async () => {
             try {
                 const result = await scheduler.tick({ drain: false });
                 ticks += 1;
                 lastTickAt = now();
                 lastError = null;
-                gettingSomewhere =
-                    result.due >= scheduler.config.tickBatchSize && result.advanced > 0;
-                wrote = result.dispatchIds.length > 0;
+                if (result.dispatchIds.length > 0) kickSending();
                 if (result.runsCreated > 0 || result.slotsSkipped > 0 || result.jobsPaused > 0) {
                     logger.info(
                         {
@@ -156,48 +189,26 @@ export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop
                         "scheduler tick"
                     );
                 }
+                return result.more;
             } catch (error) {
                 lastError = errorText(error);
                 logger.error({ error: lastError }, "scheduler tick crashed");
+                return false;
             }
-
-            if (!stopping && now() - lastReconcileAt >= options.reconcileMs) {
-                lastReconcileAt = now();
-                try {
-                    const result = await scheduler.reconcile({ drain: false });
-                    wrote = wrote || result.dispatchIds.length > 0;
-                    if (result.expired > 0 || result.redispatched > 0 || result.timedOut > 0) {
-                        logger.warn(
-                            {
-                                expired: result.expired,
-                                redispatched: result.redispatched,
-                                timedOut: result.timedOut,
-                            },
-                            "scheduler reconciler rescued runs"
-                        );
-                    }
-                } catch (error) {
-                    logger.error({ error: errorText(error) }, "scheduler reconcile crashed");
-                }
-            }
-
-            if (wrote) kickSending();
-            if (stopping) break;
-            if (!gettingSomewhere) await creatingNap.nap(options.tickMs);
         }
-    })();
+    );
 
-    const sending = (async () => {
-        while (!stopping) {
+    const sending = loop(
+        "sending",
+        async () => {
+            if (!somethingToSend) await sendingNap.nap(options.tickMs);
+        },
+        async () => {
             somethingToSend = false;
-            let gettingSomewhere = false;
             try {
                 const result = await scheduler.drain();
                 lastDrainAt = now();
                 lastDrainError = null;
-                const handled = result.sent + result.abandoned;
-                gettingSomewhere =
-                    handled > 0 && handled + result.failed >= scheduler.config.dispatchBatchSize;
                 if (result.sent > 0 || result.failed > 0 || result.abandoned > 0) {
                     logger.info(
                         {
@@ -208,28 +219,74 @@ export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop
                         "scheduler drain"
                     );
                 }
+                const handled = result.sent + result.abandoned;
+                return handled > 0 && handled + result.failed >= scheduler.config.dispatchBatchSize;
             } catch (error) {
                 lastDrainError = errorText(error);
                 logger.error({ error: lastDrainError }, "scheduler drain crashed");
+                return false;
             }
-            if (stopping) break;
-            if (!gettingSomewhere && !somethingToSend) await sendingNap.nap(options.tickMs);
         }
-    })();
+    );
 
+    const reconciling = loop(
+        "reconciling",
+        () => reconcilingNap.nap(options.reconcileMs),
+        async () => {
+            try {
+                const result = await scheduler.reconcile({ drain: false });
+                reconciles += 1;
+                lastReconcileAt = now();
+                lastReconcileError = result.errors.length > 0 ? result.errors.join("; ") : null;
+                if (result.dispatchIds.length > 0) kickSending();
+                if (
+                    result.expired > 0 ||
+                    result.redispatched > 0 ||
+                    result.timedOut > 0 ||
+                    result.childrenClosed > 0
+                ) {
+                    logger.warn(
+                        {
+                            expired: result.expired,
+                            redispatched: result.redispatched,
+                            timedOut: result.timedOut,
+                            childrenClosed: result.childrenClosed,
+                        },
+                        "scheduler reconciler rescued runs"
+                    );
+                }
+                if (result.errors.length > 0) {
+                    logger.error(
+                        { errors: result.errors.slice(0, 5), count: result.errors.length },
+                        "scheduler reconciler could not do everything; it will try again"
+                    );
+                }
+            } catch (error) {
+                lastReconcileError = errorText(error);
+                logger.error({ error: lastReconcileError }, "scheduler reconcile crashed");
+            }
+            return false;
+        }
+    );
+
+    const age = (at: number | null) => (at === null ? null : Math.max(0, Math.round(now() - at)));
     return {
         status: () => ({
-            lastTickAgeMs: lastTickAt === null ? null : Math.max(0, now() - lastTickAt),
+            lastTickAgeMs: age(lastTickAt),
             lastError,
             ticks,
-            lastDrainAgeMs: lastDrainAt === null ? null : Math.max(0, now() - lastDrainAt),
+            lastDrainAgeMs: age(lastDrainAt),
             lastDrainError,
+            lastReconcileAgeMs: age(lastReconcileAt),
+            lastReconcileError,
+            reconciles,
         }),
         async stop() {
             stopping = true;
             creatingNap.wake();
             sendingNap.wake();
-            await Promise.all([creating, sending]);
+            reconcilingNap.wake();
+            await Promise.all([creating, sending, reconciling]);
         },
     };
 }

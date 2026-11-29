@@ -95,7 +95,10 @@ async function smoke(
     companyId: bigint,
     options: { children: number; waitSeconds: number; actor: string }
 ): Promise<{ ok: boolean; report: unknown }> {
-    const startedAt = new Date();
+    // The scheduler's own time, which is the database's: this machine's clock
+    // may differ from the worker's, and a job set for "now" by a fast clock
+    // would not be due yet as far as the worker is concerned.
+    const startedAt = await scheduler.now();
     const job = await scheduler.jobs.create({
         companyId,
         subapp: "scheduler",
@@ -114,6 +117,10 @@ async function smoke(
         await sleep(250);
     }
     const full = run ? await scheduler.runs.get(companyId, run.id) : null;
+    // The check's job has served its purpose: take it out of use, so that it
+    // can neither fire later (when no run was created) nor sit in the
+    // workspace's list of jobs. Its run stays, as the record of the check.
+    await scheduler.jobs.archive(companyId, job.id).catch(() => undefined);
     const ms = (from: Date | null | undefined, to: Date | null | undefined) =>
         from && to ? to.getTime() - from.getTime() : null;
     const ok = full?.status === "succeeded";

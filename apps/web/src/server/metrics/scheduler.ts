@@ -4,8 +4,9 @@
  *
  * Counters and histograms are fed by the events the service emits as it
  * works; the gauges are a snapshot of what is waiting, refreshed by the
- * worker's loop. Labels are small fixed sets (a subapp id, a status) — never
- * a job, a run or a workspace.
+ * worker on a timer of its own, so that they keep reporting when a loop is
+ * the thing that stopped. Labels are small fixed sets (a subapp id, a status)
+ * — never a job, a run or a workspace.
  */
 import { Counter, Gauge, Histogram } from "prom-client";
 import type { Scheduler, SchedulerEvent } from "@launchstack/scheduler";
@@ -91,7 +92,7 @@ export const schedulerChildTasksFinished = new Counter({
 
 export const schedulerReconciled = new Counter({
     name: "pdr_scheduler_reconciled_total",
-    help: "Runs the reconciler acted on, by action",
+    help: "What the reconciler did, by action: runs expired, redispatched or timed_out, children closed (child_closed), and failed for a run or step of a pass that failed",
     labelNames: ["action"],
     registers: [metricsRegistry],
 });
@@ -166,6 +167,10 @@ export function recordSchedulerEvent(event: SchedulerEvent): void {
             }
             if (event.timedOut > 0)
                 schedulerReconciled.inc({ action: "timed_out" }, event.timedOut);
+            if (event.childrenClosed > 0) {
+                schedulerReconciled.inc({ action: "child_closed" }, event.childrenClosed);
+            }
+            if (event.failed > 0) schedulerReconciled.inc({ action: "failed" }, event.failed);
             break;
     }
 }

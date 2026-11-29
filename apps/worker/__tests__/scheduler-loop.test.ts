@@ -1,29 +1,34 @@
 /**
- * The worker's scheduler loops: creating runs and sending them are separate,
- * a pass that gets nowhere waits instead of repeating, the reconciler runs on
- * its own interval, and both loops stop cleanly.
+ * The worker's scheduler loops: creating runs, sending them and reconciling
+ * are three loops and none holds up another, a pass that has nothing more to
+ * do waits instead of repeating, and all three stop cleanly.
  */
 import type { Scheduler } from "@launchstack/scheduler";
 import { describe, expect, it, vi } from "vitest";
 
 import { startBacklogGauges, startSchedulerLoop } from "../src/scheduler-loop";
 
-const tickResult = (due = 0, advanced = due) => ({
+const tickResult = (due = 0, advanced = due, more = false) => ({
     due,
     runsCreated: 0,
     slotsSkipped: 0,
     jobsPaused: 0,
     advanced,
     failedJobIds: [] as number[],
+    databaseFaultJobIds: [] as number[],
     deferredJobIds: [] as number[],
     dispatchIds: [] as number[],
+    more,
+    cursor: null,
     delivered: { sent: 0, failed: 0, abandoned: 0 },
 });
 const reconcileResult = {
     expired: 0,
     redispatched: 0,
     timedOut: 0,
+    childrenClosed: 0,
     dispatchIds: [] as number[],
+    errors: [] as string[],
     delivered: { sent: 0, failed: 0, abandoned: 0 },
 };
 const drainResult = (sent = 0, failed = 0, abandoned = 0) => ({ sent, failed, abandoned });
@@ -78,9 +83,17 @@ describe("startSchedulerLoop", () => {
             ticks: 0,
             lastDrainAgeMs: null,
             lastDrainError: null,
+            lastReconcileAgeMs: null,
+            lastReconcileError: null,
+            reconciles: 0,
         });
 
-        await until(() => tick.mock.calls.length >= 12 && drain.mock.calls.length >= 3);
+        await until(
+            () =>
+                tick.mock.calls.length >= 12 &&
+                drain.mock.calls.length >= 3 &&
+                reconcile.mock.calls.length >= 1
+        );
         await loop.stop();
 
         const status = loop.status();
@@ -89,6 +102,9 @@ describe("startSchedulerLoop", () => {
         expect(status.lastTickAgeMs).not.toBeNull();
         expect(status.lastDrainAgeMs).not.toBeNull();
         expect(status.lastDrainError).toBeNull();
+        expect(status.reconciles).toBe(reconcile.mock.calls.length);
+        expect(status.lastReconcileAgeMs).not.toBeNull();
+        expect(status.lastReconcileError).toBeNull();
         // The creating loop never sends: that is the other loop's work.
         for (const call of tick.mock.calls) expect(call).toEqual([{ drain: false }]);
         for (const call of reconcile.mock.calls) expect(call).toEqual([{ drain: false }]);
@@ -96,10 +112,15 @@ describe("startSchedulerLoop", () => {
         expect(reconcile.mock.calls.length).toBeGreaterThanOrEqual(1);
         expect(reconcile.mock.calls.length).toBeLessThan(tick.mock.calls.length);
 
-        // Stopped means stopped, both loops.
-        const atStop = [tick.mock.calls.length, drain.mock.calls.length];
-        await pause(30);
-        expect([tick.mock.calls.length, drain.mock.calls.length]).toEqual(atStop);
+        // Stopped means stopped, all three loops.
+        const calls = () => [
+            tick.mock.calls.length,
+            drain.mock.calls.length,
+            reconcile.mock.calls.length,
+        ];
+        const atStop = calls();
+        await pause(60);
+        expect(calls()).toEqual(atStop);
     });
 
     it("carries on after a pass throws, and says what went wrong until a pass succeeds", async () => {
@@ -150,13 +171,113 @@ describe("startSchedulerLoop", () => {
         // Creating is unaffected by either, and the sending loop recovered.
         expect(loop.status().lastError).toBeNull();
         expect(loop.status().lastDrainError).toBeNull();
+        // The reconciler's own health says what is wrong with it.
+        expect(loop.status().lastReconcileError).toContain("reconcile blew up");
+        expect(loop.status().reconciles).toBe(0);
     });
 
-    it("works through a backlog without pausing: a full batch dealt with is followed at once", async () => {
+    it("keeps creating and sending while a reconciler pass hangs", async () => {
+        let release!: () => void;
+        const hanging = new Promise<void>(resolve => (release = resolve));
+        const { scheduler, tick, drain, reconcile } = fakeScheduler({
+            reconcile: async () => {
+                await hanging;
+                return reconcileResult;
+            },
+        });
+        const { logger } = recordingLogger();
+        const loop = startSchedulerLoop({ scheduler, logger, tickMs: 5, reconcileMs: 5 });
+        // The reconciler has been stuck from its first pass, on a lock say.
+        await until(() => tick.mock.calls.length >= 15 && drain.mock.calls.length >= 5);
+        expect(reconcile.mock.calls.length).toBe(1);
+        expect(loop.status().lastReconcileAgeMs).toBeNull();
+        expect(loop.status().lastTickAgeMs).not.toBeNull();
+        release();
+        await loop.stop();
+    });
+
+    it("says so when a reconciler pass could not do everything, until one does", async () => {
+        let passes = 0;
+        const { scheduler, drain } = fakeScheduler({
+            reconcile: async () => {
+                passes += 1;
+                return passes === 1
+                    ? {
+                          ...reconcileResult,
+                          timedOut: 1,
+                          dispatchIds: [7],
+                          errors: ["run 12: the database refused a statement"],
+                      }
+                    : reconcileResult;
+            },
+        });
+        const { logger, lines } = recordingLogger();
+        const loop = startSchedulerLoop({ scheduler, logger, tickMs: 60_000, reconcileMs: 40 });
+        await until(() => passes >= 1 && loop.status().reconciles >= 1);
+        expect(loop.status().lastReconcileError).toBe("run 12: the database refused a statement");
+        // What it did do is reported, and what it wrote is sent at once.
+        expect(lines.some(line => line.msg === "scheduler reconciler rescued runs")).toBe(true);
+        await until(() => drain.mock.calls.length >= 2);
+        await until(() => passes >= 2 && loop.status().lastReconcileError === null);
+        await loop.stop();
+        const complaints = lines.filter(
+            line => line.msg === "scheduler reconciler could not do everything; it will try again"
+        );
+        expect(complaints).toHaveLength(1);
+        expect(complaints[0]!.level).toBe("error");
+    });
+
+    it("is not ended by a logger that throws", async () => {
+        let calls = 0;
+        const { scheduler, tick } = fakeScheduler({
+            tick: async () => {
+                calls += 1;
+                if (calls === 1) throw new Error("first pass fails");
+                return tickResult();
+            },
+        });
+        const { logger } = recordingLogger();
+        const loop = startSchedulerLoop({
+            scheduler,
+            logger: {
+                ...logger,
+                error: () => {
+                    throw new Error("the log sink is gone");
+                },
+            },
+            tickMs: 5,
+            reconcileMs: 600_000,
+        });
+        await until(() => tick.mock.calls.length >= 4);
+        await loop.stop();
+    });
+
+    it("measures its ages on a timer the host's clock cannot move", async () => {
+        const { scheduler } = fakeScheduler();
+        const { logger } = recordingLogger();
+        let monotonic = 1000;
+        const loop = startSchedulerLoop({
+            scheduler,
+            logger,
+            tickMs: 60_000,
+            reconcileMs: 600_000,
+            now: () => monotonic,
+        });
+        await until(() => loop.status().ticks >= 1 && loop.status().reconciles >= 1);
+        monotonic += 4200;
+        expect(loop.status()).toMatchObject({
+            lastTickAgeMs: 4200,
+            lastDrainAgeMs: 4200,
+            lastReconcileAgeMs: 4200,
+        });
+        await loop.stop();
+    });
+
+    it("works through a backlog without pausing: a pass that says there is more is followed at once", async () => {
         let calls = 0;
         const { scheduler } = fakeScheduler({
-            // Three full batches, then an idle scheduler.
-            tick: async () => tickResult(++calls <= 3 ? 25 : 0),
+            // Three passes with more to do, then an idle scheduler.
+            tick: async () => (++calls <= 3 ? tickResult(25, 25, true) : tickResult()),
         });
         const { logger } = recordingLogger();
         const started = Date.now();
@@ -173,7 +294,7 @@ describe("startSchedulerLoop", () => {
         expect(calls).toBe(4);
     });
 
-    it("does not spin when a full batch cannot be dealt with", async () => {
+    it("does not spin when what is due cannot be dealt with", async () => {
         // Twenty-five due jobs, every one of them failing: the writes are down.
         const everyJobFails = {
             ...tickResult(25, 0),
@@ -189,7 +310,7 @@ describe("startSchedulerLoop", () => {
         expect(tick.mock.calls.length).toBeLessThanOrEqual(6);
     });
 
-    it("does not spin when a full batch of rows is held by something else", async () => {
+    it("does not spin when the rows that are due are held by something else", async () => {
         const allDeferred = {
             ...tickResult(25, 0),
             deferredJobIds: Array.from({ length: 25 }, (_, index) => index + 1),

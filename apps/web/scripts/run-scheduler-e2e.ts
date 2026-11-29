@@ -1196,7 +1196,7 @@ const scenarios: Array<{
                         stage.workerA,
                         line =>
                             line.includes(
-                                '"msg":"scheduler stopped a child: its run was cancelled"'
+                                '"msg":"scheduler stopped a child: its outcome was no longer wanted"'
                             ) && line.includes(`"runId":${waiting.id},`)
                     );
                     return lines.length >= 2 ? lines : null;
@@ -1290,7 +1290,7 @@ const scenarios: Array<{
                         stage.workerA,
                         line =>
                             line.includes(
-                                '"msg":"scheduler stopped a child: its run was cancelled"'
+                                '"msg":"scheduler stopped a child: its outcome was no longer wanted"'
                             ) && line.includes(`"runId":${waiting.id},`)
                     );
                     return lines.length >= 2 ? lines : null;
@@ -1361,7 +1361,7 @@ const scenarios: Array<{
                         stage.workerA,
                         line =>
                             line.includes(
-                                '"msg":"scheduler stopped a child: its run was cancelled"'
+                                '"msg":"scheduler stopped a child: its outcome was no longer wanted"'
                             ) && line.includes(`"runId":${run.id},`)
                     );
                     return lines.length >= 1 ? lines : null;
@@ -1391,13 +1391,14 @@ const scenarios: Array<{
     },
     {
         id: "held-row",
-        title: "A row held by another session holds up nothing: the reconciler steps over the run it cannot end, slots are still taken on time, and the run is ended once the row is let go",
+        title: "A row held by another session holds up nothing else: the reconciler steps over the run it cannot end, the loop over the job it cannot take, other slots are still taken on time, the worker says what it is being kept from, and both are dealt with once the rows are let go",
         async run(stage: Stage, check: Check) {
-            // A run waiting for a child that works for two minutes.
+            // A run waiting for a child that works for four minutes, which is
+            // longer than this scenario lasts.
             const job = await oneTimeJob(
                 stage,
                 "E2E held row",
-                { children: 1, childDelayMs: 120_000 },
+                { children: 1, childDelayMs: 240_000 },
                 { runTimeoutSeconds: 600, childTimeoutSeconds: 300 }
             );
             const waiting = await waitUntil(
@@ -1412,13 +1413,42 @@ const scenarios: Array<{
                 60_000
             );
             const jobsDue: Array<Awaited<ReturnType<typeof oneTimeJob>>> = [];
-            let whileHeld: { status: string | undefined; ready: Record<string, unknown> } | null =
-                null;
-            // Another session takes the job's row and keeps it: an operator's
-            // open transaction, say.
+            let whileHeld: {
+                status: string | undefined;
+                ready: Record<string, unknown>;
+                heldSlotRuns: number;
+                heldRows: { job: number | null; run: number | null };
+                heldForMs: number;
+            } | null = null;
+            const heldRowsMetric = async (kind: "job" | "run"): Promise<number | null> => {
+                const text = await (
+                    await fetch(`http://127.0.0.1:${stage.workerA.port}/metrics`)
+                ).text();
+                const name = `pdr_scheduler_held_rows{kind="${kind}"}`;
+                const line = text.split("\n").find(entry => entry.startsWith(`${name} `));
+                return line ? Number(line.slice(name.length + 1)) : null;
+            };
+            // A second job, whose slot comes due while its own row is held.
+            // Ten minutes of grace, so that the wait does not make it "missed".
+            const heldSlot = await oneTimeJob(
+                stage,
+                "E2E a due slot whose row is held",
+                { children: 0 },
+                {
+                    schedule: {
+                        kind: "once",
+                        at: new Date((await stage.scheduler.now()).getTime() + 4000),
+                    },
+                    misfireGraceSeconds: 600,
+                }
+            );
+            // Another session takes both jobs' rows and keeps them: an
+            // operator's open transaction, say.
             await stage.handle.client.begin(async held => {
+                const heldSince = Date.now();
                 await held`
-                    SELECT id FROM pdr_ai_v2_scheduler_jobs WHERE id = ${job.id} FOR UPDATE`;
+                    SELECT id FROM pdr_ai_v2_scheduler_jobs
+                    WHERE id IN (${job.id}, ${heldSlot.id}) FOR UPDATE`;
                 // To the reconciler the run now looks like one whose worker
                 // died: twenty minutes past its deadline. It has to end it,
                 // and for that it needs the row that is held.
@@ -1437,29 +1467,92 @@ const scenarios: Array<{
                         )
                     );
                 }
-                // Twelve seconds: two reconciler passes at least (it runs
-                // every five here), each of which meets the held row.
-                await sleep(12_000);
+                // Until the worker has said so of both: a row found held
+                // for a minute is reported, the job by the loop that takes
+                // slots (every second here) and the run by the reconciler
+                // (every five). Nothing waits on either meanwhile.
+                const ready = await waitUntil(
+                    "the worker to report the held job and the held run",
+                    async () => {
+                        const body = (await (
+                            await fetch(`http://127.0.0.1:${stage.workerA.port}/readyz`)
+                        ).json()) as { scheduler?: Record<string, unknown> };
+                        const state = body.scheduler ?? {};
+                        return Number(state.heldJobs) >= 1 && Number(state.heldRuns) >= 1
+                            ? state
+                            : null;
+                    },
+                    120_000,
+                    1000
+                );
                 const [stuck] = await stage.scheduler.runs.list({
                     companyId: stage.companyId,
                     jobId: job.id,
                 });
-                const ready = (await (
-                    await fetch(`http://127.0.0.1:${stage.workerA.port}/readyz`)
-                ).json()) as { scheduler?: Record<string, unknown> };
-                whileHeld = { status: stuck?.status, ready: ready.scheduler ?? {} };
+                whileHeld = {
+                    status: stuck?.status,
+                    ready,
+                    heldSlotRuns: (
+                        await stage.scheduler.runs.list({
+                            companyId: stage.companyId,
+                            jobId: heldSlot.id,
+                        })
+                    ).length,
+                    heldRows: {
+                        job: await heldRowsMetric("job"),
+                        run: await heldRowsMetric("run"),
+                    },
+                    heldForMs: Date.now() - heldSince,
+                };
             });
             const during = whileHeld as unknown as {
                 status: string | undefined;
                 ready: {
                     lastTickAgeMs?: number;
+                    lastError?: string | null;
+                    heldJobs?: number;
                     lastReconcileAgeMs?: number;
                     lastReconcileError?: string | null;
+                    heldRuns?: number;
                 };
+                heldSlotRuns: number;
+                heldRows: { job: number | null; run: number | null };
+                heldForMs: number;
             };
             check.expect(
                 during.status === "waiting_for_children",
-                "while the row was held the reconciler left the run alone (it could not end it)"
+                "while its job's row was held the reconciler left the overdue run alone (it could not end it)"
+            );
+            check.expect(
+                during.heldSlotRuns === 0,
+                "and the loop left the due job alone: its slot has no run while its row is held"
+            );
+            check.expect(
+                during.ready.heldJobs === 1 && during.ready.heldRuns === 1,
+                `after ${Math.round(during.heldForMs / 1000)} s of that, /readyz says what the worker is being kept from: heldJobs ${during.ready.heldJobs}, heldRuns ${during.ready.heldRuns}`
+            );
+            check.expect(
+                during.heldRows.job === 1 && during.heldRows.run === 1,
+                `and so does /metrics: pdr_scheduler_held_rows is ${during.heldRows.job} for kind="job" and ${during.heldRows.run} for kind="run"`
+            );
+            const warnings = {
+                job: linesInWorkerLog(
+                    stage.workerA,
+                    line =>
+                        line.includes('"msg":"scheduler cannot take a due job: another session') &&
+                        line.includes(`"jobId":${heldSlot.id},`)
+                ),
+                run: linesInWorkerLog(
+                    stage.workerA,
+                    line =>
+                        line.includes(
+                            '"msg":"scheduler reconciler cannot get at runs: another session'
+                        ) && line.includes(`"runIds":[${waiting.id}]`)
+                ),
+            };
+            check.expect(
+                warnings.job.length === 1 && warnings.run.length >= 1,
+                `the worker's log names both: one warning for job ${heldSlot.id}, and the reconciler's for run ${waiting.id} (${warnings.run.length}, one per pass while it lasts)`
             );
             const created = await Promise.all(
                 jobsDue.map(async due => {
@@ -1484,10 +1577,29 @@ const scenarios: Array<{
             check.expect(
                 (during.ready.lastTickAgeMs ?? Infinity) < 3500 &&
                     (during.ready.lastReconcileAgeMs ?? Infinity) < 8000 &&
+                    during.ready.lastError === null &&
                     during.ready.lastReconcileError === null,
-                `/readyz during the hold: last slot pass ${during.ready.lastTickAgeMs} ms ago, last reconciler pass ${during.ready.lastReconcileAgeMs} ms ago, nothing reported as failed`
+                `/readyz during the hold: last slot pass ${during.ready.lastTickAgeMs} ms ago, last reconciler pass ${during.ready.lastReconcileAgeMs} ms ago, nothing reported as failed (a held row is not a failure)`
             );
-            // The row is let go: the next reconciler pass ends the run.
+            // The rows are let go: the next pass takes the slot, and the
+            // next reconciler pass ends the run.
+            const taken = await waitUntil(
+                "the held job's slot to be taken once its row is free",
+                async () => {
+                    const [latest] = await stage.scheduler.runs.list({
+                        companyId: stage.companyId,
+                        jobId: heldSlot.id,
+                    });
+                    return latest ?? null;
+                },
+                30_000
+            );
+            check.expect(
+                taken.trigger === "schedule" &&
+                    taken.scheduledInstant.getTime() ===
+                        (heldSlot.schedule.kind === "once" ? heldSlot.schedule.at.getTime() : -1),
+                `once its row was free the due job got its run, for its own slot (${Math.round((taken.createdAt.getTime() - taken.scheduledInstant.getTime()) / 1000)} s after it; inside the ten minutes of grace this job has)`
+            );
             const ended = await waitUntil(
                 "the reconciler to end the run once the row is free",
                 async () => {
@@ -1499,6 +1611,25 @@ const scenarios: Array<{
             check.expect(
                 ended.status === "timed_out" && ended.errorCode === "deadline_exceeded",
                 `once the row was free the reconciler ended run ${ended.id}: ${ended.status} (${ended.errorCode})`
+            );
+            const cleared = await waitUntil(
+                "the worker to stop reporting held rows",
+                async () => {
+                    const body = (await (
+                        await fetch(`http://127.0.0.1:${stage.workerA.port}/readyz`)
+                    ).json()) as { scheduler?: { heldJobs?: number; heldRuns?: number } };
+                    return body.scheduler?.heldJobs === 0 && body.scheduler.heldRuns === 0
+                        ? body.scheduler
+                        : null;
+                },
+                30_000
+            );
+            check.expect(
+                cleared.heldJobs === 0 &&
+                    cleared.heldRuns === 0 &&
+                    (await heldRowsMetric("job")) === 0 &&
+                    (await heldRowsMetric("run")) === 0,
+                "and the worker reports nothing held any more, on /readyz and in /metrics"
             );
             // Its child is still at its two minutes; call it off.
             const cleanedUp = await stage.online.runs.cancel(stage.companyId, waiting.id);

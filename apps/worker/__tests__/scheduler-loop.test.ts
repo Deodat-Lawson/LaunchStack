@@ -18,7 +18,7 @@ const tickResult = (due = 0, advanced = due, more = false) => ({
     databaseFaultJobIds: [] as number[],
     deferredJobIds: [] as number[],
     deferredSlots: [] as string[],
-    gaveUpOnDatabase: null as string | null,
+    databaseFault: null as string | null,
     heldJobIds: [] as number[],
     dispatchIds: [] as number[],
     more,
@@ -261,14 +261,14 @@ describe("startSchedulerLoop", () => {
         await loop.stop();
     });
 
-    it("says so when a pass stopped because the database was refusing every job, until one does not", async () => {
+    it("says so when the database refused every job a pass tried, until it does not", async () => {
         let refusing = true;
         const { scheduler } = fakeScheduler({
             tick: async () => ({
                 ...tickResult(3, 0),
                 failedJobIds: refusing ? [1, 2, 3] : [],
                 databaseFaultJobIds: refusing ? [1, 2, 3] : [],
-                gaveUpOnDatabase: refusing
+                databaseFault: refusing
                     ? "The database refused a statement: cannot execute INSERT in a read-only transaction"
                     : null,
             }),
@@ -277,7 +277,7 @@ describe("startSchedulerLoop", () => {
         const loop = startSchedulerLoop({ scheduler, logger, tickMs: 5, reconcileMs: 1000 });
         await until(() => loop.status().lastError !== null);
         expect(loop.status().lastError).toBe(
-            "the database is refusing every job: The database refused a statement: cannot execute INSERT in a read-only transaction"
+            "the database refused every job this pass tried: The database refused a statement: cannot execute INSERT in a read-only transaction"
         );
         // The pass came back, so the loop is alive: its age stays small.
         expect(loop.status().lastTickAgeMs).not.toBeNull();

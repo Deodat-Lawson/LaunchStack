@@ -21,8 +21,8 @@
  * pass, and a reading of the database's clock every half minute.
  *
  * What a pass could not do is not lost and not silent: `status` says when
- * the database refused a pass, and how many due jobs and overdue runs this
- * process keeps finding held by another session.
+ * the database refused every job a pass tried, and how many due jobs and
+ * overdue runs this process keeps finding held by another session.
  *
  * Nothing here decides anything about a job: the passes are safe to run from
  * any number of workers at once, and a pass that throws is logged and the
@@ -191,8 +191,8 @@ export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop
                 lastTickAt = now();
                 // A pass the database refused came back, but did not do its
                 // work; the pass itself logged the reason with the jobs.
-                lastError = result.gaveUpOnDatabase
-                    ? `the database is refusing every job: ${result.gaveUpOnDatabase}`
+                lastError = result.databaseFault
+                    ? `the database refused every job this pass tried: ${result.databaseFault}`
                     : null;
                 heldJobs = result.heldJobIds.length;
                 if (result.dispatchIds.length > 0) kickSending();

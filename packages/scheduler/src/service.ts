@@ -66,7 +66,7 @@ import {
     type JobStatus,
     type RunStatus,
 } from "./schema";
-import { describeError } from "./text";
+import { describeError, withoutStatements } from "./text";
 import { runSchedulerTick, type TickCursor, type TickResult } from "./tick";
 import type { JsonObject } from "./types";
 import type { WorkflowRegistry } from "./workflow";
@@ -231,10 +231,16 @@ export function schedulerClient(scheduler: Scheduler): SchedulerClient {
 
 /**
  * Wrap every method of `target` so that it first waits for `ready`. A
- * process that has never read the database's clock and cannot now is told so
- * in words, not with the driver's text of the statement.
+ * process that cannot get a reading of the database's clock it can trust is
+ * told so in words, not with the driver's text of the statement. With
+ * `logger`, the failure is also logged, under the run or child the call was
+ * for: what a step of a run fails with is looked for there.
  */
-function afterReady<T extends object>(target: T, ready: () => Promise<void>): T {
+function afterReady<T extends object>(
+    target: T,
+    ready: () => Promise<void>,
+    logger?: LoggerPort
+): T {
     const wrapped: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(target)) {
         wrapped[key] =
@@ -243,10 +249,26 @@ function afterReady<T extends object>(target: T, ready: () => Promise<void>): T 
                       try {
                           await ready();
                       } catch (error) {
-                          throw new Error(
-                              `The scheduler could not read the database's clock: ${describeError(error)}`,
-                              { cause: error }
-                          );
+                          const message = `The scheduler could not read the database's clock: ${describeError(error)}`;
+                          if (logger) {
+                              const first = args[0] as
+                                  | { runId?: unknown; taskId?: unknown }
+                                  | undefined;
+                              logger.error(
+                                  {
+                                      call: key,
+                                      ...(typeof first?.runId === "number"
+                                          ? { runId: first.runId }
+                                          : {}),
+                                      ...(typeof first?.taskId === "number"
+                                          ? { taskId: first.taskId }
+                                          : {}),
+                                      error: message,
+                                  },
+                                  "scheduler phase failed; the step will be tried again if it has attempts left"
+                              );
+                          }
+                          throw new Error(message, { cause: withoutStatements(error) });
                       }
                       return (value as (...inner: unknown[]) => unknown).apply(target, args);
                   }
@@ -328,8 +350,9 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     >();
     /** Jobs found held for long enough, in the round over the due jobs now under way. */
     const heldThisRound = new Set<number>();
+    /** The same, for the last round that ended: what is reported until this one ends. */
+    let heldLastRound = new Set<number>();
     let roundStartedAt = 0;
-    let lastHeldCount = 0;
 
     function noteDeferred(result: TickResult, at: number): number[] {
         result.deferredJobIds.forEach((jobId, index) => {
@@ -352,25 +375,27 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
                 );
             }
         });
-        const held = [...heldThisRound];
+        if (deferred.size > DEFERRED_LIMIT) {
+            for (const [jobId, entry] of deferred) {
+                if (entry.lastSeen < at) deferred.delete(jobId);
+            }
+        }
         if (result.cursor === null) {
             // The round is over: every due job has been met. Whatever was
             // not found held in it has been taken, or is no longer due.
             for (const [jobId, entry] of deferred) {
                 if (entry.lastSeen < roundStartedAt) deferred.delete(jobId);
             }
-            if (held.length !== lastHeldCount) {
-                lastHeldCount = held.length;
-                deps.emit({ type: "jobs.held", count: held.length });
+            if (heldThisRound.size !== heldLastRound.size) {
+                deps.emit({ type: "jobs.held", count: heldThisRound.size });
             }
+            heldLastRound = new Set(heldThisRound);
             heldThisRound.clear();
+            return [...heldLastRound];
         }
-        if (deferred.size > DEFERRED_LIMIT) {
-            for (const [jobId, entry] of deferred) {
-                if (entry.lastSeen < at) deferred.delete(jobId);
-            }
-        }
-        return held;
+        // A round may take several passes, and meets a given job in only
+        // one of them: what the last round found stands until this one ends.
+        return [...new Set([...heldLastRound, ...heldThisRound])];
     }
 
     async function createDueRuns(): Promise<TickResult & { heldJobIds: number[] }> {
@@ -417,9 +442,16 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         for (const jobId of failed) {
             const known = backingOff.get(jobId);
             if (databaseFaults.has(jobId)) {
-                // The database's fault, not the job's: try again on the next
-                // pass, and keep whatever count the job had.
-                if (known) backingOff.set(jobId, { ...known, until: after, setAt: after });
+                // The database's fault, not the job's: keep whatever count
+                // the job had, and leave it until the shortest wait is over,
+                // never longer. Not at once: a pass that comes straight back
+                // (a job elsewhere has more slots due) would otherwise try it
+                // again, and again, for as long as the fault lasts.
+                backingOff.set(jobId, {
+                    failures: known?.failures ?? 0,
+                    until: after + base,
+                    setAt: after,
+                });
                 continue;
             }
             if (!known && backingOff.size >= BACKING_OFF_LIMIT) continue;
@@ -594,7 +626,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         ...afterReady(scheduler, ready),
         jobs: afterReady(scheduler.jobs, ready),
         runs: afterReady(scheduler.runs, ready),
-        executor: afterReady(scheduler.executor, ready),
+        executor: afterReady(scheduler.executor, ready, logger),
         admin: afterReady(scheduler.admin, ready),
     };
 }

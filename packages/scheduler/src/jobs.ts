@@ -27,7 +27,7 @@ import {
     type MissedRunPolicy,
     type SchedulerJobRow,
 } from "./schema";
-import { isJsonObject, jsonWithin, storableText } from "./text";
+import { isJsonObject, jsonWithin, misfitText, storableText } from "./text";
 import type { JsonObject } from "./types";
 
 const IDENTIFIER = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -116,14 +116,7 @@ function assertWholeNumber(value: unknown, field: string, min: number, max: numb
 export function assertJsonObject(value: unknown, field: string, maxBytes: number): JsonObject {
     if (!isJsonObject(value)) invalid(`${field} must be a JSON object`, field);
     const fitted = jsonWithin(value, maxBytes);
-    if (!fitted.fits) {
-        invalid(
-            fitted.why === "too_large"
-                ? `${field} is larger than ${maxBytes} bytes`
-                : `${field} must be JSON-serializable`,
-            field
-        );
-    }
+    if (!fitted.fits) invalid(misfitText(field, fitted.why, maxBytes), field);
     if (!isJsonObject(fitted.value)) invalid(`${field} must be a JSON object`, field);
     return fitted.value;
 }
@@ -496,6 +489,7 @@ export async function updateJob(
 ): Promise<SchedulerJob> {
     const { limits } = deps.config;
     assertCompanyId(companyId);
+    assertRowId(jobId, "jobId");
     const now = deps.clock.now();
     return deps.db.transaction(async tx => {
         const row = await lockJob(tx, companyId, jobId);
@@ -581,6 +575,7 @@ export async function pauseJob(
     jobId: number
 ): Promise<SchedulerJob> {
     assertCompanyId(companyId);
+    assertRowId(jobId, "jobId");
     const now = deps.clock.now();
     return deps.db.transaction(async tx => {
         const row = await lockJob(tx, companyId, jobId);
@@ -609,6 +604,7 @@ export async function resumeJob(
     jobId: number
 ): Promise<SchedulerJob> {
     assertCompanyId(companyId);
+    assertRowId(jobId, "jobId");
     const now = deps.clock.now();
     return deps.db.transaction(async tx => {
         const row = await lockJob(tx, companyId, jobId);
@@ -635,6 +631,7 @@ export async function resumeJob(
 /**
  * Take a job out of use. The row and its run history stay; it never fires
  * again and cannot be resumed. Runs already created carry on. Idempotent.
+ * The job gives up its key, so `ensure` with that key creates a new job.
  */
 export async function archiveJob(
     deps: SchedulerDeps,
@@ -642,6 +639,7 @@ export async function archiveJob(
     jobId: number
 ): Promise<SchedulerJob> {
     assertCompanyId(companyId);
+    assertRowId(jobId, "jobId");
     const now = deps.clock.now();
     return deps.db.transaction(async tx => {
         const row = await lockJob(tx, companyId, jobId);

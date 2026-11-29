@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    MAX_JSON_DEPTH,
     describeError,
     isDatabaseWideFault,
     isLockTimeout,
     jsonWithin,
+    misfitText,
+    readableFailure,
     stackWithoutMessage,
     storableJson,
+    withoutStatements,
     storableText,
     storableTextOrNull,
 } from "./text";
@@ -186,6 +190,155 @@ describe("isDatabaseWideFault", () => {
         });
         expect(isDatabaseWideFault(wrapped)).toBe(true);
         expect(isDatabaseWideFault(withCode("EPERM"))).toBe(false);
+    });
+});
+
+describe("describeError, for what workflows and drivers really throw", () => {
+    it("names a connection refused on every address of a host, where the error has no message of its own", () => {
+        const refused = (address: string) =>
+            Object.assign(new Error(`connect ECONNREFUSED ${address}:5432`), {
+                code: "ECONNREFUSED",
+            });
+        const aggregate = Object.assign(
+            new AggregateError([refused("::1"), refused("127.0.0.1")], ""),
+            {
+                code: "ECONNREFUSED",
+            }
+        );
+        expect(describeError(aggregate)).toBe(
+            "connect ECONNREFUSED ::1:5432; connect ECONNREFUSED 127.0.0.1:5432"
+        );
+        // As the driver's statement error wraps it.
+        expect(
+            describeError(new Error("Failed query: select 1\nparams: ", { cause: aggregate }))
+        ).toBe(
+            "The database refused a statement: connect ECONNREFUSED ::1:5432; connect ECONNREFUSED 127.0.0.1:5432"
+        );
+        // An error with nothing but a code.
+        expect(describeError(Object.assign(new Error(""), { code: "ETIMEDOUT" }))).toBe(
+            "ETIMEDOUT"
+        );
+    });
+
+    it("keeps the message of a plain object thrown in place of an error, and writes out one that has none", () => {
+        expect(describeError({ message: "the CRM said: quota exceeded for this key" })).toBe(
+            "the CRM said: quota exceeded for this key"
+        );
+        expect(describeError({ status: 502, detail: "bad gateway from the CRM" })).toBe(
+            '{"status":502,"detail":"bad gateway from the CRM"}'
+        );
+        expect(describeError("the CRM is down")).toBe("the CRM is down");
+    });
+
+    it("does not throw on an error whose message is not text", () => {
+        const odd = new Error("x");
+        (odd as unknown as { message: unknown }).message = { code: 7 };
+        expect(() => describeError(odd)).not.toThrow();
+        expect(describeError(odd)).toBe('{"code":7}');
+        expect(describeError(null)).toBe("null");
+        expect(describeError(undefined)).toBe("undefined");
+    });
+
+    it("gives the database's reason where a failed statement is the cause of an error of the workflow's own", () => {
+        const failed = new Error(
+            'Failed query: select "body" from "documents" where "id" = $1\nparams: THE-SECRET',
+            {
+                cause: Object.assign(new Error('relation "documents" does not exist'), {
+                    code: "42P01",
+                }),
+            }
+        );
+        const wrapped = new Error("Could not load the evidence", { cause: failed });
+        expect(describeError(wrapped)).toBe(
+            'Could not load the evidence (The database refused a statement: relation "documents" does not exist)'
+        );
+    });
+
+    it("comes to an end on a chain of causes that goes round", () => {
+        const first = new Error("first");
+        const second = new Error("second", { cause: first });
+        (first as { cause?: unknown }).cause = second;
+        expect(describeError(first)).toContain("first (second");
+    });
+});
+
+describe("withoutStatements", () => {
+    it("hands on any error that carries no statement as it is", () => {
+        const error = new TypeError("a workflow's own mistake");
+        expect(withoutStatements(error)).toBe(error);
+    });
+
+    it("hands on one that does as its reason in words, with the database's code, and nothing of the statement", () => {
+        const failed = new Error(
+            'Failed query: update "runs" set "result" = $1\nparams: THE-RESULT',
+            {
+                cause: Object.assign(
+                    new Error("cannot execute UPDATE in a read-only transaction"),
+                    {
+                        code: "25006",
+                    }
+                ),
+            }
+        );
+        const handedOn = withoutStatements(new Error("Could not save", { cause: failed })) as Error;
+        expect(handedOn).toBeInstanceOf(Error);
+        expect(handedOn.message).toBe(
+            "Could not save (The database refused a statement: cannot execute UPDATE in a read-only transaction)"
+        );
+        expect((handedOn as { code?: string }).code).toBe("25006");
+        expect(JSON.stringify(handedOn, Object.getOwnPropertyNames(handedOn))).not.toContain(
+            "THE-RESULT"
+        );
+        // It is still the database's fault, as far as the pass can tell.
+        expect(isDatabaseWideFault(handedOn)).toBe(true);
+    });
+});
+
+describe("readableFailure", () => {
+    it("keeps a failure in words as it is", () => {
+        expect(readableFailure("The CRM said no")).toBe("The CRM said no");
+    });
+
+    it("drops a failed statement and what follows, and keeps what came before it", () => {
+        expect(
+            readableFailure('Failed query: select "endpoint" from "models"\nparams: THE-KEY')
+        ).toBe("A database statement failed");
+        expect(
+            readableFailure("could not load the settings (Failed query: select 1\nparams: THE-KEY)")
+        ).toBe("could not load the settings (a database statement failed)");
+    });
+});
+
+describe("how deep a stored value may be", () => {
+    /** A text inside `levels` lists, one inside the other. */
+    const nested = (levels: number): unknown => {
+        let value: unknown = "leaf";
+        for (let level = 0; level < levels; level++) value = [value];
+        return value;
+    };
+
+    it(`takes a value ${MAX_JSON_DEPTH} levels deep, and names one a level deeper`, () => {
+        expect(jsonWithin(nested(MAX_JSON_DEPTH), 1_000_000).fits).toBe(true);
+        expect(jsonWithin(nested(MAX_JSON_DEPTH + 1), 1_000_000)).toEqual({
+            fits: false,
+            why: "too_deep",
+        });
+        expect(misfitText("input", "too_deep", 65_536)).toBe(
+            `input is nested more than ${MAX_JSON_DEPTH} levels deep`
+        );
+    });
+
+    it("writes the other reasons in words too", () => {
+        expect(misfitText("The result", "too_large", 1000)).toBe(
+            "The result is larger than 1000 bytes"
+        );
+        expect(misfitText("input", "not_json", 1000)).toBe("input must be JSON-serializable");
+    });
+
+    it("treats a hole in a list, and undefined in one, as JSON does: as null", () => {
+        const holes = [1, , 3] as unknown as number[];
+        expect(storableJson(holes as never)).toEqual([1, null, 3]);
+        expect(storableJson([1, undefined, 3] as never)).toEqual([1, null, 3]);
     });
 });
 

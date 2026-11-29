@@ -15,6 +15,7 @@ import {
     runSynthesisPhase,
     toolsForSkills,
 } from "./agent";
+import { briefWorkflow } from "./builtin";
 import { WorkflowDefinitionError, type WorkflowError } from "./errors";
 import { clockSkill, defineSkill } from "./skills";
 import { callsTool, scriptedModel, submits, workflowContext as testContext } from "./testing";
@@ -180,6 +181,112 @@ describe("what the agent is shown", () => {
             context()
         );
         expect(() => toolsForSkills(loaded, context(), null)).toThrow(WorkflowDefinitionError);
+    });
+});
+
+// Every phase is told what it has to work from. The first and the last phase
+// are shown the job's input. A child is not: it is shown its own task, and
+// used to be told to work from the job input all the same.
+describe("what a phase is told to work from", () => {
+    const fromInput = "Work from the job input, your tools and your skills.";
+    const fromTask = "Work from the task you are given, your tools and your skills.";
+    /** Any wording of it: "the job input", "the job's input", a heading. */
+    const anyJobInput = /job(?:'s)? input/i;
+
+    const task = {
+        id: "pricing",
+        title: "Pricing",
+        instructions: "Review pricing changes this week.",
+        input: { segment: "smb" },
+        skills: null,
+    };
+
+    /** Everything one model call was shown: the system prompt and the whole transcript. */
+    const shown = (call: ReturnType<typeof scriptedModel>["calls"][number]) =>
+        [
+            call.system,
+            ...call.transcript.map(item => (item.role === "tool" ? item.content : item.text)),
+        ].join("\n");
+
+    it("the system prompt says the job input, unless it is told the phase works from a task", async () => {
+        const loaded = await loadAgent(workflow(), context());
+        const byDefault = composeSystemPrompt(loaded, context(), null);
+        expect(byDefault).toContain(fromInput);
+        expect(composeSystemPrompt(loaded, context(), null, "the job input")).toBe(byDefault);
+
+        const forATask = composeSystemPrompt(loaded, context(), null, "the task you are given");
+        expect(forATask).toContain(fromTask);
+        expect(forATask).not.toMatch(anyJobInput);
+        // That sentence is all that differs.
+        expect(forATask).toBe(byDefault.replace(fromInput, fromTask));
+    });
+
+    it("a child is told to work from the task it is given, and nothing it is shown mentions a job input", async () => {
+        const model = scriptedModel([submits({ summary: "Pricing rose 4%." })]);
+        const definition = workflow();
+        const ctx = context();
+        await runChildPhase({
+            workflow: definition,
+            agent: await loadAgent(definition, ctx),
+            context: ctx,
+            models: model.models,
+            budgetMs: 60_000,
+            task,
+        });
+        const call = model.calls[0]!;
+        expect(call.system).toContain(fromTask);
+        expect(call.system).not.toContain(fromInput);
+        // Its own input is there, under a heading of its own.
+        expect(shown(call)).toContain("# Task input");
+        expect(shown(call)).not.toMatch(anyJobInput);
+    });
+
+    it("the first phase and the last are told to work from the job input, which they are shown", async () => {
+        const model = scriptedModel([
+            submits({ decision: "result", result: { summary: "All quiet this week." } }),
+            submits({ summary: "Agenda: pricing." }),
+        ]);
+        const definition = workflow();
+        const ctx = context();
+        const agent = await loadAgent(definition, ctx);
+        const phase = { workflow: definition, agent, context: ctx, models: model.models };
+        await runPlanPhase({ ...phase, budgetMs: 60_000, maxChildren: 3 });
+        await runSynthesisPhase({
+            ...phase,
+            budgetMs: 60_000,
+            outcomes: [{ id: "a", title: "A", status: "succeeded", result: "ok", error: null }],
+            missing: [],
+        });
+
+        for (const call of model.calls) {
+            expect(call.system).toContain(fromInput);
+            expect(call.system).not.toContain(fromTask);
+            expect(shown(call)).toContain("# Job input");
+            expect(shown(call)).toContain('"goal": "Prepare Thursday"');
+        }
+        expect(model.calls).toHaveLength(2);
+    });
+
+    // The agentic workflow that ships with the package, which others are
+    // copied from: its own prompts must not tell a child of a job input either.
+    it("a child of the built-in brief is told nothing of a job input", async () => {
+        const model = scriptedModel([submits({ summary: "Pricing rose 4%." })]);
+        const ctx = context({
+            subapp: briefWorkflow.subapp,
+            workflow: briefWorkflow.name,
+            input: { goal: "What changed this week?" },
+        });
+        await runChildPhase({
+            workflow: briefWorkflow,
+            agent: await loadAgent(briefWorkflow, ctx),
+            context: ctx,
+            models: model.models,
+            budgetMs: 60_000,
+            task,
+        });
+        const call = model.calls[0]!;
+        expect(call.system).toContain(fromTask);
+        expect(shown(call)).not.toMatch(anyJobInput);
     });
 });
 

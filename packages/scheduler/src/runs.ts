@@ -50,6 +50,8 @@ import {
     isJsonObject,
     isLockTimeout,
     jsonWithin,
+    misfitText,
+    readableFailure,
     storableJson,
     storableText,
     storableTextOrNull,
@@ -202,9 +204,7 @@ export async function createManualRun(
         const fitted = jsonWithin(given, deps.config.limits.maxInputBytes);
         if (!fitted.fits) {
             throw new ValidationError(
-                fitted.why === "too_large"
-                    ? `input is larger than ${deps.config.limits.maxInputBytes} bytes`
-                    : "input must be JSON-serializable",
+                misfitText("input", fitted.why, deps.config.limits.maxInputBytes),
                 { field: "input" }
             );
         }
@@ -710,6 +710,11 @@ export async function settleChildren(
         if (run.claimToken !== args.claimToken) {
             return { settled: false, reason: "lost_claim", run } as const;
         }
+        // The last phase starts now. The reconciler gives a run its finish
+        // allowance from the later of its deadline and this moment, so a last
+        // phase that started late, behind others of its workspace, is not
+        // timed out under it.
+        await tx.update(schedulerRuns).set({ updatedAt: now }).where(eq(schedulerRuns.id, run.id));
         const unfinished = and(
             eq(schedulerChildTasks.runId, run.id),
             inArray(schedulerChildTasks.status, ["pending", "running"])
@@ -720,14 +725,17 @@ export async function settleChildren(
             now.getTime() < run.deadlineAt.getTime() - deps.config.gaveUpMarginMs;
         if (wokenEarly) {
             for (const child of args.gaveUp ?? []) {
-                const reason = child.error?.trim();
+                // What Inngest passed on is the text of whatever the child's
+                // function failed with, which may be a failed statement's.
+                const reason =
+                    typeof child.error === "string" ? readableFailure(child.error).trim() : "";
                 const rows = await tx
                     .update(schedulerChildTasks)
                     .set({
                         status: "failed",
                         errorCode: "child_failed",
                         errorMessage: storableText(
-                            reason === undefined || reason === ""
+                            reason === ""
                                 ? "The child's function gave up before it recorded an outcome"
                                 : reason
                         ).slice(0, 4000),
@@ -843,11 +851,19 @@ export interface RunOutcome {
     modelId?: string | null;
 }
 
+/**
+ * Which row kept a run from being ended. `job`: its job's, which another
+ * worker ending a run of the same job holds for a moment too. `run`: its own.
+ * `other`: one of its children or its unsent dispatch.
+ */
+export type HeldRow = "job" | "run" | "other";
+
 export type FinishRunResult =
     | { finished: true; run: SchedulerRunRow }
+    | { finished: false; reason: "busy"; heldRow: HeldRow; jobId: number | null }
     | {
           finished: false;
-          reason: "not_found" | "lost_claim" | "already_terminal" | "state_changed" | "busy";
+          reason: "not_found" | "lost_claim" | "already_terminal" | "state_changed";
           run?: SchedulerRunRow;
       };
 
@@ -1016,7 +1032,11 @@ async function lockRunAndJob(
     tx: SchedulerTx,
     runId: number,
     options: { companyId?: bigint; skipLocked?: boolean } = {}
-): Promise<{ state: "locked"; run: SchedulerRunRow } | { state: "missing" } | { state: "busy" }> {
+): Promise<
+    | { state: "locked"; run: SchedulerRunRow }
+    | { state: "missing" }
+    | { state: "busy"; heldRow: "job" | "run"; jobId: number }
+> {
     const [ref] = await tx
         .select({ jobId: schedulerRuns.jobId })
         .from(schedulerRuns)
@@ -1037,12 +1057,20 @@ async function lockRunAndJob(
     const [job] = await (options.skipLocked
         ? jobRow.for("update", { skipLocked: true })
         : jobRow.for("update"));
-    if (!job) return options.skipLocked ? { state: "busy" } : { state: "missing" };
+    if (!job) {
+        return options.skipLocked
+            ? { state: "busy", heldRow: "job", jobId: ref.jobId }
+            : { state: "missing" };
+    }
     const runRow = tx.select().from(schedulerRuns).where(eq(schedulerRuns.id, runId));
     const [run] = await (options.skipLocked
         ? runRow.for("update", { skipLocked: true })
         : runRow.for("update"));
-    if (!run) return options.skipLocked ? { state: "busy" } : { state: "missing" };
+    if (!run) {
+        return options.skipLocked
+            ? { state: "busy", heldRow: "run", jobId: ref.jobId }
+            : { state: "missing" };
+    }
     return { state: "locked", run };
 }
 
@@ -1064,6 +1092,8 @@ export async function finishRun(
     }
 ): Promise<FinishRunResult> {
     const now = deps.clock.now();
+    /** The run's job, once known: for a run that turns out to be busy. */
+    let jobOfRun: number | null = null;
     const end = () =>
         deps.db.transaction(async tx => {
             if (args.skipLocked) {
@@ -1078,11 +1108,19 @@ export async function finishRun(
                 );
             }
             const locked = await lockRunAndJob(tx, args.runId, { skipLocked: args.skipLocked });
-            if (locked.state === "busy") return { finished: false, reason: "busy" } as const;
+            if (locked.state === "busy") {
+                return {
+                    finished: false,
+                    reason: "busy",
+                    heldRow: locked.heldRow,
+                    jobId: locked.jobId,
+                } as const;
+            }
             if (locked.state === "missing") {
                 return { finished: false, reason: "not_found" } as const;
             }
             const { run } = locked;
+            jobOfRun = run.jobId;
             if (isTerminalRunStatus(run.status)) {
                 return { finished: false, reason: "already_terminal", run } as const;
             }
@@ -1124,7 +1162,9 @@ export async function finishRun(
         result = await end();
     } catch (error) {
         // The transaction rolled back: nothing of the ending was written.
-        if (args.skipLocked && isLockTimeout(error)) return { finished: false, reason: "busy" };
+        if (args.skipLocked && isLockTimeout(error)) {
+            return { finished: false, reason: "busy", heldRow: "other", jobId: jobOfRun };
+        }
         throw error;
     }
     if (result.finished) emitRunFinished(deps, result.run);

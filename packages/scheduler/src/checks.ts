@@ -11,8 +11,13 @@ export function invalid(message: string, field: string): never {
     throw new ValidationError(message, { field });
 }
 
+/** The largest value a Postgres bigint holds: no workspace's id is larger. */
+const MAX_BIGINT = 9_223_372_036_854_775_807n;
+
 export function assertCompanyId(companyId: unknown): bigint {
-    if (typeof companyId !== "bigint" || companyId <= 0n) {
+    if (typeof companyId !== "bigint" || companyId <= 0n || companyId > MAX_BIGINT) {
+        // Past the largest bigint it could name no row, and would reach the
+        // database only to be refused there in the driver's words.
         invalid("companyId must be a positive bigint", "companyId");
     }
     return companyId;

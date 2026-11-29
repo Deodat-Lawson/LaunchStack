@@ -13,13 +13,28 @@
  * - A child whose function gave up was recorded as one the parent had
  *   merely stopped waiting for.
  *
+ * And what the fixes for those left, closed since:
+ *
+ * - A child recorded as given up while it was in fact still at work could be
+ *   neither stopped nor heard: it worked on to its own limit, and what it
+ *   handed in was refused.
+ * - "Gave up" was told from "still at work" by the run's deadline to the
+ *   millisecond, read off a clock; how near the deadline it is still
+ *   believed is now a setting.
+ * - A publisher that threw on the spot, or answered with something other
+ *   than a promise, failed a cancel that had already happened.
+ * - A cancel that named no workspace was looked up in none: by id alone.
+ *
  * The clock is set in 2005, which no other suite uses: one test counts what
  * passes do, and a pass looks at every due job in the database. Runs are
  * started by hand on jobs whose own slot is two centuries away, so no pass of
  * any suite ever touches them.
  */
+import type { AgentModelPort } from "@launchstack/llm";
+import { ValidationError } from "@launchstack/runtime";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import type { ModelPortFactory } from "../src/agent";
 import { smokeWorkflow } from "../src/builtin";
 import type { SchedulerConfigOverrides } from "../src/config";
 import { SchedulerNotFoundError } from "../src/errors";
@@ -77,6 +92,8 @@ function straggling(options: { lastPhaseWaits: boolean }) {
     let entered!: () => void;
     let letGo!: () => void;
     const whenReleased = new Promise<void>(resolve => (letGo = resolve));
+    /** Who is waiting for the slow child to have done how much. */
+    const waiting: { units: number; wake: () => void }[] = [];
     const probe = {
         /** Settles when the slow child has begun its work. */
         childStarted: new Promise<void>(resolve => (started = resolve)),
@@ -91,6 +108,11 @@ function straggling(options: { lastPhaseWaits: boolean }) {
         release() {
             probe.released = true;
             letGo();
+        },
+        /** Settles once the slow child has done this many more units of work than it has now. */
+        moreUnits(count: number): Promise<void> {
+            const units = probe.units + count;
+            return new Promise<void>(wake => void waiting.push({ units, wake }));
         },
     };
     const workflow = defineWorkflow({
@@ -109,6 +131,7 @@ function straggling(options: { lastPhaseWaits: boolean }) {
             started();
             while (!context.signal.aborted && !probe.released) {
                 probe.units += 1;
+                for (const waiter of waiting) if (probe.units >= waiter.units) waiter.wake();
                 await pause(5);
             }
             if (context.signal.aborted) {
@@ -209,6 +232,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cancelling a run (integration)", { timeout:
             workflows?: WorkflowDefinition[];
             config?: SchedulerConfigOverrides;
             turns?: ScriptedTurn[];
+            /** A model of the test's own making, instead of one that plays `turns`. */
+            models?: ModelPortFactory;
             logger?: LoggerPort;
             /** Another connection pool than the suite's own. */
             db?: SchedulerDeps["db"];
@@ -224,7 +249,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cancelling a run (integration)", { timeout:
                 ...(options.workflows ?? []),
             ]),
             publisher,
-            models: model.models,
+            models: options.models ?? model.models,
             config: options.config,
             logger: options.logger,
             onEvent: event => void ctx.events.push(event),
@@ -251,11 +276,10 @@ describe.skipIf(!TEST_DATABASE_URL)("cancelling a run (integration)", { timeout:
             warn: write("warn"),
             error: write("error"),
         };
-        return {
-            logger,
-            warnings: () =>
-                lines.filter(line => line.level === "warn").map(({ obj, msg }) => ({ obj, msg })),
-        };
+        /** What was logged at a level, in order. */
+        const said = (level: string) =>
+            lines.filter(line => line.level === level).map(({ obj, msg }) => ({ obj, msg }));
+        return { logger, warnings: () => said("warn"), said };
     }
 
     interface RunOptions {
@@ -610,6 +634,39 @@ describe.skipIf(!TEST_DATABASE_URL)("cancelling a run (integration)", { timeout:
             expect(await statuses(waiting.runId)).toEqual(["cancelled", "cancelled"]);
             expect(publisher.cancelled).toEqual([ended.runId, waiting.runId]);
         });
+
+        // A cancel finds its run by id and workspace. Handed no workspace at
+        // all it used to look by id alone, and cancelled whatever run had it,
+        // whoever's; handed the owner's id as a number or as text, it took
+        // that for the workspace.
+        it("is refused by name when it names no workspace at all, and the run is left alone", async () => {
+            const { scheduler, publisher } = service();
+            const { runId } = await queuedRun(scheduler, { companyId: victim });
+            const before = await rowsOfRun(runId);
+
+            for (const [label, companyId] of [
+                ["nothing", undefined],
+                ["null", null],
+                ["0n", 0n],
+                ["-1n", -1n],
+                ["the owner's id as a plain number", Number(victim)],
+                ["the owner's id as text", victim.toString()],
+            ] as const) {
+                const attempt = scheduler.runs.cancel(
+                    companyId as unknown as bigint,
+                    runId,
+                    "whose run is this?"
+                );
+                await expect(attempt, label).rejects.toBeInstanceOf(ValidationError);
+                await expect(attempt, label).rejects.toMatchObject({
+                    field: "companyId",
+                    message: "companyId must be a positive bigint",
+                });
+            }
+            expect(await rowsOfRun(runId)).toEqual(before);
+            expect((await stored(scheduler, runId, victim)).status).toBe("queued");
+            expect(publisher.cancelled).toEqual([]);
+        });
     });
 
     describe("a child at work when its run is cancelled", () => {
@@ -893,6 +950,65 @@ describe.skipIf(!TEST_DATABASE_URL)("cancelling a run (integration)", { timeout:
                 await working.catch(() => undefined);
             }
         });
+
+        // The runbook sends an operator to the worker's log after a cancel,
+        // and quotes the line for a child. A run's own phase has another.
+        it("says in the worker's log what it stopped: a child by one line, the run's own phase by another", async () => {
+            const { workflow, probe } = straggling({ lastPhaseWaits: true });
+            const { logger, said } = capturingLogger();
+            const { scheduler } = service({ workflows: [workflow], config: quick, logger });
+            const { runId, parent, children } = await delegated(scheduler, {
+                subapp: "vantage",
+                workflow: "straggling",
+                allowPartialResults: true,
+                runTimeoutSeconds: 60,
+            });
+            const [fast, slow] = children;
+            await runChildToItsEnd(scheduler, fast!.taskId);
+            const worker = token();
+            await scheduler.executor.claimChild({ taskId: slow!.taskId, claimToken: worker });
+            const working = scheduler.executor.executeChild({
+                taskId: slow!.taskId,
+                claimToken: worker,
+            });
+            let finishing: ReturnType<Scheduler["executor"]["finish"]> | undefined;
+            try {
+                await probe.childStarted;
+                ctx.clock.advance(61_000);
+                finishing = scheduler.executor.finish({ runId, claimToken: parent });
+                await probe.lastPhaseStarted;
+                await scheduler.runs.cancel(ctx.companyId, runId, "it has overrun");
+                await within(Promise.all([working, finishing]), STEP_LIMIT_MS);
+
+                const { traceId } = await stored(scheduler, runId);
+                const stopped = said("info").filter(line =>
+                    line.msg?.startsWith("scheduler stopped")
+                );
+                expect(stopped).toHaveLength(2);
+                expect(stopped).toEqual(
+                    expect.arrayContaining([
+                        {
+                            obj: {
+                                traceId,
+                                runId,
+                                taskId: slow!.taskId,
+                                childKey: "slow",
+                                status: "cancelled",
+                                errorCode: "run_cancelled",
+                            },
+                            msg: "scheduler stopped a child: its outcome was no longer wanted",
+                        },
+                        {
+                            obj: { traceId, runId, phase: "finish", status: "cancelled" },
+                            msg: "scheduler stopped a phase: its run had ended",
+                        },
+                    ])
+                );
+            } finally {
+                probe.release();
+                await Promise.allSettled([working, finishing]);
+            }
+        });
     });
 
     describe("the notice to Inngest", () => {
@@ -1002,6 +1118,93 @@ describe.skipIf(!TEST_DATABASE_URL)("cancelling a run (integration)", { timeout:
             });
             expect(publisher.cancelled).toEqual([]);
         });
+
+        // The notice is best effort in every way a publisher can fail, not
+        // only by a promise that rejects. One that threw before it had
+        // returned a promise used to fail the call, after the run had
+        // already been cancelled.
+        it.each<[string, unknown, string]>([
+            [
+                "an error",
+                new Error("no Inngest client is configured"),
+                "no Inngest client is configured",
+            ],
+            ["something that is not an error", "inngest is not set up", "inngest is not set up"],
+        ])(
+            "does not fail the call when the publisher throws %s on the spot",
+            async (_label, thrown, text) => {
+                const { logger, warnings } = capturingLogger();
+                const asked: number[] = [];
+                const { scheduler } = build(
+                    {
+                        publish: async () => undefined,
+                        // Not an async function: it throws before there is any promise.
+                        cancel({ runId }): Promise<void> {
+                            asked.push(runId);
+                            throw thrown;
+                        },
+                    },
+                    { logger }
+                );
+                const { runId } = await queuedRun(scheduler);
+
+                const result = await within(
+                    scheduler.runs.cancel(ctx.companyId, runId, "user pressed cancel"),
+                    STEP_LIMIT_MS
+                );
+                expect(result).toMatchObject({
+                    cancelled: true,
+                    childrenStopped: 0,
+                    run: { status: "cancelled", errorMessage: "user pressed cancel" },
+                });
+                expect((await stored(scheduler, runId)).status).toBe("cancelled");
+                expect(asked).toEqual([runId]);
+                expect(warnings()).toEqual([
+                    {
+                        obj: { runId, error: text },
+                        msg: "scheduler could not notify Inngest of a cancelled run",
+                    },
+                ]);
+            }
+        );
+
+        // A publisher written as a plain function may answer with anything.
+        // Whatever it is, it has answered: that is not a failure to report,
+        // and it used to be a TypeError thrown out of the cancel.
+        it.each<[string, unknown]>([
+            ["nothing", undefined],
+            ["a word", "queued"],
+            ["a number", 202],
+        ])(
+            "takes a publisher that answers with %s, and not with a promise, as told",
+            async (_label, answer) => {
+                const { logger, warnings } = capturingLogger();
+                const asked: number[] = [];
+                const { scheduler } = build(
+                    {
+                        publish: async () => undefined,
+                        cancel({ runId }) {
+                            asked.push(runId);
+                            return answer as Promise<void>;
+                        },
+                    },
+                    { logger }
+                );
+                const { runId } = await queuedRun(scheduler);
+
+                const result = await within(
+                    scheduler.runs.cancel(ctx.companyId, runId),
+                    STEP_LIMIT_MS
+                );
+                expect(result).toMatchObject({
+                    cancelled: true,
+                    run: { status: "cancelled", errorMessage: "Cancelled" },
+                });
+                expect((await stored(scheduler, runId)).status).toBe("cancelled");
+                expect(asked).toEqual([runId]);
+                expect(warnings()).toEqual([]);
+            }
+        );
     });
 
     describe("a child whose function gave up", () => {
@@ -1163,6 +1366,44 @@ describe.skipIf(!TEST_DATABASE_URL)("cancelling a run (integration)", { timeout:
             expect(await outcome(600_000)).toEqual(["timed_out", "open"]);
         });
 
+        // How near the deadline "gave up" is still believed is a setting
+        // (`gaveUpMarginMs`), and nothing else decides it. A run of ten
+        // minutes, its parent woken so far into them:
+        it.each([
+            // No margin: the deadline itself is the line, to the millisecond.
+            [0, 599_999, "failed", "closed"],
+            [0, 600_000, "timed_out", "open"],
+            // A minute's margin: believed until a minute before the deadline…
+            [60_000, 539_999, "failed", "closed"],
+            // …and from then on the child is taken to be still at work: at
+            // the minute itself, and 59 seconds before the deadline.
+            [60_000, 540_000, "timed_out", "open"],
+            [60_000, 541_000, "timed_out", "open"],
+        ] as const)(
+            "with a margin of %i ms, a parent woken %i ms into its ten minutes leaves the child %s and %s",
+            async (gaveUpMarginMs, msAfterClaim, status, row) => {
+                const { workflow } = reporting();
+                const { scheduler } = service({
+                    workflows: [workflow],
+                    config: { gaveUpMarginMs },
+                });
+                const { runId, parent } = await withOneGivenUp(scheduler, {
+                    runTimeoutSeconds: 600,
+                });
+                ctx.clock.advance(msAfterClaim);
+                await scheduler.executor.finish({
+                    runId,
+                    claimToken: parent,
+                    gaveUp: [{ childKey: "part-2", error: failure }],
+                });
+                const child = (await stored(scheduler, runId)).children[1]!;
+                expect([child.status, child.finishedAt === null ? "open" : "closed"]).toEqual([
+                    status,
+                    row,
+                ]);
+            }
+        );
+
         it("keeps its failure handler's error when the handler came first", async () => {
             const { workflow, told } = reporting();
             const { scheduler } = service({ workflows: [workflow] });
@@ -1322,6 +1563,354 @@ describe.skipIf(!TEST_DATABASE_URL)("cancelling a run (integration)", { timeout:
             expect((await stored(scheduler, runId)).result).toEqual({
                 summary: "Agenda from alpha only; beta failed.",
             });
+        });
+    });
+
+    // Which children "gave up" is what Inngest reports and a clock reading
+    // confirms, and either can be wrong: Inngest reports a function as failed
+    // while a worker is still inside its step, or the invokes timed out at
+    // the deadline and this process read the clock as just before it. The
+    // child is then recorded failed while it works. It used to work on to
+    // its own limit, unreachable by a cancel, for a result nothing would take.
+    describe("a child recorded as given up that is in fact still at work", () => {
+        const failure = "function failed: connection reset";
+        const STOPPED = "scheduler stopped a child: its outcome was no longer wanted";
+
+        /** `fast` has delivered and `slow` is at work, its phase looking at its row every 50 ms. */
+        async function withOneAtWork(
+            scheduler: Scheduler,
+            probe: ReturnType<typeof straggling>["probe"],
+            options: { runTimeoutSeconds: number }
+        ) {
+            const run = await delegated(scheduler, {
+                subapp: "vantage",
+                workflow: "straggling",
+                allowPartialResults: true,
+                runTimeoutSeconds: options.runTimeoutSeconds,
+            });
+            const [fast, slow] = run.children;
+            await runChildToItsEnd(scheduler, fast!.taskId);
+            const worker = token();
+            await scheduler.executor.claimChild({ taskId: slow!.taskId, claimToken: worker });
+            const working = scheduler.executor.executeChild({
+                taskId: slow!.taskId,
+                claimToken: worker,
+            });
+            await Promise.race([probe.childStarted, working]);
+            return { ...run, taskId: slow!.taskId, worker, working };
+        }
+
+        it("is stopped at its next look, and its step returns the row as the parent recorded it", async () => {
+            const { workflow, probe } = straggling({ lastPhaseWaits: false });
+            const { logger, said } = capturingLogger();
+            const { scheduler, publisher } = service({
+                workflows: [workflow],
+                config: quick,
+                logger,
+            });
+            const { runId, parent, taskId, worker, working } = await withOneAtWork(
+                scheduler,
+                probe,
+                { runTimeoutSeconds: 600 }
+            );
+            try {
+                // Half a minute in, with nine and a half to go, the parent is
+                // woken and told the child's function has failed.
+                ctx.clock.advance(30_000);
+                const wokenAt = ctx.clock.now();
+                ctx.events.length = 0;
+                expect(
+                    await scheduler.executor.finish({
+                        runId,
+                        claimToken: parent,
+                        gaveUp: [{ childKey: "slow", error: failure }],
+                    })
+                ).toEqual({ state: "finished", runId, status: "partial" });
+                const recorded = (await stored(scheduler, runId)).children[1]!;
+                expect(recorded).toMatchObject({
+                    childKey: "slow",
+                    status: "failed",
+                    errorCode: "child_failed",
+                    errorMessage: failure,
+                    result: null,
+                    late: false,
+                });
+                expect(iso(recorded.finishedAt)).toBe(iso(wokenAt));
+
+                // Nothing it could hand in would be taken now, so it stops.
+                expect(await within(working, STEP_LIMIT_MS)).toEqual({
+                    taskId,
+                    childKey: "slow",
+                    status: "failed",
+                    late: false,
+                });
+                expect(probe.stoppedBySignal).toBe(true);
+                const run = await stored(scheduler, runId);
+                expect(run.children[1]).toEqual(recorded);
+                expect(run.children[0]).toMatchObject({ childKey: "fast", status: "succeeded" });
+                expect(said("info").filter(line => line.msg === STOPPED)).toEqual([
+                    {
+                        obj: {
+                            traceId: run.traceId,
+                            runId,
+                            taskId,
+                            childKey: "slow",
+                            status: "failed",
+                            errorCode: "child_failed",
+                        },
+                        msg: STOPPED,
+                    },
+                ]);
+                // It was counted once, as failed, when the parent recorded it.
+                expect(ctx.events.filter(event => event.type === "child.finished")).toEqual([
+                    { type: "child.finished", subapp: "vantage", status: "failed", late: false },
+                ]);
+
+                // The step run again (Inngest had not recorded its answer)
+                // starts no work, and a cancel finds nothing left to stop.
+                const units = probe.units;
+                expect(
+                    await scheduler.executor.executeChild({ taskId, claimToken: worker })
+                ).toEqual({ taskId, childKey: "slow", status: "failed", late: false });
+                expect(probe.units).toBe(units);
+                expect(await scheduler.runs.cancel(ctx.companyId, runId)).toMatchObject({
+                    cancelled: false,
+                    childrenStopped: 0,
+                });
+                expect(publisher.cancelled).toEqual([]);
+            } finally {
+                probe.release();
+                await working.catch(() => undefined);
+            }
+        });
+
+        it("has the model request it had in flight dropped, and asks the model nothing more", async () => {
+            // The model answers by what it is asked. Task "b" gets one answer
+            // that settles nothing; its second request stays in flight until
+            // its signal stops it. It has a third turn it must never use.
+            const asked = { plan: 0, alpha: 0, beta: 0, lastPhase: 0 };
+            let inFlight!: (signal: AbortSignal) => void;
+            const betaInFlight = new Promise<AbortSignal>(resolve => (inFlight = resolve));
+            let letGo!: () => void;
+            const released = new Promise<void>(resolve => (letGo = resolve));
+            const port: AgentModelPort = {
+                async respond({ transcript, signal }) {
+                    const first = transcript[0];
+                    const brief = first?.role === "user" ? first.text : "";
+                    if (brief.includes("# Your task: Beta")) {
+                        asked.beta += 1;
+                        if (asked.beta === 1) return { text: "Still reading.", toolCalls: [] };
+                        if (!signal) throw new Error("the request was handed no signal");
+                        inFlight(signal);
+                        await Promise.race([untilStopped(signal), released]);
+                        return submits({ summary: "Beta is done after all." });
+                    }
+                    if (brief.includes("# Your task: Alpha")) {
+                        asked.alpha += 1;
+                        return submits({ summary: "Alpha is done." });
+                    }
+                    if (brief.includes("# Outcomes of the delegated tasks")) {
+                        asked.lastPhase += 1;
+                        return submits({ summary: "Agenda from alpha only; beta failed." });
+                    }
+                    asked.plan += 1;
+                    return submits({
+                        decision: "delegate",
+                        tasks: [
+                            { id: "a", title: "Alpha", instructions: "Do alpha." },
+                            { id: "b", title: "Beta", instructions: "Do beta." },
+                        ],
+                    });
+                },
+            };
+            const { logger, said } = capturingLogger();
+            const { scheduler } = service({
+                config: quick,
+                logger,
+                models: () => ({ port, modelId: "scripted-model" }),
+            });
+            const { runId, parent, children } = await delegated(scheduler, {
+                subapp: "vantage",
+                workflow: "agenda",
+                input: { goal: "Prepare Thursday" },
+                allowPartialResults: true,
+                runTimeoutSeconds: 600,
+            });
+            const [alpha, beta] = children;
+            await runChildToItsEnd(scheduler, alpha!.taskId);
+            const worker = token();
+            await scheduler.executor.claimChild({ taskId: beta!.taskId, claimToken: worker });
+            const working = scheduler.executor.executeChild({
+                taskId: beta!.taskId,
+                claimToken: worker,
+            });
+            try {
+                const signal = await within(
+                    Promise.race([betaInFlight, working.then(() => null)]),
+                    STEP_LIMIT_MS
+                );
+                expect(signal).toBeInstanceOf(AbortSignal);
+                expect(asked).toEqual({ plan: 1, alpha: 1, beta: 2, lastPhase: 0 });
+
+                ctx.clock.advance(30_000);
+                expect(
+                    await scheduler.executor.finish({
+                        runId,
+                        claimToken: parent,
+                        gaveUp: [{ childKey: "b", error: failure }],
+                    })
+                ).toEqual({ state: "finished", runId, status: "partial" });
+                const recorded = (await stored(scheduler, runId)).children[1]!;
+                expect(recorded).toMatchObject({
+                    childKey: "b",
+                    status: "failed",
+                    errorCode: "child_failed",
+                    errorMessage: failure,
+                    result: null,
+                });
+
+                expect(await within(working, STEP_LIMIT_MS)).toEqual({
+                    taskId: beta!.taskId,
+                    childKey: "b",
+                    status: "failed",
+                    late: false,
+                });
+                // The request in flight was dropped with the phase, the turn
+                // the child had left was not used, and its row is as it was.
+                expect(signal?.aborted).toBe(true);
+                expect(asked).toEqual({ plan: 1, alpha: 1, beta: 2, lastPhase: 1 });
+                expect((await stored(scheduler, runId)).children[1]).toEqual(recorded);
+                expect(
+                    said("info")
+                        .filter(line => line.msg === STOPPED)
+                        .map(line => line.obj)
+                ).toMatchObject([{ runId, childKey: "b", status: "failed" }]);
+            } finally {
+                letGo();
+                await working.catch(() => undefined);
+            }
+        });
+
+        // What must not change beside it: the deadline is when the parent
+        // stops waiting, not when a child has to stop.
+        it("is another thing from a child the parent merely stopped waiting for: that one works on, and records its own outcome late", async () => {
+            const { workflow, probe } = straggling({ lastPhaseWaits: false });
+            const { logger, said } = capturingLogger();
+            const { scheduler } = service({ workflows: [workflow], config: quick, logger });
+            const { runId, parent, taskId, working } = await withOneAtWork(scheduler, probe, {
+                runTimeoutSeconds: 60,
+            });
+            try {
+                // The run's minute is over. The child is named as given up
+                // all the same (its invoke timed out), and is not believed to have.
+                ctx.clock.advance(61_000);
+                const stoppedWaitingAt = ctx.clock.now();
+                expect(
+                    await scheduler.executor.finish({
+                        runId,
+                        claimToken: parent,
+                        gaveUp: [{ childKey: "slow", error: "the invoke timed out" }],
+                    })
+                ).toEqual({ state: "finished", runId, status: "partial" });
+                expect((await stored(scheduler, runId)).children[1]).toMatchObject({
+                    childKey: "slow",
+                    status: "timed_out",
+                    errorCode: "timeout",
+                    finishedAt: null,
+                });
+
+                // Forty more units of its work, at least five milliseconds
+                // each: several looks at its row have come and gone.
+                await within(Promise.race([probe.moreUnits(40), working]), STEP_LIMIT_MS);
+                expect(probe.stoppedBySignal).toBe(false);
+
+                // It ends by itself, five seconds on.
+                ctx.clock.advance(5000);
+                probe.release();
+                expect(await within(working, STEP_LIMIT_MS)).toEqual({
+                    taskId,
+                    childKey: "slow",
+                    status: "succeeded",
+                    late: true,
+                });
+                expect(probe.stoppedBySignal).toBe(false);
+                const reported = (await stored(scheduler, runId)).children[1]!;
+                expect(reported).toMatchObject({
+                    status: "succeeded",
+                    result: { units: probe.units },
+                    errorCode: null,
+                    errorMessage: null,
+                    late: true,
+                });
+                expect(iso(reported.timedOutAt)).toBe(iso(stoppedWaitingAt));
+                expect(iso(reported.finishedAt)).toBe(iso(ctx.clock.now()));
+                expect(said("info").filter(line => line.msg === STOPPED)).toEqual([]);
+            } finally {
+                probe.release();
+                await working.catch(() => undefined);
+            }
+        });
+
+        // A third way a row is closed under a phase: the reconciler gives a
+        // child up as silent once its own limit ran out a quarter of an hour
+        // ago. A phase still under way then has outlived its own timer.
+        it("is also what happens to a child the reconciler closes as silent while its phase is still under way", async () => {
+            const { workflow, probe } = straggling({ lastPhaseWaits: false });
+            const { logger, said } = capturingLogger();
+            const { scheduler } = service({ workflows: [workflow], config: quick, logger });
+            const { runId, parent, taskId, working } = await withOneAtWork(scheduler, probe, {
+                runTimeoutSeconds: 60,
+            });
+            try {
+                ctx.clock.advance(61_000);
+                expect(await scheduler.executor.finish({ runId, claimToken: parent })).toEqual({
+                    state: "finished",
+                    runId,
+                    status: "partial",
+                });
+                expect((await stored(scheduler, runId)).children[1]).toMatchObject({
+                    status: "timed_out",
+                    finishedAt: null,
+                });
+
+                // By the service's clock the child's ten minutes run out and
+                // fifteen more go by with nothing from it.
+                ctx.clock.advance(600_000 + 15 * 60_000);
+                const closedAt = ctx.clock.now();
+                const pass = await scheduler.reconcile({ drain: false });
+                expect(pass.errors).toEqual([]);
+                expect(pass.childrenClosed).toBeGreaterThanOrEqual(1);
+                const closed = (await stored(scheduler, runId)).children[1]!;
+                expect(closed).toMatchObject({
+                    childKey: "slow",
+                    status: "timed_out",
+                    errorCode: "timeout",
+                    errorMessage:
+                        "The parent stopped waiting, and the child never reported after that",
+                    result: null,
+                    late: false,
+                });
+                expect(iso(closed.finishedAt)).toBe(iso(closedAt));
+
+                expect(await within(working, STEP_LIMIT_MS)).toEqual({
+                    taskId,
+                    childKey: "slow",
+                    status: "timed_out",
+                    late: false,
+                });
+                expect(probe.stoppedBySignal).toBe(true);
+                expect((await stored(scheduler, runId)).children[1]).toEqual(closed);
+                expect(
+                    said("info")
+                        .filter(line => line.msg === STOPPED)
+                        .map(line => line.obj)
+                ).toMatchObject([
+                    { runId, taskId, childKey: "slow", status: "timed_out", errorCode: "timeout" },
+                ]);
+            } finally {
+                probe.release();
+                await working.catch(() => undefined);
+            }
         });
     });
 });

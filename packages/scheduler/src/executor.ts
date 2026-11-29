@@ -68,7 +68,15 @@ import {
     type RunOutcome,
 } from "./runs";
 import type { ChildTaskStatus, RunStatus, SchedulerChildTaskRow, SchedulerRunRow } from "./schema";
-import { describeError, jsonWithin, stackWithoutMessage, storableText } from "./text";
+import {
+    describeError,
+    jsonWithin,
+    misfitText,
+    readableFailure,
+    stackWithoutMessage,
+    storableText,
+    withoutStatements,
+} from "./text";
 import { addUsage, EMPTY_USAGE, type JsonObject, type JsonValue, type TokenUsage } from "./types";
 import {
     isValidChildKey,
@@ -255,7 +263,11 @@ function phaseFault(
     const { signal } = phase.context;
     if (!lastAttempt && !signal.aborted && mayPass(error)) return null;
     const fault = terminalFaultOf(error);
-    if (signal.aborted || fault?.status === "timed_out") {
+    // Out of time: the agent said so, or the phase's time was up and nothing
+    // else explains the error. A fault with a name of its own keeps it, even
+    // when it was thrown in the moment the time ran out.
+    const outOfTime = fault ? fault.status === "timed_out" : signal.aborted;
+    if (outOfTime) {
         // Stopped at the longest one step may work, with the run's own limit
         // still ahead: a different thing to put right than a run that ran
         // out of its time, so it gets a name of its own.
@@ -293,11 +305,10 @@ interface StepSubject {
 
 /** What `failRun` / `failChild` record: the host's words, never a statement and its parameters. */
 function failureText(error: string, fallback: string): string {
-    const text = error.trim();
-    if (text === "") return fallback;
     // The driver's message for a failed statement is the statement and its
     // parameters: whatever was being written, on a row subapps can read.
-    return text.startsWith("Failed query") ? "A database statement failed" : text;
+    const text = readableFailure(typeof error === "string" ? error : String(error)).trim();
+    return text === "" ? fallback : text;
 }
 
 function scopeOf(run: SchedulerRunRow, workflow: WorkflowDefinition | undefined): RunScope {
@@ -426,7 +437,11 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
             if (!data.fits) {
                 return {
                     ok: false,
-                    message: `The job input, as the workflow's schema reads it, is not JSON within ${limits.maxInputBytes} bytes`,
+                    message: misfitText(
+                        "The job input, as the workflow's schema reads it,",
+                        data.why,
+                        limits.maxInputBytes
+                    ),
                 };
             }
             const value = data.value;
@@ -452,7 +467,8 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
     ): Promise<RunStatus | null> {
         const result = await finishRun(deps, { runId: run.id, claimToken, outcome });
         if (result.finished) return result.run.status;
-        return result.run?.status ?? null;
+        // Not asked to step over held rows, so never "busy".
+        return "run" in result ? (result.run?.status ?? null) : null;
     }
 
     /** Check a plan and turn it into rows. Throws WorkflowError when the plan cannot be used. */
@@ -567,7 +583,9 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
             { ...subject, phase, error: message, stack: stackWithoutMessage(error) },
             "scheduler phase failed; the step will be tried again if it has attempts left"
         );
-        const fault = new Error(message, { cause: error });
+        // The cause goes to Inngest with the error, and its logger prints it:
+        // never a failed statement, which is whatever was being written.
+        const fault = new Error(message, { cause: withoutStatements(error) });
         reported.add(fault);
         return fault;
     }
@@ -739,7 +757,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     if (!result.fits) {
                         throw new WorkflowError(
                             "result_too_large",
-                            `The result is not JSON within ${limits.maxResultBytes} bytes`
+                            misfitText("The result", result.why, limits.maxResultBytes)
                         );
                     }
                     return finished(
@@ -882,7 +900,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     if (!stored.fits) {
                         throw new WorkflowError(
                             "result_too_large",
-                            `The result is not JSON within ${limits.maxResultBytes} bytes`
+                            misfitText("The result", stored.why, limits.maxResultBytes)
                         );
                     }
                     return finished(
@@ -1017,7 +1035,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 if (!stored.fits) {
                     throw new WorkflowError(
                         "result_too_large",
-                        `The child's result is not JSON within ${limits.maxResultBytes} bytes`
+                        misfitText("The child's result", stored.why, limits.maxResultBytes)
                     );
                 }
                 return await record({

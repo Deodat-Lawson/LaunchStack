@@ -169,7 +169,8 @@ whether the schedule started that run or `runNow` did, for that same
 instant. Until then it stays `active` (or `paused`) with no next slot. A
 completed job can still be run with `runNow`, which is how its work is done
 again after a run that failed or a slot that was skipped; it stays
-`completed`. Only an archived job cannot be run.
+`completed`. Only an archived job cannot be run. An archived job gives up
+its `jobKey`: `ensure` with that key creates a new job.
 
 Saving a job with the schedule it already has changes nothing about when it
 runs. That includes an interval saved again with the `startAt` it was given:
@@ -260,7 +261,9 @@ answered. Then:
 - any other job fails with `children_failed`, and `missing` is still recorded.
 
 The last phase runs even when the deadline has passed: what the run has by
-then is still written up. If that phase has to be tried again (the model was
+then is still written up. Its time counts from when it starts, also when its
+step started late, waiting its turn behind others of the workspace: the
+reconciler gives it that time before it times the run out. If that phase has to be tried again (the model was
 unreachable for a moment), the new try works from what has arrived by then,
 so a child that reported in between is counted as delivered.
 
@@ -338,9 +341,10 @@ refused.
 What is stored is what Postgres can hold: a NUL character is dropped and half
 of a surrogate pair is replaced, in names, owners (`createdBy`), inputs,
 results and messages alike, rather than failing the write. Nothing else in a
-value is changed: keys keep their order and their names, a key called
-`__proto__` included, and a value may be nested as deep as it can be written
-out. A job whose stored schedule this build
+value is changed: keys keep their names, a key called `__proto__` included.
+(The database stores an object's keys in an order of its own, as `jsonb`
+does: a value read back has the same keys, not always in the same order.) A
+value may be nested 4,000 levels deep; deeper is refused by name. A job whose stored schedule this build
 cannot read (edited by hand, or written by a newer build) is still returned,
 with `schedule.kind` `"unreadable"`; it can be paused, archived, or given a
 new schedule with `jobs.update`.

@@ -11,14 +11,18 @@
  *    old one would do nothing). A late first delivery cannot double-run it:
  *    the claim is queued → running, once. A run past its expiry gets none,
  *    whether or not step 1 could end it this time.
- * 3. A run past its deadline plus the finish allowance is timed out.
+ * 3. A run past its deadline plus the finish allowance is timed out. A run
+ *    whose last phase started after its deadline (it waited its turn behind
+ *    others of its workspace) has the allowance from when that phase began.
  * 4. A child its parent stopped waiting for, and that has had its own whole
  *    time limit and more without reporting, is closed: it never will.
  *
- * The pass never waits and never gives up half way. A row something else
- * holds is left for the next pass: the job's row, the run's and the
- * workspace's are stepped over (`SKIP LOCKED`), and any other row a write
- * needs is waited for a quarter of a second at most. A run that cannot be
+ * The pass never waits for a row and never gives up half way. A row
+ * something else holds is left for the next pass: the job's row, the run's,
+ * the workspace's, the run's children and its unsent dispatch are taken at
+ * once or not at all, and anything else a write needs is waited for a
+ * quarter of a second at most. (A table something has locked whole, as a
+ * migration does, is waited for like by any other query.) A run that cannot be
  * ended is logged and the rest carry on, and a step that fails does not stop
  * the steps after it. Each walk over runs carries on, next pass, from where
  * this one ran out of its budget, so runs it cannot deal with never hide the
@@ -31,7 +35,7 @@ import { toRows } from "@launchstack/store/client";
 import { company } from "@launchstack/store/schema";
 
 import type { SchedulerDeps } from "./ports";
-import { finishRun, newDispatchEventId, type RunOutcome } from "./runs";
+import { finishRun, newDispatchEventId, type HeldRow, type RunOutcome } from "./runs";
 import { schedulerChildTasks, schedulerDispatches, schedulerRuns, type RunStatus } from "./schema";
 import { describeError, isLockTimeout } from "./text";
 
@@ -50,11 +54,13 @@ export interface ReconcileResult {
     errors: string[];
     /**
      * Runs this pass stepped over because another session held a row it
-     * needed. Usual in passing (the run was being ended by its own worker at
-     * that moment); see `heldRunIds` for the ones that are not passing.
+     * needed. Usual in passing (the run was being written by its own worker
+     * at that moment); see `heldRunIds` for the ones that are not passing.
+     * Not counted: a run whose job's row another worker had for a moment
+     * while it ended a run of the same job, which it did in this pass too.
      */
     busy: number;
-    /** Runs found held on pass after pass, for `heldRowReportMs` or longer. */
+    /** Runs found held, pass after pass, for `heldRowReportMs` or longer. */
     heldRunIds: number[];
 }
 
@@ -67,12 +73,37 @@ type Walk = "expire" | "redispatch" | "timeOut";
 export interface ReconcileState {
     /** Where each walk stopped when a pass ran out of its pages; 0 when it got to the end. */
     resumeAfter: Record<Walk, number>;
-    /** Runs found held by another session, and when that was first seen. */
-    busySince: Map<number, number>;
+    /** How many times each walk has gone all the way round. */
+    rounds: Record<Walk, number>;
+    /**
+     * Runs found held by another session: since when, and in which walk and
+     * round they were last seen. A run is forgotten when it is next met and
+     * not held, or when its walk has gone round without meeting it.
+     */
+    held: Map<number, { since: number; walk: Walk; round: number }>;
 }
 
 export function newReconcileState(): ReconcileState {
-    return { resumeAfter: { expire: 0, redispatch: 0, timeOut: 0 }, busySince: new Map() };
+    return {
+        resumeAfter: { expire: 0, redispatch: 0, timeOut: 0 },
+        rounds: { expire: 0, redispatch: 0, timeOut: 0 },
+        held: new Map(),
+    };
+}
+
+/** Which row kept the pass from a run: `workspace` is the run's workspace's. */
+type Holding = HeldRow | "workspace";
+
+/** What one pass learns, for the held-run bookkeeping at its end. */
+interface PassBook {
+    /** Runs found held, and by which row. */
+    sightings: { runId: number; walk: Walk; heldRow: Holding; jobId: number | null }[];
+    /** Runs met that were not held: dealt with, or no longer needing anything. */
+    cleared: Set<number>;
+    /** Jobs a run of which this pass ended. */
+    endedJobs: Set<number>;
+    /** Walks that went all the way round in this pass. */
+    completed: Set<Walk>;
 }
 
 const BATCH = 100;
@@ -86,7 +117,8 @@ const MAX_PAGES = 10;
  * end, and comes round to the runs before its starting point. So a thousand
  * runs that cannot be dealt with (their rows are held, their writes fail)
  * cost one pass its budget and no more: the next pass starts behind them.
- * `visit` deals with its own errors.
+ * `visit` deals with its own errors. A walk that gets all the way round in
+ * this pass is noted in `book.completed`.
  */
 async function walkRuns<Row extends { id: number }>(
     deps: SchedulerDeps,
@@ -94,7 +126,8 @@ async function walkRuns<Row extends { id: number }>(
     walk: Walk,
     find: (afterId: number) => Promise<Row[]>,
     visit: (row: Row) => Promise<void>,
-    errors: string[]
+    errors: string[],
+    book: PassBook
 ): Promise<void> {
     const start = state.resumeAfter[walk];
     let afterId = start;
@@ -126,9 +159,15 @@ async function walkRuns<Row extends { id: number }>(
             afterId = row.id;
             await visit(row);
         }
-        if (cameRound) break;
+        if (cameRound) {
+            book.completed.add(walk);
+            break;
+        }
         if (found.length < BATCH) {
-            if (wrapped) break;
+            if (wrapped) {
+                book.completed.add(walk);
+                break;
+            }
             // The end. Now the runs before where this pass began.
             wrapped = true;
             afterId = 0;
@@ -137,7 +176,7 @@ async function walkRuns<Row extends { id: number }>(
     state.resumeAfter[walk] = next;
 }
 
-/** End every run a query finds. Ones another session holds are noted in `busy`. */
+/** End every run a query finds. Ones another session holds are noted in `book`. */
 async function endRuns(
     deps: SchedulerDeps,
     state: ReconcileState,
@@ -146,7 +185,7 @@ async function endRuns(
     onlyIfStatus: readonly RunStatus[],
     outcome: RunOutcome,
     errors: string[],
-    busy: number[]
+    book: PassBook
 ): Promise<number> {
     let ended = 0;
     await walkRuns(
@@ -162,9 +201,22 @@ async function endRuns(
                     outcome,
                     skipLocked: true,
                 });
-                if (result.finished) ended += 1;
-                else if (result.reason === "busy") busy.push(id);
+                if (result.finished) {
+                    ended += 1;
+                    book.endedJobs.add(result.run.jobId);
+                    book.cleared.add(id);
+                } else if (result.reason === "busy") {
+                    book.sightings.push({
+                        runId: id,
+                        walk,
+                        heldRow: result.heldRow,
+                        jobId: result.jobId,
+                    });
+                } else {
+                    book.cleared.add(id);
+                }
             } catch (error) {
+                book.cleared.add(id);
                 const text = describeError(error);
                 errors.push(`run ${id}: ${text}`);
                 deps.logger.error(
@@ -173,7 +225,8 @@ async function endRuns(
                 );
             }
         },
-        errors
+        errors,
+        book
     );
     return ended;
 }
@@ -183,7 +236,7 @@ function expireQueuedRuns(
     state: ReconcileState,
     now: Date,
     errors: string[],
-    busy: number[]
+    book: PassBook
 ): Promise<number> {
     const cutoff = new Date(now.getTime() - deps.config.queuedExpiryMs);
     return endRuns(
@@ -211,7 +264,7 @@ function expireQueuedRuns(
                 "No worker picked this run up before it expired. Check that the worker is running and registered with Inngest.",
         },
         errors,
-        busy
+        book
     );
 }
 
@@ -237,7 +290,7 @@ async function redispatchStalledRuns(
     state: ReconcileState,
     now: Date,
     errors: string[],
-    busy: number[]
+    book: PassBook
 ): Promise<{ redispatched: number; dispatchIds: number[] }> {
     const sentBefore = new Date(now.getTime() - deps.config.redispatchAfterMs).toISOString();
     const notExpired = new Date(now.getTime() - deps.config.queuedExpiryMs).toISOString();
@@ -281,13 +334,27 @@ async function redispatchStalledRuns(
                         .from(company)
                         .where(eq(company.id, Number(companyId)))
                         .for("key share", { skipLocked: true });
-                    if (!workspace) return "busy" as const;
+                    if (!workspace) return { held: "workspace" } as const;
+                    const [mine] = await tx
+                        .select({ id: schedulerRuns.id })
+                        .from(schedulerRuns)
+                        .where(eq(schedulerRuns.id, runId))
+                        .for("update", { skipLocked: true });
+                    if (!mine) {
+                        // Held by another session, or gone: only the first is worth a word.
+                        const [there] = await tx
+                            .select({ id: schedulerRuns.id })
+                            .from(schedulerRuns)
+                            .where(eq(schedulerRuns.id, runId))
+                            .limit(1);
+                        return there ? ({ held: "run" } as const) : null;
+                    }
                     // Looked at again under the lock: it may have been
                     // claimed, ended or re-dispatched since the page was read.
                     const [row] = toRows<StalledRun>(
                         await tx.execute(
                             sql`SELECT r.id, r.company_id, latest.generation ${stalled}
-                                AND r.id = ${runId} FOR UPDATE OF r SKIP LOCKED`
+                                AND r.id = ${runId}`
                         )
                     );
                     if (!row) return null;
@@ -310,9 +377,17 @@ async function redispatchStalledRuns(
                         .returning({ id: schedulerDispatches.id });
                     return inserted ? { dispatchId: inserted.id, generation } : null;
                 });
-                if (written === "busy") {
-                    busy.push(runId);
-                } else if (written) {
+                if (written && "held" in written && written.held !== undefined) {
+                    book.sightings.push({
+                        runId,
+                        walk: "redispatch",
+                        heldRow: written.held,
+                        jobId: null,
+                    });
+                    return;
+                }
+                book.cleared.add(runId);
+                if (written) {
                     dispatchIds.push(written.dispatchId);
                     deps.logger.warn(
                         { runId, generation: written.generation },
@@ -321,9 +396,15 @@ async function redispatchStalledRuns(
                 }
             } catch (error) {
                 if (isLockTimeout(error)) {
-                    busy.push(runId);
+                    book.sightings.push({
+                        runId,
+                        walk: "redispatch",
+                        heldRow: "other",
+                        jobId: null,
+                    });
                     return;
                 }
+                book.cleared.add(runId);
                 const text = describeError(error);
                 errors.push(`run ${runId}: ${text}`);
                 deps.logger.error(
@@ -332,7 +413,8 @@ async function redispatchStalledRuns(
                 );
             }
         },
-        errors
+        errors,
+        book
     );
     return { redispatched: dispatchIds.length, dispatchIds };
 }
@@ -342,10 +424,14 @@ function timeOutOverdueRuns(
     state: ReconcileState,
     now: Date,
     errors: string[],
-    busy: number[]
+    book: PassBook
 ): Promise<number> {
     const cutoff = new Date(now.getTime() - deps.config.finishAllowanceMs);
     const active = ["running", "waiting_for_children"] as const;
+    // The allowance counts from the later of the run's deadline and the last
+    // write to it. Nothing writes to a run after its deadline but the start
+    // of its last phase (see `settleChildren`) and the end of the run, so a
+    // last phase that began late keeps the time it was given.
     return endRuns(
         deps,
         state,
@@ -358,6 +444,7 @@ function timeOutOverdueRuns(
                     and(
                         inArray(schedulerRuns.status, [...active]),
                         lt(schedulerRuns.deadlineAt, cutoff),
+                        lt(schedulerRuns.updatedAt, cutoff),
                         gt(schedulerRuns.id, afterId)
                     )
                 )
@@ -371,7 +458,7 @@ function timeOutOverdueRuns(
                 "The run passed its deadline without recording a result; its worker most likely stopped mid-run.",
         },
         errors,
-        busy
+        book
     );
 }
 
@@ -426,7 +513,12 @@ export async function reconcileRuns(
         busy: 0,
         heldRunIds: [],
     };
-    const busy: number[] = [];
+    const book: PassBook = {
+        sightings: [],
+        cleared: new Set(),
+        endedJobs: new Set(),
+        completed: new Set(),
+    };
     const step = async (name: string, work: () => Promise<void>) => {
         try {
             await work();
@@ -437,7 +529,7 @@ export async function reconcileRuns(
         }
     };
     await step("expire", async () => {
-        result.expired = await expireQueuedRuns(deps, state, now, result.errors, busy);
+        result.expired = await expireQueuedRuns(deps, state, now, result.errors, book);
     });
     await step("redispatch", async () => {
         const { redispatched, dispatchIds } = await redispatchStalledRuns(
@@ -445,13 +537,13 @@ export async function reconcileRuns(
             state,
             now,
             result.errors,
-            busy
+            book
         );
         result.redispatched = redispatched;
         result.dispatchIds = dispatchIds;
     });
     await step("time out", async () => {
-        result.timedOut = await timeOutOverdueRuns(deps, state, now, result.errors, busy);
+        result.timedOut = await timeOutOverdueRuns(deps, state, now, result.errors, book);
     });
     await step("close children", async () => {
         result.childrenClosed = await closeSilentChildren(deps, now);
@@ -460,12 +552,41 @@ export async function reconcileRuns(
     // A run found held once was most likely being written by its own worker
     // at that moment. One found held again and again is stuck behind some
     // other session, and nothing else would ever say so.
-    const since = new Map<number, number>();
-    for (const runId of busy) since.set(runId, state.busySince.get(runId) ?? now.getTime());
-    state.busySince = since;
-    result.busy = since.size;
-    for (const [runId, at] of since) {
-        if (now.getTime() - at >= deps.config.heldRowReportMs) result.heldRunIds.push(runId);
+    const at = now.getTime();
+    for (const runId of book.cleared) state.held.delete(runId);
+    for (const sighting of book.sightings) {
+        // Two workers ending runs of one job at the same moment each find
+        // the job's row taken now and then. If a run of that job was ended
+        // in this pass, that is what this was: nothing to report.
+        if (
+            sighting.heldRow === "job" &&
+            sighting.jobId !== null &&
+            book.endedJobs.has(sighting.jobId)
+        ) {
+            state.held.delete(sighting.runId);
+            continue;
+        }
+        result.busy += 1;
+        const known = state.held.get(sighting.runId);
+        // A sighting "from the future" was made before the clock was put
+        // back: count afresh from now.
+        const since = known && known.since <= at ? known.since : at;
+        state.held.set(sighting.runId, {
+            since,
+            walk: sighting.walk,
+            round: state.rounds[sighting.walk],
+        });
+    }
+    // A walk that has gone all the way round has met every run it could:
+    // one it did not meet is no longer for it (ended, claimed, sent again).
+    for (const walk of book.completed) {
+        for (const [runId, entry] of state.held) {
+            if (entry.walk === walk && entry.round < state.rounds[walk]) state.held.delete(runId);
+        }
+        state.rounds[walk] += 1;
+    }
+    for (const [runId, entry] of state.held) {
+        if (at - entry.since >= deps.config.heldRowReportMs) result.heldRunIds.push(runId);
     }
     if (result.heldRunIds.length > 0) {
         deps.logger.warn(

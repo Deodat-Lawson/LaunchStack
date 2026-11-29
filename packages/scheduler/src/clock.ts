@@ -42,17 +42,22 @@ export interface DatabaseClockOptions {
     warnAboveMs?: number;
     /**
      * When the host's clock and the timer disagree by more than this about
-     * the time since the last reading, `ready` takes a new one.
+     * the time since the last reading, `ready` takes a new one, and does not
+     * carry on from the old one if it cannot.
      */
     maxDisagreementMs?: number;
+    /** How long `ready` waits for the database to answer before it goes by what it has. */
+    readTimeoutMs?: number;
 }
 
 export interface DatabaseClock extends ClockPort {
     /**
      * Make sure a recent reading of the database's clock is in hand. Every
      * entry point of the service awaits this before it looks at the time.
-     * It fails only when there has never been a reading and the database
-     * cannot be asked; with an older reading in hand it carries on with that.
+     * When the database cannot be asked, or does not answer within
+     * `readTimeoutMs`, it carries on with the reading it has — unless there
+     * is none, or the one there is cannot be trusted (the host was suspended
+     * or its clock set since): then it fails.
      */
     ready(): Promise<void>;
     /** Host wall clock minus database clock, in milliseconds; null before the first reading. */
@@ -62,6 +67,7 @@ export interface DatabaseClock extends ClockPort {
 const DEFAULT_MAX_AGE_MS = 30_000;
 const DEFAULT_WARN_ABOVE_MS = 30_000;
 const DEFAULT_MAX_DISAGREEMENT_MS = 1_000;
+const DEFAULT_READ_TIMEOUT_MS = 5_000;
 
 export function createDatabaseClock(options: DatabaseClockOptions): DatabaseClock {
     const monotonic = options.monotonicMs ?? (() => performance.now());
@@ -69,12 +75,15 @@ export function createDatabaseClock(options: DatabaseClockOptions): DatabaseCloc
     const maxAgeMs = options.maxAgeMs ?? DEFAULT_MAX_AGE_MS;
     const warnAboveMs = options.warnAboveMs ?? DEFAULT_WARN_ABOVE_MS;
     const maxDisagreementMs = options.maxDisagreementMs ?? DEFAULT_MAX_DISAGREEMENT_MS;
+    const readTimeoutMs = options.readTimeoutMs ?? DEFAULT_READ_TIMEOUT_MS;
 
     /** The database's time, and the timer's and the host clock's readings when it arrived. */
     let anchor: { databaseMs: number; at: number; wallAt: number } | null = null;
     let offsetMs: number | null = null;
     let warned = false;
     let reading: Promise<void> | null = null;
+    /** When "carrying on from its last reading" was last logged, on the timer. */
+    let carriedOnLoggedAt: number | null = null;
 
     const current = (): number =>
         anchor === null ? wall() : anchor.databaseMs + (monotonic() - anchor.at);
@@ -102,30 +111,77 @@ export function createDatabaseClock(options: DatabaseClockOptions): DatabaseCloc
         warned = off;
     }
 
+    /**
+     * How far the host's clock and the timer disagree about the time since
+     * the last reading. More than a moment, and the host was suspended (the
+     * timer stood still) or its clock was set: the reading is not to be
+     * carried forward.
+     */
+    const disagreement = (): number =>
+        anchor === null ? 0 : Math.abs(wall() - anchor.wallAt - (monotonic() - anchor.at));
+    const fresh = (): boolean =>
+        anchor !== null &&
+        monotonic() - anchor.at <= maxAgeMs &&
+        disagreement() <= maxDisagreementMs;
+
+    /** The reading under way, given at most `readTimeoutMs`; it goes on to land if it is late. */
+    async function awaitReading(under: Promise<void>): Promise<void> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            await Promise.race([
+                under,
+                new Promise<never>((_, reject) => {
+                    timer = setTimeout(
+                        () =>
+                            reject(
+                                new Error(
+                                    `The database did not answer for its time within ${readTimeoutMs} ms`
+                                )
+                            ),
+                        readTimeoutMs
+                    );
+                }),
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
     return {
         now: () => new Date(Math.round(current())),
         async ready() {
-            if (anchor !== null) {
-                const byTimer = monotonic() - anchor.at;
-                const byHostClock = wall() - anchor.wallAt;
-                if (byTimer <= maxAgeMs && Math.abs(byHostClock - byTimer) <= maxDisagreementMs) {
-                    return;
-                }
-            }
+            if (fresh()) return;
             reading ??= read().finally(() => {
                 reading = null;
             });
             try {
-                await reading;
+                await awaitReading(reading);
             } catch (error) {
-                // An older reading, carried forward, is still the database's
-                // time to within the timer's drift. Without one there is
-                // nothing to go by.
+                // A reading may have landed meanwhile.
+                if (fresh()) return;
+                const why = error instanceof Error ? error.message : String(error);
+                // Without a reading there is nothing to go by.
                 if (anchor === null) throw error;
-                options.logger?.warn(
-                    { error: error instanceof Error ? error.message : String(error) },
-                    "scheduler could not read the database's clock; carrying on from its last reading"
-                );
+                // Nor with one the host's own clock says is wrong by the time
+                // it was away: carried forward, it would be behind by that.
+                const off = disagreement();
+                if (off > maxDisagreementMs) {
+                    throw new Error(
+                        `The database's clock could not be read, and the last reading cannot be carried forward: this host's clock and its timer disagree by ${Math.round(off)} ms about the time since it was taken (the host was suspended, or its clock was set). ${why}`,
+                        { cause: error }
+                    );
+                }
+                // An older reading, carried forward, is still the database's
+                // time to within the timer's drift. Said once in a while, not
+                // on every call while the database is away.
+                const at = monotonic();
+                if (carriedOnLoggedAt === null || at - carriedOnLoggedAt >= maxAgeMs) {
+                    carriedOnLoggedAt = at;
+                    options.logger?.warn(
+                        { error: why },
+                        "scheduler could not read the database's clock; carrying on from its last reading"
+                    );
+                }
             }
         },
         hostOffsetMs: () => offsetMs,

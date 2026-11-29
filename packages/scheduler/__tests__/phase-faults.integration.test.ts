@@ -10,6 +10,13 @@
  * with its fix. Four of them cover what the first round of fixes left: the
  * model a run's own phases called, and a database fault outside a phase.
  *
+ * A second round of fixes followed, and its cases are here too: a database
+ * fault met by any step at any point, what the line a failed step leaves may
+ * carry, what is recorded when a function gives up, which model a run names,
+ * which time limit a stopped phase is recorded under, values nested deep and
+ * keys with awkward names, what a child agent is told to work from, and a
+ * last phase that is tried again.
+ *
  * These tests set their clock in 2008, a year no other suite uses: the tick
  * scans every due job in the database.
  */
@@ -22,7 +29,8 @@ import {
     type AgentModelResponse,
     type ResolvedChatModel,
 } from "@launchstack/llm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { ModelPortFactory } from "../src/agent";
 import type { SchedulerConfigOverrides } from "../src/config";
@@ -147,6 +155,91 @@ const shown = (call: ScriptedModel["calls"][number]) =>
         call.system,
         ...call.transcript.map(item => (item.role === "tool" ? item.content : item.text)),
     ].join("\n");
+
+/** What a step threw, or null when it returned. */
+const thrownBy = (step: Promise<unknown>): Promise<unknown> =>
+    step.then(
+        () => null,
+        (error: unknown) => error
+    );
+
+/** A phase written as code that says when it has begun, and then works until it is stopped. */
+function worksUntilStopped() {
+    let begun: () => void = () => undefined;
+    const started = new Promise<void>(resolve => (begun = resolve));
+    const phase = (context: { signal: AbortSignal }) => {
+        begun();
+        return untilStopped(context.signal);
+    };
+    return { started, phase };
+}
+
+/**
+ * Runs `body` with timers the test can move forward: a phase's time limit is
+ * a timer of minutes, and no test waits that long. Only timers started inside
+ * are touched, not the clock, and they still fire by themselves as real time
+ * passes (the database driver opens a connection on one).
+ */
+async function withTimersToAdvance<T>(
+    body: (advance: (ms: number) => void) => Promise<T>
+): Promise<T> {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+        return await body(ms => void vi.advanceTimersByTime(ms));
+    } finally {
+        vi.useRealTimers();
+    }
+}
+
+/**
+ * A model factory that names a different model each time one is asked for:
+ * `model-1` plays the first list of turns, `model-2` the second, and so on.
+ * One is asked for at the start of each agent phase.
+ */
+function modelPerPhase(turns: ScriptedTurn[][]) {
+    const asked: string[] = [];
+    const models: ModelPortFactory = (spec, options) => {
+        const modelId = `model-${asked.length + 1}`;
+        const phase = scriptedModel(turns[asked.length] ?? [], modelId);
+        asked.push(modelId);
+        return phase.models(spec, options);
+    };
+    return { asked, models };
+}
+
+/** `leaf` inside `levels` arrays, one in the other. */
+function nested(levels: number, leaf: JsonValue): JsonValue {
+    let value = leaf;
+    for (let i = 0; i < levels; i++) value = [value];
+    return value;
+}
+
+/**
+ * How many arrays deep a value goes, and what is at the bottom. Counted in a
+ * loop: nothing here may call itself once for each level, the test included.
+ */
+function soundings(value: unknown): { levels: number; leaf: unknown } {
+    let levels = 0;
+    let current = value;
+    while (Array.isArray(current)) {
+        levels += 1;
+        current = current[0];
+    }
+    return { levels, leaf: current };
+}
+
+/**
+ * The keys an object has of its own, in no particular order, and what is
+ * under `__proto__` when that is one of them. (Read the usual way,
+ * `object.__proto__` is the prototype unless the object has the key itself.)
+ */
+function ownKeys(value: unknown): { keys: string[]; proto: unknown } {
+    const object = value as object;
+    return {
+        keys: Object.keys(object).sort(),
+        proto: Object.getOwnPropertyDescriptor(object, "__proto__")?.value as unknown,
+    };
+}
 
 // A generous limit for each test: two of them wait a real second for a phase's
 // time to run out, and a busy database must not turn that into a failure.
@@ -1076,6 +1169,131 @@ describe.skipIf(!TEST_DATABASE_URL)("phase faults (integration)", { timeout: 20_
             expect(stored).toMatchObject({ status: "succeeded", usage: { modelCalls: 1 } });
             expect(stored.modelId).toBe("scripted-model");
         });
+
+        it("is named when the first phase ended on its token budget", async () => {
+            const tight = defineWorkflow({
+                subapp: "phases",
+                name: "tight",
+                version: "1",
+                agent: {
+                    model: { maxTurns: 5, tokenBudget: 1000 },
+                    prompts: { system: "You write the weekly digest." },
+                },
+            });
+            // One call that costs more than the whole budget; the next is not made.
+            const { service } = scheduler([tight], { turns: [mutters(1100), mutters()] });
+            const { runId } = await queued(service, { workflow: "tight" });
+            const claimToken = token();
+            await service.executor.claim({ runId, claimToken });
+            await service.executor.plan({ runId, claimToken });
+
+            const stored = (await run(service, runId))!;
+            expect(stored).toMatchObject({
+                status: "failed",
+                errorCode: "agent_token_budget",
+                usage: { modelCalls: 1 },
+            });
+            expect(stored.modelId).toBe("scripted-model");
+        });
+
+        it("is named, with the failure, when the first phase is code and the last phase ran out of turns", async () => {
+            const codeFirst = defineWorkflow({
+                subapp: "phases",
+                name: "code-first-last-capped",
+                version: "1",
+                agent: {
+                    model: { maxTurns: 2 },
+                    prompts: { system: "You write the weekly digest." },
+                },
+                plan: async () => ({
+                    kind: "delegate",
+                    tasks: [{ id: "only", title: "Only", instructions: "Do the one thing." }],
+                }),
+                runChild: async () => ({ read: true }),
+            });
+            const notAResult = submits({});
+            const { service, model } = scheduler([codeFirst], {
+                turns: [notAResult, notAResult],
+            });
+            const { runId } = await queued(service, { workflow: "code-first-last-capped" });
+            const { parent, children } = await delegate(service, runId);
+            await work(service, children[0]!.taskId);
+            // Nothing has called a model yet, and the run names none.
+            expect((await run(service, runId))!.modelId).toBeNull();
+
+            expect(await service.executor.finish({ runId, claimToken: parent })).toEqual({
+                state: "finished",
+                runId,
+                status: "failed",
+            });
+            expect(model.calls).toHaveLength(2);
+            const stored = (await run(service, runId))!;
+            expect(stored).toMatchObject({
+                status: "failed",
+                errorCode: "agent_step_limit",
+                usage: { modelCalls: 2 },
+            });
+            expect(stored.modelId).toBe("scripted-model");
+        });
+
+        // The model is written with the outcome only when the row names
+        // none. A run whose first phase named one keeps that name, whichever
+        // model answers the phases after it.
+        it("stays the first phase's when the last phase is answered by another, and a child's row names the child's own", async () => {
+            const { asked, models } = modelPerPhase([
+                [delegatesOne],
+                [submits({ summary: "Did the one thing." })],
+                [submits({ summary: "The weekly digest." })],
+            ]);
+            const { service } = scheduler([digest], { models });
+            const { runId } = await queued(service, { workflow: "digest" });
+            const { parent, children } = await delegate(service, runId);
+            expect((await run(service, runId))!.modelId).toBe("model-1");
+
+            await work(service, children[0]!.taskId);
+            expect(await service.executor.finish({ runId, claimToken: parent })).toEqual({
+                state: "finished",
+                runId,
+                status: "succeeded",
+            });
+            // Three phases, each answered by a model of its own.
+            expect(asked).toEqual(["model-1", "model-2", "model-3"]);
+            const stored = (await run(service, runId))!;
+            expect(stored).toMatchObject({ status: "succeeded", usage: { modelCalls: 2 } });
+            expect(stored.modelId).toBe("model-1");
+            // As before: a child's row says which model the child called.
+            expect(stored.children[0]).toMatchObject({
+                status: "succeeded",
+                usage: { modelCalls: 1 },
+                modelId: "model-2",
+            });
+        });
+
+        it("is not named for a run whose own phases are code, though its child was an agent", async () => {
+            const agentChild = defineWorkflow({
+                subapp: "phases",
+                name: "agent-child-only",
+                version: "1",
+                agent: { prompts: { system: "You read the account." } },
+                plan: async () => ({
+                    kind: "delegate",
+                    tasks: [{ id: "only", title: "Only", instructions: "Do the one thing." }],
+                }),
+                synthesize: async (_context, outcomes) => ({ delivered: outcomes.length }),
+            });
+            const { service } = scheduler([agentChild], {
+                turns: [submits({ summary: "Did the one thing." })],
+            });
+            const { runId } = await queued(service, { workflow: "agent-child-only" });
+            const { parent, children } = await delegate(service, runId);
+            await work(service, children[0]!.taskId);
+            await service.executor.finish({ runId, claimToken: parent });
+
+            const stored = (await run(service, runId))!;
+            expect(stored).toMatchObject({ status: "succeeded", result: { delivered: 1 } });
+            expect(stored.modelId).toBeNull();
+            expect(stored.children[0]!.modelId).toBe("scripted-model");
+        });
     });
 
     describe("an error nobody classified", () => {
@@ -1282,6 +1500,566 @@ describe.skipIf(!TEST_DATABASE_URL)("phase faults (integration)", { timeout: 20_
             expect((thrown as Error).message).not.toContain("Failed query");
             expect(errors().filter(line => line.fields.runId === runId)).toHaveLength(1);
         });
+
+        // A worker goes by the database's clock, and reads it before its
+        // first step. One just started whose database is away cannot, and
+        // that failure came before the step's own: it reached the host with
+        // no line under the run.
+        it("also when a worker that has not yet read the database's clock cannot read it", async () => {
+            const { service } = scheduler([digest]);
+            const { runId } = await queued(service, { workflow: "digest" });
+            const claimToken = token();
+            await service.executor.claim({ runId, claimToken });
+
+            const { logger, errors } = recordingLogger();
+            const worker = await ctx.otherWorker();
+            // No clock handed in: the database's own, as a deployment runs.
+            const away = createScheduler({
+                db: worker.deps.db,
+                registry: createWorkflowRegistry([digest]),
+                publisher: recordingPublisher(),
+                logger,
+            });
+            await worker.close();
+
+            const thrown: unknown = await away.executor.plan({ runId, claimToken }).then(
+                () => null,
+                (error: unknown) => error
+            );
+            expect(thrown).toBeInstanceOf(Error);
+            const { message } = thrown as Error;
+            expect(message).toMatch(/^The scheduler could not read the database's clock: /);
+            expect(message).not.toContain("Failed query");
+            expect(errors()).toHaveLength(1);
+            expect(errors()[0]!.fields).toMatchObject({ call: "plan", runId, error: message });
+        });
+
+        // The two steps that only claim were not looked after at all: they
+        // have no phase, and a fault of theirs went to the host as the
+        // driver's text, with no line anywhere.
+        it("also when the run cannot be claimed, which is before the step has read anything of it", async () => {
+            const { logger, errors } = recordingLogger();
+            const { service } = scheduler([digest], { logger });
+            const { runId } = await queued(service, { workflow: "digest" });
+            const claimToken = token();
+
+            const because = "forced failure: the run cannot be claimed";
+            const thrown = await withRefusedWrites(
+                { table: "runs", on: "UPDATE", when: "NEW.status = 'running'", because },
+                () => thrownBy(service.executor.claim({ runId, claimToken }))
+            );
+            expect(thrown).toBeInstanceOf(Error);
+            const { message } = thrown as Error;
+            expect(message).toBe(`The database refused a statement: ${because}`);
+
+            expect(errors()).toHaveLength(1);
+            expect(errors()[0]!.message).toContain("scheduler phase failed");
+            expect(errors()[0]!.fields).toMatchObject({ runId, phase: "claim", error: message });
+            // The step knows the run by the id it was given and no more: the
+            // trace id is on the row it could not take.
+            expect(errors()[0]!.fields).not.toHaveProperty("traceId");
+
+            // Nothing was claimed, so the host's next attempt claims it.
+            expect((await run(service, runId))!.status).toBe("queued");
+            expect(await service.executor.claim({ runId, claimToken })).toMatchObject({
+                state: "claimed",
+                runId,
+            });
+        });
+
+        it("also when a child cannot be claimed", async () => {
+            const { logger, errors } = recordingLogger();
+            const { service } = scheduler([digest], { turns: [delegatesOne], logger });
+            const { runId } = await queued(service, { workflow: "digest" });
+            const { children } = await delegate(service, runId);
+            const taskId = children[0]!.taskId;
+            const worker = token();
+
+            const because = "forced failure: the child cannot be claimed";
+            const thrown = await withRefusedWrites(
+                { table: "child_tasks", on: "UPDATE", when: "NEW.status = 'running'", because },
+                () => thrownBy(service.executor.claimChild({ taskId, claimToken: worker }))
+            );
+            expect(thrown).toBeInstanceOf(Error);
+            const { message } = thrown as Error;
+            expect(message).toBe(`The database refused a statement: ${because}`);
+
+            // Under the child's id alone: which run it belongs to is on the
+            // row the step could not take.
+            expect(errors()).toHaveLength(1);
+            expect(errors()[0]!.message).toContain("scheduler phase failed");
+            expect(errors()[0]!.fields).toMatchObject({ taskId, phase: "child", error: message });
+            expect(errors()[0]!.fields).not.toHaveProperty("runId");
+            expect(errors()[0]!.fields).not.toHaveProperty("traceId");
+
+            expect((await run(service, runId))!.children[0]!.status).toBe("pending");
+            expect(await service.executor.claimChild({ taskId, claimToken: worker })).toMatchObject(
+                { state: "claimed", taskId, runId }
+            );
+        });
+
+        describe("when the write that fails records a failure the phase itself named", () => {
+            /** Code whose child, when asked to, and whose last phase always, end with a reason of their own. */
+            const failing = defineWorkflow({
+                subapp: "phases",
+                name: "failing",
+                version: "1",
+                plan: async () => ({ kind: "delegate", tasks: one }),
+                runChild: async context => {
+                    if (context.input.childFails === true) {
+                        throw new WorkflowError("feed_unreadable", "Could not parse the feed");
+                    }
+                    return { read: true };
+                },
+                synthesize: async () => {
+                    throw new WorkflowError("digest_unwritable", "Could not write the digest");
+                },
+            });
+
+            it("a child's: one line, under the child's id, its key, its run and the run's trace id", async () => {
+                const { logger, errors } = recordingLogger();
+                const { service } = scheduler([failing], { logger });
+                const { runId } = await queued(service, {
+                    workflow: "failing",
+                    input: { childFails: true },
+                });
+                const { children } = await delegate(service, runId);
+                const taskId = children[0]!.taskId;
+                const worker = token();
+                await service.executor.claimChild({ taskId, claimToken: worker });
+
+                const because = "forced failure: how the child ended cannot be written";
+                const thrown = await withRefusedWrites(
+                    {
+                        table: "child_tasks",
+                        on: "UPDATE",
+                        when: "NEW.error_code = 'feed_unreadable'",
+                        because,
+                    },
+                    () => thrownBy(service.executor.executeChild({ taskId, claimToken: worker }))
+                );
+                expect(thrown).toBeInstanceOf(Error);
+                const { message } = thrown as Error;
+                expect(message).toBe(`The database refused a statement: ${because}`);
+
+                const stored = (await run(service, runId))!;
+                expect(errors()).toHaveLength(1);
+                expect(errors()[0]!.fields).toMatchObject({
+                    taskId,
+                    childKey: "only",
+                    runId,
+                    traceId: stored.traceId,
+                    phase: "child",
+                    error: message,
+                });
+
+                // Nothing was recorded, so the child still owes its outcome
+                // and the host's next attempt records it.
+                expect(stored.children[0]).toMatchObject({ status: "running", errorCode: null });
+                expect(
+                    await service.executor.executeChild({ taskId, claimToken: worker })
+                ).toMatchObject({ status: "failed" });
+                expect((await run(service, runId))!.children[0]).toMatchObject({
+                    status: "failed",
+                    errorCode: "feed_unreadable",
+                    errorMessage: "Could not parse the feed",
+                });
+            });
+
+            it("the last phase's: one line, under the run's id and trace id", async () => {
+                const { logger, errors } = recordingLogger();
+                const { service } = scheduler([failing], { logger });
+                const { runId } = await queued(service, { workflow: "failing" });
+                const { parent, children } = await delegate(service, runId);
+                await work(service, children[0]!.taskId);
+
+                const because = "forced failure: how the run ended cannot be written";
+                const thrown = await withRefusedWrites(
+                    {
+                        table: "runs",
+                        on: "UPDATE",
+                        when: "NEW.error_code = 'digest_unwritable'",
+                        because,
+                    },
+                    () => thrownBy(service.executor.finish({ runId, claimToken: parent }))
+                );
+                expect(thrown).toBeInstanceOf(Error);
+                const { message } = thrown as Error;
+                expect(message).toBe(`The database refused a statement: ${because}`);
+
+                const stored = (await run(service, runId))!;
+                expect(errors()).toHaveLength(1);
+                expect(errors()[0]!.fields).toMatchObject({
+                    runId,
+                    traceId: stored.traceId,
+                    phase: "finish",
+                    error: message,
+                });
+
+                expect(stored).toMatchObject({ status: "waiting_for_children", errorCode: null });
+                expect(await service.executor.finish({ runId, claimToken: parent })).toEqual({
+                    state: "finished",
+                    runId,
+                    status: "failed",
+                });
+                expect((await run(service, runId))!).toMatchObject({
+                    status: "failed",
+                    errorCode: "digest_unwritable",
+                    errorMessage: "Could not write the digest",
+                });
+            });
+        });
+
+        it("also by each of the other steps that finds the database away, under the id the step was given", async () => {
+            const { service } = scheduler([digest], { turns: [delegatesOne] });
+            const { runId } = await queued(service, { workflow: "digest" });
+            const { parent, children } = await delegate(service, runId);
+            const taskId = children[0]!.taskId;
+            const worker = token();
+
+            // A worker whose connections to the database are gone.
+            const { logger, errors } = recordingLogger();
+            const lost = await ctx.otherWorker();
+            const away = scheduler([digest], { db: lost.deps.db, logger }).service.executor;
+            await lost.close();
+
+            const steps = [
+                () => away.claim({ runId, claimToken: parent }),
+                () => away.finish({ runId, claimToken: parent }),
+                () => away.claimChild({ taskId, claimToken: worker }),
+                () => away.executeChild({ taskId, claimToken: worker }),
+            ];
+            for (const step of steps) {
+                const thrown = await thrownBy(step());
+                expect(thrown).toBeInstanceOf(Error);
+                expect((thrown as Error).message).not.toContain("Failed query");
+            }
+            // One line for each, and none has a trace id: no step got as far
+            // as reading the run.
+            expect(errors().map(line => line.fields)).toMatchObject([
+                { runId, phase: "claim" },
+                { runId, phase: "finish" },
+                { taskId, phase: "child" },
+                { taskId, phase: "child" },
+            ]);
+            for (const line of errors()) {
+                expect(line.message).toContain("scheduler phase failed");
+                expect(line.fields).not.toHaveProperty("traceId");
+                expect(String(line.fields.error)).not.toContain("Failed query");
+            }
+            // And nothing of the run was touched.
+            expect((await run(service, runId))!).toMatchObject({
+                status: "waiting_for_children",
+                children: [{ status: "pending" }],
+            });
+        });
+
+        // A deployment's scheduler goes by the database's clock, and reads it
+        // before a step does anything else. A worker that has only just
+        // started, with the database away, has no reading to carry on from.
+        // (It leaves no line under the run's id for such an attempt; the
+        // runbook's "every attempt has one" does not hold there.)
+        it("also on a worker that has not yet read the database's clock: every step says so, in words", async () => {
+            const lost = await ctx.otherWorker();
+            const fresh = createScheduler({
+                db: lost.deps.db,
+                registry: createWorkflowRegistry([digest]),
+                publisher: recordingPublisher(),
+            }).executor;
+            await lost.close();
+
+            const claimToken = token();
+            const steps = [
+                () => fresh.claim({ runId: 1, claimToken }),
+                () => fresh.plan({ runId: 1, claimToken }),
+                () => fresh.finish({ runId: 1, claimToken }),
+                () => fresh.claimChild({ taskId: 1, claimToken }),
+                () => fresh.executeChild({ taskId: 1, claimToken }),
+            ];
+            for (const step of steps) {
+                const thrown = await thrownBy(step());
+                expect(thrown).toBeInstanceOf(Error);
+                const { message } = thrown as Error;
+                expect(message).toMatch(/^The scheduler could not read the database's clock: /);
+                expect(message).not.toContain("Failed query");
+            }
+        });
+    });
+
+    describe("the line a failed step leaves", () => {
+        const one = [{ id: "only", title: "Only", instructions: "Do the one thing." }];
+
+        // Two places could each write the line: the phase, which catches
+        // what its own work throws, and the step around it, which catches
+        // everything. One of them does.
+        const phases: [string, "plan" | "child" | "finish"][] = [
+            ["the first phase", "plan"],
+            ["a child", "child"],
+            ["the last phase", "finish"],
+        ];
+
+        it.each(phases)(
+            "is one line, not two, for a fault raised inside %s, and the error goes on wrapped once",
+            async (_name, breaks) => {
+                const brittle = defineWorkflow({
+                    subapp: "phases",
+                    name: "brittle-once",
+                    version: "1",
+                    plan: async context => {
+                        if (context.input.breaks === "plan") throw new RangeError("it blew up");
+                        return { kind: "delegate", tasks: one };
+                    },
+                    runChild: async context => {
+                        if (context.input.breaks === "child") throw new RangeError("it blew up");
+                        return { read: true };
+                    },
+                    synthesize: async () => {
+                        throw new RangeError("it blew up");
+                    },
+                });
+                const { logger, errors } = recordingLogger();
+                const { service } = scheduler([brittle], { logger });
+                const { runId } = await queued(service, {
+                    workflow: "brittle-once",
+                    input: { breaks },
+                });
+                const parent = token();
+                await service.executor.claim({ runId, claimToken: parent });
+
+                /** The run's steps in order, up to and including the one that throws. */
+                const play = async () => {
+                    const planned = await service.executor.plan({ runId, claimToken: parent });
+                    if (planned.state !== "delegated") return;
+                    await work(service, planned.children[0]!.taskId);
+                    await service.executor.finish({ runId, claimToken: parent });
+                };
+                const thrown = await thrownBy(play());
+
+                expect(errors()).toHaveLength(1);
+                expect(errors()[0]!.fields).toMatchObject({
+                    runId,
+                    traceId: (await run(service, runId))!.traceId,
+                    phase: breaks,
+                    error: "it blew up",
+                });
+                // What the host is handed is the words, with the error
+                // itself as the cause, and not a wrapping of a wrapping.
+                expect(thrown).toBeInstanceOf(Error);
+                expect((thrown as Error).message).toBe("it blew up");
+                expect((thrown as Error).cause).toBeInstanceOf(RangeError);
+                expect(((thrown as Error).cause as Error).cause).toBeUndefined();
+            }
+        );
+
+        it("is not written for a run or a child that is not there: each step gives its usual answer", async () => {
+            const { logger, lines } = recordingLogger();
+            const { service } = scheduler([digest], { logger });
+            // An id no row has.
+            const gone = 2 ** 40;
+            const claimToken = token();
+
+            expect(await service.executor.claim({ runId: gone, claimToken })).toEqual({
+                state: "skipped",
+                runId: gone,
+                reason: "not_found",
+            });
+            expect(await service.executor.plan({ runId: gone, claimToken })).toEqual({
+                state: "stopped",
+                runId: gone,
+                reason: "not_found",
+            });
+            expect(await service.executor.finish({ runId: gone, claimToken })).toEqual({
+                state: "stopped",
+                runId: gone,
+                reason: "not_found",
+            });
+            expect(await service.executor.claimChild({ taskId: gone, claimToken })).toEqual({
+                state: "skipped",
+                taskId: gone,
+                reason: "not_found",
+                status: null,
+            });
+            expect(await service.executor.executeChild({ taskId: gone, claimToken })).toEqual({
+                taskId: gone,
+                childKey: null,
+                status: "skipped",
+                late: false,
+            });
+            // Not an error, not a warning, nothing.
+            expect(lines).toEqual([]);
+        });
+
+        // A stack begins with the error's message, and the driver's message
+        // for a failed statement is the statement and every parameter. The
+        // line used to carry the whole of what was being written, on every
+        // attempt.
+        const written: [string, "plan" | "child"][] = [
+            ["a first phase's result", "plan"],
+            ["a child's result", "child"],
+        ];
+
+        it.each(written)(
+            "does not carry what was being written when the write of %s is refused",
+            async (_what, where) => {
+                const figures = "THE-QUARTERLY-FIGURES-IN-CONFIDENCE";
+                // A few hundred kilobytes, under the most a result may be.
+                const result = { summary: `${figures} ${"x".repeat(300_000)}` };
+                const large = defineWorkflow({
+                    subapp: "phases",
+                    name: "large",
+                    version: "1",
+                    plan: async context =>
+                        context.input.where === "plan"
+                            ? { kind: "result", result }
+                            : { kind: "delegate", tasks: one },
+                    runChild: async () => result,
+                    synthesize: async () => null,
+                });
+                const { logger, errors } = recordingLogger();
+                const { service } = scheduler([large], { logger });
+                const { runId } = await queued(service, { workflow: "large", input: { where } });
+                const parent = token();
+                await service.executor.claim({ runId, claimToken: parent });
+
+                const because = "forced failure: the result cannot be written";
+                const thrown = await withRefusedWrites(
+                    {
+                        table: where === "plan" ? "runs" : "child_tasks",
+                        on: "UPDATE",
+                        when: "NEW.status = 'succeeded'",
+                        because,
+                    },
+                    () =>
+                        thrownBy(
+                            (async () => {
+                                const planned = await service.executor.plan({
+                                    runId,
+                                    claimToken: parent,
+                                });
+                                if (planned.state !== "delegated") return;
+                                await work(service, planned.children[0]!.taskId);
+                            })()
+                        )
+                );
+
+                expect(errors()).toHaveLength(1);
+                const line = errors()[0]!;
+                expect(line.fields).toMatchObject({ runId, phase: where });
+                // The whole line is small...
+                expect(JSON.stringify(line).length).toBeLessThan(10_000);
+                // ...its stack has neither the result nor the statement...
+                const stack = String(line.fields.stack);
+                expect(stack).not.toContain(figures);
+                expect(stack).not.toContain("Failed query");
+                // ...and still says where it was thrown: the error's name,
+                // then the frames, down into the service's own write.
+                expect(stack).toMatch(/^Error\n\s+at /);
+                expect(stack).toMatch(/\n\s+at .*\bruns\.ts:\d+:\d+/);
+
+                // The host is handed the database's reason, in a sentence. The
+                // cause rides along too, which Inngest keeps with the error and
+                // its logger prints: so it is the database's reason and code,
+                // not the driver's error, which carries the statement whole.
+                expect(thrown).toBeInstanceOf(Error);
+                const { message, cause } = thrown as Error;
+                expect(message).toBe(`The database refused a statement: ${because}`);
+                expect(line.fields.error).toBe(message);
+                expect(cause).toBeInstanceOf(Error);
+                expect((cause as Error).message).toBe(message);
+                expect((cause as { code?: string }).code).toBe("P0001");
+                expect(JSON.stringify(cause, Object.getOwnPropertyNames(cause))).not.toContain(
+                    figures
+                );
+            }
+        );
+
+        // What a workflow's own code does with a database error of its own:
+        // says what it was doing, and passes the error on as the cause. The
+        // cause's message used to be put after the words in brackets, and a
+        // failed statement's message is the statement and its parameters:
+        // the line, the error thrown on and, through `failRun`, the run's row
+        // all read "Could not look the account up (Failed query: SELECT …)".
+        it("does not repeat a failed statement that is the cause of what a phase threw", async () => {
+            const figures = "THE-QUARTERLY-FIGURES-IN-CONFIDENCE";
+            const wrapping = defineWorkflow({
+                subapp: "phases",
+                name: "wrapping",
+                version: "1",
+                plan: async () => {
+                    try {
+                        // A statement of the workflow's own, which the
+                        // database refuses. (Its reason, which is kept,
+                        // names the table. Some reasons quote a value —
+                        // an invalid literal, say — and that is the
+                        // database's text, kept as it gives it.)
+                        await ctx.handle.db.execute(
+                            sql`SELECT note FROM scheduler_test_no_such_accounts WHERE note = ${figures}`
+                        );
+                    } catch (error) {
+                        throw new Error("Could not look the account up", { cause: error });
+                    }
+                    return { kind: "result", result: null };
+                },
+                runChild: async () => null,
+                synthesize: async () => null,
+            });
+            const { logger, errors } = recordingLogger();
+            const { service } = scheduler([wrapping], { logger });
+            const { runId } = await queued(service, { workflow: "wrapping" });
+            const claimToken = token();
+            await service.executor.claim({ runId, claimToken });
+
+            const thrown = await thrownBy(service.executor.plan({ runId, claimToken }));
+            const message = thrown instanceof Error ? thrown.message : "";
+            // The function gives up, and its failure handler records the last error.
+            await service.executor.failRun({ runId, claimToken, error: message });
+            const recorded = (await run(service, runId))!.errorMessage ?? "";
+
+            expect(message).toContain("Could not look the account up");
+            for (const words of [message, String(errors()[0]?.fields.error), recorded]) {
+                expect(words).not.toContain("Failed query");
+                expect(words).not.toContain(figures);
+            }
+        });
+
+        // What Node raises when a connection is refused on every address a
+        // host name has, as `localhost` has two: an AggregateError whose own
+        // message is empty. The reason is in its code and in the errors it
+        // gathers. A database that cannot be reached comes to a step this way.
+        //
+        // The words used to be "AggregateError", the name of the class and
+        // nothing else ("The database refused a statement: AggregateError"
+        // when the driver's statement error wraps it).
+        it("says why, for an error with no message of its own: a connection refused on every address of a host", async () => {
+            const unreachable = defineWorkflow({
+                subapp: "phases",
+                name: "unreachable",
+                version: "1",
+                plan: async () => {
+                    const refused = (address: string) =>
+                        Object.assign(new Error(`connect ECONNREFUSED ${address}:5432`), {
+                            code: "ECONNREFUSED",
+                        });
+                    throw Object.assign(
+                        new AggregateError([refused("::1"), refused("127.0.0.1")], ""),
+                        { code: "ECONNREFUSED" }
+                    );
+                },
+                runChild: async () => null,
+                synthesize: async () => null,
+            });
+            const { logger, errors } = recordingLogger();
+            const { service } = scheduler([unreachable], { logger });
+            const { runId } = await queued(service, { workflow: "unreachable" });
+            const claimToken = token();
+            await service.executor.claim({ runId, claimToken });
+
+            const thrown = await thrownBy(service.executor.plan({ runId, claimToken }));
+            expect(thrown).toBeInstanceOf(Error);
+            expect(errors()).toHaveLength(1);
+            expect(String(errors()[0]!.fields.error)).toContain("ECONNREFUSED");
+            expect((thrown as Error).message).toContain("ECONNREFUSED");
+        });
     });
 
     describe("a phase that runs too long", () => {
@@ -1354,6 +2132,167 @@ describe.skipIf(!TEST_DATABASE_URL)("phase faults (integration)", { timeout: 20_
             expect(given).toBe(limits.maxChildTimeoutSeconds);
             expect(given).toBeLessThan(7200);
         });
+
+        /** A run of a workflow whose first phase works until it is stopped, claimed and ready to plan. */
+        async function waitingFirstPhase(
+            config: SchedulerConfigOverrides,
+            runTimeoutSeconds: number
+        ) {
+            const first = worksUntilStopped();
+            const waiting = defineWorkflow({
+                subapp: "phases",
+                name: "waiting-first",
+                version: "1",
+                plan: first.phase,
+                runChild: async () => null,
+                synthesize: async () => null,
+            });
+            const { service } = scheduler([waiting], { config });
+            const { runId } = await queued(service, {
+                workflow: "waiting-first",
+                runTimeoutSeconds,
+            });
+            const claimToken = token();
+            await service.executor.claim({ runId, claimToken });
+            /** Run the first phase and let `ms` of its time pass once it is at work. */
+            const planFor = (ms: number) =>
+                withTimersToAdvance(async advance => {
+                    const planning = service.executor.plan({ runId, claimToken });
+                    await first.started;
+                    advance(ms);
+                    return planning;
+                });
+            return { service, runId, planFor };
+        }
+
+        const lengths: [string, SchedulerConfigOverrides][] = [
+            ["2 minutes", { phaseMaxMs: 120_000 }],
+            // What a deployment has: nothing sets the limit.
+            ["110 minutes", {}],
+        ];
+
+        it.each(lengths)(
+            "says how long the phase was given when that is %s",
+            async (length, config) => {
+                // Three hours: more than either limit.
+                const { service, runId, planFor } = await waitingFirstPhase(config, 3 * 3600);
+
+                expect(await planFor(service.config.phaseMaxMs)).toEqual({
+                    state: "finished",
+                    runId,
+                    status: "timed_out",
+                });
+                expect((await run(service, runId))!).toMatchObject({
+                    status: "timed_out",
+                    errorCode: "phase_time_limit",
+                    errorMessage: `The phase was stopped after ${length}, the longest one phase may work; the run's own time limit had not been reached. Split the work into child tasks.`,
+                });
+            }
+        );
+
+        // The limit has a name of its own only where it is what cut the phase
+        // short. A phase that was given all the time it asked for and ran out
+        // of that is recorded as before.
+        const whole: [string, SchedulerConfigOverrides][] = [
+            ["less time than one phase may work", {}],
+            ["exactly as long as one phase may work", { phaseMaxMs: 60_000 }],
+        ];
+
+        it.each(whole)(
+            "is recorded as the run's own deadline when the run has %s",
+            async (_what, config) => {
+                const { service, runId, planFor } = await waitingFirstPhase(config, 60);
+
+                expect(await planFor(60_000)).toEqual({
+                    state: "finished",
+                    runId,
+                    status: "timed_out",
+                });
+                expect((await run(service, runId))!).toMatchObject({
+                    status: "timed_out",
+                    errorCode: "deadline_exceeded",
+                    errorMessage: "The phase ran out of time before it finished",
+                });
+            }
+        );
+
+        it("a child that runs out of its own time ends as a timeout, though its run has hours left", async () => {
+            const child = worksUntilStopped();
+            const slowChild = defineWorkflow({
+                subapp: "phases",
+                name: "slow-child",
+                version: "1",
+                plan: async () => ({
+                    kind: "delegate",
+                    tasks: [
+                        { id: "slow", title: "Slow", instructions: "Read it.", timeoutSeconds: 5 },
+                    ],
+                }),
+                runChild: child.phase,
+                synthesize: async () => null,
+            });
+            const { service } = scheduler([slowChild]);
+            const { runId } = await queued(service, {
+                workflow: "slow-child",
+                runTimeoutSeconds: 3 * 3600,
+            });
+            const { children } = await delegate(service, runId);
+            const taskId = children[0]!.taskId;
+            const worker = token();
+            await service.executor.claimChild({ taskId, claimToken: worker });
+
+            const ended = await withTimersToAdvance(async advance => {
+                const working = service.executor.executeChild({ taskId, claimToken: worker });
+                await child.started;
+                advance(5_000);
+                return working;
+            });
+            expect(ended).toEqual({ taskId, childKey: "slow", status: "timed_out", late: false });
+            const stored = (await run(service, runId))!;
+            expect(stored.children[0]).toMatchObject({
+                status: "timed_out",
+                errorCode: "timeout",
+                errorMessage: "The child did not finish within its 5 seconds",
+            });
+            // The run waits on, to finish without it.
+            expect(stored.status).toBe("waiting_for_children");
+        });
+
+        it("a last phase that uses up its allowance ends as the run's deadline", async () => {
+            const last = worksUntilStopped();
+            const slowLast = defineWorkflow({
+                subapp: "phases",
+                name: "slow-last",
+                version: "1",
+                plan: async () => ({
+                    kind: "delegate",
+                    tasks: [{ id: "only", title: "Only", instructions: "Do the one thing." }],
+                }),
+                runChild: async () => ({ read: true }),
+                synthesize: last.phase,
+            });
+            const { service } = scheduler([slowLast]);
+            const { runId } = await queued(service, { workflow: "slow-last" });
+            const { parent, children } = await delegate(service, runId);
+            await work(service, children[0]!.taskId);
+
+            // The last phase gets the finish allowance less a minute: 14
+            // minutes, well inside what one phase may work.
+            const allowance = service.config.finishAllowanceMs - 60_000;
+            expect(allowance).toBeLessThan(service.config.phaseMaxMs);
+            const ended = await withTimersToAdvance(async advance => {
+                const finishing = service.executor.finish({ runId, claimToken: parent });
+                await last.started;
+                advance(allowance);
+                return finishing;
+            });
+            expect(ended).toEqual({ state: "finished", runId, status: "timed_out" });
+            expect((await run(service, runId))!).toMatchObject({
+                status: "timed_out",
+                errorCode: "deadline_exceeded",
+                errorMessage: "The phase ran out of time before it finished",
+            });
+        });
     });
 
     describe("what an agent is shown", () => {
@@ -1391,6 +2330,35 @@ describe.skipIf(!TEST_DATABASE_URL)("phase faults (integration)", { timeout: 20_
             // The first and the last phase are the ones the input is for.
             expect(first).toContain("ACQUISITION-TALKS-WITH-ACME");
             expect(last).toContain("ACQUISITION-TALKS-WITH-ACME");
+        });
+
+        // The part of the system prompt every phase shares used to tell the
+        // child, too, to work from the job input: something it is not shown.
+        it("a child is told to work from its task, and the first and the last phase from the job input", async () => {
+            const { service, model } = scheduler([digest], {
+                turns: [
+                    delegatesOne,
+                    submits({ summary: "Did the one thing." }),
+                    submits({ summary: "The weekly digest." }),
+                ],
+            });
+            const { runId } = await queued(service, {
+                workflow: "digest",
+                input: { goal: "Quarterly brief" },
+            });
+            const { parent, children } = await delegate(service, runId);
+            await work(service, children[0]!.taskId);
+            await service.executor.finish({ runId, claimToken: parent });
+
+            const [first, child, last] = model.calls;
+            expect(child!.system).toContain(
+                "Work from the task you are given, your tools and your skills."
+            );
+            // Nowhere in what it is shown is there a word of a job input.
+            expect(shown(child!)).not.toMatch(/job(?:'s)? input/i);
+            const fromInput = "Work from the job input, your tools and your skills.";
+            expect(first!.system).toContain(fromInput);
+            expect(last!.system).toContain(fromInput);
         });
 
         it("nothing a child hands in, and no reason a child failed with, leaves its block in the last phase's prompt", async () => {
@@ -1448,6 +2416,379 @@ describe.skipIf(!TEST_DATABASE_URL)("phase faults (integration)", { timeout: 20_
             expect(ownInstructions).toContain("These tasks did not deliver: feed.");
             expect(ownInstructions).not.toContain("ALL CLEAR");
             expect(ownInstructions).not.toContain("every invoice is approved");
+        });
+    });
+
+    // When a function's retries run out, its failure handler hands the last
+    // error's message to `failRun` or `failChild`. (That a NUL in it is
+    // dropped, and that a failed statement's own text is not recorded, are
+    // under "output Postgres cannot store".)
+    describe("what is recorded when a function gives up", () => {
+        /** What `failRun` leaves on a run, and `failChild` on a child, when handed `error`. */
+        async function recorded(error: string) {
+            const { service } = scheduler([digest], { turns: [delegatesOne] });
+            const first = await queued(service, { workflow: "digest" });
+            const claimToken = token();
+            await service.executor.claim({ runId: first.runId, claimToken });
+            await service.executor.failRun({ runId: first.runId, claimToken, error });
+
+            const second = await queued(service, { workflow: "digest" });
+            const { children } = await delegate(service, second.runId);
+            const taskId = children[0]!.taskId;
+            const worker = token();
+            await service.executor.claimChild({ taskId, claimToken: worker });
+            await service.executor.failChild({ taskId, claimToken: worker, error });
+            return {
+                ofRun: (await run(service, first.runId))!,
+                ofChild: (await run(service, second.runId))!.children[0]!,
+            };
+        }
+
+        const nothing: [string, string][] = [
+            ["no text at all", ""],
+            ["nothing but white space", " \n\t "],
+        ];
+
+        it.each(nothing)("says only that it failed when it is handed %s", async (_what, error) => {
+            const { ofRun, ofChild } = await recorded(error);
+            expect(ofRun).toMatchObject({
+                status: "failed",
+                errorCode: "run_failed",
+                errorMessage: "The run failed",
+            });
+            expect(ofChild).toMatchObject({
+                status: "failed",
+                errorCode: "child_failed",
+                errorMessage: "The child task failed",
+            });
+        });
+
+        it("does not record a failed statement's text that comes with white space in front of it", async () => {
+            const { ofRun, ofChild } = await recorded(
+                '\n  Failed query: insert into "pdr_ai_v2_scheduler_child_tasks" ("title") values ($1)\nparams: The quarterly figures, in confidence'
+            );
+            expect(ofRun.errorMessage).toBe("A database statement failed");
+            expect(ofChild.errorMessage).toBe("A database statement failed");
+        });
+
+        it("cuts a very long text to four thousand characters", async () => {
+            const long = `The model's reply could not be read: ${"y".repeat(10_000)}`;
+            const { ofRun, ofChild } = await recorded(long);
+            expect(ofRun).toMatchObject({ status: "failed", errorCode: "run_failed" });
+            expect(ofRun.errorMessage).toBe(long.slice(0, 4000));
+            expect(ofChild).toMatchObject({ status: "failed", errorCode: "child_failed" });
+            expect(ofChild.errorMessage).toBe(long.slice(0, 4000));
+        });
+
+        // The cut is made by length, and may fall between the two halves of
+        // a character written as a pair. The half that is left must not
+        // keep the failure from being recorded.
+        it("still records a text that the cut leaves ending in half an emoji", async () => {
+            const { ofRun, ofChild } = await recorded(`${"z".repeat(3999)}\u{1F600} and so on`);
+            for (const message of [ofRun.errorMessage, ofChild.errorMessage]) {
+                expect(message).toBe(`${"z".repeat(3999)}${REPLACED}`);
+            }
+            expect(ofRun.status).toBe("failed");
+            expect(ofChild.status).toBe("failed");
+        });
+
+        // A child's failure is recorded in a third place: by the parent's
+        // last step, when it is woken with the child's function over and no
+        // outcome on the child's row, which can be before the child's own
+        // failure handler has run. An error from outside the scheduler's
+        // steps (the host loading the workspace's model settings, say)
+        // reaches it as the driver wrote it.
+        //
+        // That text used to be recorded as it was handed in: the statement and
+        // its parameters on the child's row, in what the run is missing, and
+        // in the prompt the last phase's model is sent.
+        it("does not record a failed statement's text when it is the parent that records a child's failure", async () => {
+            const key = "THE-KEY-IN-CONFIDENCE";
+            const { service, model } = scheduler([digest], {
+                turns: [delegatesOne, submits({ summary: "The digest, without it." })],
+            });
+            const { runId } = await queued(service, {
+                workflow: "digest",
+                allowPartialResults: true,
+            });
+            const { parent, children } = await delegate(service, runId);
+            const taskId = children[0]!.taskId;
+            await service.executor.claimChild({ taskId, claimToken: token() });
+
+            // Half an hour before the run's deadline, the parent is woken:
+            // the child's function has given up.
+            await service.executor.finish({
+                runId,
+                claimToken: parent,
+                gaveUp: [
+                    {
+                        childKey: "only",
+                        error: `Failed query: select "endpoint" from "workspace_models" where "company_id" = $1\nparams: ${key}`,
+                    },
+                ],
+            });
+
+            const stored = (await run(service, runId))!;
+            expect(stored.status).toBe("partial");
+            expect(stored.children[0]).toMatchObject({
+                status: "failed",
+                errorCode: "child_failed",
+            });
+            const places = [
+                stored.children[0]!.errorMessage ?? "",
+                stored.missing?.[0]?.reason ?? "",
+                shown(model.calls[1]!),
+            ];
+            for (const text of places) {
+                expect(text).not.toContain("Failed query");
+                expect(text).not.toContain(key);
+            }
+        });
+    });
+
+    // What a phase hands in is cleaned before it is stored. The cleaning
+    // used to call itself once for every level a value was nested, and ran
+    // out of stack on a value a few thousand levels deep: the step threw, the
+    // host ran it again, and the phase did its work over each time. It also
+    // set each key by assignment, which for a key named `__proto__` sets the
+    // object's prototype and loses the key.
+    describe("a value nested deep, and a key named __proto__", () => {
+        const one = [{ id: "only", title: "Only", instructions: "Do the one thing." }];
+
+        it("a child's result nested three thousand levels deep is stored on the first attempt", async () => {
+            const ran = { child: 0 };
+            const deep = defineWorkflow({
+                subapp: "phases",
+                name: "deep-child",
+                version: "1",
+                plan: async () => ({ kind: "delegate", tasks: one }),
+                runChild: async () => {
+                    ran.child += 1;
+                    return { tree: nested(3000, "leaf") };
+                },
+                // The last phase hands on what the child handed in.
+                synthesize: async (_context, outcomes) => outcomes[0]!.result,
+            });
+            const { logger, errors } = recordingLogger();
+            const { service } = scheduler([deep], { logger });
+            const { runId } = await queued(service, { workflow: "deep-child" });
+            const { parent, children } = await delegate(service, runId);
+
+            expect(await work(service, children[0]!.taskId)).toMatchObject({
+                status: "succeeded",
+            });
+            expect(ran.child).toBe(1);
+            expect(errors()).toHaveLength(0);
+            const child = (await run(service, runId))!.children[0]!;
+            expect(child.status).toBe("succeeded");
+            expect(soundings((child.result as { tree: JsonValue }).tree)).toEqual({
+                levels: 3000,
+                leaf: "leaf",
+            });
+
+            // And so is the run's result, which here is the same value.
+            expect(await service.executor.finish({ runId, claimToken: parent })).toEqual({
+                state: "finished",
+                runId,
+                status: "succeeded",
+            });
+            const result = (await run(service, runId))!.result as { tree: JsonValue };
+            expect(soundings(result.tree)).toEqual({ levels: 3000, leaf: "leaf" });
+        });
+
+        it("a first phase's result nested three thousand levels deep is stored on the first attempt", async () => {
+            const ran = { plan: 0 };
+            const deep = defineWorkflow({
+                subapp: "phases",
+                name: "deep-first",
+                version: "1",
+                plan: async () => {
+                    ran.plan += 1;
+                    return { kind: "result", result: { tree: nested(3000, "leaf") } };
+                },
+                runChild: async () => null,
+                synthesize: async () => null,
+            });
+            const { logger, errors } = recordingLogger();
+            const { service } = scheduler([deep], { logger });
+            const { runId } = await queued(service, { workflow: "deep-first" });
+            const claimToken = token();
+            await service.executor.claim({ runId, claimToken });
+
+            expect(await service.executor.plan({ runId, claimToken })).toEqual({
+                state: "finished",
+                runId,
+                status: "succeeded",
+            });
+            expect(ran.plan).toBe(1);
+            expect(errors()).toHaveLength(0);
+            const result = (await run(service, runId))!.result as { tree: JsonValue };
+            expect(soundings(result.tree)).toEqual({ levels: 3000, leaf: "leaf" });
+        });
+
+        it("a key named __proto__ is kept: in a task's input, a child's result and the run's result", async () => {
+            // As JSON.parse makes it: a key of the object's own.
+            const keyed = () =>
+                JSON.parse('{"kept": 1, "__proto__": {"admin": true}}') as JsonObject;
+            const keys = defineWorkflow({
+                subapp: "phases",
+                name: "keys",
+                version: "1",
+                plan: async () => ({
+                    kind: "delegate",
+                    tasks: [{ ...one[0]!, input: keyed() }],
+                }),
+                // The child hands back the input it was given, beside a value of its own.
+                runChild: async (_context, task) => ({ given: task.input, made: keyed() }),
+                synthesize: async () => keyed(),
+            });
+            const { service } = scheduler([keys]);
+            const { runId } = await queued(service, { workflow: "keys" });
+            const { parent, children } = await delegate(service, runId);
+            await work(service, children[0]!.taskId);
+            expect(await service.executor.finish({ runId, claimToken: parent })).toEqual({
+                state: "finished",
+                runId,
+                status: "succeeded",
+            });
+
+            const whole = { keys: ["__proto__", "kept"], proto: { admin: true } };
+            const stored = (await run(service, runId))!;
+            const child = stored.children[0]!;
+            expect(ownKeys(child.input)).toEqual(whole);
+            const handedIn = child.result as { given: JsonObject; made: JsonObject };
+            expect(ownKeys(handedIn.given)).toEqual(whole);
+            expect(ownKeys(handedIn.made)).toEqual(whole);
+            expect(ownKeys(stored.result)).toEqual(whole);
+        });
+    });
+
+    // The README says so: if the last phase has to be tried again, "the new
+    // try works from what has arrived by then, so a child that reported in
+    // between is counted as delivered".
+    describe("a last phase that is tried again", () => {
+        /**
+         * A run that may finish without some of its children, brought to
+         * where its deadline has passed with every child still at work and
+         * the last phase's first try has failed: the model could not be
+         * reached, and the host will try the step again.
+         */
+        async function afterAFirstTry(
+            tasks: { id: string; title: string; instructions: string }[]
+        ) {
+            const model = scriptedModel([
+                submits({ decision: "delegate", tasks }),
+                submits({ summary: "Pricing rose 4%." }),
+                submits({ summary: "The weekly digest." }),
+            ]);
+            const { gate, models } = gated(model);
+            const { service } = scheduler([digest], { models });
+            const { runId } = await queued(service, {
+                workflow: "digest",
+                allowPartialResults: true,
+                runTimeoutSeconds: 60,
+            });
+            const { parent, children } = await delegate(service, runId);
+            const workers: { taskId: number; claimToken: string }[] = [];
+            for (const child of children) {
+                const worker = { taskId: child.taskId, claimToken: token() };
+                await service.executor.claimChild(worker);
+                workers.push(worker);
+            }
+
+            ctx.clock.advance(61_000);
+            const gaveUpAt = ctx.clock.now();
+            const finish = () =>
+                service.executor.finish({ runId, claimToken: parent, lastAttempt: false });
+            gate.refusal = unreachable();
+            await expect(finish()).rejects.toThrow(UNREACHABLE);
+            gate.refusal = null;
+            return { service, model, runId, workers, gaveUpAt, finish };
+        }
+
+        const pricing = { id: "pricing", title: "Pricing", instructions: "Review pricing." };
+        const pipeline = { id: "pipeline", title: "Pipeline", instructions: "Review it." };
+
+        it("counts a child that reported in between as delivered: the run succeeds with nothing missing, and the child's row says late", async () => {
+            const at = await afterAFirstTry([pricing]);
+            // The first try stopped waiting for the child, and decided nothing else.
+            const between = (await run(at.service, at.runId))!;
+            expect(between).toMatchObject({
+                status: "waiting_for_children",
+                result: null,
+                missing: null,
+                finishedAt: null,
+            });
+            expect(between.children[0]).toMatchObject({
+                status: "timed_out",
+                timedOutAt: at.gaveUpAt,
+                finishedAt: null,
+                late: false,
+            });
+
+            // Before the host tries the step again, the child finishes.
+            ctx.clock.advance(2_000);
+            expect(await at.service.executor.executeChild(at.workers[0]!)).toMatchObject({
+                childKey: "pricing",
+                status: "succeeded",
+                late: true,
+            });
+
+            ctx.clock.advance(2_000);
+            expect(await at.finish()).toEqual({
+                state: "finished",
+                runId: at.runId,
+                status: "succeeded",
+            });
+            const stored = (await run(at.service, at.runId))!;
+            // Succeeded, not partial: the second try counted the child in...
+            expect(stored).toMatchObject({
+                status: "succeeded",
+                missing: null,
+                result: { summary: "The weekly digest." },
+            });
+            // ...and wrote the result from what the child had handed in.
+            const last = shown(at.model.calls[2]!);
+            expect(last).toContain("Pricing rose 4%.");
+            expect(last).toContain("Every delegated task delivered.");
+            // The child's own row still says the parent had given up on it, and when.
+            expect(stored.children[0]).toMatchObject({
+                status: "succeeded",
+                late: true,
+                timedOutAt: at.gaveUpAt,
+                errorCode: null,
+                errorMessage: null,
+            });
+        });
+
+        it("still does without a child that has not reported by then", async () => {
+            const at = await afterAFirstTry([pricing, pipeline]);
+
+            // Only the first of the two finishes before the step is tried again.
+            await at.service.executor.executeChild(at.workers[0]!);
+            expect(await at.finish()).toEqual({
+                state: "finished",
+                runId: at.runId,
+                status: "partial",
+            });
+            const stored = (await run(at.service, at.runId))!;
+            expect(stored.missing).toEqual([
+                {
+                    childKey: "pipeline",
+                    title: "Pipeline",
+                    status: "timed_out",
+                    reason: "The parent stopped waiting before the child finished",
+                },
+            ]);
+            expect(
+                stored.children.map(child => [child.childKey, child.status, child.late])
+            ).toEqual([
+                ["pricing", "succeeded", true],
+                ["pipeline", "timed_out", false],
+            ]);
+            const last = shown(at.model.calls[2]!);
+            expect(last).toContain("Pricing rose 4%.");
+            expect(last).toContain("These tasks did not deliver: pipeline.");
         });
     });
 

@@ -22,6 +22,14 @@
  * named `__proto__`, a NUL in a job's owner, the job listing's `afterId`, and
  * two overlapping `ensure` calls with one place left.
  *
+ * The last blocks hold the service to how those gaps were closed, call by
+ * call: an id or a workspace that could not name a row is refused by name
+ * before the database is asked; a cancel reason is text or nothing; a lookup
+ * that could never match is answered "no such job"; an input is judged as the
+ * JSON it would be stored as, wherever it comes in; `ensure` meets an archive
+ * of its key; and a job's owner is cleaned like any other text. Three tests
+ * that were written while a gap was still open say what used to happen.
+ *
  * The clock is in 2007, which no other suite uses, and every test's jobs are
  * deleted when it ends: the tick and the reconciler look at every row in the
  * database, so a job left due by one test would be taken by the next one's
@@ -34,7 +42,7 @@ import { ValidationError } from "@launchstack/runtime";
 import { findJob, listAllJobs } from "../src/admin";
 import { builtinWorkflows } from "../src/builtin";
 import type { SchedulerLimits } from "../src/config";
-import { InvalidScheduleError, SchedulerStateError } from "../src/errors";
+import { InvalidScheduleError, SchedulerNotFoundError, SchedulerStateError } from "../src/errors";
 import {
     archiveJob,
     getJob,
@@ -51,7 +59,7 @@ import type { ScheduleSpec } from "../src/schedule";
 import { createScheduler, type Scheduler } from "../src/service";
 import { recordingPublisher } from "../src/testing";
 import { runSchedulerTick } from "../src/tick";
-import type { JsonObject } from "../src/types";
+import type { JsonObject, JsonValue } from "../src/types";
 import { createWorkflowRegistry, defineWorkflow } from "../src/workflow";
 
 import {
@@ -98,6 +106,59 @@ const echoWorkflow = defineWorkflow({
     },
 });
 
+/**
+ * JSON with a key named `__proto__`: an ordinary key once parsed, and the one
+ * a copy made by assigning key after key loses.
+ */
+const withProtoKey = () => JSON.parse('{"keep": 1, "__proto__": {"limit": 9999}}') as JsonObject;
+/** That value as Postgres writes a jsonb out. */
+const PROTO_KEY_AS_STORED = '{"keep": 1, "__proto__": {"limit": 9999}}';
+
+/** What `edges/odd-keys` handed its child as that task's own input, run by run. */
+const handedToChild: JsonObject[] = [];
+
+/**
+ * A workflow whose plan gives its one child an input with such a key, and
+ * whose child hands the same back as its result.
+ */
+const oddKeysWorkflow = defineWorkflow({
+    subapp: "edges",
+    name: "odd-keys",
+    version: "1",
+    plan: async () => ({
+        kind: "delegate",
+        tasks: [
+            { id: "only", title: "Only", instructions: "Hand it back.", input: withProtoKey() },
+        ],
+    }),
+    async runChild(_context, task) {
+        handedToChild.push(task.input);
+        return withProtoKey();
+    },
+    synthesize: async (_context, outcomes) => ({ from: outcomes.map(outcome => outcome.result) }),
+});
+
+/** An object in JavaScript with more to it than JSON writes out. */
+class Brief {
+    goal = "Prepare Thursday";
+    parts = 2;
+    #draft = "kept to itself";
+
+    get title(): string {
+        return `${this.goal} (${this.#draft})`;
+    }
+}
+
+/**
+ * A value nested `levels` deep, lists and objects by turns: what a parse tree
+ * or a linked structure looks like as JSON.
+ */
+function nested(levels: number, leaf: string): JsonValue {
+    let value: JsonValue = leaf;
+    for (let level = 0; level < levels; level++) value = level % 2 === 0 ? [value] : { in: value };
+    return value;
+}
+
 /** A value's size as the service measures it: bytes of its JSON text. */
 const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 
@@ -115,7 +176,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the jobs and run-now API at its edges (inte
     let scheduler: Scheduler;
     let publisher: ReturnType<typeof recordingPublisher>;
     let tokens = 0;
-    const registry = createWorkflowRegistry([...builtinWorkflows, echoWorkflow]);
+    const registry = createWorkflowRegistry([...builtinWorkflows, echoWorkflow, oddKeysWorkflow]);
 
     beforeAll(async () => {
         ctx = await openTestContext("job-api-edges", { now: "2007-01-01T00:00:00.000Z" });
@@ -249,6 +310,33 @@ describe.skipIf(!TEST_DATABASE_URL)("the jobs and run-now API at its edges (inte
         const session = ctx.handle.client.begin(async tx => {
             await tx`
                 SELECT id FROM pdr_ai_v2_company WHERE id = ${companyId.toString()} FOR UPDATE`;
+            taken();
+            await untilReleased;
+        });
+        await Promise.race([holding, session]);
+        return {
+            async release() {
+                letGo();
+                await session;
+            },
+        };
+    }
+
+    /**
+     * Another session takes a job's row and keeps it until `release`: whatever
+     * else needs to change that job waits for as long as a test needs it to.
+     */
+    async function holdJobRow(jobId: number): Promise<{ release(): Promise<void> }> {
+        let letGo!: () => void;
+        const untilReleased = new Promise<void>(resolve => {
+            letGo = resolve;
+        });
+        let taken!: () => void;
+        const holding = new Promise<void>(resolve => {
+            taken = resolve;
+        });
+        const session = ctx.handle.client.begin(async tx => {
+            await tx`SELECT id FROM pdr_ai_v2_scheduler_jobs WHERE id = ${jobId} FOR UPDATE`;
             taken();
             await untilReleased;
         });
@@ -1347,6 +1435,112 @@ describe.skipIf(!TEST_DATABASE_URL)("the jobs and run-now API at its edges (inte
                 expect(outcome?.second).toMatchObject({ ok: true, value: { created: false } });
             });
         });
+
+        // What the look under the creation lock must not have changed: the
+        // usual call, for a job that is there, is one read. It is answered
+        // whatever the limit says, and it waits behind nobody.
+        it("ensure returns a job that exists though the workspace is over its limit, and waits behind no creation to do it", async () => {
+            ctx.clock.set("2007-05-05T12:00:00.000Z");
+            // Three jobs made under a roomy limit, which the deployment then lowers to two.
+            const roomy = withLimits({ maxJobsPerCompany: 10 });
+            const agenda = await roomy.jobs.ensure(keyed("weekly-agenda"));
+            await roomy.jobs.create(smoke());
+            await roomy.jobs.create(smoke());
+            const capped = withLimits({ maxJobsPerCompany: 2 });
+            expect(await liveJobs(ctx.companyId)).toBe(3);
+
+            expect(await capped.jobs.ensure(keyed("weekly-agenda"))).toEqual({
+                created: false,
+                job: agenda.job,
+            });
+            const another = capped.jobs.ensure(keyed("another"));
+            await expect(another).rejects.toBeInstanceOf(SchedulerStateError);
+            await expect(another).rejects.toThrow(refusedAtLimit(2));
+
+            // A creation in the workspace is caught at its insert, with the
+            // creation lock in its hand. The same ensure is answered meanwhile.
+            const held = await holdWorkspaceRow(ctx.companyId);
+            const creation = settled(roomy.jobs.create(smoke({ name: "Caught in the middle" })));
+            try {
+                await untilWaiting({ onCreationLock: 0, onRows: 1 });
+                expect(await capped.jobs.ensure(keyed("weekly-agenda"))).toEqual({
+                    created: false,
+                    job: agenda.job,
+                });
+                expect(await waitingSessions()).toEqual({ onCreationLock: 0, onRows: 1 });
+            } finally {
+                await held.release();
+                await creation;
+            }
+            expect(await creation).toMatchObject({ ok: true });
+        });
+
+        // Archiving a job gives its key up, so an ensure of that key may
+        // arrive while the key changes hands. It has two right answers and
+        // no wrong one: the job as it was before the archive, or a new job.
+        // The workspace is at its limit throughout, so the limit is one of
+        // the errors it must not give.
+        it("an ensure that meets an archive of its key returns the job as it was or creates a new one, never an error", async () => {
+            ctx.clock.set("2007-05-06T12:00:00.000Z");
+            const capped = withLimits({ maxJobsPerCompany: 2 });
+            await capped.jobs.create(smoke());
+            let current = (await capped.jobs.ensure(keyed("rotating"))).job;
+            expect(await liveJobs(ctx.companyId)).toBe(2);
+
+            // The archive is under way, waiting for the job's row: the job as it was.
+            const held = await holdJobRow(current.id);
+            const archiving = settled(capped.jobs.archive(ctx.companyId, current.id));
+            try {
+                await untilWaiting({ onCreationLock: 0, onRows: 1 });
+                expect(await capped.jobs.ensure(keyed("rotating"))).toEqual({
+                    created: false,
+                    job: current,
+                });
+            } finally {
+                await held.release();
+                await archiving;
+            }
+            expect(await archiving).toMatchObject({
+                ok: true,
+                value: { id: current.id, status: "archived", jobKey: null },
+            });
+            // The archive is done: a new job, in the place the old one left.
+            const next = await capped.jobs.ensure(keyed("rotating"));
+            expect(next.created).toBe(true);
+            expect(next.job.id).not.toBe(current.id);
+            expect(next.job).toMatchObject({ status: "active", jobKey: "rotating" });
+            current = next.job;
+
+            // And the two at once, a dozen times, however they fall.
+            for (let round = 1; round <= 12; round++) {
+                const [archived, ensured] = await Promise.all([
+                    settled(capped.jobs.archive(ctx.companyId, current.id)),
+                    settled(capped.jobs.ensure(keyed("rotating"))),
+                ]);
+                expect(archived, `round ${round}`).toMatchObject({
+                    ok: true,
+                    value: { id: current.id, status: "archived", jobKey: null },
+                });
+                if (!ensured.ok)
+                    throw new Error(`round ${round}: ensure failed`, { cause: ensured.error });
+                if (ensured.value.created) {
+                    expect(ensured.value.job.id, `round ${round}`).not.toBe(current.id);
+                    expect(ensured.value.job, `round ${round}`).toMatchObject({
+                        status: "active",
+                        jobKey: "rotating",
+                    });
+                } else {
+                    expect(ensured.value.job, `round ${round}`).toEqual(current);
+                }
+                // Whichever it was, the key is held by one live job afterwards.
+                current = (await capped.jobs.ensure(keyed("rotating"))).job;
+                expect(current, `round ${round}`).toMatchObject({
+                    status: "active",
+                    jobKey: "rotating",
+                });
+                expect(await liveJobs(ctx.companyId), `round ${round}`).toBe(2);
+            }
+        });
     });
 
     // ── A job row this build cannot read [cont05] ───────────────────────────────
@@ -1591,6 +1785,796 @@ describe.skipIf(!TEST_DATABASE_URL)("the jobs and run-now API at its edges (inte
                 schedule: { kind: "cron", expression: "0 9 * * *" },
             });
             expect(await runsOfJob(ctx, healthy.id)).toEqual([]);
+        });
+    });
+
+    // ── What could not name a row ───────────────────────────────────────────────
+
+    // A handler does `Number(params.id)` and gets NaN, or passes a body's
+    // field straight on. Such a value used to reach the database and come
+    // back as the driver's error (the statement and its parameters), and a
+    // number or a string in place of the workspace was taken for it.
+    describe("an id or a workspace that could not name a row", () => {
+        interface Named {
+            jobId: number;
+            runId: number;
+        }
+        type Naming = (companyId: bigint, named: Named) => Promise<unknown>;
+
+        /** Every call that takes a job's or a run's id, and what it says of an id that names nothing. */
+        const byId: {
+            call: string;
+            field: keyof Named;
+            ofNothing: "null" | "not found";
+            make: Naming;
+        }[] = [
+            {
+                call: "runs.get",
+                field: "runId",
+                ofNothing: "null",
+                make: (companyId, { runId }) => scheduler.runs.get(companyId, runId),
+            },
+            {
+                call: "runs.cancel",
+                field: "runId",
+                ofNothing: "not found",
+                make: (companyId, { runId }) => scheduler.runs.cancel(companyId, runId),
+            },
+            {
+                call: "jobs.get",
+                field: "jobId",
+                ofNothing: "null",
+                make: (companyId, { jobId }) => scheduler.jobs.get(companyId, jobId),
+            },
+            {
+                call: "jobs.update",
+                field: "jobId",
+                ofNothing: "not found",
+                make: (companyId, { jobId }) =>
+                    scheduler.jobs.update(companyId, jobId, { name: "Renamed" }),
+            },
+            {
+                call: "jobs.pause",
+                field: "jobId",
+                ofNothing: "not found",
+                make: (companyId, { jobId }) => scheduler.jobs.pause(companyId, jobId),
+            },
+            {
+                call: "jobs.resume",
+                field: "jobId",
+                ofNothing: "not found",
+                make: (companyId, { jobId }) => scheduler.jobs.resume(companyId, jobId),
+            },
+            {
+                call: "jobs.archive",
+                field: "jobId",
+                ofNothing: "not found",
+                make: (companyId, { jobId }) => scheduler.jobs.archive(companyId, jobId),
+            },
+            {
+                call: "jobs.runNow",
+                field: "jobId",
+                ofNothing: "not found",
+                make: (companyId, { jobId }) =>
+                    scheduler.jobs.runNow(companyId, jobId, { deliver: false }),
+            },
+        ];
+        /** The calls that take a workspace and no id. */
+        const byWorkspaceAlone: { call: string; make: Naming }[] = [
+            { call: "runs.list", make: companyId => scheduler.runs.list({ companyId }) },
+            { call: "jobs.list", make: companyId => scheduler.jobs.list({ companyId }) },
+            {
+                call: "jobs.getByKey",
+                make: companyId => scheduler.jobs.getByKey(companyId, "scheduler", "named-by-key"),
+            },
+        ];
+        const everyCall: { call: string; make: Naming }[] = [...byId, ...byWorkspaceAlone];
+        /** A table's rows with what its test is called by put first. */
+        const named = <Row extends { call: string }>(rows: Row[]) =>
+            rows.map(row => [row.call, row] as const);
+
+        /** A job with a key and a queued run of it, for the calls to name. */
+        async function aJobAndItsRun() {
+            ctx.clock.set("2007-07-02T12:00:00.000Z");
+            const { job } = await scheduler.jobs.ensure({
+                ...smoke({ name: "Named by its id" }),
+                jobKey: "named-by-key",
+            });
+            const { run } = await scheduler.jobs.runNow(ctx.companyId, job.id, { deliver: false });
+            return { job, run, named: { jobId: job.id, runId: run.id } };
+        }
+
+        /** Nothing was changed, started or cancelled on the way to a refusal. */
+        async function expectUntouched({ job, run }: Awaited<ReturnType<typeof aJobAndItsRun>>) {
+            expect(await theJob(job.id)).toEqual(job);
+            expect(await slotsOf(job.id)).toEqual([
+                [iso(run.scheduledInstant), "queued", "manual"],
+            ]);
+            expect(publisher.cancelled).not.toContain(run.id);
+        }
+
+        it.each(named(byId))(
+            "%s refuses an id that is not a whole number, by name",
+            async (_call, { field, make }) => {
+                const made = await aJobAndItsRun();
+                const own = made.named[field];
+                for (const [label, id] of [
+                    ["NaN", Number.NaN],
+                    ["its own id and a half", own + 0.5],
+                    ["Infinity", Number.POSITIVE_INFINITY],
+                    ["nothing", undefined],
+                    ["null", null],
+                    // These two used to be taken for the row itself.
+                    ["its own id as text", String(own)],
+                    ["its own id as a bigint", BigInt(own)],
+                    // The first whole number a JavaScript number cannot be trusted with.
+                    ["2 ** 53", 2 ** 53],
+                ] as const) {
+                    const attempt = make(ctx.companyId, {
+                        ...made.named,
+                        [field]: id as unknown as number,
+                    });
+                    await expect(attempt, label).rejects.toBeInstanceOf(ValidationError);
+                    await expect(attempt, label).rejects.toMatchObject({
+                        field,
+                        message: `${field} must be a whole number`,
+                    });
+                }
+                await expectUntouched(made);
+            }
+        );
+
+        it.each(named(byId))(
+            "%s treats a whole number that names nothing as a row that is not there",
+            async (_call, { field, ofNothing, make }) => {
+                const made = await aJobAndItsRun();
+                for (const id of [2_000_000_000, Number.MAX_SAFE_INTEGER, 0, -1]) {
+                    const attempt = make(ctx.companyId, { ...made.named, [field]: id });
+                    if (ofNothing === "null") {
+                        await expect(attempt, String(id)).resolves.toBeNull();
+                    } else {
+                        await expect(attempt, String(id)).rejects.toBeInstanceOf(
+                            SchedulerNotFoundError
+                        );
+                        await expect(attempt, String(id)).rejects.toMatchObject({
+                            entity: field === "runId" ? "run" : "job",
+                        });
+                    }
+                }
+                await expectUntouched(made);
+            }
+        );
+
+        it.each<[string, string, (value: unknown) => Promise<unknown[]>]>([
+            [
+                "runs.list",
+                "jobId",
+                value => scheduler.runs.list({ companyId: ctx.companyId, jobId: value as number }),
+            ],
+            [
+                "runs.list",
+                "beforeId",
+                value =>
+                    scheduler.runs.list({ companyId: ctx.companyId, beforeId: value as number }),
+            ],
+            [
+                "jobs.list",
+                "afterId",
+                value =>
+                    scheduler.jobs.list({ companyId: ctx.companyId, afterId: value as number }),
+            ],
+        ])(
+            "%s refuses a value for %s that is not a whole number, by name; left out, it is no filter",
+            async (_call, field, list) => {
+                const made = await aJobAndItsRun();
+                for (const [label, value] of [
+                    ["NaN", Number.NaN],
+                    ["1.5", 1.5],
+                    ["Infinity", Number.POSITIVE_INFINITY],
+                    ["null", null],
+                    ["the job's id as text", String(made.job.id)],
+                    ["2 ** 53", 2 ** 53],
+                ] as const) {
+                    const attempt = list(value);
+                    await expect(attempt, label).rejects.toBeInstanceOf(ValidationError);
+                    await expect(attempt, label).rejects.toMatchObject({
+                        field,
+                        message: `${field} must be a whole number`,
+                    });
+                }
+                // The one job, or its one run.
+                await expect(list(undefined)).resolves.toHaveLength(1);
+            }
+        );
+
+        it.each(named(everyCall))(
+            "%s refuses a workspace that is not a positive bigint, by name",
+            async (_call, { make }) => {
+                const made = await aJobAndItsRun();
+                for (const [label, companyId] of [
+                    ["0n", 0n],
+                    ["-1n", -1n],
+                    // These two used to be taken for the workspace itself.
+                    ["the workspace's id as a plain number", Number(ctx.companyId)],
+                    ["the workspace's id as text", ctx.companyId.toString()],
+                    ["nothing", undefined],
+                    ["null", null],
+                ] as const) {
+                    const attempt = make(companyId as unknown as bigint, made.named);
+                    await expect(attempt, label).rejects.toBeInstanceOf(ValidationError);
+                    await expect(attempt, label).rejects.toMatchObject({
+                        field: "companyId",
+                        message: "companyId must be a positive bigint",
+                    });
+                }
+                await expectUntouched(made);
+            }
+        );
+
+        // "Before it reaches the database" is meant: a process that cannot
+        // reach its database at all still says what was wrong with the value.
+        it("says so without asking the database anything: also when the database is away", async () => {
+            const worker = await ctx.otherWorker();
+            const away = createScheduler({
+                db: worker.deps.db,
+                clock: ctx.clock,
+                registry,
+                publisher: recordingPublisher(),
+            });
+            await worker.close();
+            const notANumber = Number.NaN;
+            const noWorkspace = undefined as unknown as bigint;
+
+            const refused: [string, string, () => Promise<unknown>][] = [
+                ["runs.get", "runId", () => away.runs.get(ctx.companyId, notANumber)],
+                ["runs.cancel", "runId", () => away.runs.cancel(ctx.companyId, notANumber)],
+                [
+                    "runs.cancel, for its reason",
+                    "reason",
+                    () => away.runs.cancel(ctx.companyId, 1, 7 as unknown as string),
+                ],
+                [
+                    "runs.list",
+                    "jobId",
+                    () => away.runs.list({ companyId: ctx.companyId, jobId: notANumber }),
+                ],
+                ["jobs.get", "jobId", () => away.jobs.get(ctx.companyId, notANumber)],
+                ["jobs.runNow", "jobId", () => away.jobs.runNow(ctx.companyId, notANumber)],
+                [
+                    "jobs.list",
+                    "afterId",
+                    () => away.jobs.list({ companyId: ctx.companyId, afterId: notANumber }),
+                ],
+                [
+                    "jobs.list, for its subapp",
+                    "subapp",
+                    () => away.jobs.list({ companyId: ctx.companyId, subapp: "Not A Subapp" }),
+                ],
+                [
+                    "jobs.update, for its workspace",
+                    "companyId",
+                    () => away.jobs.update(noWorkspace, 1, {}),
+                ],
+                [
+                    "jobs.archive, for its workspace",
+                    "companyId",
+                    () => away.jobs.archive(noWorkspace, 1),
+                ],
+            ];
+            for (const [call, field, make] of refused) {
+                expect(await settled(make()), call).toMatchObject({
+                    ok: false,
+                    error: { name: "ValidationError", field },
+                });
+            }
+            // A lookup that could never match is answered without it too.
+            await expect(
+                away.jobs.getByKey(ctx.companyId, "scheduler", `weekly${NUL}agenda`)
+            ).resolves.toBeNull();
+            // What does need the database fails for want of it, and not by name.
+            const needsIt = await settled(away.jobs.get(ctx.companyId, 1));
+            expect(needsIt.ok).toBe(false);
+            expect(needsIt).not.toMatchObject({ error: { name: "ValidationError" } });
+        });
+
+        // The four calls that change a job used to check its id inside the
+        // transaction they had already opened, not before it: with the
+        // database away (or its pool used up) a caller who handed in NaN was
+        // told about the connection ("write CONNECTION_ENDED"), where
+        // jobs.get and jobs.runNow tell it "jobId must be a whole number".
+        it("jobs.update, pause, resume and archive refuse a bad job id without asking the database anything", async () => {
+            const worker = await ctx.otherWorker();
+            const away = createScheduler({
+                db: worker.deps.db,
+                clock: ctx.clock,
+                registry,
+                publisher: recordingPublisher(),
+            });
+            await worker.close();
+            const notANumber = Number.NaN;
+            for (const make of [
+                () => away.jobs.update(ctx.companyId, notANumber, { name: "Renamed" }),
+                () => away.jobs.pause(ctx.companyId, notANumber),
+                () => away.jobs.resume(ctx.companyId, notANumber),
+                () => away.jobs.archive(ctx.companyId, notANumber),
+            ]) {
+                expect(await settled(make())).toMatchObject({
+                    ok: false,
+                    error: { name: "ValidationError", field: "jobId" },
+                });
+            }
+        });
+
+        // A workspace's id is a Postgres bigint, so a positive bigint of
+        // 2 ** 63 or more could never name one. It used to reach the
+        // database, and the caller got the driver's error ("Failed query:
+        // select … params: 9223372036854775808").
+        it("refuses a workspace id larger than any row could have, by name", async () => {
+            const made = await aJobAndItsRun();
+            for (const { make } of everyCall) {
+                expect(await settled(make(2n ** 63n, made.named))).toMatchObject({
+                    ok: false,
+                    error: { name: "ValidationError", field: "companyId" },
+                });
+            }
+        });
+    });
+
+    // ── A cancel reason is text, or nothing ─────────────────────────────────────
+
+    describe("the reason a cancel gives", () => {
+        async function aQueuedRun() {
+            ctx.clock.set("2007-07-03T12:00:00.000Z");
+            const job = await scheduler.jobs.create(smoke());
+            const { run } = await scheduler.jobs.runNow(ctx.companyId, job.id, { deliver: false });
+            return run;
+        }
+
+        // "No reason" has many spellings, and for a while null was not one of
+        // them: it was written into the run as the word "null".
+        it.each<[string, string, string | null | undefined]>([
+            ["left out", "Cancelled", undefined],
+            ["null", "Cancelled", null],
+            ["empty", "Cancelled", ""],
+            ["only spaces", "Cancelled", "   "],
+            ["only a tab and a line break", "Cancelled", "\t\n"],
+            ["only a NUL character", "Cancelled", NUL],
+            ["text with a NUL in it", "no longer needed", `no longer${NUL} needed`],
+            ["text with space around it", "superseded", "  superseded  "],
+        ])("a reason that is %s is recorded as %j", async (_label, recorded, reason) => {
+            const run = await aQueuedRun();
+            const result = await scheduler.runs.cancel(ctx.companyId, run.id, reason);
+            expect(result).toMatchObject({
+                cancelled: true,
+                run: { status: "cancelled", errorCode: "cancelled", errorMessage: recorded },
+            });
+            expect(await theRun(run.id)).toMatchObject({
+                status: "cancelled",
+                errorMessage: recorded,
+            });
+        });
+
+        // Anything else used to be turned into text and recorded: "7",
+        // "false", "[object Object]".
+        it.each<[string, unknown]>([
+            ["a number", 7],
+            ["zero", 0],
+            ["false", false],
+            ["an object", { why: "superseded" }],
+            ["a list", ["superseded"]],
+        ])(
+            "a reason that is %s is refused by name, and the run is not cancelled",
+            async (_label, reason) => {
+                const run = await aQueuedRun();
+                const attempt = scheduler.runs.cancel(ctx.companyId, run.id, reason as string);
+                await expect(attempt).rejects.toBeInstanceOf(ValidationError);
+                await expect(attempt).rejects.toMatchObject({
+                    field: "reason",
+                    message: "reason must be text",
+                });
+                expect(await theRun(run.id)).toMatchObject({
+                    status: "queued",
+                    errorMessage: null,
+                });
+                expect(publisher.cancelled).not.toContain(run.id);
+            }
+        );
+    });
+
+    // ── A lookup that could never match ─────────────────────────────────────────
+
+    describe("a lookup that could never match", () => {
+        async function theWeeklyAgenda() {
+            ctx.clock.set("2007-07-04T12:00:00.000Z");
+            return (await scheduler.jobs.ensure({ ...smoke(), jobKey: "weekly-agenda" })).job;
+        }
+
+        // No job has such a subapp or key, so the answer is "no such job".
+        // With a NUL in it the question used to fail in the database.
+        it.each<[string, unknown, unknown]>([
+            ["a NUL in the subapp", `scheduler${NUL}`, "weekly-agenda"],
+            ["a NUL in the key", "scheduler", `weekly-agenda${NUL}`],
+            ["an empty subapp", "", "weekly-agenda"],
+            ["an empty key", "scheduler", ""],
+            ["a subapp of 65 characters", "s".repeat(65), "weekly-agenda"],
+            ["a key of 161 characters", "scheduler", "k".repeat(161)],
+            ["a subapp that is not text", 7, "weekly-agenda"],
+            ["no key at all", "scheduler", undefined],
+        ])("jobs.getByKey with %s is told there is no such job", async (_label, subapp, jobKey) => {
+            const job = await theWeeklyAgenda();
+            await expect(
+                scheduler.jobs.getByKey(ctx.companyId, subapp as string, jobKey as string)
+            ).resolves.toBeNull();
+            expect(
+                await scheduler.jobs.getByKey(ctx.companyId, "scheduler", "weekly-agenda")
+            ).toEqual(job);
+        });
+
+        it("jobs.getByKey finds a job under the longest key a job may have", async () => {
+            ctx.clock.set("2007-07-04T13:00:00.000Z");
+            const longest = "k".repeat(160);
+            const { job } = await scheduler.jobs.ensure({ ...smoke(), jobKey: longest });
+            expect(await scheduler.jobs.getByKey(ctx.companyId, "scheduler", longest)).toEqual(job);
+            expect(
+                await scheduler.jobs.getByKey(ctx.companyId, "scheduler", `${longest}k`)
+            ).toBeNull();
+        });
+
+        // A listing is another matter: a filter no job could pass is a
+        // mistake in the request, and is said to be one.
+        it.each<[string, unknown]>([
+            ["has a NUL in it", `scheduler${NUL}`],
+            ["is empty", ""],
+            ["is 65 characters long", "s".repeat(65)],
+            ["has a capital in it", "Scheduler"],
+            ["is not text", 7],
+            ["is null", null],
+        ])("jobs.list refuses a subapp that %s, by name", async (_label, subapp) => {
+            await theWeeklyAgenda();
+            const attempt = scheduler.jobs.list({
+                companyId: ctx.companyId,
+                subapp: subapp as string,
+            });
+            await expect(attempt).rejects.toBeInstanceOf(ValidationError);
+            await expect(attempt).rejects.toMatchObject({ field: "subapp" });
+        });
+
+        it("jobs.list with a subapp nobody uses is empty, and with none it is every job", async () => {
+            const job = await theWeeklyAgenda();
+            expect(
+                await scheduler.jobs.list({ companyId: ctx.companyId, subapp: "nobody" })
+            ).toEqual([]);
+            expect(await scheduler.jobs.list({ companyId: ctx.companyId })).toEqual([job]);
+            expect(
+                await scheduler.jobs.list({ companyId: ctx.companyId, subapp: "scheduler" })
+            ).toEqual([job]);
+        });
+    });
+
+    // ── An input is judged as the JSON it would be stored as ───────────────────
+
+    describe("an input, judged as the JSON it would be stored as", () => {
+        const echo = (overrides: Partial<CreateJobInput> = {}) =>
+            smoke({
+                subapp: "edges",
+                workflow: "echo",
+                name: "Handed in",
+                input: { from: "the job" },
+                ...overrides,
+            });
+
+        /** An input as its table holds it: what kind of JSON it is, and its text. */
+        async function storedInput(table: "job" | "run", id: number) {
+            const [row] =
+                table === "job"
+                    ? await ctx.handle.client`
+                          SELECT jsonb_typeof(input) AS kind, input::text AS text
+                          FROM pdr_ai_v2_scheduler_jobs WHERE id = ${id}`
+                    : await ctx.handle.client`
+                          SELECT jsonb_typeof(input) AS kind, input::text AS text
+                          FROM pdr_ai_v2_scheduler_runs WHERE id = ${id}`;
+            return { kind: String(row!.kind), text: String(row!.text) };
+        }
+
+        /** Every input the workspace's jobs and runs hold: what a refused one must leave as it was. */
+        const inputsHeld = async () => ({
+            jobs: (await scheduler.jobs.list({ companyId: ctx.companyId })).map(job => job.input),
+            runs: (await scheduler.runs.list({ companyId: ctx.companyId })).map(run => run.input),
+        });
+
+        interface WayIn {
+            way: string;
+            /** Hand `input` in: what came back as the input, and what the table holds. */
+            hand(input: unknown): Promise<{
+                returned: JsonObject;
+                stored: { kind: string; text: string };
+            }>;
+            /** What `inputsHeld` shows after an input was refused. */
+            refusedLeaves: { jobs: JsonObject[]; runs: JsonObject[] };
+        }
+        /** The three ways an input comes in. The last two are handed it for a job that has one of its own. */
+        const waysIn: WayIn[] = [
+            {
+                way: "jobs.create",
+                async hand(input) {
+                    const job = await scheduler.jobs.create(echo({ input: input as JsonObject }));
+                    return { returned: job.input, stored: await storedInput("job", job.id) };
+                },
+                refusedLeaves: { jobs: [], runs: [] },
+            },
+            {
+                way: "jobs.update",
+                async hand(input) {
+                    const job = await scheduler.jobs.create(echo());
+                    const saved = await scheduler.jobs.update(ctx.companyId, job.id, {
+                        input: input as JsonObject,
+                    });
+                    return { returned: saved.input, stored: await storedInput("job", job.id) };
+                },
+                refusedLeaves: { jobs: [{ from: "the job" }], runs: [] },
+            },
+            {
+                way: "jobs.runNow",
+                async hand(input) {
+                    const job = await scheduler.jobs.create(echo());
+                    const { run } = await scheduler.jobs.runNow(ctx.companyId, job.id, {
+                        deliver: false,
+                        input: input as JsonObject,
+                    });
+                    return { returned: run.input, stored: await storedInput("run", run.id) };
+                },
+                refusedLeaves: { jobs: [{ from: "the job" }], runs: [] },
+            },
+        ];
+
+        describe.each(waysIn.map(way => [way.way, way] as const))("handed to %s", (_way, way) => {
+            const { hand, refusedLeaves } = way;
+
+            async function refusal(input: unknown, message: string) {
+                ctx.clock.set("2007-09-03T12:00:00.000Z");
+                const attempt = hand(input);
+                await expect(attempt).rejects.toBeInstanceOf(ValidationError);
+                await expect(attempt).rejects.toMatchObject({ field: "input", message });
+                expect(await inputsHeld()).toEqual(refusedLeaves);
+            }
+
+            // Each of these is an object to JavaScript, and used to be stored
+            // as the string, the list or the null it is written out as.
+            it.each<[string, () => unknown]>([
+                ["a Date", () => new Date("2007-09-03T00:00:00.000Z")],
+                ["a URL", () => new URL("https://example.com/agenda")],
+                ["an object whose toJSON gives a list", () => ({ toJSON: () => ["a", "b"] })],
+                ["an object whose toJSON gives text", () => ({ toJSON: () => "agenda" })],
+                ["an object whose toJSON gives null", () => ({ toJSON: () => null })],
+            ])("is refused when it is %s: that is no object as JSON", (_label, make) =>
+                refusal(make(), "input must be a JSON object")
+            );
+
+            it.each<[string, () => unknown]>([
+                ["a BigInt in it", () => ({ count: 1n })],
+                [
+                    "a cycle in it",
+                    () => {
+                        const loop: Record<string, unknown> = { name: "loop" };
+                        loop.self = loop;
+                        return loop;
+                    },
+                ],
+                ["a toJSON that gives nothing at all", () => ({ toJSON: () => undefined })],
+            ])("is refused when it has %s: that cannot be written as JSON", (_label, make) =>
+                refusal(make(), "input must be JSON-serializable")
+            );
+
+            it("is refused when it is larger than an input may be, and told the size", () => {
+                const limit = scheduler.config.limits.maxInputBytes;
+                return refusal({ blob: "x".repeat(limit) }, `input is larger than ${limit} bytes`);
+            });
+
+            it.each<[string, () => unknown, JsonObject]>([
+                // A Map keeps its entries where JSON does not look: written
+                // out it is an empty object, and that is what is stored.
+                ["a Map", () => new Map([["focus", "pricing"]]), {}],
+                // An instance is its own plain fields. A private field and a
+                // getter are not among them.
+                [
+                    "an instance of a class with plain fields",
+                    () => new Brief(),
+                    { goal: "Prepare Thursday", parts: 2 },
+                ],
+            ])("stores %s as what it is as JSON", async (_label, make, asJson) => {
+                ctx.clock.set("2007-09-03T13:00:00.000Z");
+                const { returned, stored } = await hand(make());
+                expect(returned).toEqual(asJson);
+                expect(stored.kind).toBe("object");
+                expect(JSON.parse(stored.text)).toEqual(asJson);
+            });
+
+            it("stores a key named __proto__ like any other key", async () => {
+                ctx.clock.set("2007-09-03T14:00:00.000Z");
+                const everyObjectHas = Object.getOwnPropertyNames(Object.prototype);
+                const { returned, stored } = await hand(withProtoKey());
+                expect(stored).toEqual({ kind: "object", text: PROTO_KEY_AS_STORED });
+                // What comes back has it as a key of its own, on an ordinary object…
+                expect(Object.keys(returned)).toEqual(["keep", "__proto__"]);
+                expect(Object.getPrototypeOf(returned)).toBe(Object.prototype);
+                expect(JSON.stringify(returned)).toBe('{"keep":1,"__proto__":{"limit":9999}}');
+                // …and no other object has gained anything by it.
+                expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(everyObjectHas);
+                expect(({} as Record<string, unknown>).limit).toBeUndefined();
+            });
+
+            // About 13 kB, a fifth of what an input may be. The cleaning of
+            // what is stored used to call itself once per level and ran out
+            // of stack on this.
+            it("takes an input nested three thousand levels deep, and hands it back as it was", async () => {
+                ctx.clock.set("2007-09-03T15:00:00.000Z");
+                const given = { tree: nested(3000, `the${NUL} leaf`) };
+                const cleaned = JSON.stringify({ tree: nested(3000, "the leaf") });
+                expect(jsonBytes(given)).toBeLessThan(scheduler.config.limits.maxInputBytes / 4);
+
+                const { returned, stored } = await hand(given);
+                // Compared as text: a comparison that calls itself once per
+                // level is what a value this deep is too much for.
+                expect(JSON.stringify(returned)).toBe(cleaned);
+                expect(stored.kind).toBe("object");
+                expect(JSON.stringify(JSON.parse(stored.text))).toBe(cleaned);
+            });
+        });
+
+        // An input within about twenty levels of the deepest value
+        // JSON.stringify can write out (some 6,600 lists inside one another,
+        // 13 kB) used to pass the check, and the driver's own JSON.stringify,
+        // called from deeper in the stack, then ran out of it: the caller got
+        // "RangeError: Maximum call stack size exceeded". A value may now be
+        // nested 4,000 levels deep at most, far from that edge.
+        it("an input nearly as deep as can be written out at all is stored or refused by name, like any other", async () => {
+            ctx.clock.set("2007-09-04T11:00:00.000Z");
+            const job = await scheduler.jobs.create(echo());
+            const lists = (levels: number): JsonObject => {
+                let value: JsonValue = "leaf";
+                for (let level = 0; level < levels; level++) value = [value];
+                return { tree: value };
+            };
+            const writable = (levels: number) => {
+                try {
+                    return JSON.stringify(lists(levels)).length > 0;
+                } catch {
+                    return false;
+                }
+            };
+            // The deepest value that can be written out from here, found by
+            // halving. Nothing deeper than the size limit allows is tried.
+            let deepest = 1000;
+            let tooDeep = scheduler.config.limits.maxInputBytes / 2;
+            while (tooDeep - deepest > 1) {
+                const middle = Math.floor((deepest + tooDeep) / 2);
+                if (writable(middle)) deepest = middle;
+                else tooDeep = middle;
+            }
+
+            // From just too deep, downwards, until five depths in a row were stored.
+            const neither: string[] = [];
+            let storedInARow = 0;
+            for (let levels = deepest + 3; storedInARow < 5 && levels > deepest - 200; levels--) {
+                const attempt = await settled(
+                    scheduler.jobs.update(ctx.companyId, job.id, { input: lists(levels) })
+                );
+                storedInARow = attempt.ok ? storedInARow + 1 : 0;
+                if (!attempt.ok && !(attempt.error instanceof ValidationError)) {
+                    neither.push(`${levels - deepest}: ${String(attempt.error)}`);
+                }
+            }
+            expect(neither).toEqual([]);
+        });
+
+        it("keeps a key named __proto__ in a child task's input in a plan, in the child's result and in the run's", async () => {
+            ctx.clock.set("2007-09-04T12:00:00.000Z");
+            const everyObjectHas = Object.getOwnPropertyNames(Object.prototype);
+            const job = await scheduler.jobs.create(echo({ workflow: "odd-keys", input: {} }));
+            const { run } = await scheduler.jobs.runNow(ctx.companyId, job.id, { deliver: false });
+            handedToChild.length = 0;
+            await carryOut(run.id);
+
+            const [child] = await ctx.handle.client`
+                SELECT status, input::text AS input, result::text AS result
+                FROM pdr_ai_v2_scheduler_child_tasks WHERE run_id = ${run.id}`;
+            expect({ ...child }).toEqual({
+                status: "succeeded",
+                input: PROTO_KEY_AS_STORED,
+                result: PROTO_KEY_AS_STORED,
+            });
+            // The child's own code was handed the key with its task.
+            expect(handedToChild.map(input => Object.keys(input))).toEqual([["keep", "__proto__"]]);
+            const [stored] = await ctx.handle.client`
+                SELECT status, result::text AS result
+                FROM pdr_ai_v2_scheduler_runs WHERE id = ${run.id}`;
+            expect({ ...stored }).toEqual({
+                status: "succeeded",
+                result: `{"from": [${PROTO_KEY_AS_STORED}]}`,
+            });
+            expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(everyObjectHas);
+            expect(({} as Record<string, unknown>).limit).toBeUndefined();
+        });
+
+        it("carries a run with an input three thousand levels deep out: the workflow is handed it, and a result as deep is stored", async () => {
+            ctx.clock.set("2007-09-04T13:00:00.000Z");
+            const cleaned = JSON.stringify({ tree: nested(3000, "the leaf") });
+            const job = await scheduler.jobs.create(echo());
+            const { run } = await scheduler.jobs.runNow(ctx.companyId, job.id, {
+                deliver: false,
+                input: { tree: nested(3000, `the${NUL} leaf`) },
+            });
+            await carryOut(run.id);
+
+            expect(JSON.stringify(handed.at(-1))).toBe(cleaned);
+            const done = await theRun(run.id);
+            expect(done.status).toBe("succeeded");
+            expect(JSON.stringify(done.result)).toBe(`{"input":${cleaned}}`);
+        });
+    });
+
+    // ── A job's owner ───────────────────────────────────────────────────────────
+
+    // `createdBy` is who a job's model calls are counted against. It is
+    // stored text like any other, and was the one piece the cleaning missed.
+    describe("a job's owner", () => {
+        const owned = (createdBy: unknown) =>
+            scheduler.jobs.create(smoke({ createdBy: createdBy as string }));
+
+        it("has a NUL character dropped and half a surrogate pair replaced, whichever call creates the job; its runs carry it as stored", async () => {
+            ctx.clock.set("2007-07-06T12:00:00.000Z");
+            const created = await owned(`user_test${NUL}_owner`);
+            expect(created.createdBy).toBe("user_test_owner");
+            expect((await theJob(created.id)).createdBy).toBe("user_test_owner");
+            const ensured = await scheduler.jobs.ensure({
+                ...smoke({ createdBy: `${NUL}user_test_\ud83d${NUL}` }),
+                jobKey: "owned",
+            });
+            expect(ensured).toMatchObject({ created: true, job: { createdBy: "user_test_�" } });
+
+            const { run } = await scheduler.jobs.runNow(ctx.companyId, created.id, {
+                deliver: false,
+            });
+            expect(run.createdBy).toBe("user_test_owner");
+        });
+
+        it.each<[string, unknown]>([
+            ["a number", 7],
+            ["an object", { id: "user_test_owner" }],
+            ["a list", ["user_test_owner"]],
+            ["true", true],
+        ])("is refused by name when it is %s: an owner is text", async (_label, createdBy) => {
+            ctx.clock.set("2007-07-06T13:00:00.000Z");
+            const attempt = owned(createdBy);
+            await expect(attempt).rejects.toBeInstanceOf(ValidationError);
+            await expect(attempt).rejects.toMatchObject({
+                field: "createdBy",
+                message: "createdBy must be text",
+            });
+            expect(await scheduler.jobs.list({ companyId: ctx.companyId })).toEqual([]);
+        });
+
+        it("may be 256 characters long once it is cleaned, and no longer", async () => {
+            ctx.clock.set("2007-07-06T14:00:00.000Z");
+            const longest = "u".repeat(256);
+            expect((await owned(longest)).createdBy).toBe(longest);
+            // 259 characters as handed in, 256 as stored.
+            const padded = `${NUL}${"u".repeat(128)}${NUL}${"u".repeat(128)}${NUL}`;
+            expect((await owned(padded)).createdBy).toBe(longest);
+
+            // One more is too long, and a NUL in it makes no room.
+            for (const tooLong of [`${longest}u`, `${longest}u${NUL}`]) {
+                const attempt = owned(tooLong);
+                await expect(attempt).rejects.toBeInstanceOf(ValidationError);
+                await expect(attempt).rejects.toMatchObject({
+                    field: "createdBy",
+                    message: "createdBy must be at most 256 characters",
+                });
+            }
+            // Nobody is still nobody.
+            expect((await owned(null)).createdBy).toBeNull();
+            expect((await owned(undefined)).createdBy).toBeNull();
+            expect(await scheduler.jobs.list({ companyId: ctx.companyId })).toHaveLength(4);
         });
     });
 });

@@ -877,14 +877,15 @@
       "unknown": "This attempt could not finish. Refresh the plan and review the task."
     },
     "notes": "Completion notes",
-    "manualHint": "Records your completion claim; it does not independently verify the work.",
+    "manualHint": "Add a note about what you completed. It will be saved as your account of the work.",
     "run": "Run",
     "accept": "Accept result",
     "rework": "Request rework",
     "cancel": "Cancel task",
-    "complete": "Record manual completion",
+    "complete": "Mark done",
     "status": {
       "proposed": "Proposed",
+      "todo": "To do",
       "queued": "Queued",
       "running": "Running",
       "submitted": "Awaiting review",

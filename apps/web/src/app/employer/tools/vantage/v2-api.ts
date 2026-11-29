@@ -17,15 +17,7 @@ export type V2Task = {
     priority: "low" | "medium" | "high";
     assigneeType: "owner" | "persona";
     assigneeId: string;
-    status:
-        | "proposed"
-        | "queued"
-        | "running"
-        | "submitted"
-        | "completed"
-        | "cancelled"
-        | "failed"
-        | "blocked";
+    status: VantageTask["status"];
     version: number;
     refs: string[];
     provenance: "proposal" | "grounded";

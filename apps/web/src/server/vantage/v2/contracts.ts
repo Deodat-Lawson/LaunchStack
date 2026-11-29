@@ -33,6 +33,7 @@ export const ActionInput = z
     .strict();
 export type TaskStatus =
     | "proposed"
+    | "todo"
     | "queued"
     | "running"
     | "submitted"

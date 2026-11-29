@@ -60,7 +60,7 @@ export const vantageV2Tasks = pgTable(
         queue: index("vantage_v2_task_queue").on(t.status, t.leaseUntil),
         status: check(
             "vantage_v2_task_status",
-            sql`${t.status} IN ('proposed','queued','running','submitted','completed','cancelled','failed','blocked')`
+            sql`${t.status} IN ('proposed','queued','running','submitted','completed','cancelled','failed','blocked') OR (${t.status}='todo' AND ${t.assigneeType}='owner')`
         ),
         assignee: check("vantage_v2_task_assignee", sql`${t.assigneeType} IN ('owner','persona')`),
     })

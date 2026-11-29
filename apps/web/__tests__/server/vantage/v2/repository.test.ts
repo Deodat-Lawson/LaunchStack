@@ -40,15 +40,22 @@ const task: VantageTask = {
     version: 1,
     status: "proposed",
 };
-function fixture(initialTask = task) {
+const ownerTask: VantageTask = {
+    ...task,
+    workType: "human_action",
+    assigneeType: "owner",
+    assigneeId: actor.userId,
+};
+function fixture(initialTask = task, otherTasks: VantageTask[] = []) {
+    const tasks = [initialTask, ...otherTasks];
     const plan: VantagePlan = {
         id: "plan",
         reviewId: "review",
         version: 1,
-        hash: planHash([initialTask]),
+        hash: planHash(tasks),
         approvedVersion: null,
         approvedHash: null,
-        tasks: [{ ...initialTask }],
+        tasks,
         discarded: [],
     };
     let row: Record<string, unknown> = {
@@ -60,32 +67,47 @@ function fixture(initialTask = task) {
         ciphertext: encryptSecret(JSON.stringify({ ...plan, tasks: [] }), planAAD(actor, plan.id))
             .ciphertext,
     };
-    let trow: Record<string, unknown> = {
-        ...initialTask,
-        assignee_type: initialTask.assigneeType,
-        assignee_id: initialTask.assigneeId,
-        ciphertext: encryptSecret(JSON.stringify(initialTask), taskAAD(actor, initialTask.id))
-            .ciphertext,
-    };
+    const taskRows = new Map<string, Record<string, unknown>>(
+        tasks.map(t => [
+            t.id,
+            {
+                ...t,
+                assignee_type: t.assigneeType,
+                assignee_id: t.assigneeId,
+                ciphertext: encryptSecret(JSON.stringify(t), taskAAD(actor, t.id)).ciphertext,
+            },
+        ])
+    );
     const queries: string[] = [];
     const q: WeeklyReviewQuery = async (text, args = []) => {
         queries.push(text);
         if (text.startsWith("SELECT p.review_id")) return [{ review_id: "review" }];
         if (text.startsWith("SELECT 1 FROM pdr_ai_v2_vantage_v2_tasks"))
-            return new Date(trow.lease_until as string).getTime() <= Date.now() ? [{}] : [];
+            return new Date(taskRows.get(String(args[0]))?.lease_until as string).getTime() <=
+                Date.now()
+                ? [{}]
+                : [];
         if (text.startsWith("UPDATE pdr_ai_v2_vantage_v2_tasks SET claim_token")) {
-            trow = {
-                ...trow,
-                claim_token: null,
-                lease_until: null,
-                attempt_id: null,
-                result_ciphertext: null,
-                reason: null,
-            };
+            for (const trow of taskRows.values()) {
+                if (
+                    text.includes("status='proposed'")
+                        ? trow.status === "proposed"
+                        : trow.id === args[0]
+                ) {
+                    trow.claim_token = null;
+                    trow.lease_until = null;
+                    if (text.includes("attempt_id=NULL")) {
+                        trow.attempt_id = null;
+                        trow.result_ciphertext = null;
+                        trow.reason = null;
+                    }
+                }
+            }
             return [];
         }
         if (text.startsWith("SELECT * FROM pdr_ai_v2_vantage_v2_plans")) return [row];
-        if (text.startsWith("SELECT * FROM pdr_ai_v2_vantage_v2_tasks")) return [trow];
+        if (text.startsWith("SELECT * FROM pdr_ai_v2_vantage_v2_tasks"))
+            return [...taskRows.values()];
         if (text.includes("SET approved_version")) {
             row = { ...row, approved_version: row.version, approved_hash: row.hash };
             return [];
@@ -101,7 +123,15 @@ function fixture(initialTask = task) {
             return [];
         }
         if (text.startsWith("INSERT INTO pdr_ai_v2_vantage_v2_tasks")) {
-            trow = { ...trow, status: args[6], version: args[7], ciphertext: args[8] };
+            const id = String(args[0]);
+            taskRows.set(id, {
+                ...taskRows.get(id),
+                assignee_type: args[4],
+                assignee_id: args[5],
+                status: args[6],
+                version: args[7],
+                ciphertext: args[8],
+            });
             return [];
         }
         return [];
@@ -127,7 +157,11 @@ function fixture(initialTask = task) {
         queries,
         plan,
         setTask: (values: Record<string, unknown>) => {
-            trow = { ...trow, ...values };
+            taskRows.set(initialTask.id, { ...taskRows.get(initialTask.id), ...values });
+        },
+        storedTask: () => taskRows.get(initialTask.id),
+        setApproval: (version: number | null, hash: string | null) => {
+            row = { ...row, approved_version: version, approved_hash: hash };
         },
     };
 }
@@ -184,12 +218,97 @@ it.each(["edit", "approve"] as const)(
     }
 );
 it("requires a note to complete an owner task", () => {
-    const f = fixture();
+    const f = fixture(ownerTask);
     expect(() =>
         f.repo.action(actor, "task", { action: "complete", expectedVersion: 1, result: "   " })
     ).toThrow("invalid_request");
     expect(f.queries).toEqual([]);
 });
+it("persists approved owner work as todo and keeps the completion note without changing approval", async () => {
+    const f = fixture(ownerTask);
+    const approved = await f.repo.approve(actor, "review", 1, f.plan.hash);
+    expect(approved.plan.tasks[0]).toMatchObject({ status: "todo", version: 2 });
+    expect(f.storedTask()).toMatchObject({ status: "todo", version: 2 });
+    expect(await f.repo.approve(actor, "review", 1, f.plan.hash)).toEqual(approved);
+    await expect(
+        f.repo.action(actor, "task", { action: "complete", expectedVersion: 1, result: "Done" })
+    ).rejects.toMatchObject({ code: "task_version_conflict" });
+    const note = JSON.stringify({
+        summary: "Owner verified the implementation.",
+        claims: [],
+        unknowns: [],
+        disposition: "ready_for_review",
+    });
+    const done = await f.repo.action(actor, "task", {
+        action: "complete",
+        expectedVersion: 2,
+        result: note,
+    });
+    expect(done.plan).toMatchObject({
+        version: 1,
+        approvedVersion: 1,
+        approvedHash: f.plan.hash,
+        tasks: [{ status: "completed", version: 3, result: note }],
+    });
+    const read = (await f.repo.get(actor, "review")).plan;
+    expect(read).toEqual(done.plan);
+    expect(read?.tasks[0]).not.toHaveProperty("structuredResult");
+});
+it("cancels an approved owner task and rejects agent execution and another terminal action", async () => {
+    const f = fixture(ownerTask);
+    await f.repo.approve(actor, "review", 1, f.plan.hash);
+    await expect(
+        f.repo.action(actor, "task", { action: "run", expectedVersion: 2 })
+    ).rejects.toMatchObject({ code: "task_transition_invalid" });
+    const cancelled = await f.repo.action(actor, "task", { action: "cancel", expectedVersion: 2 });
+    expect(cancelled.plan.tasks[0]).toMatchObject({ status: "cancelled", version: 3 });
+    await expect(
+        f.repo.action(actor, "task", { action: "cancel", expectedVersion: 3 })
+    ).rejects.toMatchObject({ code: "task_transition_invalid" });
+});
+it("keeps owner work proposed after a different task is edited and todo after reapproval", async () => {
+    const f = fixture(ownerTask, [{ ...task, id: "agent-task" }]);
+    await f.repo.approve(actor, "review", 1, f.plan.hash);
+    const edited = await f.repo.patch(actor, "agent-task", { expectedVersion: 2, title: "Edited" });
+    expect(edited.plan.tasks[0]).toMatchObject({ status: "proposed", version: 3 });
+    expect(f.storedTask()).toMatchObject({ status: "proposed", version: 3 });
+    await expect(
+        f.repo.action(actor, "task", { action: "cancel", expectedVersion: 3 })
+    ).rejects.toMatchObject({ code: "plan_approval_required" });
+    const reapproved = await f.repo.approve(actor, "review", edited.plan.version, edited.plan.hash);
+    expect(reapproved.plan.tasks[0]).toMatchObject({ status: "todo", version: 4 });
+});
+it("projects an exactly approved legacy owner row without modifying the task version or ciphertext", async () => {
+    const f = fixture(ownerTask);
+    f.setApproval(1, f.plan.hash);
+    const row = f.storedTask();
+    const read = (await f.repo.get(actor, "review")).plan;
+    expect(read?.tasks[0]).toMatchObject({ status: "todo", version: 1 });
+    expect(f.storedTask()).toBe(row);
+    expect(f.storedTask()?.status).toBe("proposed");
+    const done = await f.repo.action(actor, "task", {
+        action: "complete",
+        expectedVersion: 1,
+        result: "Done",
+    });
+    expect(done.plan.tasks[0]).toMatchObject({ status: "completed", version: 2, result: "Done" });
+});
+it.each([
+    ["unapproved", null, null, actor.userId, "plan_approval_required"],
+    ["wrong version", 2, "current", actor.userId, "plan_approval_required"],
+    ["wrong hash", 1, "stale", actor.userId, "plan_approval_required"],
+    ["wrong owner", 1, "current", "somebody-else", "task_transition_invalid"],
+] as const)(
+    "keeps an owner task with %s proposed",
+    async (_, version, approvedHash, assigneeId, code) => {
+        const f = fixture({ ...ownerTask, assigneeId });
+        f.setApproval(version, approvedHash === "current" ? f.plan.hash : approvedHash);
+        expect((await f.repo.get(actor, "review")).plan?.tasks[0]?.status).toBe("proposed");
+        await expect(
+            f.repo.action(actor, "task", { action: "complete", expectedVersion: 1, result: "Done" })
+        ).rejects.toMatchObject({ code });
+    }
+);
 it("does not mutate when current frozen authority is revoked", async () => {
     const f = fixture();
     jest.mocked(assertVantageV2Authority).mockRejectedValueOnce(Error("revoked"));
@@ -213,7 +332,7 @@ it("retains human work on readback until the owner explicitly changes it to pers
         assigneeId: actor.userId,
     });
     await f.repo.approve(actor, "review", 1, f.plan.hash);
-    const reassign = { expectedVersion: 1, assigneeType: "persona", assigneeId: "agent" };
+    const reassign = { expectedVersion: 2, assigneeType: "persona", assigneeId: "agent" };
     for (const patch of [reassign, { ...reassign, workType: "human_action" }]) {
         await expect(f.repo.patch(actor, "task", patch)).rejects.toMatchObject({
             code: "task_read_only_work_required",

@@ -3,7 +3,11 @@ jest.mock("~/server/vantage/weekly-review-service", () => ({
     weeklyReviewServices: jest.fn(),
 }));
 jest.mock("~/server/vantage/v2/repository", () => ({
-    createVantageV2Repository: jest.fn(() => ({ get: jest.fn(), create: jest.fn() })),
+    createVantageV2Repository: jest.fn(() => ({
+        get: jest.fn(),
+        create: jest.fn(),
+        approve: jest.fn(),
+    })),
 }));
 jest.mock("~/server/vantage/v2/settings", () => ({
     getVantageV2Settings: jest.fn(),
@@ -11,11 +15,18 @@ jest.mock("~/server/vantage/v2/settings", () => ({
 jest.mock("~/server/vantage/v2/model-journal", () => ({
     generateVantageV2Tasks: jest.fn(),
 }));
+jest.mock("~/server/vantage/v2/worker", () => ({ wakeVantageTasks: jest.fn() }));
 
 import { weeklyReviewServices } from "~/server/vantage/weekly-review-service";
 import { getVantageV2Settings } from "~/server/vantage/v2/settings";
 import { generateVantageV2Tasks } from "~/server/vantage/v2/model-journal";
-import { createVantageV2Plan, vantageV2Repository } from "~/server/vantage/v2/service";
+import {
+    approveVantageV2Plan,
+    createVantageV2Plan,
+    vantageV2Repository,
+} from "~/server/vantage/v2/service";
+import { wakeVantageTasks } from "~/server/vantage/v2/worker";
+import type { VantageTask } from "~/server/vantage/v2/contracts";
 
 test("decomposition receives only selected active company personas with their roles", async () => {
     const actor = { companyId: "1", userId: "owner" };
@@ -65,4 +76,48 @@ test("decomposition receives only selected active company personas with their ro
             tasks: [expect.objectContaining({ assigneeType: "persona", assigneeId: "selected" })],
         })
     );
+});
+
+test("approval wakes the queued persona while todo stays with the owner", async () => {
+    const owner: VantageTask = {
+        id: "owner-task",
+        parentId: null,
+        topicId: "topic",
+        title: "Make the decision",
+        description: "Choose an approach.",
+        acceptanceCriterion: "Document the chosen approach.",
+        workType: "human_action",
+        priority: "medium",
+        assigneeType: "owner",
+        assigneeId: "owner",
+        status: "todo",
+        version: 2,
+        refs: [],
+        provenance: "proposal",
+    };
+    jest.mocked(vantageV2Repository.approve).mockResolvedValue({
+        plan: {
+            id: "plan",
+            reviewId: "review",
+            version: 1,
+            hash: "hash",
+            approvedVersion: 1,
+            approvedHash: "hash",
+            tasks: [
+                owner,
+                {
+                    ...owner,
+                    id: "persona-task",
+                    workType: "analysis",
+                    assigneeType: "persona",
+                    assigneeId: "analyst",
+                    status: "queued",
+                },
+            ],
+            discarded: [],
+        },
+    });
+    await approveVantageV2Plan({ companyId: "1", userId: "owner" }, "review", 1, "hash");
+    expect(wakeVantageTasks).toHaveBeenCalledTimes(1);
+    expect(wakeVantageTasks).toHaveBeenCalledWith(["persona-task"]);
 });

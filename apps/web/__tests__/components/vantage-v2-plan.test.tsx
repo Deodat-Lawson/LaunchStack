@@ -96,31 +96,74 @@ test("unsaved edits block approval and uncited action has no citation chip", asy
     expect(screen.queryByRole("button", { name: /source/i })).not.toBeInTheDocument();
 });
 
-test("manual completion requires notes and sends task version and result", async () => {
-    plan = { ...plan, approvedVersion: 3, approvedHash: "hash-three" };
-    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
-    const complete = await screen.findByRole("button", { name: "Record manual completion" });
-    expect(complete).toBeDisabled();
-    fireEvent.change(screen.getByRole("textbox", { name: "Completion notes" }), {
-        target: { value: "Compared both options" },
+test("approval makes owner work to do and completion displays the saved note", async () => {
+    jest.mocked(v2Api.approve).mockImplementation(async () => {
+        plan = {
+            ...plan,
+            approvedVersion: 3,
+            approvedHash: "hash-three",
+            tasks: [{ ...plan.tasks[0]!, status: "todo", version: 3 }],
+        };
+        return {};
     });
+    jest.mocked(v2Api.action).mockImplementation(async (_task, _action, result) => {
+        plan = { ...plan, tasks: [{ ...plan.tasks[0]!, status: "completed", version: 4, result }] };
+        return {};
+    });
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
+    expect(await screen.findByText("Proposed")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Mark done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel task" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Approve whole plan" }));
+    expect(await screen.findByText("To do")).toBeVisible();
+    const complete = screen.getByRole("button", { name: "Mark done" });
+    expect(complete).toBeDisabled();
+    const note = screen.getByRole("textbox", { name: "Completion notes" });
+    fireEvent.change(note, { target: { value: "  " } });
+    expect(complete).toBeDisabled();
+    fireEvent.change(note, { target: { value: "  Compared both options  " } });
     fireEvent.click(complete);
-    await waitFor(() =>
-        expect(v2Api.action).toHaveBeenCalledWith(
-            expect.objectContaining({ id: "task", version: 2 }),
-            "complete",
-            "Compared both options"
-        )
+    expect(await screen.findByText("Completed")).toBeVisible();
+    expect(v2Api.action).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "task", version: 3 }),
+        "complete",
+        "Compared both options"
     );
+    expect(screen.getByRole("heading", { name: "Completion notes" })).toBeVisible();
+    expect(screen.getByText("Compared both options")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Mark done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel task" })).not.toBeInTheDocument();
+});
+
+test("an approved owner can cancel a to-do task without entering a note", async () => {
+    plan = { ...plan, approvedVersion: 3, approvedHash: "hash-three" };
+    plan.tasks[0]!.status = "todo";
+    jest.mocked(v2Api.action).mockImplementation(async () => {
+        plan = { ...plan, tasks: [{ ...plan.tasks[0]!, status: "cancelled", version: 3 }] };
+        return {};
+    });
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "zh-CN");
+    expect(await screen.findByText("待办")).toBeVisible();
+    expect(screen.getByRole("button", { name: "标记为已完成" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "取消任务" }));
+    expect(await screen.findByText("已取消")).toBeVisible();
+    expect(v2Api.action).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "task", version: 2 }),
+        "cancel",
+        undefined
+    );
+    expect(screen.queryByRole("button", { name: "标记为已完成" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "取消任务" })).not.toBeInTheDocument();
 });
 
 test("a task action 503 requests a manual status refresh without replaying the mutation", async () => {
     plan = { ...plan, approvedVersion: 3, approvedHash: "hash-three" };
+    plan.tasks[0]!.status = "todo";
     jest.mocked(v2Api.action).mockRejectedValueOnce(
         new VantageApiError("review_temporarily_unavailable", 503, null)
     );
     renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
-    const complete = await screen.findByRole("button", { name: "Record manual completion" });
+    const complete = await screen.findByRole("button", { name: "Mark done" });
     fireEvent.change(screen.getByRole("textbox", { name: "Completion notes" }), {
         target: { value: "Compared both options" },
     });
@@ -146,6 +189,7 @@ test("a task action 503 requests a manual status refresh without replaying the m
 
 test("editing an approved acceptance criterion clears displayed consent after authoritative refresh", async () => {
     plan = { ...plan, approvedVersion: 3, approvedHash: "hash-three" };
+    plan.tasks[0]!.status = "todo";
     jest.mocked(v2Api.edit).mockImplementation(async () => {
         plan = {
             ...plan,
@@ -155,7 +199,12 @@ test("editing an approved acceptance criterion clears displayed consent after au
             approvedHash: null,
             tasks: plan.tasks.map(task =>
                 task.id === "task"
-                    ? { ...task, version: 3, acceptanceCriterion: "Document the trade-offs" }
+                    ? {
+                          ...task,
+                          version: 3,
+                          status: "proposed",
+                          acceptanceCriterion: "Document the trade-offs",
+                      }
                     : task
             ),
         };
@@ -165,16 +214,15 @@ test("editing an approved acceptance criterion clears displayed consent after au
     const criterion = await screen.findByRole("textbox", { name: "Acceptance criterion" });
     expect(criterion).toBeEnabled();
     fireEvent.change(criterion, { target: { value: "Document the trade-offs" } });
-    expect(screen.getByRole("button", { name: "Record manual completion" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mark done" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Save task" }));
     await screen.findByText("Plan version 4");
     expect(v2Api.edit).toHaveBeenCalledWith(
         expect.objectContaining({ version: 2 }),
         expect.objectContaining({ acceptanceCriterion: "Document the trade-offs" })
     );
-    expect(
-        screen.queryByRole("button", { name: "Record manual completion" })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark done" })).not.toBeInTheDocument();
+    expect(screen.getByText("Proposed")).toBeVisible();
     expect(screen.getByRole("button", { name: "Approve whole plan" })).toBeEnabled();
 });
 

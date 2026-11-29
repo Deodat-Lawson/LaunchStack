@@ -403,12 +403,15 @@ function V2TaskEditor({
         task.assigneeType === "owner" ? "owner" : task.assigneeId
     );
     const [notes, setNotes] = useState("");
+    const completionNote = notes.trim();
     const [changed, setChanged] = useState(false);
     function change() {
         setChanged(true);
         onDirty(true);
     }
     const terminal = task.status === "completed" || task.status === "cancelled";
+    const ownerTodo = task.assigneeType === "owner" && task.status === "todo";
+    const canAct = approved && (ownerTodo || (task.assigneeType === "persona" && !terminal));
     const expired =
         task.status === "running" &&
         !!task.latestAttempt?.leaseUntil &&
@@ -638,13 +641,13 @@ function V2TaskEditor({
                 </section>
             ) : task.result ? (
                 <div className="bg-panel-2 space-y-1 rounded-md p-3">
-                    <h4>{t("result")}</h4>
+                    <h4>{t(task.assigneeType === "owner" ? "notes" : "result")}</h4>
                     <p className="whitespace-pre-wrap text-sm">{task.result}</p>
                 </div>
             ) : null}
-            {approved && !terminal ? (
+            {canAct ? (
                 <fieldset disabled={disabled || changed} className="space-y-3">
-                    {task.assigneeType === "owner" ? (
+                    {ownerTodo ? (
                         <Field
                             label={t("notes")}
                             htmlFor={`${task.id}-notes`}
@@ -674,10 +677,10 @@ function V2TaskEditor({
                                 </Button>
                             </>
                         ) : null}
-                        {task.assigneeType === "owner" ? (
+                        {ownerTodo ? (
                             <Button
-                                disabled={!notes.trim()}
-                                onClick={() => onAction("complete", notes)}
+                                disabled={!completionNote}
+                                onClick={() => onAction("complete", completionNote)}
                             >
                                 {t("complete")}
                             </Button>

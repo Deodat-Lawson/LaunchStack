@@ -64,6 +64,9 @@ function resultProjection(ciphertext: string, aad: string) {
         return { result: text };
     }
 }
+function isPlanApproved(plan: VantagePlan) {
+    return plan.approvedVersion === plan.version && plan.approvedHash === plan.hash;
+}
 export function createVantageV2Repository(db: WeeklyReviewDatabase) {
     async function planFor(
         q: WeeklyReviewQuery,
@@ -78,9 +81,15 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         );
         if (!rows[0]) return null;
         const r = rows[0];
-        const p = JSON.parse(
-            decryptSecret(String(r.ciphertext), planAAD(a, String(r.id)))
-        ) as VantagePlan;
+        const p: VantagePlan = {
+            ...(JSON.parse(
+                decryptSecret(String(r.ciphertext), planAAD(a, String(r.id)))
+            ) as VantagePlan),
+            version: Number(r.version),
+            hash: String(r.hash),
+            approvedVersion: r.approved_version === null ? null : Number(r.approved_version),
+            approvedHash: r.approved_hash === null ? null : z.string().parse(r.approved_hash),
+        };
         const ts = await q(
             "SELECT * FROM pdr_ai_v2_vantage_v2_tasks WHERE plan_id=$1::uuid ORDER BY id",
             [r.id]
@@ -89,7 +98,15 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
             ...(JSON.parse(
                 decryptSecret(String(t.ciphertext), taskAAD(a, String(t.id)))
             ) as VantageTask),
-            status: t.status as VantageTask["status"],
+            // Old approvals left owner work proposed. Preserve the original task
+            // version and ciphertext until the owner takes an action.
+            status:
+                t.status === "proposed" &&
+                t.assignee_type === "owner" &&
+                t.assignee_id === a.userId &&
+                isPlanApproved(p)
+                    ? "todo"
+                    : (t.status as VantageTask["status"]),
             version: Number(t.version),
             ...(t.attempt_id
                 ? {
@@ -112,13 +129,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                   )
                 : {}),
         }));
-        return {
-            ...p,
-            version: Number(r.version),
-            hash: String(r.hash),
-            approvedVersion: r.approved_version === null ? null : Number(r.approved_version),
-            approvedHash: r.approved_hash === null ? null : z.string().parse(r.approved_hash),
-        };
+        return p;
     }
     async function saveTask(
         q: WeeklyReviewQuery,
@@ -186,7 +197,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 p.approvedVersion = null;
                 p.approvedHash = null;
                 for (const active of p.tasks)
-                    if (active.status === "queued" || active.status === "running") {
+                    if (["todo", "queued", "running"].includes(active.status)) {
                         active.status = "proposed";
                         active.version++;
                         delete active.result;
@@ -295,21 +306,23 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 if (!p) throw new WeeklyReviewConflict("plan_unavailable", 404);
                 if (p.version !== version || p.hash !== hash)
                     throw new WeeklyReviewConflict("plan_version_conflict");
-                if (p.approvedVersion !== null) return { plan: p };
+                if (isPlanApproved(p)) return { plan: p };
                 await selected(q, a, p.tasks);
                 await q(
                     "UPDATE pdr_ai_v2_vantage_v2_plans SET approved_version=version,approved_hash=hash WHERE id=$1::uuid",
                     [p.id]
                 );
-                for (const t of p.tasks)
-                    if (
+                for (const t of p.tasks) {
+                    if (t.assigneeType === "owner" && t.status === "proposed") t.status = "todo";
+                    else if (
                         t.assigneeType === "persona" &&
                         ["proposed", "failed", "blocked"].includes(t.status)
-                    ) {
+                    )
                         t.status = "queued";
-                        t.version++;
-                        await saveTask(q, a, p, t);
-                    }
+                    else continue;
+                    t.version++;
+                    await saveTask(q, a, p, t);
+                }
                 p.approvedVersion = p.version;
                 p.approvedHash = p.hash;
                 return { plan: p };
@@ -320,12 +333,16 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
             if (action.action === "complete" && !action.result?.trim())
                 throw new WeeklyReviewConflict("invalid_request", 400);
             return mutate(a, id, action.expectedVersion, async (q, p, t) => {
-                if (p.approvedVersion === null)
-                    throw new WeeklyReviewConflict("plan_approval_required");
+                if (!isPlanApproved(p)) throw new WeeklyReviewConflict("plan_approval_required");
+                const ownerTodo =
+                    t.assigneeType === "owner" && t.assigneeId === a.userId && t.status === "todo";
                 if (action.action === "run" || action.action === "rework")
                     await selected(q, a, [t]);
                 if (action.action === "cancel") {
-                    if (["completed", "cancelled"].includes(t.status))
+                    if (
+                        ["completed", "cancelled"].includes(t.status) ||
+                        (t.assigneeType === "owner" && !ownerTodo)
+                    )
                         throw new WeeklyReviewConflict("task_transition_invalid");
                     t.status = "cancelled";
                     await q(
@@ -333,8 +350,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                         [t.id]
                     );
                 } else if (action.action === "complete") {
-                    if (t.assigneeType !== "owner" || t.status !== "proposed")
-                        throw new WeeklyReviewConflict("task_transition_invalid");
+                    if (!ownerTodo) throw new WeeklyReviewConflict("task_transition_invalid");
                     t.status = "completed";
                     t.result = action.result;
                 } else if (action.action === "accept") {

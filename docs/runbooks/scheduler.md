@@ -38,15 +38,19 @@ writes one audit line to stderr.
 ## Health signals
 
 - `GET :8020/readyz` on the worker includes
-  `"scheduler": {"enabled": true, "lastTickAgeMs": 812, "lastError": null, "ticks": 5120, "lastDrainAgeMs": 2104, "lastDrainError": null, "lastReconcileAgeMs": 31440, "lastReconcileError": null, "reconciles": 427}`.
+  `"scheduler": {"enabled": true, "lastTickAgeMs": 812, "lastError": null, "ticks": 5120, "heldJobs": 0, "lastDrainAgeMs": 2104, "lastDrainError": null, "lastReconcileAgeMs": 31440, "lastReconcileError": null, "reconciles": 427, "heldRuns": 0}`.
   `lastTickAgeMs` is the loop that takes due slots, `lastDrainAgeMs` the loop
   that sends runs to Inngest, `lastReconcileAgeMs` the reconciler. The first
   two should stay near `SCHEDULER_TICK_MS` (5000 by default), the third near
   `SCHEDULER_RECONCILE_INTERVAL_MS` (60000). A value that keeps growing means
   that loop is stuck. `lastError` and `lastDrainError` say what that loop's
-  last pass threw; `lastReconcileError` says what the reconciler's last pass
-  could not do (a run it could not end, a step that failed), and is cleared
-  by the next pass that does everything. The three do not wait for each
+  last pass threw, and `lastError` also says when a pass stopped because the
+  database was refusing every job; `lastReconcileError` says what the
+  reconciler's last pass could not do (a run it could not end, a step that
+  failed), and is cleared by the next pass that does everything. `heldJobs`
+  and `heldRuns` count due jobs and overdue runs this worker has been unable
+  to get at for a minute or more because another database session holds one
+  of their rows; see "A row is held". The three do not wait for each
   other: while Inngest is not answering, a sending pass can take minutes
   (each send waits up to 15 seconds), and whatever the reconciler meets,
   slots are still taken on time. A worker started with
@@ -54,16 +58,17 @@ writes one audit line to stderr.
   answers 200: a stalled scheduler must not take ingestion out of rotation.
 - `GET :8020/metrics` (bearer `METRICS_SCRAPE_TOKEN`):
 
-  | Metric                                                                                  | Watch for                                                                                                                                                        |
-  | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `pdr_scheduler_due_jobs`, `pdr_scheduler_oldest_due_lag_seconds`                        | due jobs piling up: the loop is switched off, stuck, or failing                                                                                                  |
-  | `pdr_scheduler_pending_dispatches`, `pdr_scheduler_oldest_pending_dispatch_age_seconds` | runs not reaching Inngest                                                                                                                                        |
-  | `pdr_scheduler_dispatches_total{result="failed"}`                                       | sends failing (Inngest down, wrong event key)                                                                                                                    |
-  | `pdr_scheduler_queue_wait_seconds`                                                      | time from run created to claimed; high means Inngest is slow to start functions                                                                                  |
-  | `pdr_scheduler_active_runs{status}`                                                     | runs in `queued` / `running` / `waiting_for_children`                                                                                                            |
-  | `pdr_scheduler_runs_finished_total{subapp,status}`                                      | failure and timeout rates per subapp                                                                                                                             |
-  | `pdr_scheduler_reconciled_total{action}`                                                | `redispatched`, `expired`, `timed_out`: each is a run the normal path lost. `child_closed`: a child that never reported. `failed`: something a pass could not do |
-  | `pdr_scheduler_slots_skipped_total`, `pdr_scheduler_jobs_paused_total`                  | slots skipped after a gap; jobs the scheduler paused                                                                                                             |
+  | Metric                                                                                  | Watch for                                                                                                                                                                                                                          |
+  | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `pdr_scheduler_due_jobs`, `pdr_scheduler_oldest_due_lag_seconds`                        | due jobs piling up: the loop is switched off, stuck, or failing                                                                                                                                                                    |
+  | `pdr_scheduler_pending_dispatches`, `pdr_scheduler_oldest_pending_dispatch_age_seconds` | runs not reaching Inngest                                                                                                                                                                                                          |
+  | `pdr_scheduler_dispatches_total{result="failed"}`                                       | sends failing (Inngest down, wrong event key)                                                                                                                                                                                      |
+  | `pdr_scheduler_queue_wait_seconds`                                                      | time from run created to claimed; high means Inngest is slow to start functions, or runs are waiting their turn for a place (4 phases a workspace, 16 in all)                                                                      |
+  | `pdr_scheduler_active_runs{status}`                                                     | runs in `queued` / `running` / `waiting_for_children`                                                                                                                                                                              |
+  | `pdr_scheduler_runs_finished_total{subapp,status}`                                      | failure and timeout rates per subapp                                                                                                                                                                                               |
+  | `pdr_scheduler_reconciled_total{action}`                                                | `redispatched`, `expired`, `timed_out`: each is a run the normal path lost, or (`redispatched`) one that waited over ten minutes for a place. `child_closed`: a child that never reported. `failed`: something a pass could not do |
+  | `pdr_scheduler_held_rows{kind}`                                                         | above 0: due jobs (`kind="job"`) or overdue runs (`kind="run"`) this worker cannot get at because another session holds a row; see "A row is held"                                                                                 |
+  | `pdr_scheduler_slots_skipped_total`, `pdr_scheduler_jobs_paused_total`                  | slots skipped after a gap; jobs the scheduler paused                                                                                                                                                                               |
 
   The gauges in the first, second and fifth rows are read from Postgres
   every 15 seconds on a timer of their own, on every worker, whether or not
@@ -73,13 +78,18 @@ writes one audit line to stderr.
 
 - Worker logs are JSON lines. Every run has a `traceId`; filter on it, or on
   `runId`, to follow one run from "scheduler created a run" to "scheduler run
-  finished". A phase that failed with something unexpected is there too, as
+  finished". A step that failed with something unexpected is there too, as
   "scheduler phase failed; the step will be tried again if it has attempts
-  left", with the error and its stack.
-- At startup, and whenever it changes, a worker whose own clock is more than
-  half a minute from the database's logs "this host's clock differs from the
-  database's; the scheduler goes by the database's". Nothing goes wrong
-  because of it; fix the host's time sync all the same.
+  left", with the phase, the error in words and where it was thrown. That
+  covers everything a step does, a database that is away included. The
+  line carries the `traceId` once the step has read the run; a step that
+  could not even do that logs the `runId` (or the child's `taskId`) alone.
+- The first time a worker finds its own clock more than half a minute from
+  the database's (at startup, if it already is) it logs "this host's clock
+  differs from the database's; the scheduler goes by the database's", with
+  the difference. It says so again only if the two agree for a while and
+  then part again. Nothing goes wrong because of it; fix the host's time
+  sync all the same.
 
 ## After a deploy: the smoke check
 
@@ -151,7 +161,8 @@ case, and nothing is wrong.
      schedule — the subapp can save a new one with `jobs.update`, or correct
      the row in SQL — then `jobs resume`.
    - `paused` with no `lastError` — someone paused it. `jobs resume`.
-   - `completed` — a one-time job that already had its run.
+   - `completed` — a one-time job that already had its run, or whose slot
+     was skipped as missed (step 3).
    - `archived` — removed from use. It cannot be resumed; create a new job.
 2. `status` is `active`: look at `nextRunAt`. In the future — it is not due.
    In the past — the loop is not running it; see "Health signals". If the
@@ -160,8 +171,13 @@ case, and nothing is wrong.
    for 5 seconds, then 10, doubling to 5 minutes, and takes every other job
    as usual meanwhile; the count is kept in the worker's memory, so
    restarting the worker tries the job again at once. When the fault is the
-   database's (unreachable, read-only, shutting down) nothing is held against
-   the job and it is tried again on the next pass. Empty, on a one-time job —
+   database's (unreachable, read-only, shutting down, or its schema not the
+   one this build expects, as in the middle of a deploy) nothing is held
+   against the job and it is tried again on the next pass; after three such
+   failures in a row a pass stops, logs "scheduler pass stopped: the
+   database is refusing every job" and leaves the rest for the next one.
+   If the log has "scheduler cannot take a due job" for it, another session
+   holds its row; see "A row is held". Empty, on a one-time job —
    its run is under way; the job becomes `completed` when that run ends.
 3. Look at its runs. A `skipped` run with `errorCode: "missed"` means the slot
    was found late and the job's policy is `skip`; `missedSlots` says how many
@@ -175,11 +191,11 @@ applies the job's `missed_run_policy` to slots more than
 tick intervals if that is longer: finding a slot a few seconds after its time
 is how a working loop finds it):
 
-| Policy                    | What you will see                                                                                          |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `catch_up_once` (default) | one run, `trigger = 'catch_up'`, for the most recent missed slot; `missed_slots` counts the earlier ones   |
-| `run_late`                | one `catch_up` run per missed slot, oldest first, one slot per pass, the passes one straight after another |
-| `skip`                    | one `skipped` run at the first missed slot; `missed_slots` counts the rest                                 |
+| Policy                    | What you will see                                                                                                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catch_up_once` (default) | one run, `trigger = 'catch_up'`, for the most recent missed slot; `missed_slots` counts the earlier ones                                                                                                             |
+| `run_late`                | one `catch_up` run per missed slot, oldest first. A round over the due jobs takes one slot from each job, and the rounds follow one straight after another, so one job's backlog does not hold up another job's slot |
+| `skip`                    | one `skipped` run at the first missed slot; `missed_slots` counts the rest                                                                                                                                           |
 
 Three things do not follow that table:
 
@@ -187,9 +203,11 @@ Three things do not follow that table:
   down is sent when the worker is back — unless it was created more than 24
   hours ago. Then it is failed as `never_started` instead of being started
   that late. Run it again with `jobs run-now`.
-- A job that somebody paused and resumed during the outage starts from its
-  next slot, with no run and no row for the slots before: a pause holds
-  slots back, including one that was due and not yet taken.
+- A recurring job that somebody paused and resumed during the outage starts
+  from its next slot, with no run and no row for the slots before: a pause
+  holds slots back, including one that was due and not yet taken. A
+  one-time job keeps its instant through a pause; resumed after it, the
+  slot is late and goes by the job's policy.
 - A slot that came due after the worker was back is not "missed" for having
   waited behind the backlog: lateness counts from when the loop began
   working, for up to five minutes of it.
@@ -220,7 +238,8 @@ That works for a one-time job that has completed, too; it stays `completed`.
   `runs redispatch <runId> --actor <you>`. This cannot run the job twice:
   whichever event arrives first claims the run, the others find it claimed.
 - A run still queued 24 hours after it was created fails with
-  `never_started`, and from that moment it is not sent any more either.
+  `never_started`. From the 24 hours on it is not sent any more either,
+  whether or not the reconciler has been able to end it yet.
 
 ## A run stays `running` or `waiting_for_children`
 
@@ -239,14 +258,16 @@ That works for a one-time job that has completed, too; it stays `completed`.
   recording once more; failing that, the reconciler ends the run at its
   deadline.
 - If nothing finishes it, the reconciler marks it `timed_out`
-  (`deadline_exceeded`) 15 minutes after the deadline.
+  (`deadline_exceeded`) 15 minutes after the deadline. A run it cannot get
+  at because another session holds one of its rows is stepped over until
+  the row is free; see "A row is held".
 - To stop a run now: `runs cancel <runId> --actor <you> --reason "<why>"`.
   The run and every child that has not finished become `cancelled` in the
   database at once, and nothing can overwrite that. That includes children
   the parent had already stopped waiting for. Work that is under way stops
   within five seconds: each phase looks at its own row that often, a model
   request in flight is dropped, and the worker logs "scheduler stopped a
-  child: its run was cancelled". The CLI does not talk to Inngest; a subapp
+  child: its outcome was no longer wanted". The CLI does not talk to Inngest; a subapp
   cancelling through the service (`runs.cancel`) also tells Inngest, which
   stops the functions between steps, and does not wait for Inngest longer
   than five seconds.
@@ -255,22 +276,54 @@ That works for a one-time job that has completed, too; it stays `completed`.
   their own): the same `runs cancel <runId>`. It prints `cancelled: false`,
   because the run is over, and `childrenStopped` with how many it called off.
 
+## A row is held
+
+Every row the loops need is taken without waiting: a job's row and its
+workspace's when a slot is taken, a run's row and its job's when the
+reconciler ends it. A row another database session holds — a transaction
+someone left open in a SQL console, a migration, a client that died
+mid-transaction on another host — is stepped over, and everything else
+carries on. The job or run behind it waits until the row is let go.
+
+When the same due slot, or the same overdue run, has been stepped over for a
+minute, the worker says so: `heldJobs` / `heldRuns` in `/readyz`,
+`pdr_scheduler_held_rows`, and a warning in the log naming it, "scheduler
+cannot take a due job: another session has held its row, or its
+workspace's, for some time" (`jobId`) or "scheduler reconciler cannot get at
+runs: another session has held a row of theirs for some time" (`runIds`).
+
+Find the session and what it is doing:
+
+```sql
+SELECT a.pid, a.state, a.xact_start, a.application_name, a.client_addr, left(a.query, 120) AS last_query
+FROM pg_stat_activity a
+WHERE a.state = 'idle in transaction' AND a.xact_start < now() - interval '1 minute'
+ORDER BY a.xact_start;
+```
+
+Ending it (`SELECT pg_terminate_backend(<pid>)`) rolls back what it had
+open; whether that is safe depends on whose session it is. Once the row is
+free the next pass takes the job or ends the run with nothing else to do.
+A slot that waited longer than the job's grace counts as missed and goes by
+the job's missed-run policy, like a slot the worker was down for.
+
 ## A run failed
 
 `runs show <runId>` gives `errorCode` and `errorMessage`.
 
-| `errorCode`                                                          | Meaning                                                                                                                                 | What to do                                                                                                                                         |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `never_started`                                                      | no worker claimed it within 24 hours                                                                                                    | worker not running, or not registered with Inngest                                                                                                 |
-| `workflow_not_registered`                                            | the worker has no such workflow                                                                                                         | a job from a newer build reached an older worker, or the workflow was removed; deploy the build that has it                                        |
-| `invalid_input`                                                      | the job's input fails the workflow's schema                                                                                             | fix the job's input (the subapp owns it)                                                                                                           |
-| `model_unavailable`                                                  | no usable model: none configured for the route, the workspace's own endpoint is unusable, or the job's creator is at their AI allowance | the message says which                                                                                                                             |
-| `agent_step_limit` / `agent_token_budget`                            | the agent did not finish within the workflow's turn or token cap                                                                        | a workflow problem: its prompts or its caps                                                                                                        |
-| `deadline_exceeded`                                                  | the run passed its deadline                                                                                                             | raise the job's `run_timeout_seconds`, or look at why it was slow                                                                                  |
-| `children_failed`                                                    | children did not deliver and the job does not allow partial results                                                                     | `missing` on the run names them; each child row has its own error                                                                                  |
-| `invalid_plan` / `invalid_workflow` / `result_too_large` / `no_plan` | the workflow produced something the service refuses                                                                                     | a workflow bug; the message says what                                                                                                              |
-| `run_failed`                                                         | a step kept failing until Inngest gave up                                                                                               | `errorMessage` is the last error, in words; the worker log has each attempt's error and stack under the run's `traceId` ("scheduler phase failed") |
-| anything else                                                        | the workflow's own code ended the run with that code                                                                                    | ask the subapp's owner                                                                                                                             |
+| `errorCode`                                                          | Meaning                                                                                                                                 | What to do                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `never_started`                                                      | no worker claimed it within 24 hours                                                                                                    | worker not running, or not registered with Inngest                                                                                                                                                                                                                                                                                              |
+| `workflow_not_registered`                                            | the worker has no such workflow                                                                                                         | a job from a newer build reached an older worker, or the workflow was removed; deploy the build that has it                                                                                                                                                                                                                                     |
+| `invalid_input`                                                      | the job's input fails the workflow's schema                                                                                             | fix the job's input (the subapp owns it)                                                                                                                                                                                                                                                                                                        |
+| `model_unavailable`                                                  | no usable model: none configured for the route, the workspace's own endpoint is unusable, or the job's creator is at their AI allowance | the message says which                                                                                                                                                                                                                                                                                                                          |
+| `agent_step_limit` / `agent_token_budget`                            | the agent did not finish within the workflow's turn or token cap                                                                        | a workflow problem: its prompts or its caps                                                                                                                                                                                                                                                                                                     |
+| `deadline_exceeded`                                                  | the run passed its deadline, or its last phase ran out of the time it has                                                               | raise the job's `run_timeout_seconds`, or look at why it was slow                                                                                                                                                                                                                                                                               |
+| `phase_time_limit`                                                   | the first phase worked for 110 minutes, the longest one phase may, with the run's own limit still ahead                                 | raising the run's timeout does not help: the workflow has to split the work into child tasks                                                                                                                                                                                                                                                    |
+| `children_failed`                                                    | children did not deliver and the job does not allow partial results                                                                     | `missing` on the run names them; each child row has its own error                                                                                                                                                                                                                                                                               |
+| `invalid_plan` / `invalid_workflow` / `result_too_large` / `no_plan` | the workflow produced something the service refuses                                                                                     | a workflow bug; the message says what                                                                                                                                                                                                                                                                                                           |
+| `run_failed`                                                         | a step kept failing until Inngest gave up                                                                                               | `errorMessage` is the last error, in words. The worker log has each attempt under the run's `traceId` or `runId` ("scheduler phase failed"). An attempt cut off by a restart, or one that failed before the scheduler's own code ran (loading the workspace's model settings), leaves no such line; Inngest's record of the function run has it |
+| anything else                                                        | the workflow's own code ended the run with that code                                                                                    | ask the subapp's owner                                                                                                                                                                                                                                                                                                                          |
 
 A failed run is not retried by the scheduler: the next slot runs as usual.
 To run it again now: `jobs run-now <jobId> --actor <you>`. A one-time job
@@ -278,7 +331,8 @@ has no next slot, and is `completed` once its run has ended, failed or not:
 `run-now` is how its work is done again, and it works on a completed job.
 
 A `model_unavailable` whose message is about the workspace's own model
-endpoint has already been tried three times, a few seconds apart.
+endpoint has already been tried three times, with Inngest's usual wait
+between the tries.
 
 ## Children that did not deliver
 
@@ -288,14 +342,14 @@ with `children_failed` instead, and `missing` is recorded just the same.
 
 Each child row says how it ended:
 
-| Child row                                                             | What happened                                                                                                                        | What to do                                                                                                                                                                     |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `failed`, with its own `error_code`                                   | the child's agent or code failed (`child_failed`: a step kept failing until Inngest gave up)                                         | read `error_message`; the codes are the same as a run's                                                                                                                        |
-| `timed_out`, `error_code = 'timeout'`, `timed_out_at` empty           | the child ran out of its own time (`timeout_seconds`) and stopped                                                                    | the task is too big for its limit: raise the job's `child_timeout_seconds`, or split the task                                                                                  |
-| `timed_out`, `timed_out_at` set, `finished_at` empty                  | the run reached its deadline first; the child had started and may still be working                                                   | wait: it records its own outcome when it ends. If it never does (its worker died), the reconciler closes the row once the child has had its own time limit and 15 minutes more |
-| `timed_out`, `timed_out_at` and `finished_at` set, `started_at` empty | the run reached its deadline, or ended, before this child had started                                                                | nothing: it never ran. More children than run at once (six per workspace), or a run timeout too short for them                                                                 |
-| any status with `late = true`                                         | the child finished after the parent stopped waiting; the row holds what it really did, and `timed_out_at` when the parent gave up    | if it happens often, the job's `run_timeout_seconds` is too short for its children                                                                                             |
-| `cancelled`                                                           | the run was cancelled (`run_cancelled`), also after it had ended, or had already ended when the child was due to start (`run_ended`) | nothing                                                                                                                                                                        |
+| Child row                                                             | What happened                                                                                                                                                                                                                                                                                                                                                                             | What to do                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `failed`, with its own `error_code`                                   | the child's agent or code failed. `child_failed` means its function gave up: a step kept failing until Inngest stopped trying, and either the function recorded that itself or the parent did when it was woken with the child's function over (more than five seconds before the run's deadline). A child recorded that way that is in fact still working is stopped within five seconds | read `error_message`; the codes are the same as a run's                                                                                                                                                                                  |
+| `timed_out`, `error_code = 'timeout'`, `timed_out_at` empty           | the child ran out of its own time (`timeout_seconds`) and stopped                                                                                                                                                                                                                                                                                                                         | the task is too big for its limit: raise the job's `child_timeout_seconds`, or split the task                                                                                                                                            |
+| `timed_out`, `timed_out_at` set, `finished_at` empty                  | the run reached its deadline first; the child had started and may still be working                                                                                                                                                                                                                                                                                                        | wait: it records its own outcome when it ends. If it never does (its worker died), the reconciler closes the row 15 minutes after the parent stopped waiting, or 15 minutes after the child's own time limit ran out, whichever is later |
+| `timed_out`, `timed_out_at` and `finished_at` set, `started_at` empty | the run reached its deadline, or ended, before this child had started                                                                                                                                                                                                                                                                                                                     | nothing: it never ran. More children than run at once (six per workspace), or a run timeout too short for them                                                                                                                           |
+| any status with `late = true`                                         | the child finished after the parent stopped waiting; the row holds what it really did, and `timed_out_at` when the parent gave up                                                                                                                                                                                                                                                         | if it happens often, the job's `run_timeout_seconds` is too short for its children                                                                                                                                                       |
+| `cancelled`                                                           | the run was cancelled (`run_cancelled`), also after it had ended                                                                                                                                                                                                                                                                                                                          | nothing                                                                                                                                                                                                                                  |
 
 A child's limit is counted from when the child starts work — it is claimed
 in the step that does the work, so time spent waiting for one of the six
@@ -332,12 +386,16 @@ a pass walks the due jobs 25 at a time, each one once, for at most 2 seconds
 or 2000 jobs, and is followed by the next at once while there is more it can
 do (it stopped at that budget, or a job it dealt with has another slot due);
 otherwise it waits out the interval. A job whose own transaction fails is
-left alone for 5 s doubling to 5 min; at least 15 s of grace for every slot
+left alone for 5 s doubling to 5 min; a pass stops after three jobs in a row
+fail for a reason of the database's; at least 15 s of grace for every slot
 (three tick intervals if that is longer); up to 5 minutes of waiting behind
 other due jobs not counted as lateness; 50 dispatches per sending pass,
 dispatch backoff 5 s doubling to 5 min, re-dispatch after 10 min up to 5
-times, queued expiry 24 h, finish allowance 15 min, a look for cancellation
-every 5 s while a phase works, a phase stopped after 110 min at the latest,
+times, queued expiry 24 h, finish allowance 15 min, the reconciler waiting
+at most a quarter of a second for a row, a held row reported after a minute,
+a child's function believed to have given up only more than 5 s before its
+run's deadline, a look for cancellation every 5 s while a phase works, a
+phase stopped after 110 min at the latest,
 at most 12 children per run, inputs up to 64 KB, results up to 512 KB, 1000
 active or paused jobs per workspace.
 Per-job settings (`missed_run_policy`, `misfire_grace_seconds`,
@@ -346,10 +404,12 @@ set by the subapp that creates the job.
 
 Several workers can run the loops at once: a job row is locked while its
 slot is taken, a slot can only ever have one run, and a dispatch is claimed
-by one sender for a minute at a time. A send that Inngest takes longer than
-that to answer can be repeated by another worker, under the same event id;
-Inngest starts nothing for an id it has seen, and a second function would
-find the run claimed.
+by one sender for a minute at a time. No single send waits longer than 15
+seconds, but a sending pass of fifty rows, four at a time, can outlast the
+minute when Inngest is slow; rows it has not reached by then can be claimed
+and sent by another worker as well, under the same event id. Inngest starts
+nothing for an id it has seen, and a second function would find the run
+claimed.
 
 How much one worker takes on: on a laptop the loop took about 470 slots a
 second. Jobs that share an instant are taken one after another, so a very
@@ -362,7 +422,10 @@ The scheduler goes by the database's clock, not the clock of the machine a
 worker, the web app or this CLI runs on: each reads the database's time and
 keeps it between readings on a timer that changing the machine's clock does
 not move. So a worker with a wrong clock does no harm, and the CLI can be
-run from any machine.
+run from any machine. A process's reading is never ahead of the database
+(it can be behind by the time the answer took to arrive), and a machine
+that was suspended, or whose clock was set, reads the database again at its
+next pass or step.
 
 What it cannot guard against is the database server's own clock being wrong
 — which, on a single machine, is every container's clock at once. If jobs

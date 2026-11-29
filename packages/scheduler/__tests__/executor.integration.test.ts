@@ -1067,6 +1067,41 @@ describe.skipIf(!TEST_DATABASE_URL)("run executor (integration)", () => {
             });
         });
 
+        it("refuses a plan with more tasks than a run may have, whoever wrote the plan", async () => {
+            // Thirteen tasks from a workflow's own code; the limit is twelve.
+            const greedy = defineWorkflow({
+                subapp: "vantage",
+                name: "greedy",
+                version: "1",
+                plan: async () => ({
+                    kind: "delegate",
+                    tasks: Array.from({ length: 13 }, (_, index) => ({
+                        id: `task-${index + 1}`,
+                        title: `Task ${index + 1}`,
+                        instructions: "Do one thing.",
+                    })),
+                }),
+                runChild: async () => null,
+                synthesize: async () => null,
+            });
+            const { service } = scheduler([], [greedy]);
+            const { runId } = await queued(service, { workflow: "greedy" });
+            const claimToken = token();
+            await service.executor.claim({ runId, claimToken });
+            expect(await service.executor.plan({ runId, claimToken })).toEqual({
+                state: "finished",
+                runId,
+                status: "failed",
+            });
+            const stored = (await run(service, runId))!;
+            expect(stored).toMatchObject({
+                status: "failed",
+                errorCode: "invalid_plan",
+                errorMessage: "The plan has 13 tasks; at most 12 are allowed",
+            });
+            expect(stored.children).toEqual([]);
+        });
+
         it("refuses a plan with repeated child ids, and saves none of it", async () => {
             const { service } = scheduler();
             const { runId } = await queued(service, { workflow: "broken-plan" });

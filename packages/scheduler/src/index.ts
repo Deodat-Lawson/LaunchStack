@@ -11,6 +11,7 @@ export * from "./errors";
 export * from "./schedule";
 export {
     DEFAULT_SCHEDULER_CONFIG,
+    minMisfireGraceForTick,
     resolveSchedulerConfig,
     type SchedulerConfig,
     type SchedulerConfigOverrides,
@@ -74,7 +75,9 @@ export type {
 export { BUILTIN_SUBAPP, briefWorkflow, builtinWorkflows, smokeWorkflow } from "./builtin";
 export {
     createScheduler,
+    schedulerClient,
     type Scheduler,
     type SchedulerBacklog,
+    type SchedulerClient,
     type SchedulerOptions,
 } from "./service";

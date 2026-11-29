@@ -410,6 +410,184 @@ describe.skipIf(!TEST_DATABASE_URL)("scheduler tick (integration)", () => {
         );
     });
 
+    describe("a one-time job whose slot is taken by a run the tick did not create", () => {
+        // The job is done when two things have happened, in either order: its
+        // slot was taken, and the run in that slot has ended.
+        const end = (runId: number, claimToken: string) =>
+            finishRun(ctx.deps, {
+                runId,
+                claimToken,
+                outcome: { status: "succeeded", result: { ok: true } },
+            });
+        const job = async (id: number) => (await getJob(ctx.deps, ctx.companyId, id))!;
+
+        it("a run-now for the job's own instant that has ended: the tick closes the job", async () => {
+            ctx.clock.set("2026-08-01T12:00:00.000Z");
+            const at = new Date("2026-08-01T12:10:00.000Z");
+            const created = await createJob(ctx.deps, {
+                ...base(),
+                schedule: { kind: "once", at },
+            });
+            const manual = await createManualRun(ctx.deps, {
+                companyId: ctx.companyId,
+                jobId: created.id,
+                at,
+            });
+            await claimRun(ctx.deps, {
+                runId: manual.run.id,
+                claimToken: "inngest-run-test-own-1",
+            });
+            await end(manual.run.id, "inngest-run-test-own-1");
+            // The run is over, but the job's instant has not come: it is still armed.
+            expect(await job(created.id)).toMatchObject({ status: "active", nextRunAt: at });
+
+            ctx.clock.set("2026-08-01T12:10:01.000Z");
+            await tick();
+            // The slot is taken and its run has ended: nothing is left to wait for.
+            const after = await job(created.id);
+            expect(after.status).toBe("completed");
+            expect(after.nextRunAt).toBeNull();
+            expect(after.completedAt).not.toBeNull();
+            expect((await runsOfJob(ctx, created.id)).map(r => [r.trigger, r.status])).toEqual([
+                ["manual", "succeeded"],
+            ]);
+        });
+
+        it("a run-now for the job's own instant still under way: the run closes the job when it ends", async () => {
+            ctx.clock.set("2026-08-02T12:00:00.000Z");
+            const at = new Date("2026-08-02T12:10:00.000Z");
+            const created = await createJob(ctx.deps, {
+                ...base(),
+                schedule: { kind: "once", at },
+            });
+            const manual = await createManualRun(ctx.deps, {
+                companyId: ctx.companyId,
+                jobId: created.id,
+                at,
+            });
+            await claimRun(ctx.deps, {
+                runId: manual.run.id,
+                claimToken: "inngest-run-test-own-2",
+            });
+
+            ctx.clock.set("2026-08-02T12:10:01.000Z");
+            await tick();
+            // Disarmed, and not complete: the run in its slot is still going.
+            expect(await job(created.id)).toMatchObject({ status: "active", nextRunAt: null });
+            expect(await runsOfJob(ctx, created.id)).toHaveLength(1);
+
+            await end(manual.run.id, "inngest-run-test-own-2");
+            expect((await job(created.id)).status).toBe("completed");
+        });
+
+        it("a job moved away and then back to an instant whose run has ended: the tick closes it", async () => {
+            ctx.clock.set("2026-08-03T12:00:00.000Z");
+            const at = new Date("2026-08-03T12:00:00.000Z");
+            const created = await createJob(ctx.deps, {
+                ...base(),
+                schedule: { kind: "once", at },
+            });
+            await tick();
+            const [first] = await runsOfJob(ctx, created.id);
+            await claimRun(ctx.deps, { runId: first!.id, claimToken: "inngest-run-test-back-1" });
+            await updateJob(ctx.deps, ctx.companyId, created.id, {
+                schedule: { kind: "once", at: new Date("2026-08-03T18:00:00.000Z") },
+            });
+            await end(first!.id, "inngest-run-test-back-1");
+            expect((await job(created.id)).status).toBe("active");
+
+            // Back to the instant that has already had its run.
+            await updateJob(ctx.deps, ctx.companyId, created.id, {
+                schedule: { kind: "once", at },
+            });
+            expect(await job(created.id)).toMatchObject({ status: "active", nextRunAt: at });
+            ctx.clock.advance(5000);
+            await tick();
+            expect((await job(created.id)).status).toBe("completed");
+            expect(await runsOfJob(ctx, created.id)).toHaveLength(1);
+        });
+
+        it("the run of an instant the job has left does not close a job that is waiting on another", async () => {
+            ctx.clock.set("2026-08-04T12:00:00.000Z");
+            const created = await createJob(ctx.deps, {
+                ...base(),
+                schedule: { kind: "once", at: new Date("2026-08-04T12:00:00.000Z") },
+            });
+            await tick();
+            const [first] = await runsOfJob(ctx, created.id);
+            await claimRun(ctx.deps, { runId: first!.id, claimToken: "inngest-run-test-left-1" });
+            // Pointed at a new instant, which then comes round while the first run still works.
+            await updateJob(ctx.deps, ctx.companyId, created.id, {
+                schedule: { kind: "once", at: new Date("2026-08-04T12:30:00.000Z") },
+            });
+            ctx.clock.set("2026-08-04T12:30:01.000Z");
+            await tick();
+            const runs = await runsOfJob(ctx, created.id);
+            expect(runs.map(r => r.status)).toEqual(["running", "queued"]);
+            expect(await job(created.id)).toMatchObject({ status: "active", nextRunAt: null });
+
+            // The first run ends. It is not the run in the job's slot any more.
+            await end(first!.id, "inngest-run-test-left-1");
+            expect((await job(created.id)).status).toBe("active");
+            // The run in its slot ends: now the job is done.
+            await claimRun(ctx.deps, { runId: runs[1]!.id, claimToken: "inngest-run-test-left-2" });
+            await end(runs[1]!.id, "inngest-run-test-left-2");
+            expect((await job(created.id)).status).toBe("completed");
+        });
+
+        it("a skipped slot that a run-now already holds waits for that run", async () => {
+            ctx.clock.set("2026-08-05T12:00:00.000Z");
+            const at = new Date("2026-08-05T12:10:00.000Z");
+            const created = await createJob(ctx.deps, {
+                ...base(),
+                missedRunPolicy: "skip",
+                schedule: { kind: "once", at },
+            });
+            const manual = await createManualRun(ctx.deps, {
+                companyId: ctx.companyId,
+                jobId: created.id,
+                at,
+            });
+            await claimRun(ctx.deps, {
+                runId: manual.run.id,
+                claimToken: "inngest-run-test-skip-1",
+            });
+            // Found two hours late, the policy is to skip; but the slot has a run already.
+            ctx.clock.set("2026-08-05T14:10:00.000Z");
+            await tick();
+            expect(await job(created.id)).toMatchObject({ status: "active", nextRunAt: null });
+            expect((await runsOfJob(ctx, created.id)).map(r => r.status)).toEqual(["running"]);
+            await end(manual.run.id, "inngest-run-test-skip-1");
+            expect((await job(created.id)).status).toBe("completed");
+        });
+
+        it("saving the same instant again while its run works changes nothing, with or without a pause", async () => {
+            ctx.clock.set("2026-08-06T12:00:00.000Z");
+            const at = new Date("2026-08-06T12:00:00.000Z");
+            const created = await createJob(ctx.deps, {
+                ...base(),
+                schedule: { kind: "once", at },
+            });
+            await tick();
+            const [run] = await runsOfJob(ctx, created.id);
+            await claimRun(ctx.deps, { runId: run!.id, claimToken: "inngest-run-test-same-1" });
+            await pauseJob(ctx.deps, ctx.companyId, created.id);
+            const saved = await updateJob(ctx.deps, ctx.companyId, created.id, {
+                schedule: { kind: "once", at },
+                input: { note: "edited" },
+            });
+            // The input is saved; the job is not armed again for a slot it has had.
+            expect(saved).toMatchObject({
+                status: "paused",
+                nextRunAt: null,
+                input: { note: "edited" },
+            });
+            await end(run!.id, "inngest-run-test-same-1");
+            expect((await job(created.id)).status).toBe("completed");
+            expect(await runsOfJob(ctx, created.id)).toHaveLength(1);
+        });
+    });
+
     it("never fires a paused or an archived job", async () => {
         ctx.clock.set("2026-06-08T12:00:00.000Z");
         const start = new Date("2026-06-08T12:00:00.000Z");

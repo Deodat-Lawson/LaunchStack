@@ -701,11 +701,11 @@ export type FinishRunResult =
  *
  * "A one-time job is marked complete after a terminal outcome": the job row
  * is updated here, in the same transaction as the run, so the two can never
- * disagree. A manual run does not complete its job — the job's own slot has
- * not fired. Nor does the run of a one-time job that has since been given a
- * new instant: that job is armed again. A recurring job is not touched at
- * all: its next run was computed when this slot was taken and stays what it
- * was.
+ * disagree. Which run completes it is the run in the job's own slot, whoever
+ * started it (see below). A recurring job is not touched at all: its next
+ * run was computed when this slot was taken and stays what it was.
+ *
+ * The caller holds the job's row lock as well as the run's (`lockRunAndJob`).
  */
 export async function endRunInTx(
     tx: SchedulerTx,
@@ -772,24 +772,56 @@ export async function endRunInTx(
             );
     }
 
-    if (run.trigger !== "manual") {
-        // The job's slot was taken (it is disarmed) and this was its run, so
-        // the job is done. A paused job counts: pausing stops a job from
-        // firing, it does not undo a run already under way. A job that was
-        // given a new instant meanwhile is armed again, and is left alone.
-        await tx
-            .update(schedulerJobs)
-            .set({ status: "completed", completedAt: now, updatedAt: now })
-            .where(
-                and(
-                    eq(schedulerJobs.id, run.jobId),
-                    eq(schedulerJobs.scheduleKind, "once"),
-                    inArray(schedulerJobs.status, ["active", "paused"]),
-                    isNull(schedulerJobs.nextRunAt)
-                )
-            );
-    }
+    // A one-time job is done once two things have happened, in either order:
+    // its slot was taken (the job is disarmed), and the run in that slot has
+    // ended. This is the second of the two when the slot was taken first; the
+    // tick handles the other order. "Its slot" is the job's instant as it
+    // stands now, so a manual run for some other moment does not close the
+    // job, and neither does the run of an instant the job has since been
+    // moved away from. A paused job counts: pausing stops a job from firing,
+    // it does not undo a run already under way.
+    await tx
+        .update(schedulerJobs)
+        .set({ status: "completed", completedAt: now, updatedAt: now })
+        .where(
+            and(
+                eq(schedulerJobs.id, run.jobId),
+                eq(schedulerJobs.scheduleKind, "once"),
+                inArray(schedulerJobs.status, ["active", "paused"]),
+                isNull(schedulerJobs.nextRunAt),
+                eq(schedulerJobs.runAt, run.scheduledInstant)
+            )
+        );
     return updated!;
+}
+
+/**
+ * Lock a run for ending it: the job's row first, then the run's.
+ *
+ * Whether a one-time job is finished depends on both rows (is the job
+ * disarmed, has the run in its slot ended), and two transactions decide it:
+ * the tick, which holds the job's row while it takes a slot, and whatever
+ * ends the run. Both take the job's lock first, so one always sees the
+ * other's finished work instead of a half of it, and they cannot deadlock.
+ */
+async function lockRunAndJob(tx: SchedulerTx, runId: number): Promise<SchedulerRunRow | null> {
+    const [ref] = await tx
+        .select({ jobId: schedulerRuns.jobId })
+        .from(schedulerRuns)
+        .where(eq(schedulerRuns.id, runId))
+        .limit(1);
+    if (!ref) return null;
+    await tx
+        .select({ id: schedulerJobs.id })
+        .from(schedulerJobs)
+        .where(eq(schedulerJobs.id, ref.jobId))
+        .for("update");
+    const [run] = await tx
+        .select()
+        .from(schedulerRuns)
+        .where(eq(schedulerRuns.id, runId))
+        .for("update");
+    return run ?? null;
 }
 
 /**
@@ -809,11 +841,7 @@ export async function finishRun(
 ): Promise<FinishRunResult> {
     const now = deps.clock.now();
     const result = await deps.db.transaction(async tx => {
-        const [run] = await tx
-            .select()
-            .from(schedulerRuns)
-            .where(eq(schedulerRuns.id, args.runId))
-            .for("update");
+        const run = await lockRunAndJob(tx, args.runId);
         if (!run) return { finished: false, reason: "not_found" } as const;
         if (isTerminalRunStatus(run.status)) {
             return { finished: false, reason: "already_terminal", run } as const;
@@ -866,14 +894,11 @@ export async function cancelRun(
 ): Promise<{ cancelled: boolean; run: SchedulerRun }> {
     const now = deps.clock.now();
     const result = await deps.db.transaction(async tx => {
-        const [run] = await tx
-            .select()
-            .from(schedulerRuns)
-            .where(
-                and(eq(schedulerRuns.id, args.runId), eq(schedulerRuns.companyId, args.companyId))
-            )
-            .for("update");
-        if (!run) throw new SchedulerNotFoundError("run", args.runId);
+        const run = await lockRunAndJob(tx, args.runId);
+        // Another workspace's run is, to this caller, a run that does not exist.
+        if (!run || run.companyId !== args.companyId) {
+            throw new SchedulerNotFoundError("run", args.runId);
+        }
         if (isTerminalRunStatus(run.status)) return { cancelled: false, run } as const;
         const reason = args.reason?.trim();
         const ended = await endRunInTx(

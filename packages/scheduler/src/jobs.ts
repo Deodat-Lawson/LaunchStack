@@ -6,7 +6,7 @@
  * the job's current state lock its row first — the same lock the tick takes —
  * so an edit and a tick never interleave on one job.
  */
-import { and, asc, desc, eq, gt, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { ValidationError } from "@launchstack/runtime";
 
 import { InvalidScheduleError, SchedulerNotFoundError, SchedulerStateError } from "./errors";
@@ -142,6 +142,25 @@ function scheduleColumns(schedule: Schedule) {
     };
 }
 
+/**
+ * Is `schedule` the one the job already has? An interval given a `startAt` is
+ * never "the same": the caller is moving where its slots fall.
+ */
+function sameSchedule(row: SchedulerJobRow, schedule: Schedule, spec: ScheduleSpec): boolean {
+    if (row.scheduleKind !== schedule.kind) return false;
+    switch (schedule.kind) {
+        case "once":
+            return row.runAt?.getTime() === schedule.at.getTime();
+        case "interval":
+            return (
+                row.intervalSeconds === schedule.everySeconds &&
+                !(spec.kind === "interval" && spec.startAt !== undefined)
+            );
+        case "cron":
+            return row.cronExpression === schedule.expression && row.timezone === schedule.timezone;
+    }
+}
+
 function firstSlotOrThrow(schedule: Schedule, spec: ScheduleSpec, now: Date): Date {
     const slot = firstSlot(schedule, spec, now);
     if (!slot) {
@@ -262,19 +281,20 @@ async function insertJob(
     const now = deps.clock.now();
     return deps.db.transaction(async tx => {
         // A guard against a caller creating jobs in a loop, not an exact
-        // quota: two creations racing at the cap can both get in.
+        // quota: two creations racing at the cap can both get in. Only jobs
+        // that can still fire count; a finished one-time job is history.
         const [count] = await tx
             .select({ jobs: sql<number>`count(*)::int` })
             .from(schedulerJobs)
             .where(
                 and(
                     eq(schedulerJobs.companyId, job.companyId),
-                    ne(schedulerJobs.status, "archived")
+                    inArray(schedulerJobs.status, ["active", "paused"])
                 )
             );
         if ((count?.jobs ?? 0) >= deps.config.limits.maxJobsPerCompany) {
             throw new SchedulerStateError(
-                `This workspace already has ${deps.config.limits.maxJobsPerCompany} scheduled jobs`
+                `This workspace already has ${deps.config.limits.maxJobsPerCompany} active or paused scheduled jobs`
             );
         }
         const values = {
@@ -410,8 +430,9 @@ export async function listJobs(deps: SchedulerDeps, input: ListJobsInput): Promi
 
 /**
  * Change a job. A new schedule takes effect from now: the next slot is the
- * schedule's first slot after this moment, and slots of the old schedule
- * that had not fired are dropped.
+ * schedule's first slot after this moment, and a slot of the old schedule
+ * that was due and not yet taken is dropped. Saving the schedule the job
+ * already has is not a change, and drops nothing.
  */
 export async function updateJob(
     deps: SchedulerDeps,
@@ -481,10 +502,15 @@ export async function updateJob(
         }
         if (patch.schedule !== undefined) {
             const schedule = parseSchedule(patch.schedule, limits);
-            Object.assign(set, scheduleColumns(schedule), {
-                nextRunAt: firstSlotOrThrow(schedule, patch.schedule, now),
-                lastError: null,
-            });
+            // Saving the schedule a job already has changes nothing: not its
+            // next slot (one that is due and not yet taken stays due), and not
+            // whether a one-time job whose slot was taken is armed.
+            if (!sameSchedule(row, schedule, patch.schedule)) {
+                Object.assign(set, scheduleColumns(schedule), {
+                    nextRunAt: firstSlotOrThrow(schedule, patch.schedule, now),
+                    lastError: null,
+                });
+            }
         }
         const [updated] = await tx
             .update(schedulerJobs)

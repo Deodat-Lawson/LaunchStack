@@ -143,12 +143,17 @@ export interface Scheduler {
             reason?: string
         ): Promise<{ cancelled: boolean; run: SchedulerRun }>;
     };
-    /** One scheduler pass: create runs for due jobs, then deliver what is due. */
-    tick(): Promise<TickResult & { delivered: DrainResult }>;
+    /**
+     * One scheduler pass: create runs for due jobs, then deliver what is due.
+     * With `drain: false` it only creates the runs, for a host that delivers
+     * on a cadence of its own so that a slow Inngest cannot hold up the
+     * creation of slots (the worker does this).
+     */
+    tick(options?: { drain?: boolean }): Promise<TickResult & { delivered: DrainResult }>;
     /** Deliver due dispatches without looking for due jobs. */
     drain(): Promise<DrainResult>;
-    /** Rescue runs nothing is driving, then deliver their dispatches. */
-    reconcile(): Promise<ReconcileResult & { delivered: DrainResult }>;
+    /** Rescue runs nothing is driving, then (unless `drain: false`) deliver their dispatches. */
+    reconcile(options?: { drain?: boolean }): Promise<ReconcileResult & { delivered: DrainResult }>;
     backlog(): Promise<SchedulerBacklog>;
     /** The steps the Inngest functions call. */
     readonly executor: RunExecutor;
@@ -186,6 +191,22 @@ export interface Scheduler {
     };
 }
 
+/**
+ * What a subapp is handed: the jobs and runs of the workspace it names, and
+ * nothing else. The passes, the executor and the operator's cross-workspace
+ * reads stay with the host that built the scheduler.
+ */
+export type SchedulerClient = Pick<Scheduler, "jobs" | "runs">;
+
+/**
+ * The subapp's face of a scheduler. A separate object, not a narrower type on
+ * the same one, so that nothing reached through it leads to `admin`,
+ * `executor` or the passes.
+ */
+export function schedulerClient(scheduler: Scheduler): SchedulerClient {
+    return Object.freeze({ jobs: scheduler.jobs, runs: scheduler.runs });
+}
+
 export function createScheduler(options: SchedulerOptions): Scheduler {
     const logger = options.logger ?? silentLogger;
     const deps: SchedulerDeps = {
@@ -196,6 +217,54 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         emit: safeSink(options.onEvent, logger),
     };
     const { registry, publisher } = options;
+    const nothingDelivered: DrainResult = { sent: 0, failed: 0, abandoned: 0 };
+
+    /**
+     * Jobs this process could not take in a recent pass, and when it may try
+     * each again. A job whose transaction keeps failing would otherwise be
+     * retried on every pass and, in a full batch of such jobs, keep the jobs
+     * behind them from ever being looked at. Held in memory on purpose: it is
+     * a courtesy between the passes of one process, not a record, and a job
+     * that another worker takes simply drops out of it.
+     */
+    const backingOff = new Map<number, { until: number; failures: number }>();
+    const BACKING_OFF_LIMIT = 500;
+
+    async function createDueRuns(): Promise<TickResult> {
+        const before = deps.clock.now().getTime();
+        const exclude: number[] = [];
+        // Whatever has waited long enough may be tried in this pass. If it
+        // fails again it is entered again below, with a longer wait; if not,
+        // it is forgotten.
+        const tried = new Map<number, number>();
+        for (const [jobId, entry] of backingOff) {
+            if (entry.until > before) {
+                exclude.push(jobId);
+            } else {
+                tried.set(jobId, entry.failures);
+                backingOff.delete(jobId);
+            }
+        }
+        const result = await runSchedulerTick(deps, { excludeJobIds: exclude });
+        const after = deps.clock.now().getTime();
+        const { tickRetryBaseMs: base, tickRetryMaxMs: longest } = deps.config;
+        for (const jobId of result.failedJobIds) {
+            if (backingOff.size >= BACKING_OFF_LIMIT) break;
+            const failures = (tried.get(jobId) ?? 0) + 1;
+            backingOff.set(jobId, {
+                failures,
+                until: after + Math.min(base * 2 ** (failures - 1), longest),
+            });
+        }
+        // A job another worker holds is that worker's to finish; one whose row
+        // is locked by something stuck must not block the rest. Either way it
+        // sits out one short wait.
+        for (const jobId of result.deferredJobIds) {
+            if (backingOff.size >= BACKING_OFF_LIMIT) break;
+            backingOff.set(jobId, { failures: tried.get(jobId) ?? 0, until: after + base });
+        }
+        return result;
+    }
 
     return {
         registry,
@@ -242,17 +311,21 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
                 return result;
             },
         },
-        async tick() {
-            const result = await runSchedulerTick(deps);
-            return { ...result, delivered: await drainDispatches(deps, publisher) };
+        async tick(tickOptions = {}) {
+            const result = await createDueRuns();
+            const delivered =
+                tickOptions.drain === false
+                    ? nothingDelivered
+                    : await drainDispatches(deps, publisher);
+            return { ...result, delivered };
         },
         drain: () => drainDispatches(deps, publisher),
-        async reconcile() {
+        async reconcile(reconcileOptions = {}) {
             const result = await reconcileRuns(deps);
             const delivered =
-                result.dispatchIds.length > 0
+                reconcileOptions.drain !== false && result.dispatchIds.length > 0
                     ? await drainDispatches(deps, publisher)
-                    : { sent: 0, failed: 0, abandoned: 0 };
+                    : nothingDelivered;
             return { ...result, delivered };
         },
         async backlog() {

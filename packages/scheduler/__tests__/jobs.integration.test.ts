@@ -220,6 +220,54 @@ describe.skipIf(!TEST_DATABASE_URL)("jobs (integration)", () => {
         ctx.clock.set("2026-03-01T10:00:00.000Z");
     });
 
+    it("saving the schedule a job already has changes nothing; a different one starts from now", async () => {
+        ctx.clock.set("2026-03-05T08:00:00.000Z");
+        const cron = await createJob(
+            ctx.deps,
+            input({
+                schedule: { kind: "cron", expression: "0 9 * * *", timezone: "Europe/London" },
+            })
+        );
+        const every = await createJob(
+            ctx.deps,
+            input({ schedule: { kind: "interval", everySeconds: 3600 } })
+        );
+        expect(iso(cron.nextRunAt)).toBe("2026-03-05T09:00:00.000Z");
+        expect(iso(every.nextRunAt)).toBe("2026-03-05T09:00:00.000Z");
+
+        // 09:00 has come and no pass has taken it yet. The subapp saves the
+        // same schedule again, as one that re-registers its jobs at boot does.
+        ctx.clock.set("2026-03-05T09:00:03.000Z");
+        const cronAgain = await updateJob(ctx.deps, ctx.companyId, cron.id, {
+            name: "Renamed",
+            // Spelled differently, the same schedule.
+            schedule: { kind: "cron", expression: " 0  9 * * * ", timezone: "europe/london" },
+        });
+        const everyAgain = await updateJob(ctx.deps, ctx.companyId, every.id, {
+            schedule: { kind: "interval", everySeconds: 3600 },
+        });
+        // The due slot is still due, not dropped for tomorrow's or the next hour's.
+        expect(cronAgain.name).toBe("Renamed");
+        expect(iso(cronAgain.nextRunAt)).toBe("2026-03-05T09:00:00.000Z");
+        expect(iso(everyAgain.nextRunAt)).toBe("2026-03-05T09:00:00.000Z");
+
+        // A schedule that really is different takes effect from now.
+        const moved = await updateJob(ctx.deps, ctx.companyId, cron.id, {
+            schedule: { kind: "cron", expression: "0 9 * * *", timezone: "UTC" },
+        });
+        expect(iso(moved.nextRunAt)).toBe("2026-03-06T09:00:00.000Z");
+        // So does an interval given a start: that moves where its slots fall.
+        const rephased = await updateJob(ctx.deps, ctx.companyId, every.id, {
+            schedule: {
+                kind: "interval",
+                everySeconds: 3600,
+                startAt: new Date("2026-03-05T09:30:00.000Z"),
+            },
+        });
+        expect(iso(rephased.nextRunAt)).toBe("2026-03-05T09:30:00.000Z");
+        ctx.clock.set("2026-03-01T10:00:00.000Z");
+    });
+
     it("pauses and resumes; slots that passed while paused are not made up", async () => {
         ctx.clock.set("2026-03-10T00:00:00.000Z");
         const job = await createJob(
@@ -359,6 +407,24 @@ describe.skipIf(!TEST_DATABASE_URL)("jobs (integration)", () => {
             const [first] = await listJobs(capped, { companyId: other });
             await archiveJob(capped, other, first!.id);
             await expect(createJob(capped, input({ companyId: other }))).resolves.toBeTruthy();
+            // Nor do finished ones: a one-time job that has had its run is
+            // history, not a job that can still fire.
+            await expect(createJob(capped, input({ companyId: other }))).rejects.toBeInstanceOf(
+                SchedulerStateError
+            );
+            await ctx.handle.client`
+                UPDATE pdr_ai_v2_scheduler_jobs
+                SET status = 'completed', next_run_at = NULL, completed_at = now()
+                WHERE company_id = ${other.toString()} AND status = 'active'`;
+            for (let i = 0; i < 3; i++) {
+                await expect(createJob(capped, input({ companyId: other }))).resolves.toBeTruthy();
+            }
+            // Paused jobs can be resumed, so they still count.
+            const [toPause] = await listJobs(capped, { companyId: other, status: "active" });
+            await pauseJob(capped, other, toPause!.id);
+            await expect(createJob(capped, input({ companyId: other }))).rejects.toThrow(
+                "This workspace already has 3 active or paused scheduled jobs"
+            );
         } finally {
             await ctx.handle.client`DELETE FROM pdr_ai_v2_company WHERE id = ${other.toString()}`;
         }

@@ -189,4 +189,20 @@ describe("skills", () => {
         expect(bad.isError).toBe(true);
         expect(bad.content).toContain("not an IANA time zone");
     });
+
+    it("the clock skill takes the zones a schedule takes, and no others", async () => {
+        const context = testContext({ now: new Date("2026-07-01T12:00:00.000Z") });
+        const [tool] = typeof clockSkill.tools === "function" ? clockSkill.tools(context) : [];
+        // `Intl` alone would answer "BST" with Dhaka's clock: 6 in the evening, not 1 in the afternoon.
+        for (const abbreviation of ["BST", "IST", "PST", "+05:30"]) {
+            const refused = await tool!.run({ timeZone: abbreviation }, {});
+            expect(refused.isError).toBe(true);
+            expect(refused.content).toContain(`"${abbreviation}" is not an IANA time zone`);
+        }
+        const london = JSON.parse(
+            (await tool!.run({ timeZone: "europe/london" }, {})).content
+        ) as Record<string, unknown>;
+        expect(london.timeZone).toBe("Europe/London");
+        expect(String(london.nowLocal)).toContain("1:00:00 PM");
+    });
 });

@@ -13,6 +13,7 @@ import { defineAgentTool } from "@launchstack/llm";
 import { z } from "zod";
 
 import { WorkflowDefinitionError } from "./errors";
+import { canonicalTimeZone } from "./schedule/timezone";
 import type { SkillDefinition } from "./workflow";
 
 const SKILL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -113,10 +114,10 @@ export const clockSkill: SkillDefinition = defineSkill({
             run: input => {
                 let timeZone = "UTC";
                 if (input.timeZone) {
+                    // The same rule as a schedule's zone: IANA names only. `Intl`
+                    // alone would read "BST" as Dhaka and answer with confidence.
                     try {
-                        timeZone = new Intl.DateTimeFormat("en-US", {
-                            timeZone: input.timeZone,
-                        }).resolvedOptions().timeZone;
+                        timeZone = canonicalTimeZone(input.timeZone);
                     } catch {
                         return {
                             content: `"${input.timeZone}" is not an IANA time zone. Try "UTC" or a name like "Europe/London".`,

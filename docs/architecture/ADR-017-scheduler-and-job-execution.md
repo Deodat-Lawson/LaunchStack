@@ -38,7 +38,12 @@ child tasks finish.** One service does this for every subapp:
    the run for that scheduled instant, records the pending dispatch, and
    moves the schedule on: a recurring job to its next occurrence, a one-time
    job to disarmed (`next_run_at` null). The transaction commits all of it or
-   none of it.
+   none of it. A job whose transaction fails stays due, and that worker
+   leaves it alone for 5 seconds, then 10, doubling to 5 minutes, so one bad
+   row is neither hammered nor allowed to keep the jobs behind it from being
+   looked at. A pass is followed at once by the next only while it is
+   getting somewhere; a full batch it could do nothing with waits out the
+   interval like any other.
 3. **One slot, one run.** `(job_id, scheduled_instant)` is unique. Two ticks
    that reach the same slot — two workers, or a retry — produce one run.
 4. **Dispatch after commit, with a fixed event id.** After commit the
@@ -51,7 +56,10 @@ child tasks finish.** One service does this for every subapp:
    between commit and send leaves a pending row the next drain delivers. The
    id is `scheduler.run.<runId>.<generation>.<uuid>`, written once with the
    row; the random part keeps ids unique across a restored or rebuilt
-   database, where run ids repeat.
+   database, where run ids repeat. Sending is a loop of its own in the
+   worker, beside the one that takes slots: a send can wait on Inngest for
+   seconds, and an Inngest that is slow or down must not delay the creation
+   of runs, which needs only Postgres.
 5. **Schedules** are a one-time instant, a fixed interval, or a five-field
    cron expression read in an IANA time zone. The schedule math is in the
    package and has no dependency. Around a daylight-saving change a schedule
@@ -88,17 +96,26 @@ child tasks finish.** One service does this for every subapp:
 ### Record the outcome
 
 11. The worker saves the final status and result. **A one-time job is marked
-    complete after a terminal outcome**, in the same transaction as the run,
-    and its run history stays. That holds when the job was paused while its
-    run was under way; a job given a new instant meanwhile is armed again and
-    completes after that one instead. **A recurring job keeps its previously
-    calculated next run**: recording an outcome never touches the schedule.
+    complete after a terminal outcome**, and its run history stays. The rule
+    has two halves — the job's slot has been taken (it is disarmed), and the
+    run in that slot has ended — and whichever comes second completes the
+    job, in its own transaction: the end of the run when the tick took the
+    slot first, or the tick when it finds the slot already holds a finished
+    run. The run in the slot need not be the tick's: a run started by hand
+    for the job's own instant counts. It holds when the job was paused while
+    its run was under way; a job given a new instant meanwhile is armed again
+    and completes after that one instead. Both paths take the job row's lock
+    before the run row's, so they cannot deadlock or miss each other. **A
+    recurring job keeps its previously calculated next run**: recording an
+    outcome never touches the schedule.
 12. **Missed-run policy.** A slot found more than the job's grace late
     (default 60 s) — typically after the worker was down — is handled by the
     job's policy: `run_late` runs every overdue slot, in order;
     `catch_up_once` (the default) runs the most recent one once and counts
     the others on it; `skip` records one skipped run for the gap and runs
-    nothing.
+    nothing. Whatever a job asks for, a slot gets at least 15 seconds of
+    grace, or three tick intervals if that is longer: a grace shorter than
+    the loop's own rhythm would call every slot missed.
 13. **Children that do not deliver.** A child failure or timeout is recorded
     on the child. For a job that allows partial results the parent finishes
     as `partial` and names what is missing (`missing` on the run, and in what
@@ -143,7 +160,11 @@ child tasks finish.** One service does this for every subapp:
     functions stay in `apps/web/src/server/inngest/functions` and are served
     by the worker, like every other function (ADR-003).
 19. **Tenancy.** Every subapp-facing call takes the workspace and filters on
-    it. Reads across workspaces exist only on `admin`, for the operator CLI.
+    it. A subapp is handed only `jobs` and `runs` (`getScheduler()`); the
+    passes, the executor and `admin` — the reads across workspaces, for the
+    operator CLI — are a separate object that only the worker and the
+    scheduler's own Inngest functions import, and a test fails if anything
+    else in the web app does.
 20. **Model calls** happen only inside Inngest steps that have entered the
     workspace's model scope, so a workspace's own endpoint is used when it
     has one and usage is counted under the workflow's feature (or "Scheduled
@@ -165,8 +186,9 @@ child tasks finish.** One service does this for every subapp:
 - **Children as rows of the runs table.** Rejected: the one-run-per-slot key
   would need a partial index, and nothing in the design asks for a child to
   have children.
-- **A cron library.** Rejected for a brick that otherwise depends on nothing
-  outside the monorepo; the logic is about 900 lines and is tested against a
+- **A cron library.** Rejected: the brick adds no dependency to the
+  repository (it uses `drizzle-orm` and `zod`, which its neighbours already
+  bring); the logic is about 1,000 lines and is tested against a
   minute-by-minute oracle across time zones, by tests written independently
   of it.
 
@@ -175,10 +197,17 @@ child tasks finish.** One service does this for every subapp:
 - A subapp gets a schedule, exactly-once slots, durable dispatch, parallel
   child agents and a recorded outcome by registering a workflow and creating
   a job. No subapp uses it yet.
-- The worker runs one more loop: two small indexed queries per pass (5 s by
-  default) when nothing is due, one for due jobs and one for due dispatches.
-  `SCHEDULER_ENABLED=false` turns the loop off in a worker that should only
-  host functions.
+- The worker runs two more loops, one taking slots and one sending: two
+  small indexed queries per interval (5 s by default) when nothing is due,
+  one for due jobs and one for due dispatches. `SCHEDULER_ENABLED=false`
+  switches both off in a worker that should only host functions. With them
+  off everywhere nothing is sent, re-sent, expired or timed out either,
+  until a loop is back.
+- A deploy stops whatever step is under way. Inngest runs the step again
+  (three attempts in all), which repeats that phase's model calls; nothing
+  is recorded twice.
+- A job with no creator is checked against nobody's AI allowance, and there
+  is no spending limit per workspace.
 - A deployment whose worker is not registered with Inngest creates runs that
   stay queued, are re-dispatched, and fail as `never_started` after a day.
   The runbook's smoke check finds this in seconds.

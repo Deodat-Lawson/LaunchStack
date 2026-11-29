@@ -61,8 +61,18 @@ const runs = await getScheduler().runs.list({ companyId: ctx.companyId, jobId: j
 const run = await getScheduler().runs.get(ctx.companyId, runs[0].id); // with its child tasks
 ```
 
+`getScheduler()` gives a subapp `jobs` and `runs` and nothing else. Every
+call names the workspace it acts for; another workspace's job or run is
+reported as not found.
+
 `packages/scheduler/__tests__/usage-example.integration.test.ts` is this
 example, compiled and run against a database.
+
+Model calls are counted against `createdBy`, and a run's first phase is
+refused when that person is at their AI allowance. A job created without
+`createdBy` is checked against nobody's allowance, and there is no spending
+limit per workspace: a subapp that creates jobs on a system's behalf has to
+decide who pays.
 
 ## What a run does
 
@@ -114,7 +124,7 @@ spending model calls.
 
 | Kind     | Spec                                           | Next slot                                |
 | -------- | ---------------------------------------------- | ---------------------------------------- |
-| one-time | `{ kind: "once", at: Date }`                   | that instant; then the job is disarmed   |
+| one-time | `{ kind: "once", at: Date }`                   | that instant; then the job has no more   |
 | interval | `{ kind: "interval", everySeconds, startAt? }` | previous slot + interval (minimum 60 s)  |
 | cron     | `{ kind: "cron", expression, timezone? }`      | the next match in the zone (default UTC) |
 
@@ -123,6 +133,15 @@ its slots fall; if it is already past, the first slot is the next one on that
 grid, so "hourly since January" created today first runs at the top of the
 next hour. A one-time job whose instant is already past is found late, and
 the missed-run policy below decides what happens.
+
+A one-time job is `completed` once the run for its instant has ended —
+whether the schedule started that run or `runNow` did, for that same
+instant. Until then it stays `active` (or `paused`) with no next slot.
+
+Saving a job with the schedule it already has changes nothing about when it
+runs. A different schedule replaces the old one from that moment: the next
+slot is worked out afresh, and a slot of the old schedule that was due and
+not yet taken does not run.
 
 Cron is the five-field form (`minute hour day-of-month month day-of-week`)
 with lists, ranges, steps, month and weekday names, and `@hourly`, `@daily`,
@@ -145,7 +164,10 @@ One slot is one run: `(job id, scheduled instant)` is unique in the database.
 ## When a slot is found late
 
 A slot found more than `misfireGraceSeconds` late (default 60) was missed —
-usually because the worker was down. `missedRunPolicy` says what happens:
+usually because the worker was down. Every slot gets at least 15 seconds,
+or three of the worker's tick intervals if that is longer, whatever the job
+asks for: a few seconds late is how a working loop finds a slot.
+`missedRunPolicy` says what happens to a missed one:
 
 | Policy                    | What runs                         | What is recorded                                                   |
 | ------------------------- | --------------------------------- | ------------------------------------------------------------------ |
@@ -212,12 +234,20 @@ does not know what day it is and a scheduled agent has to.
 | `./schedule` | schedule math on its own: `parseSchedule`, `nextSlot`, `decideSlot`, `parseCron`, `nextCronOccurrence`          |
 | `./testing`  | `scriptedModel`, `manualClock`, `recordingPublisher`, `workflowContext`                                         |
 
-`Scheduler` has three faces. Subapps use `jobs` (`create`, `ensure`, `get`,
+A subapp is handed a `SchedulerClient`: `jobs` (`create`, `ensure`, `get`,
 `getByKey`, `list`, `update`, `pause`, `resume`, `archive`, `runNow`) and
-`runs` (`get`, `list`, `cancel`); every call takes the workspace and cannot
-see another's rows. The worker drives `tick`, `drain` and `reconcile`. The
-Inngest functions step through `executor`. `admin` is for the operator CLI
-only.
+`runs` (`get`, `list`, `cancel`). Every call takes the workspace and cannot
+see another's rows. In the web app that is `getScheduler()` from
+`~/server/scheduler`.
+
+The whole `Scheduler` has more, for the host only: `tick`, `drain`,
+`reconcile` and `backlog` for the worker's loops, `executor` for the Inngest
+functions to step through, and `admin` — reads across workspaces and the
+runbook's repairs — for the operator CLI. In the web app it is
+`getSchedulerRuntime()` in `~/server/scheduler/runtime`, which feature code
+does not import (`apps/web/__tests__/server/scheduler-runtime-boundary.test.ts`
+holds that line). `schedulerClient(scheduler)` makes the narrow face from the
+whole one.
 
 Errors: `ValidationError` / `InvalidScheduleError` (the caller's input),
 `SchedulerNotFoundError`, `SchedulerStateError` (the job's state does not
@@ -249,12 +279,20 @@ play the worker's steps; `model.calls` holds what the model was shown.
 ## Configuration
 
 Nothing here reads `process.env`. `createScheduler({ config })` takes
-overrides for the batch sizes, the dispatch backoff, the re-dispatch and
+overrides for the batch sizes, how long a job the loop could not take is left
+alone, the least grace a slot gets, the dispatch backoff, the re-dispatch and
 expiry thresholds, how often a working phase looks for a cancellation, and
-the limits (children per run, input and result sizes, jobs per workspace); `DEFAULT_SCHEDULER_CONFIG` is what a deployment gets
+the limits (children per run, input and result sizes, active or paused jobs
+per workspace); `DEFAULT_SCHEDULER_CONFIG` is what a deployment gets
 otherwise. The worker's own switches (`SCHEDULER_ENABLED`,
 `SCHEDULER_TICK_MS`, `SCHEDULER_RECONCILE_INTERVAL_MS`) are in
 `apps/worker/src/env.ts`.
+
+A host that runs the passes itself should run them as the worker does
+(`apps/worker/src/scheduler-loop.ts`): `tick({ drain: false })` and
+`reconcile({ drain: false })` on one loop and `drain()` on another, so that
+an Inngest that is slow to answer cannot delay the taking of slots; and
+`minMisfireGraceMs` set with `minMisfireGraceForTick(tickMs)`.
 
 ## Stability
 

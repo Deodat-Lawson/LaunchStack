@@ -1,9 +1,10 @@
 # Runbook: Scheduler and Job Execution
 
 The scheduler (ADR-017) turns due jobs into runs and has agents carry them
-out. `apps/worker` does all of it: a loop finds due jobs and hands their runs
-to Inngest, and two Inngest functions the worker serves (`scheduler-run`,
-`scheduler-child-task`) execute them. Postgres is the record throughout.
+out. `apps/worker` does all of it: one loop finds due jobs and creates their
+runs, a second sends those runs to Inngest, and two Inngest functions the
+worker serves (`scheduler-run`, `scheduler-child-task`) execute them.
+Postgres is the record throughout.
 
 | Table                             | Holds                                                      |
 | --------------------------------- | ---------------------------------------------------------- |
@@ -35,16 +36,21 @@ writes one audit line to stderr.
 ## Health signals
 
 - `GET :8020/readyz` on the worker includes
-  `"scheduler": {"enabled": true, "lastTickAgeMs": 812, "lastError": null, "ticks": 5120}`.
-  `lastTickAgeMs` should stay near `SCHEDULER_TICK_MS` (5000 by default). A
-  value that keeps growing means the loop is stuck; `lastError` says what the
-  last pass threw. The probe still answers 200: a stalled scheduler must not
-  take ingestion out of rotation.
+  `"scheduler": {"enabled": true, "lastTickAgeMs": 812, "lastError": null, "ticks": 5120, "lastDrainAgeMs": 2104, "lastDrainError": null}`.
+  `lastTickAgeMs` is the loop that takes due slots, `lastDrainAgeMs` the loop
+  that sends runs to Inngest. Both should stay near `SCHEDULER_TICK_MS` (5000
+  by default). A value that keeps growing means that loop is stuck;
+  `lastError` and `lastDrainError` say what its last pass threw. The two do
+  not wait for each other: while Inngest is not answering, a sending pass can
+  take minutes (each send waits up to 15 seconds) and slots are still taken
+  on time. A worker started with `SCHEDULER_ENABLED=false` reports
+  `{"enabled": false}`. The probe still answers 200: a stalled scheduler must
+  not take ingestion out of rotation.
 - `GET :8020/metrics` (bearer `METRICS_SCRAPE_TOKEN`):
 
   | Metric                                                                                  | Watch for                                                                       |
   | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-  | `pdr_scheduler_due_jobs`, `pdr_scheduler_oldest_due_lag_seconds`                        | due jobs piling up: the loop is off, stuck, or cannot reach the database        |
+  | `pdr_scheduler_due_jobs`, `pdr_scheduler_oldest_due_lag_seconds`                        | due jobs piling up: the loop is switched off, stuck, or failing                 |
   | `pdr_scheduler_pending_dispatches`, `pdr_scheduler_oldest_pending_dispatch_age_seconds` | runs not reaching Inngest                                                       |
   | `pdr_scheduler_dispatches_total{result="failed"}`                                       | sends failing (Inngest down, wrong event key)                                   |
   | `pdr_scheduler_queue_wait_seconds`                                                      | time from run created to claimed; high means Inngest is slow to start functions |
@@ -52,6 +58,12 @@ writes one audit line to stderr.
   | `pdr_scheduler_runs_finished_total{subapp,status}`                                      | failure and timeout rates per subapp                                            |
   | `pdr_scheduler_reconciled_total{action}`                                                | `redispatched`, `expired`, `timed_out`: each is a run the normal path lost      |
   | `pdr_scheduler_slots_skipped_total`, `pdr_scheduler_jobs_paused_total`                  | slots skipped after a gap; jobs the scheduler paused                            |
+
+  The gauges in the first, second and fifth rows are read from Postgres
+  every 15 seconds on a timer of their own, on every worker, whether or not
+  it runs the loops — so they keep reporting when a loop is the thing that
+  stopped. If the worker cannot reach the database they keep their last
+  values and it logs "scheduler backlog metrics refresh failed".
 
 - Worker logs are JSON lines. Every run has a `traceId`; filter on it, or on
   `runId`, to follow one run from "scheduler created a run" to "scheduler run
@@ -109,6 +121,13 @@ SELECT d.id, d.run_id, d.generation, d.attempts, d.next_attempt_at, d.last_error
 FROM pdr_ai_v2_scheduler_dispatches d WHERE d.status = 'pending' ORDER BY d.next_attempt_at;
 ```
 
+A dispatch is `pending` (still to send), `sent`, or `abandoned`. Abandoned
+means the run no longer needed sending when its turn came: it was cancelled
+or had expired, a newer dispatch replaced it, or an earlier send that the
+worker gave up waiting on had reached Inngest after all and the run was
+already claimed. An `abandoned` dispatch on a run that finished is that last
+case, and nothing is wrong.
+
 ## A job did not run
 
 1. `jobs show <jobId>`. Check `status`:
@@ -119,7 +138,12 @@ FROM pdr_ai_v2_scheduler_dispatches d WHERE d.status = 'pending' ORDER BY d.next
    - `completed` — a one-time job that already had its run.
    - `archived` — removed from use. It cannot be resumed; create a new job.
 2. `status` is `active`: look at `nextRunAt`. In the future — it is not due.
-   In the past — the loop is not running it; see "Health signals".
+   In the past — the loop is not running it; see "Health signals". If the
+   worker log has "scheduler tick failed for a job" for it, the loop cannot
+   write its run: it leaves the job alone for 5 seconds, then 10, doubling to
+   5 minutes, and carries on with the others meanwhile. Empty, on a one-time
+   job — its run is under way; the job becomes `completed` when that run
+   ends.
 3. Look at its runs. A `skipped` run with `errorCode: "missed"` means the slot
    was found late and the job's policy is `skip`; `missedSlots` says how many
    more slots that one row stands for.
@@ -128,7 +152,9 @@ FROM pdr_ai_v2_scheduler_dispatches d WHERE d.status = 'pending' ORDER BY d.next
 
 Nothing needs doing. When the loop comes back it finds each overdue job and
 applies the job's `missed_run_policy` to slots more than
-`misfire_grace_seconds` late:
+`misfire_grace_seconds` late (and never less than 15 seconds late, or three
+tick intervals if that is longer: finding a slot a few seconds after its time
+is how a working loop finds it):
 
 | Policy                    | What you will see                                                                                        |
 | ------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -166,8 +192,12 @@ To make a specific job run now regardless: `jobs run-now <jobId> --actor <you>`.
 - `waiting_for_children` is normal while children work. The parent stops
   waiting at `deadline_at` (claim time plus the job's `run_timeout_seconds`)
   or when every child has ended, whichever is first.
-- If the worker died mid-run, Inngest retries the step when the worker is
-  back; every step re-reads where the run is, so nothing is done twice.
+- If the worker died mid-run — a deploy does this to whatever is under way —
+  Inngest retries the step when the worker is back. Every step re-reads where
+  the run is, so nothing is recorded twice; a phase that was interrupted
+  starts again, so its model calls are made again. A step is tried three
+  times in all; after that the run fails as `run_failed`, or the child as
+  `child_failed` and the parent carries on without it.
 - If nothing finishes it, the reconciler marks it `timed_out`
   (`deadline_exceeded`) 15 minutes after the deadline.
 - To stop a run now: `runs cancel <runId> --actor <you> --reason "<why>"`.
@@ -221,12 +251,12 @@ parent's result is not rewritten when a late child comes in.
 
 ## Turning things off
 
-| To stop        | Do                                                                                                                                                                                                                                |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| one job        | `jobs pause <jobId> --actor <you>` (runs already created carry on)                                                                                                                                                                |
-| one run        | `runs cancel <runId> --actor <you>`                                                                                                                                                                                               |
-| all scheduling | set `SCHEDULER_ENABLED=false` on the worker and restart it. Runs already handed to Inngest still execute; no new ones are created. Slots that pass meanwhile are handled by each job's missed-run policy when you turn it back on |
-| everything     | stop the worker. Nothing is lost: due jobs stay due and pending dispatches stay pending                                                                                                                                           |
+| To stop        | Do                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| one job        | `jobs pause <jobId> --actor <you>` (runs already created carry on)                                                                                                                                                                                                                                                                                                                                                                                                         |
+| one run        | `runs cancel <runId> --actor <you>`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| all scheduling | set `SCHEDULER_ENABLED=false` on every worker and restart them. Their loops stop altogether: no slot is taken, no pending dispatch is sent, and nothing re-sends, expires or times out runs. Runs Inngest already has still execute and record their results. A run a subapp starts by hand is still sent once by the web app; `jobs run-now` from the CLI stays `queued` until a loop is back. Slots that pass meanwhile are handled by each job's missed-run policy then |
+| everything     | stop the worker. Nothing is lost: due jobs stay due and pending dispatches stay pending                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## Tuning
 
@@ -234,22 +264,29 @@ Worker environment (validated at startup, `apps/worker/src/env.ts`):
 
 | Variable                          | Default | What it does                                                                     |
 | --------------------------------- | ------- | -------------------------------------------------------------------------------- |
-| `SCHEDULER_ENABLED`               | on      | `false`, `0`, `off` or `no` turns the loop off                                   |
+| `SCHEDULER_ENABLED`               | on      | `false`, `0`, `off` or `no` switches this worker's loops off                     |
 | `SCHEDULER_TICK_MS`               | 5000    | how often due jobs are looked for; a job starts at most this long after its slot |
-| `SCHEDULER_RECONCILE_INTERVAL_MS` | 60000   | how often stuck runs are rescued and the backlog gauges refreshed                |
+| `SCHEDULER_RECONCILE_INTERVAL_MS` | 60000   | how often runs that nothing is driving are rescued                               |
+
+All three are passed through by both Compose files.
 
 The rest is code (`DEFAULT_SCHEDULER_CONFIG` in `packages/scheduler/src/config.ts`):
-25 due jobs per pass (a full batch is followed by the next pass at once),
-dispatch backoff 5 s doubling to 5 min, re-dispatch after 10 min up to 5
-times, queued expiry 24 h, finish allowance 15 min, a look for cancellation
-every 5 s while a phase works, at most 12 children per run, inputs up to
-64 KB, results up to 512 KB, 1000 jobs per workspace.
+25 due jobs per pass (a pass that dealt with a full batch is followed by the
+next at once; one that got nowhere waits out the interval), a job the loop
+could not take left alone for 5 s doubling to 5 min, at least 15 s of grace
+for every slot (three tick intervals if that is longer), 50 dispatches per
+sending pass, dispatch backoff 5 s doubling to 5 min, re-dispatch after
+10 min up to 5 times, queued expiry 24 h, finish allowance 15 min, a look
+for cancellation every 5 s while a phase works, at most 12 children per run,
+inputs up to 64 KB, results up to 512 KB, 1000 active or paused jobs per
+workspace.
 Per-job settings (`missed_run_policy`, `misfire_grace_seconds`,
 `allow_partial_results`, `run_timeout_seconds`, `child_timeout_seconds`) are
 set by the subapp that creates the job.
 
-Several workers can run the loop at once: a job row is locked while its slot
-is taken, and a slot can only ever have one run.
+Several workers can run the loops at once: a job row is locked while its
+slot is taken, a slot can only ever have one run, and a dispatch is claimed
+by one sender at a time.
 
 ## Pruning history
 
@@ -274,13 +311,22 @@ Inngest dev server in Docker and the real worker process on free ports, runs
 every scenario, and removes all of it. It needs Docker and a Postgres it may
 create a database in (`SCHEDULER_E2E_ADMIN_DATABASE_URL`; by default the
 local test container on port 5434). It exits 0 only if every scenario passed
-and the worker stopped cleanly. About ten minutes.
+and the worker stopped cleanly. About twelve minutes.
 
-The scenarios: children in parallel through `step.invoke`; a run that needs
-no children; a recurring job across two slots; two workers on one database;
-Inngest stopped and started again; a failed child and a slow one on a job
-that allows partial results; a child that runs out of its own time; a strict
-job; a cancel; the worker killed mid-run; `/readyz` and `/metrics`.
+The scenarios, by the name `--only` takes: `parallel` (children in parallel
+through `step.invoke`), `direct` (a run that needs no children), `recurring`
+(a recurring job across two slots), `two-workers` (two workers on one
+database), `inngest-outage` (Inngest stopped and started again),
+`inngest-hang` (Inngest accepting connections and never answering: slots are
+still taken on time), `partial` (a failed child and a slow one on a job that
+allows partial results), `child-timeout` (a child that runs out of its own
+time), `queued-children` (more children than run at once: the ones that
+start late still get their full time), `no-partial` (a strict job),
+`cancel` (a cancel in the database), `cancel-inngest` (a cancel through the
+service: Inngest stops the functions too), `worker-killed` (the worker
+killed mid-run), `kill-switch` (a worker started with
+`SCHEDULER_ENABLED=false`), `observability` (`/readyz` and `/metrics`) and
+`operator-cli` (this runbook's commands against the running stack).
 `--only parallel,cancel` runs some of them. `--real-model` adds two runs of
 the `scheduler/brief` agent against the chat model in `CHAT_BASE_URL` /
 `CHAT_API_KEY`: one given three parts, which it delegates to three child

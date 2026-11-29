@@ -278,7 +278,9 @@ function phaseFault(
 }
 
 function lengthOf(ms: number): string {
-    return ms >= 60_000 ? `${Math.round(ms / 60_000)} minutes` : `${Math.round(ms / 1000)} seconds`;
+    const [count, unit] =
+        ms >= 60_000 ? [Math.round(ms / 60_000), "minute"] : [Math.round(ms / 1000), "second"];
+    return `${count} ${unit}${count === 1 ? "" : "s"}`;
 }
 
 /** What a step knows about the run it is for, as far as it has got: for its error line. */

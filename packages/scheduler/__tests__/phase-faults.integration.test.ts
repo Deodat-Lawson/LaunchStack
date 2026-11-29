@@ -1316,7 +1316,7 @@ describe.skipIf(!TEST_DATABASE_URL)("phase faults (integration)", { timeout: 20_
                 status: "timed_out",
                 errorCode: "phase_time_limit",
                 errorMessage:
-                    "The phase was stopped after 1 seconds, the longest one phase may work; the run's own time limit had not been reached. Split the work into child tasks.",
+                    "The phase was stopped after 1 second, the longest one phase may work; the run's own time limit had not been reached. Split the work into child tasks.",
             });
             // The run's own deadline was not what stopped it: by the
             // scheduler's clock, which did not move, it is an hour away.

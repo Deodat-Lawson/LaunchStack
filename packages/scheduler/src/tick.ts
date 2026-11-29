@@ -28,10 +28,11 @@
  *   stepped over until the next round, so one workspace's backlog is never
  *   taken whole in front of a slot of another's that has only just come due.
  * - A job whose transaction fails for a reason of the database's (it is
- *   read-only, it is going away) is tried again on the next pass but one,
- *   and the pass carries on past it like past any other: a pass never stops
- *   for what some jobs meet, which might be theirs alone. Only the first few
- *   failures of a pass are logged one by one; one line says how many more.
+ *   read-only, it is going away) is left alone for the shortest wait and
+ *   tried again after it (see `createDueRuns` in ./service.ts), and the pass
+ *   carries on past it like past any other: a pass never stops for what some
+ *   jobs meet, which might be theirs alone. Only the first few failures of a
+ *   pass are logged one by one; one line says how many more.
  */
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { company } from "@launchstack/store/schema";

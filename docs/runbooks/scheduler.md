@@ -478,7 +478,7 @@ Inngest dev server in Docker and the real worker process on free ports, runs
 every scenario, and removes all of it. It needs Docker and a Postgres it may
 create a database in (`SCHEDULER_E2E_ADMIN_DATABASE_URL`; by default the
 local test container on port 5434). It exits 0 only if every scenario passed
-and the worker stopped cleanly. About twelve minutes.
+and the worker stopped cleanly. About ten minutes.
 
 The scenarios, by the name `--only` takes: `parallel` (children in parallel
 through `step.invoke`), `direct` (a run that needs no children), `recurring`

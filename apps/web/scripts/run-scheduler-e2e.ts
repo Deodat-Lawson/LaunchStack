@@ -1326,12 +1326,13 @@ const scenarios: Array<{
         id: "cancel-after-end",
         title: "A child still working after its run has ended is stopped by cancelling that run: its work stops within seconds and its row stays cancelled",
         async run(stage: Stage, check: Check) {
-            // The parent has 8 s; part-2 would work for a minute and a half.
+            // The parent has 10 s, the least a run may be given; part-2 would
+            // work for a minute and a half.
             const job = await oneTimeJob(
                 stage,
                 "E2E cancel after end",
                 { children: 2, slowChildren: { "part-2": 90_000 } },
-                { allowPartialResults: true, runTimeoutSeconds: 8, childTimeoutSeconds: 300 }
+                { allowPartialResults: true, runTimeoutSeconds: 10, childTimeoutSeconds: 300 }
             );
             const run = await finishedRun(stage, job.id, 120_000);
             const straggler = run.children.find(child => child.childKey === "part-2");
@@ -1450,11 +1451,15 @@ const scenarios: Array<{
                     SELECT id FROM pdr_ai_v2_scheduler_jobs
                     WHERE id IN (${job.id}, ${heldSlot.id}) FOR UPDATE`;
                 // To the reconciler the run now looks like one whose worker
-                // died: twenty minutes past its deadline. It has to end it,
-                // and for that it needs the row that is held.
+                // died: twenty minutes past its deadline, and nothing written
+                // to it since. (A run written to after its deadline is one
+                // whose last phase began late, and is given its allowance
+                // from then.) It has to end it, and for that it needs the row
+                // that is held.
                 await stage.handle.client`
                     UPDATE pdr_ai_v2_scheduler_runs
-                    SET deadline_at = now() - interval '20 minutes'
+                    SET deadline_at = now() - interval '20 minutes',
+                        updated_at = now() - interval '20 minutes'
                     WHERE id = ${waiting.id}`;
                 const base = (await stage.scheduler.now()).getTime();
                 for (const [index, offset] of [1500, 3500, 5500, 7500, 9500].entries()) {

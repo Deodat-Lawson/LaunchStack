@@ -449,6 +449,13 @@
       "when": 1795936668832,
       "tag": "20261129071748_vantage_v2_owner_todo",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795938732484,
+      "tag": "20261129075212_vantage_authority_batch_context_inserts",
+      "breakpoints": true
     }
   ]
 }

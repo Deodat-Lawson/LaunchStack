@@ -367,3 +367,28 @@ Migration 64 replaces only the context-chunk INSERT row trigger. Its statement t
 The full focused run passed 59 tests across five PostgreSQL and bounded-authority suites. Web TypeScript, focused lint and the migration chain check passed.
 
 **Residual merge gate.** The bounded change reduces tail latency and epoch writes. Same-company chunk p95 remains material against the disabled control. Document and version writes still serialize on the tenant epoch. Before clearing this gate, test a document/version batching design that preserves lock ordering and authority fencing, then rerun a production-shaped write/read soak. The local full matrices and wait receipts are in `test-output/overnight-vantage-authority-bench/{9f4ba8d1d2e5443c,74f263cee10e44d9}/`. The earlier discarded smoke setup receipts record fixture JSON typing errors and are excluded from these results.
+
+## Final verification
+
+The implementation verified at `60d7bcf8bb5d459511ef4eba490ad8d1623a91ad`. All checks used offline settings and only disposable test databases. Local receipts are under `test-output/overnight-vantage-final/receipts/final-60d7bcf8/`.
+
+| Check | Result |
+| --- | --- |
+| Workspace typecheck | Passed |
+| Full lint at 10,240 MB heap | Passed, 0 errors and 26 pre-existing warnings |
+| Full package suites | Passed in all 18 workspaces, 2,208 tests passed, 1 host symlink skip |
+| Full web suite | 818 suites passed, 5 skipped. 10,199 tests passed, 9 skipped, 0 failed. The new PostgreSQL suites ran. |
+| `pnpm build` | Passed in an isolated source archive, 212 of 212 static pages. The existing `html-to-docx` and `lru-cache` import warning remains. |
+| Disposable test and demo migrations | Four test databases prepared. The original demo database verified all 65 product entries. |
+
+At `b4fe8c81` the first package run reproduced the documented Scenario worker-convergence flake. The Scenario source and tests are unchanged from the overnight start. That run had 2,207 passes, 1 skip and 1 failure. The complete rerun passed the Scenario test. The first lint run exposed three type-safety errors in the new schema traversal and the injected request fixture. The verification pin contains their narrow corrections, with all 112 focused pipeline tests passing. The older in-flight web run was superseded by the full run at the corrected pin. Archived dependency installation hit Windows path length limits. The exact-pin production build passed using the existing installed dependencies and a separate build output directory.
+
+## Morning summary
+
+- **503 recovery.** Bounded authority work restores transaction timeouts after success. Report and task operations can recover classified contention, and the review history authority check rolls back separately from list reads. The historical detail and task 503s lacked a recorded underlying SQL error.
+- **Brief admission.** The owner has an active admitted brief. The 10 live reviews admitted one. Overlength facts and arrays, unsupported numeric inputs and two Judge refusals remain. Estimated overnight spend was USD 0.06793556 across 78 settled requests.
+- **Owner progress.** Approved owner tasks now enter To do and support cancellation and completion with a persisted note.
+- **Localized UI.** Required Context, separate Settings and the full English and Chinese browser flows passed. Sixteen screenshots are available locally.
+- **Merge gate.** Chunk-insert batching improved same-company tails. Same-company document and chunk contention remains material. Clear it with a verified write/read soak while retaining the authority lock. Brief admission remains below the 8/10 target.
+
+Verified code HEAD is `60d7bcf8bb5d459511ef4eba490ad8d1623a91ad` on `vantage/port-to-main-20261123`. This report is the documentation-only follow-up. The final demo handoff records the running branch HEAD, listener checks and database continuity in local receipt `test-output/vantage-v2-demo-a6683001/overnight-worker-restart-receipt.json`. The demo URL is `http://localhost:3393`.

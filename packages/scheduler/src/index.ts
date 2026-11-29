@@ -8,6 +8,10 @@
  */
 export * from "./types";
 export * from "./errors";
+// The engine's own error for a caller's mistake, which this service raises
+// for bad input; here so that a subapp can catch it by importing one package.
+export { ValidationError } from "@launchstack/runtime";
+export { createDatabaseClock, type DatabaseClock, type DatabaseClockOptions } from "./clock";
 export * from "./schedule";
 export {
     DEFAULT_SCHEDULER_CONFIG,
@@ -19,6 +23,7 @@ export {
 } from "./config";
 export type { DispatchMessage, RunPublisher, SchedulerEvent, SchedulerEventSink } from "./ports";
 export type {
+    JobSchedule,
     SchedulerChildTask,
     SchedulerJob,
     SchedulerRun,
@@ -27,7 +32,7 @@ export type {
 } from "./records";
 export type { CreateJobInput, ListJobsInput, UpdateJobInput } from "./jobs";
 export type { ListRunsInput } from "./runs";
-export type { TickResult } from "./tick";
+export type { TickCursor, TickResult } from "./tick";
 export type { DrainResult } from "./dispatch";
 export type { ReconcileResult } from "./reconcile";
 export type { DispatchView } from "./admin";

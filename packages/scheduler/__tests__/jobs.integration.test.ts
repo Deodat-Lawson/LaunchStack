@@ -13,7 +13,6 @@ import {
     ensureJob,
     getJob,
     getJobByKey,
-    listDueJobs,
     listJobs,
     pauseJob,
     resumeJob,
@@ -21,6 +20,7 @@ import {
     type CreateJobInput,
 } from "../src/jobs";
 import { resolveSchedulerConfig } from "../src/config";
+import { runSchedulerTick } from "../src/tick";
 import { createWorkflowRegistry } from "../src/workflow";
 import { builtinWorkflows } from "../src/builtin";
 
@@ -29,6 +29,7 @@ import {
     createCompany,
     iso,
     openTestContext,
+    runsOfJob,
     type TestContext,
 } from "./helpers";
 
@@ -284,9 +285,11 @@ describe.skipIf(!TEST_DATABASE_URL)("jobs (integration)", () => {
         expect(paused.status).toBe("paused");
         // Pausing twice is fine.
         expect((await pauseJob(ctx.deps, ctx.companyId, job.id)).status).toBe("paused");
-        expect(
-            (await listDueJobs(ctx.deps, new Date("2026-03-10T05:00:00.000Z"))).map(j => j.id)
-        ).not.toContain(job.id);
+        // A paused job is not due, however far past its slot the clock is.
+        ctx.clock.set("2026-03-10T05:00:00.000Z");
+        const whilePaused = await runSchedulerTick(ctx.deps);
+        expect(whilePaused.deferredJobIds).not.toContain(job.id);
+        expect(await runsOfJob(ctx, job.id)).toEqual([]);
 
         ctx.clock.set("2026-03-10T05:20:00.000Z");
         const resumed = await resumeJob(ctx.deps, ctx.companyId, job.id);

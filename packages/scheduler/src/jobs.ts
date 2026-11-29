@@ -6,7 +6,7 @@
  * the job's current state lock its row first — the same lock the tick takes —
  * so an edit and a tick never interleave on one job.
  */
-import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { ValidationError } from "@launchstack/runtime";
 
 import { InvalidScheduleError, SchedulerNotFoundError, SchedulerStateError } from "./errors";
@@ -27,6 +27,7 @@ import {
     type MissedRunPolicy,
     type SchedulerJobRow,
 } from "./schema";
+import { storableJson, storableText } from "./text";
 import type { JsonObject } from "./types";
 
 const IDENTIFIER = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -101,7 +102,7 @@ function assertIdentifier(value: unknown, field: string): string {
 
 function assertName(value: unknown): string {
     if (typeof value !== "string") invalid("name must be text", "name");
-    const name = value.trim();
+    const name = storableText(value).trim();
     if (name.length === 0 || name.length > 200) {
         invalid("name must be 1-200 characters", "name");
     }
@@ -115,7 +116,10 @@ function assertWholeNumber(value: unknown, field: string, min: number, max: numb
     return value;
 }
 
-/** A JSON object no larger than `maxBytes` once serialized; returns a detached copy. */
+/**
+ * A JSON object no larger than `maxBytes` once serialized; returns a detached
+ * copy, with any character Postgres cannot store taken out (see ./text.ts).
+ */
 export function assertJsonObject(value: unknown, field: string, maxBytes: number): JsonObject {
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
         invalid(`${field} must be a JSON object`, field);
@@ -129,7 +133,7 @@ export function assertJsonObject(value: unknown, field: string, maxBytes: number
     if (new TextEncoder().encode(text).length > maxBytes) {
         invalid(`${field} is larger than ${maxBytes} bytes`, field);
     }
-    return JSON.parse(text) as JsonObject;
+    return storableJson(JSON.parse(text) as JsonObject);
 }
 
 function scheduleColumns(schedule: Schedule) {
@@ -143,19 +147,30 @@ function scheduleColumns(schedule: Schedule) {
 }
 
 /**
- * Is `schedule` the one the job already has? An interval given a `startAt` is
- * never "the same": the caller is moving where its slots fall.
+ * Is `schedule` the one the job already has?
+ *
+ * An interval's start is not stored: where its slots fall is carried by the
+ * job's next slot. A `startAt` is therefore compared by what it means — the
+ * same interval, slots on the same grid, and not later than the slot the job
+ * is waiting for — so "hourly since January", saved again, is the schedule
+ * the job has. A `startAt` that moves the grid, or puts the start off, is a
+ * new schedule.
  */
 function sameSchedule(row: SchedulerJobRow, schedule: Schedule, spec: ScheduleSpec): boolean {
     if (row.scheduleKind !== schedule.kind) return false;
     switch (schedule.kind) {
         case "once":
             return row.runAt?.getTime() === schedule.at.getTime();
-        case "interval":
-            return (
-                row.intervalSeconds === schedule.everySeconds &&
-                !(spec.kind === "interval" && spec.startAt !== undefined)
-            );
+        case "interval": {
+            if (row.intervalSeconds !== schedule.everySeconds) return false;
+            const startAt = spec.kind === "interval" ? spec.startAt : undefined;
+            if (startAt === undefined) return true;
+            if (row.nextRunAt === null) return false;
+            const start = new Date(startAt).getTime();
+            const next = row.nextRunAt.getTime();
+            const step = schedule.everySeconds * 1000;
+            return start <= next && (next - start) % step === 0;
+        }
         case "cron":
             return row.cronExpression === schedule.expression && row.timezone === schedule.timezone;
     }
@@ -280,9 +295,13 @@ async function insertJob(
 ): Promise<SchedulerJobRow | null> {
     const now = deps.clock.now();
     return deps.db.transaction(async tx => {
-        // A guard against a caller creating jobs in a loop, not an exact
-        // quota: two creations racing at the cap can both get in. Only jobs
-        // that can still fire count; a finished one-time job is history.
+        // One creation per workspace at a time, so that the count below is
+        // still true when the row goes in: without it, creations racing at
+        // the cap would all get past it. Held until this transaction ends.
+        await tx.execute(
+            sql`SELECT pg_advisory_xact_lock(hashtextextended(${`scheduler.jobs:${job.companyId.toString()}`}, 0))`
+        );
+        // Only jobs that can still fire count; a finished one-time job is history.
         const [count] = await tx
             .select({ jobs: sql<number>`count(*)::int` })
             .from(schedulerJobs)
@@ -363,8 +382,13 @@ export async function ensureJob(
 ): Promise<{ job: SchedulerJob; created: boolean }> {
     const job = validateCreate(deps, input, workflows);
     if (job.jobKey === null) invalid("ensureJob needs a jobKey", "jobKey");
+    // Look first: a job that exists is returned whatever else is true of the
+    // workspace, its job limit included.
+    const known = await getJobByKey(deps, job.companyId, job.subapp, job.jobKey);
+    if (known) return { job: known, created: false };
     const inserted = await insertJob(deps, job, input.paused === true, { ignoreKeyConflict: true });
     if (inserted) return { job: toJob(inserted), created: true };
+    // Another call created it between the look and the insert.
     const existing = await getJobByKey(deps, job.companyId, job.subapp, job.jobKey);
     if (!existing) {
         // The row that won the race was deleted in between; nothing sensible to return.
@@ -614,19 +638,4 @@ export async function countJobsByStatus(deps: SchedulerDeps): Promise<Record<Job
     >;
     for (const row of rows) counts[row.status] = row.jobs;
     return counts;
-}
-
-/** The most overdue active jobs, oldest first. For operators and the backlog gauge. */
-export async function listDueJobs(
-    deps: SchedulerDeps,
-    now: Date,
-    limit = 20
-): Promise<SchedulerJob[]> {
-    const rows = await deps.db
-        .select()
-        .from(schedulerJobs)
-        .where(and(eq(schedulerJobs.status, "active"), lt(schedulerJobs.nextRunAt, now)))
-        .orderBy(asc(schedulerJobs.nextRunAt), desc(schedulerJobs.id))
-        .limit(limit);
-    return rows.map(toJob);
 }

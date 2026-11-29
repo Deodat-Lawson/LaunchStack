@@ -20,6 +20,7 @@ import { dispatchBackoffMs } from "./config";
 import type { DispatchMessage, RunPublisher, SchedulerDeps } from "./ports";
 import { loadRunRow } from "./runs";
 import { schedulerDispatches } from "./schema";
+import { describeError, storableText } from "./text";
 
 export interface ClaimedDispatch extends DispatchMessage {
     id: number;
@@ -149,7 +150,13 @@ export async function sendClaimedDispatch(
     );
     try {
         const run = await loadRunRow(deps.db, dispatch.runId);
-        if (!run || run.status !== "queued") {
+        // A run that has sat queued past its expiry is the reconciler's to
+        // fail as never started. Sending it now would race that, and start
+        // stale work late on whichever side won.
+        const expired =
+            run !== null &&
+            run.createdAt.getTime() < deps.clock.now().getTime() - deps.config.queuedExpiryMs;
+        if (!run || run.status !== "queued" || expired) {
             // Cancelled, expired or already claimed through an earlier event:
             // there is nothing left to deliver.
             await deps.db
@@ -184,7 +191,7 @@ export async function sendClaimedDispatch(
                 .update(schedulerDispatches)
                 .set({
                     nextAttemptAt: retryAt,
-                    lastError: errorText(error).slice(0, 2000),
+                    lastError: storableText(describeError(error)).slice(0, 2000),
                     updatedAt: now,
                 })
                 .where(stillPending);
@@ -259,7 +266,7 @@ export async function drainDispatches(
     return result;
 }
 
-/** Outbox depth and the age of its oldest pending row, for the backlog gauges. */
+/** Outbox depth and the age of its oldest pending row. The service's `backlog()` reports the same; this is for tests. */
 export async function dispatchBacklog(
     deps: SchedulerDeps
 ): Promise<{ pending: number; oldestPendingAgeMs: number }> {

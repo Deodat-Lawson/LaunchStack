@@ -42,7 +42,10 @@ export interface DispatchView {
     createdAt: Date;
 }
 
-const limitOf = (limit: number | undefined) => Math.min(Math.max(1, Math.trunc(limit ?? 50)), 500);
+const limitOf = (limit: number | undefined) =>
+    typeof limit === "number" && Number.isFinite(limit)
+        ? Math.min(Math.max(1, Math.trunc(limit)), 500)
+        : 50;
 
 export async function summarize(
     deps: SchedulerDeps

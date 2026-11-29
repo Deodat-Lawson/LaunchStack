@@ -30,7 +30,7 @@ import {
 import { z } from "zod";
 
 import { WorkflowDefinitionError, WorkflowError } from "./errors";
-import type { JsonValue, MissingChild, TokenUsage } from "./types";
+import { EMPTY_USAGE, type JsonValue, type MissingChild, type TokenUsage } from "./types";
 import {
     assertAgentSpec,
     isValidChildKey,
@@ -245,6 +245,20 @@ export interface PhaseResult<T> {
     modelId: string | null;
 }
 
+/**
+ * What a phase has spent so far, kept up to date as it goes. The caller makes
+ * one and hands it in, so that it still knows what was spent when the phase
+ * ends on its turn cap, its token budget or its time instead of a result.
+ */
+export interface PhaseMeter {
+    usage: TokenUsage;
+    modelId: string | null;
+}
+
+export function newPhaseMeter(): PhaseMeter {
+    return { usage: EMPTY_USAGE, modelId: null };
+}
+
 /** The default final result when a workflow names no schema. */
 export const defaultResultSchema = z.object({
     summary: z.string().min(1).describe("The finished result, written in Markdown."),
@@ -269,7 +283,9 @@ function callTimeoutMs(budgetMs: number): number {
  * working on a retry, so anything the resolver does not already name as a
  * configuration fault is turned into a final one.
  */
-function resolveModel(args: PhaseArgs): ResolvedModelPort {
+export function resolveModel(
+    args: Pick<PhaseArgs, "models" | "agent" | "budgetMs">
+): ResolvedModelPort {
     try {
         return args.models(args.agent.model, { timeoutMs: callTimeoutMs(args.budgetMs) });
     } catch (error) {
@@ -290,6 +306,16 @@ interface PhaseArgs {
     models: ModelPortFactory;
     /** Time the phase has left, for the per-call timeout. */
     budgetMs: number;
+    /** Kept current with what the phase spends; see `PhaseMeter`. */
+    meter?: PhaseMeter;
+}
+
+/** The `onTurn` of a phase: note what has been spent after each model call. */
+function metering(args: PhaseArgs, resolved: ResolvedModelPort) {
+    if (args.meter) args.meter.modelId = resolved.modelId;
+    return (turn: { turn: number; usage: ChatTokenUsage }) => {
+        if (args.meter) args.meter.usage = toUsage(turn.usage, turn.turn);
+    };
 }
 
 // ─── Plan ────────────────────────────────────────────────────────────────────
@@ -421,6 +447,7 @@ export async function runPlanPhase(
         maxTurns: agent.model.maxTurns,
         tokenBudget: agent.model.tokenBudget,
         signal: context.signal,
+        onTurn: metering(args, resolved),
     });
     const submitted = run.output;
     const output: PlanDecision =
@@ -446,7 +473,13 @@ export async function runPlanPhase(
 
 // ─── A child task ────────────────────────────────────────────────────────────
 
-/** One delegated task, done by its own agent with only that task in view. */
+/**
+ * One delegated task, done by its own agent with only that task in view: its
+ * title, its instructions and its own input. The job's input is not shown to
+ * it. The planner is told so and writes each task to stand alone, and what
+ * the job was given — which may be text from outside — goes no further than
+ * the phases that need it.
+ */
 export async function runChildPhase(
     args: PhaseArgs & { task: ChildTaskView }
 ): Promise<PhaseResult<JsonValue>> {
@@ -455,7 +488,6 @@ export async function runChildPhase(
         `# Your task: ${task.title}`,
         task.instructions.trim(),
         Object.keys(task.input).length > 0 ? `# Task input\n${jsonBlock(task.input)}` : "",
-        `# The job this task is part of\n${jsonBlock(context.input, 6000)}`,
         "# What to do now",
         agent.spec.prompts.child?.trim() ?? "",
         [
@@ -476,6 +508,7 @@ export async function runChildPhase(
         maxTurns: agent.model.maxTurns,
         tokenBudget: agent.model.tokenBudget,
         signal: context.signal,
+        onTurn: metering(args, resolved),
     });
     return {
         output: run.output as JsonValue,
@@ -486,12 +519,23 @@ export async function runChildPhase(
 
 // ─── Synthesis ───────────────────────────────────────────────────────────────
 
+/** Text for inside a <task> block: it cannot close the block or open another. */
+function inert(text: string): string {
+    return text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * One child's outcome, fenced in a <task> block. Whatever the child wrote
+ * stays inside: in the JSON, `<` and `>` are written as their escapes (the
+ * value is the same), and in prose as entities, so nothing a child handed in
+ * can end its block early and stand as text of the prompt itself.
+ */
 function quoteOutcome(outcome: ChildOutcomeView): string {
-    const head = `<task id="${outcome.id}" status="${outcome.status}">\nTitle: ${outcome.title}`;
+    const head = `<task id="${outcome.id}" status="${outcome.status}">\nTitle: ${inert(outcome.title)}`;
     if (outcome.status !== "succeeded") {
-        return `${head}\nNo result. ${outcome.error ?? "It did not finish."}\n</task>`;
+        return `${head}\nNo result. ${inert(outcome.error ?? "It did not finish.")}\n</task>`;
     }
-    let body = prettyJson(outcome.result);
+    let body = prettyJson(outcome.result).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
     if (body.length > OUTCOME_QUOTE_CHARS)
         body = `${body.slice(0, OUTCOME_QUOTE_CHARS)}\n… (truncated)`;
     return `${head}\n${body}\n</task>`;
@@ -508,8 +552,9 @@ export async function runSynthesisPhase(
         missing.length === 0
             ? "Every delegated task delivered."
             : [
-                  "These tasks did not deliver:",
-                  ...missing.map(item => `- ${item.title} (${item.childKey}): ${item.reason}`),
+                  // Ids only: why each one failed is text a child or its code
+                  // produced, and that stays inside its <task> block above.
+                  `These tasks did not deliver: ${missing.map(item => item.childKey).join(", ")}. Their blocks above say why.`,
                   "Say clearly in the result what is missing because of that. Do not fill the gap with guesses.",
               ].join("\n");
     const user = [
@@ -536,23 +581,11 @@ export async function runSynthesisPhase(
         maxTurns: agent.model.maxTurns,
         tokenBudget: agent.model.tokenBudget,
         signal: context.signal,
+        onTurn: metering(args, resolved),
     });
     return {
         output: run.output,
         usage: toUsage(run.usage, run.turns),
         modelId: run.modelId ?? resolved.modelId,
     };
-}
-
-/** Does this value serialize to JSON within `maxBytes`? Returns the detached copy, or null. */
-export function jsonWithin(value: unknown, maxBytes: number): JsonValue | null {
-    let text: string | undefined;
-    try {
-        text = JSON.stringify(value);
-    } catch {
-        return null;
-    }
-    if (text === undefined) return null;
-    if (new TextEncoder().encode(text).length > maxBytes) return null;
-    return JSON.parse(text) as JsonValue;
 }

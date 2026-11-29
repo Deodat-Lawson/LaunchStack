@@ -26,6 +26,7 @@ import {
     type DispatchView,
 } from "./admin";
 import type { ModelPortFactory } from "./agent";
+import { createDatabaseClock } from "./clock";
 import {
     resolveSchedulerConfig,
     type SchedulerConfig,
@@ -65,7 +66,7 @@ import {
     type JobStatus,
     type RunStatus,
 } from "./schema";
-import { runSchedulerTick, type TickResult } from "./tick";
+import { runSchedulerTick, type TickCursor, type TickResult } from "./tick";
 import type { JsonObject } from "./types";
 import type { WorkflowRegistry } from "./workflow";
 
@@ -75,6 +76,12 @@ export interface SchedulerOptions {
     registry: WorkflowRegistry;
     /** How a run reaches Inngest. */
     publisher: RunPublisher;
+    /**
+     * The clock every decision about time is made on. Left out, it is the
+     * database's own (see ./clock.ts), which is what a deployment wants: all
+     * its processes then agree on the time whatever their hosts' clocks say.
+     * Tests pass one they can set.
+     */
     clock?: ClockPort;
     logger?: LoggerPort;
     config?: SchedulerConfigOverrides;
@@ -137,11 +144,16 @@ export interface Scheduler {
         /** A run with its child tasks. */
         get(companyId: bigint, runId: number): Promise<SchedulerRunWithChildren | null>;
         list(input: ListRunsInput): Promise<SchedulerRun[]>;
+        /**
+         * Cancel a run and stop its work. `cancelled` is false when the run
+         * had already ended; children it had stopped waiting for and that
+         * are still at work are called off all the same (`childrenStopped`).
+         */
         cancel(
             companyId: bigint,
             runId: number,
             reason?: string
-        ): Promise<{ cancelled: boolean; run: SchedulerRun }>;
+        ): Promise<{ cancelled: boolean; run: SchedulerRun; childrenStopped: number }>;
     };
     /**
      * One scheduler pass: create runs for due jobs, then deliver what is due.
@@ -155,6 +167,8 @@ export interface Scheduler {
     /** Rescue runs nothing is driving, then (unless `drain: false`) deliver their dispatches. */
     reconcile(options?: { drain?: boolean }): Promise<ReconcileResult & { delivered: DrainResult }>;
     backlog(): Promise<SchedulerBacklog>;
+    /** The time the service goes by: the database's, unless the host supplied a clock. */
+    now(): Promise<Date>;
     /** The steps the Inngest functions call. */
     readonly executor: RunExecutor;
     /**
@@ -207,11 +221,48 @@ export function schedulerClient(scheduler: Scheduler): SchedulerClient {
     return Object.freeze({ jobs: scheduler.jobs, runs: scheduler.runs });
 }
 
+/** Wrap every method of `target` so that it first waits for `ready`. */
+function afterReady<T extends object>(target: T, ready: () => Promise<void>): T {
+    const wrapped: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(target)) {
+        wrapped[key] =
+            typeof value === "function"
+                ? async (...args: unknown[]) => {
+                      await ready();
+                      return (value as (...inner: unknown[]) => unknown).apply(target, args);
+                  }
+                : value;
+    }
+    return wrapped as T;
+}
+
+/** Jobs kept in the back-off map at most. Past this a failing job is simply tried on every pass. */
+const BACKING_OFF_LIMIT = 20_000;
+/** A pass that follows the one before within this long continues it; a longer gap starts afresh. */
+const PASS_CONTINUITY_MS = 2_000;
+
 export function createScheduler(options: SchedulerOptions): Scheduler {
     const logger = options.logger ?? silentLogger;
+    const { db } = options;
+    const databaseClock = options.clock
+        ? null
+        : createDatabaseClock({
+              logger,
+              readDatabaseTime: async () => {
+                  const [row] = toRows<{ ms: number | string }>(
+                      await db.execute(
+                          sql`SELECT (extract(epoch FROM clock_timestamp()) * 1000)::double precision AS ms`
+                      )
+                  );
+                  return Number(row?.ms);
+              },
+          });
+    const clock: ClockPort = options.clock ?? databaseClock!;
+    /** Awaited at the start of everything the service does: see ./clock.ts. */
+    const ready = (): Promise<void> => databaseClock?.ready() ?? Promise.resolve();
     const deps: SchedulerDeps = {
-        db: options.db,
-        clock: options.clock ?? { now: () => new Date() },
+        db,
+        clock,
         logger,
         config: resolveSchedulerConfig(options.config),
         emit: safeSink(options.onEvent, logger),
@@ -220,53 +271,116 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     const nothingDelivered: DrainResult = { sent: 0, failed: 0, abandoned: 0 };
 
     /**
-     * Jobs this process could not take in a recent pass, and when it may try
-     * each again. A job whose transaction keeps failing would otherwise be
-     * retried on every pass and, in a full batch of such jobs, keep the jobs
-     * behind them from ever being looked at. Held in memory on purpose: it is
-     * a courtesy between the passes of one process, not a record, and a job
-     * that another worker takes simply drops out of it.
+     * Jobs whose own transaction failed in a recent pass of this process, and
+     * when each may be tried again. Without it a job that fails every time
+     * would be tried, and its failure logged, on every pass. It is not what
+     * keeps a failing job from blocking others — a pass walks past whatever
+     * it cannot deal with — only what keeps one from being hammered.
+     *
+     * Held in memory on purpose: it is a courtesy between the passes of one
+     * process, not a record. `setAt` is there for a clock that was put back:
+     * an entry made "in the future" is released rather than left to wait out
+     * the difference.
      */
-    const backingOff = new Map<number, { until: number; failures: number }>();
-    const BACKING_OFF_LIMIT = 500;
+    const backingOff = new Map<number, { failures: number; until: number; setAt: number }>();
+    /** Where the walk over due jobs stopped when a pass ran out of its budget. */
+    let resumeAfter: TickCursor | null = null;
+    /** Since when this process has been working through due jobs without a pause; null when idle. */
+    let busySince: number | null = null;
+    let lastPassEndedAt = 0;
 
     async function createDueRuns(): Promise<TickResult> {
-        const before = deps.clock.now().getTime();
-        const exclude: number[] = [];
-        // Whatever has waited long enough may be tried in this pass. If it
-        // fails again it is entered again below, with a longer wait; if not,
-        // it is forgotten.
-        const tried = new Map<number, number>();
-        for (const [jobId, entry] of backingOff) {
-            if (entry.until > before) {
-                exclude.push(jobId);
-            } else {
-                tried.set(jobId, entry.failures);
-                backingOff.delete(jobId);
+        const before = clock.now().getTime();
+        // A pass that does not follow straight on from the last one starts
+        // afresh: from the top, and with lateness judged from now.
+        if (Math.abs(before - lastPassEndedAt) > PASS_CONTINUITY_MS) {
+            resumeAfter = null;
+            busySince = null;
+        }
+        const since = busySince ?? before;
+        const lateAsOf = new Date(Math.max(since, before - deps.config.tickBusyAllowanceMs));
+
+        const triedAgain: number[] = [];
+        const result = await runSchedulerTick(deps, {
+            after: resumeAfter,
+            lateAsOf,
+            leaveAlone: jobId => {
+                const entry = backingOff.get(jobId);
+                if (!entry) return false;
+                if (entry.until > before && entry.setAt <= before) return true;
+                triedAgain.push(jobId);
+                return false;
+            },
+        });
+
+        const after = clock.now().getTime();
+        const { tickRetryBaseMs: base, tickRetryMaxMs: longest } = deps.config;
+        const failed = new Set(result.failedJobIds);
+        const databaseFaults = new Set(result.databaseFaultJobIds);
+        // A job that was tried again and did not fail is no longer a concern.
+        for (const jobId of triedAgain) if (!failed.has(jobId)) backingOff.delete(jobId);
+        if (backingOff.size + failed.size > BACKING_OFF_LIMIT) {
+            // Entries nothing has come back for: the job was paused, archived
+            // or taken by another worker.
+            for (const [jobId, entry] of backingOff) {
+                if (entry.until + longest < after) backingOff.delete(jobId);
             }
         }
-        const result = await runSchedulerTick(deps, { excludeJobIds: exclude });
-        const after = deps.clock.now().getTime();
-        const { tickRetryBaseMs: base, tickRetryMaxMs: longest } = deps.config;
-        for (const jobId of result.failedJobIds) {
-            if (backingOff.size >= BACKING_OFF_LIMIT) break;
-            const failures = (tried.get(jobId) ?? 0) + 1;
+        for (const jobId of failed) {
+            const known = backingOff.get(jobId);
+            if (databaseFaults.has(jobId)) {
+                // The database's fault, not the job's: try again on the next
+                // pass, and keep whatever count the job had.
+                if (known) backingOff.set(jobId, { ...known, until: after, setAt: after });
+                continue;
+            }
+            if (!known && backingOff.size >= BACKING_OFF_LIMIT) continue;
+            const failures = (known?.failures ?? 0) + 1;
             backingOff.set(jobId, {
                 failures,
-                until: after + Math.min(base * 2 ** (failures - 1), longest),
+                until: after + Math.min(base * 2 ** Math.min(failures - 1, 30), longest),
+                setAt: after,
             });
         }
-        // A job another worker holds is that worker's to finish; one whose row
-        // is locked by something stuck must not block the rest. Either way it
-        // sits out one short wait.
-        for (const jobId of result.deferredJobIds) {
-            if (backingOff.size >= BACKING_OFF_LIMIT) break;
-            backingOff.set(jobId, { failures: tried.get(jobId) ?? 0, until: after + base });
-        }
+
+        resumeAfter = result.cursor;
+        // Still at work while there is more to do at once. A pass that ends
+        // with nothing more is followed by a wait, and lateness is judged
+        // afresh after it.
+        busySince = result.more ? since : null;
+        lastPassEndedAt = after;
         return result;
     }
 
-    return {
+    /** Tell Inngest a run was cancelled, without letting a silent Inngest hold the caller. */
+    async function notifyCancelled(runId: number, companyId: bigint): Promise<void> {
+        if (!publisher.cancel) return;
+        const timeoutMs = deps.config.cancelNotifyTimeoutMs;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const notice = publisher.cancel({ runId, companyId });
+        // If the timeout wins, the send may still settle later; keep that handled.
+        notice.catch(() => undefined);
+        try {
+            await Promise.race([
+                notice,
+                new Promise<never>((_, reject) => {
+                    timer = setTimeout(
+                        () => reject(new Error(`no answer after ${timeoutMs} ms`)),
+                        timeoutMs
+                    );
+                }),
+            ]);
+        } catch (error) {
+            logger.warn(
+                { runId, error: error instanceof Error ? error.message : String(error) },
+                "scheduler could not notify Inngest of a cancelled run"
+            );
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    const scheduler: Scheduler = {
         registry,
         config: deps.config,
         jobs: {
@@ -294,19 +408,17 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
             list: input => listRuns(deps, input),
             async cancel(companyId, runId, reason) {
                 const result = await cancelRun(deps, { companyId, runId, reason });
-                if (result.cancelled && publisher.cancel) {
-                    // The row is already cancelled, which is what stops the run:
-                    // every later step checks it. This only wakes a function
-                    // that is asleep waiting for children.
-                    await publisher.cancel({ runId, companyId }).catch(error => {
-                        logger.warn(
-                            {
-                                runId,
-                                error: error instanceof Error ? error.message : String(error),
-                            },
-                            "scheduler could not notify Inngest of a cancelled run"
-                        );
-                    });
+                // The rows are already cancelled, which is what stops the
+                // work: every step and every phase under way checks them. The
+                // notice only wakes a function that is asleep waiting for
+                // children. It is sent whenever the run is cancelled, by this
+                // call or an earlier one whose notice may not have arrived.
+                if (
+                    result.cancelled ||
+                    result.childrenStopped > 0 ||
+                    result.run.status === "cancelled"
+                ) {
+                    await notifyCancelled(runId, companyId);
                 }
                 return result;
             },
@@ -328,8 +440,9 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
                     : nothingDelivered;
             return { ...result, delivered };
         },
+        now: async () => clock.now(),
         async backlog() {
-            const now = deps.clock.now();
+            const now = clock.now();
             // Ages come back as epoch milliseconds: the driver returns
             // timestamps as Postgres-formatted text, which is not ours to parse.
             const [row] = toRows<{
@@ -380,5 +493,15 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
             redispatchRun: runId => redispatchRun(deps, runId),
             retryDispatchNow: dispatchId => retryDispatchNow(deps, dispatchId),
         },
+    };
+    if (!databaseClock) return scheduler;
+    // On the database's clock, nothing looks at the time before a reading of
+    // it is in hand.
+    return {
+        ...afterReady(scheduler, ready),
+        jobs: afterReady(scheduler.jobs, ready),
+        runs: afterReady(scheduler.runs, ready),
+        executor: afterReady(scheduler.executor, ready),
+        admin: afterReady(scheduler.admin, ready),
     };
 }

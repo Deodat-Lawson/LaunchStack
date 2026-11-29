@@ -10,7 +10,9 @@
  * A slot found within the grace is on time and simply runs. A slot found
  * later than that is "missed" — the worker was down, the job was paused past
  * it, or a one-time job was given an instant already past — and the policy
- * applies:
+ * applies. Lateness is measured at `lateAsOf`, which the caller sets to when
+ * the loop began working through what is due: a slot that came due while the
+ * loop was already at work on others is waiting its turn, not missed.
  *
  * - `run_late`      the slot runs anyway; the schedule moves to the slot
  *                   after it, so a backlog drains one run per slot, in order.
@@ -34,6 +36,11 @@ export interface SlotDecisionInput {
     /** The job's `next_run_at`: a slot, at or before `now`. */
     slot: Date;
     now: Date;
+    /**
+     * The moment lateness is judged at: `now`, or earlier when the loop has
+     * been continuously at work since then. Never after `now`. Default `now`.
+     */
+    lateAsOf?: Date;
     policy: MissedRunPolicy;
     graceMs: number;
 }
@@ -62,10 +69,11 @@ export type SlotDecision =
 
 export function decideSlot(input: SlotDecisionInput): SlotDecision {
     const { schedule, slot, now, policy, graceMs } = input;
-    const lateBy = now.getTime() - slot.getTime();
-    if (lateBy < 0) {
+    if (now.getTime() < slot.getTime()) {
         throw new RangeError("decideSlot was given a slot that is not due yet");
     }
+    const judgedAt = Math.min(input.lateAsOf?.getTime() ?? now.getTime(), now.getTime());
+    const lateBy = judgedAt - slot.getTime();
 
     if (lateBy <= graceMs) {
         return {
@@ -97,8 +105,8 @@ export function decideSlot(input: SlotDecisionInput): SlotDecision {
             };
         }
         case "skip": {
-            // The first slot that is not missed: at or after (now - grace).
-            const resumeAt = firstSlotAtOrAfter(schedule, slot, new Date(now.getTime() - graceMs));
+            // The first slot that is not missed: at or after (judged time - grace).
+            const resumeAt = firstSlotAtOrAfter(schedule, slot, new Date(judgedAt - graceMs));
             const missed = countSlots(schedule, slot, resumeAt ?? now, {
                 inclusive: resumeAt === null,
             });

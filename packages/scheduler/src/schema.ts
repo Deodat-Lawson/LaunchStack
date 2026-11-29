@@ -59,7 +59,10 @@ export const MISSED_RUN_POLICIES = ["run_late", "catch_up_once", "skip"] as cons
 export type MissedRunPolicy = (typeof MISSED_RUN_POLICIES)[number];
 
 /**
- * `queued` → `running` → (`waiting_for_children` → `running`) → terminal.
+ * `queued` → `running` → terminal, or, when the first phase delegates,
+ * `queued` → `running` → `waiting_for_children` → terminal. A run stays
+ * `waiting_for_children` through its last phase as well: it never goes back
+ * to `running`.
  * Terminal: `succeeded`, `partial` (finished without some children, which
  * `missing` names), `failed`, `timed_out`, `cancelled`, `skipped` (a slot the
  * missed-run policy recorded without running).
@@ -172,8 +175,11 @@ export const schedulerJobs = pgTable(
             table.subapp,
             table.jobKey
         ),
-        /** The tick's scan: active jobs in slot order. */
-        index("scheduler_jobs_due_idx").on(table.status, table.nextRunAt),
+        /**
+         * The tick's walk: active jobs in slot order, the id breaking ties so
+         * that each page starts exactly where the last one ended.
+         */
+        index("scheduler_jobs_due_idx").on(table.status, table.nextRunAt, table.id),
         index("scheduler_jobs_company_subapp_idx").on(table.companyId, table.subapp, table.id),
         check("scheduler_jobs_status_check", sql`${table.status} IN (${inList(JOB_STATUSES)})`),
         check(
@@ -251,7 +257,8 @@ export const schedulerRuns = pgTable(
     },
     table => [
         uniqueIndex("scheduler_runs_job_slot_unique").on(table.jobId, table.scheduledInstant),
-        index("scheduler_runs_company_created_idx").on(table.companyId, table.createdAt),
+        /** A workspace's runs, newest first: what `runs.list` reads. */
+        index("scheduler_runs_company_id_idx").on(table.companyId, table.id),
         /** The reconciler's scans: queued too long, or past the deadline. */
         index("scheduler_runs_status_created_idx").on(table.status, table.createdAt),
         index("scheduler_runs_status_deadline_idx").on(table.status, table.deadlineAt),
@@ -306,6 +313,13 @@ export const schedulerChildTasks = pgTable(
     table => [
         uniqueIndex("scheduler_child_tasks_run_key_unique").on(table.runId, table.childKey),
         index("scheduler_child_tasks_company_idx").on(table.companyId),
+        /**
+         * Children their parent stopped waiting for that have not reported:
+         * the reconciler's look for ones that never will. Few rows at any time.
+         */
+        index("scheduler_child_tasks_unreported_idx")
+            .on(table.timedOutAt)
+            .where(sql`${table.status} = 'timed_out' AND ${table.finishedAt} IS NULL`),
         check(
             "scheduler_child_tasks_status_check",
             sql`${table.status} IN (${inList(CHILD_TASK_STATUSES)})`

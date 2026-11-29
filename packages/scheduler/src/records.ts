@@ -23,6 +23,14 @@ export type StoredSchedule =
     | { kind: "interval"; everySeconds: number }
     | { kind: "cron"; expression: string; timezone: string };
 
+/**
+ * What a job reports as its schedule. `unreadable` is a row this build cannot
+ * make a schedule of — edited by hand, or written by a newer build — shown
+ * as it is so that the job can still be listed, paused, archived or given a
+ * new schedule. Such a job never fires: the tick pauses it (see `lastError`).
+ */
+export type JobSchedule = StoredSchedule | { kind: "unreadable"; reason: string };
+
 export interface SchedulerJob {
     id: number;
     companyId: bigint;
@@ -31,7 +39,7 @@ export interface SchedulerJob {
     jobKey: string | null;
     name: string;
     status: JobStatus;
-    schedule: StoredSchedule;
+    schedule: JobSchedule;
     /** The next slot; null when the job is disarmed. */
     nextRunAt: Date | null;
     missedRunPolicy: MissedRunPolicy;
@@ -140,6 +148,18 @@ export function scheduleOfRow(row: SchedulerJobRow): Schedule {
     });
 }
 
+/** The schedule of a job row for showing: never throws. */
+function shownSchedule(row: SchedulerJobRow): JobSchedule {
+    try {
+        return storedScheduleOf(row);
+    } catch (error) {
+        return {
+            kind: "unreadable",
+            reason: error instanceof Error ? error.message : String(error),
+        };
+    }
+}
+
 export function toJob(row: SchedulerJobRow): SchedulerJob {
     return {
         id: row.id,
@@ -149,7 +169,7 @@ export function toJob(row: SchedulerJobRow): SchedulerJob {
         jobKey: row.jobKey,
         name: row.name,
         status: row.status,
-        schedule: storedScheduleOf(row),
+        schedule: shownSchedule(row),
         nextRunAt: row.nextRunAt,
         missedRunPolicy: row.missedRunPolicy,
         misfireGraceSeconds: row.misfireGraceSeconds,

@@ -31,16 +31,19 @@ import {
     AgentStepLimitError,
     ChatConfigurationError,
     ChatRequestError,
+    ChatScopeUnavailableError,
 } from "@launchstack/llm";
 
 import {
-    jsonWithin,
     llmModelPorts,
     loadAgent,
+    newPhaseMeter,
+    resolveModel,
     runChildPhase,
     runPlanPhase,
     runSynthesisPhase,
     type ModelPortFactory,
+    type PhaseMeter,
 } from "./agent";
 import { WorkflowDefinitionError, WorkflowError } from "./errors";
 import type { SchedulerDeps } from "./ports";
@@ -57,10 +60,12 @@ import {
     recordRunDefinition,
     saveChildPlan,
     settleChildren,
+    type GaveUpChild,
     type PlannedChild,
     type RunOutcome,
 } from "./runs";
 import type { ChildTaskStatus, RunStatus, SchedulerChildTaskRow, SchedulerRunRow } from "./schema";
+import { describeError, jsonWithin, storableText } from "./text";
 import { addUsage, EMPTY_USAGE, type JsonObject, type JsonValue, type TokenUsage } from "./types";
 import {
     isValidChildKey,
@@ -139,12 +144,31 @@ export interface ChildStepResult {
     late: boolean;
 }
 
+/**
+ * What every working step is told about the attempt it is. `lastAttempt`
+ * false means the host will run the step again if it throws; a fault that may
+ * well pass (the workspace's own model endpoint could not be reached just
+ * now) is then thrown rather than recorded as the outcome. Left out, the
+ * attempt is taken to be the last, and such a fault is final at once.
+ */
+export interface StepAttempt {
+    lastAttempt?: boolean;
+}
+
 export interface RunExecutor {
     claim(args: { runId: number; claimToken: string }): Promise<ClaimStepResult>;
-    plan(args: { runId: number; claimToken: string }): Promise<PlanStepResult>;
-    finish(args: { runId: number; claimToken: string }): Promise<FinishStepResult>;
+    plan(args: { runId: number; claimToken: string } & StepAttempt): Promise<PlanStepResult>;
+    /**
+     * `gaveUp` names the children whose function ended without an outcome,
+     * as far as the caller knows: see `settleChildren`.
+     */
+    finish(
+        args: { runId: number; claimToken: string; gaveUp?: readonly GaveUpChild[] } & StepAttempt
+    ): Promise<FinishStepResult>;
     claimChild(args: { taskId: number; claimToken: string }): Promise<ChildClaimStepResult>;
-    executeChild(args: { taskId: number; claimToken: string }): Promise<ChildStepResult>;
+    executeChild(
+        args: { taskId: number; claimToken: string } & StepAttempt
+    ): Promise<ChildStepResult>;
     /** The parent function gave up (its retries ran out). Fenced on its claim. */
     failRun(args: { runId: number; claimToken: string; error: string }): Promise<void>;
     /** The child function gave up. Fenced on its claim. */
@@ -203,10 +227,26 @@ function terminalFaultOf(error: unknown): TerminalFault | null {
 }
 
 /**
- * `terminalFaultOf`, plus: a phase whose time ran out timed out, whatever its
- * code threw when the signal fired.
+ * Is this "no usable model" one that may well pass? The scope reports a
+ * workspace's own endpoint as unusable (status 503) when it could not be
+ * checked or reached, which a failed name lookup also causes; a refusal the
+ * host means (a person at their allowance) carries a status of its own.
  */
-function phaseFault(error: unknown, signal: AbortSignal): TerminalFault | null {
+function mayPass(error: unknown): boolean {
+    return error instanceof ChatScopeUnavailableError && error.status === 503;
+}
+
+/**
+ * `terminalFaultOf`, plus: a phase whose time ran out timed out, whatever its
+ * code threw when the signal fired. A fault that may pass is not final while
+ * the step has attempts left.
+ */
+function phaseFault(
+    error: unknown,
+    signal: AbortSignal,
+    lastAttempt: boolean
+): TerminalFault | null {
+    if (!lastAttempt && !signal.aborted && mayPass(error)) return null;
     const fault = terminalFaultOf(error);
     if (fault) return fault;
     if (signal.aborted) {
@@ -253,7 +293,8 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
         close: () => void;
     } {
         const controller = new AbortController();
-        const budget = Math.max(1000, budgetMs);
+        // Never longer than one step may run, whatever the run was given.
+        const budget = Math.max(1000, Math.min(budgetMs, deps.config.phaseMaxMs));
         const timer = setTimeout(() => controller.abort(), budget);
         let stopped = false;
         const watch = setInterval(() => {
@@ -334,8 +375,15 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
             // The schema may have filled in defaults; what it produced must
             // still be a JSON object.
             const data = jsonWithin(parsed.data as unknown, limits.maxInputBytes);
-            if (data !== null && typeof data === "object" && !Array.isArray(data)) {
-                return { ok: true, input: data };
+            if (!data.fits) {
+                return {
+                    ok: false,
+                    message: `The job input, as the workflow's schema reads it, is not JSON within ${limits.maxInputBytes} bytes`,
+                };
+            }
+            const value = data.value;
+            if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+                return { ok: true, input: value };
             }
             return {
                 ok: false,
@@ -391,8 +439,8 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 throw new WorkflowError("invalid_plan", `Task id "${task.id}" is used twice`);
             }
             seen.add(task.id);
-            const title = String(task.title ?? "").trim();
-            const instructions = String(task.instructions ?? "").trim();
+            const title = storableText(String(task.title ?? "")).trim();
+            const instructions = storableText(String(task.instructions ?? "")).trim();
             if (title === "" || instructions === "") {
                 throw new WorkflowError(
                     "invalid_plan",
@@ -407,7 +455,8 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     );
                 }
             }
-            const input = jsonWithin(task.input ?? {}, limits.maxInputBytes);
+            const fitted = jsonWithin(task.input ?? {}, limits.maxInputBytes);
+            const input = fitted.fits ? fitted.value : null;
             if (input === null || typeof input !== "object" || Array.isArray(input)) {
                 throw new WorkflowError(
                     "invalid_plan",
@@ -449,6 +498,36 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
         };
     }
 
+    /** What a phase spent, for the row; nothing when it made no model call. */
+    const spent = (meter: PhaseMeter, before?: TokenUsage | null): TokenUsage | undefined =>
+        meter.usage.modelCalls > 0 ? addUsage(before, meter.usage) : undefined;
+
+    /**
+     * A phase failed with something nobody classified: log it under the
+     * run's trace id, where the runbook sends an operator, and hand the host
+     * an error whose message a person can read. The host runs the step again.
+     */
+    function retryable(
+        error: unknown,
+        run: SchedulerRunRow,
+        phase: "plan" | "child" | "finish",
+        detail: Record<string, unknown> = {}
+    ): Error {
+        const message = describeError(error);
+        deps.logger.error(
+            {
+                traceId: run.traceId,
+                runId: run.id,
+                phase,
+                ...detail,
+                error: message,
+                stack: error instanceof Error ? error.stack : undefined,
+            },
+            "scheduler phase failed; the step will be tried again if it has attempts left"
+        );
+        return new Error(message, { cause: error });
+    }
+
     const executor: RunExecutor = {
         async claim({ runId, claimToken }) {
             const result = await claimRun(deps, { runId, claimToken });
@@ -479,7 +558,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
             };
         },
 
-        async plan({ runId, claimToken }) {
+        async plan({ runId, claimToken, lastAttempt = true }) {
             const run = await loadRunRow(deps.db, runId);
             if (!run) return { state: "stopped", runId, reason: "not_found" };
             if (isTerminalRunStatus(run.status)) {
@@ -532,6 +611,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
             }
 
             const phase = openPhase(run, input.input, untilDeadline, runEnded(runId));
+            const meter = newPhaseMeter();
             try {
                 const agent = await loadAgent(workflow, phase.context);
                 await recordRunDefinition(deps, {
@@ -545,6 +625,19 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 let usage: TokenUsage = EMPTY_USAGE;
                 let modelId: string | null = null;
                 if (workflow.plan) {
+                    // The first phase is where the host refuses a run whose
+                    // person may not start one (they are at their AI
+                    // allowance, say), and it refuses by refusing the model.
+                    // A first phase that is code asks for no model, so ask
+                    // here on its behalf whenever a later phase will: the
+                    // children and the last phase are never refused, and
+                    // would otherwise spend on a run that should not have
+                    // started.
+                    const laterPhaseIsAgent =
+                        workflow.agent !== undefined && !(workflow.runChild && workflow.synthesize);
+                    if (laterPhaseIsAgent) {
+                        resolveModel({ models, agent, budgetMs: phase.budgetMs });
+                    }
                     decision = await workflow.plan(phase.context);
                 } else {
                     const planned = await runPlanPhase({
@@ -553,6 +646,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                         context: phase.context,
                         models,
                         budgetMs: phase.budgetMs,
+                        meter,
                         maxChildren: Math.min(
                             workflow.maxChildren ?? limits.maxChildren,
                             limits.maxChildren
@@ -574,14 +668,18 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
 
                 if (decision.kind === "result") {
                     const result = jsonWithin(decision.result, limits.maxResultBytes);
-                    if (result === null) {
+                    if (!result.fits) {
                         throw new WorkflowError(
                             "result_too_large",
                             `The result is not JSON within ${limits.maxResultBytes} bytes`
                         );
                     }
                     return finished(
-                        await endRun(run, claimToken, { status: "succeeded", result, usage })
+                        await endRun(run, claimToken, {
+                            status: "succeeded",
+                            result: result.value,
+                            usage,
+                        })
                     );
                 }
 
@@ -604,16 +702,16 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 return delegated(saved.run, saved.children);
             } catch (error) {
                 if (phase.wasCalledOff()) return endedUnderneath(run, "plan");
-                const fault = phaseFault(error, phase.context.signal);
-                if (!fault) throw error;
-                return finished(await endRun(run, claimToken, fault));
+                const fault = phaseFault(error, phase.context.signal, lastAttempt);
+                if (!fault) throw retryable(error, run, "plan");
+                return finished(await endRun(run, claimToken, { ...fault, usage: spent(meter) }));
             } finally {
                 phase.close();
             }
         },
 
-        async finish({ runId, claimToken }) {
-            const settled = await settleChildren(deps, { runId, claimToken });
+        async finish({ runId, claimToken, gaveUp, lastAttempt = true }) {
+            const settled = await settleChildren(deps, { runId, claimToken, gaveUp });
             if (!settled.settled) {
                 if (settled.reason === "terminal" && settled.run) {
                     return { state: "finished", runId, status: settled.run.status };
@@ -678,6 +776,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 Math.max(30_000, deps.config.finishAllowanceMs - 60_000),
                 runEnded(runId)
             );
+            const meter = newPhaseMeter();
             try {
                 let result: JsonValue;
                 let usage: TokenUsage = EMPTY_USAGE;
@@ -691,6 +790,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                         context: phase.context,
                         models,
                         budgetMs: phase.budgetMs,
+                        meter,
                         outcomes,
                         missing,
                     });
@@ -698,7 +798,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     usage = synthesized.usage;
                 }
                 const stored = jsonWithin(result, limits.maxResultBytes);
-                if (stored === null) {
+                if (!stored.fits) {
                     throw new WorkflowError(
                         "result_too_large",
                         `The result is not JSON within ${limits.maxResultBytes} bytes`
@@ -707,16 +807,22 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 return finished(
                     await endRun(run, claimToken, {
                         status: missing.length > 0 ? "partial" : "succeeded",
-                        result: stored,
+                        result: stored.value,
                         missing,
                         usage: addUsage(run.usage, usage),
                     })
                 );
             } catch (error) {
                 if (phase.wasCalledOff()) return endedUnderneath(run, "finish");
-                const fault = phaseFault(error, phase.context.signal);
-                if (!fault) throw error;
-                return finished(await endRun(run, claimToken, { ...fault, missing }));
+                const fault = phaseFault(error, phase.context.signal, lastAttempt);
+                if (!fault) throw retryable(error, run, "finish");
+                return finished(
+                    await endRun(run, claimToken, {
+                        ...fault,
+                        missing,
+                        usage: spent(meter, run.usage),
+                    })
+                );
             } finally {
                 phase.close();
             }
@@ -744,7 +850,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
             };
         },
 
-        async executeChild({ taskId, claimToken }) {
+        async executeChild({ taskId, claimToken, lastAttempt = true }) {
             const task = await loadChildTaskRow(deps.db, taskId);
             if (!task) return { taskId, childKey: null, status: "skipped", late: false };
             const done = (row: SchedulerChildTaskRow): ChildStepResult => ({
@@ -785,6 +891,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 task.timeoutSeconds * 1000 - elapsed,
                 childCalledOff(taskId)
             );
+            const meter = newPhaseMeter();
             try {
                 const view = {
                     id: task.childKey,
@@ -806,6 +913,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                         context: phase.context,
                         models,
                         budgetMs: phase.budgetMs,
+                        meter,
                         task: view,
                     });
                     result = ran.output;
@@ -813,13 +921,18 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     modelId = ran.modelId;
                 }
                 const stored = jsonWithin(result, limits.maxResultBytes);
-                if (stored === null) {
+                if (!stored.fits) {
                     throw new WorkflowError(
                         "result_too_large",
                         `The child's result is not JSON within ${limits.maxResultBytes} bytes`
                     );
                 }
-                return await record({ status: "succeeded", result: stored, usage, modelId });
+                return await record({
+                    status: "succeeded",
+                    result: stored.value,
+                    usage,
+                    modelId,
+                });
             } catch (error) {
                 if (phase.wasCalledOff()) {
                     const now = await loadChildTaskRow(deps.db, taskId);
@@ -835,6 +948,8 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     return done(now ?? task);
                 }
                 const fault = terminalFaultOf(error);
+                // What the child spent before it stopped, for its row.
+                const cost = { usage: spent(meter), modelId: meter.modelId };
                 // Whatever the child's code threw when its time ran out, the
                 // reason it stopped is that its time ran out.
                 if (phase.context.signal.aborted || fault?.status === "timed_out") {
@@ -842,13 +957,17 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                         status: "timed_out",
                         errorCode: "timeout",
                         errorMessage: `The child did not finish within its ${task.timeoutSeconds} seconds`,
+                        ...cost,
                     });
                 }
-                if (!fault) throw error;
+                if (!fault || (!lastAttempt && mayPass(error))) {
+                    throw retryable(error, run, "child", { taskId, childKey: task.childKey });
+                }
                 return record({
                     status: "failed",
                     errorCode: fault.errorCode,
                     errorMessage: fault.errorMessage,
+                    ...cost,
                 });
             } finally {
                 phase.close();
@@ -862,7 +981,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 outcome: {
                     status: "failed",
                     errorCode: "run_failed",
-                    errorMessage: error.slice(0, 4000) || "The run failed",
+                    errorMessage: error.trim() || "The run failed",
                 },
             });
             if (!result.finished && result.reason !== "already_terminal") {
@@ -880,7 +999,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 outcome: {
                     status: "failed",
                     errorCode: "child_failed",
-                    errorMessage: error.slice(0, 4000) || "The child task failed",
+                    errorMessage: error.trim() || "The child task failed",
                 },
             });
         },

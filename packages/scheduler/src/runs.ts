@@ -21,6 +21,7 @@
 import { randomUUID } from "node:crypto";
 
 import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { ValidationError } from "@launchstack/runtime";
 
 import { SchedulerNotFoundError, SchedulerStateError } from "./errors";
 import type { SchedulerDeps, SchedulerExecutor, SchedulerTx } from "./ports";
@@ -44,6 +45,7 @@ import {
     type SchedulerJobRow,
     type SchedulerRunRow,
 } from "./schema";
+import { jsonWithin, storableJson, storableText, storableTextOrNull } from "./text";
 import type { JsonObject, JsonValue, MissingChild, TokenUsage } from "./types";
 
 const ACTIVE: readonly RunStatus[] = ACTIVE_RUN_STATUSES;
@@ -156,10 +158,18 @@ export async function insertSkippedRun(
     return inserted ?? null;
 }
 
+/** The earliest and latest instant a run may be for; the same bounds a one-time schedule has. */
+const EARLIEST_INSTANT_MS = Date.UTC(2000, 0, 1);
+const LATEST_INSTANT_MS = Date.UTC(2200, 0, 1);
+
 /**
  * Start a run of a job now, outside its schedule. `at` names the slot: the
  * same `at` twice returns the first run, so a retried request cannot start
  * two. The job's own schedule is not touched.
+ *
+ * A one-time job that has completed can still be run this way — that is how
+ * its work is done again after a run that failed, or a slot that was skipped
+ * — and stays completed. An archived job cannot.
  */
 export async function createManualRun(
     deps: SchedulerDeps,
@@ -167,7 +177,27 @@ export async function createManualRun(
 ): Promise<{ run: SchedulerRun; created: boolean; dispatchId: number | null }> {
     const now = deps.clock.now();
     const at = args.at ?? now;
-    if (Number.isNaN(at.getTime())) throw new SchedulerStateError("at must be a valid date");
+    if (!(at instanceof Date) || Number.isNaN(at.getTime())) {
+        throw new ValidationError("at must be a valid date", { field: "at" });
+    }
+    if (at.getTime() < EARLIEST_INSTANT_MS || at.getTime() > LATEST_INSTANT_MS) {
+        throw new ValidationError("at must be between 2000 and 2200", { field: "at" });
+    }
+    let input: JsonObject | undefined;
+    if (args.input !== undefined) {
+        const given: unknown = args.input;
+        const fitted = jsonWithin(given, deps.config.limits.maxInputBytes);
+        if (given === null || typeof given !== "object" || Array.isArray(given)) {
+            throw new ValidationError("input must be a JSON object", { field: "input" });
+        }
+        if (!fitted.fits) {
+            throw new ValidationError(
+                `input is larger than ${deps.config.limits.maxInputBytes} bytes, or is not JSON`,
+                { field: "input" }
+            );
+        }
+        input = fitted.value as JsonObject;
+    }
     return deps.db.transaction(async tx => {
         const [job] = await tx
             .select()
@@ -177,13 +207,13 @@ export async function createManualRun(
             )
             .for("update");
         if (!job) throw new SchedulerNotFoundError("job", args.jobId);
-        if (job.status !== "active" && job.status !== "paused") {
-            throw new SchedulerStateError(`A ${job.status} job cannot be run`);
+        if (job.status === "archived") {
+            throw new SchedulerStateError("An archived job cannot be run");
         }
         const created = await insertRunWithDispatch(
             tx,
             job,
-            { scheduledInstant: at, trigger: "manual", missedSlots: 0, input: args.input },
+            { scheduledInstant: at, trigger: "manual", missedSlots: 0, input },
             now
         );
         if (created) {
@@ -237,9 +267,24 @@ export interface ListRunsInput {
 
 export async function listRuns(deps: SchedulerDeps, input: ListRunsInput): Promise<SchedulerRun[]> {
     if (input.status !== undefined && !RUN_STATUSES.includes(input.status)) {
-        throw new SchedulerStateError(`status must be one of ${RUN_STATUSES.join(", ")}`);
+        throw new ValidationError(`status must be one of ${RUN_STATUSES.join(", ")}`, {
+            field: "status",
+        });
     }
-    const limit = Math.min(Math.max(1, Math.trunc(input.limit ?? 50)), 200);
+    const limit = input.limit ?? 50;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+        throw new ValidationError("limit must be a whole number between 1 and 200", {
+            field: "limit",
+        });
+    }
+    for (const [field, value] of [
+        ["jobId", input.jobId],
+        ["beforeId", input.beforeId],
+    ] as const) {
+        if (value !== undefined && !Number.isSafeInteger(value)) {
+            throw new ValidationError(`${field} must be a whole number`, { field });
+        }
+    }
     const rows = await deps.db
         .select()
         .from(schedulerRuns)
@@ -341,9 +386,9 @@ export async function recordRunDefinition(
     await deps.db
         .update(schedulerRuns)
         .set({
-            definitionVersion: args.definitionVersion.slice(0, 64),
-            definitionHash: args.definitionHash.slice(0, 64),
-            modelId: args.modelId ? args.modelId.slice(0, 200) : null,
+            definitionVersion: storableText(args.definitionVersion).slice(0, 64),
+            definitionHash: storableText(args.definitionHash).slice(0, 64),
+            modelId: storableTextOrNull(args.modelId === "" ? null : args.modelId, 200),
             updatedAt: deps.clock.now(),
         })
         .where(
@@ -415,9 +460,9 @@ export async function saveChildPlan(
                     runId: run.id,
                     childKey: child.childKey,
                     position,
-                    title: child.title,
-                    instructions: child.instructions,
-                    input: child.input ?? {},
+                    title: storableText(child.title),
+                    instructions: storableText(child.instructions),
+                    input: storableJson(child.input ?? {}),
                     skills: child.skills ?? null,
                     status: "pending" as const,
                     timeoutSeconds: child.timeoutSeconds,
@@ -569,11 +614,14 @@ export async function recordChildOutcome(
             .update(schedulerChildTasks)
             .set({
                 status: args.outcome.status,
-                result: args.outcome.result ?? null,
-                errorCode: args.outcome.errorCode?.slice(0, 64) ?? null,
-                errorMessage: args.outcome.errorMessage?.slice(0, 4000) ?? null,
+                result:
+                    args.outcome.result === undefined || args.outcome.result === null
+                        ? null
+                        : storableJson(args.outcome.result),
+                errorCode: storableTextOrNull(args.outcome.errorCode, 64),
+                errorMessage: storableTextOrNull(args.outcome.errorMessage, 4000),
                 usage: args.outcome.usage ?? task.usage,
-                modelId: args.outcome.modelId?.slice(0, 200) ?? task.modelId,
+                modelId: storableTextOrNull(args.outcome.modelId, 200) ?? task.modelId,
                 late,
                 finishedAt: now,
                 updatedAt: now,
@@ -594,14 +642,30 @@ export async function recordChildOutcome(
     return result;
 }
 
+/** A child whose function ended without recording anything, as the parent learned of it. */
+export interface GaveUpChild {
+    childKey: string;
+    /** What the function failed with, when Inngest passed that on. */
+    error?: string | null;
+}
+
 /**
- * The parent stops waiting. Children that are still pending or running are
- * marked timed out (they may yet record their own outcome); every child is
- * returned as it now stands. Fenced on the parent's claim.
+ * The parent stops waiting, and every child that has not finished is settled
+ * one of three ways. Fenced on the parent's claim.
+ *
+ * - It never started. Nothing will ever come from it, so the row is closed:
+ *   `timed_out`, with `finished_at` set.
+ * - It started and may still be at work (the parent's wait ran out first).
+ *   It is marked `timed_out` with `finished_at` left empty, and records its
+ *   own outcome when it ends (`late`).
+ * - Its function gave up. The parent was woken before its wait was over,
+ *   which only happens once every child's function has ended; a child still
+ *   unfinished then, and named in `gaveUp`, will not report. It is recorded
+ *   `failed` with what the function failed with.
  */
 export async function settleChildren(
     deps: SchedulerDeps,
-    args: { runId: number; claimToken: string }
+    args: { runId: number; claimToken: string; gaveUp?: readonly GaveUpChild[] }
 ): Promise<
     | { settled: true; run: SchedulerRunRow; children: SchedulerChildTaskRow[] }
     | { settled: false; reason: "not_found" | "lost_claim" | "terminal"; run?: SchedulerRunRow }
@@ -620,7 +684,51 @@ export async function settleChildren(
         if (run.claimToken !== args.claimToken) {
             return { settled: false, reason: "lost_claim", run } as const;
         }
-        const timedOut = await tx
+        const unfinished = and(
+            eq(schedulerChildTasks.runId, run.id),
+            inArray(schedulerChildTasks.status, ["pending", "running"])
+        );
+        let failed = 0;
+        const wokenEarly = run.deadlineAt !== null && now.getTime() < run.deadlineAt.getTime();
+        if (wokenEarly) {
+            for (const child of args.gaveUp ?? []) {
+                const reason = child.error?.trim();
+                const rows = await tx
+                    .update(schedulerChildTasks)
+                    .set({
+                        status: "failed",
+                        errorCode: "child_failed",
+                        errorMessage: storableText(
+                            reason === undefined || reason === ""
+                                ? "The child's function gave up before it recorded an outcome"
+                                : reason
+                        ).slice(0, 4000),
+                        finishedAt: now,
+                        updatedAt: now,
+                    })
+                    .where(and(unfinished, eq(schedulerChildTasks.childKey, child.childKey)))
+                    .returning({ id: schedulerChildTasks.id });
+                failed += rows.length;
+            }
+        }
+        const neverStarted = await tx
+            .update(schedulerChildTasks)
+            .set({
+                status: "timed_out",
+                timedOutAt: now,
+                errorCode: "timeout",
+                errorMessage: "The parent stopped waiting before the child had started",
+                finishedAt: now,
+                updatedAt: now,
+            })
+            .where(
+                and(
+                    eq(schedulerChildTasks.runId, run.id),
+                    eq(schedulerChildTasks.status, "pending")
+                )
+            )
+            .returning({ id: schedulerChildTasks.id });
+        const stillWorking = await tx
             .update(schedulerChildTasks)
             .set({
                 status: "timed_out",
@@ -632,7 +740,7 @@ export async function settleChildren(
             .where(
                 and(
                     eq(schedulerChildTasks.runId, run.id),
-                    inArray(schedulerChildTasks.status, ["pending", "running"])
+                    eq(schedulerChildTasks.status, "running")
                 )
             )
             .returning({ id: schedulerChildTasks.id });
@@ -641,7 +749,13 @@ export async function settleChildren(
             .from(schedulerChildTasks)
             .where(eq(schedulerChildTasks.runId, run.id))
             .orderBy(asc(schedulerChildTasks.position));
-        return { settled: true, run, children, timedOut: timedOut.length } as const;
+        return {
+            settled: true,
+            run,
+            children,
+            timedOut: neverStarted.length + stillWorking.length,
+            failed,
+        } as const;
     });
     if (outcome.settled) {
         for (let i = 0; i < outcome.timedOut; i++) {
@@ -649,6 +763,14 @@ export async function settleChildren(
                 type: "child.finished",
                 subapp: outcome.run.subapp,
                 status: "timed_out",
+                late: false,
+            });
+        }
+        for (let i = 0; i < outcome.failed; i++) {
+            deps.emit({
+                type: "child.finished",
+                subapp: outcome.run.subapp,
+                status: "failed",
                 late: false,
             });
         }
@@ -691,7 +813,7 @@ export type FinishRunResult =
     | { finished: true; run: SchedulerRunRow }
     | {
           finished: false;
-          reason: "not_found" | "lost_claim" | "already_terminal" | "state_changed";
+          reason: "not_found" | "lost_claim" | "already_terminal" | "state_changed" | "busy";
           run?: SchedulerRunRow;
       };
 
@@ -712,15 +834,23 @@ export async function endRunInTx(
     run: SchedulerRunRow,
     outcome: RunOutcome,
     now: Date
-): Promise<SchedulerRunRow> {
+): Promise<{ run: SchedulerRunRow; childrenStopped: number }> {
     const [updated] = await tx
         .update(schedulerRuns)
         .set({
             status: outcome.status,
-            result: outcome.result ?? null,
-            missing: outcome.missing && outcome.missing.length > 0 ? outcome.missing : null,
-            errorCode: outcome.errorCode?.slice(0, 64) ?? null,
-            errorMessage: outcome.errorMessage?.slice(0, 4000) ?? null,
+            result:
+                outcome.result === undefined || outcome.result === null
+                    ? null
+                    : storableJson(outcome.result),
+            missing:
+                outcome.missing && outcome.missing.length > 0
+                    ? (storableJson(
+                          outcome.missing as unknown as JsonValue
+                      ) as unknown as MissingChild[])
+                    : null,
+            errorCode: storableTextOrNull(outcome.errorCode, 64),
+            errorMessage: storableTextOrNull(outcome.errorMessage, 4000),
             usage: outcome.usage ?? run.usage,
             finishedAt: now,
             updatedAt: now,
@@ -736,25 +866,29 @@ export async function endRunInTx(
             and(eq(schedulerDispatches.runId, run.id), eq(schedulerDispatches.status, "pending"))
         );
 
+    let childrenStopped = 0;
     if (outcome.status === "cancelled") {
+        childrenStopped = await cancelUnfinishedChildren(tx, run.id, "The run was cancelled", now);
+    } else {
+        // Children the run never collected stop being waited for. One that
+        // never started will not report and is closed here; one that is at
+        // work may record its own outcome later.
         await tx
             .update(schedulerChildTasks)
             .set({
-                status: "cancelled",
-                errorCode: "run_cancelled",
-                errorMessage: "The run was cancelled",
+                status: "timed_out",
+                timedOutAt: now,
+                errorCode: "timeout",
+                errorMessage: "The run ended before the child had started",
                 finishedAt: now,
                 updatedAt: now,
             })
             .where(
                 and(
                     eq(schedulerChildTasks.runId, run.id),
-                    inArray(schedulerChildTasks.status, ["pending", "running"])
+                    eq(schedulerChildTasks.status, "pending")
                 )
             );
-    } else if (outcome.status === "timed_out" || outcome.status === "failed") {
-        // Children the run never collected: they stop being waited for, and
-        // one that is still working may record its own outcome later.
         await tx
             .update(schedulerChildTasks)
             .set({
@@ -767,7 +901,7 @@ export async function endRunInTx(
             .where(
                 and(
                     eq(schedulerChildTasks.runId, run.id),
-                    inArray(schedulerChildTasks.status, ["pending", "running"])
+                    eq(schedulerChildTasks.status, "running")
                 )
             );
     }
@@ -792,7 +926,37 @@ export async function endRunInTx(
                 eq(schedulerJobs.runAt, run.scheduledInstant)
             )
         );
-    return updated!;
+    return { run: updated!, childrenStopped };
+}
+
+/**
+ * Cancel every child of a run that has not finished: ones waiting to start,
+ * ones at work, and ones the parent had already stopped waiting for that are
+ * still at work. A phase under way sees its row turn `cancelled` and stops.
+ */
+async function cancelUnfinishedChildren(
+    tx: SchedulerTx,
+    runId: number,
+    message: string,
+    now: Date
+): Promise<number> {
+    const rows = await tx
+        .update(schedulerChildTasks)
+        .set({
+            status: "cancelled",
+            errorCode: "run_cancelled",
+            errorMessage: message,
+            finishedAt: now,
+            updatedAt: now,
+        })
+        .where(
+            and(
+                eq(schedulerChildTasks.runId, runId),
+                sql`(${schedulerChildTasks.status} IN ('pending', 'running') OR (${schedulerChildTasks.status} = 'timed_out' AND ${schedulerChildTasks.finishedAt} IS NULL))`
+            )
+        )
+        .returning({ id: schedulerChildTasks.id });
+    return rows.length;
 }
 
 /**
@@ -803,25 +967,44 @@ export async function endRunInTx(
  * the tick, which holds the job's row while it takes a slot, and whatever
  * ends the run. Both take the job's lock first, so one always sees the
  * other's finished work instead of a half of it, and they cannot deadlock.
+ *
+ * `companyId` narrows the very first read, before any lock: a caller naming
+ * another workspace's run is told it does not exist without ever holding a
+ * row of that workspace. `skipLocked` is for the reconciler, which must not
+ * wait: a row something else holds is reported `busy` and left for later.
  */
-async function lockRunAndJob(tx: SchedulerTx, runId: number): Promise<SchedulerRunRow | null> {
+async function lockRunAndJob(
+    tx: SchedulerTx,
+    runId: number,
+    options: { companyId?: bigint; skipLocked?: boolean } = {}
+): Promise<{ state: "locked"; run: SchedulerRunRow } | { state: "missing" } | { state: "busy" }> {
     const [ref] = await tx
         .select({ jobId: schedulerRuns.jobId })
         .from(schedulerRuns)
-        .where(eq(schedulerRuns.id, runId))
+        .where(
+            and(
+                eq(schedulerRuns.id, runId),
+                options.companyId === undefined
+                    ? undefined
+                    : eq(schedulerRuns.companyId, options.companyId)
+            )
+        )
         .limit(1);
-    if (!ref) return null;
-    await tx
+    if (!ref) return { state: "missing" };
+    const jobRow = tx
         .select({ id: schedulerJobs.id })
         .from(schedulerJobs)
-        .where(eq(schedulerJobs.id, ref.jobId))
-        .for("update");
-    const [run] = await tx
-        .select()
-        .from(schedulerRuns)
-        .where(eq(schedulerRuns.id, runId))
-        .for("update");
-    return run ?? null;
+        .where(eq(schedulerJobs.id, ref.jobId));
+    const [job] = await (options.skipLocked
+        ? jobRow.for("update", { skipLocked: true })
+        : jobRow.for("update"));
+    if (!job) return options.skipLocked ? { state: "busy" } : { state: "missing" };
+    const runRow = tx.select().from(schedulerRuns).where(eq(schedulerRuns.id, runId));
+    const [run] = await (options.skipLocked
+        ? runRow.for("update", { skipLocked: true })
+        : runRow.for("update"));
+    if (!run) return options.skipLocked ? { state: "busy" } : { state: "missing" };
+    return { state: "locked", run };
 }
 
 /**
@@ -837,12 +1020,16 @@ export async function finishRun(
         outcome: RunOutcome;
         /** End the run only if it is still in one of these states (the reconciler's guard). */
         onlyIfStatus?: readonly RunStatus[];
+        /** Do not wait for a row something else holds: report `busy` instead. */
+        skipLocked?: boolean;
     }
 ): Promise<FinishRunResult> {
     const now = deps.clock.now();
     const result = await deps.db.transaction(async tx => {
-        const run = await lockRunAndJob(tx, args.runId);
-        if (!run) return { finished: false, reason: "not_found" } as const;
+        const locked = await lockRunAndJob(tx, args.runId, { skipLocked: args.skipLocked });
+        if (locked.state === "busy") return { finished: false, reason: "busy" } as const;
+        if (locked.state === "missing") return { finished: false, reason: "not_found" } as const;
+        const { run } = locked;
         if (isTerminalRunStatus(run.status)) {
             return { finished: false, reason: "already_terminal", run } as const;
         }
@@ -852,7 +1039,8 @@ export async function finishRun(
         if (args.onlyIfStatus && !args.onlyIfStatus.includes(run.status)) {
             return { finished: false, reason: "state_changed", run } as const;
         }
-        return { finished: true, run: await endRunInTx(tx, run, args.outcome, now) } as const;
+        const ended = await endRunInTx(tx, run, args.outcome, now);
+        return { finished: true, run: ended.run } as const;
     });
     if (result.finished) emitRunFinished(deps, result.run);
     return result;
@@ -884,37 +1072,50 @@ export function emitRunFinished(deps: SchedulerDeps, run: SchedulerRunRow): void
 }
 
 /**
- * Cancel a run that has not finished. Its children are cancelled with it and
- * its undelivered dispatch is dropped. Returns the run as it now stands;
- * `cancelled` is false when it had already finished.
+ * Cancel a run and stop its work. Its unfinished children are cancelled with
+ * it, including ones it had already stopped waiting for, and its undelivered
+ * dispatch is dropped. Returns the run as it now stands.
+ *
+ * `cancelled` is false when the run had already ended. Children of such a
+ * run that are still at work — it stopped waiting for them — are called off
+ * all the same: this is the one call that stops them.
  */
 export async function cancelRun(
     deps: SchedulerDeps,
     args: { companyId: bigint; runId: number; reason?: string }
-): Promise<{ cancelled: boolean; run: SchedulerRun }> {
+): Promise<{ cancelled: boolean; run: SchedulerRun; childrenStopped: number }> {
     const now = deps.clock.now();
+    const given = args.reason === undefined ? "" : storableText(String(args.reason)).trim();
+    const reason = given === "" ? "Cancelled" : given;
     const result = await deps.db.transaction(async tx => {
-        const run = await lockRunAndJob(tx, args.runId);
-        // Another workspace's run is, to this caller, a run that does not exist.
-        if (!run || run.companyId !== args.companyId) {
-            throw new SchedulerNotFoundError("run", args.runId);
+        // Another workspace's run is, to this caller, a run that does not
+        // exist — and none of its rows is locked on the way to saying so.
+        const locked = await lockRunAndJob(tx, args.runId, { companyId: args.companyId });
+        if (locked.state !== "locked") throw new SchedulerNotFoundError("run", args.runId);
+        const { run } = locked;
+        if (isTerminalRunStatus(run.status)) {
+            const childrenStopped = await cancelUnfinishedChildren(
+                tx,
+                run.id,
+                "Cancelled after the run had ended",
+                now
+            );
+            return { cancelled: false, run, childrenStopped } as const;
         }
-        if (isTerminalRunStatus(run.status)) return { cancelled: false, run } as const;
-        const reason = args.reason?.trim();
         const ended = await endRunInTx(
             tx,
             run,
-            {
-                status: "cancelled",
-                errorCode: "cancelled",
-                errorMessage: reason === undefined || reason === "" ? "Cancelled" : reason,
-            },
+            { status: "cancelled", errorCode: "cancelled", errorMessage: reason },
             now
         );
-        return { cancelled: true, run: ended } as const;
+        return { cancelled: true, run: ended.run, childrenStopped: ended.childrenStopped } as const;
     });
     if (result.cancelled) emitRunFinished(deps, result.run);
-    return { cancelled: result.cancelled, run: toRun(result.run) };
+    return {
+        cancelled: result.cancelled,
+        run: toRun(result.run),
+        childrenStopped: result.childrenStopped,
+    };
 }
 
 /** Counts of runs by status, for operators and the backlog gauges. */

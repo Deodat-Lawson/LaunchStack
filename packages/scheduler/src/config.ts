@@ -20,15 +20,29 @@ export interface SchedulerLimits {
 }
 
 export interface SchedulerConfig {
-    /** Due jobs handled per tick. */
+    /** Due jobs read per page as a pass walks through them. */
     tickBatchSize: number;
     /**
-     * A job the tick could not process (its transaction failed) is left out of
-     * this process's next passes for base, 2×base, 4×base … up to max, so one
-     * bad row is neither hammered nor allowed to hold up the jobs behind it.
+     * One pass tries at most this many jobs, and works for at most this long,
+     * before it returns and says there is more. The next pass carries on from
+     * where it stopped, so the budget bounds a pass, not what gets done.
+     */
+    tickPassMaxJobs: number;
+    tickPassMaxMs: number;
+    /**
+     * A job whose own transaction keeps failing is left alone by this process
+     * for base, 2×base, 4×base … up to max between tries, so a bad row is not
+     * hammered. The jobs behind it are reached regardless. A failure of the
+     * database as a whole is not counted against the job.
      */
     tickRetryBaseMs: number;
     tickRetryMaxMs: number;
+    /**
+     * While the loop works through due jobs without a pause, a slot that came
+     * due in that time is waiting its turn, not missed. This is the most of
+     * that waiting that is forgiven; beyond it lateness counts again.
+     */
+    tickBusyAllowanceMs: number;
     /**
      * The least grace any slot gets before it counts as missed, whatever the
      * job asks for. It has to exceed the gap between two passes of the loop:
@@ -66,13 +80,24 @@ export interface SchedulerConfig {
      * off. A cancelled run stops spending model calls within this long.
      */
     cancelCheckMs: number;
+    /** How long a cancel waits for Inngest to take the notice before it returns without. */
+    cancelNotifyTimeoutMs: number;
+    /**
+     * The longest one phase may work, whatever its run or child was given.
+     * A phase is one Inngest step, and Inngest gives up on a step after two
+     * hours and runs it again; a phase has to end before that.
+     */
+    phaseMaxMs: number;
     limits: SchedulerLimits;
 }
 
 export const DEFAULT_SCHEDULER_CONFIG: SchedulerConfig = {
     tickBatchSize: 25,
+    tickPassMaxJobs: 2_000,
+    tickPassMaxMs: 2_000,
     tickRetryBaseMs: 5_000,
     tickRetryMaxMs: 5 * 60_000,
+    tickBusyAllowanceMs: 5 * 60_000,
     minMisfireGraceMs: 15_000,
     dispatchBatchSize: 50,
     dispatchClaimMs: 60_000,
@@ -84,6 +109,8 @@ export const DEFAULT_SCHEDULER_CONFIG: SchedulerConfig = {
     queuedExpiryMs: 24 * 3_600_000,
     finishAllowanceMs: 15 * 60_000,
     cancelCheckMs: 5_000,
+    cancelNotifyTimeoutMs: 5_000,
+    phaseMaxMs: 110 * 60_000,
     limits: {
         maxChildren: 12,
         maxInputBytes: 64 * 1024,
@@ -92,7 +119,8 @@ export const DEFAULT_SCHEDULER_CONFIG: SchedulerConfig = {
         minIntervalSeconds: 60,
         maxIntervalSeconds: 366 * 86_400,
         maxRunTimeoutSeconds: 6 * 3600,
-        maxChildTimeoutSeconds: 2 * 3600,
+        // Under Inngest's two hours for one step, with room to record the outcome.
+        maxChildTimeoutSeconds: 110 * 60,
         maxMisfireGraceSeconds: 7 * 86_400,
     },
 };

@@ -40,7 +40,16 @@ export type SchedulerEvent =
     | { type: "run.claimed"; subapp: string; queuedMs: number }
     | { type: "run.finished"; subapp: string; status: RunStatus; durationMs: number | null }
     | { type: "child.finished"; subapp: string; status: ChildTaskStatus; late: boolean }
-    | { type: "reconcile"; expired: number; redispatched: number; timedOut: number };
+    | {
+          type: "reconcile";
+          expired: number;
+          redispatched: number;
+          timedOut: number;
+          /** Children closed because they never reported after their parent stopped waiting. */
+          childrenClosed: number;
+          /** Runs or steps of the pass that failed. What it did do is still counted above. */
+          failed: number;
+      };
 
 export type SchedulerEventSink = (event: SchedulerEvent) => void;
 

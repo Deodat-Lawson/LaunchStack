@@ -32,7 +32,7 @@ const smokeInput = z
         /** Per-child waits that override `childDelayMs`, e.g. {"part-1": 30000}. */
         slowChildren: z.record(z.number().int().min(0).max(3_600_000)).default({}),
         /** Each child's own time limit, in seconds. */
-        childTimeoutSeconds: z.number().int().min(1).max(7200).optional(),
+        childTimeoutSeconds: z.number().int().min(1).max(6600).optional(),
         /** Echoed back in the result. */
         note: z.string().max(500).optional(),
     })

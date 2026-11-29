@@ -92,7 +92,9 @@ const currentTimeInput = z.object({
 /**
  * Knowing what day it is. A model does not; a scheduled agent has to, since
  * "this week" and "since the last run" mean nothing without it. The tool
- * answers from the run's own clock, so a replayed run sees the same date.
+ * answers with the time its phase began, by the scheduler's clock: every call
+ * within one phase gets the same answer, and a later phase, or the same
+ * phase tried again, gets its own.
  */
 export const clockSkill: SkillDefinition = defineSkill({
     id: "clock",

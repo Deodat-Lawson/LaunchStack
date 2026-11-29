@@ -696,8 +696,9 @@ describe.skipIf(!TEST_DATABASE_URL)("run executor (integration)", () => {
             });
             const synthesis = model.calls[2]!.transcript[0]!;
             const text = synthesis.role === "user" ? synthesis.text : "";
-            expect(text).toContain("These tasks did not deliver:");
-            expect(text).toContain("- Beta (b):");
+            // Named by id only; why it is missing is inside its own block.
+            expect(text).toContain("These tasks did not deliver: b.");
+            expect(text).toContain('<task id="b" status="timed_out">');
             expect((await run(service, runId))!.result).toEqual({
                 summary: "Agenda from alpha only; beta is missing.",
             });

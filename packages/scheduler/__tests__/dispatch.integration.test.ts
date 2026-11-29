@@ -49,7 +49,9 @@ describe.skipIf(!TEST_DATABASE_URL)("dispatch outbox (integration)", () => {
 
     /** A fresh one-time job whose slot is now, ticked into a queued run with a pending dispatch. */
     async function queuedRun(): Promise<{ runId: number; dispatchId: number; eventId: string }> {
-        slot += 86_400_000;
+        // An hour apart: runs a day apart would be past the expiry (24 hours)
+        // by the time a later one is drained, and those are not sent.
+        slot += 3_600_000;
         ctx.clock.set(new Date(slot));
         const job = await createJob(ctx.deps, {
             companyId: ctx.companyId,

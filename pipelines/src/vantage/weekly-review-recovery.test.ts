@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InvalidStructuredAttemptError, type ResolvedChatModel } from "@launchstack/llm";
+import {
+    getChatModelPreset,
+    resolveChatModel,
+    type ResolveChatModelOptions,
+} from "@launchstack/llm";
 import * as evaluationModule from "./validation/evaluate";
 import * as evaluationInputModule from "./validation/input";
 import { RATED_CRITERIA, type JudgeRequest, type ValidationJudge } from "./validation/contracts";
@@ -124,9 +129,152 @@ function fixture(evaluate: ValidationJudge["evaluate"]) {
     };
     return { steps, outcomes, invoke, authority, beforeCall, ports };
 }
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
 
 describe("bounded frozen-evidence recovery", () => {
+    it.each([false, true])(
+        "rearms prepared recovery transports after original stage deadlines (revision compaction=%s)",
+        async repairRevision => {
+            let now = Date.now();
+            const start = now;
+            vi.spyOn(Date, "now").mockImplementation(() => now);
+            const events: string[] = [];
+            type RetryPolicy = NonNullable<ResolveChatModelOptions["providerRetry"]>;
+            const policy = (kind: string): RetryPolicy => ({
+                deadlineAt: start + (kind === "generation" ? 90000 : 60000),
+                maxAttempts: 1,
+                usageAccounting: "settlement",
+                beforeAttempt: async () => {
+                    events.push(`${kind}:journal`);
+                    return async () => {};
+                },
+            });
+            const generationPolicy = policy("generation");
+            const repairPolicy = policy("format_repair");
+            const behavior = getChatModelPreset("google/gemini-3.8-flash")!.behavior;
+            let sends = 0;
+            const baseFetch = vi.fn(async () => {
+                sends++;
+                events.push(`send:${sends}`);
+                const report = candidate();
+                if (sends === 1) {
+                    report.topics[0]!.facts[0]!.refs = ["outside-frozen-set"];
+                    now = start + 54000;
+                } else if (sends === 2) now = start + 76000;
+                else if (sends === 3 && repairRevision) {
+                    report.topics[0]!.facts[0]!.refs = ["outside-frozen-set"];
+                    now = start + 115000;
+                }
+                return new Response(
+                    JSON.stringify({
+                        id: "synthetic",
+                        object: "chat.completion",
+                        created: 1,
+                        model: "synthetic",
+                        choices: [
+                            {
+                                index: 0,
+                                message: { role: "assistant", content: JSON.stringify(report) },
+                                finish_reason: "stop",
+                            },
+                        ],
+                        usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+                    }),
+                    { headers: { "content-type": "application/json" } }
+                );
+            });
+            vi.stubGlobal("fetch", baseFetch);
+            const model = (providerRetry: RetryPolicy): ResolvedChatModel =>
+                resolveChatModel({
+                    config: {
+                        version: 1,
+                        endpoint: {
+                            owner: "deployment",
+                            baseUrl: "https://synthetic.invalid/v1",
+                            apiKey: "synthetic",
+                        },
+                        models: new Map([["synthetic", { id: "synthetic", behavior }]]),
+                        routes: {
+                            default: "synthetic",
+                            reasoning: undefined,
+                            fast: undefined,
+                            vision: undefined,
+                        },
+                    },
+                    providerRetry,
+                    maxRetries: 0,
+                });
+            let judgments = 0;
+            const f = fixture(async request => {
+                judgments++;
+                if (judgments === 1) now = start + 93000;
+                return judgment(request, judgments === 1 ? "partial" : "met");
+            });
+            const ports = { ...f.ports, invoke: undefined };
+            const result = await runWeeklyReviewV21(input(), {
+                ...ports,
+                generation: model(generationPolicy),
+                compactionGeneration: model(repairPolicy),
+                authorizeCompaction: async () => {
+                    events.push("format_repair:authorize");
+                },
+                authorizeDispatch: async stage => {
+                    events.push(`${stage}:authorize`);
+                },
+                recovery: {
+                    ...ports.recovery,
+                    beforeCall: async (step, deadlineAt) => {
+                        events.push(`${step.stage}:prepare`);
+                        expect(deadlineAt).toBeLessThanOrEqual(ports.recovery.deadlineAt);
+                        expect(deadlineAt - now).toBeLessThanOrEqual(
+                            step.stage === "judge"
+                                ? 120000
+                                : step.stage === "format_repair"
+                                  ? 60000
+                                  : 90000
+                        );
+                        if (step.stage === "generation") generationPolicy.deadlineAt = deadlineAt;
+                        if (step.stage === "format_repair") repairPolicy.deadlineAt = deadlineAt;
+                    },
+                },
+            });
+            expect(sends).toBe(repairRevision ? 4 : 3);
+            expect(judgments).toBe(2);
+            expect(result.evidence.recovery?.accepted).toMatchObject({
+                generation: 1,
+                revision: 1,
+            });
+            expect(events).toEqual([
+                "generation:prepare",
+                "generation:authorize",
+                "generation:journal",
+                "send:1",
+                "format_repair:prepare",
+                "format_repair:authorize",
+                "format_repair:journal",
+                "send:2",
+                "judge:prepare",
+                "judge:authorize",
+                "generation:prepare",
+                "generation:authorize",
+                "generation:journal",
+                "send:3",
+                ...(repairRevision
+                    ? [
+                          "format_repair:prepare",
+                          "format_repair:authorize",
+                          "format_repair:journal",
+                          "send:4",
+                      ]
+                    : []),
+                "judge:prepare",
+                "judge:authorize",
+            ]);
+        }
+    );
     it("regenerates after a schema-valid paid candidate exceeds the exact report byte budget", async () => {
         const oversized = candidate();
         oversized.summary = "s".repeat(1200);

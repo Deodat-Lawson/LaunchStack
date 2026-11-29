@@ -851,14 +851,23 @@ async function runWeeklyReviewV21Single(
         stage,
         ...(stage === "judge" ? { judgeAttempt: ports.recoveryStep?.judgeAttempt ?? 1 } : {}),
     });
-    const authorize = async (kind: "generation" | "judge" | "format_repair") => {
+    const preparedCalls = new Set<WeeklyReviewRecoveryStep["stage"]>();
+    const prepareCall = async (kind: WeeklyReviewRecoveryStep["stage"]) => {
+        if (preparedCalls.has(kind)) return;
         const deadlineAt =
             Date.now() +
             remainingMs(
                 kind === "judge" ? judgeTimeoutMs : kind === "format_repair" ? 60000 : 90000
             );
+        // Rearm the logical stage before entering a reused transport. Its deadline check
+        // precedes the wire guard; authority and reservation still belong to that guard.
+        await ports.recovery?.beforeCall(stepFor(kind), deadlineAt);
+        remainingMs(1);
+        preparedCalls.add(kind);
+    };
+    const authorize = async (kind: "generation" | "judge" | "format_repair") => {
         try {
-            await ports.recovery?.beforeCall(stepFor(kind), deadlineAt);
+            await prepareCall(kind);
             remainingMs(1);
             if (kind === "format_repair") await ports.authorizeCompaction?.();
             else await ports.authorizeDispatch(kind);
@@ -909,7 +918,10 @@ async function runWeeklyReviewV21Single(
     if (!budget.feasible) throw Error("context_budget_exceeded");
     // Legacy profiles and injected invokers retain their authorization contract.
     // Topic-first transport authorizes after final message shaping and byte admission.
-    if (!ports.candidateOverride && (!topic || ports.invoke)) await authorize("generation");
+    if (!ports.candidateOverride) {
+        await prepareCall("generation");
+        if (!topic || ports.invoke) await authorize("generation");
+    }
     if (
         Buffer.byteLength(payload) > limits.generationInputBytes ||
         !calculateWeeklyReviewBudget(input, ports.budgetProfile).feasible
@@ -1029,6 +1041,7 @@ async function runWeeklyReviewV21Single(
         await ports.onCompaction?.(compactionRepair);
         let candidateAfter: WeeklyReviewShape | undefined;
         try {
+            await prepareCall("format_repair");
             if (ports.invoke) await authorize("format_repair");
             const repaired = await repairWeeklyReviewCompaction({
                 schema: WeeklyReviewV21Schema,
@@ -1206,6 +1219,7 @@ async function runWeeklyReviewV21Single(
     const { report, evaluation, evaluationInputBytes, judgeInputBytes } = prepared;
     await finishGeneration([]);
     ports.onPreparedCandidate?.(stripTopicIds(report));
+    await prepareCall("judge");
     if (!topic || ports.validationJudge) await authorize("judge");
     validate("evaluation_input", "evaluation_input_invalid", () =>
         parseEvaluationInput(evaluation, evaluationLimit(input))

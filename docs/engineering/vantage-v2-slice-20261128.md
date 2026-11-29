@@ -507,3 +507,48 @@ G1 and G2 refer to the first original and its regeneration. A Judge ordinal of 2
 The JSONB fix landed in the running source after the first request. Deadline diagnostics and candidate-capacity recovery checks were also finalized during the study. The ten-request result includes those early observations and is descriptive for this one owner and shared Judge. Additional paid requests ended after request 10. All existing validators, thresholds, limits and authority checks remain in force.
 
 The active admitted brief at handoff is `58aadc5d-b07f-47c4-a618-c2f76837fe98`. Detailed stage, finish, token and spend receipts are in local `test-output/vantage-v2-demo-a6683001/recovery-study-report.md`, with final runtime continuity in `test-output/vantage-v2-demo-a6683001/recovery-final-demo.json`. The demo is at `http://localhost:3393`.
+
+
+## Recovery deadline follow-up
+
+The local and remote branch both started at `214540c00499b967a855b43c78f6f0b3ac0df848`. The ten follow-up reviews ran on implementation tree `5d2373bc8b38b0700a94a845f341b6de2c4db227`.
+
+### Why the revision stopped
+
+In run `5df647f3-9d39-4d51-8f2c-3fe8b1aa43f4`, the first Generation was reserved at 18:23:48.481 UTC. Its 90-second deadline could be no later than 18:25:18.481. Compaction settled at 18:25:04.266 and Judge settled at 18:25:21.074, 92.593 seconds after the first Generation reservation. The settled Judge was valid and eligible for revision. The exact timeout exception was discarded by the historical failure projection.
+
+The reused transport checked its previous deadline before running the prepared-request guard. The guard was where the recovery callback set a new deadline, so a stage could reach its own refresh callback only while the previous deadline was still live. The new call now sets its deadline before entering the transport, bounded by the same per-stage cap and original five-minute run deadline. The exact prepared-message budget, authority recheck, durable reservation and send still run in that order. The same change applies to subsequent compaction and Judge calls. [Transport deadline check](../../packages/llm/src/provider-retry.ts) · [Pipeline preparation](../../pipelines/src/vantage/weekly-review-v21.ts) · [Service deadline](../../apps/web/src/server/vantage/weekly-review-service.ts)
+
+Two configured-transport regressions with injected responses cover an eligible revision at +93 seconds and a second eligible compaction at +115 seconds. Both failed with a transport timeout without the early deadline refresh and passed with it. The tests check the order of preparation, authority, reservation and send, and the 90/60/120-second stage and 300-second run caps. [Regression](../../pipelines/src/vantage/weekly-review-recovery.test.ts)
+
+### The two historical deterministic failures after regeneration
+
+| Run | Final codes | Compaction eligibility and dispatch for the regenerated draft |
+| --- | --- | --- |
+| `05bac625-42a5-4881-8cce-f2b0d8a02a64` | `invalid_source_citation`, `candidate_not_admitted`, `compaction_repair_failed` | Eligible for citation repair. The journal recorded the repair failure on the Generation attempt and has no second physical compaction reservation. The first draft did send one compaction for schema size and citations, which failed. Its 60-second deadline expired by +110.152 seconds from the first Generation reservation. The regenerated draft settled at +115.934 seconds, reproducing the same stale-deadline ordering. |
+| `46b84eeb-8d19-436f-9069-51cfa62b8fc4` | `unsupported_proposal_detail`, `candidate_not_admitted` | Ineligible. The compaction inspector excludes unsupported proposal details. No compaction was sent for this run. |
+
+### Verification and follow-up trial
+
+Workspace typecheck and lint passed with the requested 10,240 MiB lint heap, zero errors and 26 existing warnings. The focused runs passed 183 pipeline, 60 transport and 98 web tests, including disposable PostgreSQL.
+
+**10/10 admitted (100%)**, all within five minutes. Median owner-request duration was **84.564 seconds**, and the maximum was **153.698 seconds**. The trial spent an estimated **USD 0.10369913** across 91 measured requests, with zero unresolved charges. Average study cost per admission was **USD 0.01036991**. The existing demo owner, week `2026-11-23`, configured Generation medium and shared Judge were used for all ten requests. Costs include digest and exploration and reconcile to the relay and attempt journal. The timing includes terminal reconciliation.
+
+Seven first drafts passed on their first Judge. Two revisions and one regeneration produced the other three admissions. The live sample exercised revision and regeneration. The injected transport tests exercised the exact case of a subsequent call occurring after its previous stage deadline.
+
+G1 is the first original. G2 is the second original, generated from the same frozen evidence. Judge ordinal 2 indicates a retry on the same draft.
+
+| Request | Outcome | Recovery steps that ran | Admitted draft or final codes | Seconds | Estimated USD |
+| --- | --- | --- | --- | ---: | ---: |
+| 1 `46058f7c-af2f-4560-9697-932c61b2c16c` | Admitted | None | G1 original, Judge 1 | 86.483 | 0.01039605 |
+| 2 `96a959b5-11bd-463f-a5e6-1259d1b635ba` | Admitted | None | G1 original, Judge 1 | 63.176 | 0.00842059 |
+| 3 `5fc1b164-9985-44b3-a525-4887eb8c117e` | Admitted | None | G1 original, Judge 1 | 78.573 | 0.00848839 |
+| 4 `78a3b20f-7462-430c-a001-93adf129af50` | Admitted | G1 Judge retry → G2 regeneration | G2 original, Judge 1 | 153.698 | 0.01602030 |
+| 5 `a87a6e38-8879-4549-81fe-c9f9137abac7` | Admitted | G1 revision | G1 revision, Judge 1 | 101.220 | 0.01162404 |
+| 6 `05f52561-3762-4e8c-9dd1-07cd1a18b7f7` | Admitted | None | G1 original, Judge 1 | 75.182 | 0.00865903 |
+| 7 `e49e07b0-e598-4bf3-923a-00300af2b451` | Admitted | None | G1 original, Judge 1 | 82.645 | 0.01022338 |
+| 8 `aa9f2091-657e-4b43-96ab-3d4b456c4ef5` | Admitted | None | G1 original, Judge 1 | 64.491 | 0.00838669 |
+| 9 `2b8bb5da-9654-43d8-929e-f2f620f0227c` | Admitted | G1 revision | G1 revision, Judge 1 | 111.405 | 0.01220130 |
+| 10 `e3e585b4-28e6-4e0e-9cb3-fadac32a3ae4` | Admitted | None | G1 original, Judge 1 | 89.342 | 0.00927936 |
+
+The active admitted brief at the end of the trial is `e3e585b4-28e6-4e0e-9cb3-fadac32a3ae4`. The detailed redacted stage, finish-reason, token and spend receipts are in local `test-output/vantage-v2-demo-a6683001/recovery-followup-study-report.md`. The final demo reload receipt is `test-output/vantage-v2-demo-a6683001/recovery-followup-demo.json`. The demo is at `http://localhost:3393`.

@@ -391,12 +391,17 @@ export async function generateWeeklyReview(
         if (!weeklyReviewEnabled()) throw new WeeklyReviewConflict("weekly_review_disabled", 404);
         failureStage = kind;
         const policy = retryPolicies[kind];
-        if (policy) policy.deadlineAt = Math.min(runDeadlineAt, Date.now() + timeoutMs);
+        const deadlineAt = (stageDeadlines[kind] ??= Math.min(
+            runDeadlineAt,
+            Date.now() + timeoutMs
+        ));
+        if (policy) policy.deadlineAt = deadlineAt;
     };
     const recoveryPorts = {
         deadlineAt: runDeadlineAt,
         beforeCall: async (step: WeeklyReviewRecoveryStep, deadlineAt: number) => {
             checkRun();
+            failureStage = step.stage;
             recoveryStep = { ...step };
             stageDeadlines[step.stage] = Math.min(runDeadlineAt, deadlineAt);
             if (retryPolicies[step.stage])

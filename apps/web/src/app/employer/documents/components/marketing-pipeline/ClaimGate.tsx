@@ -2,14 +2,15 @@
 
 /**
  * The claim gate's words and dialog, shared by the generator's Publish and
- * Compose: what each verdict says, and "Post anyway?" for a post whose claims
- * the company's documents don't back.
+ * Compose: what each verdict says and where it comes from (a document, or the
+ * workspace's own company profile), and "Post anyway?" for a post whose
+ * claims neither backs.
  */
 import { useTranslations } from "next-intl";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 
-import type { ClaimGateClaimUI, ClaimSourceUI, ClaimSupportUI } from "./shared";
+import type { ClaimGateClaimUI, ClaimSourceKindUI, ClaimSourceUI, ClaimSupportUI } from "./shared";
 
 /** The 409 body a publish route answers with when claims need a person to look. */
 export function isClaimGateBody(
@@ -39,14 +40,19 @@ export const SUPPORT_TONE: Record<ClaimSupportUI, string> = {
 
 export function claimVerdict(
     t: ReturnType<typeof useTranslations<"growth.marketingPipeline.claims">>,
-    claim: Pick<ClaimSourceUI, "support"> & { sourceDoc: string | null }
+    claim: Pick<ClaimSourceUI, "support"> & {
+        sourceDoc: string | null;
+        source?: ClaimSourceKindUI | null;
+    }
 ): string {
     const doc = claim.sourceDoc ?? "";
+    // The profile has no document title to show: its name is the catalogue's.
+    const profile = claim.source === "company-profile";
     switch (claim.support) {
         case "supported":
-            return t("supported", { doc });
+            return profile ? t("supportedByProfile") : t("supported", { doc });
         case "contradicted":
-            return t("contradicted", { doc });
+            return profile ? t("contradictedByProfile") : t("contradicted", { doc });
         case "unsupported":
             return t("unsupported");
         case "unchecked":

@@ -1,12 +1,15 @@
 /**
- * The claim gate: a campaign post whose claims the company's documents don't
- * back does not go out as the company until a person says so.
+ * The claim gate: a campaign post whose claims neither the company's documents
+ * nor its own profile back does not go out as the company until a person says
+ * so.
  *
  * The generator's claim check used to end in a percentage that read like
  * verification and stopped nothing. Now every claim carries a verdict
  * (claim-evidence: supported / contradicted / unsupported / unchecked), and
- * the routes that publish or schedule a campaign post call this first. The
- * text is checked as it will be posted — after the member's edits — so a
+ * the routes that publish or schedule a campaign post call this first. A
+ * claim the company profile states (its description, industry, profile
+ * facts) is backed: the generator writes from that profile, and a post that
+ * restates it is not asked about. The text is checked as it will be posted — after the member's edits — so a
  * claim added in the editor is caught too. A check that cannot run blocks
  * the same way: unknown is not clean.
  *
@@ -16,6 +19,7 @@
 import {
     checkClaimSources,
     claimNeedsReview,
+    type ClaimSourceKind,
     type ClaimSupport,
 } from "@launchstack/tools/claim-evidence";
 
@@ -25,6 +29,8 @@ export interface ClaimGateClaim {
     claim: string;
     support: ClaimSupport;
     reason: string | null;
+    /** What the verdict rests on: a document or the company profile; null when nothing was found. */
+    source: ClaimSourceKind | null;
     sourceDoc: string | null;
 }
 
@@ -35,7 +41,7 @@ export interface ClaimGateBlock {
     claims: ClaimGateClaim[];
 }
 
-/** Null when every claim in `body` is backed by the workspace's documents. */
+/** Null when every claim in `body` is backed by the workspace's documents or its company profile. */
 export async function claimGate(
     companyId: bigint,
     userId: string,
@@ -64,10 +70,11 @@ export async function claimGate(
             claim: c.claim,
             support: c.support,
             reason: c.reason ?? null,
+            source: c.match ? (c.match.source ?? "document") : null,
             sourceDoc: c.match?.sourceDoc ?? null,
         })),
     };
 }
 
 export const CLAIM_GATE_MESSAGE =
-    "Some claims in this post aren't backed by your documents. Review them, or confirm to post anyway.";
+    "Some claims in this post aren't backed by your documents or company profile. Review them, or confirm to post anyway.";

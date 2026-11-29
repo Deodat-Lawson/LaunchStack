@@ -23,6 +23,13 @@ vi.mock("../src/llm", async importOriginal => ({
     },
 }));
 
+// These cases are about documents: the workspace's company profile says
+// nothing here (claim-profile.test.ts covers the profile as a source).
+vi.mock("../src/company-context", async importOriginal => ({
+    ...(await importOriginal<object>()),
+    getCompanyProfileLines: async () => [],
+}));
+
 import {
     checkClaimSources,
     claimNeedsReview,

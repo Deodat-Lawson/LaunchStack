@@ -842,16 +842,18 @@
       "performance": "Performance insights"
     },
     "claims": {
-      "title": "Claims checked against your documents ({supported}/{total} supported)",
-      "explainer": "Supported means a passage in your documents states the claim. It says nothing about claims your documents don't cover — check those yourself.",
+      "title": "Claims checked against your documents and company profile ({supported}/{total} supported)",
+      "explainer": "Supported means a passage in your documents, or your company profile, states the claim. It says nothing about claims neither covers — check those yourself.",
       "supported": "Stated in {doc}",
+      "supportedByProfile": "Stated in your company profile",
       "contradicted": "Your documents say otherwise ({doc})",
-      "unsupported": "Not stated in your documents",
+      "contradictedByProfile": "Your company profile says otherwise",
+      "unsupported": "Not stated in your documents or company profile",
       "unchecked": "Couldn't be checked — review it yourself",
       "unavailable": "The claims in this post couldn't be checked. Review them yourself before posting.",
-      "gateTitle": "{count, plural, one {# claim isn't} other {# claims aren't}} backed by your documents",
+      "gateTitle": "{count, plural, one {# claim isn't} other {# claims aren't}} backed by your documents or company profile",
       "gateBody": "Before this goes out as the company, check: {claims}",
-      "gateBodyUnavailable": "The claim check couldn't run, so nobody has checked this post's claims against your documents.",
+      "gateBodyUnavailable": "The claim check couldn't run, so nobody has checked this post's claims against your documents or company profile.",
       "gateConfirm": "Post anyway",
       "gateCancel": "Go back and edit"
     },
@@ -1421,6 +1423,8 @@
         "territoriesFailed": "{count} territories failed",
         "lookalikeNeedsExa": "needs Exa as the search engine",
         "noCustomersYet": "no customers yet",
+        "morePlacesNextRun": "more places on the next run",
+        "notEveryPlace": "not every place could be listed",
         "fromCustomers": "{count, plural, one {from # customer} other {from # customers}}",
         "customersFailed": "{failed} of {total} customers failed"
       },
@@ -1494,7 +1498,7 @@
         "cannotPostAs": "This deployment's LinkedIn app cannot post as {name}.",
         "postTestNotFound": "Post test not found",
         "imageMissing": "One of the images is missing. Add it again.",
-        "unbackedClaims": "Some claims in this post aren't backed by your documents. Review them, or confirm to post anyway."
+        "unbackedClaims": "Some claims in this post aren't backed by your documents or company profile. Review them, or confirm to post anyway."
       },
       "reasons": {
         "refusedKeepPosting": "{network} no longer accepts this sign-in. Reconnect to keep posting.",

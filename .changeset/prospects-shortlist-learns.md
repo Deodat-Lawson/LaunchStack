@@ -39,6 +39,6 @@ The Prospects fit check learns as it goes, and a run keeps what it learned.
   gains optional `vectors` and `measure`.
 
 The table comes with the app's migration
-`20261124154024_distribution_fit_verdicts`. A failure to read or keep verdicts
+`20261129231658_distribution_fit_verdicts`. A failure to read or keep verdicts
 never stops a run: it learns from its own verdicts alone. When the learner
 cannot be built, or cannot rank, the fixed ranking takes over.

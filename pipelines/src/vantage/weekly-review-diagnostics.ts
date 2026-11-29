@@ -1,4 +1,8 @@
 import type { StructuredSchemaIssue } from "@launchstack/llm";
+import {
+    sanitizeWeeklyReviewRecoveryRecord,
+    type WeeklyReviewRecoveryRecord,
+} from "./weekly-review-recovery";
 import { sanitizeVantageWeeklyReviewSchemaIssues } from "./weekly-review-format-repair";
 import {
     sanitizeWeeklyReviewCompactionRecord,
@@ -9,6 +13,7 @@ import {
 
 /** Content-free, closed vocabulary. Never derive a code from provider or source text. */
 export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
+    "review_deadline_exceeded",
     "generation_structured_output_invalid",
     "generation_output_json_invalid",
     "generation_output_schema_invalid",
@@ -103,6 +108,7 @@ export type WeeklyReviewDiagnosticCounts = Record<
     number | null
 >;
 export interface WeeklyReviewDiagnosticSnapshot {
+    recovery?: WeeklyReviewRecoveryRecord;
     stage: WeeklyReviewDiagnosticStage;
     ruleCodes: WeeklyReviewRuleCode[];
     counts: WeeklyReviewDiagnosticCounts;
@@ -136,6 +142,7 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
     const schemaIssues = sanitizeVantageWeeklyReviewSchemaIssues(snapshot.schemaIssues);
     const compactionRepair = sanitizeWeeklyReviewCompactionRecord(snapshot.compactionRepair);
     const generationShape = sanitizeWeeklyReviewShape(snapshot.generationShape);
+    const recovery = sanitizeWeeklyReviewRecoveryRecord(snapshot.recovery);
     return {
         stage: ["generation", "generation_validation", "evaluation_input", "judge"].includes(
             snapshot.stage
@@ -144,6 +151,7 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
             : "generation_validation",
         ruleCodes: [...new Set(snapshot.ruleCodes.filter(code => codes.has(code)))],
         counts,
+        ...(recovery ? { recovery } : {}),
         ...(snapshot.citationRepair === "failed" || snapshot.citationRepair === "succeeded"
             ? { citationRepair: snapshot.citationRepair }
             : {}),

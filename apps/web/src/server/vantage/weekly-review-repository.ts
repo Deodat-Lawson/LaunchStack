@@ -5,11 +5,12 @@ import {
 } from "@launchstack/pipelines/vantage/weekly-review-validation";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { ChatProviderAttemptUsageIdentity } from "@launchstack/llm";
+import { priceUsage, type ChatProviderAttemptUsageIdentity } from "@launchstack/llm";
 import { createSlot } from "@launchstack/runtime/slot";
 import { decryptSecret, encryptSecret } from "@launchstack/store/crypto";
 import {
     calculateWeeklyReviewBudget,
+    WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES,
     sanitizeVantageWeeklyReviewSchemaIssues,
     sanitizeWeeklyReviewCompactionRecord,
     sanitizeWeeklyReviewShape,
@@ -109,6 +110,63 @@ const scalarText = (value: unknown): string => {
     throw new WeeklyReviewConflict("review_storage_corrupt", 500);
 };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const RecoveryStepSchema = z
+    .object({
+        generation: z.union([z.literal(1), z.literal(2)]),
+        revision: z.union([z.literal(0), z.literal(1)]),
+        stage: z.enum(["generation", "format_repair", "judge"]),
+        judgeAttempt: z.union([z.literal(1), z.literal(2)]).optional(),
+    })
+    .strict()
+    .refine(step => (step.stage === "judge") === (step.judgeAttempt !== undefined));
+type RecoveryStep = z.infer<typeof RecoveryStepSchema>;
+const recoverySlot = (step: RecoveryStep) => (step.generation - 1) * 2 + step.revision + 1;
+const recoverySelfErrors = new Set([
+    "invalid-judgment",
+    "judge_schema_invalid",
+    "judge_evidence_quote_invalid",
+    "judge_coverage_invalid",
+    "judge_expectation_verdict_invalid",
+    "judge_source_evidence_missing",
+    "judge_output_evidence_missing",
+    "judge_rating_output_evidence_missing",
+    "judge_rating_source_evidence_missing",
+]);
+const recoveryRevisionCodes = new Set([
+    "judge_critical_expectation_missed",
+    "judge_metric_coverage_below_threshold",
+]);
+const recoveryCandidateCodes = new Set([
+    "generation_output_json_invalid",
+    "generation_output_schema_invalid",
+    "generation_output_truncated",
+    "generation_output_too_large",
+    "generation_structured_output_invalid",
+    "report_schema_invalid",
+    "report_budget_exceeded",
+    "judge_input_budget_exceeded",
+    "invalid_source_citation",
+    "unsupported_derivation_input",
+    "invalid_numeric_derivation",
+    "derivation_reference_mismatch",
+    "unsupported_proposal_detail",
+    "compaction_repair_failed",
+    "generation_validation_failed",
+    "judge_admission_failed",
+]);
+const recoveryStopCodes = new Set([
+    "review_deadline_exceeded",
+    "provider_attempt_timeout",
+    "source_authority_changed",
+    "source_access_denied",
+    "review_access_denied",
+    "weekly_review_disabled",
+    "active_review_changed",
+    "timeout",
+    "cancelled",
+    "provider-error",
+    "judge_timeout_invalid",
+]);
 /** Omitted sources are not read-authority dependencies. Keep their identifiers
  * only in the encrypted admission record, even if access was allowed at capture. */
 function reportReadEvidence(value: unknown, topicRun: boolean): unknown {
@@ -332,6 +390,162 @@ export function createWeeklyReviewRepository(
     database: WeeklyReviewDatabase,
     authority: AssertWeeklyReviewAuthority
 ) {
+    async function assertRecoveryOrder(
+        query: WeeklyReviewQuery,
+        actor: WeeklyReviewActor,
+        id: string,
+        step: RecoveryStep,
+        createdAt: unknown
+    ) {
+        const started =
+            createdAt instanceof Date ? createdAt.getTime() : Date.parse(String(createdAt));
+        if (!Number.isFinite(started) || Date.now() >= started + 300_000)
+            throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
+        const rows = await query(
+            "SELECT id,stage,attempt_ordinal,recovery_slot,recovery_step,settled_at,outcome FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE run_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3 ORDER BY started_at,id",
+            [id, actor.companyId, actor.userId]
+        );
+        const slot = recoverySlot(step);
+        const conflict = () => {
+            throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
+        };
+        if (
+            rows.some(
+                row =>
+                    row.settled_at == null ||
+                    (Number(row.recovery_slot) === slot &&
+                        row.stage === step.stage &&
+                        Number(row.attempt_ordinal) === (step.judgeAttempt ?? 1))
+            )
+        )
+            conflict();
+        const prior = rows.filter(row => row.recovery_slot != null);
+        if (
+            rows.some(
+                row =>
+                    row.recovery_slot == null &&
+                    ["generation", "format_repair", "judge"].includes(String(row.stage))
+            )
+        )
+            conflict();
+        const current = prior.filter(row => Number(row.recovery_slot) === slot);
+        const semantic = (row: Record<string, unknown> | undefined) => {
+            const outcome = storedJson(row?.outcome) as {
+                statusClass?: string;
+                recovery?: { codes?: unknown };
+            } | null;
+            const codes = Array.isArray(outcome?.recovery?.codes)
+                ? outcome.recovery.codes.filter((code): code is string => typeof code === "string")
+                : null;
+            return { physical: outcome?.statusClass, codes };
+        };
+        const last = prior.at(-1);
+        const lastResult = semantic(last);
+        if (step.stage === "generation") {
+            if (current.length) conflict();
+            if (slot === 1) {
+                if (prior.length) conflict();
+            } else if (step.revision === 1) {
+                const judges = prior.filter(
+                    row => Number(row.recovery_slot) === slot - 1 && row.stage === "judge"
+                );
+                const judged = judges.at(-1);
+                const result = semantic(judged);
+                if (
+                    !judged ||
+                    last?.id !== judged.id ||
+                    result.physical !== "success" ||
+                    !result.codes ||
+                    result.codes.some(
+                        code => recoverySelfErrors.has(code) || recoveryStopCodes.has(code)
+                    ) ||
+                    !result.codes.some(code => recoveryRevisionCodes.has(code))
+                )
+                    conflict();
+            } else {
+                if (
+                    step.generation !== 2 ||
+                    !last ||
+                    Number(last.recovery_slot) > 2 ||
+                    !lastResult.codes?.length ||
+                    !lastResult.codes.some(code => recoveryCandidateCodes.has(code)) ||
+                    lastResult.codes.some(code => recoveryStopCodes.has(code)) ||
+                    (last.stage === "judge" &&
+                        Number(last.attempt_ordinal) === 1 &&
+                        lastResult.codes.some(code => recoverySelfErrors.has(code))) ||
+                    (last.stage === "judge" &&
+                        Number(last.recovery_slot) === 1 &&
+                        !lastResult.codes.some(code => recoverySelfErrors.has(code)) &&
+                        lastResult.codes.some(code => recoveryRevisionCodes.has(code)))
+                )
+                    conflict();
+            }
+            return;
+        }
+        const generation = current.find(row => row.stage === "generation");
+        if (!generation || semantic(generation).physical !== "success") conflict();
+        if (step.stage === "format_repair") {
+            const outcome = storedJson(generation?.outcome) as {
+                compactionRepair?: { outcome?: string };
+            } | null;
+            if (
+                current.some(row => row.stage !== "generation") ||
+                outcome?.compactionRepair?.outcome !== "attempted"
+            )
+                conflict();
+        } else {
+            if (
+                current.some(
+                    row =>
+                        row.stage === "judge" &&
+                        Number(row.attempt_ordinal) >= (step.judgeAttempt ?? 1)
+                )
+            )
+                conflict();
+            if (step.judgeAttempt === 2) {
+                const previous = current.find(
+                    row => row.stage === "judge" && Number(row.attempt_ordinal) === 1
+                );
+                const result = semantic(previous);
+                if (
+                    !previous ||
+                    last?.id !== previous.id ||
+                    !result.codes ||
+                    !result.codes.some(code => recoverySelfErrors.has(code)) ||
+                    result.codes.some(code => recoveryStopCodes.has(code))
+                )
+                    conflict();
+            } else if (current.some(row => row.stage === "judge")) conflict();
+            const repaired = current.find(row => row.stage === "format_repair");
+            if (
+                repaired &&
+                (semantic(repaired).physical !== "success" || semantic(repaired).codes?.length)
+            )
+                conflict();
+            if (!repaired && semantic(generation).codes?.length) conflict();
+        }
+    }
+    async function assertGenerationAnnotation(
+        query: WeeklyReviewQuery,
+        actor: WeeklyReviewActor,
+        id: string,
+        row: Record<string, unknown>,
+        attemptId: string
+    ) {
+        if (row.status !== "reserved" || !row.generation_dispatched)
+            throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
+        if (!row.judge_dispatched) return;
+        const [current] = await query(
+            `SELECT a.recovery_slot FROM pdr_ai_v2_vantage_weekly_review_provider_attempts a
+             WHERE a.id=$1::uuid AND a.run_id=$2::uuid AND a.company_id=$3::bigint AND a.owner_id=$4
+                AND a.stage='generation' AND a.recovery_slot IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM pdr_ai_v2_vantage_weekly_review_provider_attempts later
+                    WHERE later.run_id=a.run_id AND (later.recovery_slot>a.recovery_slot OR
+                        (later.recovery_slot=a.recovery_slot AND later.stage='judge')))`,
+            [attemptId, id, actor.companyId, actor.userId]
+        );
+        if (!current) throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
+    }
     const visibleRunSummary = async (actor: WeeklyReviewActor, row: Record<string, unknown>) => {
         const summary = runSummary(row);
         const failure = summary.failureRecord;
@@ -510,8 +724,9 @@ export function createWeeklyReviewRepository(
                     (jsonb_agg(outcome->'generationShape' ORDER BY started_at DESC,id DESC)
                         FILTER (WHERE stage='generation' AND outcome ? 'generationShape'))->0 AS generation_shape,
                     jsonb_agg(jsonb_build_object(
-                        'stage',stage,'attempt',attempt_ordinal,
-                        'finishReason',outcome->'finishReason','outputTokens',outcome->'usage'->'outputTokens'
+                        'stage',stage,'attempt',attempt_ordinal,'recoveryStep',recovery_step,
+                        'finishReason',outcome->'finishReason','inputTokens',outcome->'usage'->'inputTokens',
+                        'outputTokens',outcome->'usage'->'outputTokens','estimatedUsd',outcome->'estimatedUsd'
                     ) ORDER BY started_at,id)
                         FILTER (WHERE stage IN ('generation','citation_repair','format_repair','judge')) AS model_attempts
                FROM pdr_ai_v2_vantage_weekly_review_provider_attempts
@@ -546,13 +761,14 @@ export function createWeeklyReviewRepository(
         row: Record<string, unknown>,
         kind: "generation" | "judge",
         expectedActiveId?: string | null,
-        snapshotHash?: string
+        snapshotHash?: string,
+        recovery = false
     ) => {
         if (row.status !== "reserved") throw new WeeklyReviewConflict("review_not_reserved");
         if (
             !row[kind + "_dispatched"] ||
             !row.generation_dispatched ||
-            (kind === "generation" && row.judge_dispatched)
+            (kind === "generation" && row.judge_dispatched && !recovery)
         )
             throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
         if (
@@ -1083,10 +1299,18 @@ export function createWeeklyReviewRepository(
             id: string,
             kind: "generation" | "judge",
             expectedActiveId?: string | null,
-            snapshotHash?: string
+            snapshotHash?: string,
+            recoveryStep?: RecoveryStep
         ) {
             return runTransaction(actor, id, async query => {
                 const row = await rowFor(query, actor, id, true);
+                const recovery =
+                    recoveryStep === undefined ? undefined : RecoveryStepSchema.parse(recoveryStep);
+                if (
+                    recovery &&
+                    (recovery.stage === "judge" ? kind !== "judge" : kind !== "generation")
+                )
+                    throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
                 await checkedRetryDispatch(
                     query,
                     actor,
@@ -1094,8 +1318,10 @@ export function createWeeklyReviewRepository(
                     row,
                     kind,
                     expectedActiveId,
-                    snapshotHash
+                    snapshotHash,
+                    Boolean(recovery)
                 );
+                if (recovery) await assertRecoveryOrder(query, actor, id, recovery, row.created_at);
             });
         },
         beginProviderAttempt(
@@ -1127,6 +1353,17 @@ export function createWeeklyReviewRepository(
                 const row = await rowFor(query, actor, id, true);
                 if (row.status !== "reserved")
                     throw new WeeklyReviewConflict("review_not_reserved");
+                const recovery =
+                    input.recoveryStep === undefined
+                        ? undefined
+                        : RecoveryStepSchema.parse(input.recoveryStep);
+                if (
+                    recovery &&
+                    (recovery.stage !== input.stage ||
+                        input.attempt !== (recovery.judgeAttempt ?? 1) ||
+                        row.retrieval_mode !== "topic_first")
+                )
+                    throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
                 const isRepair =
                     input.stage === "citation_repair" || input.stage === "format_repair";
                 if (input.stage === "generation" || input.stage === "judge" || isRepair) {
@@ -1137,9 +1374,12 @@ export function createWeeklyReviewRepository(
                         row,
                         input.stage === "judge" ? "judge" : "generation",
                         input.expectedActiveId,
-                        input.snapshotHash
+                        input.snapshotHash,
+                        Boolean(recovery)
                     );
-                    if (isRepair) {
+                    if (recovery) {
+                        await assertRecoveryOrder(query, actor, id, recovery, row.created_at);
+                    } else if (isRepair) {
                         if (
                             row.retrieval_mode !== "topic_first" ||
                             input.attempt !== 1 ||
@@ -1190,7 +1430,7 @@ export function createWeeklyReviewRepository(
                 if (deadline !== undefined && Date.now() >= deadline)
                     throw new WeeklyReviewConflict("provider_attempt_timeout", 503);
                 await query(
-                    "INSERT INTO pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,message_bytes) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5,$6,$7)",
+                    "INSERT INTO pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,message_bytes,recovery_slot,recovery_step) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5,$6,$7,$8,$9::jsonb)",
                     [
                         attemptId,
                         id,
@@ -1199,6 +1439,8 @@ export function createWeeklyReviewRepository(
                         input.stage,
                         input.attempt,
                         input.messageBytes,
+                        recovery ? recoverySlot(recovery) : null,
+                        recovery ? JSON.stringify(recovery) : null,
                     ]
                 );
                 await query(
@@ -1219,10 +1461,7 @@ export function createWeeklyReviewRepository(
             if (!safe.length) throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
             return runTransaction(actor, id, async query => {
                 const row = await rowFor(query, actor, id, true);
-                if (row.status !== "reserved")
-                    throw new WeeklyReviewConflict("review_not_reserved");
-                if (!row.generation_dispatched || row.judge_dispatched)
-                    throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
+                await assertGenerationAnnotation(query, actor, id, row, attemptId);
                 const recorded = await query(
                     `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
                         SET outcome=jsonb_set(outcome,'{schemaIssues}',$5::jsonb)
@@ -1246,8 +1485,7 @@ export function createWeeklyReviewRepository(
             if (!safe) throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
             return runTransaction(actor, id, async query => {
                 const row = await rowFor(query, actor, id, true);
-                if (row.status !== "reserved" || !row.generation_dispatched || row.judge_dispatched)
-                    throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
+                await assertGenerationAnnotation(query, actor, id, row, attemptId);
                 const recorded = await query(
                     `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
                         SET outcome=jsonb_set(outcome,'{generationShape}',$5::jsonb)
@@ -1271,8 +1509,7 @@ export function createWeeklyReviewRepository(
             if (!safe) throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
             return runTransaction(actor, id, async query => {
                 const row = await rowFor(query, actor, id, true);
-                if (row.status !== "reserved" || !row.generation_dispatched || row.judge_dispatched)
-                    throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
+                await assertGenerationAnnotation(query, actor, id, row, generationAttemptId);
                 const encoded = JSON.stringify(safe);
                 const recorded = await query(
                     `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
@@ -1294,9 +1531,46 @@ export function createWeeklyReviewRepository(
                     `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
                         SET outcome=jsonb_set(outcome,'{compactionRepair}',$4::jsonb)
                       WHERE run_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3
-                        AND stage='format_repair' AND settled_at IS NOT NULL`,
-                    [id, actor.companyId, actor.userId, encoded]
+                        AND stage='format_repair' AND settled_at IS NOT NULL
+                        AND recovery_slot IS NOT DISTINCT FROM (
+                            SELECT recovery_slot FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE id=$5::uuid)`,
+                    [id, actor.companyId, actor.userId, encoded, generationAttemptId]
                 );
+            });
+        },
+        recordProviderRecoveryOutcome(
+            actor: WeeklyReviewActor,
+            id: string,
+            attemptId: string,
+            input: { step: RecoveryStep; codes: readonly string[] }
+        ): Promise<void> {
+            const step = RecoveryStepSchema.parse(input.step);
+            const validCodes = new Set<string>(WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES);
+            if (input.codes.length > 64 || input.codes.some(code => !validCodes.has(code)))
+                throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            const safe = { step, codes: [...new Set(input.codes)] };
+            return runTransaction(actor, id, async query => {
+                const row = await rowFor(query, actor, id, true);
+                if (row.status !== "reserved" && row.status !== "failed")
+                    throw new WeeklyReviewConflict("review_not_reserved");
+                const changed = await query(
+                    `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
+                        SET outcome=jsonb_set(outcome,'{recovery}',$5::jsonb)
+                      WHERE id=$1::uuid AND run_id=$2::uuid AND company_id=$3::bigint AND owner_id=$4
+                        AND recovery_step=$6::jsonb AND settled_at IS NOT NULL
+                        AND (outcome->'recovery' IS NULL OR outcome->'recovery'=$5::jsonb)
+                     RETURNING id`,
+                    [
+                        attemptId,
+                        id,
+                        actor.companyId,
+                        actor.userId,
+                        JSON.stringify(safe),
+                        JSON.stringify(step),
+                    ]
+                );
+                if (!changed.length)
+                    throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
             });
         },
         /** Append an attempt after the V2 caller checks its accepted brief and task fence. */
@@ -1341,17 +1615,35 @@ export function createWeeklyReviewRepository(
                     )
                 );
                 const safe = safeWeeklyReviewProviderOutcome(outcome);
+                const estimatedUsd =
+                    usageIdentity?.pricing &&
+                    safe.usage.inputTokens !== null &&
+                    safe.usage.outputTokens !== null
+                        ? priceUsage(
+                              {
+                                  inputTokens: safe.usage.inputTokens,
+                                  outputTokens: safe.usage.outputTokens,
+                                  ...(safe.usage.cachedInputTokens !== null
+                                      ? { cachedInputTokens: safe.usage.cachedInputTokens }
+                                      : {}),
+                              },
+                              usageIdentity.pricing
+                          )
+                        : null;
                 if (attempt.settled_at != null) {
-                    if (
-                        hash(safeWeeklyReviewProviderOutcome(storedJson(attempt.outcome))) !==
-                        hash(safe)
-                    )
+                    const previousReceipt = safeWeeklyReviewProviderOutcome(
+                        storedJson(attempt.outcome)
+                    );
+                    const incomingReceipt = { ...safe };
+                    Reflect.deleteProperty(previousReceipt, "estimatedUsd");
+                    Reflect.deleteProperty(incomingReceipt, "estimatedUsd");
+                    if (hash(previousReceipt) !== hash(incomingReceipt))
                         throw new WeeklyReviewConflict("provider_attempt_already_settled");
                     return;
                 }
                 await query(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts SET outcome=$2::jsonb,settled_at=clock_timestamp() WHERE id=$1::uuid AND settled_at IS NULL",
-                    [attemptId, JSON.stringify(safe)]
+                    [attemptId, JSON.stringify({ ...safe, estimatedUsd })]
                 );
                 if (usageIdentity)
                     await recordWeeklyReviewAttemptUsage(query, actor, safe.usage, usageIdentity);
@@ -1419,12 +1711,30 @@ export function createWeeklyReviewRepository(
         accept(
             actor: WeeklyReviewActor,
             id: string,
-            input: { report: unknown; evidence: unknown; expectedActiveId: string | null }
+            input: {
+                report: unknown;
+                evidence: unknown;
+                expectedActiveId: string | null;
+                deadlineAt?: number;
+            }
         ) {
             return runTransaction(actor, id, async query => {
                 const row = await rowFor(query, actor, id, true);
+                const started =
+                    row.created_at instanceof Date
+                        ? row.created_at.getTime()
+                        : Date.parse(String(row.created_at));
+                const deadlineAt =
+                    input.deadlineAt === undefined
+                        ? undefined
+                        : Math.min(input.deadlineAt, started + 300_000);
                 if (row.status !== "reserved")
                     throw new WeeklyReviewConflict("review_not_reserved");
+                if (
+                    deadlineAt !== undefined &&
+                    (!Number.isFinite(deadlineAt) || Date.now() >= deadlineAt)
+                )
+                    throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
                 await authority(query, actor, dependenciesOf(row), "activation");
                 await query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
                     actor.companyId + ":" + actor.userId + ":" + scalarText(row.week_start),
@@ -1454,6 +1764,7 @@ export function createWeeklyReviewRepository(
                     sourceRegistry?: unknown;
                     freezeHash?: string;
                     budget?: ReturnType<typeof calculateWeeklyReviewBudget>;
+                    recovery?: { accepted?: unknown };
                     evaluation?: {
                         status?: string;
                         verdict?: string;
@@ -1491,6 +1802,33 @@ export function createWeeklyReviewRepository(
                     throw new WeeklyReviewConflict("candidate_admission_invalid");
                 const topicRun = row.retrieval_mode === "topic_first";
                 if (topicRun) {
+                    const [lastRecovery] =
+                        evidence.recovery === undefined
+                            ? []
+                            : await query(
+                                  `SELECT stage,recovery_step,outcome,settled_at FROM pdr_ai_v2_vantage_weekly_review_provider_attempts
+                         WHERE run_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3 AND recovery_slot IS NOT NULL
+                         ORDER BY started_at DESC,id DESC LIMIT 1`,
+                                  [id, actor.companyId, actor.userId]
+                              );
+                    if (evidence.recovery !== undefined) {
+                        const outcome = storedJson(lastRecovery?.outcome) as {
+                            statusClass?: string;
+                            recovery?: { codes?: unknown };
+                        } | null;
+                        if (
+                            !lastRecovery ||
+                            lastRecovery.stage !== "judge" ||
+                            lastRecovery.settled_at == null ||
+                            outcome?.statusClass !== "success" ||
+                            !Array.isArray(outcome.recovery?.codes) ||
+                            outcome.recovery.codes.length !== 0 ||
+                            !evidence.recovery.accepted ||
+                            fingerprint(storedJson(lastRecovery.recovery_step)) !==
+                                fingerprint(evidence.recovery.accepted)
+                        )
+                            throw new WeeklyReviewConflict("candidate_admission_invalid");
+                    }
                     const { manifest, record } = await checkedManifest(query, id, row);
                     const snapshot = evidence.inputSnapshot;
                     const frozen = dependenciesOf(row);
@@ -1745,6 +2083,8 @@ export function createWeeklyReviewRepository(
                         throw new WeeklyReviewConflict("candidate_admission_invalid");
                     }
                 }
+                if (deadlineAt !== undefined && Date.now() >= deadlineAt)
+                    throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
                 const envelope = {
                     schema: "vantage-weekly-review/v2.1",
                     id,
@@ -1757,6 +2097,8 @@ export function createWeeklyReviewRepository(
                     JSON.stringify(envelope),
                     "vantage-report:" + actor.companyId + ":" + actor.userId + ":" + id
                 );
+                if (deadlineAt !== undefined && Date.now() >= deadlineAt)
+                    throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
                 await query(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET status='accepted',ciphertext=$2,key_version=$3,accepted_at=now() WHERE id=$1::uuid",
                     [id, sealed.ciphertext, sealed.keyVersion]
@@ -1809,7 +2151,7 @@ export function createWeeklyReviewRepository(
                     [id, actor.companyId, actor.userId]
                 );
                 const attempts = await query(
-                    "SELECT id,stage,attempt_ordinal,message_bytes,started_at,settled_at,outcome FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid ORDER BY started_at DESC,id DESC LIMIT 257",
+                    "SELECT id,stage,attempt_ordinal,message_bytes,started_at,settled_at,outcome,recovery_slot,recovery_step FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid ORDER BY started_at DESC,id DESC LIMIT 257",
                     [actor.companyId, actor.userId, id]
                 );
                 return { row, manifest, attempts };

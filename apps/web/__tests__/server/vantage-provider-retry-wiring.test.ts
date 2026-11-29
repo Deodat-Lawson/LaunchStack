@@ -90,6 +90,9 @@ function fixture(
         | "typed"
         | "repair"
         | "format_repair"
+        | "recovery"
+        | "recovery_revoke"
+        | "recovery_deadline"
         | "deadline" = "success"
 ) {
     jest.mocked(getEngine).mockReturnValue({
@@ -144,19 +147,38 @@ function fixture(
         claimExploration: jest.fn(async () => Date.now() + 150000),
         freezeTopic: jest.fn(async () => ({ input })),
         authorizeDispatch: jest.fn(),
+        revalidateDispatch: jest.fn(),
         beginProviderAttempt: jest.fn(
-            async (_actor: unknown, _id: unknown, info: { stage: string; attempt: number }) => {
+            async (
+                _actor: unknown,
+                _id: unknown,
+                info: {
+                    stage: string;
+                    attempt: number;
+                    recoveryStep?: { generation: number; revision: number; judgeAttempt?: number };
+                }
+            ) => {
+                if (mode === "recovery_revoke" && info.recoveryStep?.revision === 1)
+                    throw new WeeklyReviewConflict("source_authority_changed");
                 if (mode === "revoke" && info.stage === "generation" && info.attempt === 2)
                     throw new WeeklyReviewConflict("source_authority_changed");
                 if (mode === "late_creation" && info.stage === "generation")
                     process.env.VANTAGE_WEEKLY_REVIEW_ENABLED = "false";
-                return info.stage + "-" + info.attempt;
+                return (
+                    info.stage +
+                    "-" +
+                    info.attempt +
+                    (info.recoveryStep
+                        ? `-${info.recoveryStep.generation}-${info.recoveryStep.revision}`
+                        : "")
+                );
             }
         ),
         completeProviderAttempt: jest.fn(),
         recordGenerationSchemaIssues: jest.fn(),
         recordGenerationShape: jest.fn(),
         recordCompactionRepair: jest.fn(),
+        recordProviderRecoveryOutcome: jest.fn(),
         accept: jest.fn(),
         get: jest.fn(async () => ({ id: "run" })),
         fail: jest.fn(),
@@ -211,6 +233,63 @@ function fixture(
         } as never;
     });
     jest.mocked(runWeeklyReviewV21).mockImplementation(async (_input, ports) => {
+        if (mode === "recovery" || mode === "recovery_revoke" || mode === "recovery_deadline") {
+            const call = async (
+                step: Parameters<NonNullable<typeof ports.recovery>["beforeCall"]>[0],
+                codes: Parameters<NonNullable<typeof ports.recovery>["onOutcome"]>[1] = []
+            ) => {
+                const started = Date.now();
+                await ports.recovery!.beforeCall(step, started + 60_000);
+                if (step.stage === "format_repair") await ports.authorizeCompaction!();
+                else await ports.authorizeDispatch(step.stage);
+                const model =
+                    models[step.stage === "generation" ? 0 : step.stage === "judge" ? 1 : 2]!;
+                const settle = await model.providerRetry!.beforeAttempt({
+                    attempt: 1,
+                    messageBytes: 321,
+                });
+                await settle({ statusClass: "success", httpStatus: 200 });
+                if (step.stage === "generation") await ports.onGenerationShape?.(generationShape);
+                await ports.recovery!.onOutcome(step, codes);
+            };
+            await call({ generation: 1, revision: 0, stage: "generation" });
+            await call({ generation: 1, revision: 0, stage: "judge", judgeAttempt: 1 }, [
+                "judge_evidence_quote_invalid",
+            ]);
+            await call({ generation: 1, revision: 0, stage: "judge", judgeAttempt: 2 }, [
+                "judge_critical_expectation_missed",
+            ]);
+            if (mode === "recovery_deadline")
+                await ports.recovery!.onFailure?.({
+                    stage: "judge",
+                    ruleCodes: [
+                        "judge_admission_failed",
+                        "judge_critical_expectation_missed",
+                        "judge_metric_coverage_below_threshold",
+                    ],
+                    counts: {
+                        sourceUnits: 1,
+                        evidenceBytes: 14,
+                        messageBytes: 321,
+                        citationsChecked: 4,
+                        citationsFailed: 0,
+                    },
+                    criticalExpectations: [
+                        { expectationId: "required-0", sourceRef: "doc:1@1", verdict: "partial" },
+                    ],
+                });
+            await call({ generation: 1, revision: 1, stage: "generation" });
+            if (mode === "recovery_deadline") {
+                await ports.recovery!.beforeCall(
+                    { generation: 1, revision: 1, stage: "judge", judgeAttempt: 1 },
+                    Date.now() + 120000
+                );
+                await ports.authorizeDispatch("judge");
+                await new Promise(() => {});
+            }
+            await call({ generation: 1, revision: 1, stage: "judge", judgeAttempt: 1 });
+            return { report: { topics: [] }, evidence: {} } as never;
+        }
         await ports.authorizeDispatch("generation");
         await simulate("generation", models[0]!.providerRetry!);
         await ports.onGenerationShape?.(generationShape);
@@ -375,6 +454,48 @@ it("wires all four stages with journaled physical attempts and unchanged retry d
         f.restore();
     }
 });
+it("journals each explicit recovery call once and revalidates later calls against the same freeze", async () => {
+    const f = fixture("recovery");
+    try {
+        const started = Date.now();
+        await expect(f.run()).resolves.toEqual({ id: "run" });
+        expect(f.models.map(model => model.providerRetry?.maxAttempts)).toEqual([1, 1, 1]);
+        expect(f.repository.authorizeDispatch).toHaveBeenCalledTimes(2);
+        expect(f.repository.revalidateDispatch).toHaveBeenCalledTimes(3);
+        const attempts = f.repository.beginProviderAttempt.mock.calls.map(call => call[2]);
+        expect(
+            attempts.filter(attempt => attempt.stage === "judge").map(attempt => attempt.attempt)
+        ).toEqual([1, 2, 1]);
+        expect(f.repository.recordProviderRecoveryOutcome).toHaveBeenCalledTimes(5);
+        expect(f.repository.recordGenerationShape.mock.calls.map(call => call[2])).toEqual([
+            "generation-1-1-0",
+            "generation-1-1-1",
+        ]);
+        const accepted = f.repository.accept.mock.calls[0] as unknown as unknown[];
+        expect(accepted[2]).toMatchObject({ deadlineAt: expect.any(Number) });
+        expect((accepted[2] as { deadlineAt: number }).deadlineAt).toBeLessThanOrEqual(
+            started + 300_100
+        );
+    } finally {
+        f.restore();
+    }
+});
+it("stops recovery after authority revocation before the revision dispatch", async () => {
+    const f = fixture("recovery_revoke");
+    try {
+        await expect(f.run()).rejects.toThrow("source_authority_changed");
+        expect(f.repository.accept).not.toHaveBeenCalled();
+        expect(f.repository.recordProviderRecoveryOutcome).toHaveBeenCalledTimes(3);
+        expect(f.repository.fail).toHaveBeenCalledWith(
+            f.actor,
+            "run",
+            "source_authority_changed",
+            expect.objectContaining({ statusClass: "authority" })
+        );
+    } finally {
+        f.restore();
+    }
+});
 it("journals one physical repair on the Generation deployment and keeps the result on later Judge failure", async () => {
     const f = fixture("repair");
     try {
@@ -497,7 +618,7 @@ it("bounds an ignoring stage by the original run deadline", async () => {
     try {
         const work = f.run();
         const rejection = expect(work).rejects.toThrow("review_deadline_exceeded");
-        await jest.advanceTimersByTimeAsync(540000);
+        await jest.advanceTimersByTimeAsync(300000);
         await rejection;
         expect(f.repository.accept).not.toHaveBeenCalled();
         expect(f.repository.fail).toHaveBeenCalledWith(
@@ -506,6 +627,52 @@ it("bounds an ignoring stage by the original run deadline", async () => {
             "review_deadline_exceeded",
             expect.objectContaining({ stage: "judge", statusClass: "timeout" })
         );
+    } finally {
+        f.restore();
+        jest.useRealTimers();
+    }
+});
+
+it("retains critical findings when the outer deadline wins after a successful revision Generation", async () => {
+    jest.useFakeTimers();
+    const f = fixture("recovery_deadline");
+    try {
+        const work = f.run();
+        const rejection = expect(work).rejects.toThrow("review_deadline_exceeded");
+        await jest.advanceTimersByTimeAsync(300000);
+        await rejection;
+        expect(f.repository.accept).not.toHaveBeenCalled();
+        expect(f.repository.fail).toHaveBeenCalledWith(
+            f.actor,
+            "run",
+            "review_deadline_exceeded",
+            expect.objectContaining({
+                stage: "judge",
+                statusClass: "timeout",
+                validatorCodes: [],
+                judgeCodes: expect.arrayContaining([
+                    "judge_admission_failed",
+                    "judge_critical_expectation_missed",
+                    "judge_metric_coverage_below_threshold",
+                    "review_deadline_exceeded",
+                ]),
+                criticalExpectations: [
+                    { expectationId: "required-0", sourceRef: "doc:1@1", verdict: "partial" },
+                ],
+                recovery: expect.objectContaining({
+                    timedOut: true,
+                    steps: expect.arrayContaining([
+                        expect.objectContaining({
+                            generation: 1,
+                            revision: 1,
+                            stage: "generation",
+                            codes: [],
+                        }),
+                    ]),
+                }),
+            })
+        );
+        expect(JSON.stringify(f.repository.fail.mock.calls)).not.toContain("PRIVATE_SOURCE");
     } finally {
         f.restore();
         jest.useRealTimers();

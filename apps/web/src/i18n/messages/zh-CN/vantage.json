@@ -635,6 +635,7 @@
       "authority": "生成报告所需的来源或权限已无法访问。请检查工作区权限和「上下文」中的来源后重试。",
       "budget": "所选证据超出了周报限制。请检查「上下文」中的来源是否有重复或内容过多，然后重试。",
       "timeout": "生成周报超时。请重新生成。",
+      "recoverySummary": "恢复过程共进行了 {generations} 次生成、{revisions} 次修订、{judgeRetries} 次评审重试和 {compactions} 次压缩修复。上方说明对应最后一次尝试。",
       "provider": "模型未能完成周报。请在模型恢复可用后重试。",
       "validation": "草稿未达到报告要求。请检查「上下文」中所选的来源，然后重新生成。",
       "unknown": "最近一次周报生成未完成。请刷新页面后重试。"
@@ -700,6 +701,8 @@
         "gathering": "正在收集来源",
         "writing": "正在撰写报告",
         "checking": "正在检查报告",
+        "revising": "根据证据反馈修订周报",
+        "regenerating": "根据冻结证据重新生成草稿",
         "saving": "正在保存",
         "complete": "回顾已保存",
         "failed": "回顾在此阶段停止：{stage}",

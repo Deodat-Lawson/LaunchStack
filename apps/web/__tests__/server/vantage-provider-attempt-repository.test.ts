@@ -640,7 +640,12 @@ it("records content-free terminal failure and allows idempotent post-terminal se
 });
 it("atomically meters reported usage once, including a terminal non-OK attempt", async () => {
     const f = fixture();
-    const identity = { owner: "deployment", route: "default", modelId: "synthetic" } as const;
+    const identity = {
+        owner: "deployment",
+        route: "default",
+        modelId: "synthetic",
+        pricing: { input: 1, cachedInput: 0.5, output: 2 },
+    } as const;
     const known = await start(f);
     const unknown = await start(f, 2);
     const outcome = {
@@ -675,10 +680,13 @@ it("atomically meters reported usage once, including a terminal non-OK attempt",
         ],
     ]);
     const status = await f.repository.status(actor, id);
+    expect(
+        status.providerAttempts.find(attempt => attempt.id === known)?.outcome.estimatedUsd
+    ).toBe(0.000016);
     const unknownAttempt = status.providerAttempts.find(attempt => attempt.id === unknown);
     expect(unknownAttempt).toMatchObject({
         status: "settled",
-        outcome: { usage: { totalTokens: null } },
+        outcome: { usage: { totalTokens: null }, estimatedUsd: null },
     });
 });
 it("serializes concurrent digest attempts and failure without losing rows or resurrecting the run", async () => {

@@ -14,6 +14,11 @@ import {
     WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
     runWeeklyReviewV21,
     weeklyReviewDiagnosticSnapshot,
+    sanitizeWeeklyReviewRecoveryRecord,
+    type WeeklyReviewRecoveryStep,
+    type WeeklyReviewRecoveryRecord,
+    type WeeklyReviewDiagnosticSnapshot,
+    type WeeklyReviewRuleCode,
     type WeeklyReviewCompactionRecord,
     type WeeklyReviewShape,
     type WeeklyReviewInput,
@@ -165,12 +170,7 @@ export async function generateWeeklyReview(
     onStage?: (stage: WeeklyReviewStage) => void,
     onFailure?: (failure: WeeklyReviewFailureRecord) => void
 ) {
-    const runDeadlineAt =
-        Date.now() +
-        TOPIC_FIRST_LIMITS.digestMs +
-        TOPIC_FIRST_LIMITS.explorationMs +
-        TOPIC_FIRST_LIMITS.generationMs +
-        TOPIC_FIRST_LIMITS.judgeMs;
+    const runDeadlineAt = Date.now() + 300_000;
     assertWeeklyReviewWeek(args.weekStart);
     const stage = (value: WeeklyReviewStage) => {
         try {
@@ -233,6 +233,14 @@ export async function generateWeeklyReview(
     let generationAttemptId: string | undefined;
     let compactionRepair: WeeklyReviewCompactionRecord | undefined;
     let generationShape: WeeklyReviewShape | undefined;
+    let recoveryStep: WeeklyReviewRecoveryStep | undefined;
+    let recovery: WeeklyReviewRecoveryRecord = { steps: [] };
+    const completedRecoveryAttempts = new Map<string, string>();
+    const recoveryKey = (step: WeeklyReviewRecoveryStep) =>
+        `${step.generation}:${step.revision}:${step.stage}:${step.judgeAttempt ?? 1}`;
+    let lastRecoveryCodes: readonly WeeklyReviewRuleCode[] = [];
+    let lastRecoveryFailureStage: WeeklyReviewRecoveryStep["stage"] | undefined;
+    let lastRecoveryFailure: WeeklyReviewDiagnosticSnapshot | undefined;
     const checkRun = () => {
         if (terminal || Date.now() >= runDeadlineAt)
             throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
@@ -264,11 +272,16 @@ export async function generateWeeklyReview(
     ): ChatProviderRetryPolicy => {
         const policy: ChatProviderRetryPolicy = {
             usageAccounting: "settlement",
+            ...(kind === "generation" || kind === "format_repair" || kind === "judge"
+                ? { maxAttempts: 1 as const }
+                : {}),
             deadlineAt: Math.min(runDeadlineAt, deadlineAt),
             async beforeAttempt(info) {
                 checkRun();
                 const isRepair = kind === "citation_repair" || kind === "format_repair";
-                if (isRepair && info.attempt !== 1)
+                const step =
+                    recoveryStep && recoveryStep.stage === kind ? { ...recoveryStep } : undefined;
+                if ((isRepair || step) && info.attempt !== 1)
                     throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
                 failureStage = kind;
                 if (Date.now() >= policy.deadlineAt)
@@ -279,7 +292,8 @@ export async function generateWeeklyReview(
                     await authorizeStep(kind === "digest" ? "digest" : "provider");
                 const attemptId = await repository.beginProviderAttempt(current, reserved.id, {
                     stage: kind,
-                    attempt: info.attempt,
+                    attempt: step?.stage === "judge" ? (step.judgeAttempt ?? 1) : info.attempt,
+                    ...(step ? { recoveryStep: step } : {}),
                     messageBytes: info.messageBytes,
                     deadlineAt: policy.deadlineAt,
                     ...(kind === "generation" || kind === "judge" || isRepair
@@ -306,6 +320,7 @@ export async function generateWeeklyReview(
                     );
                     if (kind === "generation" && outcome.statusClass === "success")
                         generationAttemptId = attemptId;
+                    if (step) completedRecoveryAttempts.set(recoveryKey(step), attemptId);
                 };
                 try {
                     checkRun();
@@ -327,6 +342,7 @@ export async function generateWeeklyReview(
     };
     const budgetPorts = { budgetProfile: "topic-first" as const };
     const sharedJudgeAllowed = allowSharedJudgeDeployment();
+    const firstDispatch = new Set<"generation" | "judge">();
     const authorizeDispatch = async (kind: "generation" | "judge") => {
         checkRun();
         failureStage = kind;
@@ -339,14 +355,32 @@ export async function generateWeeklyReview(
         );
         if (retryPolicies[kind]) retryPolicies[kind].deadlineAt = stageDeadlines[kind]!;
         if (!weeklyReviewEnabled()) throw new WeeklyReviewConflict("weekly_review_disabled", 404);
-        await repository.authorizeDispatch(
-            current,
-            reserved.id,
-            kind,
-            args.expectedActiveId,
-            fingerprint(input)
-        );
-        if (kind === "generation") stage("writing");
+        if (firstDispatch.has(kind))
+            await repository.revalidateDispatch(
+                current,
+                reserved.id,
+                kind,
+                args.expectedActiveId,
+                fingerprint(input),
+                recoveryStep
+            );
+        else
+            await repository.authorizeDispatch(
+                current,
+                reserved.id,
+                kind,
+                args.expectedActiveId,
+                fingerprint(input)
+            );
+        firstDispatch.add(kind);
+        if (kind === "generation")
+            stage(
+                recoveryStep?.revision === 1
+                    ? "revising"
+                    : recoveryStep?.generation === 2
+                      ? "regenerating"
+                      : "writing"
+            );
     };
     const onGenerationComplete = () => stage("checking");
     const authorizeRepair = async (
@@ -358,6 +392,50 @@ export async function generateWeeklyReview(
         failureStage = kind;
         const policy = retryPolicies[kind];
         if (policy) policy.deadlineAt = Math.min(runDeadlineAt, Date.now() + timeoutMs);
+    };
+    const recoveryPorts = {
+        deadlineAt: runDeadlineAt,
+        beforeCall: async (step: WeeklyReviewRecoveryStep, deadlineAt: number) => {
+            checkRun();
+            recoveryStep = { ...step };
+            stageDeadlines[step.stage] = Math.min(runDeadlineAt, deadlineAt);
+            if (retryPolicies[step.stage])
+                retryPolicies[step.stage]!.deadlineAt = stageDeadlines[step.stage]!;
+            if (step.stage === "generation") {
+                generationAttemptId = undefined;
+                generationShape = undefined;
+                compactionRepair = undefined;
+                stage(
+                    step.revision === 1
+                        ? "revising"
+                        : step.generation === 2
+                          ? "regenerating"
+                          : "writing"
+                );
+            } else if (step.stage === "judge") stage("checking");
+        },
+        onOutcome: async (
+            step: WeeklyReviewRecoveryStep,
+            codes: readonly WeeklyReviewRuleCode[]
+        ) => {
+            const safe = sanitizeWeeklyReviewRecoveryRecord({ steps: [{ ...step, codes }] });
+            if (!safe?.steps.length)
+                throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            recovery = { steps: [...recovery.steps, ...safe.steps] };
+            if (safe.steps[0]!.codes.length) {
+                lastRecoveryCodes = safe.steps[0]!.codes;
+                lastRecoveryFailureStage = step.stage;
+            }
+            const attemptId = completedRecoveryAttempts.get(recoveryKey(step));
+            if (attemptId)
+                await repository.recordProviderRecoveryOutcome(current, reserved.id, attemptId, {
+                    step,
+                    codes,
+                });
+        },
+        onFailure: async (snapshot: WeeklyReviewDiagnosticSnapshot) => {
+            lastRecoveryFailure = snapshot;
+        },
     };
     let runTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -502,6 +580,7 @@ export async function generateWeeklyReview(
                             authorizeDispatch,
                             onGenerationComplete,
                             allowSharedJudgeDeployment: sharedJudgeAllowed,
+                            recovery: recoveryPorts,
                         });
                     }
                     const generationRoute =
@@ -613,6 +692,7 @@ export async function generateWeeklyReview(
                         },
                         onGenerationComplete,
                         allowSharedJudgeDeployment: sharedJudgeAllowed,
+                        recovery: recoveryPorts,
                     });
                 }
             ),
@@ -646,11 +726,12 @@ export async function generateWeeklyReview(
                           : "shared-judge-test",
             },
             expectedActiveId: args.expectedActiveId,
+            deadlineAt: runDeadlineAt,
         });
         return repository.get(actor, reserved.id);
     } catch (error) {
         terminal = true;
-        const snapshot = weeklyReviewDiagnosticSnapshot(error);
+        const currentSnapshot = weeklyReviewDiagnosticSnapshot(error);
         const code = safeWeeklyReviewFailureCode(
             error instanceof WeeklyReviewConflict
                 ? error.code
@@ -659,17 +740,31 @@ export async function generateWeeklyReview(
                   : undefined
         );
         const classified = weeklyReviewFailureRecord(code);
+        const timedOut = Date.now() >= runDeadlineAt || classified.statusClass === "timeout";
+        const snapshot = currentSnapshot ?? (timedOut ? lastRecoveryFailure : undefined);
+        const finalRules = snapshot
+            ? [...snapshot.ruleCodes, ...(timedOut ? ["review_deadline_exceeded" as const] : [])]
+            : lastRecoveryCodes;
         const diagnostic = weeklyReviewFailureRecord(code, {
             stage: snapshot?.stage ?? failureStage,
             compactionRepair: snapshot?.compactionRepair ?? compactionRepair,
             generationShape: snapshot?.generationShape ?? generationShape,
             schemaIssues: snapshot?.schemaIssues,
             criticalExpectations: snapshot?.criticalExpectations,
+            recovery: snapshot?.recovery ?? {
+                ...recovery,
+                ...(Date.now() >= runDeadlineAt ? { timedOut: true } : {}),
+            },
             ...(snapshot
                 ? {
-                      statusClass: "validation",
-                      validatorCodes: snapshot.stage === "judge" ? [] : snapshot.ruleCodes,
-                      judgeCodes: snapshot.stage === "judge" ? snapshot.ruleCodes : [],
+                      statusClass:
+                          Date.now() >= runDeadlineAt || classified.statusClass === "timeout"
+                              ? "timeout"
+                              : classified.statusClass === "authority"
+                                ? "authority"
+                                : "validation",
+                      validatorCodes: snapshot.stage === "judge" ? [] : finalRules,
+                      judgeCodes: snapshot.stage === "judge" ? finalRules : [],
                   }
                 : classified.statusClass === "unknown" &&
                     lastOutcome &&
@@ -682,6 +777,12 @@ export async function generateWeeklyReview(
                                 : "provider",
                     }
                   : {}),
+            ...(!snapshot && lastRecoveryCodes.length
+                ? {
+                      validatorCodes: lastRecoveryFailureStage === "judge" ? [] : lastRecoveryCodes,
+                      judgeCodes: lastRecoveryFailureStage === "judge" ? lastRecoveryCodes : [],
+                  }
+                : {}),
             counts: {
                 sourceUnits: snapshot?.counts.sourceUnits ?? input.sources.length,
                 evidenceBytes:

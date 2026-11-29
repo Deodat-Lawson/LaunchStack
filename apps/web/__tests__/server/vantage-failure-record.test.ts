@@ -5,6 +5,41 @@ import {
 } from "~/server/vantage/weekly-review-failure-record";
 
 const secret = "CONFIDENTIAL_SOURCE_MARKER";
+it("projects recovery steps and last reasons while dropping arbitrary feedback", () => {
+    const step = { generation: 2, revision: 1, stage: "judge", judgeAttempt: 2 };
+    const recovery = {
+        steps: [{ ...step, codes: ["judge_critical_expectation_missed"] }],
+        timedOut: true,
+    };
+    const failure = weeklyReviewFailureRecord("review_deadline_exceeded", {
+        stage: "judge",
+        recovery,
+    });
+    expect(failure.recovery).toEqual(recovery);
+    expect(
+        weeklyReviewFailureRecord("review_deadline_exceeded", {
+            recovery: { ...recovery, rawFeedback: secret },
+        })
+    ).not.toHaveProperty("recovery");
+    const attempt = weeklyReviewProviderAttempt({
+        stage: "judge",
+        recovery_step: step,
+        outcome: {
+            statusClass: "success",
+            recovery: {
+                step,
+                codes: ["judge_critical_expectation_missed", secret],
+                feedback: secret,
+            },
+        },
+    });
+    expect(attempt.recoveryStep).toEqual(step);
+    expect(attempt.outcome.recovery).toEqual({
+        step,
+        codes: ["judge_critical_expectation_missed"],
+    });
+    expect(JSON.stringify(attempt)).not.toContain(secret);
+});
 it("persists only bounded compaction classes and numeric report shapes", () => {
     const shape = {
         bytes: 2400,

@@ -456,6 +456,13 @@
       "when": 1795938732484,
       "tag": "20261129075212_vantage_authority_batch_context_inserts",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1795975472543,
+      "tag": "20261129180432_vantage_bounded_recovery",
+      "breakpoints": true
     }
   ]
 }

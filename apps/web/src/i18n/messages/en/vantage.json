@@ -635,6 +635,7 @@
       "authority": "The review lost access to a required source or permission. Check your workspace access and the sources in Context before trying again.",
       "budget": "The selected evidence exceeded a review limit. Check for overlapping or oversized sources in Context before trying again.",
       "timeout": "The review ran out of time. Try generating it again.",
+      "recoverySummary": "Recovery used {generations} generation attempts, {revisions} revisions, {judgeRetries} Judge retries and {compactions} compaction repairs. The reason above describes the last attempt.",
       "provider": "The model could not finish the review. Try again when the model is available.",
       "validation": "The draft did not meet the report requirements. Check the selected sources in Context, then generate again.",
       "unknown": "The latest review did not finish. Refresh the page and try again."
@@ -700,6 +701,8 @@
         "gathering": "Gathering sources",
         "writing": "Writing the report",
         "checking": "Checking the report",
+        "revising": "Revising from evidence feedback",
+        "regenerating": "Writing a new draft from the frozen evidence",
         "saving": "Saving",
         "complete": "Review saved",
         "failed": "Review stopped during: {stage}",

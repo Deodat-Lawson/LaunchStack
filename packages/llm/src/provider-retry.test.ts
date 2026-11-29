@@ -67,6 +67,32 @@ afterEach(() => {
 
 describe("opt-in journaled provider retries", () => {
     it.each([429, 503])(
+        "keeps one physical attempt for an explicit HTTP %i recovery slot",
+        async status => {
+            const base = vi.fn(async () => json(status, { "retry-after": "0" }));
+            const h = harness(base);
+            h.policy.maxAttempts = 1;
+
+            expect((await h.fetch(url, h.init)).status).toBe(status);
+            expect(base).toHaveBeenCalledTimes(1);
+            expect(h.attempts.map(attempt => attempt.attempt)).toEqual([1]);
+            expect(h.outcomes).toHaveLength(1);
+        }
+    );
+
+    it("settles a connection failure without another send in a recovery slot", async () => {
+        const base = vi.fn(async () => {
+            throw socketReset();
+        });
+        const h = harness(base);
+        h.policy.maxAttempts = 1;
+
+        await expect(h.fetch(url, h.init)).rejects.toThrow("socket reset");
+        expect(base).toHaveBeenCalledTimes(1);
+        expect(h.outcomes).toMatchObject([{ statusClass: "connection_failed" }]);
+    });
+
+    it.each([429, 503])(
         "retries HTTP %i, journal first, and records reported usage",
         async status => {
             const base = vi.fn(async () => {
@@ -557,7 +583,10 @@ describe("opt-in journaled provider retries", () => {
                 httpStatus: 503,
                 usage: { inputTokens: 3, outputTokens: 0, totalTokens: 3 },
             });
-            expect(h.outcomes[1]).toMatchObject({ finishReason: "stop", usage: { totalTokens: 7 } });
+            expect(h.outcomes[1]).toMatchObject({
+                finishReason: "stop",
+                usage: { totalTokens: 7 },
+            });
             if (usageAccounting === "settlement") {
                 const identity = {
                     owner: "workspace",

@@ -116,6 +116,7 @@ const manifest = {
             for (const tag of [
                 "20261129060613_vantage_citation_repair_attempt",
                 "20261129065155_vantage_format_repair_attempt",
+                "20261129180432_vantage_bounded_recovery",
             ]) {
                 const migration = readFileSync(resolve(`drizzle/${tag}.sql`), "utf8");
                 for (const statement of migration.split("--> statement-breakpoint"))
@@ -202,6 +203,218 @@ const manifest = {
             deadlineAt,
         });
 
+    type RecoveryStep = NonNullable<
+        Parameters<typeof repository.beginProviderAttempt>[2]["recoveryStep"]
+    >;
+    async function recoveryRun() {
+        const id = await reserve();
+        await sql.unsafe(
+            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs SET generation_dispatched=true,judge_dispatched=true,snapshot_hash='recovery-snapshot' WHERE id=$1`,
+            [id]
+        );
+        return id;
+    }
+    function recoveryStart(id: string, step: RecoveryStep, request = repository) {
+        return request.beginProviderAttempt(actor, id, {
+            stage: step.stage,
+            attempt: step.judgeAttempt ?? 1,
+            recoveryStep: step,
+            snapshotHash: "recovery-snapshot",
+            expectedActiveId: null,
+            messageBytes: 100,
+            deadlineAt: Date.now() + 30_000,
+        });
+    }
+    async function recoveryFinish(
+        id: string,
+        attempt: string,
+        step: RecoveryStep,
+        codes: string[] = []
+    ) {
+        await repository.completeProviderAttempt(actor, id, attempt, {
+            statusClass: "success",
+            finishReason: "stop",
+            usage: { inputTokens: 10, outputTokens: 5 },
+        });
+        await repository.recordProviderRecoveryOutcome(actor, id, attempt, { step, codes });
+    }
+
+    it("serializes recovery claims and rejects a duplicate at both repository and index boundaries", async () => {
+        const id = await recoveryRun();
+        const step = { generation: 1, revision: 0, stage: "generation" } as const;
+        const starts = await Promise.allSettled([
+            recoveryStart(id, step),
+            recoveryStart(id, step, otherRequest),
+        ]);
+        expect(starts.filter(result => result.status === "fulfilled")).toHaveLength(1);
+        expect(starts.filter(result => result.status === "rejected")).toHaveLength(1);
+        const [saved] = await sql.unsafe(
+            `SELECT * FROM ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE run_id=$1`,
+            [id]
+        );
+        expect(saved?.recovery_slot).toBe(1);
+        expect(saved?.recovery_step).toEqual(step);
+        await expect(
+            sql.unsafe(
+                `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,recovery_slot,recovery_step) VALUES($1,$2,1,$3,'generation',1,1,$4::jsonb)`,
+                [randomUUID(), id, actor.userId, sql.typed(JSON.stringify(step), 25)]
+            )
+        ).rejects.toMatchObject({
+            code: "23505",
+            constraint_name: "vantage_review_recovery_attempt_once",
+        });
+    });
+
+    it("requires actual Judge self-errors for retry and valid coverage failure for one revision", async () => {
+        const id = await recoveryRun();
+        const generation = { generation: 1, revision: 0, stage: "generation" } as const;
+        await recoveryFinish(id, await recoveryStart(id, generation), generation);
+        const judge = { generation: 1, revision: 0, stage: "judge", judgeAttempt: 1 } as const;
+        const retry = { ...judge, judgeAttempt: 2 } as const;
+        const revision = { generation: 1, revision: 1, stage: "generation" } as const;
+        await expect(recoveryStart(id, retry)).rejects.toThrow(
+            "dispatch_already_reserved_or_invalid_order"
+        );
+        await recoveryFinish(id, await recoveryStart(id, judge), judge, [
+            "judge_evidence_quote_invalid",
+            "invalid-judgment",
+        ]);
+        await expect(recoveryStart(id, revision)).rejects.toThrow(
+            "dispatch_already_reserved_or_invalid_order"
+        );
+        await recoveryFinish(id, await recoveryStart(id, retry), retry, [
+            "judge_admission_failed",
+            "judge_critical_expectation_missed",
+        ]);
+        await recoveryFinish(id, await recoveryStart(id, revision), revision, [
+            "invalid_source_citation",
+        ]);
+        await expect(recoveryStart(id, revision)).rejects.toThrow(
+            "dispatch_already_reserved_or_invalid_order"
+        );
+        const regeneration = { generation: 2, revision: 0, stage: "generation" } as const;
+        await recoveryFinish(id, await recoveryStart(id, regeneration), regeneration);
+        await expect(
+            recoveryStart(id, { generation: 3, revision: 0, stage: "generation" } as never)
+        ).rejects.toThrow();
+        expect(() =>
+            repository.recordProviderRecoveryOutcome(actor, id, randomUUID(), {
+                step: regeneration,
+                codes: ["private source detail"],
+            })
+        ).toThrow("invalid_provider_attempt");
+    });
+
+    it.each(["report_budget_exceeded", "judge_input_budget_exceeded"])(
+        "permits one regeneration after settled candidate-only %s failure",
+        async code => {
+            const id = await recoveryRun();
+            const generation = { generation: 1, revision: 0, stage: "generation" } as const;
+            const first = await recoveryStart(id, generation);
+            await recoveryFinish(id, first, generation, [code]);
+            const regeneration = { generation: 2, revision: 0, stage: "generation" } as const;
+            const next = await recoveryStart(id, regeneration);
+            await recoveryFinish(id, next, regeneration);
+            await expect(recoveryStart(id, regeneration)).rejects.toThrow(
+                "dispatch_already_reserved_or_invalid_order"
+            );
+            const saved = await sql.unsafe(
+                `SELECT recovery_slot,outcome->'recovery'->'codes' AS codes FROM ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE run_id=$1 ORDER BY recovery_slot`,
+                [id]
+            );
+            expect(saved).toEqual([
+                { recovery_slot: 1, codes: [code] },
+                { recovery_slot: 3, codes: [] },
+            ]);
+        }
+    );
+
+    it("blocks retry after an assessed Judge and blocks regeneration after timeout", async () => {
+        for (const codes of [[], ["judge_critical_expectation_missed"], ["timeout"]]) {
+            const id = await recoveryRun();
+            const generation = { generation: 1, revision: 0, stage: "generation" } as const;
+            await recoveryFinish(id, await recoveryStart(id, generation), generation);
+            const judge = { generation: 1, revision: 0, stage: "judge", judgeAttempt: 1 } as const;
+            await recoveryFinish(id, await recoveryStart(id, judge), judge, codes);
+            await expect(recoveryStart(id, { ...judge, judgeAttempt: 2 })).rejects.toThrow(
+                "dispatch_already_reserved_or_invalid_order"
+            );
+            if (codes.length === 0 || codes.includes("timeout"))
+                await expect(
+                    recoveryStart(id, { generation: 2, revision: 0, stage: "generation" })
+                ).rejects.toThrow("dispatch_already_reserved_or_invalid_order");
+        }
+    });
+
+    it("checks authority before every recovery reservation and retains the previous report on expiry", async () => {
+        const id = await recoveryRun();
+        const step = { generation: 1, revision: 0, stage: "generation" } as const;
+        const denied = createWeeklyReviewRepository(database, async () => {
+            throw new WeeklyReviewConflict("source_access_denied", 403);
+        });
+        await expect(recoveryStart(id, step, denied)).rejects.toThrow("source_access_denied");
+        const [count] = await sql.unsafe(
+            `SELECT count(*)::int AS count FROM ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE run_id=$1`,
+            [id]
+        );
+        expect(count?.count).toBe(0);
+        await expect(
+            repository.accept(actor, id, {
+                report: {},
+                evidence: {},
+                expectedActiveId: null,
+                deadlineAt: Date.now() - 1,
+            })
+        ).rejects.toThrow("review_deadline_exceeded");
+        const [saved] = await sql.unsafe(
+            `SELECT status,ciphertext FROM ${schema}.pdr_ai_v2_vantage_weekly_review_runs WHERE id=$1`,
+            [id]
+        );
+        expect(saved).toMatchObject({ status: "reserved", ciphertext: null });
+        await sql.unsafe(
+            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs SET created_at=clock_timestamp()-interval '301 seconds' WHERE id=$1`,
+            [id]
+        );
+        await expect(recoveryStart(id, step)).rejects.toThrow("review_deadline_exceeded");
+    });
+
+    it("keeps legacy rows and rejects partial or mismatched recovery metadata in PostgreSQL", async () => {
+        const id = await reserve();
+        const legacy = await start(id);
+        const [saved] = await sql.unsafe(
+            `SELECT recovery_slot,recovery_step FROM ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE id=$1`,
+            [legacy]
+        );
+        expect(saved).toEqual({ recovery_slot: null, recovery_step: null });
+        const generation = { generation: 1, revision: 0, stage: "generation" };
+        for (const [slot, step, stage, attempt] of [
+            [null, generation, "generation", 1],
+            [1, null, "generation", 1],
+            [2, generation, "generation", 1],
+            [1, generation, "judge", 1],
+            [1, { generation: 1, revision: 0, stage: "judge", judgeAttempt: 3 }, "judge", 3],
+        ] as const) {
+            await expect(
+                sql.unsafe(
+                    `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,recovery_slot,recovery_step)
+                 VALUES($1,$2,1,$3,$4,$5,$6,$7::jsonb)`,
+                    [
+                        randomUUID(),
+                        id,
+                        actor.userId,
+                        stage,
+                        attempt,
+                        slot,
+                        step === null ? null : sql.typed(JSON.stringify(step), 25),
+                    ]
+                )
+            ).rejects.toMatchObject({
+                code: "23514",
+                constraint_name: "vantage_review_recovery_slot",
+            });
+        }
+    });
+
     it("checks critical authority outside the read-only history transaction and preserves other rows", async () => {
         const seedEpoch =
             "INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs(company_id) VALUES($1::bigint) ON CONFLICT DO NOTHING";
@@ -212,27 +425,35 @@ const manifest = {
         });
         for (const statement of [seedEpoch, lockEpoch]) {
             const expectedErrors: string[] = [];
-            await database.transaction(async query => {
-                await query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE, READ ONLY");
-                for (const sql of [statement, "SELECT 1"]) {
-                    try {
-                        await query(sql, sql === statement ? [actor.companyId] : []);
-                    } catch (error) {
-                        expectedErrors.push((error as { code: string }).code);
+            await database
+                .transaction(async query => {
+                    await query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE, READ ONLY");
+                    for (const sql of [statement, "SELECT 1"]) {
+                        try {
+                            await query(sql, sql === statement ? [actor.companyId] : []);
+                        } catch (error) {
+                            expectedErrors.push((error as { code: string }).code);
+                        }
                     }
-                }
-                // The production transaction wrapper also rolls back when postgres reports
-                // the first rejected statement during cleanup.
-                throw new Error("rollback_fixture");
-            }).catch(() => {});
+                    // The production transaction wrapper also rolls back when postgres reports
+                    // the first rejected statement during cleanup.
+                    throw new Error("rollback_fixture");
+                })
+                .catch(() => {});
             expect(expectedErrors).toEqual(["25006", "25P02"]);
         }
 
         const allowedRun = await reserve();
         const revokedRun = await reserve();
-        for (const [run, document] of [[allowedRun, "71"], [revokedRun, "72"]] as const) {
+        for (const [run, document] of [
+            [allowedRun, "71"],
+            [revokedRun, "72"],
+        ] as const) {
             const dependency = {
-                kind: "document", id: document, version: "1", hash: "a".repeat(64),
+                kind: "document",
+                id: document,
+                version: "1",
+                hash: "a".repeat(64),
                 purpose: "company-architecture",
             };
             await sql.unsafe(
@@ -242,7 +463,11 @@ const manifest = {
             await repository.fail(actor, run, "judge_admission_failed", {
                 stage: "judge",
                 criticalExpectations: [
-                    { expectationId: "required-0", sourceRef: `doc:${document}@1`, verdict: "missed" },
+                    {
+                        expectationId: "required-0",
+                        sourceRef: `doc:${document}@1`,
+                        verdict: "missed",
+                    },
                 ],
             });
         }
@@ -268,14 +493,18 @@ const manifest = {
             }
         );
         const summaries = await checked.list(actor);
-        expect(summaries.find(row => row.id === allowedRun)?.failureRecord?.criticalExpectations)
-            .toEqual([{ expectationId: "required-0", sourceRef: "doc:71@1", verdict: "missed" }]);
-        expect(summaries.find(row => row.id === revokedRun)?.failureRecord?.criticalExpectations)
-            .toBeUndefined();
-        expect((await checked.status(actor, allowedRun)).failureRecord?.criticalExpectations)
-            .toEqual([{ expectationId: "required-0", sourceRef: "doc:71@1", verdict: "missed" }]);
-        expect((await checked.status(actor, revokedRun)).failureRecord?.criticalExpectations)
-            .toBeUndefined();
+        expect(
+            summaries.find(row => row.id === allowedRun)?.failureRecord?.criticalExpectations
+        ).toEqual([{ expectationId: "required-0", sourceRef: "doc:71@1", verdict: "missed" }]);
+        expect(
+            summaries.find(row => row.id === revokedRun)?.failureRecord?.criticalExpectations
+        ).toBeUndefined();
+        expect(
+            (await checked.status(actor, allowedRun)).failureRecord?.criticalExpectations
+        ).toEqual([{ expectationId: "required-0", sourceRef: "doc:71@1", verdict: "missed" }]);
+        expect(
+            (await checked.status(actor, revokedRun)).failureRecord?.criticalExpectations
+        ).toBeUndefined();
     });
 
     it("pins one reservation and one manifest for concurrent same-key submissions across requests", async () => {
@@ -470,7 +699,7 @@ const manifest = {
         await expect(start(id)).rejects.toThrow("review_not_reserved");
     });
 
-    it("orders stage advances, attempt settlement, acceptance, and later recovery writers", async () => {
+    it("orders stage advances, accepts the exact settled Judge retry, and serializes later writers", async () => {
         const before = serializationFailures;
         const sourceText = "Approved synthetic weekly context.";
         const sourceHash = createHash("sha256").update(sourceText).digest("hex");
@@ -546,6 +775,9 @@ const manifest = {
         const snapshotHash = fingerprint(frozen.input);
         const deployment = judgeDeploymentDiagnostics("fixture-generation", "fixture-judge", false);
         const success = { statusClass: "success", httpStatus: 200 };
+        const original = { generation: 1, revision: 0, stage: "generation" } as const;
+        const firstJudge = { generation: 1, revision: 0, stage: "judge", judgeAttempt: 1 } as const;
+        const retry = { ...firstJudge, judgeAttempt: 2 } as const;
         const [, exploration] = await Promise.all([
             repository.completeProviderAttempt(actor, id, digest, success),
             otherRequest.beginProviderAttempt(actor, id, {
@@ -568,19 +800,34 @@ const manifest = {
                 messageBytes: 30,
                 snapshotHash,
                 expectedActiveId: null,
+                recoveryStep: original,
             }),
             repository.revalidateDispatch(actor, id, "generation", null, snapshotHash),
             otherRequest.authorizeDispatch(actor, id, "judge", null, snapshotHash),
         ]);
-        const [, judge] = await Promise.all([
-            repository.completeProviderAttempt(actor, id, generation, success),
-            otherRequest.beginProviderAttempt(actor, id, {
-                stage: "judge",
-                attempt: 1,
-                messageBytes: 30,
-                snapshotHash,
-            }),
-        ]);
+        await recoveryFinish(id, generation, original);
+        const judge = await otherRequest.beginProviderAttempt(actor, id, {
+            stage: "judge",
+            attempt: 1,
+            messageBytes: 30,
+            snapshotHash,
+            recoveryStep: firstJudge,
+        });
+        await recoveryFinish(id, judge, firstJudge, ["invalid-judgment"]);
+        const judgeRetry = await otherRequest.beginProviderAttempt(actor, id, {
+            stage: "judge",
+            attempt: 2,
+            messageBytes: 30,
+            snapshotHash,
+            recoveryStep: retry,
+        });
+        await recoveryFinish(id, judgeRetry, retry);
+        const [stored] = await sql.unsafe(
+            `SELECT recovery_step FROM ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE id=$1`,
+            [judgeRetry]
+        );
+        expect(stored?.recovery_step).toEqual(retry);
+        expect(JSON.stringify(stored?.recovery_step)).not.toBe(JSON.stringify(retry));
         const report = { topics: [{ id: "synthetic-topic" }] };
         const hash = (value: unknown) =>
             createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -596,9 +843,31 @@ const manifest = {
             inputSnapshot: frozen.input,
             budget: calculateWeeklyReviewBudget(frozen.input, "topic-first"),
             evaluation: { status: "assessed", verdict: "pass", integrityIssues: [] },
+            recovery: { accepted: retry },
         };
-        const [, accepted, expired, restored, version] = await Promise.all([
-            otherRequest.completeProviderAttempt(actor, id, judge, success),
+        await expect(
+            repository.accept(actor, id, {
+                report,
+                evidence: { ...evidence, recovery: { accepted: firstJudge } },
+                expectedActiveId: null,
+            })
+        ).rejects.toThrow("candidate_admission_invalid");
+        const delayedActivation = createWeeklyReviewRepository(
+            database,
+            async (_query, _actor, _dependencies, phase) => {
+                if (phase === "activation") await new Promise(resolve => setTimeout(resolve, 45));
+            }
+        );
+        await expect(
+            delayedActivation.accept(actor, id, {
+                report,
+                evidence,
+                expectedActiveId: null,
+                deadlineAt: Date.now() + 25,
+            })
+        ).rejects.toThrow("review_deadline_exceeded");
+        expect(await repository.active(actor, runManifest.week)).toBeNull();
+        const [accepted, expired, restored, version] = await Promise.all([
             repository.accept(actor, id, { report, evidence, expectedActiveId: null }),
             otherRequest.expireUncertain(actor, id.toUpperCase()),
             repository.restore(actor, id, { expectedActiveId: id, key: randomUUID() }),
@@ -626,6 +895,7 @@ const manifest = {
             "digest",
             "exploration",
             "generation",
+            "judge",
             "judge",
         ]);
         expect(status.providerAttempts.every(attempt => attempt.status === "settled")).toBe(true);

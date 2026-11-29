@@ -85,6 +85,8 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         ownerId: text("owner_id").notNull(),
         stage: text("stage").notNull(),
         attemptOrdinal: integer("attempt_ordinal").notNull(),
+        recoverySlot: integer("recovery_slot"),
+        recoveryStep: jsonb("recovery_step"),
         messageBytes: integer("message_bytes"),
         outcome: jsonb("outcome"),
         startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
@@ -102,7 +104,24 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
             .where(sql`${t.stage}='citation_repair'`),
         formatRepairOnce: uniqueIndex("vantage_review_format_repair_once")
             .on(t.runId)
-            .where(sql`${t.stage}='format_repair'`),
+            .where(sql`${t.stage}='format_repair' AND ${t.recoverySlot} IS NULL`),
+        recoveryAttemptOnce: uniqueIndex("vantage_review_recovery_attempt_once")
+            .on(t.runId, t.stage, t.recoverySlot, t.attemptOrdinal)
+            .where(sql`${t.recoverySlot} IS NOT NULL`),
+        recoveryValid: check(
+            "vantage_review_recovery_slot",
+            sql`(${t.recoverySlot} IS NULL AND ${t.recoveryStep} IS NULL) OR
+                (${t.recoverySlot} IS NOT NULL AND ${t.recoverySlot} BETWEEN 1 AND 4 AND ${t.recoveryStep} IS NOT NULL AND
+                 ${t.stage} IN ('generation','format_repair','judge') AND
+                 ${t.attemptOrdinal} BETWEEN 1 AND CASE WHEN ${t.stage}='judge' THEN 2 ELSE 1 END AND
+                 coalesce(jsonb_typeof(${t.recoveryStep})='object' AND
+                    ${t.recoveryStep}->>'stage'=${t.stage} AND
+                    ${t.recoveryStep}->'generation' IN ('1'::jsonb,'2'::jsonb) AND
+                    ${t.recoveryStep}->'revision' IN ('0'::jsonb,'1'::jsonb) AND
+                    ${t.recoverySlot}=(((${t.recoveryStep}->>'generation')::int-1)*2+(${t.recoveryStep}->>'revision')::int+1) AND
+                    CASE WHEN ${t.stage}='judge' THEN ${t.recoveryStep}->'judgeAttempt'=to_jsonb(${t.attemptOrdinal})
+                         ELSE NOT (${t.recoveryStep} ? 'judgeAttempt') END, false))`
+        ),
         stageValid: check(
             "vantage_review_provider_attempt_stage",
             sql`${t.stage} IN ('digest','exploration','generation','citation_repair','format_repair','judge','decomposition','task_execution')`

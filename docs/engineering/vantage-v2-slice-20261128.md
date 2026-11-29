@@ -460,3 +460,50 @@ The full redacted measurements are in local `test-output/vantage-v2-demo-a668300
 ### Verification and demo handoff
 
 Workspace typecheck and full lint passed, with zero lint errors and 26 existing warnings. The focused checks passed 131 pipeline tests and 71 web tests, including simultaneous repair reservation on disposable PostgreSQL and the preserved historical journal projections. This change uses the existing journal migration. The final web reload clears the arm override so the tested application default selects medium, and returns the demo directly to its normal metered relay. The reload and authenticated smoke results are recorded in local `test-output/vantage-v2-demo-a6683001/compaction-final-demo.json`.
+
+
+## Bounded Weekly Review recovery and admission study
+
+The local branch and `origin/vantage/port-to-main-20261123` both started at `a61adf2802b0c96d82a60961ec2289b558fd8cb2`. The verified implementation tree before this report update is `acfb9b1c1c908fdc0c822eee3229c5e5ab2a66e9`.
+
+The topic-first review gathers and freezes evidence once. Each draft runs the existing deterministic checks and Judge. A malformed or invalid Judge response gets one retry on the exact same draft. An assessed critical or coverage failure can trigger one revision with the draft, the frozen inputs and bounded feedback linked to expectation IDs and source refs. The revision prompt treats the findings as untrusted data and omits the aggregate score and verdict. If the draft still fails a recoverable candidate check, the pipeline has one fresh Generation from the same frozen evidence. It gives that original the same recovery opportunities. This follows the per-candidate test requirement, allowing up to two originals and one revision of each original. Each produced draft can use the existing eligible compaction once. [Recovery orchestration](../../pipelines/src/vantage/weekly-review-v21.ts) · [Recovery step contract](../../pipelines/src/vantage/weekly-review-recovery.ts)
+
+An absolute 300-second deadline covers preparation and recovery through the admission fence. Each model call also retains its individual timeout and exact byte and token limits. Authority and frozen snapshot checks precede every physical send and activation. Authority loss stops recovery. Candidate-dependent report and Judge payload overflows can trigger regeneration. An infeasible initial evidence budget still stops before dispatch. A timeout keeps the last safe diagnostic as well as the timeout reason. The route and UI report revision and regeneration in English and Chinese. [Service and deadline](../../apps/web/src/server/vantage/weekly-review-service.ts) · [Progress UI](../../apps/web/src/app/employer/tools/vantage/_components/ReviewGenerationProgress.tsx)
+
+Additive migration 65 adds candidate slots and enforces one physical attempt per stage and ordinal within a slot. Existing rows retain their historical shape. The repository checks sequence, authority and settlement, and binds acceptance to the exact last successful Judge step. The journal includes physical stage, recovery identity, allowlisted semantic codes, finish reason, token counts and estimated spend. Owner failure guidance uses safe reasons and the attempted stages. [Migration](../../apps/web/drizzle/20261129180432_vantage_bounded_recovery.sql) · [Journal and admission](../../apps/web/src/server/vantage/weekly-review-repository.ts) · [Failure projection](../../apps/web/src/server/vantage/weekly-review-failure-record.ts)
+
+### Verification
+
+Workspace typecheck passed. Full lint passed with a 10,240 MiB heap, zero errors and 26 existing warnings. Focused suites passed 181 pipeline, 60 LLM transport and 98 web tests. Disposable PostgreSQL covered simultaneous recovery claims, authority before a recovery reservation, deadline rollback, exact Judge retry admission after a JSONB round trip and rejection of the wrong Judge ordinal. The complete 66-entry migration chain was verified on the demo database. [Pipeline cases](../../pipelines/src/vantage/weekly-review-recovery.test.ts) · [PostgreSQL cases](../../apps/web/__tests__/server/vantage-provider-attempt-concurrency.postgres.test.ts)
+
+### Live results
+
+Ten sequential authenticated requests used the existing synthetic owner, reporting week `2026-11-23` and the app's configured medium Generation effort. Judge remained the configured shared deployment. The result was **6/10 admitted (60%)**, all six within 300 seconds. The target was 8/10. Five admissions used recovery, including two guided revisions, one regeneration and two standalone Judge retries. One guided revision also needed a Judge retry.
+
+Median request duration was **137.588 seconds** and maximum duration was **212.801 seconds**. Estimated spend was **USD 0.11890942** across 105 physical requests, with zero unresolved charges. The **USD 0.01981824** average per admitted brief includes spending on failed requests, digest and exploration. Duration runs from immediately before the owner POST through terminal reconciliation. Each new request started after the previous one settled under the USD 5 post-tracking cap.
+
+G1 and G2 refer to the first original and its regeneration. A Judge ordinal of 2 is a retry on the same draft.
+
+| Request | Outcome | Recovery steps that ran | Admitted draft or final codes | Seconds | Estimated USD |
+| --- | --- | --- | --- | ---: | ---: |
+| 1 `fd768e00-9200-4720-ab0a-b77917d7b779` | Failed at admission | G1 Judge retry | `candidate_admission_invalid` | 114.759 | 0.00994708 |
+| 2 `05bac625-42a5-4881-8cce-f2b0d8a02a64` | Failed at generation validation | G1 compaction (failed) → G2 regeneration | `invalid_source_citation`, `candidate_not_admitted`, `compaction_repair_failed` | 136.769 | 0.00948313 |
+| 3 `46b84eeb-8d19-436f-9069-51cfa62b8fc4` | Failed at generation validation | G1 revision → G1 revision Judge retry → G2 regeneration | `unsupported_proposal_detail`, `candidate_not_admitted` | 212.801 | 0.01762799 |
+| 4 `2d326c79-d825-4bed-ad2b-b850927577b2` | Admitted | G1 revision | G1 revision, Judge 1 | 138.406 | 0.01339081 |
+| 5 `5df647f3-9d39-4d51-8f2c-3fe8b1aa43f4` | Failed at judge | G1 compaction (succeeded) | `candidate_not_admitted`, `judge_admission_failed`, `judge_critical_expectation_missed`, `judge_metric_coverage_below_threshold`, `judge_verdict_fail` | 118.144 | 0.00998746 |
+| 6 `2e1c5ee9-60a5-44ac-ac77-5d0495c2b317` | Admitted | G1 revision → G1 revision Judge retry | G1 revision, Judge 2 | 163.531 | 0.01410142 |
+| 7 `b3a5c1b5-da8c-4559-9a9a-04ec56d342a4` | Admitted | None | G1 original, Judge 1 | 99.829 | 0.00829385 |
+| 8 `a04ad9a2-c298-453b-b9b8-4bd21ed9daa9` | Admitted | G1 compaction (failed) → G2 regeneration | G2 original, Judge 1 | 179.409 | 0.01504822 |
+| 9 `e7dbd96c-74f4-4010-9575-37eed36b3103` | Admitted | G1 Judge retry | G1 original, Judge 2 | 157.131 | 0.01222000 |
+| 10 `58aadc5d-b07f-47c4-a618-c2f76837fe98` | Admitted | G1 Judge retry | G1 original, Judge 2 | 100.349 | 0.00880946 |
+
+### Failure pattern and demo handoff
+
+- **Run 1.** The Judge retry passed. Activation rejected it because PostgreSQL reordered the JSONB step's keys and the comparator hashed insertion order. The trial continued after the fix to canonicalize the hash while retaining every field in the binding. The disposable PostgreSQL regression and runs 9 and 10 verified successful retry admission. The original request stays in the denominator.
+- **Run 2.** The first candidate had schema and citation violations, and compaction failed. The second candidate still cited an invalid source. Its compaction diagnostics recorded failure before a second compaction request reached the provider.
+- **Run 3.** The revised draft still failed critical and coverage checks after a Judge self-error retry. The regenerated draft failed deterministic validation with an unsupported proposal detail.
+- **Run 5.** Citation compaction cleared validation, then Judge recorded a critical and coverage miss. The last physical journal entry is that Judge. No revision reservation was recorded, and the retained generic setup failure does not identify whether prepared input, model setup or another local check stopped it.
+
+The JSONB fix landed in the running source after the first request. Deadline diagnostics and candidate-capacity recovery checks were also finalized during the study. The ten-request result includes those early observations and is descriptive for this one owner and shared Judge. Additional paid requests ended after request 10. All existing validators, thresholds, limits and authority checks remain in force.
+
+The active admitted brief at handoff is `58aadc5d-b07f-47c4-a618-c2f76837fe98`. Detailed stage, finish, token and spend receipts are in local `test-output/vantage-v2-demo-a6683001/recovery-study-report.md`, with final runtime continuity in `test-output/vantage-v2-demo-a6683001/recovery-final-demo.json`. The demo is at `http://localhost:3393`.

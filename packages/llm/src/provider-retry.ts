@@ -55,6 +55,8 @@ export interface ChatProviderAttemptUsageIdentity {
 
 export interface ChatProviderRetryPolicy {
     deadlineAt: number;
+    /** Explicitly bounded physical sends for callers that own their recovery sequence. */
+    maxAttempts?: 1 | 2 | 3;
     /** The settlement hook writes usage with the journal; suppress the response meter. */
     usageAccounting?: "settlement";
     beforeAttempt(info: {
@@ -137,7 +139,12 @@ function hasGeneratedOutput(value: unknown, usage: ChatProviderAttemptOutcome["u
 }
 
 function reportedFinishReason(value: unknown): ChatProviderFinishReason | undefined {
-    if (!value || typeof value !== "object" || !("choices" in value) || !Array.isArray(value.choices))
+    if (
+        !value ||
+        typeof value !== "object" ||
+        !("choices" in value) ||
+        !Array.isArray(value.choices)
+    )
         return undefined;
     const choice: unknown = value.choices[0];
     return choice && typeof choice === "object" && "finish_reason" in choice
@@ -154,7 +161,7 @@ function abortError(name: "AbortError" | "TimeoutError"): Error {
     );
 }
 
-/** A single logical fetch, with at most three journaled physical sends. */
+/** A single logical fetch, with at most three journaled physical sends by default. */
 export async function fetchWithProviderRetry(
     input: Parameters<Fetch>[0],
     init: Parameters<Fetch>[1],
@@ -164,6 +171,9 @@ export async function fetchWithProviderRetry(
     usageIdentity?: ChatProviderAttemptUsageIdentity
 ): Promise<Response> {
     if (!Number.isFinite(policy.deadlineAt)) throw new Error("Invalid provider deadline.");
+    const maxAttempts = policy.maxAttempts ?? 3;
+    if (maxAttempts !== 1 && maxAttempts !== 2 && maxAttempts !== 3)
+        throw new Error("Invalid provider attempt limit.");
     const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     const controller = new AbortController();
     let expired = false;
@@ -220,7 +230,7 @@ export async function fetchWithProviderRetry(
         check();
     };
     try {
-        for (let attempt = 1; attempt <= 3; attempt++) {
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
             check();
             if (typeof init?.body !== "string")
                 throw new Error("Expected a prepared JSON request.");
@@ -320,7 +330,7 @@ export async function fetchWithProviderRetry(
             const retryable = !failed
                 ? !generatedOutput && (response?.status === 429 || response?.status === 503)
                 : safeConnectionFailure;
-            if (attempt === 3 || !retryable) {
+            if (attempt === maxAttempts || !retryable) {
                 if (failed) throw failure;
                 return response!;
             }

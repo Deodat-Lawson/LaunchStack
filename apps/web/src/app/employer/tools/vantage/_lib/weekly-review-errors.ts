@@ -72,47 +72,73 @@ export function useWeeklyReviewErrorText() {
 export function useWeeklyReviewFailureText() {
     const t = useTranslations("vantage.weeklyReview.failure");
     return (failure: WeeklyReviewFailureSummary) => {
-        if (failure.statusClass === "authority") return t("authority");
-        if (failure.statusClass === "budget") return t("budget");
-        if (failure.statusClass === "timeout") return t("timeout");
-        if (failure.statusClass === "provider") return t("provider");
-        const validatorCodes = Array.isArray(failure.validatorCodes) ? failure.validatorCodes : [];
-        if (
-            failure.code === "generation_output_truncated" ||
-            validatorCodes.includes("generation_output_truncated")
-        )
-            return t("generationTruncated");
-        if (
-            failure.citationRepair === "failed" ||
-            failure.code === "citation_repair_failed" ||
-            validatorCodes.includes("citation_repair_failed")
-        )
-            return t("citationRepairFailed");
-        if (
-            failure.code === "invalid_source_citation" ||
-            (failure.stage !== "judge" && validatorCodes.includes("invalid_source_citation"))
-        )
-            return t("sourceCitation");
-        const judgeCodes = Array.isArray(failure.judgeCodes) ? failure.judgeCodes : [];
-        const critical =
-            failure.code === "judge_critical_expectation_missed" ||
-            judgeCodes.includes("judge_critical_expectation_missed");
-        const metrics =
-            failure.code === "judge_metric_coverage_below_threshold" ||
-            judgeCodes.includes("judge_metric_coverage_below_threshold");
-        if (critical) {
-            const guidance = t(metrics ? "judgeCriticalAndMetrics" : "judgeCritical");
-            const details = failure.criticalExpectations?.map(({ expectationId, sourceRef, verdict }) =>
-                t(verdict === "partial" ? "judgeExpectationPartial" : "judgeExpectationMissed", {
-                    expectationId,
-                    sourceRef,
-                })
-            );
-            return [guidance, ...(details ?? [])].join(" ");
-        }
-        if (metrics) return t("judgeMetrics");
-        if (failure.stage === "judge") return t("judge");
-        if (failure.statusClass === "validation") return t("validation");
-        return t("unknown");
+        const steps = failure.recovery?.steps ?? [];
+        const recoverySummary = steps.length
+            ? t("recoverySummary", {
+                  generations: Math.max(...steps.map(step => step.generation)),
+                  revisions: new Set(
+                      steps
+                          .filter(step => step.revision === 1 && step.stage === "generation")
+                          .map(step => step.generation)
+                  ).size,
+                  judgeRetries: steps.filter(
+                      step => step.stage === "judge" && step.judgeAttempt === 2
+                  ).length,
+                  compactions: steps.filter(step => step.stage === "format_repair").length,
+              })
+            : "";
+        const describe = () => {
+            if (failure.statusClass === "authority") return t("authority");
+            if (failure.statusClass === "budget") return t("budget");
+            if (failure.statusClass === "timeout") return t("timeout");
+            if (failure.statusClass === "provider") return t("provider");
+            const validatorCodes = Array.isArray(failure.validatorCodes)
+                ? failure.validatorCodes
+                : [];
+            if (
+                failure.code === "generation_output_truncated" ||
+                validatorCodes.includes("generation_output_truncated")
+            )
+                return t("generationTruncated");
+            if (
+                failure.citationRepair === "failed" ||
+                failure.code === "citation_repair_failed" ||
+                validatorCodes.includes("citation_repair_failed")
+            )
+                return t("citationRepairFailed");
+            if (
+                failure.code === "invalid_source_citation" ||
+                (failure.stage !== "judge" && validatorCodes.includes("invalid_source_citation"))
+            )
+                return t("sourceCitation");
+            const judgeCodes = Array.isArray(failure.judgeCodes) ? failure.judgeCodes : [];
+            const critical =
+                failure.code === "judge_critical_expectation_missed" ||
+                judgeCodes.includes("judge_critical_expectation_missed");
+            const metrics =
+                failure.code === "judge_metric_coverage_below_threshold" ||
+                judgeCodes.includes("judge_metric_coverage_below_threshold");
+            if (critical) {
+                const guidance = t(metrics ? "judgeCriticalAndMetrics" : "judgeCritical");
+                const details = failure.criticalExpectations?.map(
+                    ({ expectationId, sourceRef, verdict }) =>
+                        t(
+                            verdict === "partial"
+                                ? "judgeExpectationPartial"
+                                : "judgeExpectationMissed",
+                            {
+                                expectationId,
+                                sourceRef,
+                            }
+                        )
+                );
+                return [guidance, ...(details ?? [])].join(" ");
+            }
+            if (metrics) return t("judgeMetrics");
+            if (failure.stage === "judge") return t("judge");
+            if (failure.statusClass === "validation") return t("validation");
+            return t("unknown");
+        };
+        return [describe(), recoverySummary].filter(Boolean).join(" ");
     };
 }

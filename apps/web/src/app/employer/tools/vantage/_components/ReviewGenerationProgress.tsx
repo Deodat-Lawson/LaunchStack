@@ -8,7 +8,15 @@ import type { WeeklyReviewStage } from "../api";
 import type { ReviewGeneration } from "../_lib/useWeeklyReviewData";
 import s from "./review-layout.module.css";
 
-const stages: WeeklyReviewStage[] = ["gathering", "exploring", "writing", "checking", "saving"];
+const stages: WeeklyReviewStage[] = [
+    "gathering",
+    "exploring",
+    "writing",
+    "checking",
+    "revising",
+    "regenerating",
+    "saving",
+];
 
 export function ReviewGenerationProgress({ generation }: { generation: ReviewGeneration }) {
     const t = useTranslations("vantage.weeklyReview");
@@ -54,9 +62,9 @@ export function ReviewGenerationProgress({ generation }: { generation: ReviewGen
                     {stages
                         .filter(
                             item =>
-                                item !== "exploring" ||
-                                stage === "exploring" ||
-                                visitedStages.includes("exploring")
+                                !["exploring", "revising", "regenerating"].includes(item) ||
+                                stage === item ||
+                                visitedStages.includes(item)
                         )
                         .map(item => {
                             const failed = error !== null && failedStage === item;

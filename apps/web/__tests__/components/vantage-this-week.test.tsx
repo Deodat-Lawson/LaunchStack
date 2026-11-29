@@ -307,6 +307,77 @@ test("progress exposes only server-observed phases", () => {
 });
 
 test.each([
+    ["en", "revising", "Revising from evidence feedback"],
+    ["en", "regenerating", "Writing a new draft from the frozen evidence"],
+    ["zh-CN", "revising", "根据证据反馈修订周报"],
+    ["zh-CN", "regenerating", "根据冻结证据重新生成草稿"],
+] as const)("shows the observed recovery phase in %s: %s", (locale, phase, label) => {
+    data.generation = {
+        ...data.generation,
+        running: true,
+        startedAt: Date.now(),
+        stage: phase,
+        visitedStages: ["gathering", "writing", "checking", phase],
+    };
+    renderWithLocale(<ThisWeekScreen />, locale);
+    expect(screen.getByTestId("review-generation-stage")).toHaveTextContent(label);
+    expect(document.querySelector(`[data-stage="${phase}"]`)).toHaveAttribute(
+        "data-state",
+        "active"
+    );
+    expect(
+        document.querySelector(
+            `[data-stage="${phase === "revising" ? "regenerating" : "revising"}"]`
+        )
+    ).toBeNull();
+});
+
+test("keeps last failure guidance and recovery counts visible after reload", () => {
+    data.runs.unshift({
+        id: "failed-recovery",
+        status: "failed",
+        failureRecord: {
+            code: "judge_admission_failed",
+            stage: "judge",
+            statusClass: "validation",
+            validatorCodes: [],
+            judgeCodes: ["judge_critical_expectation_missed"],
+            recovery: {
+                steps: [
+                    { generation: 1, revision: 0, stage: "generation", codes: [] },
+                    {
+                        generation: 1,
+                        revision: 0,
+                        stage: "judge",
+                        judgeAttempt: 1,
+                        codes: ["judge_evidence_quote_invalid"],
+                    },
+                    {
+                        generation: 1,
+                        revision: 0,
+                        stage: "judge",
+                        judgeAttempt: 2,
+                        codes: ["judge_critical_expectation_missed"],
+                    },
+                    { generation: 1, revision: 1, stage: "generation", codes: [] },
+                    { generation: 2, revision: 0, stage: "generation", codes: [] },
+                    { generation: 2, revision: 0, stage: "format_repair", codes: [] },
+                ],
+            },
+        },
+    });
+    renderWithLocale(<ThisWeekScreen />, "en");
+    expect(
+        screen.getByText(
+            /Recovery used 2 generation attempts, 1 revisions, 1 Judge retries and 1 compaction repairs/
+        )
+    ).toBeVisible();
+    expect(
+        screen.getByText(/The report missed a key point supported by the evidence/)
+    ).toBeVisible();
+});
+
+test.each([
     {
         code: "judge_admission_failed",
         stage: "judge",
@@ -362,8 +433,12 @@ test("shows exact frozen Judge expectation addresses and localized verdicts afte
         },
     });
     renderWithLocale(<ThisWeekScreen />, "zh-CN");
-    expect(screen.getByRole("alert")).toHaveTextContent("仅部分覆盖要求 required-0（来源 doc:9@11）。");
-    expect(screen.getByRole("alert")).toHaveTextContent("遗漏要求 required-1（来源 " + sourceRef + "）。");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+        "仅部分覆盖要求 required-0（来源 doc:9@11）。"
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+        "遗漏要求 required-1（来源 " + sourceRef + "）。"
+    );
     expect(screen.getByText("Report run-a")).toBeInTheDocument();
 });
 

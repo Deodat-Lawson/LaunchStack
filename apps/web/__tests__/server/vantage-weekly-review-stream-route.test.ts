@@ -54,7 +54,15 @@ it("keeps JSON201 key and pointer", async () => {
 });
 it("streams real callback stages then final result", async () => {
     generate.mockImplementation(async (_a, _b, stage) => {
-        for (const value of ["gathering", "writing", "checking", "saving"] as const) stage?.(value);
+        for (const value of [
+            "gathering",
+            "writing",
+            "checking",
+            "revising",
+            "regenerating",
+            "saving",
+        ] as const)
+            stage?.(value);
         return { id: "saved" } as never;
     });
     const response = await POST(request(true));
@@ -65,7 +73,9 @@ it("streams real callback stages then final result", async () => {
             .split("\n")
             .map(line => JSON.parse(line))
     ).toEqual([
-        ...["gathering", "writing", "checking", "saving"].map(stage => ({ type: "stage", stage })),
+        ...["gathering", "writing", "checking", "revising", "regenerating", "saving"].map(
+            stage => ({ type: "stage", stage })
+        ),
         { type: "result", result: { id: "saved" } },
     ]);
 });
@@ -89,6 +99,18 @@ it("streams only the localized UI inputs from the failed run record", async () =
         criticalExpectations: [
             { expectationId: "required-0", sourceRef: "doc:2@5", verdict: "partial" },
         ],
+        recovery: {
+            steps: [
+                {
+                    generation: 2,
+                    revision: 1,
+                    stage: "judge",
+                    judgeAttempt: 2,
+                    codes: ["judge_critical_expectation_missed"],
+                },
+            ],
+            timedOut: true,
+        },
     } as const;
     generate.mockImplementation(async (_a, _b, _stage, onFailure) => {
         onFailure?.({
@@ -98,7 +120,11 @@ it("streams only the localized UI inputs from the failed run record", async () =
             criticalExpectations: [
                 { ...failure.criticalExpectations[0], quote: "private source text" },
                 { expectationId: "provider string", sourceRef: "doc:1@2", verdict: "missed" },
-                { expectationId: "required-1", sourceRef: "private source text", verdict: "missed" },
+                {
+                    expectationId: "required-1",
+                    sourceRef: "private source text",
+                    verdict: "missed",
+                },
             ],
             counts: { citationsChecked: 24 },
             provider: { usage: { outputTokens: 123 } },

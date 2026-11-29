@@ -1,3 +1,6 @@
+import type { StructuredSchemaIssue } from "@launchstack/llm";
+import { sanitizeVantageWeeklyReviewSchemaIssues } from "./weekly-review-format-repair";
+
 /** Content-free, closed vocabulary. Never derive a code from provider or source text. */
 export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "generation_structured_output_invalid",
@@ -18,6 +21,7 @@ export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "expectation_source_citation_invalid",
     "invalid_source_citation",
     "citation_repair_failed",
+    "format_repair_failed",
     "unsupported_proposal_detail",
     "derivation_reference_mismatch",
     "unsupported_derivation_input",
@@ -96,6 +100,8 @@ export interface WeeklyReviewDiagnosticSnapshot {
     ruleCodes: WeeklyReviewRuleCode[];
     counts: WeeklyReviewDiagnosticCounts;
     citationRepair?: "failed" | "succeeded";
+    formatRepair?: "failed" | "succeeded";
+    schemaIssues?: readonly StructuredSchemaIssue[];
     criticalExpectations?: WeeklyReviewCriticalExpectation[];
 }
 export interface WeeklyReviewCriticalExpectation {
@@ -118,6 +124,7 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
         counts[key] =
             typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
     }
+    const schemaIssues = sanitizeVantageWeeklyReviewSchemaIssues(snapshot.schemaIssues);
     return {
         stage: ["generation", "generation_validation", "evaluation_input", "judge"].includes(
             snapshot.stage
@@ -129,10 +136,18 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
         ...(snapshot.citationRepair === "failed" || snapshot.citationRepair === "succeeded"
             ? { citationRepair: snapshot.citationRepair }
             : {}),
+        ...(snapshot.formatRepair === "failed" || snapshot.formatRepair === "succeeded"
+            ? { formatRepair: snapshot.formatRepair }
+            : {}),
+        ...(schemaIssues.length ? { schemaIssues } : {}),
         ...(snapshot.criticalExpectations?.length
             ? {
                   criticalExpectations: snapshot.criticalExpectations.map(
-                      ({ expectationId, sourceRef, verdict }) => ({ expectationId, sourceRef, verdict })
+                      ({ expectationId, sourceRef, verdict }) => ({
+                          expectationId,
+                          sourceRef,
+                          verdict,
+                      })
                   ),
               }
             : {}),

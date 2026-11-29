@@ -1,7 +1,7 @@
 ﻿/** One provider call, with SDK retries disabled. The caller owns all repair/retry policy. */
 import type { BaseMessageLike } from "@langchain/core/messages";
 import { zodToJsonSchema } from "zod-to-json-schema";
-import type { z } from "zod";
+import { ZodIssueCode, type z } from "zod";
 import type { ResolvedChatModel } from "./chat-model-factory";
 import { systemMessageFor } from "./messages";
 import { normalizeModelContent } from "./normalize-content";
@@ -15,6 +15,104 @@ export type StructuredAttemptFailureReason =
     | "schema_invalid"
     | "output_too_large"
     | "output_truncated";
+
+export interface StructuredSchemaIssue {
+    path: string;
+    rule: z.ZodIssue["code"];
+}
+
+interface StructuredSchemaFailure {
+    candidate: unknown;
+    issues: readonly StructuredSchemaIssue[];
+}
+
+const schemaFailures = new WeakMap<InvalidStructuredAttemptError, StructuredSchemaFailure>();
+const MAX_SCHEMA_ISSUES = 32;
+const MAX_SCHEMA_PATH_COMPONENTS = 16;
+const SCHEMA_FIELD = /^[A-Za-z_][\w]{0,63}$/;
+const MAX_SCHEMA_PATH_LENGTH = 1 + 65 * MAX_SCHEMA_PATH_COMPONENTS + 2;
+
+/** Available in memory to callers that opted in. Error serialization contains neither value. */
+export function getStructuredSchemaFailure(error: unknown): StructuredSchemaFailure | undefined {
+    return error instanceof InvalidStructuredAttemptError ? schemaFailures.get(error) : undefined;
+}
+
+function safeSchemaIssues(issues: readonly z.ZodIssue[], approvedFields: readonly string[]) {
+    const fields = new Set(approvedFields.filter(field => SCHEMA_FIELD.test(field)));
+    const result: StructuredSchemaIssue[] = [];
+    const seen = new Set<string>();
+    function collect(current: readonly z.ZodIssue[]) {
+        for (const issue of current) {
+            if (result.length >= MAX_SCHEMA_ISSUES) return;
+            let path = "$";
+            for (const component of issue.path.slice(0, MAX_SCHEMA_PATH_COMPONENTS)) {
+                if (
+                    typeof component === "number" &&
+                    Number.isSafeInteger(component) &&
+                    component >= 0
+                )
+                    path += `[${component}]`;
+                else
+                    path +=
+                        typeof component === "string" && fields.has(component)
+                            ? `.${component}`
+                            : ".*";
+            }
+            if (issue.path.length > MAX_SCHEMA_PATH_COMPONENTS) path += ".*";
+            const key = `${path}:${issue.code}`;
+            if (!seen.has(key)) {
+                result.push({ path, rule: issue.code });
+                seen.add(key);
+            }
+            if (issue.code === "invalid_union") {
+                for (const error of issue.unionErrors) collect(error.issues);
+            }
+        }
+    }
+    collect(issues);
+    return result;
+}
+
+/** Recheck stored diagnostics against the same schema field vocabulary used at collection. */
+export function sanitizeStructuredSchemaIssues(
+    value: unknown,
+    approvedFields: readonly string[]
+): readonly StructuredSchemaIssue[] {
+    if (!Array.isArray(value)) return [];
+    const fields = new Set(approvedFields.filter(field => SCHEMA_FIELD.test(field)));
+    const issues: StructuredSchemaIssue[] = [];
+    const seen = new Set<string>();
+    for (const issue of value.slice(0, MAX_SCHEMA_ISSUES) as unknown[]) {
+        if (!issue || typeof issue !== "object" || !("path" in issue) || !("rule" in issue))
+            continue;
+        const { path, rule } = issue;
+        if (
+            typeof path !== "string" ||
+            !path.startsWith("$") ||
+            path.length > MAX_SCHEMA_PATH_LENGTH ||
+            typeof rule !== "string" ||
+            !Object.hasOwn(ZodIssueCode, rule)
+        )
+            continue;
+        const components =
+            path.slice(1).match(/\.(?:[A-Za-z_][\w]{0,63}|\*)|\[(?:0|[1-9]\d{0,15})\]/g) ?? [];
+        if (
+            components.length > MAX_SCHEMA_PATH_COMPONENTS + 1 ||
+            components.join("") !== path.slice(1) ||
+            components.some(component =>
+                component.startsWith("[")
+                    ? !Number.isSafeInteger(Number(component.slice(1, -1)))
+                    : component !== ".*" && !fields.has(component.slice(1))
+            )
+        )
+            continue;
+        const key = `${path}:${rule}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        issues.push({ path, rule: rule as StructuredSchemaIssue["rule"] });
+    }
+    return issues;
+}
 
 export class InvalidStructuredAttemptError extends Error {
     override readonly name = "InvalidStructuredAttemptError";
@@ -45,6 +143,9 @@ export async function invokeStructuredAttempt<T>(
         maxInputBytes?: number;
         /** Runs after preparation and limit checks, immediately before provider dispatch. */
         beforeDispatch?: () => Promise<void>;
+        /** Opt in to schema diagnostics and private access to the rejected parsed candidate.
+         * Pass only schema-declared fields, never field names extracted from model output. */
+        schemaDiagnosticFields?: readonly string[];
     }
 ) {
     const exactPreparedLimit = options.maxInputBytes !== undefined;
@@ -100,7 +201,8 @@ export async function invokeStructuredAttempt<T>(
         await checkPrepared(prompt.map(message => message.toDict()));
     const response = await chat.invoke(prompt, { signal: options.signal }).catch(error => {
         if (preparationError instanceof Error) throw preparationError;
-        if (preparationError) throw new Error("Prepared request failed", { cause: preparationError });
+        if (preparationError)
+            throw new Error("Prepared request failed", { cause: preparationError });
         // Strict JSON uses the SDK parser, which throws before model metadata is exposed.
         if (error instanceof Error && error.constructor.name === "LengthFinishReasonError")
             throw new InvalidStructuredAttemptError("output_truncated");
@@ -117,11 +219,21 @@ export async function invokeStructuredAttempt<T>(
     } catch {
         throw new InvalidStructuredAttemptError("json_invalid");
     }
-    let result: T;
+    let parsed: ReturnType<typeof schema.safeParse>;
     try {
-        result = schema.parse(payload);
+        parsed = schema.safeParse(payload);
     } catch {
         throw new InvalidStructuredAttemptError("schema_invalid");
     }
-    return { result, usage: normalizeTokenUsage(response) };
+    if (!parsed.success) {
+        const error = new InvalidStructuredAttemptError("schema_invalid");
+        if (options.schemaDiagnosticFields !== undefined) {
+            schemaFailures.set(error, {
+                candidate: payload,
+                issues: safeSchemaIssues(parsed.error.issues, options.schemaDiagnosticFields),
+            });
+        }
+        throw error;
+    }
+    return { result: parsed.data, usage: normalizeTokenUsage(response) };
 }

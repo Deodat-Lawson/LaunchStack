@@ -57,7 +57,7 @@ jest.mock("@launchstack/pipelines/vantage", () =>
     jest.requireActual("../../../../pipelines/src/vantage/week")
 );
 jest.mock("@launchstack/pipelines/vantage/weekly-review-v21", () => ({
-    ...jest.requireActual("../../../../pipelines/src/vantage/weekly-review-diagnostics"),
+    ...jest.requireActual("../../../../pipelines/src/vantage/weekly-review-v21"),
     runWeeklyReviewV21: jest.fn(),
     reviewFingerprint: () => "test-input-hash",
 }));

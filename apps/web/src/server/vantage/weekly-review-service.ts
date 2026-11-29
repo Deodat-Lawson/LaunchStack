@@ -64,6 +64,7 @@ export function weeklyReviewEnabled() {
     return process.env.VANTAGE_WEEKLY_REVIEW_ENABLED === "true";
 }
 const CITATION_REPAIR_TIMEOUT_MS = 30_000;
+const FORMAT_REPAIR_TIMEOUT_MS = 60_000;
 export const weeklyReviewDatabase: WeeklyReviewDatabase = {
     async transaction(work) {
         return getEngine().db.transaction(async tx => {
@@ -227,7 +228,9 @@ export async function generateWeeklyReview(
         providerFailures = 0;
     let messageBytes: number | null = null;
     let lastOutcome: ChatProviderAttemptOutcome | undefined;
+    let generationAttemptId: string | undefined;
     let citationRepair: "succeeded" | "failed" | undefined;
+    let formatRepair: "succeeded" | "failed" | undefined;
     const checkRun = () => {
         if (terminal || Date.now() >= runDeadlineAt)
             throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
@@ -262,7 +265,8 @@ export async function generateWeeklyReview(
             deadlineAt: Math.min(runDeadlineAt, deadlineAt),
             async beforeAttempt(info) {
                 checkRun();
-                if (kind === "citation_repair" && info.attempt !== 1)
+                const isRepair = kind === "citation_repair" || kind === "format_repair";
+                if (isRepair && info.attempt !== 1)
                     throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
                 failureStage = kind;
                 if (Date.now() >= policy.deadlineAt)
@@ -276,7 +280,7 @@ export async function generateWeeklyReview(
                     attempt: info.attempt,
                     messageBytes: info.messageBytes,
                     deadlineAt: policy.deadlineAt,
-                    ...(kind === "generation" || kind === "judge" || kind === "citation_repair"
+                    ...(kind === "generation" || kind === "judge" || isRepair
                         ? {
                               snapshotHash: fingerprint(input),
                               expectedActiveId: args.expectedActiveId,
@@ -298,6 +302,8 @@ export async function generateWeeklyReview(
                         outcome,
                         usageIdentity
                     );
+                    if (kind === "generation" && outcome.statusClass === "success")
+                        generationAttemptId = attemptId;
                 };
                 try {
                     checkRun();
@@ -341,13 +347,13 @@ export async function generateWeeklyReview(
         if (kind === "generation") stage("writing");
     };
     const onGenerationComplete = () => stage("checking");
-    const authorizeCitationRepair = async () => {
+    const authorizeRepair = async (kind: "citation_repair" | "format_repair", timeoutMs: number) => {
         checkRun();
         if (!weeklyReviewEnabled()) throw new WeeklyReviewConflict("weekly_review_disabled", 404);
-        failureStage = "citation_repair";
-        const policy = retryPolicies.citation_repair;
+        failureStage = kind;
+        const policy = retryPolicies[kind];
         if (policy)
-            policy.deadlineAt = Math.min(runDeadlineAt, Date.now() + CITATION_REPAIR_TIMEOUT_MS);
+            policy.deadlineAt = Math.min(runDeadlineAt, Date.now() + timeoutMs);
     };
     let runTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -513,27 +519,43 @@ export async function generateWeeklyReview(
                         timeoutMs: TOPIC_FIRST_LIMITS.judgeMs,
                         providerRetry: retryPolicy("judge"),
                     });
-                    const repairGeneration = resolveConfiguredChatModel({
-                        route: generationRoute,
-                        maxRetries: 0,
-                        maxOutputTokens: 3600,
-                        timeoutMs: CITATION_REPAIR_TIMEOUT_MS,
-                        providerRetry: retryPolicy("citation_repair"),
-                    });
-                    // This dedicated client returns patch JSON, so the Generation report schema
-                    // configured on the route cannot be enforced by the provider for repair.
-                    const repairChat = repairGeneration.chat;
-                    if (
-                        repairChat &&
-                        "modelKwargs" in repairChat &&
-                        repairChat.modelKwargs &&
-                        typeof repairChat.modelKwargs === "object" &&
-                        Object.hasOwn(repairChat.modelKwargs, "response_format")
-                    ) {
-                        const modelKwargs = { ...repairChat.modelKwargs };
-                        Reflect.deleteProperty(modelKwargs, "response_format");
-                        repairChat.modelKwargs = modelKwargs;
-                    }
+                    const repairModel = (
+                        kind: "citation_repair" | "format_repair",
+                        maxOutputTokens: number,
+                        timeoutMs: number
+                    ) => {
+                        const model = resolveConfiguredChatModel({
+                            route: generationRoute,
+                            maxRetries: 0,
+                            maxOutputTokens,
+                            timeoutMs,
+                            providerRetry: retryPolicy(kind),
+                        });
+                        // Repair uses its own contract for the structured patch.
+                        const chat = model.chat;
+                        if (
+                            chat &&
+                            "modelKwargs" in chat &&
+                            chat.modelKwargs &&
+                            typeof chat.modelKwargs === "object" &&
+                            Object.hasOwn(chat.modelKwargs, "response_format")
+                        ) {
+                            const modelKwargs = { ...chat.modelKwargs };
+                            Reflect.deleteProperty(modelKwargs, "response_format");
+                            chat.modelKwargs = modelKwargs;
+                        }
+                        return model;
+                    };
+                    const repairGeneration = repairModel(
+                        "citation_repair",
+                        3600,
+                        CITATION_REPAIR_TIMEOUT_MS
+                    );
+                    const formatRepairGeneration = repairModel(
+                        "format_repair",
+                        WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
+                        FORMAT_REPAIR_TIMEOUT_MS
+                    );
                     if (
                         generation.behavior.parameters.maxOutputTokens !== "supported" ||
                         judge.behavior.parameters.maxOutputTokens !== "supported"
@@ -552,12 +574,27 @@ export async function generateWeeklyReview(
                         generation,
                         judge,
                         repairGeneration,
+                        formatRepairGeneration,
                         citationRepairTimeoutMs: CITATION_REPAIR_TIMEOUT_MS,
+                        formatRepairTimeoutMs: FORMAT_REPAIR_TIMEOUT_MS,
                         ...budgetPorts,
                         authorizeDispatch,
-                        authorizeCitationRepair,
+                        authorizeCitationRepair: () =>
+                            authorizeRepair("citation_repair", CITATION_REPAIR_TIMEOUT_MS),
+                        authorizeFormatRepair: () =>
+                            authorizeRepair("format_repair", FORMAT_REPAIR_TIMEOUT_MS),
+                        onGenerationSchemaIssues: async issues => {
+                            if (!generationAttemptId)
+                                throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+                            await repository.recordGenerationSchemaIssues(
+                                current, reserved.id, generationAttemptId, issues
+                            );
+                        },
                         onCitationRepair: outcome => {
                             citationRepair = outcome;
+                        },
+                        onFormatRepair: outcome => {
+                            formatRepair = outcome;
                         },
                         onGenerationComplete,
                         allowSharedJudgeDeployment: sharedJudgeAllowed,
@@ -610,6 +647,8 @@ export async function generateWeeklyReview(
         const diagnostic = weeklyReviewFailureRecord(code, {
             stage: snapshot?.stage ?? failureStage,
             citationRepair: snapshot?.citationRepair ?? citationRepair,
+            formatRepair: snapshot?.formatRepair ?? formatRepair,
+            schemaIssues: snapshot?.schemaIssues,
             criticalExpectations: snapshot?.criticalExpectations,
             ...(snapshot
                 ? {

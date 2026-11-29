@@ -435,6 +435,13 @@
       "when": 1795932373273,
       "tag": "20261129060613_vantage_citation_repair_attempt",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795935115643,
+      "tag": "20261129065155_vantage_format_repair_attempt",
+      "breakpoints": true
     }
   ]
 }

@@ -98,6 +98,8 @@ export type WeeklyReviewFailureSummary = Pick<
     | "judgeCodes"
     | "validatorCodes"
     | "citationRepair"
+    | "formatRepair"
+    | "schemaIssues"
     | "criticalExpectations"
 >;
 export type WeeklyReviewEvent =

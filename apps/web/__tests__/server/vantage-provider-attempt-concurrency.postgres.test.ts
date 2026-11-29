@@ -12,7 +12,11 @@ import {
     topicManifestHash,
     type TopicManifest,
 } from "~/server/vantage/weekly-review-topic-types";
-import type { WeeklyReviewDatabase, WeeklyReviewQuery } from "~/server/vantage/weekly-review-types";
+import {
+    WeeklyReviewConflict,
+    type WeeklyReviewDatabase,
+    type WeeklyReviewQuery,
+} from "~/server/vantage/weekly-review-types";
 
 jest.mock("@launchstack/store/crypto", () => ({
     encryptSecret: jest.fn((value: string) => ({ ciphertext: value, keyVersion: 1 })),
@@ -42,6 +46,7 @@ const manifest = {
 (fixtureUrl ? describe : describe.skip)("PostgreSQL provider attempt concurrency", () => {
     let sql: ReturnType<typeof postgres>;
     let schema: string;
+    let database: WeeklyReviewDatabase;
     let repository: ReturnType<typeof createWeeklyReviewRepository>;
     let otherRequest: ReturnType<typeof createWeeklyReviewRepository>;
     let serializationFailures = 0;
@@ -95,6 +100,9 @@ const manifest = {
             ciphertext text NOT NULL, version integer NOT NULL,
             UNIQUE(company_id,run_id,actor_id,idempotency_key)
         )`);
+        await sql.unsafe(`CREATE TABLE ${schema}.pdr_ai_v2_vantage_weekly_review_epochs (
+            company_id bigint PRIMARY KEY, version bigint NOT NULL DEFAULT 1
+        )`);
         await sql.unsafe(`CREATE TABLE ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts (
             id uuid PRIMARY KEY, run_id uuid NOT NULL, company_id bigint NOT NULL,
             owner_id text NOT NULL, stage text NOT NULL, attempt_ordinal integer NOT NULL,
@@ -103,15 +111,18 @@ const manifest = {
             CONSTRAINT vantage_review_provider_attempt_stage
                 CHECK (stage IN ('digest','exploration','generation','judge','decomposition','task_execution'))
         )`);
-        const migration = readFileSync(
-            resolve("drizzle/20261129060613_vantage_citation_repair_attempt.sql"),
-            "utf8"
-        ).split("--> statement-breakpoint");
         await sql.begin(async tx => {
             await tx.unsafe(`SET LOCAL search_path TO ${schema}`);
-            for (const statement of migration) await tx.unsafe(statement);
+            for (const tag of [
+                "20261129060613_vantage_citation_repair_attempt",
+                "20261129065155_vantage_format_repair_attempt",
+            ]) {
+                const migration = readFileSync(resolve(`drizzle/${tag}.sql`), "utf8");
+                for (const statement of migration.split("--> statement-breakpoint"))
+                    await tx.unsafe(statement);
+            }
         });
-        const database: WeeklyReviewDatabase = {
+        database = {
             async transaction<T>(work: (query: WeeklyReviewQuery) => Promise<T>): Promise<T> {
                 try {
                     return (await sql.begin(async tx => {
@@ -191,6 +202,82 @@ const manifest = {
             deadlineAt,
         });
 
+    it("checks critical authority outside the read-only history transaction and preserves other rows", async () => {
+        const seedEpoch =
+            "INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs(company_id) VALUES($1::bigint) ON CONFLICT DO NOTHING";
+        const lockEpoch =
+            "SELECT version FROM pdr_ai_v2_vantage_weekly_review_epochs WHERE company_id=$1::bigint FOR SHARE";
+        await database.transaction(async query => {
+            await query(seedEpoch, [actor.companyId]);
+        });
+        for (const statement of [seedEpoch, lockEpoch]) {
+            const expectedErrors: string[] = [];
+            await database.transaction(async query => {
+                await query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE, READ ONLY");
+                for (const sql of [statement, "SELECT 1"]) {
+                    try {
+                        await query(sql, sql === statement ? [actor.companyId] : []);
+                    } catch (error) {
+                        expectedErrors.push((error as { code: string }).code);
+                    }
+                }
+                // The production transaction wrapper also rolls back when postgres reports
+                // the first rejected statement during cleanup.
+                throw new Error("rollback_fixture");
+            }).catch(() => {});
+            expect(expectedErrors).toEqual(["25006", "25P02"]);
+        }
+
+        const allowedRun = await reserve();
+        const revokedRun = await reserve();
+        for (const [run, document] of [[allowedRun, "71"], [revokedRun, "72"]] as const) {
+            const dependency = {
+                kind: "document", id: document, version: "1", hash: "a".repeat(64),
+                purpose: "company-architecture",
+            };
+            await sql.unsafe(
+                `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs SET dependencies=$2::jsonb WHERE id=$1`,
+                [run, sql.typed(JSON.stringify([dependency]), 25)]
+            );
+            await repository.fail(actor, run, "judge_admission_failed", {
+                stage: "judge",
+                criticalExpectations: [
+                    { expectationId: "required-0", sourceRef: `doc:${document}@1`, verdict: "missed" },
+                ],
+            });
+        }
+        let insideTransaction = false;
+        const checked = createWeeklyReviewRepository(
+            {
+                async transaction(work) {
+                    if (insideTransaction) throw new Error("nested_authority_connection");
+                    insideTransaction = true;
+                    try {
+                        return await database.transaction(work);
+                    } finally {
+                        insideTransaction = false;
+                    }
+                },
+            },
+            async (query, actor, dependencies, checkpoint) => {
+                expect(checkpoint).toBe("read");
+                await query(seedEpoch, [actor.companyId]);
+                await query(lockEpoch, [actor.companyId]);
+                if (dependencies.some(dependency => dependency.id === "72"))
+                    throw new WeeklyReviewConflict("source_access_denied", 403);
+            }
+        );
+        const summaries = await checked.list(actor);
+        expect(summaries.find(row => row.id === allowedRun)?.failureRecord?.criticalExpectations)
+            .toEqual([{ expectationId: "required-0", sourceRef: "doc:71@1", verdict: "missed" }]);
+        expect(summaries.find(row => row.id === revokedRun)?.failureRecord?.criticalExpectations)
+            .toBeUndefined();
+        expect((await checked.status(actor, allowedRun)).failureRecord?.criticalExpectations)
+            .toEqual([{ expectationId: "required-0", sourceRef: "doc:71@1", verdict: "missed" }]);
+        expect((await checked.status(actor, revokedRun)).failureRecord?.criticalExpectations)
+            .toBeUndefined();
+    });
+
     it("pins one reservation and one manifest for concurrent same-key submissions across requests", async () => {
         const before = serializationFailures;
         const key = randomUUID();
@@ -230,7 +317,9 @@ const manifest = {
         expect(new Set(rows.map(row => row.id)).size).toBe(concurrency);
     });
 
-    it("admits one concurrent citation repair and enforces the migration's unique index", async () => {
+    it.each(["citation_repair", "format_repair"] as const)(
+        "admits one concurrent %s and enforces the migration's unique index",
+        async stage => {
         const id = await reserve();
         const snapshotHash = "fixture-snapshot";
         await sql.unsafe(
@@ -249,9 +338,12 @@ const manifest = {
             stage: "generation",
         });
         await repository.completeProviderAttempt(actor, id, generation, { statusClass: "success" });
+        const schemaIssues = [{ path: "$.topics[0].recommendation", rule: "invalid_type" }];
+        if (stage === "format_repair")
+            await repository.recordGenerationSchemaIssues(actor, id, generation, schemaIssues);
         const results = await Promise.allSettled(
             [repository, otherRequest].map(request =>
-                request.beginProviderAttempt(actor, id, { ...dispatch, stage: "citation_repair" })
+                request.beginProviderAttempt(actor, id, { ...dispatch, stage })
             )
         );
         expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
@@ -263,13 +355,17 @@ const manifest = {
             sql.unsafe(
                 `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts
                  (id,run_id,company_id,owner_id,stage,attempt_ordinal)
-                 VALUES($1,$2,$3,$4,'citation_repair',1)`,
-                [randomUUID(), id, actor.companyId, actor.userId]
+                 VALUES($1,$2,$3,$4,$5,1)`,
+                [randomUUID(), id, actor.companyId, actor.userId, stage]
             )
         ).rejects.toMatchObject({
             code: "23505",
-            constraint_name: "vantage_review_citation_repair_once",
+            constraint_name: `vantage_review_${stage}_once`,
         });
+        if (stage === "format_repair") {
+            const failure = await repository.fail(actor, id, "review_deadline_exceeded");
+            expect(failure).toMatchObject({ formatRepair: "attempted", schemaIssues });
+        }
     });
 
     it("settles eight physical attempts concurrently with failure and preserves terminal accounting", async () => {

@@ -2,6 +2,7 @@
  * Judge attribution uses exact frozen source addresses and server-defined expectation IDs. */
 import {
     WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES,
+    sanitizeVantageWeeklyReviewSchemaIssues,
     type WeeklyReviewCriticalExpectation,
 } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import { safeChatProviderFinishReason, type ChatProviderFinishReason } from "@launchstack/llm";
@@ -11,6 +12,7 @@ export const REVIEW_FAILURE_STAGES = [
     "exploration",
     "generation",
     "citation_repair",
+    "format_repair",
     "generation_validation",
     "evaluation_input",
     "judge",
@@ -126,6 +128,8 @@ export interface WeeklyReviewFailureInput {
     judgeCodes?: readonly string[];
     criticalExpectations?: readonly WeeklyReviewCriticalExpectation[];
     citationRepair?: WeeklyReviewCitationRepair;
+    formatRepair?: WeeklyReviewCitationRepair;
+    schemaIssues?: unknown;
     counts?: Partial<WeeklyReviewFailureCounts>;
     provider?: unknown;
     modelAttempts?: unknown;
@@ -139,12 +143,14 @@ export interface WeeklyReviewFailureRecord {
     judgeCodes: string[];
     criticalExpectations?: WeeklyReviewCriticalExpectation[];
     citationRepair?: WeeklyReviewCitationRepair;
+    formatRepair?: WeeklyReviewCitationRepair;
+    schemaIssues?: ReturnType<typeof sanitizeVantageWeeklyReviewSchemaIssues>;
     counts: WeeklyReviewFailureCounts;
     provider: WeeklyReviewProviderOutcome;
     modelAttempts?: WeeklyReviewModelAttempt[];
 }
 export interface WeeklyReviewModelAttempt {
-    stage: "generation" | "judge";
+    stage: "generation" | "citation_repair" | "format_repair" | "judge";
     attempt: number | null;
     finishReason: ChatProviderFinishReason | null;
     outputTokens: number | null;
@@ -175,7 +181,13 @@ function safeModelAttempts(value: unknown): WeeklyReviewModelAttempt[] {
     return value.flatMap(item => {
         const row = object(item);
         const stage = row.stage;
-        if (stage !== "generation" && stage !== "judge") return [];
+        if (
+            stage !== "generation" &&
+            stage !== "judge" &&
+            stage !== "citation_repair" &&
+            stage !== "format_repair"
+        )
+            return [];
         return [{
             stage,
             attempt: safeReviewCount(row.attempt),
@@ -225,6 +237,8 @@ export function weeklyReviewFailureRecord(
     const safeCode = safeWeeklyReviewFailureCode(code);
     const modelAttempts = safeModelAttempts(value.modelAttempts);
     const citationRepair = value.citationRepair;
+    const formatRepair = value.formatRepair;
+    const schemaIssues = sanitizeVantageWeeklyReviewSchemaIssues(value.schemaIssues);
     const criticalExpectations =
         value.stage === "judge" ? safeCriticalExpectations(value.criticalExpectations) : [];
     return {
@@ -244,6 +258,10 @@ export function weeklyReviewFailureRecord(
         citationRepair === "failed"
             ? { citationRepair }
             : {}),
+        ...(formatRepair === "attempted" || formatRepair === "succeeded" || formatRepair === "failed"
+            ? { formatRepair }
+            : {}),
+        ...(schemaIssues.length ? { schemaIssues } : {}),
         counts: {
             sourceUnits: safeReviewCount(count.sourceUnits),
             evidenceBytes: safeReviewCount(count.evidenceBytes),
@@ -263,6 +281,7 @@ export const PROVIDER_ATTEMPT_STAGES = [
     "exploration",
     "generation",
     "citation_repair",
+    "format_repair",
     "judge",
 ] as const;
 export type WeeklyReviewProviderStage = (typeof PROVIDER_ATTEMPT_STAGES)[number];
@@ -337,11 +356,17 @@ export interface WeeklyReviewProviderAttempt {
     startedAt: string | null;
     settledAt: string | null;
     status: "pending" | "settled";
-    outcome: WeeklyReviewProviderOutcome;
+    outcome: WeeklyReviewProviderOutcome & {
+        schemaIssues?: ReturnType<typeof sanitizeVantageWeeklyReviewSchemaIssues>;
+    };
 }
 /** A positive field list prevents accidental exposure after future schema additions. */
 export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProviderAttempt {
     const value = object(input);
+    const schemaIssues =
+        value.stage === "generation"
+            ? sanitizeVantageWeeklyReviewSchemaIssues(object(value.outcome).schemaIssues)
+            : [];
     return {
         id:
             typeof value.id === "string" && /^[a-f0-9-]{36}$/i.test(value.id)
@@ -357,6 +382,9 @@ export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProvide
         startedAt: date(value.started_at),
         settledAt: date(value.settled_at),
         status: value.settled_at == null ? "pending" : "settled",
-        outcome: safeWeeklyReviewProviderOutcome(value.outcome),
+        outcome: {
+            ...safeWeeklyReviewProviderOutcome(value.outcome),
+            ...(schemaIssues.length ? { schemaIssues } : {}),
+        },
     };
 }

@@ -118,6 +118,23 @@ function fixture() {
                             a.owner_id === args[3]
                     );
                 if (sql.startsWith("UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts")) {
+                    if (sql.includes("jsonb_set")) {
+                        const a = local.attempts.find(a =>
+                            a.id === args[0] &&
+                            a.run_id === args[1] &&
+                            a.company_id === args[2] &&
+                            a.owner_id === args[3] &&
+                            a.stage === "generation" &&
+                            a.settled_at != null
+                        );
+                        const outcome = a?.outcome as Record<string, unknown> | undefined;
+                        if (outcome?.statusClass !== "success" ||
+                            (outcome.schemaIssues !== undefined &&
+                                JSON.stringify(outcome.schemaIssues) !== args[4]))
+                            return [];
+                        outcome.schemaIssues = JSON.parse(String(args[4]));
+                        return [{ id: a!.id }];
+                    }
                     const a = local.attempts.find(a => a.id === args[0])!;
                     a.outcome = JSON.parse(String(args[1]));
                     a.settled_at = new Date().toISOString();
@@ -132,17 +149,34 @@ function fixture() {
                                     a.settled_at &&
                                     (a.outcome as { statusClass: string }).statusClass === "success"
                             ),
-                            repair_reserved: local.attempts.some(a => a.stage === "citation_repair"),
+                            schema_invalid: local.attempts.some(a =>
+                                a.stage === "generation" &&
+                                Array.isArray((a.outcome as Record<string, unknown> | null)?.schemaIssues)
+                            ),
+                            repair_reserved: local.attempts.some(
+                                a => a.stage === "citation_repair" || a.stage === "format_repair"
+                            ),
                         },
                     ];
                 }
-                if (sql.startsWith("SELECT count(*)"))
+                if (sql.startsWith("SELECT count(*)")) {
+                    const lastGenerationWithSchemaIssues = [...local.attempts].reverse().find(a =>
+                        a.stage === "generation" &&
+                        Array.isArray((a.outcome as Record<string, unknown> | null)?.schemaIssues)
+                    );
                     return [
                         {
                             attempts: local.attempts.length,
                             citation_repair: local.attempts.some(a => a.stage === "citation_repair"),
+                            format_repair: local.attempts.some(a => a.stage === "format_repair"),
+                            schema_issues: (lastGenerationWithSchemaIssues?.outcome as
+                                { schemaIssues?: unknown[] } | undefined)?.schemaIssues,
                             model_attempts: local.attempts
-                                .filter(a => a.stage === "generation" || a.stage === "judge")
+                                .filter(a =>
+                                    ["generation", "citation_repair", "format_repair", "judge"].includes(
+                                        String(a.stage)
+                                    )
+                                )
                                 .map(a => {
                                     const outcome = a.outcome as {
                                         finishReason?: string;
@@ -162,6 +196,7 @@ function fixture() {
                             ).length,
                         },
                     ];
+                }
                 if (sql.startsWith("SELECT outcome,stage,message_bytes FROM"))
                     return [...local.attempts].reverse().slice(0, 1);
                 if (sql.startsWith("SELECT id,stage,attempt_ordinal"))
@@ -219,9 +254,13 @@ const start = (f: ReturnType<typeof fixture>, attempt = 1) =>
         snapshotHash: "snapshot",
         expectedActiveId: null,
     });
-const repair = (f: ReturnType<typeof fixture>, attempt = 1) =>
+const repair = (
+    f: ReturnType<typeof fixture>,
+    attempt = 1,
+    stage: "citation_repair" | "format_repair" = "citation_repair"
+) =>
     f.repository.beginProviderAttempt(actor, id, {
-        stage: "citation_repair",
+        stage,
         attempt,
         messageBytes: 130,
         snapshotHash: "snapshot",
@@ -259,6 +298,50 @@ it("reserves one repair only after a settled successful Generation and records i
         attempt: 1,
         status: "settled",
     });
+});
+
+it("enriches the original successful Generation with safe schema issues before reserving format repair", async () => {
+    const f = fixture();
+    const generation = await start(f);
+    const schemaIssues = [{ path: "$.topics[0].recommendation", rule: "invalid_type" }];
+    const outcome = { statusClass: "success", finishReason: "stop", usage: { outputTokens: 3754 } };
+    const record = (issues: unknown) =>
+        f.repository.recordGenerationSchemaIssues(actor, id, generation, issues);
+    await expect(record(schemaIssues)).rejects.toThrow("invalid_provider_attempt");
+    await f.repository.completeProviderAttempt(actor, id, generation, outcome);
+    await expect(repair(f, 1, "format_repair")).rejects.toThrow(
+        "dispatch_already_reserved_or_invalid_order"
+    );
+    await record([
+        { ...schemaIssues[0], message: "PRIVATE_SOURCE" },
+        { path: "$.PRIVATE_SOURCE", rule: "invalid_type" },
+        { path: "$.headline", rule: "PRIVATE_RULE" },
+    ]);
+    await record(schemaIssues);
+    await expect(record([{ path: "$.headline", rule: "invalid_type" }])).rejects.toThrow(
+        "invalid_provider_attempt"
+    );
+    await f.repository.completeProviderAttempt(actor, id, generation, outcome);
+    await expect(repair(f, 2, "format_repair")).rejects.toThrow("invalid_provider_attempt");
+    const repairs = await Promise.allSettled([
+        repair(f, 1, "format_repair"),
+        repair(f, 1, "format_repair"),
+    ]);
+    expect(repairs.map(item => item.status).sort()).toEqual(["fulfilled", "rejected"]);
+    await expect(repair(f)).rejects.toThrow("dispatch_already_reserved_or_invalid_order");
+    const failure = await f.repository.fail(actor, id, "judge_admission_failed", {
+        stage: "judge",
+        formatRepair: "succeeded",
+    });
+    expect(failure).toMatchObject({
+        schemaIssues,
+        formatRepair: "succeeded",
+        counts: { providerAttempts: 2 },
+    });
+    const status = await f.repository.status(actor, id);
+    expect(status.providerAttempts.find(attempt => attempt.id === generation)?.outcome)
+        .toMatchObject({ ...outcome, schemaIssues });
+    expect(JSON.stringify(status)).not.toContain("PRIVATE");
 });
 
 it.each(["authority", "snapshot", "active", "judge"])(

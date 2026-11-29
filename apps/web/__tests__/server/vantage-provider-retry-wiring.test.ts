@@ -54,9 +54,11 @@ jest.mock("@launchstack/pipelines/vantage", () =>
     jest.requireActual("../../../../pipelines/src/vantage/week")
 );
 jest.mock("@launchstack/pipelines/vantage/weekly-review-v21", () => ({
-    ...jest.requireActual("../../../../pipelines/src/vantage/weekly-review-diagnostics"),
+    ...jest.requireActual("../../../../pipelines/src/vantage/weekly-review-v21"),
     runWeeklyReviewV21: jest.fn(),
 }));
+
+const schemaIssues = [{ path: "$.topics[0].recommendation", rule: "invalid_type" }] as const;
 
 function fixture(
     mode:
@@ -67,6 +69,7 @@ function fixture(
         | "raw"
         | "typed"
         | "repair"
+        | "format_repair"
         | "deadline" = "success"
 ) {
     jest.mocked(getEngine).mockReturnValue({
@@ -131,6 +134,7 @@ function fixture(
             }
         ),
         completeProviderAttempt: jest.fn(),
+        recordGenerationSchemaIssues: jest.fn(),
         accept: jest.fn(),
         get: jest.fn(async () => ({ id: "run" })),
         fail: jest.fn(),
@@ -215,9 +219,20 @@ function fixture(
             ).rejects.toThrow("invalid_provider_attempt");
             ports.onCitationRepair!("succeeded");
         }
+        if (mode === "format_repair") {
+            await ports.onGenerationSchemaIssues!(schemaIssues);
+            await ports.authorizeFormatRepair!();
+            const policy = models[3]!.providerRetry!;
+            const settle = await policy.beforeAttempt({ attempt: 1, messageBytes: 950 });
+            await settle({ statusClass: "success", httpStatus: 200 });
+            await expect(policy.beforeAttempt({ attempt: 2, messageBytes: 950 })).rejects.toThrow(
+                "invalid_provider_attempt"
+            );
+            ports.onFormatRepair!("succeeded");
+        }
         await ports.authorizeDispatch("judge");
         await simulate("judge", models[1]!.providerRetry!);
-        if (mode === "repair")
+        if (mode === "repair" || mode === "format_repair")
             throw new WeeklyReviewDiagnosticError("judge_admission_failed", {
                 stage: "judge",
                 ruleCodes: ["judge_admission_failed", "judge_critical_expectation_missed"],
@@ -277,6 +292,33 @@ it("keeps each digest segment inside 60 seconds and passes the same narrowed pol
     expect(options[0]).toMatchObject({ maxRetries: 0, timeoutMs: 60000 });
     expect(options[0].providerRetry).toBe(policy);
     expect(policy.deadlineAt).toBeLessThanOrEqual(started + 60100);
+});
+
+it("records schema issues on the successful physical Generation before reserving a format repair", async () => {
+    const f = fixture("format_repair");
+    try {
+        await expect(f.run()).rejects.toThrow("candidate_not_admitted");
+        expect(f.models[3]).toMatchObject({ route: f.models[0]!.route, maxRetries: 0 });
+        expect(f.chats[3]!.modelKwargs).not.toHaveProperty("response_format");
+        expect(f.repository.recordGenerationSchemaIssues).toHaveBeenCalledWith(
+            expect.anything(), "run", "generation-2", schemaIssues
+        );
+        const formatCalls = f.repository.beginProviderAttempt.mock.calls.flatMap((call, index) =>
+            call[2].stage === "format_repair" ? [index] : []
+        );
+        expect(formatCalls).toHaveLength(1);
+        expect(f.repository.recordGenerationSchemaIssues.mock.invocationCallOrder[0]).toBeLessThan(
+            f.repository.beginProviderAttempt.mock.invocationCallOrder[formatCalls[0]!]!
+        );
+        expect(f.repository.fail).toHaveBeenCalledWith(
+            expect.anything(),
+            "run",
+            "judge_admission_failed",
+            expect.objectContaining({ stage: "judge", formatRepair: "succeeded" })
+        );
+    } finally {
+        f.restore();
+    }
 });
 
 it("wires all four stages with journaled physical attempts and unchanged retry deadlines", async () => {

@@ -5,7 +5,12 @@ import { applyMessageBehavior } from "./messages";
 import { createOpenAiCompatibleChat } from "./openai-compatible-transport";
 import { getChatModelPreset } from "./presets";
 import type { ResolvedChatModel } from "./chat-model-factory";
-import { invokeStructuredAttempt, StructuredAttemptSetupError } from "./structured-attempt";
+import {
+    getStructuredSchemaFailure,
+    invokeStructuredAttempt,
+    sanitizeStructuredSchemaIssues,
+    StructuredAttemptSetupError,
+} from "./structured-attempt";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -69,6 +74,68 @@ const completion = (content = '{"ok":true}', finishReason = "stop") =>
     );
 
 describe("final prepared structured input", () => {
+    it("keeps a parsed schema failure private and reports only allowed paths and rules", async () => {
+        const candidate = {
+            topics: [{ detail: "PRIVATE_REPORT_TEXT", metadata: { PrivateCustomer: 100 } }],
+        };
+        const reportSchema = z.object({
+            topics: z.array(
+                z.object({ detail: z.number(), metadata: z.record(z.string()) }).strict()
+            ),
+        });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => completion(JSON.stringify(candidate)))
+        );
+        const options = {
+            signal: new AbortController().signal,
+            timeoutMs: 1000,
+            maxOutputTokens: 256,
+        };
+        const rejected = invokeStructuredAttempt(injectedModel(), reportSchema, [], {
+            ...options,
+            schemaDiagnosticFields: ["topics", "detail", "metadata"],
+        });
+        await expect(rejected).rejects.toMatchObject({ reason: "schema_invalid" });
+        const error = await rejected.catch((failure: unknown) => failure);
+        expect(JSON.stringify(error)).not.toMatch(
+            /PRIVATE_REPORT_TEXT|PrivateCustomer|candidate|issues/
+        );
+        expect(String(error)).not.toMatch(/PRIVATE_REPORT_TEXT|PrivateCustomer/);
+        expect(getStructuredSchemaFailure(error)).toEqual({
+            candidate,
+            issues: [
+                { path: "$.topics[0].detail", rule: "invalid_type" },
+                { path: "$.topics[0].metadata.*", rule: "invalid_type" },
+            ],
+        });
+        const untracked = await invokeStructuredAttempt(
+            injectedModel(),
+            reportSchema,
+            [],
+            options
+        ).catch((failure: unknown) => failure);
+        expect(getStructuredSchemaFailure(untracked)).toBeUndefined();
+    });
+
+    it("rechecks persisted schema diagnostics without preserving extra fields or unknown keys", () => {
+        const issue = { path: "$.topics[0].detail", rule: "invalid_type" };
+        expect(
+            sanitizeStructuredSchemaIssues(
+                [
+                    { ...issue, content: "PRIVATE_REPORT_TEXT" },
+                    issue,
+                    { ...issue, path: "$.topics[0].metadata.*" },
+                    { ...issue, path: "$.topics[0].PrivateCustomer" },
+                    { ...issue, path: "$.topics[9007199254740992].detail" },
+                    { ...issue, path: "$junk.topics[0].detail" },
+                    { ...issue, rule: "PRIVATE_REPORT_TEXT" },
+                ],
+                ["topics", "detail", "metadata"]
+            )
+        ).toEqual([issue, { ...issue, path: "$.topics[0].metadata.*" }]);
+    });
+
     it.each([
         { content: "PRIVATE_PROVIDER_RESPONSE", reason: "json_invalid" },
         { content: '{"ok":"PRIVATE_PROVIDER_RESPONSE"}', reason: "schema_invalid" },
@@ -76,17 +143,24 @@ describe("final prepared structured input", () => {
     ])("classifies a structured response failure as $reason", async ({ content, reason }) => {
         const send = vi.fn(async () => completion(content));
         vi.stubGlobal("fetch", send);
-        await expect(
-            invokeStructuredAttempt(injectedModel(), schema, [new HumanMessage("hello")], {
+        const rejected = invokeStructuredAttempt(
+            injectedModel(),
+            schema,
+            [new HumanMessage("hello")],
+            {
                 signal: new AbortController().signal,
                 timeoutMs: 1000,
                 maxOutputTokens: 256,
-            })
-        ).rejects.toMatchObject({
+                schemaDiagnosticFields: ["ok"],
+            }
+        );
+        await expect(rejected).rejects.toMatchObject({
             name: "InvalidStructuredAttemptError",
             message: "The model returned invalid structured output.",
             reason,
         });
+        const failure = await rejected.catch((error: unknown) => error);
+        expect(Boolean(getStructuredSchemaFailure(failure))).toBe(reason === "schema_invalid");
         expect(send).toHaveBeenCalledTimes(1);
     });
     it.each(['{"ok":', '{"ok":true}'])(
@@ -94,13 +168,21 @@ describe("final prepared structured input", () => {
         async content => {
             const send = vi.fn(async () => completion(content, "length"));
             vi.stubGlobal("fetch", send);
-            await expect(
-                invokeStructuredAttempt(injectedModel(), schema, [new HumanMessage("hello")], {
+            const rejected = invokeStructuredAttempt(
+                injectedModel(),
+                schema,
+                [new HumanMessage("hello")],
+                {
                     signal: new AbortController().signal,
                     timeoutMs: 1000,
                     maxOutputTokens: 256,
-                })
-            ).rejects.toMatchObject({ reason: "output_truncated" });
+                    schemaDiagnosticFields: ["ok"],
+                }
+            );
+            await expect(rejected).rejects.toMatchObject({ reason: "output_truncated" });
+            expect(
+                getStructuredSchemaFailure(await rejected.catch((error: unknown) => error))
+            ).toBeUndefined();
             expect(send).toHaveBeenCalledTimes(1);
         }
     );
@@ -111,11 +193,16 @@ describe("final prepared structured input", () => {
         });
         vi.stubGlobal("fetch", send);
         await expect(
-            invokeStructuredAttempt(injectedModel(undefined, true), schema, [new HumanMessage("hi")], {
-                signal: new AbortController().signal,
-                timeoutMs: 1000,
-                maxOutputTokens: 256,
-            })
+            invokeStructuredAttempt(
+                injectedModel(undefined, true),
+                schema,
+                [new HumanMessage("hi")],
+                {
+                    signal: new AbortController().signal,
+                    timeoutMs: 1000,
+                    maxOutputTokens: 256,
+                }
+            )
         ).rejects.toMatchObject({ reason: "output_truncated" });
         expect(send).toHaveBeenCalledTimes(1);
     });

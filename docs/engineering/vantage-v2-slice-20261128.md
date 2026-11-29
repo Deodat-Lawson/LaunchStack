@@ -283,3 +283,42 @@ The overnight run started at verified local and origin HEAD `8a5a1fefebedfcc7b0d
 Scoped frozen-source checks set a shrinking transaction-local statement timeout. On success the last setting could carry into the later plan queries. The authority check now restores the caller's transaction settings after success, with the same deadlines and authorization checks during acquisition. A read or task mutation retries one transaction after classified contention or timeout. The retry starts after rollback and task wake-up happens after the committed transaction. Unknown commit outcomes, access failures and version conflicts propagate directly. On a task-action 503 the UI asks the owner to refresh the plan before making another change. Report 503s offer retry for the requested report.
 
 Focused verification covered 77 tests across the two UI suites, three authority suites, V2 repository and contention helper. The disposable PostgreSQL test forced SQLSTATE 57014 and completed from a fresh transaction. The scoped-authority fixtures cover exact restoration after success and no extra SQL after an aborted transaction. Web typecheck passed.
+
+## Overnight phase 2 · Brief admission and schema diagnostics
+
+Successful provider responses that fail strict report parsing now retain allowlisted schema paths and Zod rule names on the physical Generation attempt and terminal failure. Unknown keys are redacted. The draft, rule messages and source text stay out of those records. [Parser](../../packages/llm/src/structured-attempt.ts) · [Journal](../../apps/web/src/server/vantage/weekly-review-repository.ts)
+
+One bounded format repair may run on the original Generation deployment after another authority and deadline check. Its result must match a lossless structural projection of the draft. The projection can restore missing nullable or empty fields, wrap exact values in arrays and correct exact scalar encodings. Overlong claims or arrays cannot be shortened or dropped. A candidate with another deterministic failure is ineligible. The repaired report goes through all validators and the existing Judge. Migration 62 journals the physical repair and enforces uniqueness. Generation now asks for explicit, cited coverage of material findings and qualifications in each required source, alongside the exact report field sizes. [Format repair](../../pipelines/src/vantage/weekly-review-format-repair.ts) · [Generation prompt and admission](../../pipelines/src/vantage/weekly-review-v21.ts)
+
+Run 7 exposed a persistent list 503 after a Judge failure had an attributed critical expectation. The history read-only snapshot attempted an epoch INSERT and row lock during source authorization. Disposable PostgreSQL reproduced SQLSTATE 25006 and then 25P02 on the next statement. The history reads now release the snapshot before a separate short authority transaction checks each matching set of references. An authority failure redacts the references and rolls back its own transaction. Authenticated history and This week returned 200 after the fix. The remaining trials resumed from numbered terminal receipts with no duplicate paid request. [History repository](../../apps/web/src/server/vantage/weekly-review-repository.ts) · [PostgreSQL regression](../../apps/web/__tests__/server/vantage-provider-attempt-concurrency.postgres.test.ts)
+
+Focused verification passed 60 transport tests, 112 pipeline tests, 54 integrated web tests and 35 web tests in the follow-up history run. The web groups overlap. The TypeScript checks for llm, pipelines and web passed. Focused web lint passed. The official product migration runner applied the new journal migration to the disposable demo and verified all 63 entries.
+
+### Ten sequential live reviews
+
+Admission was **1/10 (10%)**, below the target of 8/10. All runs used the existing owner's November 23 setup and Azure Luna for Generation and the shared Judge. The runner made no configuration, plan or task changes. Tokens below are input/output, in provider journal order. The stream carried the generic `candidate_not_admitted` envelope for each failed run. The table retains the underlying stage and codes.
+
+| Run | Outcome and underlying codes | Finish reason and tokens | Repair |
+| --- | --- | --- | --- |
+| 1 · `dcdd22ed-fd69-4b13-9752-47a16d968d95` | Generation · `generation_output_schema_invalid` | Generation `stop` 12,783/3,352 | None |
+| 2 · `8e966eba-ff30-4728-9e51-364fba29a98f` | Generation · `generation_output_schema_invalid` | Generation `stop` 12,767/3,364 | None |
+| 3 · `06f0a445-027b-4d67-8a0a-6f44416c7ac4` | Admitted | Generation `stop` 12,749/3,104 · Judge `stop` 17,064/1,513 | None |
+| 4 · `c1967ac3-a212-47e3-859d-d39d1d08683d` | Generation · `generation_output_schema_invalid` | Generation `stop` 12,822/3,458 | None |
+| 5 · `f3948755-3c0b-4e23-8a87-eefc2dc43133` | Deterministic validation · `unsupported_derivation_input` | Generation `stop` 12,688/2,978 | None |
+| 6 · `f83fa2bd-49bc-44a8-95c9-0c0f4aadff09` | Judge · `judge_admission_failed`, `judge_evidence_quote_invalid`, `invalid-judgment`, `judge_status_unavailable`, `judge_verdict_needs_review` | Generation `stop` 12,802/3,406 · Citation repair `stop` 8,116/24 · Judge `stop` 17,139/1,870 | Citation succeeded |
+| 7 · `e771edd9-6043-4025-a27a-4a4fbc53659e` | Judge · `judge_admission_failed`, `judge_critical_expectation_missed`, `judge_metric_coverage_below_threshold`, `judge_verdict_fail` | Generation `stop` 12,726/2,911 · Judge `stop` 16,851/1,682 | None |
+| 8 · `b8b7dc62-6f6b-47c0-b68d-7f001245bb8d` | Generation · `generation_output_schema_invalid` | Generation `stop` 12,615/3,966 | None |
+| 9 · `861946d7-cce8-44bb-89ae-31339e0f1acb` | Deterministic validation · `unsupported_derivation_input` | Generation `stop` 12,776/2,966 | None |
+| 10 · `e961110f-d3b5-4b3d-ab01-6cf5c191c5df` | Generation · `generation_output_schema_invalid` | Generation `stop` 12,696/3,571 | None |
+
+Every Generation response finished with `stop`. The exact schema violations were:
+
+- Run 1 · `$.topics[0].facts too_big`, `$.topics[0].facts[3].text too_big`.
+- Run 2 · `$.topics[0].facts too_big`, `$.topics[0].facts[4].text too_big`.
+- Run 4 · `$.topics[0].facts[3].text too_big`, `$.topics[2].facts[2].text too_big`.
+- Run 8 · `$.topics[0].unknowns[4] too_big`.
+- Run 10 · `$.topics[0].facts too_big`, `$.topics[0].facts[5].text too_big`.
+
+All five schema failures would require deleting, regrouping or rewriting content. No format repair was sent. Run 6 passed citation validation after its repair and then failed Judge's evidence quote check. Run 7 recorded `required-0` / `doc:1@1` as partial despite the stronger prompt. The two derivation failures are separate from schema and Judge. These results support investigating contract-constrained draft construction and exact numeric inputs before increasing live trials. They do not measure independent-Judge quality.
+
+The **78** live requests reconciled with the app's journal and cost an estimated **USD 0.06793556**. The demo meter moved from USD 0.09746178 to USD 0.16539734 of the USD 5 post-tracking cap. All requests settled. An admitted brief remains active for the owner.

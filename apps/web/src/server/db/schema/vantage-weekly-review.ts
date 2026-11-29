@@ -100,9 +100,12 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         citationRepairOnce: uniqueIndex("vantage_review_citation_repair_once")
             .on(t.runId)
             .where(sql`${t.stage}='citation_repair'`),
+        formatRepairOnce: uniqueIndex("vantage_review_format_repair_once")
+            .on(t.runId)
+            .where(sql`${t.stage}='format_repair'`),
         stageValid: check(
             "vantage_review_provider_attempt_stage",
-            sql`${t.stage} IN ('digest','exploration','generation','citation_repair','judge','decomposition','task_execution')`
+            sql`${t.stage} IN ('digest','exploration','generation','citation_repair','format_repair','judge','decomposition','task_execution')`
         ),
         ordinalValid: check("vantage_review_provider_attempt_ordinal", sql`${t.attemptOrdinal}>0`),
         bytesValid: check(

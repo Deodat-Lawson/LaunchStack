@@ -1,5 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
-import { InvalidStructuredAttemptError, type ResolvedChatModel } from "@launchstack/llm";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import {
+    getChatModelPreset,
+    InvalidStructuredAttemptError,
+    resolveChatModel,
+    type ResolvedChatModel,
+} from "@launchstack/llm";
 import { RATED_CRITERIA, type ValidationJudge, type Judgment } from "./validation/contracts";
 import { evaluateVantage } from "./validation/evaluate";
 import { outputUnits } from "./validation/input";
@@ -456,7 +461,7 @@ describe("content-free topic-first failure diagnostics", () => {
             [
                 expect.objectContaining({
                     content: expect.stringMatching(
-                        /Review each company-architecture and workspace-required source\.[\s\S]*Maximum serialized UTF-8 report bytes: 32000/
+                        /Review each company-architecture and workspace-required source[\s\S]*check the report against every required source[\s\S]*Maximum serialized UTF-8 report bytes: 32000/
                     ),
                 }),
                 expect.objectContaining({ content: JSON.stringify(context) }),
@@ -469,6 +474,238 @@ describe("content-free topic-first failure diagnostics", () => {
         expect(candidate.evidence.evaluation.metrics).toEqual(
             expect.arrayContaining([expect.objectContaining({ criterion: "coverage", score: 100 })])
         );
+    });
+    describe("bounded format repair through the injected provider transport", () => {
+        afterEach(() => vi.unstubAllGlobals());
+
+        function formatDraft(expected = report()) {
+            const copied = structuredClone(expected);
+            const [item] = copied.topics;
+            return {
+                ...copied,
+                topics: [
+                    {
+                        ...Object.fromEntries(
+                            Object.entries(item!).filter(([field]) => field !== "helpRequested")
+                        ),
+                        facts: item!.facts.map(fact => ({ ...fact, refs: fact.refs[0] })),
+                    },
+                ],
+            };
+        }
+
+        function repairPorts(draft: unknown, corrected: unknown, finishReason = "stop") {
+            const observed: { model: string; messages: { content: string }[] }[] = [];
+            const fetch = vi.fn(async (url: string, init: RequestInit) => {
+                expect(url).toContain("injected.invalid");
+                const request = JSON.parse(String(init.body));
+                observed.push(request);
+                const generation = request.model === "generation";
+                return new Response(
+                    JSON.stringify({
+                        id: "injected",
+                        object: "chat.completion",
+                        created: 1,
+                        model: request.model,
+                        choices: [
+                            {
+                                index: 0,
+                                message: {
+                                    role: "assistant",
+                                    content: JSON.stringify(generation ? draft : corrected),
+                                },
+                                finish_reason: generation ? finishReason : "stop",
+                            },
+                        ],
+                        usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
+                    }),
+                    { headers: { "content-type": "application/json" } }
+                );
+            });
+            vi.stubGlobal("fetch", fetch);
+            const injectedModel = (id: string) =>
+                resolveChatModel({
+                    config: {
+                        version: 1,
+                        endpoint: {
+                            owner: "workspace",
+                            baseUrl: "https://injected.invalid/v1",
+                            apiKey: "synthetic",
+                        },
+                        models: new Map([
+                            [
+                                id,
+                                {
+                                    id,
+                                    behavior:
+                                        getChatModelPreset("google/gemini-3.8-flash")!.behavior,
+                                },
+                            ],
+                        ]),
+                        routes: {
+                            default: id,
+                            reasoning: undefined,
+                            fast: undefined,
+                            vision: undefined,
+                        },
+                    },
+                });
+            return {
+                observed,
+                fetch,
+                generation: injectedModel("generation"),
+                judge: model("judge"),
+                formatRepairGeneration: injectedModel("format-repair"),
+                authorizeDispatch: vi.fn(async (_kind: "generation" | "judge") => {}),
+                authorizeFormatRepair: vi.fn(async () => {}),
+                authorizeCitationRepair: vi.fn(async () => {}),
+                repairGeneration: injectedModel("citation-repair"),
+                onFormatRepair: vi.fn(),
+                onGenerationSchemaIssues: vi.fn(async () => {}),
+                validationJudge: passingJudge(),
+                budgetProfile: "topic-first" as const,
+            };
+        }
+
+        function expectedRepair() {
+            const corrected = report();
+            corrected.topics[0]!.helpRequested = null;
+            return corrected;
+        }
+
+        const expectedIssues = [
+            { path: "$.topics[0].facts[0].refs", rule: "invalid_type" },
+            { path: "$.topics[0].helpRequested", rule: "invalid_type" },
+        ];
+
+        it("records the schema paths, dispatches exactly one format-only repair, then runs Judge", async () => {
+            const corrected = expectedRepair();
+            const draft = formatDraft(corrected);
+            const p = repairPorts(draft, corrected);
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report).toEqual({
+                ...corrected,
+                topics: [{ ...corrected.topics[0], id: "topic-0" }],
+            });
+            expect(result.evidence).toMatchObject({
+                schemaIssues: expectedIssues,
+                formatRepair: "succeeded",
+            });
+            expect(p.onGenerationSchemaIssues).toHaveBeenCalledExactlyOnceWith(expectedIssues);
+            expect(p.onGenerationSchemaIssues.mock.invocationCallOrder[0]!).toBeLessThan(
+                p.authorizeFormatRepair.mock.invocationCallOrder[0]!
+            );
+            expect(p.onFormatRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
+            expect(p.observed.map(x => x.model)).toEqual(["generation", "format-repair"]);
+            expect(p.authorizeFormatRepair).toHaveBeenCalledTimes(1);
+            expect(p.authorizeCitationRepair).not.toHaveBeenCalled();
+            expect(p.authorizeDispatch.mock.calls).toEqual([["generation"], ["judge"]]);
+            expect(p.observed[1]!.messages.map(message => message.content).join("\n")).toContain(
+                'The original instruction was "Produce one Vantage Weekly Review V2.1 report".'
+            );
+            expect(p.observed[1]!.messages.map(message => message.content).join("\n")).toContain(
+                JSON.stringify({ candidate: draft, schemaIssues: expectedIssues })
+            );
+            expect(judge).toHaveBeenCalledTimes(1);
+        });
+
+        it.each(["still invalid", "changed a claim", "changed a valid citation"] as const)(
+            "rejects the only repair attempt when it %s",
+            async failure => {
+                const expected = expectedRepair();
+                const draft = formatDraft(expected);
+                if (failure === "changed a claim")
+                    expected.topics[0]!.facts[0]!.text = "New wording";
+                if (failure === "changed a valid citation")
+                    expected.topics[0]!.recommendation!.refs = ["doc:unfrozen@v1"];
+                const p = repairPorts(draft, failure === "still invalid" ? draft : expected);
+                const judge = vi.spyOn(p.validationJudge, "evaluate");
+                const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+                expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                    stage: "generation",
+                    ruleCodes: ["generation_output_schema_invalid", "format_repair_failed"],
+                    formatRepair: "failed",
+                    schemaIssues: expectedIssues,
+                });
+                expect(p.fetch).toHaveBeenCalledTimes(2);
+                expect(p.onFormatRepair).toHaveBeenCalledExactlyOnceWith("failed");
+                expect(p.authorizeCitationRepair).not.toHaveBeenCalled();
+                expect(judge).not.toHaveBeenCalled();
+            }
+        );
+
+        it("fails before repair if the projected draft has a citation failure as well", async () => {
+            const expected = expectedRepair();
+            expected.topics[0]!.facts[0]!.refs = ["doc:unfrozen@v1"];
+            const p = repairPorts(formatDraft(expected), report());
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                stage: "generation",
+                ruleCodes: ["generation_output_schema_invalid", "invalid_source_citation"],
+                schemaIssues: expectedIssues,
+            });
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(p.authorizeFormatRepair).not.toHaveBeenCalled();
+            expect(p.authorizeCitationRepair).not.toHaveBeenCalled();
+            expect(p.onFormatRepair).not.toHaveBeenCalled();
+        });
+
+        it("preserves exact over-length diagnostics without truncating or resending a claim", async () => {
+            const draft = expectedRepair();
+            draft.keyFigures[0]!.label = "x".repeat(33);
+            const p = repairPorts(draft, report());
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                stage: "generation",
+                ruleCodes: ["generation_output_schema_invalid"],
+                schemaIssues: [{ path: "$.keyFigures[0].label", rule: "too_big" }],
+            });
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(p.authorizeFormatRepair).not.toHaveBeenCalled();
+        });
+
+        it("does not repair a truncated response even when its body is parseable", async () => {
+            const p = repairPorts(formatDraft(), report(), "length");
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                stage: "generation",
+                ruleCodes: ["generation_output_truncated"],
+            });
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(p.onGenerationSchemaIssues).not.toHaveBeenCalled();
+            expect(p.authorizeFormatRepair).not.toHaveBeenCalled();
+        });
+
+        it("respects repair authority revoked after the first send", async () => {
+            const p = repairPorts(formatDraft(), expectedRepair());
+            p.authorizeFormatRepair.mockRejectedValueOnce(Error("authority_revoked"));
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                ruleCodes: ["generation_output_schema_invalid", "format_repair_failed"],
+                formatRepair: "failed",
+                schemaIssues: expectedIssues,
+            });
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+        });
+
+        it("retains schema diagnostics and repair outcome when Judge rejects the normalized report", async () => {
+            const p = repairPorts(formatDraft(), expectedRepair());
+            const passing = p.validationJudge.evaluate.bind(p.validationJudge);
+            vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {
+                const assessment = await passing(request, signal);
+                (assessment.judgment as Judgment).expectations[0]!.verdict = "missed";
+                return assessment;
+            });
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                stage: "judge",
+                ruleCodes: expect.arrayContaining(["judge_critical_expectation_missed"]),
+                formatRepair: "succeeded",
+                schemaIssues: expectedIssues,
+            });
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+        });
     });
     const unknownRef = "doc:unknown@v2";
     const withInvalidCitations = () => {
@@ -583,22 +820,22 @@ describe("content-free topic-first failure diagnostics", () => {
     it.each(["partial", "missed"] as const)(
         "reports repair success and the %s frozen expectation if Judge rejects the report",
         async verdict => {
-        const p = citationRepairFixture(withInvalidCitations());
-        const passing = p.validationJudge.evaluate.bind(p.validationJudge);
-        vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {
-            const assessment = await passing(request, signal);
-            (assessment.judgment as Judgment).expectations[0]!.verdict = verdict;
-            return assessment;
-        });
-        const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
-        expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-            stage: "judge",
-            ruleCodes: expect.arrayContaining(["judge_critical_expectation_missed"]),
-            citationRepair: "succeeded",
-            criticalExpectations: [{ expectationId: "required-0", sourceRef: ref, verdict }],
-        });
-        expect(p.invoke).toHaveBeenCalledTimes(2);
-        expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
+            const p = citationRepairFixture(withInvalidCitations());
+            const passing = p.validationJudge.evaluate.bind(p.validationJudge);
+            vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {
+                const assessment = await passing(request, signal);
+                (assessment.judgment as Judgment).expectations[0]!.verdict = verdict;
+                return assessment;
+            });
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                stage: "judge",
+                ruleCodes: expect.arrayContaining(["judge_critical_expectation_missed"]),
+                citationRepair: "succeeded",
+                criticalExpectations: [{ expectationId: "required-0", sourceRef: ref, verdict }],
+            });
+            expect(p.invoke).toHaveBeenCalledTimes(2);
+            expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
         }
     );
     it.each([

@@ -45,7 +45,7 @@ const schema = z.object({
         ),
     /** How often the scheduler looks for due jobs. A job starts at most this long after its slot. */
     SCHEDULER_TICK_MS: z.coerce.number().int().min(250).max(300_000).default(5000),
-    /** How often the scheduler rescues runs nothing is driving and refreshes its backlog metrics. */
+    /** How often the scheduler rescues runs nothing is driving. */
     SCHEDULER_RECONCILE_INTERVAL_MS: z.coerce
         .number()
         .int()

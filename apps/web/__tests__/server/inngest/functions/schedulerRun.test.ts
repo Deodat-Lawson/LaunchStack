@@ -42,8 +42,8 @@ const mockExecutor = {
     failRun: jest.fn(),
     failChild: jest.fn(),
 };
-jest.mock("~/server/scheduler", () => ({
-    getScheduler: jest.fn(() => ({ executor: mockExecutor })),
+jest.mock("~/server/scheduler/runtime", () => ({
+    getSchedulerRuntime: jest.fn(() => ({ executor: mockExecutor })),
 }));
 const executor = mockExecutor;
 jest.mock("~/server/workspace-models/scope", () => ({
@@ -108,6 +108,9 @@ beforeEach(() => {
 describe("scheduler-run", () => {
     it("listens for run events, per-workspace limited, and stops on a cancel for its run", () => {
         expect(parent.options.id).toBe("scheduler-run");
+        // Two retries a step: enough to ride out a deploy, few enough that a
+        // fault which keeps happening does not keep paying for model calls.
+        expect(parent.options.retries).toBe(2);
         expect(parent.trigger.event).toBe("scheduler/run.requested");
         expect(parent.options.concurrency).toEqual([
             { key: "event.data.companyId", limit: 4 },
@@ -300,6 +303,7 @@ describe("scheduler-child-task", () => {
 
     it("is its own function with its own limits, cancelled with its run", () => {
         expect(child.options.id).toBe("scheduler-child-task");
+        expect(child.options.retries).toBe(2);
         expect(child.trigger.event).toBe("scheduler/child-task.requested");
         expect(child.options.concurrency).toEqual([
             { key: "event.data.companyId", limit: 6 },

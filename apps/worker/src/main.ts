@@ -32,6 +32,9 @@ import { createLogger } from "./logger";
 // env validation runs at module load, so a static import would parse the
 // environment before the default exists.
 
+/** How often the scheduler's backlog gauges are read from Postgres. */
+const SCHEDULER_BACKLOG_REFRESH_MS = 15_000;
+
 async function main(): Promise<void> {
     const workerEnv = parseWorkerEnv();
     const logger = createLogger(workerEnv.LOG_LEVEL);
@@ -81,9 +84,9 @@ async function main(): Promise<void> {
         { createStorageDeletionPort },
         { createMetricsHandler },
         { env },
-        { getScheduler },
+        { getSchedulerRuntime },
         { refreshSchedulerBacklog },
-        { startSchedulerLoop },
+        { startBacklogGauges, startSchedulerLoop },
     ] = await Promise.all([
         import("./inngest"),
         import("./ports/ingestion"),
@@ -93,7 +96,7 @@ async function main(): Promise<void> {
         import("./ports/storage-deletion"),
         import("./metrics-http"),
         import("~/env"),
-        import("~/server/scheduler"),
+        import("~/server/scheduler/runtime"),
         import("~/server/metrics/scheduler"),
         import("./scheduler-loop"),
     ]);
@@ -121,16 +124,24 @@ async function main(): Promise<void> {
 
     // Built before the Inngest handler so the scheduler's functions log
     // through the worker's JSON logger from their first step.
-    const scheduler = getScheduler({ logger });
+    // The tick interval goes in so that no slot counts as missed merely
+    // because this loop looks for due jobs less often than a job's grace.
+    const scheduler = getSchedulerRuntime({ logger, tickMs: workerEnv.SCHEDULER_TICK_MS });
     const schedulerLoop = workerEnv.SCHEDULER_ENABLED
         ? startSchedulerLoop({
               scheduler,
               logger,
               tickMs: workerEnv.SCHEDULER_TICK_MS,
               reconcileMs: workerEnv.SCHEDULER_RECONCILE_INTERVAL_MS,
-              refreshBacklog: refreshSchedulerBacklog,
           })
         : null;
+    // On its own timer, and on every worker whether or not it runs the loop:
+    // the gauges have to keep reporting when the loop is the thing that stopped.
+    const schedulerBacklogGauges = startBacklogGauges({
+        refresh: () => refreshSchedulerBacklog(scheduler),
+        logger,
+        everyMs: SCHEDULER_BACKLOG_REFRESH_MS,
+    });
     logger.info(
         {
             enabled: workerEnv.SCHEDULER_ENABLED,
@@ -321,9 +332,11 @@ async function main(): Promise<void> {
         stopping = true;
         logger.info({ signal }, "worker shutting down");
         clearInterval(reclaimTimer);
+        schedulerBacklogGauges.stop();
         server.close();
-        // Stop scheduling first. A pass in flight finishes its current job's
-        // transaction; anything it did not reach is still due for the next worker.
+        // Stop scheduling first. A pass in flight finishes (a send in flight
+        // is bounded by its own timeout); anything it did not reach is still
+        // due for the next worker.
         if (schedulerLoop) {
             await Promise.race([
                 schedulerLoop.stop(),

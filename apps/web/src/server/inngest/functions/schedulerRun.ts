@@ -25,11 +25,16 @@
  * A step body does not inherit the handler's async context, so each step
  * that can call a model enters the workspace's models itself.
  *
- * Retries are deliberately few. A retried step repeats an agent phase, which
- * costs model calls; the parent gets two retries, a child one. A child that
+ * Retries are few, and they are for faults outside the work itself. A phase
+ * that fails for a reason repeating cannot fix (the model refused, the agent
+ * ran out of steps or time, the plan is invalid) records that outcome and
+ * returns; only what nobody classified — a lost database connection, a worker
+ * stopped by a deploy in the middle of a step — reaches Inngest as a thrown
+ * error. Each step may then be tried twice more. A retried step repeats its
+ * agent phase, model calls included; nothing is recorded twice. A child that
  * still fails is recorded as failed, and the parent carries on without it.
  */
-import { getScheduler } from "~/server/scheduler";
+import { getSchedulerRuntime } from "~/server/scheduler/runtime";
 import {
     SCHEDULER_CHILD_TASK_EVENT,
     SCHEDULER_RUN_CANCELLED_EVENT,
@@ -57,14 +62,14 @@ export const schedulerChildTaskJob = inngest.createFunction(
     {
         id: "scheduler-child-task",
         name: "Scheduler: Child Task",
-        retries: 1,
+        retries: 2,
         concurrency: [{ key: "event.data.companyId", limit: 6 }, { limit: 24 }],
         cancelOn: [{ event: SCHEDULER_RUN_CANCELLED_EVENT, match: "data.runId" }],
         onFailure: async ({ error, event }) => {
             const taskId = Number(event.data.event.data.taskId);
             if (!Number.isInteger(taskId)) return;
             try {
-                await getScheduler().executor.failChild({
+                await getSchedulerRuntime().executor.failChild({
                     taskId,
                     claimToken: event.data.run_id,
                     error: messageOf(error),
@@ -77,7 +82,7 @@ export const schedulerChildTaskJob = inngest.createFunction(
     { event: SCHEDULER_CHILD_TASK_EVENT },
     async ({ event, step, runId: claimToken }) => {
         const taskId = Number(event.data.taskId);
-        const { executor } = getScheduler();
+        const { executor } = getSchedulerRuntime();
 
         const claim = await step.run("claim", () => executor.claimChild({ taskId, claimToken }));
         if (claim.state !== "claimed") {
@@ -104,7 +109,7 @@ export const schedulerRunJob = inngest.createFunction(
             try {
                 // Fenced on the run that failed: a duplicate delivery that
                 // gave up cannot fail a run another delivery is working on.
-                await getScheduler().executor.failRun({
+                await getSchedulerRuntime().executor.failRun({
                     runId,
                     claimToken: event.data.run_id,
                     error: messageOf(error),
@@ -117,7 +122,7 @@ export const schedulerRunJob = inngest.createFunction(
     { event: SCHEDULER_RUN_EVENT },
     async ({ event, step, runId: claimToken }) => {
         const runId = Number(event.data.runId);
-        const { executor } = getScheduler();
+        const { executor } = getSchedulerRuntime();
 
         const claim = await step.run("claim", () => executor.claim({ runId, claimToken }));
         if (claim.state !== "claimed") {

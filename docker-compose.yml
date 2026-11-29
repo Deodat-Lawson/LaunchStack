@@ -609,6 +609,13 @@ services:
       # app reads, or the two processes run different models (ADR-003).
       CHAT_MODELS_CONFIG: /app/apps/web/${CHAT_MODELS_CONFIG:-config/chat-models.yaml}
       WORKER_PORT: "8020"
+      # The scheduler loops (ADR-017): turn due jobs into runs and hand them
+      # to Inngest. SCHEDULER_ENABLED=false switches them off in this worker
+      # (no slots taken, nothing sent or rescued); it still runs the
+      # scheduler's functions. See docs/runbooks/scheduler.md.
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      SCHEDULER_TICK_MS: ${SCHEDULER_TICK_MS:-5000}
+      SCHEDULER_RECONCILE_INTERVAL_MS: ${SCHEDULER_RECONCILE_INTERVAL_MS:-60000}
       # Scenarios graph mode (`--profile scenarios-graph`). Worker only: it is
       # the sole caller of the graph service. Empty = graph not configured,
       # and runs that ask for graph mode fall back. With the profile up, set

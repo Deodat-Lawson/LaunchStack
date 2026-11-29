@@ -1604,7 +1604,8 @@
         "meetings": "会议",
         "vantage": "Vantage",
         "companyProfile": "公司档案",
-        "ingestion": "文档处理"
+        "ingestion": "文档处理",
+        "scheduledJobs": "定时任务"
       },
       "routes": {
         "default": "标准",

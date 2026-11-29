@@ -21,6 +21,7 @@
         "@launchstack/orchestration": "workspace:^",
         "@launchstack/pipelines": "workspace:^",
         "@launchstack/runtime": "workspace:^",
+        "@launchstack/scheduler": "workspace:^",
         "@launchstack/schema-generator": "workspace:^",
         "@launchstack/retrieval": "workspace:^",
         "@launchstack/store": "workspace:^",

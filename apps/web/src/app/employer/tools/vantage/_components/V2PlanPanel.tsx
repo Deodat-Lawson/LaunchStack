@@ -57,6 +57,7 @@ export function V2PlanPanel({
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [refreshRequired, setRefreshRequired] = useState(false);
     const [dirty, setDirty] = useState<Set<string>>(new Set());
     const [resetEpoch, setResetEpoch] = useState(0);
     const loadedVersions = useRef(new Map<string, number>());
@@ -120,7 +121,7 @@ export function V2PlanPanel({
     }, [reviewId, t]);
 
     async function mutate(operation: () => Promise<unknown>, reload = true) {
-        if (!canEdit || pending.current) return;
+        if (!canEdit || pending.current || refreshRequired) return;
         pending.current = true;
         setBusy(true);
         setError(null);
@@ -137,7 +138,27 @@ export function V2PlanPanel({
                 } catch {
                     setError(t("refreshFailed"));
                 }
+            } else if (cause instanceof VantageApiError && cause.status === 503 && plan && reload) {
+                setRefreshRequired(true);
+                setError(t("temporarilyUnavailable"));
             } else setError(t("unavailable"));
+        } finally {
+            pending.current = false;
+            if (alive.current) setBusy(false);
+        }
+    }
+    async function refreshPlan() {
+        if (pending.current) return;
+        pending.current = true;
+        setBusy(true);
+        try {
+            await refresh();
+            if (!alive.current) return;
+            setError(null);
+            setRefreshRequired(false);
+        } catch {
+            if (alive.current)
+                setError(t(refreshRequired ? "temporarilyUnavailable" : "unavailable"));
         } finally {
             pending.current = false;
             if (alive.current) setBusy(false);
@@ -148,12 +169,12 @@ export function V2PlanPanel({
     const active =
         plan?.tasks.some(task => task.status === "queued" || task.status === "running") === true;
     useEffect(() => {
-        if (!active || busy || dirty.size > 0) return;
+        if (!active || busy || refreshRequired || dirty.size > 0) return;
         const timer = setInterval(() => {
             void refresh().catch(() => setError(t("unavailable")));
         }, 5000);
         return () => clearInterval(timer);
-    }, [active, busy, dirty.size, refresh, t]);
+    }, [active, busy, refreshRequired, dirty.size, refresh, t]);
     const goalLines = goals
         .split("\n")
         .map(goal => goal.trim())
@@ -188,7 +209,7 @@ export function V2PlanPanel({
             ) : null}
             <FormError message={error} />
             {settings ? (
-                <fieldset disabled={!canEdit || busy} className="space-y-3">
+                <fieldset disabled={!canEdit || busy || refreshRequired} className="space-y-3">
                     <Field label={t("goals")} htmlFor="v2-goals" hint={t("goalsHint")}>
                         <Textarea
                             id="v2-goals"
@@ -259,6 +280,7 @@ export function V2PlanPanel({
                                 disabled={
                                     !canEdit ||
                                     busy ||
+                                    refreshRequired ||
                                     approved ||
                                     dirty.size > 0 ||
                                     plan.tasks.some(
@@ -271,11 +293,8 @@ export function V2PlanPanel({
                             </Button>
                             <Button
                                 variant="ghost"
-                                disabled={busy || dirty.size > 0}
-                                onClick={() => {
-                                    setError(null);
-                                    void refresh().catch(() => setError(t("unavailable")));
-                                }}
+                                disabled={busy || (dirty.size > 0 && !refreshRequired)}
+                                onClick={() => void refreshPlan()}
                             >
                                 {t("refresh")}
                             </Button>
@@ -301,7 +320,7 @@ export function V2PlanPanel({
                                             settings={settings}
                                             review={review}
                                             approved={approved}
-                                            disabled={!canEdit || busy}
+                                            disabled={!canEdit || busy || refreshRequired}
                                             onInspect={onInspect}
                                             onDirty={value =>
                                                 setDirty(previous => {

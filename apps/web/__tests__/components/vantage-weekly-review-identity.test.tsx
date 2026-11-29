@@ -35,10 +35,10 @@ function deferred<T>() {
     });
     return { promise, resolve };
 }
-function response(value: unknown, ok = true) {
+function response(value: unknown, ok = true, status = ok ? 200 : 403) {
     return {
         ok,
-        status: ok ? 200 : 403,
+        status,
         text: async () => JSON.stringify(value),
         json: async () => value,
     };
@@ -165,6 +165,25 @@ it("namespaces drafts by report and restores them when returning to history", as
     history("A");
     await screen.findByText("Report A");
     expect(screen.getAllByLabelText("Your decision")[0]).toHaveValue("A only");
+});
+
+it("offers a retry for a 503 and reloads the same historical report", async () => {
+    let historyRequests = 0;
+    mockFetch.mockImplementation(async (url, options) => {
+        if (url.endsWith("/history") && ++historyRequests === 1)
+            return response({ error: "review_temporarily_unavailable" }, false, 503);
+        return defaultFetch(url, options);
+    });
+    renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
+    await screen.findByText("Report A");
+    history("history");
+    expect(
+        await screen.findByText("The review is temporarily unavailable. Try loading it again.")
+    ).toBeVisible();
+    expect(historyRequests).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("heading", { name: "Report history" })).toBeVisible();
+    expect(historyRequests).toBe(2);
 });
 
 it("preserves both newer same-topic edits and other-topic edits while a save waits", async () => {

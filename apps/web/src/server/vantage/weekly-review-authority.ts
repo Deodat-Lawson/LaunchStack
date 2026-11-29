@@ -350,16 +350,34 @@ export function createWeeklyReviewAuthority(
         ) {
             // New acquisition limits govern new candidates. Historical reads and
             // decisions retain the established exact-frozen-dependency reader.
-            const bounded =
+            const outerQuery = query;
+            const boundedCheck =
                 dependencies.some(dependency => dependency.kind === "scoped-document") ||
-                (options.internalRetrievalV1 && phase !== "read" && phase !== "decision")
-                    ? boundedInternalQuery(
-                          query,
-                          dependencies.some(dep =>
-                              dep.scope?.dependency.authorityRevision.startsWith("topic-first:")
-                          )
+                (options.internalRetrievalV1 && phase !== "read" && phase !== "decision");
+            // These bounds are transaction-local. This check can run inside a larger
+            // mutation transaction, whose later queries must retain their own limits.
+            const outerTimeouts = boundedCheck
+                ? (
+                      await outerQuery(
+                          "SELECT current_setting('statement_timeout') AS statement_timeout, current_setting('lock_timeout') AS lock_timeout"
                       )
-                    : null;
+                  )[0]
+                : undefined;
+            const bounded = boundedCheck
+                ? boundedInternalQuery(
+                      query,
+                      dependencies.some(dep =>
+                          dep.scope?.dependency.authorityRevision.startsWith("topic-first:")
+                      )
+                  )
+                : null;
+            const restoreOuterTimeouts = async () => {
+                if (outerTimeouts)
+                    await outerQuery(
+                        "SELECT set_config('statement_timeout',$1,true), set_config('lock_timeout',$2,true)",
+                        [outerTimeouts.statement_timeout, outerTimeouts.lock_timeout]
+                    );
+            };
             if (bounded) query = bounded.query;
             const { actor, epoch } = await fresh(query, expected, false, bounded?.deadlineAt);
             if (
@@ -369,7 +387,10 @@ export function createWeeklyReviewAuthority(
                 throw new WeeklyReviewConflict("source_authority_changed");
             if (phase !== "read" && !actor.canMutate)
                 throw new WeeklyReviewConflict("review_mutation_denied", 403);
-            if (phase === "recovery" || phase === "exploration") return;
+            if (phase === "recovery" || phase === "exploration") {
+                await restoreOuterTimeouts();
+                return;
+            }
             const current: FrozenDependency[] = [];
             const read = bounded
                 ? createInternalSourceReader(query, actor, bounded.acquisition, assertSourcePurpose)
@@ -430,6 +451,9 @@ export function createWeeklyReviewAuthority(
                 );
             }
             assertFrozenSources(dependencies, current);
+            // Failed SQL may abort PostgreSQL's transaction. Restore only on
+            // success; the caller rolls back any failed authority check.
+            await restoreOuterTimeouts();
         },
     };
 }

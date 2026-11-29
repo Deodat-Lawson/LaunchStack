@@ -2,6 +2,7 @@ import { HumanMessage } from "@langchain/core/messages";
 import { weeklyReviewDatabase, weeklyReviewServices } from "../weekly-review-service";
 import type { VantageTask, VantagePlan } from "./contracts";
 import type { WeeklyReviewActor } from "../weekly-review-types";
+import { retryVantageContention } from "../weekly-review-contention";
 import { createVantageV2Repository } from "./repository";
 import { getVantageV2Settings } from "./settings";
 import { decomposeReview } from "./decompose";
@@ -52,7 +53,9 @@ export async function approveVantageV2Plan(
     return result;
 }
 export async function actVantageV2Task(actor: WeeklyReviewActor, id: string, input: unknown) {
-    const result = await vantageV2Repository.action(actor, id, input);
+    const result = await retryVantageContention("act_task", () =>
+        vantageV2Repository.action(actor, id, input)
+    );
     await wakeQueued(result.plan.tasks.filter(t => t.id === id));
     return result;
 }

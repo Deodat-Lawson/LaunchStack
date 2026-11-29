@@ -781,6 +781,7 @@
       "invalidRole": "Check your role, responsibilities and priorities, then confirm them before saving.",
       "interrupted": "The connection was interrupted. Your previous report is still shown. Check history before trying again.",
       "unavailable": "This action could not be completed. Your changes have not been discarded. Try again when the service is available.",
+      "temporarilyUnavailable": "The review is temporarily unavailable. Try loading it again.",
       "notFound": "This report is no longer available in this workspace.",
       "alreadyRequested": "This request was already used for different changes. Reload before trying again.",
       "uncertain": "The request was interrupted. Check report history before generating another report."
@@ -818,6 +819,7 @@
     "saveSettings": "Save goals and agents",
     "loading": "Loading your plan…",
     "unavailable": "The plan could not be loaded or saved. Refresh and try again.",
+    "temporarilyUnavailable": "The plan is temporarily unavailable. Refresh the plan to check whether your change was saved before trying again.",
     "stale": "This plan changed. The latest version has been loaded. Review it before approving again.",
     "refreshFailed": "This plan changed, but refresh failed. Refresh before making another change.",
     "degraded": "Some topic research was unavailable. This accepted brief uses the available document context.",

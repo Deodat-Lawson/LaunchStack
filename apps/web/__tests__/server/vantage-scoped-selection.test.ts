@@ -1,13 +1,16 @@
 import {
+    assertSourcePurpose,
     createWeeklyReviewAuthority,
     sourceHash,
     type WeeklyReviewAuthorityActor,
 } from "~/server/vantage/weekly-review-authority";
 import {
     configuredSourceScopes,
+    createScopedSourceReader,
     retainedSourceScopes,
     type WeeklyReviewSourceScope,
 } from "~/server/vantage/weekly-review-scoped-selection";
+import { boundedInternalQuery } from "~/server/vantage/weekly-review-internal-selection";
 import type { WeeklyReviewQuery } from "~/server/vantage/weekly-review-types";
 
 function setup(text = "Relevant evidence. " + "x".repeat(30000)) {
@@ -22,6 +25,9 @@ function setup(text = "Relevant evidence. " + "x".repeat(30000)) {
         epoch: "1",
         canConfigure: true,
         denied: false,
+        statementTimeout: "5s",
+        lockTimeout: "1s",
+        epochQueryError: null as null | Error,
     };
     const scope: WeeklyReviewSourceScope = {
         version: "10",
@@ -37,13 +43,18 @@ function setup(text = "Relevant evidence. " + "x".repeat(30000)) {
     const query: WeeklyReviewQuery = async (sql, params = []) => {
         calls.push(sql);
         parameters.push(params);
-        if (
-            sql.includes("set_config") ||
-            sql.startsWith("INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs")
-        )
+        if (sql.includes("current_setting('statement_timeout')"))
+            return [{ statement_timeout: state.statementTimeout, lock_timeout: state.lockTimeout }];
+        if (sql.includes("set_config")) {
+            state.statementTimeout = String(params[0]);
+            state.lockTimeout = params.length > 1 ? String(params[1]) : "1000ms";
             return [];
-        if (sql.includes("SELECT version FROM pdr_ai_v2_vantage_weekly_review_epochs"))
+        }
+        if (sql.startsWith("INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs")) return [];
+        if (sql.includes("SELECT version FROM pdr_ai_v2_vantage_weekly_review_epochs")) {
+            if (state.epochQueryError) throw state.epochQueryError;
             return [{ version: state.epoch }];
+        }
         if (sql.includes("FROM pdr_ai_v2_vantage_weekly_review_policy"))
             return [
                 {
@@ -158,6 +169,117 @@ describe("scoped weekly review service acquisition (offline)", () => {
         expect(() => configuredSourceScopes({ "2": f.scope }, ["1"])).toThrow(
             "invalid_source_scopes"
         );
+    });
+});
+
+describe("scoped authority timeout lifetime", () => {
+    async function frozenFixture() {
+        const f = setup();
+        const read = createScopedSourceReader(
+            f.query,
+            f.actor,
+            boundedInternalQuery(f.query).acquisition,
+            assertSourcePurpose,
+            f.state.epoch
+        );
+        const { dependency } = await read(
+            "1",
+            "company-architecture",
+            "2026-11-23T00:00:00.000Z",
+            f.scope,
+            "policy:1"
+        );
+        f.calls.length = 0;
+        f.parameters.length = 0;
+        return { ...f, dependency };
+    }
+
+    it.each(["read", "decision"] as const)(
+        "restores the caller's exact timeouts after a successful scoped %s",
+        async phase => {
+            const f = await frozenFixture();
+            f.state.statementTimeout = "5s";
+            f.state.lockTimeout = "250ms";
+            await f
+                .authority()
+                .assertCurrentWeeklyReviewAuthority(f.query, f.actor, [f.dependency], phase);
+            expect(f.calls[0]).toContain("current_setting('statement_timeout')");
+            expect(f.calls.filter(sql => sql.includes("lock_timeout','1000ms'"))).not.toHaveLength(
+                0
+            );
+            expect(f.state).toMatchObject({ statementTimeout: "5s", lockTimeout: "250ms" });
+            expect(f.parameters.at(-1)).toEqual(["5s", "250ms"]);
+            expect(f.calls.at(-1)).toContain("set_config('lock_timeout',$2,true)");
+        }
+    );
+
+    it.each(["recovery", "exploration"] as const)(
+        "restores outer timeouts on the successful %s early return",
+        async phase => {
+            const f = setup();
+            f.state.statementTimeout = "0";
+            f.state.lockTimeout = "750ms";
+            await f
+                .authority()
+                .assertCurrentWeeklyReviewAuthority(
+                    f.query,
+                    { ...f.actor, authorityEpoch: "1" },
+                    [],
+                    phase
+                );
+            expect(f.state).toMatchObject({ statementTimeout: "0", lockTimeout: "750ms" });
+            expect(f.parameters.at(-1)).toEqual(["0", "750ms"]);
+        }
+    );
+
+    it("does not issue restoration SQL after PostgreSQL aborts the transaction", async () => {
+        const f = setup();
+        f.state.epochQueryError = Object.assign(Error("statement timeout"), { code: "57014" });
+        await expect(
+            f
+                .authority()
+                .assertCurrentWeeklyReviewAuthority(
+                    f.query,
+                    { ...f.actor, authorityEpoch: "1" },
+                    [],
+                    "exploration"
+                )
+        ).rejects.toThrow("retrieval_acquisition_timeout");
+        expect(f.calls.at(-1)).toContain("SELECT version");
+        expect(f.calls.some(sql => sql.includes("set_config('lock_timeout',$2,true)"))).toBe(false);
+    });
+
+    it("still rejects revoked source authority without continuing the transaction", async () => {
+        const f = await frozenFixture();
+        f.state.denied = true;
+        await expect(
+            f.authority().assertCurrentWeeklyReviewAuthority(f.query, f.actor, [f.dependency])
+        ).rejects.toThrow("source_access_denied");
+        expect(f.calls.some(sql => sql.includes("set_config('lock_timeout',$2,true)"))).toBe(false);
+    });
+
+    it("leaves an unbounded historical check's settings and query path unchanged", async () => {
+        const f = setup("Historical evidence.");
+        await f
+            .authority()
+            .assertCurrentWeeklyReviewAuthority(
+                f.query,
+                f.actor,
+                [
+                    {
+                        kind: "document",
+                        id: "1",
+                        version: "10",
+                        hash: sourceHash(f.state.text),
+                        purpose: "company-architecture",
+                    },
+                ],
+                "read"
+            );
+        expect(
+            f.calls.some(sql => sql.includes("current_setting") || sql.includes("set_config"))
+        ).toBe(false);
+        expect(f.state).toMatchObject({ statementTimeout: "5s", lockTimeout: "1s" });
     });
 });
 

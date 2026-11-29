@@ -114,6 +114,36 @@ test("manual completion requires notes and sends task version and result", async
     );
 });
 
+test("a task action 503 requests a manual status refresh without replaying the mutation", async () => {
+    plan = { ...plan, approvedVersion: 3, approvedHash: "hash-three" };
+    jest.mocked(v2Api.action).mockRejectedValueOnce(
+        new VantageApiError("review_temporarily_unavailable", 503, null)
+    );
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
+    const complete = await screen.findByRole("button", { name: "Record manual completion" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Completion notes" }), {
+        target: { value: "Compared both options" },
+    });
+    fireEvent.click(complete);
+    expect(
+        await screen.findByText(
+            "The plan is temporarily unavailable. Refresh the plan to check whether your change was saved before trying again."
+        )
+    ).toBeVisible();
+    expect(complete).toBeDisabled();
+    expect(v2Api.action).toHaveBeenCalledTimes(1);
+    expect(v2Api.plan).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh plan" }));
+    await waitFor(() => expect(complete).toBeEnabled());
+    expect(v2Api.plan).toHaveBeenCalledTimes(2);
+    expect(v2Api.action).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("textbox", { name: "Completion notes" })).toHaveValue(
+        "Compared both options"
+    );
+    fireEvent.click(complete);
+    await waitFor(() => expect(v2Api.action).toHaveBeenCalledTimes(2));
+});
+
 test("editing an approved acceptance criterion clears displayed consent after authoritative refresh", async () => {
     plan = { ...plan, approvedVersion: 3, approvedHash: "hash-three" };
     jest.mocked(v2Api.edit).mockImplementation(async () => {

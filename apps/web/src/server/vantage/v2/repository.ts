@@ -166,6 +166,8 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         work: (q: WeeklyReviewQuery, p: VantagePlan, t: VantageTask) => Promise<boolean>
     ) {
         return db.transaction(async q => {
+            await q("SET LOCAL lock_timeout='1000ms'");
+            await q("SET LOCAL statement_timeout='5000ms'");
             const rows = await q(
                 "SELECT p.review_id FROM pdr_ai_v2_vantage_v2_tasks t JOIN pdr_ai_v2_vantage_v2_plans p ON p.id=t.plan_id WHERE t.id=$1::uuid AND p.company_id=$2::bigint AND p.owner_id=$3",
                 [id, a.companyId, a.userId]

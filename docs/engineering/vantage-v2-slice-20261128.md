@@ -275,3 +275,11 @@ The same owner ran five sequential November 23 reviews on the existing setup and
 Admission was **2/5 (40%)**. Each of the three schema failures had a normal provider finish, including the response that exceeded the previous 3,600-token cap. Both admitted responses were below that cap. The trial required no fallback configuration or plan creation. The active brief is available for the owner to plan from in the running demo.
 
 The 34 requests reconciled against the attempt journal and cost an estimated **USD 0.03025351**. The demo meter moved from USD 0.05837127 to USD 0.08862478 of the USD 5 post-tracking cap, with no unsettled requests.
+
+## Overnight phase 1 · Intermittent 503s
+
+The overnight run started at verified local and origin HEAD `8a5a1fefebedfcc7b0d6c63a1bb1344bd0f408aa`. The demo logged a 7,836 ms review GET and a 14,192 ms task action POST that returned 503 during cold route compilation. Both later succeeded. The log did not retain the failure reason from either response. The PostgreSQL log had historical pool exhaustion and no matching evidence of exhaustion for these requests. A later diagnostic SQL statement timed out. It was separate from the application calls.
+
+Scoped frozen-source checks set a shrinking transaction-local statement timeout. On success the last setting could carry into the later plan queries. The authority check now restores the caller's transaction settings after success, with the same deadlines and authorization checks during acquisition. A read or task mutation retries one transaction after classified contention or timeout. The retry starts after rollback and task wake-up happens after the committed transaction. Unknown commit outcomes, access failures and version conflicts propagate directly. On a task-action 503 the UI asks the owner to refresh the plan before making another change. Report 503s offer retry for the requested report.
+
+Focused verification covered 77 tests across the two UI suites, three authority suites, V2 repository and contention helper. The disposable PostgreSQL test forced SQLSTATE 57014 and completed from a fresh transaction. The scoped-authority fixtures cover exact restoration after success and no extra SQL after an aborted transaction. Web typecheck passed.

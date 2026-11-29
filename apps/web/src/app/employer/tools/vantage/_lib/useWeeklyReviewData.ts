@@ -9,7 +9,7 @@ import type {
     WeeklyReviewRoleDto,
     WeeklyReviewStage,
 } from "~/server/vantage/weekly-review-client-types";
-import { weeklyReviewApi, WeeklyReviewStreamError } from "../api";
+import { VantageApiError, weeklyReviewApi, WeeklyReviewStreamError } from "../api";
 import { weeklyReviewErrorCode } from "./weekly-review-errors";
 
 export type ReviewGeneration = {
@@ -73,6 +73,7 @@ export function useWeeklyReviewData(
     });
     const [generation, setGeneration] = useState<ReviewGeneration>(idleGeneration);
     const reportRequest = useRef(0);
+    const failedReport = useRef<string | undefined>(undefined);
     const contextRequest = useRef(0);
     const operation = useRef(0);
     const mounted = useRef(false);
@@ -108,6 +109,7 @@ export function useWeeklyReviewData(
             if (!includeReport) return;
             const token = ++reportRequest.current;
             const current = () => mounted.current && token === reportRequest.current;
+            failedReport.current = undefined;
             setReportState(previous => ({
                 ...previous,
                 ...(clear ? { review: null, runs: [], activeId: null, loadedWeek: null } : {}),
@@ -130,11 +132,16 @@ export function useWeeklyReviewData(
                 const review = chosen ? await weeklyReviewApi.get(chosen) : null;
                 if (current()) setReportState(previous => ({ ...previous, review }));
             } catch (error) {
-                if (current())
+                if (current()) {
+                    failedReport.current = id;
                     setReportState(previous => ({
                         ...previous,
-                        loadError: weeklyReviewErrorCode(error),
+                        loadError:
+                            error instanceof VantageApiError && error.status === 503
+                                ? "review_temporarily_unavailable"
+                                : weeklyReviewErrorCode(error),
                     }));
+                }
             } finally {
                 if (current()) setReportState(previous => ({ ...previous, loading: false }));
             }
@@ -164,7 +171,10 @@ export function useWeeklyReviewData(
     );
 
     const reload = useCallback(async () => {
-        await Promise.all([loadReport(reportState.review?.id), reloadContext()]);
+        await Promise.all([
+            loadReport(failedReport.current ?? reportState.review?.id),
+            reloadContext(),
+        ]);
     }, [loadReport, reloadContext, reportState.review?.id]);
 
     const generate = useCallback(async () => {

@@ -45,6 +45,7 @@ import {
     type VantageV2ModelStage,
 } from "./weekly-review-failure-record";
 import { recordWeeklyReviewAttemptUsage } from "./weekly-review-attempt-usage";
+import { retryVantageContention } from "./weekly-review-contention";
 import {
     readJudgeDeploymentDiagnostics,
     type WeeklyReviewJudgeDeployment,
@@ -1652,7 +1653,9 @@ export function createWeeklyReviewRepository(
         },
         readAccepted,
         get(actor: WeeklyReviewActor, id: string): Promise<ReadWeeklyReview> {
-            return transact(query => readAccepted(query, actor, id));
+            return retryVantageContention("read_review", () =>
+                transact(query => readAccepted(query, actor, id))
+            );
         },
         list(actor: WeeklyReviewActor) {
             return transact(async query => {

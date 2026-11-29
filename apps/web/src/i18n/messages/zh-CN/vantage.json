@@ -781,6 +781,7 @@
       "invalidRole": "请检查你的角色、职责和优先事项，并在保存前确认。",
       "interrupted": "连接已中断。仍显示此前的报告。重试前请检查历史记录。",
       "unavailable": "无法完成此操作。你的更改并未被丢弃。请在服务可用后重试。",
+      "temporarilyUnavailable": "周报暂时无法加载。请重试。",
       "notFound": "此报告在此工作区中已不可用。",
       "alreadyRequested": "此请求已用于其他更改。请重新加载后重试。",
       "uncertain": "请求已中断。再次生成报告前请检查报告历史。"
@@ -818,6 +819,7 @@
     "saveSettings": "\u4fdd\u5b58\u76ee\u6807\u4e0e\u667a\u80fd\u4f53",
     "loading": "\u6b63\u5728\u52a0\u8f7d\u8ba1\u5212\u2026",
     "unavailable": "\u65e0\u6cd5\u52a0\u8f7d\u6216\u4fdd\u5b58\u8ba1\u5212\u3002\u8bf7\u5237\u65b0\u540e\u91cd\u8bd5\u3002",
+    "temporarilyUnavailable": "计划暂时不可用。请刷新计划，确认更改是否已保存后再重试。",
     "stale": "\u8ba1\u5212\u5df2\u53d8\u5316\uff0c\u5df2\u52a0\u8f7d\u6700\u65b0\u7248\u672c\u3002\u8bf7\u91cd\u65b0\u67e5\u770b\u540e\u518d\u6279\u51c6\u3002",
     "refreshFailed": "\u8ba1\u5212\u5df2\u53d8\u5316\uff0c\u4f46\u5237\u65b0\u5931\u8d25\u3002\u8bf7\u5148\u5237\u65b0\u518d\u8fdb\u884c\u4fee\u6539\u3002",
     "degraded": "\u90e8\u5206\u4e3b\u9898\u7814\u7a76\u4e0d\u53ef\u7528\u3002\u6b64\u5df2\u63a5\u53d7\u7b80\u62a5\u4f7f\u7528\u4e86\u53ef\u7528\u7684\u6587\u6863\u4e0a\u4e0b\u6587\u3002",

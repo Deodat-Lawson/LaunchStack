@@ -192,11 +192,17 @@ function describeSlot(context: WorkflowContext): string {
     return `It is for the slot at ${slot}.`;
 }
 
-/** The system prompt every phase shares: the workflow's own, then the run's situation, then skills. */
+/**
+ * The system prompt every phase shares: the workflow's own, then the run's
+ * situation, then skills. `worksFrom` names what the phase is given to work
+ * from: the job's input for the first and last phases, its own task for a
+ * child, which is not shown the job's input.
+ */
 export function composeSystemPrompt(
     agent: LoadedAgent,
     context: WorkflowContext,
-    skillIds: readonly string[] | null
+    skillIds: readonly string[] | null,
+    worksFrom: "the job input" | "the task you are given" = "the job input"
 ): string {
     return [
         agent.spec.prompts.system.trim(),
@@ -204,7 +210,7 @@ export function composeSystemPrompt(
             "# How this run works",
             `You are running as a scheduled job (${context.subapp}/${context.workflow}) in LaunchStack. ${describeSlot(context)}`,
             "Nobody is reading along: what you submit is stored and used later, so it has to stand on its own.",
-            "Work from the job input, your tools and your skills. When something you need is missing, say so plainly in what you submit instead of inventing it.",
+            `Work from ${worksFrom}, your tools and your skills. When something you need is missing, say so plainly in what you submit instead of inventing it.`,
             "You finish by calling `submit_result`. Plain text that is not a tool call is not recorded.",
         ].join("\n"),
         skillsSection(agent, skillIds),
@@ -478,7 +484,8 @@ export async function runPlanPhase(
  * title, its instructions and its own input. The job's input is not shown to
  * it. The planner is told so and writes each task to stand alone, and what
  * the job was given — which may be text from outside — goes no further than
- * the phases that need it.
+ * the phases that need it. (A child a workflow writes as code, `runChild`,
+ * is the workflow's own and is handed the job's input like its other code.)
  */
 export async function runChildPhase(
     args: PhaseArgs & { task: ChildTaskView }
@@ -500,7 +507,7 @@ export async function runChildPhase(
 
     const resolved = resolveModel(args);
     const run = await runAgent(resolved.port, {
-        system: composeSystemPrompt(agent, context, task.skills),
+        system: composeSystemPrompt(agent, context, task.skills, "the task you are given"),
         user,
         tools: toolsForSkills(agent, context, task.skills),
         finalSchema: defaultChildResultSchema,

@@ -265,26 +265,3 @@ export async function drainDispatches(
     await Promise.all(workers);
     return result;
 }
-
-/** Outbox depth and the age of its oldest pending row. The service's `backlog()` reports the same; this is for tests. */
-export async function dispatchBacklog(
-    deps: SchedulerDeps
-): Promise<{ pending: number; oldestPendingAgeMs: number }> {
-    const now = deps.clock.now();
-    // Epoch milliseconds, not a timestamp: the driver hands timestamps back
-    // as Postgres-formatted text, and parsing that is not this code's job.
-    const [row] = toRows<{ pending: number; oldest_ms: number | string | null }>(
-        await deps.db.execute(sql`
-            SELECT count(*)::int AS pending,
-                   (extract(epoch FROM min(created_at)) * 1000)::double precision AS oldest_ms
-            FROM ${schedulerDispatches}
-            WHERE status = 'pending'
-        `)
-    );
-    const oldest =
-        row?.oldest_ms === null || row?.oldest_ms === undefined ? null : Number(row.oldest_ms);
-    return {
-        pending: Number(row?.pending ?? 0),
-        oldestPendingAgeMs: oldest === null ? 0 : Math.max(0, now.getTime() - oldest),
-    };
-}

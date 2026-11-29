@@ -7,8 +7,8 @@
  * so an edit and a tick never interleave on one job.
  */
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
-import { ValidationError } from "@launchstack/runtime";
 
+import { assertCompanyId, assertRowId, invalid } from "./checks";
 import { InvalidScheduleError, SchedulerNotFoundError, SchedulerStateError } from "./errors";
 import type { SchedulerDeps, SchedulerExecutor } from "./ports";
 import { scheduleOfRow, toJob, type SchedulerJob } from "./records";
@@ -27,7 +27,7 @@ import {
     type MissedRunPolicy,
     type SchedulerJobRow,
 } from "./schema";
-import { storableJson, storableText } from "./text";
+import { isJsonObject, jsonWithin, storableText } from "./text";
 import type { JsonObject } from "./types";
 
 const IDENTIFIER = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -82,17 +82,6 @@ export interface WorkflowLookup {
     has(subapp: string, workflow: string): boolean;
 }
 
-function invalid(message: string, field: string): never {
-    throw new ValidationError(message, { field });
-}
-
-function assertCompanyId(companyId: unknown): bigint {
-    if (typeof companyId !== "bigint" || companyId <= 0n) {
-        invalid("companyId must be a positive bigint", "companyId");
-    }
-    return companyId;
-}
-
 function assertIdentifier(value: unknown, field: string): string {
     if (typeof value !== "string" || !IDENTIFIER.test(value)) {
         invalid(`${field} must be 1-64 characters: lowercase letters, digits, "-" or "_"`, field);
@@ -119,21 +108,24 @@ function assertWholeNumber(value: unknown, field: string, min: number, max: numb
 /**
  * A JSON object no larger than `maxBytes` once serialized; returns a detached
  * copy, with any character Postgres cannot store taken out (see ./text.ts).
+ *
+ * "A JSON object" is judged on the value as JSON, which is what gets stored:
+ * a Date, a URL, or anything else with a `toJSON` of its own is an object in
+ * JavaScript and a string, an array or nothing at all once written out.
  */
 export function assertJsonObject(value: unknown, field: string, maxBytes: number): JsonObject {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) {
-        invalid(`${field} must be a JSON object`, field);
+    if (!isJsonObject(value)) invalid(`${field} must be a JSON object`, field);
+    const fitted = jsonWithin(value, maxBytes);
+    if (!fitted.fits) {
+        invalid(
+            fitted.why === "too_large"
+                ? `${field} is larger than ${maxBytes} bytes`
+                : `${field} must be JSON-serializable`,
+            field
+        );
     }
-    let text: string;
-    try {
-        text = JSON.stringify(value);
-    } catch {
-        invalid(`${field} must be JSON-serializable`, field);
-    }
-    if (new TextEncoder().encode(text).length > maxBytes) {
-        invalid(`${field} is larger than ${maxBytes} bytes`, field);
-    }
-    return storableJson(JSON.parse(text) as JsonObject);
+    if (!isJsonObject(fitted.value)) invalid(`${field} must be a JSON object`, field);
+    return fitted.value;
 }
 
 function scheduleColumns(schedule: Schedule) {
@@ -189,6 +181,7 @@ async function lockJob(
     companyId: bigint,
     jobId: number
 ): Promise<SchedulerJobRow> {
+    assertRowId(jobId, "jobId");
     const [row] = await tx
         .select()
         .from(schedulerJobs)
@@ -248,9 +241,13 @@ function validateCreate(
             "missedRunPolicy"
         );
     }
-    const createdBy = input.createdBy ?? null;
-    if (createdBy !== null && (typeof createdBy !== "string" || createdBy.length > 256)) {
-        invalid("createdBy must be at most 256 characters", "createdBy");
+    let createdBy: string | null = null;
+    if (input.createdBy !== undefined && input.createdBy !== null) {
+        if (typeof input.createdBy !== "string") invalid("createdBy must be text", "createdBy");
+        createdBy = storableText(input.createdBy);
+        if (createdBy.length > 256) {
+            invalid("createdBy must be at most 256 characters", "createdBy");
+        }
     }
     return {
         companyId,
@@ -287,12 +284,16 @@ function validateCreate(
     };
 }
 
+/**
+ * Insert a job. With `reuseKey`, a job that already has the key is returned
+ * instead (`created: false`), whatever else is true of the workspace.
+ */
 async function insertJob(
     deps: SchedulerDeps,
     job: ValidatedJob,
     paused: boolean,
-    options: { ignoreKeyConflict: boolean }
-): Promise<SchedulerJobRow | null> {
+    options: { reuseKey: boolean }
+): Promise<{ row: SchedulerJobRow; created: boolean } | null> {
     const now = deps.clock.now();
     return deps.db.transaction(async tx => {
         // One creation per workspace at a time, so that the count below is
@@ -301,6 +302,23 @@ async function insertJob(
         await tx.execute(
             sql`SELECT pg_advisory_xact_lock(hashtextextended(${`scheduler.jobs:${job.companyId.toString()}`}, 0))`
         );
+        if (options.reuseKey && job.jobKey !== null) {
+            // Looked up under the lock: whoever else was creating this key
+            // has finished, so if the job exists it is seen here, before the
+            // limit below can refuse a job that is already there.
+            const [existing] = await tx
+                .select()
+                .from(schedulerJobs)
+                .where(
+                    and(
+                        eq(schedulerJobs.companyId, job.companyId),
+                        eq(schedulerJobs.subapp, job.subapp),
+                        eq(schedulerJobs.jobKey, job.jobKey)
+                    )
+                )
+                .limit(1);
+            if (existing) return { row: existing, created: false };
+        }
         // Only jobs that can still fire count; a finished one-time job is history.
         const [count] = await tx
             .select({ jobs: sql<number>`count(*)::int` })
@@ -330,14 +348,14 @@ async function insertJob(
             updatedAt: now,
         };
         const insert = tx.insert(schedulerJobs).values(values);
-        const rows = options.ignoreKeyConflict
+        const rows = options.reuseKey
             ? await insert
                   .onConflictDoNothing({
                       target: [schedulerJobs.companyId, schedulerJobs.subapp, schedulerJobs.jobKey],
                   })
                   .returning()
             : await insert.returning();
-        return rows[0] ?? null;
+        return rows[0] ? { row: rows[0], created: true } : null;
     });
 }
 
@@ -358,8 +376,8 @@ export async function createJob(
 ): Promise<SchedulerJob> {
     const job = validateCreate(deps, input, workflows);
     try {
-        const row = await insertJob(deps, job, input.paused === true, { ignoreKeyConflict: false });
-        return toJob(row!);
+        const inserted = await insertJob(deps, job, input.paused === true, { reuseKey: false });
+        return toJob(inserted!.row);
     } catch (error) {
         if (job.jobKey !== null && isUniqueViolation(error)) {
             throw new SchedulerStateError(
@@ -383,12 +401,15 @@ export async function ensureJob(
     const job = validateCreate(deps, input, workflows);
     if (job.jobKey === null) invalid("ensureJob needs a jobKey", "jobKey");
     // Look first: a job that exists is returned whatever else is true of the
-    // workspace, its job limit included.
+    // workspace, its job limit included. This look takes no lock, so the
+    // usual call (the job is there) costs one read. Two calls that both find
+    // nothing are sorted out inside `insertJob`, which looks again under the
+    // workspace's creation lock.
     const known = await getJobByKey(deps, job.companyId, job.subapp, job.jobKey);
     if (known) return { job: known, created: false };
-    const inserted = await insertJob(deps, job, input.paused === true, { ignoreKeyConflict: true });
-    if (inserted) return { job: toJob(inserted), created: true };
-    // Another call created it between the look and the insert.
+    const inserted = await insertJob(deps, job, input.paused === true, { reuseKey: true });
+    if (inserted) return { job: toJob(inserted.row), created: inserted.created };
+    // A guard: under the creation lock the insert cannot meet the key.
     const existing = await getJobByKey(deps, job.companyId, job.subapp, job.jobKey);
     if (!existing) {
         // The row that won the race was deleted in between; nothing sensible to return.
@@ -402,6 +423,8 @@ export async function getJob(
     companyId: bigint,
     jobId: number
 ): Promise<SchedulerJob | null> {
+    assertCompanyId(companyId);
+    assertRowId(jobId, "jobId");
     const [row] = await deps.db
         .select()
         .from(schedulerJobs)
@@ -416,6 +439,10 @@ export async function getJobByKey(
     subapp: string,
     jobKey: string
 ): Promise<SchedulerJob | null> {
+    assertCompanyId(companyId);
+    // A subapp or a key that no job could have names no job.
+    if (typeof subapp !== "string" || !IDENTIFIER.test(subapp)) return null;
+    if (typeof jobKey !== "string" || !JOB_KEY.test(jobKey)) return null;
     const [row] = await deps.db
         .select()
         .from(schedulerJobs)
@@ -436,6 +463,8 @@ export async function listJobs(deps: SchedulerDeps, input: ListJobsInput): Promi
         invalid(`status must be one of ${JOB_STATUSES.join(", ")}`, "status");
     }
     const limit = assertWholeNumber(input.limit ?? 50, "limit", 1, 200);
+    if (input.subapp !== undefined) assertIdentifier(input.subapp, "subapp");
+    if (input.afterId !== undefined) assertRowId(input.afterId, "afterId");
     const rows = await deps.db
         .select()
         .from(schedulerJobs)

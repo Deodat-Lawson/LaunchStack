@@ -23,6 +23,13 @@
  *   paused with the reason.
  * - A pass walks forward from where the last page ended, so however many
  *   jobs it could not deal with, each due job is looked at once per round.
+ * - A round takes one slot from each job. A job that is several slots behind
+ *   is due again the moment it is moved on, and lies ahead in the walk; it is
+ *   stepped over until the next round, so one workspace's backlog is never
+ *   taken whole in front of a slot of another's that has only just come due.
+ * - When several jobs in a row fail for a reason of the database's (it is
+ *   read-only, it is going away), the pass stops: the jobs behind would fail
+ *   the same way, and each failure is a log line.
  */
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { company } from "@launchstack/store/schema";
@@ -40,10 +47,18 @@ export interface TickCursor {
     /** That job's `next_run_at` exactly as the database gave it, microseconds included. */
     nextRunAt: string;
     jobId: number;
+    /**
+     * Jobs this round has taken a slot from that were due again at once. They
+     * lie ahead in the walk and are stepped over until the round ends.
+     */
+    taken?: ReadonlySet<number>;
 }
 
 export interface TickResult {
-    /** Due jobs this pass looked at, including ones it left alone because they are backing off. */
+    /**
+     * Due jobs this pass looked at, each counted once, including ones it left
+     * alone because they are backing off.
+     */
     due: number;
     runsCreated: number;
     slotsSkipped: number;
@@ -59,6 +74,14 @@ export interface TickResult {
     databaseFaultJobIds: number[];
     /** Jobs another session held, or that stopped being due between the scan and the lock. */
     deferredJobIds: number[];
+    /** For each of `deferredJobIds`, in the same order, the slot it was due for (`next_run_at` as text). */
+    deferredSlots: string[];
+    /**
+     * Set when the pass stopped early because several jobs in a row failed
+     * for a reason of the database's: that reason. The jobs it did not reach
+     * are still due.
+     */
+    gaveUpOnDatabase: string | null;
     /** Dispatch rows written by this tick, to deliver after commit. */
     dispatchIds: number[];
     /**
@@ -91,6 +114,11 @@ async function slotRunHasEnded(tx: SchedulerTx, jobId: number, slot: Date): Prom
         .limit(1);
     return existing !== undefined && isTerminalRunStatus(existing.status);
 }
+
+/** Jobs in a row that may fail for a reason of the database's before the pass stops. */
+const DATABASE_FAULTS_BEFORE_STOPPING = 3;
+/** Jobs one round remembers having taken a slot from; past this they are simply met again. */
+const MAX_TAKEN_PER_ROUND = 200_000;
 
 /**
  * How many slots one visit may deal with. Only a skip is followed by another
@@ -272,6 +300,8 @@ export async function runSchedulerTick(
         failedJobIds: [],
         databaseFaultJobIds: [],
         deferredJobIds: [],
+        deferredSlots: [],
+        gaveUpOnDatabase: null,
         dispatchIds: [],
         more: false,
         cursor: null,
@@ -279,11 +309,16 @@ export async function runSchedulerTick(
     const pageSize = options.batchSize ?? deps.config.tickBatchSize;
     const maxJobs = options.maxJobs ?? deps.config.tickPassMaxJobs;
     const maxMs = options.maxMs ?? deps.config.tickPassMaxMs;
-    let cursor: TickCursor | null = options.after ?? null;
+    let cursor: { nextRunAt: string; jobId: number } | null = options.after
+        ? { nextRunAt: options.after.nextRunAt, jobId: options.after.jobId }
+        : null;
+    /** Jobs this round took a slot from that are due again: for the next round. */
+    const taken = new Set<number>(options.after?.taken ?? []);
     let tried = 0;
     let stillDue = false;
+    let databaseFaultsInARow = 0;
 
-    for (;;) {
+    walk: for (;;) {
         const page: {
             id: number;
             companyId: bigint;
@@ -307,20 +342,27 @@ export async function runSchedulerTick(
             )
             .orderBy(asc(schedulerJobs.nextRunAt), asc(schedulerJobs.id))
             .limit(pageSize);
-        result.due += page.length;
 
         for (const candidate of page) {
             cursor = { nextRunAt: candidate.nextRunAt, jobId: candidate.id };
+            // It has given this round its slot; its next one waits for the next round.
+            if (taken.has(candidate.id)) continue;
+            result.due += 1;
             if (options.leaveAlone?.(candidate.id)) continue;
             tried += 1;
             try {
                 const outcome = await processDueJob(deps, candidate, options.lateAsOf);
+                databaseFaultsInARow = 0;
                 if (outcome.kind === "none") {
                     result.deferredJobIds.push(candidate.id);
+                    result.deferredSlots.push(candidate.nextRunAt);
                     continue;
                 }
                 result.advanced += 1;
-                stillDue ||= outcome.stillDue;
+                if (outcome.stillDue) {
+                    stillDue = true;
+                    if (taken.size < MAX_TAKEN_PER_ROUND) taken.add(candidate.id);
+                }
                 for (const created of outcome.runs) {
                     result.runsCreated += 1;
                     result.dispatchIds.push(created.dispatchId);
@@ -378,11 +420,25 @@ export async function runSchedulerTick(
                 // The transaction rolled back, the job is still due, and a
                 // later pass tries it again.
                 result.failedJobIds.push(candidate.id);
-                if (isDatabaseWideFault(error)) result.databaseFaultJobIds.push(candidate.id);
+                const databaseWide = isDatabaseWideFault(error);
+                if (databaseWide) result.databaseFaultJobIds.push(candidate.id);
+                databaseFaultsInARow = databaseWide ? databaseFaultsInARow + 1 : 0;
                 deps.logger.error(
                     { jobId: candidate.id, error: describeError(error) },
                     "scheduler tick failed for a job; it stays due"
                 );
+                if (databaseFaultsInARow >= DATABASE_FAULTS_BEFORE_STOPPING) {
+                    // Whatever is wrong is wrong for every job. Stop here and
+                    // start from the top after the usual wait.
+                    result.gaveUpOnDatabase = describeError(error);
+                    deps.logger.error(
+                        { jobs: databaseFaultsInARow, error: result.gaveUpOnDatabase },
+                        "scheduler pass stopped: the database is refusing every job; the rest stay due"
+                    );
+                    cursor = null;
+                    stillDue = false;
+                    break walk;
+                }
             }
         }
 
@@ -395,7 +451,9 @@ export async function runSchedulerTick(
         if (tried >= maxJobs || performance.now() - startedAt >= maxMs) break;
     }
 
-    result.cursor = cursor;
+    // A round that is not over carries what it has taken with it; one that is
+    // over starts the next with nothing, and every job is met afresh.
+    result.cursor = cursor === null ? null : { ...cursor, taken };
     result.more = cursor !== null || stillDue;
     deps.emit({
         type: "tick",

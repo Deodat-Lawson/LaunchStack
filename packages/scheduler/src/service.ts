@@ -56,7 +56,7 @@ import {
     type SchedulerEventSink,
 } from "./ports";
 import type { SchedulerJob, SchedulerRun, SchedulerRunWithChildren } from "./records";
-import { reconcileRuns, type ReconcileResult } from "./reconcile";
+import { newReconcileState, reconcileRuns, type ReconcileResult } from "./reconcile";
 import { cancelRun, createManualRun, getRun, listRuns, type ListRunsInput } from "./runs";
 import {
     schedulerDispatches,
@@ -66,6 +66,7 @@ import {
     type JobStatus,
     type RunStatus,
 } from "./schema";
+import { describeError } from "./text";
 import { runSchedulerTick, type TickCursor, type TickResult } from "./tick";
 import type { JsonObject } from "./types";
 import type { WorkflowRegistry } from "./workflow";
@@ -148,11 +149,12 @@ export interface Scheduler {
          * Cancel a run and stop its work. `cancelled` is false when the run
          * had already ended; children it had stopped waiting for and that
          * are still at work are called off all the same (`childrenStopped`).
+         * A reason left out, empty or null is recorded as "Cancelled".
          */
         cancel(
             companyId: bigint,
             runId: number,
-            reason?: string
+            reason?: string | null
         ): Promise<{ cancelled: boolean; run: SchedulerRun; childrenStopped: number }>;
     };
     /**
@@ -160,8 +162,14 @@ export interface Scheduler {
      * With `drain: false` it only creates the runs, for a host that delivers
      * on a cadence of its own so that a slow Inngest cannot hold up the
      * creation of slots (the worker does this).
+     *
+     * `heldJobIds` names due jobs this process has been unable to take for
+     * `heldRowReportMs` or longer because another session holds their row or
+     * their workspace's: found so far in the current round over the due jobs.
      */
-    tick(options?: { drain?: boolean }): Promise<TickResult & { delivered: DrainResult }>;
+    tick(options?: {
+        drain?: boolean;
+    }): Promise<TickResult & { heldJobIds: number[]; delivered: DrainResult }>;
     /** Deliver due dispatches without looking for due jobs. */
     drain(): Promise<DrainResult>;
     /** Rescue runs nothing is driving, then (unless `drain: false`) deliver their dispatches. */
@@ -221,14 +229,25 @@ export function schedulerClient(scheduler: Scheduler): SchedulerClient {
     return Object.freeze({ jobs: scheduler.jobs, runs: scheduler.runs });
 }
 
-/** Wrap every method of `target` so that it first waits for `ready`. */
+/**
+ * Wrap every method of `target` so that it first waits for `ready`. A
+ * process that has never read the database's clock and cannot now is told so
+ * in words, not with the driver's text of the statement.
+ */
 function afterReady<T extends object>(target: T, ready: () => Promise<void>): T {
     const wrapped: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(target)) {
         wrapped[key] =
             typeof value === "function"
                 ? async (...args: unknown[]) => {
-                      await ready();
+                      try {
+                          await ready();
+                      } catch (error) {
+                          throw new Error(
+                              `The scheduler could not read the database's clock: ${describeError(error)}`,
+                              { cause: error }
+                          );
+                      }
                       return (value as (...inner: unknown[]) => unknown).apply(target, args);
                   }
                 : value;
@@ -238,6 +257,10 @@ function afterReady<T extends object>(target: T, ready: () => Promise<void>): T 
 
 /** Jobs kept in the back-off map at most. Past this a failing job is simply tried on every pass. */
 const BACKING_OFF_LIMIT = 20_000;
+/** Jobs remembered as found held at most; past this the oldest sightings are forgotten. */
+const DEFERRED_LIMIT = 20_000;
+/** A job that stays held is logged again this often. */
+const HELD_LOG_AGAIN_MS = 10 * 60_000;
 /** A pass that follows the one before within this long continues it; a longer gap starts afresh. */
 const PASS_CONTINUITY_MS = 2_000;
 
@@ -269,6 +292,8 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     };
     const { registry, publisher } = options;
     const nothingDelivered: DrainResult = { sent: 0, failed: 0, abandoned: 0 };
+    /** What the reconciler carries from one pass of this process to the next. */
+    const reconcileState = newReconcileState();
 
     /**
      * Jobs whose own transaction failed in a recent pass of this process, and
@@ -289,13 +314,76 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     let busySince: number | null = null;
     let lastPassEndedAt = 0;
 
-    async function createDueRuns(): Promise<TickResult> {
+    /**
+     * Due slots this process could not take because another session held
+     * the job's row or its workspace's, and since when. Two workers get in
+     * each other's way for a moment all the time, and that is not this: the
+     * same slot of the same job, found held pass after pass for a minute, is
+     * a row something is sitting on. Nothing is done about it but to say so
+     * — it is taken when it is let go — because otherwise nothing would.
+     */
+    const deferred = new Map<
+        number,
+        { slot: string; since: number; lastSeen: number; loggedAt: number | null }
+    >();
+    /** Jobs found held for long enough, in the round over the due jobs now under way. */
+    const heldThisRound = new Set<number>();
+    let roundStartedAt = 0;
+    let lastHeldCount = 0;
+
+    function noteDeferred(result: TickResult, at: number): number[] {
+        result.deferredJobIds.forEach((jobId, index) => {
+            const slot = result.deferredSlots[index] ?? "";
+            const known = deferred.get(jobId);
+            // The same slot as before, and not a sighting from a clock since put back.
+            const entry =
+                known?.slot === slot && known.since <= at
+                    ? known
+                    : { slot, since: at, lastSeen: at, loggedAt: null };
+            entry.lastSeen = at;
+            deferred.set(jobId, entry);
+            if (at - entry.since < deps.config.heldRowReportMs) return;
+            heldThisRound.add(jobId);
+            if (entry.loggedAt === null || at - entry.loggedAt >= HELD_LOG_AGAIN_MS) {
+                entry.loggedAt = at;
+                logger.warn(
+                    { jobId, slot, heldForMs: at - entry.since },
+                    "scheduler cannot take a due job: another session has held its row, or its workspace's, for some time; it will be taken when the row is let go"
+                );
+            }
+        });
+        const held = [...heldThisRound];
+        if (result.cursor === null) {
+            // The round is over: every due job has been met. Whatever was
+            // not found held in it has been taken, or is no longer due.
+            for (const [jobId, entry] of deferred) {
+                if (entry.lastSeen < roundStartedAt) deferred.delete(jobId);
+            }
+            if (held.length !== lastHeldCount) {
+                lastHeldCount = held.length;
+                deps.emit({ type: "jobs.held", count: held.length });
+            }
+            heldThisRound.clear();
+        }
+        if (deferred.size > DEFERRED_LIMIT) {
+            for (const [jobId, entry] of deferred) {
+                if (entry.lastSeen < at) deferred.delete(jobId);
+            }
+        }
+        return held;
+    }
+
+    async function createDueRuns(): Promise<TickResult & { heldJobIds: number[] }> {
         const before = clock.now().getTime();
         // A pass that does not follow straight on from the last one starts
         // afresh: from the top, and with lateness judged from now.
         if (Math.abs(before - lastPassEndedAt) > PASS_CONTINUITY_MS) {
             resumeAfter = null;
             busySince = null;
+        }
+        if (resumeAfter === null) {
+            roundStartedAt = before;
+            heldThisRound.clear();
         }
         const since = busySince ?? before;
         const lateAsOf = new Date(Math.max(since, before - deps.config.tickBusyAllowanceMs));
@@ -349,18 +437,23 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         // afresh after it.
         busySince = result.more ? since : null;
         lastPassEndedAt = after;
-        return result;
+        return { ...result, heldJobIds: noteDeferred(result, after) };
     }
 
-    /** Tell Inngest a run was cancelled, without letting a silent Inngest hold the caller. */
+    /**
+     * Tell Inngest a run was cancelled, without letting a silent Inngest
+     * hold the caller. Best effort in every way: whatever the publisher does
+     * (rejects, never answers, throws on the spot), the cancel itself has
+     * already happened and the caller is told so.
+     */
     async function notifyCancelled(runId: number, companyId: bigint): Promise<void> {
         if (!publisher.cancel) return;
         const timeoutMs = deps.config.cancelNotifyTimeoutMs;
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const notice = publisher.cancel({ runId, companyId });
-        // If the timeout wins, the send may still settle later; keep that handled.
-        notice.catch(() => undefined);
         try {
+            const notice = Promise.resolve(publisher.cancel({ runId, companyId }));
+            // If the timeout wins, the send may still settle later; keep that handled.
+            notice.catch(() => undefined);
             await Promise.race([
                 notice,
                 new Promise<never>((_, reject) => {
@@ -433,7 +526,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         },
         drain: () => drainDispatches(deps, publisher),
         async reconcile(reconcileOptions = {}) {
-            const result = await reconcileRuns(deps);
+            const result = await reconcileRuns(deps, reconcileState);
             const delivered =
                 reconcileOptions.drain !== false && result.dispatchIds.length > 0
                     ? await drainDispatches(deps, publisher)

@@ -9,24 +9,31 @@
  * 2. A run still queued long after its dispatch was sent gets a new dispatch
  *    under a new event id (Inngest ignores a repeated id, so resending the
  *    old one would do nothing). A late first delivery cannot double-run it:
- *    the claim is queued → running, once.
+ *    the claim is queued → running, once. A run past its expiry gets none,
+ *    whether or not step 1 could end it this time.
  * 3. A run past its deadline plus the finish allowance is timed out.
  * 4. A child its parent stopped waiting for, and that has had its own whole
  *    time limit and more without reporting, is closed: it never will.
  *
  * The pass never waits and never gives up half way. A row something else
- * holds is left for the next pass (`SKIP LOCKED`), a run that cannot be ended
- * is logged and the rest carry on, and a step that fails does not stop the
- * steps after it. What was done is counted even when something failed, and
- * what failed is returned so the host can show it.
+ * holds is left for the next pass: the job's row, the run's and the
+ * workspace's are stepped over (`SKIP LOCKED`), and any other row a write
+ * needs is waited for a quarter of a second at most. A run that cannot be
+ * ended is logged and the rest carry on, and a step that fails does not stop
+ * the steps after it. Each walk over runs carries on, next pass, from where
+ * this one ran out of its budget, so runs it cannot deal with never hide the
+ * ones behind them. What was done is counted even when something failed,
+ * what failed is returned so the host can show it, and a run found held pass
+ * after pass is named.
  */
-import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { asc, and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { toRows } from "@launchstack/store/client";
+import { company } from "@launchstack/store/schema";
 
 import type { SchedulerDeps } from "./ports";
 import { finishRun, newDispatchEventId, type RunOutcome } from "./runs";
 import { schedulerChildTasks, schedulerDispatches, schedulerRuns, type RunStatus } from "./schema";
-import { describeError } from "./text";
+import { describeError, isLockTimeout } from "./text";
 
 export interface ReconcileResult {
     /** Queued runs failed as never started. */
@@ -41,39 +48,113 @@ export interface ReconcileResult {
     dispatchIds: number[];
     /** What went wrong in this pass, one line each. Empty when all of it worked. */
     errors: string[];
+    /**
+     * Runs this pass stepped over because another session held a row it
+     * needed. Usual in passing (the run was being ended by its own worker at
+     * that moment); see `heldRunIds` for the ones that are not passing.
+     */
+    busy: number;
+    /** Runs found held on pass after pass, for `heldRowReportMs` or longer. */
+    heldRunIds: number[];
+}
+
+type Walk = "expire" | "redispatch" | "timeOut";
+
+/**
+ * What the reconciler carries from one pass to the next. The service keeps
+ * one for its passes; a caller without one starts every pass afresh.
+ */
+export interface ReconcileState {
+    /** Where each walk stopped when a pass ran out of its pages; 0 when it got to the end. */
+    resumeAfter: Record<Walk, number>;
+    /** Runs found held by another session, and when that was first seen. */
+    busySince: Map<number, number>;
+}
+
+export function newReconcileState(): ReconcileState {
+    return { resumeAfter: { expire: 0, redispatch: 0, timeOut: 0 }, busySince: new Map() };
 }
 
 const BATCH = 100;
-/** Pages of runs one step ends in one pass; the rest wait for the next pass. */
+/** Pages of runs one walk looks at in one pass; the rest wait for the next pass. */
 const MAX_PAGES = 10;
 
 /**
- * End every run a query finds, a page at a time, walking forward by id so
- * that runs which could not be ended (held by another session, or failing)
- * do not keep the pass from the ones behind them.
+ * Visit every run a query finds, a page at a time, in id order.
+ *
+ * The walk starts where the last pass's walk ran out of pages, goes to the
+ * end, and comes round to the runs before its starting point. So a thousand
+ * runs that cannot be dealt with (their rows are held, their writes fail)
+ * cost one pass its budget and no more: the next pass starts behind them.
+ * `visit` deals with its own errors.
  */
-async function endRuns(
+async function walkRuns<Row extends { id: number }>(
     deps: SchedulerDeps,
-    find: (afterId: number) => Promise<{ id: number }[]>,
-    onlyIfStatus: readonly RunStatus[],
-    outcome: RunOutcome,
+    state: ReconcileState,
+    walk: Walk,
+    find: (afterId: number) => Promise<Row[]>,
+    visit: (row: Row) => Promise<void>,
     errors: string[]
-): Promise<number> {
-    let ended = 0;
-    let afterId = 0;
-    for (let page = 0; page < MAX_PAGES; page++) {
-        let found: { id: number }[];
+): Promise<void> {
+    const start = state.resumeAfter[walk];
+    let afterId = start;
+    let wrapped = start === 0;
+    // Where the next pass starts: the top, unless this one runs out of pages.
+    let next = 0;
+    for (let page = 0; ; page++) {
+        if (page >= MAX_PAGES) {
+            next = afterId;
+            break;
+        }
+        let found: Row[];
         try {
             found = await find(afterId);
         } catch (error) {
-            // What was ended so far still counts; the rest waits for the next pass.
+            // What was done so far still counts; the rest waits for the next pass.
             const text = describeError(error);
             errors.push(`looking for runs: ${text}`);
             deps.logger.error({ error: text }, "scheduler reconciler could not look for runs");
+            next = afterId;
             break;
         }
-        for (const { id } of found) {
-            afterId = id;
+        let cameRound = false;
+        for (const row of found) {
+            if (wrapped && start > 0 && row.id > start) {
+                cameRound = true;
+                break;
+            }
+            afterId = row.id;
+            await visit(row);
+        }
+        if (cameRound) break;
+        if (found.length < BATCH) {
+            if (wrapped) break;
+            // The end. Now the runs before where this pass began.
+            wrapped = true;
+            afterId = 0;
+        }
+    }
+    state.resumeAfter[walk] = next;
+}
+
+/** End every run a query finds. Ones another session holds are noted in `busy`. */
+async function endRuns(
+    deps: SchedulerDeps,
+    state: ReconcileState,
+    walk: Walk,
+    find: (afterId: number) => Promise<{ id: number }[]>,
+    onlyIfStatus: readonly RunStatus[],
+    outcome: RunOutcome,
+    errors: string[],
+    busy: number[]
+): Promise<number> {
+    let ended = 0;
+    await walkRuns(
+        deps,
+        state,
+        walk,
+        find,
+        async ({ id }) => {
             try {
                 const result = await finishRun(deps, {
                     runId: id,
@@ -82,6 +163,7 @@ async function endRuns(
                     skipLocked: true,
                 });
                 if (result.finished) ended += 1;
+                else if (result.reason === "busy") busy.push(id);
             } catch (error) {
                 const text = describeError(error);
                 errors.push(`run ${id}: ${text}`);
@@ -90,16 +172,24 @@ async function endRuns(
                     "scheduler reconciler could not end a run; it will try again"
                 );
             }
-        }
-        if (found.length < BATCH) break;
-    }
+        },
+        errors
+    );
     return ended;
 }
 
-function expireQueuedRuns(deps: SchedulerDeps, now: Date, errors: string[]): Promise<number> {
+function expireQueuedRuns(
+    deps: SchedulerDeps,
+    state: ReconcileState,
+    now: Date,
+    errors: string[],
+    busy: number[]
+): Promise<number> {
     const cutoff = new Date(now.getTime() - deps.config.queuedExpiryMs);
     return endRuns(
         deps,
+        state,
+        "expire",
         afterId =>
             deps.db
                 .select({ id: schedulerRuns.id })
@@ -120,7 +210,8 @@ function expireQueuedRuns(deps: SchedulerDeps, now: Date, errors: string[]): Pro
             errorMessage:
                 "No worker picked this run up before it expired. Check that the worker is running and registered with Inngest.",
         },
-        errors
+        errors,
+        busy
     );
 }
 
@@ -130,74 +221,135 @@ interface StalledRun extends Record<string, unknown> {
     generation: number | string | null;
 }
 
+/**
+ * Give a new dispatch to every queued run whose latest one was sent long
+ * enough ago (or that has none at all), that has re-dispatches left, and
+ * that is not past its expiry — a run that is gets no more dispatches,
+ * whether or not the pass could end it this time.
+ *
+ * One short transaction per run, taking the workspace's row and then the
+ * run's and stepping over either when it is held: the same order as a delete
+ * of the workspace, so the two cannot deadlock, and one run that cannot be
+ * written does not cost the others their turn.
+ */
 async function redispatchStalledRuns(
     deps: SchedulerDeps,
-    now: Date
+    state: ReconcileState,
+    now: Date,
+    errors: string[],
+    busy: number[]
 ): Promise<{ redispatched: number; dispatchIds: number[] }> {
-    const cutoff = new Date(now.getTime() - deps.config.redispatchAfterMs);
-    return deps.db.transaction(async tx => {
-        // Queued runs whose latest dispatch was sent long enough ago (or that
-        // have no dispatch at all), and that still have re-dispatches left.
-        const stalled = toRows<StalledRun>(
-            await tx.execute(sql`
-                SELECT r.id, r.company_id, latest.generation
-                FROM ${schedulerRuns} AS r
-                LEFT JOIN LATERAL (
-                    SELECT d.generation, d.status, d.sent_at
-                    FROM ${schedulerDispatches} AS d
-                    WHERE d.run_id = r.id
-                    ORDER BY d.generation DESC
-                    LIMIT 1
-                ) AS latest ON true
-                WHERE r.status = 'queued'
-                  AND (
-                        latest.generation IS NULL
-                     OR (latest.status = 'sent'
-                         AND latest.sent_at < ${cutoff.toISOString()}::timestamptz
-                         AND latest.generation < ${deps.config.maxRedispatches})
-                  )
-                ORDER BY r.id ASC
-                LIMIT ${BATCH}
-                FOR UPDATE OF r SKIP LOCKED
-            `)
-        );
-        const dispatchIds: number[] = [];
-        for (const row of stalled) {
-            const runId = Number(row.id);
-            const generation = row.generation === null ? 0 : Number(row.generation) + 1;
-            const [inserted] = await tx
-                .insert(schedulerDispatches)
-                .values({
-                    companyId: BigInt(row.company_id),
-                    runId,
-                    generation,
-                    eventId: newDispatchEventId(runId, generation),
-                    status: "pending",
-                    nextAttemptAt: now,
-                    createdAt: now,
-                    updatedAt: now,
-                })
-                .onConflictDoNothing({
-                    target: [schedulerDispatches.runId, schedulerDispatches.generation],
-                })
-                .returning({ id: schedulerDispatches.id });
-            if (inserted) {
-                dispatchIds.push(inserted.id);
-                deps.logger.warn(
-                    { runId, generation },
-                    "scheduler re-dispatched a run nothing picked up"
+    const sentBefore = new Date(now.getTime() - deps.config.redispatchAfterMs).toISOString();
+    const notExpired = new Date(now.getTime() - deps.config.queuedExpiryMs).toISOString();
+    const stalled = sql`
+        FROM ${schedulerRuns} AS r
+        LEFT JOIN LATERAL (
+            SELECT d.generation, d.status, d.sent_at
+            FROM ${schedulerDispatches} AS d
+            WHERE d.run_id = r.id
+            ORDER BY d.generation DESC
+            LIMIT 1
+        ) AS latest ON true
+        WHERE r.status = 'queued'
+          AND r.created_at >= ${notExpired}::timestamptz
+          AND (
+                latest.generation IS NULL
+             OR (latest.status = 'sent'
+                 AND latest.sent_at < ${sentBefore}::timestamptz
+                 AND latest.generation < ${deps.config.maxRedispatches})
+          )`;
+    const lockWait = `${Math.max(1, Math.trunc(deps.config.reconcileLockWaitMs))}ms`;
+    const dispatchIds: number[] = [];
+
+    await walkRuns(
+        deps,
+        state,
+        "redispatch",
+        async afterId =>
+            toRows<StalledRun>(
+                await deps.db.execute(
+                    sql`SELECT r.id, r.company_id, latest.generation ${stalled}
+                        AND r.id > ${afterId} ORDER BY r.id ASC LIMIT ${BATCH}`
+                )
+            ).map(row => ({ id: Number(row.id), companyId: BigInt(row.company_id) })),
+        async ({ id: runId, companyId }) => {
+            try {
+                const written = await deps.db.transaction(async tx => {
+                    await tx.execute(sql`SELECT set_config('lock_timeout', ${lockWait}, true)`);
+                    const [workspace] = await tx
+                        .select({ id: company.id })
+                        .from(company)
+                        .where(eq(company.id, Number(companyId)))
+                        .for("key share", { skipLocked: true });
+                    if (!workspace) return "busy" as const;
+                    // Looked at again under the lock: it may have been
+                    // claimed, ended or re-dispatched since the page was read.
+                    const [row] = toRows<StalledRun>(
+                        await tx.execute(
+                            sql`SELECT r.id, r.company_id, latest.generation ${stalled}
+                                AND r.id = ${runId} FOR UPDATE OF r SKIP LOCKED`
+                        )
+                    );
+                    if (!row) return null;
+                    const generation = row.generation === null ? 0 : Number(row.generation) + 1;
+                    const [inserted] = await tx
+                        .insert(schedulerDispatches)
+                        .values({
+                            companyId,
+                            runId,
+                            generation,
+                            eventId: newDispatchEventId(runId, generation),
+                            status: "pending",
+                            nextAttemptAt: now,
+                            createdAt: now,
+                            updatedAt: now,
+                        })
+                        .onConflictDoNothing({
+                            target: [schedulerDispatches.runId, schedulerDispatches.generation],
+                        })
+                        .returning({ id: schedulerDispatches.id });
+                    return inserted ? { dispatchId: inserted.id, generation } : null;
+                });
+                if (written === "busy") {
+                    busy.push(runId);
+                } else if (written) {
+                    dispatchIds.push(written.dispatchId);
+                    deps.logger.warn(
+                        { runId, generation: written.generation },
+                        "scheduler re-dispatched a run nothing picked up"
+                    );
+                }
+            } catch (error) {
+                if (isLockTimeout(error)) {
+                    busy.push(runId);
+                    return;
+                }
+                const text = describeError(error);
+                errors.push(`run ${runId}: ${text}`);
+                deps.logger.error(
+                    { runId, error: text },
+                    "scheduler reconciler could not re-dispatch a run; it will try again"
                 );
             }
-        }
-        return { redispatched: dispatchIds.length, dispatchIds };
-    });
+        },
+        errors
+    );
+    return { redispatched: dispatchIds.length, dispatchIds };
 }
 
-function timeOutOverdueRuns(deps: SchedulerDeps, now: Date, errors: string[]): Promise<number> {
+function timeOutOverdueRuns(
+    deps: SchedulerDeps,
+    state: ReconcileState,
+    now: Date,
+    errors: string[],
+    busy: number[]
+): Promise<number> {
     const cutoff = new Date(now.getTime() - deps.config.finishAllowanceMs);
     const active = ["running", "waiting_for_children"] as const;
     return endRuns(
         deps,
+        state,
+        "timeOut",
         afterId =>
             deps.db
                 .select({ id: schedulerRuns.id })
@@ -218,7 +370,8 @@ function timeOutOverdueRuns(deps: SchedulerDeps, now: Date, errors: string[]): P
             errorMessage:
                 "The run passed its deadline without recording a result; its worker most likely stopped mid-run.",
         },
-        errors
+        errors,
+        busy
     );
 }
 
@@ -226,8 +379,10 @@ function timeOutOverdueRuns(deps: SchedulerDeps, now: Date, errors: string[]): P
  * Close children that will never report. A child its parent stopped waiting
  * for stays open (`timed_out`, no `finished_at`) so that it can record what
  * it did when it ends. If its worker died, or its function gave up and that
- * could not be recorded, nothing ever comes. Once the child has had its own
- * whole limit, counted from its start, plus the finish allowance, it is over.
+ * could not be recorded, nothing ever comes. It is over once both of these
+ * are true: the finish allowance has passed since the parent stopped waiting,
+ * and the child's own whole limit, counted from its start, ran out at least
+ * the finish allowance ago. The later of the two decides.
  */
 async function closeSilentChildren(deps: SchedulerDeps, now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - deps.config.finishAllowanceMs).toISOString();
@@ -256,7 +411,10 @@ async function closeSilentChildren(deps: SchedulerDeps, now: Date): Promise<numb
     return toRows<{ id: number | string }>(closed).length;
 }
 
-export async function reconcileRuns(deps: SchedulerDeps): Promise<ReconcileResult> {
+export async function reconcileRuns(
+    deps: SchedulerDeps,
+    state: ReconcileState = newReconcileState()
+): Promise<ReconcileResult> {
     const now = deps.clock.now();
     const result: ReconcileResult = {
         expired: 0,
@@ -265,7 +423,10 @@ export async function reconcileRuns(deps: SchedulerDeps): Promise<ReconcileResul
         childrenClosed: 0,
         dispatchIds: [],
         errors: [],
+        busy: 0,
+        heldRunIds: [],
     };
+    const busy: number[] = [];
     const step = async (name: string, work: () => Promise<void>) => {
         try {
             await work();
@@ -275,21 +436,44 @@ export async function reconcileRuns(deps: SchedulerDeps): Promise<ReconcileResul
             deps.logger.error({ step: name, error: text }, "scheduler reconciler step failed");
         }
     };
-    // Expire first: a run past its expiry must not get one more dispatch.
     await step("expire", async () => {
-        result.expired = await expireQueuedRuns(deps, now, result.errors);
+        result.expired = await expireQueuedRuns(deps, state, now, result.errors, busy);
     });
     await step("redispatch", async () => {
-        const { redispatched, dispatchIds } = await redispatchStalledRuns(deps, now);
+        const { redispatched, dispatchIds } = await redispatchStalledRuns(
+            deps,
+            state,
+            now,
+            result.errors,
+            busy
+        );
         result.redispatched = redispatched;
         result.dispatchIds = dispatchIds;
     });
     await step("time out", async () => {
-        result.timedOut = await timeOutOverdueRuns(deps, now, result.errors);
+        result.timedOut = await timeOutOverdueRuns(deps, state, now, result.errors, busy);
     });
     await step("close children", async () => {
         result.childrenClosed = await closeSilentChildren(deps, now);
     });
+
+    // A run found held once was most likely being written by its own worker
+    // at that moment. One found held again and again is stuck behind some
+    // other session, and nothing else would ever say so.
+    const since = new Map<number, number>();
+    for (const runId of busy) since.set(runId, state.busySince.get(runId) ?? now.getTime());
+    state.busySince = since;
+    result.busy = since.size;
+    for (const [runId, at] of since) {
+        if (now.getTime() - at >= deps.config.heldRowReportMs) result.heldRunIds.push(runId);
+    }
+    if (result.heldRunIds.length > 0) {
+        deps.logger.warn(
+            { runIds: result.heldRunIds.slice(0, 20), count: result.heldRunIds.length },
+            "scheduler reconciler cannot get at runs: another session has held a row of theirs for some time; it will keep trying"
+        );
+    }
+
     deps.emit({
         type: "reconcile",
         expired: result.expired,
@@ -297,6 +481,7 @@ export async function reconcileRuns(deps: SchedulerDeps): Promise<ReconcileResul
         timedOut: result.timedOut,
         childrenClosed: result.childrenClosed,
         failed: result.errors.length,
+        held: result.heldRunIds.length,
     });
     return result;
 }

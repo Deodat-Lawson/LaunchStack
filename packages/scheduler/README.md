@@ -110,6 +110,9 @@ queued ──claim──▶ running ──plan──▶ waiting_for_children ─
 
 One phase is one Inngest step, and Inngest gives a step two hours. A phase is
 therefore stopped after 110 minutes at the latest, whatever its run was given.
+A first phase stopped that way ends the run `timed_out` with the error code
+`phase_time_limit`, not `deadline_exceeded`: a longer run timeout would not
+have helped, and the work has to be split into child tasks.
 
 A phase can be replaced with code — `plan`, `runChild`, `synthesize` on the
 workflow — and a workflow with all three needs no model at all (the built-in
@@ -124,10 +127,12 @@ truly independent pieces applies where it is silent.
 
 What an agent is shown: the workflow's system prompt, how the run came about
 (its slot, and whether it is late), its skills, and — in the first and the
-last phase — the job's `input` as JSON. A child sees only its own task: the
-title and instructions the plan gave it, and that task's own input. The job's
-input is not passed on to it, so the first phase has to put whatever a child
-needs into its task. The last phase sees the children's outcomes, each fenced
+last phase — the job's `input` as JSON. A child agent sees only its own task:
+the title and instructions the plan gave it, and that task's own input. The
+job's input is not passed on to it, so the first phase has to put whatever a
+child needs into its task. (A child written as code, `runChild`, is the
+workflow's own code and reads the job's input from its context like the
+other phases.) The last phase sees the children's outcomes, each fenced
 in a block of its own and marked as information from other agents, not
 instructions; nothing a child handed in can end its block early. The input is
 the agent's brief, so if a subapp puts text from outside the workspace into
@@ -141,7 +146,9 @@ way notices within five seconds and stops, a model request in flight is
 abandoned with it, and a cancelled agent spends no more model calls. On a run
 that has already ended, `cancel` leaves the run as it is (`cancelled: false`)
 and still calls off any child that is at work; `childrenStopped` says how
-many. The call does not wait on Inngest for more than five seconds.
+many. The call does not wait on Inngest for more than five seconds, and a
+publisher that fails cannot fail it. A reason left out, empty or `null` is
+recorded as "Cancelled".
 
 ## Schedules
 
@@ -191,20 +198,29 @@ One slot is one run: `(job id, scheduled instant)` is unique in the database.
 
 ## When a slot is found late
 
-A slot found more than `misfireGraceSeconds` late (default 60) was missed —
-because the worker was down. Every slot gets at least 15 seconds, or three
-of the worker's tick intervals if that is longer, whatever the job asks for:
-a few seconds late is how a working loop finds a slot. And a slot that came
-due while the loop was already working through other due jobs is waiting its
-turn, not missed: lateness is counted from when the loop began that stretch
-of work, for up to five minutes of it. `missedRunPolicy` says what happens to
-a missed one:
+A slot found more than `misfireGraceSeconds` late (default 60) was missed.
+The usual reason is that the worker was down. The others: the job could not
+be taken for longer than its grace although the loop was running (another
+database session held its row, or its own writes kept failing); a one-time
+job was created, or resumed, after its instant; or the loop had more than
+five minutes of due jobs in front of it. Every slot gets at least 15 seconds,
+or three of the worker's tick intervals if that is longer, whatever the job
+asks for: a few seconds late is how a working loop finds a slot. And a slot
+that came due while the loop was already working through other due jobs is
+waiting its turn, not missed: lateness is counted from when the loop began
+that stretch of work, for up to five minutes of it. `missedRunPolicy` says
+what happens to a missed one:
 
 | Policy                    | What runs                         | What is recorded                                                   |
 | ------------------------- | --------------------------------- | ------------------------------------------------------------------ |
 | `catch_up_once` (default) | the most recent missed slot, once | that run, with `missedSlots` = how many earlier ones it stands for |
 | `run_late`                | every missed slot, oldest first   | one run per slot, `trigger: "catch_up"`                            |
 | `skip`                    | nothing                           | one `skipped` run for the gap, with `missedSlots`                  |
+
+The loop takes one slot from each due job per round, and the rounds follow
+one another without a pause while anything is still due. So a `run_late` job
+that is many slots behind gets them all, oldest first, a round apart, and
+its backlog does not stand in front of another job's slot.
 
 Pausing a recurring job holds its slots back: resuming starts from the next
 slot from then on, and nothing is run or recorded for the ones before it —
@@ -223,14 +239,14 @@ on the job, default 10 minutes, or `timeoutSeconds` on a task in the plan).
 The run has a deadline (`runTimeoutSeconds`, default 30 minutes), which is
 when the parent stops waiting for anything.
 
-A child that does not deliver is recorded on its own row, one of three ways:
+A child that does not deliver is recorded on its own row, one of four ways:
 
-| What happened                             | Child row                                                                            |
-| ----------------------------------------- | ------------------------------------------------------------------------------------ |
-| it failed                                 | `failed`, with the error                                                             |
-| it ran out of its own time                | `timed_out`, error code `timeout`; the child stopped and recorded this itself        |
-| the run's deadline came before it started | `timed_out`, with `timedOutAt` and `finishedAt`; it never ran (`startedAt` is empty) |
-| the run's deadline came while it worked   | `timed_out`, with `timedOutAt` and no `finishedAt`; the child is still working       |
+| What happened                             | Child row                                                                                          |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| it failed, or its function gave up        | `failed`, with the error (`child_failed` when a step kept failing until Inngest stopped trying)    |
+| it ran out of its own time                | `timed_out`, error code `timeout`; the child stopped and recorded this itself                      |
+| the run's deadline came before it started | `timed_out`, with `timedOutAt` and `finishedAt`; it never ran (`startedAt` is empty)               |
+| the run's deadline came while it worked   | `timed_out`, with `timedOutAt` and no `finishedAt`; the child had started and may still be working |
 
 A child's limit is counted from when the child starts, not from when the
 parent asked for it: children of one workspace run a few at a time, so some
@@ -244,13 +260,25 @@ answered. Then:
 - any other job fails with `children_failed`, and `missing` is still recorded.
 
 The last phase runs even when the deadline has passed: what the run has by
-then is still written up.
+then is still written up. If that phase has to be tried again (the model was
+unreachable for a moment), the new try works from what has arrived by then,
+so a child that reported in between is counted as delivered.
 
 A child the parent stopped waiting for is not stopped, unless the run is
 cancelled. When it finishes it records its own outcome; its row is flagged
 `late` and keeps the time the parent gave up, and the parent's result is not
 rewritten. One that never reports — its worker died — is closed by the
-reconciler once it has had its own whole time limit and fifteen minutes more.
+reconciler fifteen minutes after the parent stopped waiting, or fifteen
+minutes after the child's own time limit ran out, whichever is later.
+
+A child whose function gave up without recording anything is recorded by the
+parent, as `failed` with what the function failed with, when the parent is
+woken with every child's function over and more than five seconds of the
+run's time left. (Nearer the deadline than that, the wait may simply have
+run out, so the child is taken to be still at work, as in the last row
+above.) A child recorded as failed this way that is in fact still working
+stops within five seconds: a phase under way watches its own row, and stops
+once the row is closed and nothing it hands in could be recorded.
 
 A child may be given up to 110 minutes (`childTimeoutSeconds`, 5 to 6600).
 
@@ -296,9 +324,23 @@ Errors, all exported from the package: `ValidationError` /
 workflow's own code, throw `WorkflowError(code, message)` to end a phase with
 a reason of your choosing; anything else is retried.
 
+What a caller hands in is checked before it reaches the database, and
+refused by name with a `ValidationError`: a job or run id, `afterId` or
+`beforeId` that is not a whole number (`Number()` of a bad path segment is
+`NaN`), a `companyId` that is not a positive bigint, a cancel reason that is
+not text. An id that is a whole number and names nothing is "not found":
+`null` from `get`, `SchedulerNotFoundError` from a call that changes
+something. `getByKey` returns `null` for a subapp or key no job could have.
+An `input` has to be a JSON object as JSON sees it: a `Date`, a `URL` or
+anything else that turns into a string or an array when written out is
+refused.
+
 What is stored is what Postgres can hold: a NUL character is dropped and half
-of a surrogate pair is replaced, in names, inputs, results and messages
-alike, rather than failing the write. A job whose stored schedule this build
+of a surrogate pair is replaced, in names, owners (`createdBy`), inputs,
+results and messages alike, rather than failing the write. Nothing else in a
+value is changed: keys keep their order and their names, a key called
+`__proto__` included, and a value may be nested as deep as it can be written
+out. A job whose stored schedule this build
 cannot read (edited by hand, or written by a newer build) is still returned,
 with `schedule.kind` `"unreadable"`; it can be paused, archived, or given a
 new schedule with `jobs.update`.
@@ -330,8 +372,11 @@ play the worker's steps; `model.calls` holds what the model was shown.
 Nothing here reads `process.env`. `createScheduler({ config })` takes
 overrides for the page size and budget of a pass, how long a job whose own
 transaction fails is left alone, the least grace a slot gets, the dispatch
-backoff, the re-dispatch and expiry thresholds, how often a working phase
-looks for a cancellation, the longest a phase may work, and the limits
+backoff, the re-dispatch and expiry thresholds, how long the reconciler
+waits for a row another session holds, after how long a held row is
+reported, how near its run's deadline a child's function is still believed
+to have given up, how often a working phase looks for a cancellation, the
+longest a phase may work, and the limits
 (children per run, input and result sizes, active or paused jobs per
 workspace — that one is exact, also under concurrent creates);
 `DEFAULT_SCHEDULER_CONFIG` is what a deployment gets otherwise. The worker's

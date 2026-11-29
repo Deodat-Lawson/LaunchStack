@@ -49,7 +49,11 @@ export type SchedulerEvent =
           childrenClosed: number;
           /** Runs or steps of the pass that failed. What it did do is still counted above. */
           failed: number;
-      };
+          /** Runs the pass keeps finding held by another session. */
+          held: number;
+      }
+    /** Due jobs a creating pass keeps finding held by another session; sent whenever the number changes. */
+    | { type: "jobs.held"; count: number };
 
 export type SchedulerEventSink = (event: SchedulerEvent) => void;
 

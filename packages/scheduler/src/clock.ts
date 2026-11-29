@@ -13,7 +13,15 @@
  * Reading it on every use would cost a round trip each time. It is read now
  * and then (`ready`), and carried forward in between by a monotonic timer,
  * which a change to the host's wall clock does not move. Once the first
- * reading is in, the host's own wall clock decides nothing.
+ * reading is in, the host's own wall clock decides nothing. It is still
+ * watched for one thing: when it and the timer disagree about how long it has
+ * been since the last reading (the host was suspended, or its clock was set),
+ * the next `ready` reads the database again instead of trusting either.
+ *
+ * A reading is never ahead of the database. It is pinned to the moment its
+ * answer arrived, so the service's clock can run behind the database's by the
+ * time the answer took to come back, and never before it: nothing is taken
+ * before its time, and no row is stamped in the database's future.
  */
 import type { ClockPort, LoggerPort } from "@launchstack/runtime";
 
@@ -27,8 +35,16 @@ export interface DatabaseClockOptions {
     /** A reading older than this is taken again by `ready`. */
     maxAgeMs?: number;
     logger?: LoggerPort;
-    /** A host clock further than this from the database's is logged, once per change. */
+    /**
+     * A host clock further than this from the database's is logged when a
+     * reading first finds it so, and again only after the two have agreed.
+     */
     warnAboveMs?: number;
+    /**
+     * When the host's clock and the timer disagree by more than this about
+     * the time since the last reading, `ready` takes a new one.
+     */
+    maxDisagreementMs?: number;
 }
 
 export interface DatabaseClock extends ClockPort {
@@ -45,14 +61,17 @@ export interface DatabaseClock extends ClockPort {
 
 const DEFAULT_MAX_AGE_MS = 30_000;
 const DEFAULT_WARN_ABOVE_MS = 30_000;
+const DEFAULT_MAX_DISAGREEMENT_MS = 1_000;
 
 export function createDatabaseClock(options: DatabaseClockOptions): DatabaseClock {
     const monotonic = options.monotonicMs ?? (() => performance.now());
     const wall = options.wallClockMs ?? (() => Date.now());
     const maxAgeMs = options.maxAgeMs ?? DEFAULT_MAX_AGE_MS;
     const warnAboveMs = options.warnAboveMs ?? DEFAULT_WARN_ABOVE_MS;
+    const maxDisagreementMs = options.maxDisagreementMs ?? DEFAULT_MAX_DISAGREEMENT_MS;
 
-    let anchor: { databaseMs: number; at: number } | null = null;
+    /** The database's time, and the timer's and the host clock's readings when it arrived. */
+    let anchor: { databaseMs: number; at: number; wallAt: number } | null = null;
     let offsetMs: number | null = null;
     let warned = false;
     let reading: Promise<void> | null = null;
@@ -61,15 +80,17 @@ export function createDatabaseClock(options: DatabaseClockOptions): DatabaseCloc
         anchor === null ? wall() : anchor.databaseMs + (monotonic() - anchor.at);
 
     async function read(): Promise<void> {
-        const before = monotonic();
         const databaseMs = await options.readDatabaseTime();
         const after = monotonic();
         if (!Number.isFinite(databaseMs)) {
             throw new Error("The database did not return its time");
         }
-        // The reading was taken somewhere between the two; the middle is the
-        // best guess, and it is never off by more than half the round trip.
-        anchor = { databaseMs, at: before + (after - before) / 2 };
+        // The database took its time somewhere before the answer arrived, so
+        // pinning it to the arrival can only put this clock behind. Guessing
+        // the middle of the round trip would put it ahead whenever most of
+        // the wait was on the way out, as when the request queued for a free
+        // connection.
+        anchor = { databaseMs, at: after, wallAt: wall() };
         offsetMs = Math.round(wall() - current());
         const off = Math.abs(offsetMs) > warnAboveMs;
         if (off && !warned) {
@@ -84,7 +105,13 @@ export function createDatabaseClock(options: DatabaseClockOptions): DatabaseCloc
     return {
         now: () => new Date(Math.round(current())),
         async ready() {
-            if (anchor !== null && monotonic() - anchor.at <= maxAgeMs) return;
+            if (anchor !== null) {
+                const byTimer = monotonic() - anchor.at;
+                const byHostClock = wall() - anchor.wallAt;
+                if (byTimer <= maxAgeMs && Math.abs(byHostClock - byTimer) <= maxDisagreementMs) {
+                    return;
+                }
+            }
             reading ??= read().finally(() => {
                 reading = null;
             });

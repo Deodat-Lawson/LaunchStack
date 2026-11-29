@@ -83,6 +83,27 @@ export interface SchedulerConfig {
     /** How long a cancel waits for Inngest to take the notice before it returns without. */
     cancelNotifyTimeoutMs: number;
     /**
+     * How close to its run's deadline a child must be before "its function
+     * gave up" is no longer believed. A parent is woken early only when every
+     * child's function has ended, so before the deadline a child without an
+     * outcome gave up. At the deadline the wait simply ran out, and the child
+     * may be hard at work. Which side of the deadline the parent woke on is
+     * read off a clock, so the last few seconds before it count as after.
+     */
+    gaveUpMarginMs: number;
+    /**
+     * The longest the reconciler waits for a row another session holds
+     * before it leaves that run for its next pass.
+     */
+    reconcileLockWaitMs: number;
+    /**
+     * A job's slot, or a run that is due to be ended, that this process has
+     * found held by another session for this long is reported: logged, and
+     * counted in what the passes return. Nothing is done about it: the row
+     * is simply taken when it is let go.
+     */
+    heldRowReportMs: number;
+    /**
      * The longest one phase may work, whatever its run or child was given.
      * A phase is one Inngest step, and Inngest gives up on a step after two
      * hours and runs it again; a phase has to end before that.
@@ -110,6 +131,9 @@ export const DEFAULT_SCHEDULER_CONFIG: SchedulerConfig = {
     finishAllowanceMs: 15 * 60_000,
     cancelCheckMs: 5_000,
     cancelNotifyTimeoutMs: 5_000,
+    gaveUpMarginMs: 5_000,
+    reconcileLockWaitMs: 250,
+    heldRowReportMs: 60_000,
     phaseMaxMs: 110 * 60_000,
     limits: {
         maxChildren: 12,

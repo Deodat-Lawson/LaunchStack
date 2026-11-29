@@ -9,14 +9,16 @@ import {
     claimDispatch,
     claimDueDispatches,
     deliverDispatch,
-    dispatchBacklog,
     drainDispatches,
 } from "../src/dispatch";
+import { builtinWorkflows } from "../src/builtin";
 import { createJob } from "../src/jobs";
 import type { DispatchMessage, RunPublisher } from "../src/ports";
 import { cancelRun, claimRun } from "../src/runs";
+import { createScheduler } from "../src/service";
 import { recordingPublisher } from "../src/testing";
 import { runSchedulerTick } from "../src/tick";
+import { createWorkflowRegistry } from "../src/workflow";
 
 import {
     TEST_DATABASE_URL,
@@ -257,12 +259,18 @@ describe.skipIf(!TEST_DATABASE_URL)("dispatch outbox (integration)", () => {
         });
     });
 
-    it("reports the outbox depth and the age of its oldest row", async () => {
+    it("the service's backlog reports the outbox depth and the age of its oldest row", async () => {
         const { dispatchId } = await queuedRun();
         ctx.clock.advance(90_000);
-        const backlog = await dispatchBacklog(ctx.deps);
-        expect(backlog.pending).toBeGreaterThanOrEqual(1);
-        expect(backlog.oldestPendingAgeMs).toBeGreaterThanOrEqual(90_000);
+        const scheduler = createScheduler({
+            db: ctx.handle.db,
+            clock: ctx.clock,
+            registry: createWorkflowRegistry([...builtinWorkflows]),
+            publisher: recordingPublisher(),
+        });
+        const backlog = await scheduler.backlog();
+        expect(backlog.pendingDispatches).toBeGreaterThanOrEqual(1);
+        expect(backlog.oldestPendingDispatchAgeMs).toBeGreaterThanOrEqual(90_000);
         expect(dispatchId).toBeGreaterThan(0);
     });
 

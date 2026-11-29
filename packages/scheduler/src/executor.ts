@@ -24,6 +24,9 @@
  * token or time ceiling, a model the workspace cannot use — ends the run (or
  * the child) with a named error at once. Anything else is thrown, so Inngest
  * retries the step; if it gives up, `failRun` / `failChild` records that.
+ * Whatever a step throws, from its first read to its last write, is logged
+ * once under the run's id and thrown on in words (`stepFault`): the driver's
+ * own message for a failed statement is the statement and its parameters.
  */
 import {
     AgentAbortedError,
@@ -65,7 +68,7 @@ import {
     type RunOutcome,
 } from "./runs";
 import type { ChildTaskStatus, RunStatus, SchedulerChildTaskRow, SchedulerRunRow } from "./schema";
-import { describeError, jsonWithin, storableText } from "./text";
+import { describeError, jsonWithin, stackWithoutMessage, storableText } from "./text";
 import { addUsage, EMPTY_USAGE, type JsonObject, type JsonValue, type TokenUsage } from "./types";
 import {
     isValidChildKey,
@@ -190,6 +193,9 @@ interface TerminalFault {
     errorMessage: string;
 }
 
+/** The step an error line names. A child's claim and its work are both "child". */
+type StepPhase = "claim" | "plan" | "child" | "finish";
+
 function messageOf(error: unknown): string {
     return error instanceof Error && error.message ? error.message : String(error);
 }
@@ -243,20 +249,53 @@ function mayPass(error: unknown): boolean {
  */
 function phaseFault(
     error: unknown,
-    signal: AbortSignal,
+    phase: { context: { signal: AbortSignal }; budgetMs: number; capped: boolean },
     lastAttempt: boolean
 ): TerminalFault | null {
+    const { signal } = phase.context;
     if (!lastAttempt && !signal.aborted && mayPass(error)) return null;
     const fault = terminalFaultOf(error);
-    if (fault) return fault;
-    if (signal.aborted) {
-        return {
-            status: "timed_out",
-            errorCode: "deadline_exceeded",
-            errorMessage: "The phase ran out of time before it finished",
-        };
+    if (signal.aborted || fault?.status === "timed_out") {
+        // Stopped at the longest one step may work, with the run's own limit
+        // still ahead: a different thing to put right than a run that ran
+        // out of its time, so it gets a name of its own.
+        if (phase.capped) {
+            return {
+                status: "timed_out",
+                errorCode: "phase_time_limit",
+                errorMessage: `The phase was stopped after ${lengthOf(phase.budgetMs)}, the longest one phase may work; the run's own time limit had not been reached. Split the work into child tasks.`,
+            };
+        }
+        return (
+            fault ?? {
+                status: "timed_out",
+                errorCode: "deadline_exceeded",
+                errorMessage: "The phase ran out of time before it finished",
+            }
+        );
     }
-    return null;
+    return fault;
+}
+
+function lengthOf(ms: number): string {
+    return ms >= 60_000 ? `${Math.round(ms / 60_000)} minutes` : `${Math.round(ms / 1000)} seconds`;
+}
+
+/** What a step knows about the run it is for, as far as it has got: for its error line. */
+interface StepSubject {
+    runId?: number;
+    taskId?: number;
+    childKey?: string;
+    traceId?: string;
+}
+
+/** What `failRun` / `failChild` record: the host's words, never a statement and its parameters. */
+function failureText(error: string, fallback: string): string {
+    const text = error.trim();
+    if (text === "") return fallback;
+    // The driver's message for a failed statement is the statement and its
+    // parameters: whatever was being written, on a row subapps can read.
+    return text.startsWith("Failed query") ? "A database statement failed" : text;
 }
 
 function scopeOf(run: SchedulerRunRow, workflow: WorkflowDefinition | undefined): RunScope {
@@ -289,12 +328,15 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
     ): {
         context: WorkflowContext;
         budgetMs: number;
+        /** The phase was given less than it asked for: the most one step may work. */
+        capped: boolean;
         wasCalledOff: () => boolean;
         close: () => void;
     } {
         const controller = new AbortController();
         // Never longer than one step may run, whatever the run was given.
         const budget = Math.max(1000, Math.min(budgetMs, deps.config.phaseMaxMs));
+        const capped = budgetMs > deps.config.phaseMaxMs;
         const timer = setTimeout(() => controller.abort(), budget);
         let stopped = false;
         const watch = setInterval(() => {
@@ -328,6 +370,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
         return {
             context,
             budgetMs: budget,
+            capped,
             wasCalledOff: () => stopped,
             close: () => {
                 clearTimeout(timer);
@@ -343,12 +386,15 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
     };
 
     /**
-     * Was this child called off? Only a cancelled run does that. A child whose
-     * parent merely stopped waiting carries on, to record what it did.
+     * Is this child's outcome no longer wanted? True once its row has been
+     * closed under it: its run was cancelled, it was recorded as given up, or
+     * it was closed as silent. Whatever it handed in now would be refused, so
+     * it stops spending. A child whose parent merely stopped waiting still
+     * owes its outcome and carries on, to record what it did.
      */
     const childCalledOff = (taskId: number) => async (): Promise<boolean> => {
         const row = await loadChildTaskRow(deps.db, taskId);
-        return !row || row.status === "cancelled";
+        return !row || !owesOutcome(row);
     };
 
     /** What a parent step reports when its run ended while the step was working. */
@@ -502,37 +548,56 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
     const spent = (meter: PhaseMeter, before?: TokenUsage | null): TokenUsage | undefined =>
         meter.usage.modelCalls > 0 ? addUsage(before, meter.usage) : undefined;
 
+    /** Errors `stepFault` made: already logged, already in words. */
+    const reported = new WeakSet<Error>();
+
     /**
-     * A phase failed with something nobody classified: log it under the
-     * run's trace id, where the runbook sends an operator, and hand the host
-     * an error whose message a person can read. The host runs the step again.
+     * A step failed with something nobody classified: log it under the run's
+     * trace id, where the runbook sends an operator, and hand the host an
+     * error whose message a person can read. The host runs the step again.
+     * The stack is logged without the error's message, which for a failed
+     * statement is everything that was being written.
      */
-    function retryable(
-        error: unknown,
-        run: SchedulerRunRow,
-        phase: "plan" | "child" | "finish",
-        detail: Record<string, unknown> = {}
-    ): Error {
+    function stepFault(error: unknown, phase: StepPhase, subject: StepSubject): Error {
+        if (error instanceof Error && reported.has(error)) return error;
         const message = describeError(error);
         deps.logger.error(
-            {
-                traceId: run.traceId,
-                runId: run.id,
-                phase,
-                ...detail,
-                error: message,
-                stack: error instanceof Error ? error.stack : undefined,
-            },
+            { ...subject, phase, error: message, stack: stackWithoutMessage(error) },
             "scheduler phase failed; the step will be tried again if it has attempts left"
         );
-        return new Error(message, { cause: error });
+        const fault = new Error(message, { cause: error });
+        reported.add(fault);
+        return fault;
+    }
+
+    /**
+     * Run a step so that whatever it throws goes through `stepFault`: also a
+     * database that is away at the step's first read, and a write that fails
+     * while recording how a phase ended. The step fills in `subject` as it
+     * learns whose work this is.
+     */
+    function step<Args extends { runId?: number; taskId?: number }, Result>(
+        phase: StepPhase,
+        work: (args: Args, subject: StepSubject) => Promise<Result>
+    ): (args: Args) => Promise<Result> {
+        return async args => {
+            const subject: StepSubject = {};
+            if (args.runId !== undefined) subject.runId = args.runId;
+            if (args.taskId !== undefined) subject.taskId = args.taskId;
+            try {
+                return await work(args, subject);
+            } catch (error) {
+                throw stepFault(error, phase, subject);
+            }
+        };
     }
 
     const executor: RunExecutor = {
-        async claim({ runId, claimToken }) {
+        claim: step("claim", async ({ runId, claimToken }, subject) => {
             const result = await claimRun(deps, { runId, claimToken });
             if (!result.claimed) return { state: "skipped", runId, reason: result.reason };
             const run = result.run;
+            subject.traceId = run.traceId;
             const scope = scopeOf(run, registry.get(run.subapp, run.workflow));
             deps.logger.info(
                 {
@@ -556,11 +621,12 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 createdBy: scope.createdBy,
                 traceId: scope.traceId,
             };
-        },
+        }),
 
-        async plan({ runId, claimToken, lastAttempt = true }) {
+        plan: step("plan", async ({ runId, claimToken, lastAttempt = true }, subject) => {
             const run = await loadRunRow(deps.db, runId);
             if (!run) return { state: "stopped", runId, reason: "not_found" };
+            subject.traceId = run.traceId;
             if (isTerminalRunStatus(run.status)) {
                 return { state: "finished", runId, status: run.status };
             }
@@ -702,133 +768,149 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 return delegated(saved.run, saved.children);
             } catch (error) {
                 if (phase.wasCalledOff()) return endedUnderneath(run, "plan");
-                const fault = phaseFault(error, phase.context.signal, lastAttempt);
-                if (!fault) throw retryable(error, run, "plan");
-                return finished(await endRun(run, claimToken, { ...fault, usage: spent(meter) }));
-            } finally {
-                phase.close();
-            }
-        },
-
-        async finish({ runId, claimToken, gaveUp, lastAttempt = true }) {
-            const settled = await settleChildren(deps, { runId, claimToken, gaveUp });
-            if (!settled.settled) {
-                if (settled.reason === "terminal" && settled.run) {
-                    return { state: "finished", runId, status: settled.run.status };
-                }
-                return { state: "stopped", runId, reason: settled.reason };
-            }
-            const { run, children } = settled;
-            const finished = (status: RunStatus | null): FinishStepResult =>
-                status === null
-                    ? { state: "stopped", runId, reason: "lost_claim" }
-                    : { state: "finished", runId, status };
-
-            if (children.length === 0) {
-                return finished(
-                    await endRun(run, claimToken, {
-                        status: "failed",
-                        errorCode: "no_plan",
-                        errorMessage: "The run reached its last phase without a result or a plan",
-                    })
-                );
-            }
-            const missing = missingChildren(children);
-            if (missing.length > 0 && !run.allowPartialResults) {
-                return finished(
-                    await endRun(run, claimToken, {
-                        status: "failed",
-                        errorCode: "children_failed",
-                        errorMessage: `${missing.length} of ${children.length} child tasks did not deliver, and this job does not allow partial results: ${missing
-                            .map(item => item.childKey)
-                            .join(", ")}`,
-                        missing,
-                    })
-                );
-            }
-            const workflow = registry.get(run.subapp, run.workflow);
-            if (!workflow) {
-                return finished(
-                    await endRun(run, claimToken, {
-                        status: "failed",
-                        errorCode: "workflow_not_registered",
-                        errorMessage: `This worker has no workflow "${run.workflow}" registered for subapp "${run.subapp}"`,
-                        missing,
-                    })
-                );
-            }
-            const input = parseInput(workflow, run);
-            const outcomes: ChildOutcomeView[] = children.map(child => ({
-                id: child.childKey,
-                title: child.title,
-                status: child.status,
-                result: child.status === "succeeded" ? (child.result ?? null) : null,
-                error: child.status === "succeeded" ? null : (child.errorMessage ?? child.status),
-            }));
-
-            // The last phase runs past the deadline on purpose: the deadline is
-            // when the parent stops waiting, and what it has by then is still
-            // worth writing up. It gets most of the finish allowance; the
-            // reconciler times the run out if it overruns that.
-            const phase = openPhase(
-                run,
-                input.ok ? input.input : run.input,
-                Math.max(30_000, deps.config.finishAllowanceMs - 60_000),
-                runEnded(runId)
-            );
-            const meter = newPhaseMeter();
-            try {
-                let result: JsonValue;
-                let usage: TokenUsage = EMPTY_USAGE;
-                if (workflow.synthesize) {
-                    result = await workflow.synthesize(phase.context, outcomes);
-                } else {
-                    const agent = await loadAgent(workflow, phase.context);
-                    const synthesized = await runSynthesisPhase({
-                        workflow,
-                        agent,
-                        context: phase.context,
-                        models,
-                        budgetMs: phase.budgetMs,
-                        meter,
-                        outcomes,
-                        missing,
-                    });
-                    result = synthesized.output;
-                    usage = synthesized.usage;
-                }
-                const stored = jsonWithin(result, limits.maxResultBytes);
-                if (!stored.fits) {
-                    throw new WorkflowError(
-                        "result_too_large",
-                        `The result is not JSON within ${limits.maxResultBytes} bytes`
-                    );
-                }
-                return finished(
-                    await endRun(run, claimToken, {
-                        status: missing.length > 0 ? "partial" : "succeeded",
-                        result: stored.value,
-                        missing,
-                        usage: addUsage(run.usage, usage),
-                    })
-                );
-            } catch (error) {
-                if (phase.wasCalledOff()) return endedUnderneath(run, "finish");
-                const fault = phaseFault(error, phase.context.signal, lastAttempt);
-                if (!fault) throw retryable(error, run, "finish");
+                const fault = phaseFault(error, phase, lastAttempt);
+                if (!fault) throw stepFault(error, "plan", subject);
                 return finished(
                     await endRun(run, claimToken, {
                         ...fault,
-                        missing,
-                        usage: spent(meter, run.usage),
+                        usage: spent(meter),
+                        modelId: meter.modelId,
                     })
                 );
             } finally {
                 phase.close();
             }
-        },
+        }),
 
-        async claimChild({ taskId, claimToken }) {
+        finish: step(
+            "finish",
+            async ({ runId, claimToken, gaveUp, lastAttempt = true }, subject) => {
+                const settled = await settleChildren(deps, { runId, claimToken, gaveUp });
+                if (!settled.settled) {
+                    if (settled.reason === "terminal" && settled.run) {
+                        return { state: "finished", runId, status: settled.run.status };
+                    }
+                    return { state: "stopped", runId, reason: settled.reason };
+                }
+                const { run, children } = settled;
+                subject.traceId = run.traceId;
+                const finished = (status: RunStatus | null): FinishStepResult =>
+                    status === null
+                        ? { state: "stopped", runId, reason: "lost_claim" }
+                        : { state: "finished", runId, status };
+
+                if (children.length === 0) {
+                    return finished(
+                        await endRun(run, claimToken, {
+                            status: "failed",
+                            errorCode: "no_plan",
+                            errorMessage:
+                                "The run reached its last phase without a result or a plan",
+                        })
+                    );
+                }
+                const missing = missingChildren(children);
+                if (missing.length > 0 && !run.allowPartialResults) {
+                    return finished(
+                        await endRun(run, claimToken, {
+                            status: "failed",
+                            errorCode: "children_failed",
+                            errorMessage: `${missing.length} of ${children.length} child tasks did not deliver, and this job does not allow partial results: ${missing
+                                .map(item => item.childKey)
+                                .join(", ")}`,
+                            missing,
+                        })
+                    );
+                }
+                const workflow = registry.get(run.subapp, run.workflow);
+                if (!workflow) {
+                    return finished(
+                        await endRun(run, claimToken, {
+                            status: "failed",
+                            errorCode: "workflow_not_registered",
+                            errorMessage: `This worker has no workflow "${run.workflow}" registered for subapp "${run.subapp}"`,
+                            missing,
+                        })
+                    );
+                }
+                const input = parseInput(workflow, run);
+                const outcomes: ChildOutcomeView[] = children.map(child => ({
+                    id: child.childKey,
+                    title: child.title,
+                    status: child.status,
+                    result: child.status === "succeeded" ? (child.result ?? null) : null,
+                    error:
+                        child.status === "succeeded" ? null : (child.errorMessage ?? child.status),
+                }));
+
+                // The last phase runs past the deadline on purpose: the deadline is
+                // when the parent stops waiting, and what it has by then is still
+                // worth writing up. It gets most of the finish allowance; the
+                // reconciler times the run out if it overruns that.
+                const phase = openPhase(
+                    run,
+                    input.ok ? input.input : run.input,
+                    Math.max(30_000, deps.config.finishAllowanceMs - 60_000),
+                    runEnded(runId)
+                );
+                const meter = newPhaseMeter();
+                try {
+                    let result: JsonValue;
+                    let usage: TokenUsage = EMPTY_USAGE;
+                    let modelId: string | null = null;
+                    if (workflow.synthesize) {
+                        result = await workflow.synthesize(phase.context, outcomes);
+                    } else {
+                        const agent = await loadAgent(workflow, phase.context);
+                        const synthesized = await runSynthesisPhase({
+                            workflow,
+                            agent,
+                            context: phase.context,
+                            models,
+                            budgetMs: phase.budgetMs,
+                            meter,
+                            outcomes,
+                            missing,
+                        });
+                        result = synthesized.output;
+                        usage = synthesized.usage;
+                        modelId = synthesized.modelId;
+                    }
+                    const stored = jsonWithin(result, limits.maxResultBytes);
+                    if (!stored.fits) {
+                        throw new WorkflowError(
+                            "result_too_large",
+                            `The result is not JSON within ${limits.maxResultBytes} bytes`
+                        );
+                    }
+                    return finished(
+                        await endRun(run, claimToken, {
+                            status: missing.length > 0 ? "partial" : "succeeded",
+                            result: stored.value,
+                            missing,
+                            usage: addUsage(run.usage, usage),
+                            modelId,
+                        })
+                    );
+                } catch (error) {
+                    if (phase.wasCalledOff()) return endedUnderneath(run, "finish");
+                    const fault = phaseFault(error, phase, lastAttempt);
+                    if (!fault) throw stepFault(error, "finish", subject);
+                    return finished(
+                        await endRun(run, claimToken, {
+                            ...fault,
+                            missing,
+                            usage: spent(meter, run.usage),
+                            modelId: meter.modelId,
+                        })
+                    );
+                } finally {
+                    phase.close();
+                }
+            }
+        ),
+
+        claimChild: step("child", async ({ taskId, claimToken }, subject) => {
             const result = await claimChildTask(deps, { taskId, claimToken });
             if (!result.claimed) {
                 return {
@@ -838,6 +920,8 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     status: result.task?.status ?? null,
                 };
             }
+            subject.runId = result.run.id;
+            subject.traceId = result.run.traceId;
             const scope = scopeOf(result.run, registry.get(result.run.subapp, result.run.workflow));
             return {
                 state: "claimed",
@@ -848,11 +932,13 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 usageFeature: scope.usageFeature,
                 createdBy: scope.createdBy,
             };
-        },
+        }),
 
-        async executeChild({ taskId, claimToken, lastAttempt = true }) {
+        executeChild: step("child", async ({ taskId, claimToken, lastAttempt = true }, subject) => {
             const task = await loadChildTaskRow(deps.db, taskId);
             if (!task) return { taskId, childKey: null, status: "skipped", late: false };
+            subject.runId = task.runId;
+            subject.childKey = task.childKey;
             const done = (row: SchedulerChildTaskRow): ChildStepResult => ({
                 taskId,
                 childKey: row.childKey,
@@ -866,9 +952,14 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
             if (!owesOutcome(task)) return done(task);
             const run = await loadRunRow(deps.db, task.runId);
             if (!run) return { taskId, childKey: task.childKey, status: "skipped", late: false };
+            subject.traceId = run.traceId;
 
             const record = async (outcome: Parameters<typeof recordChildOutcome>[1]["outcome"]) => {
-                const recorded = await recordChildOutcome(deps, { taskId, claimToken, outcome });
+                const recorded = await recordChildOutcome(deps, {
+                    taskId,
+                    claimToken,
+                    outcome,
+                });
                 return done(recorded.recorded ? recorded.task : (recorded.task ?? task));
             };
 
@@ -942,8 +1033,10 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                             runId: run.id,
                             taskId,
                             childKey: task.childKey,
+                            status: now?.status ?? null,
+                            errorCode: now?.errorCode ?? null,
                         },
-                        "scheduler stopped a child: its run was cancelled"
+                        "scheduler stopped a child: its outcome was no longer wanted"
                     );
                     return done(now ?? task);
                 }
@@ -961,7 +1054,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     });
                 }
                 if (!fault || (!lastAttempt && mayPass(error))) {
-                    throw retryable(error, run, "child", { taskId, childKey: task.childKey });
+                    throw stepFault(error, "child", subject);
                 }
                 return record({
                     status: "failed",
@@ -972,7 +1065,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
             } finally {
                 phase.close();
             }
-        },
+        }),
 
         async failRun({ runId, claimToken, error }) {
             const result = await finishRun(deps, {
@@ -981,7 +1074,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 outcome: {
                     status: "failed",
                     errorCode: "run_failed",
-                    errorMessage: error.trim() || "The run failed",
+                    errorMessage: failureText(error, "The run failed"),
                 },
             });
             if (!result.finished && result.reason !== "already_terminal") {
@@ -999,7 +1092,7 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                 outcome: {
                     status: "failed",
                     errorCode: "child_failed",
-                    errorMessage: error.trim() || "The child task failed",
+                    errorMessage: failureText(error, "The child task failed"),
                 },
             });
         },

@@ -137,12 +137,18 @@ describe.skipIf(!TEST_DATABASE_URL)(
     () => {
         let ctx: TestContext;
         let token = 0;
+        /** Sequences played by every test of this run, for the line printed at the end. */
+        let playedInAll = 0;
 
         beforeAll(async () => {
             ctx = await openTestContext("lifecycle-sweep", { now: START });
         });
         afterAll(async () => {
             await ctx?.close();
+            // Evidence of how much was tried: the number is quoted elsewhere.
+            console.log(
+                `lifecycle sweep (${process.env.SCHEDULER_SWEEP ?? "default"}): ${playedInAll} sequences played`
+            );
         });
 
         /** Carry one run from queued to its end, as the Inngest functions would. */
@@ -434,6 +440,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
             let played = 0;
             for (const sequence of sequences) {
                 played += 1;
+                playedInAll += 1;
                 for (const rule of await play(variant, sequence, manner)) {
                     const list = byRule.get(rule) ?? [];
                     list.push(describeSequence(sequence));

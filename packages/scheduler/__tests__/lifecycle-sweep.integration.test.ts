@@ -25,7 +25,7 @@
  * reconciler passes go by, and checks the end state against the rules.
  *
  * How much it tries is set by `SCHEDULER_SWEEP`, because the whole of it
- * takes the better part of an hour:
+ * takes about a quarter of an hour:
  *
  * - unset (every test run): each single operation at each stage, on a
  *   one-time and on an hourly job, and on the one-time job every two of the

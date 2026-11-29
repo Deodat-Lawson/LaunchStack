@@ -544,3 +544,120 @@ describe("purity", () => {
         }
     });
 });
+
+describe("lateness is judged at the moment the loop began working, when one is given", () => {
+    const slot = at("2026-06-01 09:00");
+    // Found ten minutes after its time, against a grace of five.
+    const now = plus(slot, 10 * MINUTE);
+
+    it("a slot that came due after the loop began working is on time, however long it waited", () => {
+        for (const policy of POLICIES) {
+            expect(
+                decideSlot({
+                    schedule: hourly,
+                    slot,
+                    now,
+                    // The loop has been at work since two minutes before the slot.
+                    lateAsOf: plus(slot, -2 * MINUTE),
+                    policy,
+                    graceMs: FIVE_MINUTES,
+                })
+            ).toEqual({
+                action: "run",
+                scheduledInstant: slot,
+                trigger: "schedule",
+                missedSlots: 0,
+                nextRunAt: at("2026-06-01 10:00"),
+            });
+        }
+    });
+
+    it("a slot within the grace of that moment is on time; one past it is missed", () => {
+        const within = decideSlot({
+            schedule: hourly,
+            slot,
+            now,
+            lateAsOf: plus(slot, FIVE_MINUTES),
+            policy: "skip",
+            graceMs: FIVE_MINUTES,
+        });
+        expect(within).toMatchObject({ action: "run", trigger: "schedule" });
+        const past = decideSlot({
+            schedule: hourly,
+            slot,
+            now,
+            lateAsOf: plus(slot, FIVE_MINUTES + 1),
+            policy: "skip",
+            graceMs: FIVE_MINUTES,
+        });
+        expect(past).toMatchObject({ action: "skip", scheduledInstant: slot });
+    });
+
+    it("never judges later than now, and without the moment judges at now", () => {
+        const base = {
+            schedule: hourly,
+            slot,
+            now,
+            policy: "skip" as const,
+            graceMs: FIVE_MINUTES,
+        };
+        const plain = decideSlot(base);
+        expect(plain).toMatchObject({ action: "skip" });
+        expect(decideSlot({ ...base, lateAsOf: plus(now, HOUR) })).toEqual(plain);
+        expect(decideSlot({ ...base, lateAsOf: now })).toEqual(plain);
+    });
+
+    it("skip resumes at the first slot not missed as of that moment, which may already be due", () => {
+        // Every minute, found twelve minutes late; the loop began working
+        // two minutes ago. Grace three minutes.
+        const everyMinute = parseSchedule({ kind: "interval", everySeconds: 60 });
+        const first = at("2026-06-01 09:00");
+        const found = plus(first, 12 * MINUTE);
+        const decision = decideSlot({
+            schedule: everyMinute,
+            slot: first,
+            now: found,
+            lateAsOf: plus(found, -2 * MINUTE),
+            policy: "skip",
+            graceMs: 3 * MINUTE,
+        });
+        // Judged at 09:10: slots before 09:07 are missed, 09:07 is not.
+        expect(decision).toEqual({
+            action: "skip",
+            scheduledInstant: first,
+            missedSlots: 6,
+            nextRunAt: at("2026-06-01 09:07"),
+        });
+    });
+
+    it("catch_up_once still runs the most recent slot that has passed by now", () => {
+        const decision = decideSlot({
+            schedule: hourly,
+            slot,
+            now: plus(slot, 3 * HOUR + 10 * MINUTE),
+            lateAsOf: plus(slot, HOUR),
+            policy: "catch_up_once",
+            graceMs: FIVE_MINUTES,
+        });
+        expect(decision).toEqual({
+            action: "run",
+            scheduledInstant: at("2026-06-01 12:00"),
+            trigger: "catch_up",
+            missedSlots: 3,
+            nextRunAt: at("2026-06-01 13:00"),
+        });
+    });
+
+    it("still refuses a slot that is not due yet", () => {
+        expect(() =>
+            decideSlot({
+                schedule: hourly,
+                slot,
+                now: plus(slot, -1),
+                lateAsOf: plus(slot, -HOUR),
+                policy: "skip",
+                graceMs: FIVE_MINUTES,
+            })
+        ).toThrow(RangeError);
+    });
+});

@@ -315,7 +315,9 @@ async function oneTimeJob(
         subapp: "scheduler",
         workflow: "smoke",
         name,
-        schedule: { kind: "once", at: new Date() },
+        // The scheduler's own time, which is the database's: the worker goes
+        // by that clock, not by this machine's.
+        schedule: { kind: "once", at: await stage.scheduler.now() },
         input,
         ...overrides,
     });
@@ -518,7 +520,7 @@ const scenarios: Array<{
                     ).filter(line => among.has((JSON.parse(line) as { jobId: number }).jobId))
                         .length;
                 // Waves of 20 jobs due at one instant, a random part of a second
-                // ahead so the two loops' rhythms cannot line up against it. At
+                // ahead so the two workers' rhythms cannot line up against it. At
                 // least three waves, and more until each loop has created some of
                 // the runs: if one worker took them all, nothing was contested.
                 const jobIds: number[] = [];
@@ -526,7 +528,11 @@ const scenarios: Array<{
                 let byFirst = 0;
                 let bySecond = 0;
                 while (waves < 12 && (waves < 3 || byFirst === 0 || bySecond === 0)) {
-                    const at = new Date(Date.now() + 800 + Math.floor(Math.random() * 1000));
+                    const at = new Date(
+                        (await stage.scheduler.now()).getTime() +
+                            800 +
+                            Math.floor(Math.random() * 1000)
+                    );
                     const created = await Promise.all(
                         Array.from({ length: 20 }, (_, index) =>
                             stage.scheduler.jobs.create({
@@ -661,12 +667,12 @@ const scenarios: Array<{
                 const eventId = pendingDispatch.eventId;
                 const nextAttemptAt = pendingDispatch.nextAttemptAt.getTime();
                 check.fact(
-                    `the next send is due ${Math.round((nextAttemptAt - Date.now()) / 1000)} s from now (${iso(pendingDispatch.nextAttemptAt)})`
+                    `the next send is due ${Math.round((nextAttemptAt - (await stage.scheduler.now()).getTime()) / 1000)} s from now (${iso(pendingDispatch.nextAttemptAt)})`
                 );
 
                 run("docker", ["start", CONTAINER]);
                 await inngestSynced(stage.inngestPort, stage.workerA.port);
-                const margin = nextAttemptAt - Date.now();
+                const margin = nextAttemptAt - (await stage.scheduler.now()).getTime();
                 if (margin <= 0) {
                     throw new Error(
                         "the harness was too slow: Inngest was not back before the next send was due, so this run proves nothing about retries"
@@ -781,7 +787,7 @@ const scenarios: Array<{
             // gives up on it, fifteen seconds later.
             run("docker", ["pause", CONTAINER]);
             try {
-                const base = Date.now();
+                const base = (await stage.scheduler.now()).getTime();
                 // The first job gets a send stuck. The other four come due
                 // while it is.
                 const offsets = [1500, 5000, 8000, 11_000, 14_000];
@@ -851,7 +857,7 @@ const scenarios: Array<{
                 };
                 check.expect(
                     (ready.scheduler?.lastTickAgeMs ?? Infinity) < 3500,
-                    `/readyz shows the two loops apart: last slot pass ${ready.scheduler?.lastTickAgeMs} ms ago, last sending pass ${ready.scheduler?.lastDrainAgeMs} ms ago`
+                    `/readyz shows the loops apart: last slot pass ${ready.scheduler?.lastTickAgeMs} ms ago, last sending pass ${ready.scheduler?.lastDrainAgeMs} ms ago`
                 );
                 check.expect(
                     (await Promise.all(jobs.map(job => runOf(job.id)))).every(
@@ -1099,6 +1105,54 @@ const scenarios: Array<{
         },
     },
     {
+        id: "run-again",
+        title: "A one-time job whose run failed is completed, and can still be run again by hand: the new run is carried out and the job stays completed",
+        async run(stage: Stage, check: Check) {
+            const job = await oneTimeJob(stage, "E2E run again", {
+                children: 2,
+                failChildren: ["part-1"],
+            });
+            const first = await finishedRun(stage, job.id, 120_000);
+            const completed = await stage.scheduler.jobs.get(stage.companyId, job.id);
+            check.expect(
+                first.status === "failed" && completed?.status === "completed",
+                `run ${first.id} failed (${first.errorCode}) and the one-time job is completed, with no next slot`
+            );
+            // The runbook's remedy for a failed run, here with an input that
+            // will not fail: run it now.
+            const again = await stage.online.jobs.runNow(stage.companyId, job.id, {
+                input: { children: 2 },
+            });
+            check.expect(
+                again.created && again.run.trigger === "manual" && again.run.id !== first.id,
+                `run-now on the completed job started run ${again.run.id} (trigger ${again.run.trigger})`
+            );
+            const second = await waitUntil(
+                `run ${again.run.id} to finish`,
+                async () => {
+                    const full = await stage.scheduler.runs.get(stage.companyId, again.run.id);
+                    return full?.finishedAt ? full : null;
+                },
+                120_000
+            );
+            check.expect(
+                second.status === "succeeded" &&
+                    second.children.length === 2 &&
+                    second.children.every(child => child.status === "succeeded"),
+                `it was carried out: ${second.status}, both children succeeded`
+            );
+            const after = await stage.scheduler.jobs.get(stage.companyId, job.id);
+            const runs = await stage.scheduler.runs.list({
+                companyId: stage.companyId,
+                jobId: job.id,
+            });
+            check.expect(
+                after?.status === "completed" && after.nextRunAt === null && runs.length === 2,
+                "the job is still completed, with the failed run and the one that replaced it in its history"
+            );
+        },
+    },
+    {
         id: "cancel",
         title: "Cancelling a run that is waiting for children ends it and them, stops the work under way within seconds, and nothing overwrites that later",
         async run(stage: Stage, check: Check) {
@@ -1120,9 +1174,8 @@ const scenarios: Array<{
                 },
                 60_000
             );
-            // "running" is set when a child is claimed; its work starts with
-            // the step after that. Three seconds on, both are well into their
-            // minute (cancelled any sooner, a child may simply never start).
+            // A child is claimed in the step that does its work. Three seconds
+            // on, both are well into their minute.
             await sleep(3000);
             // This process has no line to Inngest, like the operator CLI: the
             // cancellation is written to the database and nothing else.
@@ -1270,6 +1323,191 @@ const scenarios: Array<{
         },
     },
     {
+        id: "cancel-after-end",
+        title: "A child still working after its run has ended is stopped by cancelling that run: its work stops within seconds and its row stays cancelled",
+        async run(stage: Stage, check: Check) {
+            // The parent has 8 s; part-2 would work for a minute and a half.
+            const job = await oneTimeJob(
+                stage,
+                "E2E cancel after end",
+                { children: 2, slowChildren: { "part-2": 90_000 } },
+                { allowPartialResults: true, runTimeoutSeconds: 8, childTimeoutSeconds: 300 }
+            );
+            const run = await finishedRun(stage, job.id, 120_000);
+            const straggler = run.children.find(child => child.childKey === "part-2");
+            check.expect(
+                run.status === "partial" &&
+                    straggler?.status === "timed_out" &&
+                    straggler.finishedAt === null,
+                `run ${run.id} finished partial without part-2, which is still working`
+            );
+            await sleep(1000);
+            const cancelledAt = Date.now();
+            const result = await stage.online.runs.cancel(
+                stage.companyId,
+                run.id,
+                "stop what is still running"
+            );
+            check.expect(
+                !result.cancelled &&
+                    result.run.status === "partial" &&
+                    result.childrenStopped === 1,
+                `the run is over and stays ${result.run.status} (cancelled: ${result.cancelled}); the call stopped ${result.childrenStopped} child`
+            );
+            const stopped = await waitUntil(
+                "the worker to stop part-2's work",
+                async () => {
+                    const lines = linesInWorkerLog(
+                        stage.workerA,
+                        line =>
+                            line.includes(
+                                '"msg":"scheduler stopped a child: its run was cancelled"'
+                            ) && line.includes(`"runId":${run.id},`)
+                    );
+                    return lines.length >= 1 ? lines : null;
+                },
+                30_000
+            );
+            const stoppedAfter =
+                Date.parse((JSON.parse(stopped[0]!) as { time: string }).time) - cancelledAt;
+            check.expect(
+                stoppedAfter < 10_000,
+                `the worker stopped part-2's work ${stoppedAfter} ms after the cancel (it looks every 5 s), not when its minute and a half was up`
+            );
+            await sleep(6000);
+            const after = await stage.scheduler.runs.get(stage.companyId, run.id);
+            const child = after?.children.find(item => item.childKey === "part-2");
+            check.expect(
+                child?.status === "cancelled" && child.errorCode === "run_cancelled" && !child.late,
+                "part-2 is cancelled, and nothing it did afterwards overwrote that"
+            );
+            check.expect(
+                after?.status === "partial" &&
+                    JSON.stringify(after.result) === JSON.stringify(run.result) &&
+                    JSON.stringify(after.missing) === JSON.stringify(run.missing),
+                "the run's own outcome, result and list of what was missing are as they were"
+            );
+        },
+    },
+    {
+        id: "held-row",
+        title: "A row held by another session holds up nothing: the reconciler steps over the run it cannot end, slots are still taken on time, and the run is ended once the row is let go",
+        async run(stage: Stage, check: Check) {
+            // A run waiting for a child that works for two minutes.
+            const job = await oneTimeJob(
+                stage,
+                "E2E held row",
+                { children: 1, childDelayMs: 120_000 },
+                { runTimeoutSeconds: 600, childTimeoutSeconds: 300 }
+            );
+            const waiting = await waitUntil(
+                "the run to be waiting for its child",
+                async () => {
+                    const [latest] = await stage.scheduler.runs.list({
+                        companyId: stage.companyId,
+                        jobId: job.id,
+                    });
+                    return latest?.status === "waiting_for_children" ? latest : null;
+                },
+                60_000
+            );
+            const jobsDue: Array<Awaited<ReturnType<typeof oneTimeJob>>> = [];
+            let whileHeld: { status: string | undefined; ready: Record<string, unknown> } | null =
+                null;
+            // Another session takes the job's row and keeps it: an operator's
+            // open transaction, say.
+            await stage.handle.client.begin(async held => {
+                await held`
+                    SELECT id FROM pdr_ai_v2_scheduler_jobs WHERE id = ${job.id} FOR UPDATE`;
+                // To the reconciler the run now looks like one whose worker
+                // died: twenty minutes past its deadline. It has to end it,
+                // and for that it needs the row that is held.
+                await stage.handle.client`
+                    UPDATE pdr_ai_v2_scheduler_runs
+                    SET deadline_at = now() - interval '20 minutes'
+                    WHERE id = ${waiting.id}`;
+                const base = (await stage.scheduler.now()).getTime();
+                for (const [index, offset] of [1500, 3500, 5500, 7500, 9500].entries()) {
+                    jobsDue.push(
+                        await oneTimeJob(
+                            stage,
+                            `E2E behind a held row ${index + 1}`,
+                            { children: 0 },
+                            { schedule: { kind: "once", at: new Date(base + offset) } }
+                        )
+                    );
+                }
+                // Twelve seconds: two reconciler passes at least (it runs
+                // every five here), each of which meets the held row.
+                await sleep(12_000);
+                const [stuck] = await stage.scheduler.runs.list({
+                    companyId: stage.companyId,
+                    jobId: job.id,
+                });
+                const ready = (await (
+                    await fetch(`http://127.0.0.1:${stage.workerA.port}/readyz`)
+                ).json()) as { scheduler?: Record<string, unknown> };
+                whileHeld = { status: stuck?.status, ready: ready.scheduler ?? {} };
+            });
+            const during = whileHeld as unknown as {
+                status: string | undefined;
+                ready: {
+                    lastTickAgeMs?: number;
+                    lastReconcileAgeMs?: number;
+                    lastReconcileError?: string | null;
+                };
+            };
+            check.expect(
+                during.status === "waiting_for_children",
+                "while the row was held the reconciler left the run alone (it could not end it)"
+            );
+            const created = await Promise.all(
+                jobsDue.map(async due => {
+                    const [latest] = await stage.scheduler.runs.list({
+                        companyId: stage.companyId,
+                        jobId: due.id,
+                    });
+                    return latest ?? null;
+                })
+            );
+            check.expect(
+                created.every(item => item !== null),
+                "all five jobs that came due meanwhile got their run"
+            );
+            const lateness = created.map(
+                item => item.createdAt.getTime() - item.scheduledInstant.getTime()
+            );
+            check.expect(
+                lateness.every(late => late < 3500),
+                `and on time: created ${lateness.join(", ")} ms after their slots (the loop looks every second)`
+            );
+            check.expect(
+                (during.ready.lastTickAgeMs ?? Infinity) < 3500 &&
+                    (during.ready.lastReconcileAgeMs ?? Infinity) < 8000 &&
+                    during.ready.lastReconcileError === null,
+                `/readyz during the hold: last slot pass ${during.ready.lastTickAgeMs} ms ago, last reconciler pass ${during.ready.lastReconcileAgeMs} ms ago, nothing reported as failed`
+            );
+            // The row is let go: the next reconciler pass ends the run.
+            const ended = await waitUntil(
+                "the reconciler to end the run once the row is free",
+                async () => {
+                    const full = await stage.scheduler.runs.get(stage.companyId, waiting.id);
+                    return full?.finishedAt ? full : null;
+                },
+                30_000
+            );
+            check.expect(
+                ended.status === "timed_out" && ended.errorCode === "deadline_exceeded",
+                `once the row was free the reconciler ended run ${ended.id}: ${ended.status} (${ended.errorCode})`
+            );
+            // Its child is still at its two minutes; call it off.
+            const cleanedUp = await stage.online.runs.cancel(stage.companyId, waiting.id);
+            check.fact(
+                `the child still working under it was called off (${cleanedUp.childrenStopped} child stopped)`
+            );
+        },
+    },
+    {
         id: "worker-killed",
         title: "A worker killed mid-run loses nothing: the run finishes after the worker is back",
         async run(stage: Stage, check: Check) {
@@ -1321,7 +1559,7 @@ const scenarios: Array<{
         id: "kill-switch",
         title: "A worker started with SCHEDULER_ENABLED=false takes no slots and sends nothing, still reports the backlog and still executes runs Inngest hands it; with the switch back on, what waited runs",
         async run(stage: Stage, check: Check) {
-            const farOff = new Date(Date.now() + 365 * 86_400_000);
+            const farOff = new Date((await stage.scheduler.now()).getTime() + 365 * 86_400_000);
             const metric = async (name: string): Promise<number | null> => {
                 const text = await (
                     await fetch(`http://127.0.0.1:${stage.workerA.port}/metrics`)
@@ -1385,7 +1623,8 @@ const scenarios: Array<{
                     `/metrics still reports the backlog with no loop running: ${dueJobs} due job(s), the oldest ${lag} s overdue, ${pending} dispatch(es) pending`
                 );
                 const untouched = await stage.scheduler.jobs.get(stage.companyId, due.id);
-                const overdueMs = Date.now() - due.nextRunAt!.getTime();
+                const overdueMs =
+                    (await stage.scheduler.now()).getTime() - due.nextRunAt!.getTime();
                 check.expect(
                     (await runsOf(due.id)).length === 0 &&
                         untouched?.status === "active" &&
@@ -1474,6 +1713,9 @@ const scenarios: Array<{
                     lastError: string | null;
                     lastDrainAgeMs: number | null;
                     lastDrainError: string | null;
+                    lastReconcileAgeMs: number | null;
+                    lastReconcileError: string | null;
+                    reconciles: number;
                 };
             };
             check.expect(ready.status === "ready", "/readyz says ready");
@@ -1487,6 +1729,12 @@ const scenarios: Array<{
                 ready.scheduler.lastDrainError === null &&
                     (ready.scheduler.lastDrainAgeMs ?? Infinity) < 5000,
                 `and the loop that sends: last pass ${ready.scheduler.lastDrainAgeMs} ms ago, no error`
+            );
+            check.expect(
+                ready.scheduler.lastReconcileError === null &&
+                    ready.scheduler.reconciles > 0 &&
+                    (ready.scheduler.lastReconcileAgeMs ?? Infinity) < 12_000,
+                `and the reconciler, on a loop of its own: ${ready.scheduler.reconciles} passes, the last ${ready.scheduler.lastReconcileAgeMs} ms ago (it runs every 5 s here), nothing it could not do`
             );
             const metrics = await (
                 await fetch(`http://127.0.0.1:${stage.workerA.port}/metrics`)
@@ -1602,7 +1850,7 @@ const scenarios: Array<{
                 subapp: "scheduler",
                 workflow: "brief",
                 name: "E2E real-model brief",
-                schedule: { kind: "once", at: new Date() },
+                schedule: { kind: "once", at: await stage.scheduler.now() },
                 input: {
                     goal: "We are a 10-person startup selling invoicing software to mid-market finance teams. Decide how to price it, and recommend one model.",
                     audience: "the two founders",
@@ -1658,7 +1906,7 @@ const scenarios: Array<{
                 subapp: "scheduler",
                 workflow: "brief",
                 name: "E2E real-model question",
-                schedule: { kind: "once", at: new Date() },
+                schedule: { kind: "once", at: await stage.scheduler.now() },
                 input: {
                     goal: "In two or three sentences: what is the difference between annual recurring revenue and annual contract value?",
                     audience: "a new sales hire",

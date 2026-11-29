@@ -39,6 +39,8 @@ import {
     type SchedulerRunWithChildren,
 } from "@launchstack/scheduler";
 
+import { SCHEDULER_RUN_CANCELLED_EVENT, SCHEDULER_RUN_EVENT } from "../src/server/scheduler/events";
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const ADMIN_URL =
     process.env.SCHEDULER_E2E_ADMIN_DATABASE_URL ??
@@ -227,16 +229,59 @@ async function functionRunsFor(inngestPort: number, eventId: string): Promise<nu
     }
 }
 
+/**
+ * How Inngest itself says a run's function stands: "Running", "Completed",
+ * "Cancelled" or "Failed". A run's claim token is the id of the Inngest
+ * function run that claimed it, so Inngest can be asked about that run by id.
+ * (Its list of runs per event is not used for this: in the dev server that
+ * list calls a function that is still waiting "Completed".) Null when the
+ * run was never claimed or Inngest would not say.
+ */
+async function functionStatusOf(stage: Stage, runId: number): Promise<string | null> {
+    const [row] = await stage.handle.client`
+        SELECT claim_token FROM pdr_ai_v2_scheduler_runs WHERE id = ${runId}`;
+    const inngestRunId = row?.claim_token as string | null | undefined;
+    if (!inngestRunId) return null;
+    try {
+        const response = await fetch(
+            `http://127.0.0.1:${stage.inngestPort}/v1/runs/${inngestRunId}`
+        );
+        if (!response.ok) return null;
+        const body = (await response.json()) as { data?: { status?: string } };
+        return body.data?.status ?? null;
+    } catch {
+        return null;
+    }
+}
+
+/** Stop a worker the way a deploy does, and say how it exited (-1: it had to be killed). */
+async function stopWorker(worker: Worker): Promise<number | null> {
+    signalWorker(worker, "SIGTERM");
+    const code = await Promise.race([worker.exit, sleep(45_000).then(() => -1)]);
+    if (code === -1) signalWorker(worker, "SIGKILL");
+    return code;
+}
+
 // ── Scenarios ────────────────────────────────────────────────────────────────
 
 interface Stage {
+    /**
+     * Creates jobs and reads rows, and cannot reach Inngest: like the operator
+     * CLI. Runs are created and sent by the worker's own loops.
+     */
     scheduler: Scheduler;
+    /**
+     * The same service with a line to Inngest, as the web app has: a run it
+     * starts by hand is sent at once, and Inngest is told of a cancel.
+     */
+    online: Scheduler;
     handle: Db;
     companyId: bigint;
     databaseUrl: string;
     inngestPort: number;
     workerA: Worker;
-    restartWorkerA(): Promise<void>;
+    /** Start the worker again, on the port Inngest knows, with extra environment. */
+    restartWorkerA(extraEnv?: Record<string, string>): Promise<void>;
 }
 
 interface Verdict {
@@ -545,10 +590,8 @@ const scenarios: Array<{
                     `all ${total} runs succeeded`
                 );
             } finally {
-                signalWorker(second, "SIGTERM");
-                const code = await Promise.race([second.exit, sleep(45_000).then(() => -1)]);
+                const code = await stopWorker(second);
                 check.fact(`second worker stopped on SIGTERM with exit code ${code}`);
-                if (code === -1) signalWorker(second, "SIGKILL");
             }
         },
     },
@@ -726,6 +769,136 @@ const scenarios: Array<{
             } finally {
                 // Never leave the server down for the scenarios that follow.
                 spawnSync("docker", ["start", CONTAINER]);
+            }
+        },
+    },
+    {
+        id: "inngest-hang",
+        title: "While Inngest accepts connections and never answers, a send hangs and slots are still taken on time; every run executes once when it answers again",
+        async run(stage: Stage, check: Check) {
+            // Frozen, not stopped: connections are still accepted and nothing
+            // answers, so a send neither fails nor succeeds until the sender
+            // gives up on it, fifteen seconds later.
+            run("docker", ["pause", CONTAINER]);
+            try {
+                const base = Date.now();
+                // The first job gets a send stuck. The other four come due
+                // while it is.
+                const offsets = [1500, 5000, 8000, 11_000, 14_000];
+                const jobs: Array<Awaited<ReturnType<typeof oneTimeJob>>> = [];
+                for (const [index, offset] of offsets.entries()) {
+                    jobs.push(
+                        await oneTimeJob(
+                            stage,
+                            `E2E hang ${index + 1}`,
+                            { children: 0 },
+                            { schedule: { kind: "once", at: new Date(base + offset) } }
+                        )
+                    );
+                }
+                const runOf = async (jobId: number) => {
+                    const [latest] = await stage.scheduler.runs.list({
+                        companyId: stage.companyId,
+                        jobId,
+                    });
+                    return latest ?? null;
+                };
+                const first = await waitUntil(
+                    "the first job's run to exist",
+                    () => runOf(jobs[0]!.id),
+                    30_000
+                );
+                const stuck = await waitUntil(
+                    "the worker to give up on the hanging send",
+                    async () => {
+                        const [line] = linesInWorkerLog(
+                            stage.workerA,
+                            entry =>
+                                entry.includes('"msg":"scheduler dispatch failed;') &&
+                                entry.includes(`"runId":${first.id},`)
+                        );
+                        return line ? (JSON.parse(line) as { time: string; error: string }) : null;
+                    },
+                    60_000
+                );
+                const gaveUpAt = Date.parse(stuck.time);
+                const hung = gaveUpAt - first.createdAt.getTime();
+                check.expect(
+                    stuck.error.includes("timed out") && hung > 14_000,
+                    `the first run's send hung for ${hung} ms and was given up on ("${stuck.error}")`
+                );
+                const during: Array<NonNullable<Awaited<ReturnType<typeof runOf>>>> = [];
+                for (const job of jobs.slice(1)) {
+                    const created = await runOf(job.id);
+                    check.expect(created !== null, `job ${job.id}'s slot was taken`);
+                    during.push(created);
+                }
+                check.expect(
+                    during.every(created => created.createdAt.getTime() < gaveUpAt),
+                    "the other four runs were all created while that send was still hanging"
+                );
+                const lateness = during.map(
+                    created => created.createdAt.getTime() - created.scheduledInstant.getTime()
+                );
+                check.expect(
+                    lateness.every(late => late < 3500),
+                    `they were created ${lateness.join(", ")} ms after their slots (the loop looks every second; a hanging send lasts fifteen)`
+                );
+                const ready = (await (
+                    await fetch(`http://127.0.0.1:${stage.workerA.port}/readyz`)
+                ).json()) as {
+                    scheduler?: { lastTickAgeMs: number | null; lastDrainAgeMs: number | null };
+                };
+                check.expect(
+                    (ready.scheduler?.lastTickAgeMs ?? Infinity) < 3500,
+                    `/readyz shows the two loops apart: last slot pass ${ready.scheduler?.lastTickAgeMs} ms ago, last sending pass ${ready.scheduler?.lastDrainAgeMs} ms ago`
+                );
+                check.expect(
+                    (await Promise.all(jobs.map(job => runOf(job.id)))).every(
+                        created => created?.status === "queued"
+                    ),
+                    "all five runs are queued: none has reached a worker"
+                );
+
+                run("docker", ["unpause", CONTAINER]);
+                await inngestSynced(stage.inngestPort, stage.workerA.port);
+                check.fact("Inngest is answering again");
+                const finished: SchedulerRunWithChildren[] = [];
+                for (const job of jobs) finished.push(await finishedRun(stage, job.id, 180_000));
+                check.expect(
+                    finished.every(done => done.status === "succeeded"),
+                    "all five runs succeeded"
+                );
+                const claims = finished.map(
+                    done =>
+                        linesInWorkerLog(
+                            stage.workerA,
+                            line =>
+                                line.includes('"msg":"scheduler run claimed"') &&
+                                line.includes(`"runId":${done.id},`)
+                        ).length
+                );
+                check.expect(
+                    claims.every(count => count === 1),
+                    `each was claimed by the worker once (${claims.join(", ")})`
+                );
+                const dispatches: Array<Awaited<ReturnType<Scheduler["admin"]["listDispatches"]>>> =
+                    [];
+                for (const done of finished) {
+                    dispatches.push(await stage.scheduler.admin.listDispatches({ runId: done.id }));
+                }
+                check.expect(
+                    dispatches.every(rows => rows.length === 1),
+                    "one dispatch row per run: nothing was dispatched a second time"
+                );
+                // A send given up on may have arrived all the same. Its retry
+                // then finds the run already taken and has nothing to deliver.
+                check.fact(
+                    `the dispatches ended ${dispatches.map(rows => `${rows[0]!.status} after ${rows[0]!.attempts} attempt(s)`).join("; ")}`
+                );
+            } finally {
+                // Never leave the server frozen for the scenarios that follow.
+                spawnSync("docker", ["unpause", CONTAINER]);
             }
         },
     },
@@ -1001,6 +1174,99 @@ const scenarios: Array<{
                 jobAfter?.status === "completed",
                 "a cancelled outcome completes the one-time job, like any terminal outcome"
             );
+            check.fact(
+                `Inngest was told nothing: it lists the run's function as ${await functionStatusOf(stage, waiting.id)}. What stopped the work was the database`
+            );
+        },
+    },
+    {
+        id: "cancel-inngest",
+        title: "A cancel through the service tells Inngest too: the parent function is cancelled where it waits, and the children's work stops",
+        async run(stage: Stage, check: Check) {
+            const job = await oneTimeJob(stage, "E2E cancel through the service", {
+                children: 2,
+                childDelayMs: 60_000,
+            });
+            const waiting = await waitUntil(
+                "both children to be working",
+                async () => {
+                    const [latest] = await stage.scheduler.runs.list({
+                        companyId: stage.companyId,
+                        jobId: job.id,
+                    });
+                    if (latest?.status !== "waiting_for_children") return null;
+                    const full = await stage.scheduler.runs.get(stage.companyId, latest.id);
+                    return full?.children.every(child => child.status === "running") ? full : null;
+                },
+                60_000
+            );
+            await sleep(3000);
+            const before = await functionStatusOf(stage, waiting.id);
+            check.expect(
+                before === "Running",
+                `before the cancel Inngest lists the run's function as ${before}`
+            );
+            // As a subapp cancels: through the service, which writes the
+            // cancellation and then sends Inngest `scheduler/run.cancelled`.
+            const cancelledAt = Date.now();
+            const cancelled = await stage.online.runs.cancel(
+                stage.companyId,
+                waiting.id,
+                "cancelled through the service by the end-to-end check"
+            );
+            check.expect(
+                cancelled.cancelled && cancelled.run.status === "cancelled",
+                "the run is cancelled at once"
+            );
+            const after = await waitUntil(
+                "Inngest to cancel the parent function",
+                async () => {
+                    const status = await functionStatusOf(stage, waiting.id);
+                    return status === "Cancelled" ? status : null;
+                },
+                30_000
+            );
+            check.expect(
+                after === "Cancelled",
+                `Inngest now lists that function as ${after}, within ${Date.now() - cancelledAt} ms of the cancel: it stopped the function where it was waiting on its children`
+            );
+            const stopped = await waitUntil(
+                "the worker to stop both children's work",
+                async () => {
+                    const lines = linesInWorkerLog(
+                        stage.workerA,
+                        line =>
+                            line.includes(
+                                '"msg":"scheduler stopped a child: its run was cancelled"'
+                            ) && line.includes(`"runId":${waiting.id},`)
+                    );
+                    return lines.length >= 2 ? lines : null;
+                },
+                30_000
+            );
+            const stoppedAfter =
+                Math.max(
+                    ...stopped.map(line => Date.parse((JSON.parse(line) as { time: string }).time))
+                ) - cancelledAt;
+            check.expect(
+                stoppedAfter < 10_000,
+                `both children's work stopped ${stoppedAfter} ms after the cancel`
+            );
+            await sleep(6000);
+            const settled = await stage.scheduler.runs.get(stage.companyId, waiting.id);
+            check.expect(
+                settled?.status === "cancelled" &&
+                    settled.result === null &&
+                    settled.children.every(
+                        child => child.status === "cancelled" && child.errorCode === "run_cancelled"
+                    ),
+                "the run and both children are still cancelled, with no result"
+            );
+            const later = await functionStatusOf(stage, waiting.id);
+            check.expect(
+                later === "Cancelled",
+                "Inngest still lists the function as Cancelled once the children have gone: it never went on to its last step"
+            );
         },
     },
     {
@@ -1052,6 +1318,149 @@ const scenarios: Array<{
         },
     },
     {
+        id: "kill-switch",
+        title: "A worker started with SCHEDULER_ENABLED=false takes no slots and sends nothing, still reports the backlog and still executes runs Inngest hands it; with the switch back on, what waited runs",
+        async run(stage: Stage, check: Check) {
+            const farOff = new Date(Date.now() + 365 * 86_400_000);
+            const metric = async (name: string): Promise<number | null> => {
+                const text = await (
+                    await fetch(`http://127.0.0.1:${stage.workerA.port}/metrics`)
+                ).text();
+                const line = text.split("\n").find(entry => entry.startsWith(`${name} `));
+                return line ? Number(line.slice(name.length + 1)) : null;
+            };
+            const runsOf = (jobId: number) =>
+                stage.scheduler.runs.list({ companyId: stage.companyId, jobId });
+
+            const code = await stopWorker(stage.workerA);
+            check.expect(code === 0, `the scheduling worker stopped cleanly (exit code ${code})`);
+            let due: Awaited<ReturnType<typeof oneTimeJob>>;
+            let parked: Awaited<ReturnType<typeof oneTimeJob>>;
+            let parkedRunId: number;
+            try {
+                await stage.restartWorkerA({ SCHEDULER_ENABLED: "false" });
+                const announced = linesInWorkerLog(stage.workerA, line =>
+                    line.includes('"msg":"scheduler loop disabled (SCHEDULER_ENABLED)')
+                );
+                check.expect(
+                    announced.length === 1,
+                    "the only worker is back with SCHEDULER_ENABLED=false, and says so in its log"
+                );
+                const ready = (await (
+                    await fetch(`http://127.0.0.1:${stage.workerA.port}/readyz`)
+                ).json()) as { status: string; scheduler?: Record<string, unknown> };
+                check.expect(
+                    ready.status === "ready" &&
+                        JSON.stringify(ready.scheduler) === JSON.stringify({ enabled: false }),
+                    `/readyz says ${JSON.stringify(ready.scheduler)}`
+                );
+
+                // 1. A job that comes due is not taken.
+                due = await oneTimeJob(stage, "E2E switch: due while off", { children: 0 });
+                // 2. A run queued the way the operator CLI queues one is not sent.
+                parked = await oneTimeJob(
+                    stage,
+                    "E2E switch: queued by hand",
+                    { children: 0 },
+                    { schedule: { kind: "once", at: farOff } }
+                );
+                const queued = await stage.scheduler.jobs.runNow(stage.companyId, parked.id, {
+                    deliver: false,
+                });
+                parkedRunId = queued.run.id;
+                // The gauges are read every 15 s on a timer of their own.
+                const dueJobs = await waitUntil(
+                    "the backlog gauges to show the due job",
+                    async () => {
+                        const value = await metric("pdr_scheduler_due_jobs");
+                        return value !== null && value >= 1 ? value : null;
+                    },
+                    40_000,
+                    1000
+                );
+                const lag = await metric("pdr_scheduler_oldest_due_lag_seconds");
+                const pending = await metric("pdr_scheduler_pending_dispatches");
+                check.expect(
+                    dueJobs >= 1 && (lag ?? 0) > 0 && (pending ?? 0) >= 1,
+                    `/metrics still reports the backlog with no loop running: ${dueJobs} due job(s), the oldest ${lag} s overdue, ${pending} dispatch(es) pending`
+                );
+                const untouched = await stage.scheduler.jobs.get(stage.companyId, due.id);
+                const overdueMs = Date.now() - due.nextRunAt!.getTime();
+                check.expect(
+                    (await runsOf(due.id)).length === 0 &&
+                        untouched?.status === "active" &&
+                        untouched.nextRunAt?.getTime() === due.nextRunAt!.getTime(),
+                    `${Math.round(overdueMs / 1000)} s after its slot the due job has no run and is still armed for that slot`
+                );
+                const [parkedDispatch] = await stage.scheduler.admin.listDispatches({
+                    runId: parkedRunId,
+                });
+                const parkedRun = await stage.scheduler.runs.get(stage.companyId, parkedRunId);
+                check.expect(
+                    parkedRun?.status === "queued" &&
+                        parkedDispatch?.status === "pending" &&
+                        parkedDispatch.attempts === 0,
+                    "the run queued by hand is still queued, and its dispatch has never been tried"
+                );
+
+                // 3. What Inngest is handed still executes on this worker.
+                const direct = await oneTimeJob(
+                    stage,
+                    "E2E switch: sent by the web app",
+                    { children: 2 },
+                    { schedule: { kind: "once", at: farOff } }
+                );
+                const started = await stage.online.jobs.runNow(stage.companyId, direct.id);
+                check.expect(
+                    started.created,
+                    "a run started by hand is sent by whoever started it"
+                );
+                const done = await waitUntil(
+                    "the run sent straight to Inngest to finish",
+                    async () => {
+                        const row = await stage.scheduler.runs.get(stage.companyId, started.run.id);
+                        return row?.finishedAt ? row : null;
+                    },
+                    120_000
+                );
+                check.expect(
+                    done.status === "succeeded" &&
+                        done.children.length === 2 &&
+                        done.children.every(child => child.status === "succeeded"),
+                    `this worker executed it, children included (run ${done.id} ${done.status}): the switch stops the loops, not the functions`
+                );
+            } finally {
+                // Whatever happened, the scenarios that follow get a worker
+                // that schedules.
+                await stopWorker(stage.workerA);
+                await stage.restartWorkerA();
+            }
+
+            // The switch is back on.
+            const caughtUp = await finishedRun(stage, due.id, 120_000);
+            check.expect(
+                caughtUp.status === "succeeded" &&
+                    caughtUp.scheduledInstant.getTime() === due.nextRunAt!.getTime(),
+                `with the loop back, the job that came due meanwhile ran for its own slot (run ${caughtUp.id}, ${caughtUp.trigger}, created ${Math.round((caughtUp.createdAt.getTime() - caughtUp.scheduledInstant.getTime()) / 1000)} s after the slot)`
+            );
+            const sent = await waitUntil(
+                "the run queued by hand to finish",
+                async () => {
+                    const row = await stage.scheduler.runs.get(stage.companyId, parkedRunId);
+                    return row?.finishedAt ? row : null;
+                },
+                120_000
+            );
+            const [sentDispatch] = await stage.scheduler.admin.listDispatches({ runId: sent.id });
+            check.expect(
+                sent.status === "succeeded" &&
+                    sentDispatch?.status === "sent" &&
+                    sentDispatch.attempts === 1,
+                "and the run queued by hand was sent on the first try and succeeded"
+            );
+        },
+    },
+    {
         id: "observability",
         title: "The worker reports the scheduler in /readyz and /metrics",
         async run(stage: Stage, check: Check) {
@@ -1063,6 +1472,8 @@ const scenarios: Array<{
                     enabled: boolean;
                     lastTickAgeMs: number | null;
                     lastError: string | null;
+                    lastDrainAgeMs: number | null;
+                    lastDrainError: string | null;
                 };
             };
             check.expect(ready.status === "ready", "/readyz says ready");
@@ -1070,7 +1481,12 @@ const scenarios: Array<{
                 ready.scheduler?.enabled === true &&
                     ready.scheduler.lastError === null &&
                     (ready.scheduler.lastTickAgeMs ?? Infinity) < 5000,
-                `/readyz reports the loop: last pass ${ready.scheduler?.lastTickAgeMs} ms ago, no error`
+                `/readyz reports the loop that takes slots: last pass ${ready.scheduler?.lastTickAgeMs} ms ago, no error`
+            );
+            check.expect(
+                ready.scheduler.lastDrainError === null &&
+                    (ready.scheduler.lastDrainAgeMs ?? Infinity) < 5000,
+                `and the loop that sends: last pass ${ready.scheduler.lastDrainAgeMs} ms ago, no error`
             );
             const metrics = await (
                 await fetch(`http://127.0.0.1:${stage.workerA.port}/metrics`)
@@ -1317,7 +1733,8 @@ async function main(): Promise<number> {
 
         // The worker inherits this process's environment, so CHAT_BASE_URL and
         // CHAT_API_KEY reach it when the real-model scenario is asked for.
-        const start = () => startWorker("worker-a", workerPort, databaseUrl, inngestPort);
+        const start = (extraEnv: Record<string, string> = {}) =>
+            startWorker("worker-a", workerPort, databaseUrl, inngestPort, extraEnv);
         workerA = start();
         await workerReady(workerA);
         const functions = await inngestSynced(inngestPort, workerPort);
@@ -1329,6 +1746,22 @@ async function main(): Promise<number> {
         const rows = await handle.client`
             INSERT INTO pdr_ai_v2_company (name, "numberOfEmployees")
             VALUES ('scheduler-e2e', '1') RETURNING id`;
+        // What the web app's publisher sends (~/server/scheduler/publisher,
+        // pinned by __tests__/server/scheduler-publisher.test.ts), posted to
+        // Inngest's event endpoint.
+        const sendToInngest = async (event: {
+            id?: string;
+            name: string;
+            data: Record<string, unknown>;
+        }) => {
+            const response = await fetch(`http://127.0.0.1:${inngestPort}/e/local`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(event),
+            });
+            if (!response.ok) throw new Error(`Inngest refused the event (${response.status})`);
+        };
+        const registry = createWorkflowRegistry([...builtinWorkflows]);
         const stage: Stage = {
             handle,
             companyId: BigInt(rows[0]!.id as string | number),
@@ -1337,15 +1770,39 @@ async function main(): Promise<number> {
             workerA,
             scheduler: createScheduler({
                 db: handle.db,
-                registry: createWorkflowRegistry([...builtinWorkflows]),
+                registry,
                 // This process only creates jobs and reads rows. Runs are
-                // created and sent to Inngest by the worker's own loop.
+                // created and sent to Inngest by the worker's own loops.
                 publisher: {
                     publish: () => Promise.reject(new Error("the harness does not publish")),
                 },
             }),
-            async restartWorkerA() {
-                stage.workerA = start();
+            online: createScheduler({
+                db: handle.db,
+                registry,
+                publisher: {
+                    publish: message =>
+                        sendToInngest({
+                            id: message.eventId,
+                            name: SCHEDULER_RUN_EVENT,
+                            data: {
+                                runId: message.runId,
+                                companyId: message.companyId.toString(),
+                                generation: message.generation,
+                            },
+                        }),
+                    cancel: cancelled =>
+                        sendToInngest({
+                            name: SCHEDULER_RUN_CANCELLED_EVENT,
+                            data: {
+                                runId: cancelled.runId,
+                                companyId: cancelled.companyId.toString(),
+                            },
+                        }),
+                },
+            }),
+            async restartWorkerA(extraEnv = {}) {
+                stage.workerA = start(extraEnv);
                 workerA = stage.workerA;
                 await workerReady(stage.workerA);
                 await inngestSynced(inngestPort, workerPort);

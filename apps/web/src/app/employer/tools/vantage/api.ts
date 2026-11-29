@@ -277,11 +277,22 @@ import type {
     WeeklyReviewDecisionInput,
     WeeklyReviewGenerateInput,
     WeeklyReviewEvent,
+    WeeklyReviewFailureSummary,
     WeeklyReviewStage,
 } from "~/server/vantage/weekly-review-client-types";
 
 const reviewRoot = "/api/vantage/reviews";
 const reviewKey = (key?: string) => ({ "Idempotency-Key": key ?? crypto.randomUUID() });
+
+export class WeeklyReviewStreamError extends VantageApiError {
+    constructor(
+        code: string,
+        status: number,
+        readonly failure?: WeeklyReviewFailureSummary
+    ) {
+        super(code, status, { error: code });
+    }
+}
 
 /** Decode records across arbitrary byte/chunk boundaries, including split UTF-8 characters. */
 export async function readWeeklyReviewStream(
@@ -319,7 +330,7 @@ export async function readWeeklyReviewStream(
                 event.status > 599
             )
                 throw new VantageApiError("review_unavailable", 503, event);
-            throw new VantageApiError(event.error, event.status, { error: event.error });
+            throw new WeeklyReviewStreamError(event.error, event.status, event.failure);
         } else if (event.type === "result" && event.result) result = event.result;
         else throw new VantageApiError("review_unavailable", 503, event);
     };

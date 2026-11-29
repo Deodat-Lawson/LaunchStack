@@ -54,6 +54,7 @@ import {
 import {
     safeWeeklyReviewFailureCode,
     weeklyReviewFailureRecord,
+    type WeeklyReviewFailureRecord,
     type WeeklyReviewFailureStage,
     type WeeklyReviewProviderStage,
 } from "./weekly-review-failure-record";
@@ -61,6 +62,7 @@ import {
 export function weeklyReviewEnabled() {
     return process.env.VANTAGE_WEEKLY_REVIEW_ENABLED === "true";
 }
+const CITATION_REPAIR_TIMEOUT_MS = 30_000;
 export const weeklyReviewDatabase: WeeklyReviewDatabase = {
     async transaction(work) {
         return getEngine().db.transaction(async tx => {
@@ -156,7 +158,8 @@ export function assertWeeklyReviewWeek(week: string) {
 export async function generateWeeklyReview(
     actor: WeeklyReviewActor,
     args: { weekStart: string; key: string; expectedActiveId: string | null },
-    onStage?: (stage: WeeklyReviewStage) => void
+    onStage?: (stage: WeeklyReviewStage) => void,
+    onFailure?: (failure: WeeklyReviewFailureRecord) => void
 ) {
     const runDeadlineAt =
         Date.now() +
@@ -223,6 +226,7 @@ export async function generateWeeklyReview(
         providerFailures = 0;
     let messageBytes: number | null = null;
     let lastOutcome: ChatProviderAttemptOutcome | undefined;
+    let citationRepair: "succeeded" | "failed" | undefined;
     const checkRun = () => {
         if (terminal || Date.now() >= runDeadlineAt)
             throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
@@ -257,6 +261,8 @@ export async function generateWeeklyReview(
             deadlineAt: Math.min(runDeadlineAt, deadlineAt),
             async beforeAttempt(info) {
                 checkRun();
+                if (kind === "citation_repair" && info.attempt !== 1)
+                    throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
                 failureStage = kind;
                 if (Date.now() >= policy.deadlineAt)
                     throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
@@ -269,7 +275,7 @@ export async function generateWeeklyReview(
                     attempt: info.attempt,
                     messageBytes: info.messageBytes,
                     deadlineAt: policy.deadlineAt,
-                    ...(kind === "generation" || kind === "judge"
+                    ...(kind === "generation" || kind === "judge" || kind === "citation_repair"
                         ? {
                               snapshotHash: fingerprint(input),
                               expectedActiveId: args.expectedActiveId,
@@ -334,6 +340,14 @@ export async function generateWeeklyReview(
         if (kind === "generation") stage("writing");
     };
     const onGenerationComplete = () => stage("checking");
+    const authorizeCitationRepair = async () => {
+        checkRun();
+        if (!weeklyReviewEnabled()) throw new WeeklyReviewConflict("weekly_review_disabled", 404);
+        failureStage = "citation_repair";
+        const policy = retryPolicies.citation_repair;
+        if (policy)
+            policy.deadlineAt = Math.min(runDeadlineAt, Date.now() + CITATION_REPAIR_TIMEOUT_MS);
+    };
     let runTimer: ReturnType<typeof setTimeout> | undefined;
     try {
         const result = await Promise.race([
@@ -498,6 +512,27 @@ export async function generateWeeklyReview(
                         timeoutMs: TOPIC_FIRST_LIMITS.judgeMs,
                         providerRetry: retryPolicy("judge"),
                     });
+                    const repairGeneration = resolveConfiguredChatModel({
+                        route: generationRoute,
+                        maxRetries: 0,
+                        maxOutputTokens: 3600,
+                        timeoutMs: CITATION_REPAIR_TIMEOUT_MS,
+                        providerRetry: retryPolicy("citation_repair"),
+                    });
+                    // This dedicated client returns patch JSON, so the Generation report schema
+                    // configured on the route cannot be enforced by the provider for repair.
+                    const repairChat = repairGeneration.chat;
+                    if (
+                        repairChat &&
+                        "modelKwargs" in repairChat &&
+                        repairChat.modelKwargs &&
+                        typeof repairChat.modelKwargs === "object" &&
+                        Object.hasOwn(repairChat.modelKwargs, "response_format")
+                    ) {
+                        const modelKwargs = { ...repairChat.modelKwargs };
+                        Reflect.deleteProperty(modelKwargs, "response_format");
+                        repairChat.modelKwargs = modelKwargs;
+                    }
                     if (
                         generation.behavior.parameters.maxOutputTokens !== "supported" ||
                         judge.behavior.parameters.maxOutputTokens !== "supported"
@@ -515,8 +550,14 @@ export async function generateWeeklyReview(
                     return runWeeklyReviewV21(input, {
                         generation,
                         judge,
+                        repairGeneration,
+                        citationRepairTimeoutMs: CITATION_REPAIR_TIMEOUT_MS,
                         ...budgetPorts,
                         authorizeDispatch,
+                        authorizeCitationRepair,
+                        onCitationRepair: outcome => {
+                            citationRepair = outcome;
+                        },
                         onGenerationComplete,
                         allowSharedJudgeDeployment: sharedJudgeAllowed,
                     });
@@ -567,6 +608,7 @@ export async function generateWeeklyReview(
         const classified = weeklyReviewFailureRecord(code);
         const diagnostic = weeklyReviewFailureRecord(code, {
             stage: snapshot?.stage ?? failureStage,
+            citationRepair: snapshot?.citationRepair ?? citationRepair,
             ...(snapshot
                 ? {
                       statusClass: "validation",
@@ -600,7 +642,12 @@ export async function generateWeeklyReview(
                 providerFailures,
             },
         });
-        await repository.fail(actor, reserved.id, code, diagnostic);
+        const persistedFailure = await repository.fail(actor, reserved.id, code, diagnostic);
+        try {
+            onFailure?.(persistedFailure ?? diagnostic);
+        } catch {
+            /* An observer cannot change the run. */
+        }
         console.error("[vantage] candidate not admitted", {
             runId: reserved.id,
             code: diagnostic.code,

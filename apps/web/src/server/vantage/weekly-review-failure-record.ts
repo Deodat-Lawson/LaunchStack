@@ -6,6 +6,7 @@ export const REVIEW_FAILURE_STAGES = [
     "digest",
     "exploration",
     "generation",
+    "citation_repair",
     "generation_validation",
     "evaluation_input",
     "judge",
@@ -119,6 +120,7 @@ export interface WeeklyReviewFailureInput {
     statusClass?: WeeklyReviewFailureClass;
     validatorCodes?: readonly string[];
     judgeCodes?: readonly string[];
+    citationRepair?: WeeklyReviewCitationRepair;
     counts?: Partial<WeeklyReviewFailureCounts>;
     provider?: unknown;
 }
@@ -129,9 +131,11 @@ export interface WeeklyReviewFailureRecord {
     statusClass: WeeklyReviewFailureClass;
     validatorCodes: string[];
     judgeCodes: string[];
+    citationRepair?: WeeklyReviewCitationRepair;
     counts: WeeklyReviewFailureCounts;
     provider: WeeklyReviewProviderOutcome;
 }
+export type WeeklyReviewCitationRepair = "attempted" | "succeeded" | "failed";
 export const safeReviewCount = (value: unknown): number | null =>
     typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 const object = (value: unknown): Record<string, unknown> =>
@@ -175,6 +179,7 @@ export function weeklyReviewFailureRecord(
     const value = object(input),
         count = object(value.counts);
     const safeCode = safeWeeklyReviewFailureCode(code);
+    const citationRepair = value.citationRepair;
     return {
         schemaVersion: "vantage-failure/v1",
         stage: member(
@@ -186,6 +191,11 @@ export function weeklyReviewFailureRecord(
         statusClass: member(value.statusClass, REVIEW_FAILURE_CLASSES, failureClass(safeCode)),
         validatorCodes: codes(value.validatorCodes, REVIEW_VALIDATOR_CODES),
         judgeCodes: codes(value.judgeCodes, REVIEW_JUDGE_CODES),
+        ...(citationRepair === "attempted" ||
+        citationRepair === "succeeded" ||
+        citationRepair === "failed"
+            ? { citationRepair }
+            : {}),
         counts: {
             sourceUnits: safeReviewCount(count.sourceUnits),
             evidenceBytes: safeReviewCount(count.evidenceBytes),
@@ -199,7 +209,13 @@ export function weeklyReviewFailureRecord(
     };
 }
 
-export const PROVIDER_ATTEMPT_STAGES = ["digest", "exploration", "generation", "judge"] as const;
+export const PROVIDER_ATTEMPT_STAGES = [
+    "digest",
+    "exploration",
+    "generation",
+    "citation_repair",
+    "judge",
+] as const;
 export type WeeklyReviewProviderStage = (typeof PROVIDER_ATTEMPT_STAGES)[number];
 export const VANTAGE_V2_MODEL_STAGES = ["decomposition", "task_execution"] as const;
 export type VantageV2ModelStage = (typeof VANTAGE_V2_MODEL_STAGES)[number];

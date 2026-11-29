@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
     WeeklyReviewContextDto,
     WeeklyReviewDto,
+    WeeklyReviewFailureSummary,
     WeeklyReviewListDto,
     WeeklyReviewRoleDto,
     WeeklyReviewStage,
 } from "~/server/vantage/weekly-review-client-types";
-import { weeklyReviewApi } from "../api";
+import { weeklyReviewApi, WeeklyReviewStreamError } from "../api";
 import { weeklyReviewErrorCode } from "./weekly-review-errors";
 
 export type ReviewGeneration = {
@@ -16,6 +17,7 @@ export type ReviewGeneration = {
     stage: WeeklyReviewStage | null;
     failedStage: WeeklyReviewStage | null;
     error: string | null;
+    failure: WeeklyReviewFailureSummary | null;
     startedAt: number | null;
     complete: boolean;
     visitedStages: WeeklyReviewStage[];
@@ -26,6 +28,7 @@ const idleGeneration = (): ReviewGeneration => ({
     stage: null,
     failedStage: null,
     error: null,
+    failure: null,
     startedAt: null,
     complete: false,
     visitedStages: [],
@@ -224,6 +227,8 @@ export function useWeeklyReviewData(
                     running: false,
                     failedStage: observed,
                     error: weeklyReviewErrorCode(error),
+                    failure:
+                        error instanceof WeeklyReviewStreamError ? (error.failure ?? null) : null,
                 }));
         } finally {
             if (generating.current === token) generating.current = null;

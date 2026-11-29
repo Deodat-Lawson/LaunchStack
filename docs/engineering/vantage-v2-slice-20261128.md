@@ -220,3 +220,32 @@ The worktree and remote branch both started at `902e396657e8f9baa15861848a0ef97b
 - Workspace typecheck passed after correcting a strict-null diagnostic in the migration test. Monolithic lint with a 10,240 MB heap passed with zero errors and 26 warnings. The production build generated 212/212 static pages and emitted the previously recorded file-conversion dependency warning.
 - The final package run across all 18 workspaces passed 2,182 tests with one skip. The first full run passed 2,181, skipped one and failed the [Scenario worker convergence assertion](../../pipelines/src/scenarios/v2/store.integration.test.ts#L330). The isolated rerun reproduced that failure (11/12 passed). The final full run passed all 12 Scenario cases. Its implementation and test are unchanged from the starting SHA.
 - The final unfiltered web run matched the complete Jest discovery list of 820 suites. It passed 10,136 tests across 815 suites, with nine tests and five suites skipped and zero failures. It included the opt-in PostgreSQL tests and the committed environment-template assertion.
+
+## Owner diagnostics and bounded citation repair
+
+The November 23 demo reviews `40750584` and `e75533c7` passed Judge evidence-address validation with 24 and 23 references respectively. Both failed the critical expectation for the configured Atlas weekly priorities source and the resulting weighted coverage score. Coverage measures the required-source expectations. The absence of business metrics has no effect on that threshold. Generation now explicitly asks for the material findings and qualifications from every required source while using goals to prioritize. The Judge and its thresholds remain intact. This week renders localized guidance from allowlisted failure codes on initial failure and after reload.
+
+The next review, `0d304389`, failed Generation validation with two invalid references among 34. For topic-first reviews, the Generation pipeline now checks the other deterministic conditions before offering one repair. The request contains the candidate, the affected claim and invalid reference IDs, and the frozen source registry and content. The model returns structured edits. The server keeps valid citations and untouched fields and permits removing only an affected claim. It applies all deterministic checks to the repaired candidate before sending it to Judge.
+
+Migration 61 adds `citation_repair` to the attempt journal and a partial unique index allowing one repair attempt per run. The service uses the Generation deployment, caps the repair at 30 seconds within the existing run deadline and revalidates the snapshot, active pointer and source authority before dispatch. The failure record retains the original citation and repair codes on a failed repair, and retains successful repair status if a subsequent gate refuses the candidate.
+
+### Verification
+
+- The focused pipeline suite passed 73 tests, including supported substitution, bounded removal, a still-invalid repair, another deterministic failure preventing repair, and a successful repair followed by Judge refusal.
+- The integrated web run passed 98 tests across eight suites. This included nine opt-in PostgreSQL concurrency checks, the current migration snapshot, journal accounting and the stream failure projection. The PostgreSQL fixture raced two simultaneous repair starts and checked that the unique index also refused a duplicate insert. Pipeline and web type checks passed. The official product migration runner applied entry 61 to the disposable demo and verified all 62 journal entries.
+
+### Five sequential live demo reviews
+
+The same Harborlight owner ran the November 23 review five times, with the existing Context, goals and personas. The local Azure profile used Luna for Generation and the shared Judge. All requests in the relay reconciled with the application journal.
+
+| Run | Outcome and stage | Failure codes | Repair | Estimated USD |
+| --- | --- | --- | --- | ---: |
+| `76fc1a65-06bf-4d1f-8cc9-4c6e7e4481aa` | Failed in Generation | `generation_output_schema_invalid` | Skipped | 0.00534676 |
+| `c6ecf325-f4bc-48d6-8fa0-e41334b282b1` | Failed in Generation | `generation_output_schema_invalid` | Skipped | 0.00569935 |
+| `b8b10c8f-c5eb-45e1-bdb6-b708014c3b4e` | Failed in Judge | `judge_admission_failed`, `judge_critical_expectation_missed`, `judge_metric_coverage_below_threshold`, `judge_verdict_fail` | Skipped | 0.00872614 |
+| `139a7876-0fd3-4fb1-8a34-1bc5c70c095b` | Failed in Generation | `candidate_not_admitted` | Skipped | 0.00669845 |
+| `c751be9d-1fe1-44e2-a5c6-12060fd140c6` | Failed in Generation | `candidate_not_admitted` | Skipped | 0.00567950 |
+
+Admission was **0/5**. None failed exclusively on unknown citations, so none attempted repair. The repair branch is verified offline. Live repair effectiveness was unmeasured in this series. The two generic Generation failures reported HTTP 200 and exactly 3,600 output tokens, the configured limit. The retained records do not establish the provider finish reason. The stream reported `candidate_not_admitted` for all five errors.
+
+The 35 live requests cost an estimated **USD 0.03215020**. The demo meter advanced from USD 0.02622107 to USD 0.05837127 of its USD 5 post-tracking cap. All requests settled. The demo remained running.

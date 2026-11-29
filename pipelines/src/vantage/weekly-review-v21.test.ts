@@ -442,6 +442,187 @@ describe("content-free topic-first failure diagnostics", () => {
             traceHash: "a".repeat(64),
         },
     });
+    it("conveys required-source coverage to topic-first Generation without business metrics", async () => {
+        const p = ports();
+        const context = topicInput();
+        const candidate = await runWeeklyReviewV21(context, {
+            ...p,
+            invoke: p.invoke as never,
+            budgetProfile: "topic-first",
+        });
+        expect(p.invoke).toHaveBeenCalledWith(
+            p.generation,
+            WeeklyReviewV21Schema,
+            [
+                expect.objectContaining({
+                    content: expect.stringContaining(
+                        "Review each company-architecture and workspace-required source."
+                    ),
+                }),
+                expect.objectContaining({ content: JSON.stringify(context) }),
+            ],
+            expect.anything()
+        );
+        expect(candidate.evidence.evaluation.expectations).toEqual([
+            expect.objectContaining({ expectationId: "required-0", verdict: "met" }),
+        ]);
+        expect(candidate.evidence.evaluation.metrics).toEqual(
+            expect.arrayContaining([expect.objectContaining({ criterion: "coverage", score: 100 })])
+        );
+    });
+    const unknownRef = "doc:unknown@v2";
+    const withInvalidCitations = () => {
+        const draft = report();
+        draft.topics[0]!.facts[0]!.refs = [unknownRef];
+        draft.keyFigures[0]!.refs = [ref, unknownRef];
+        draft.keyFigures[0]!.derivation!.inputs[0]!.ref = unknownRef;
+        return draft;
+    };
+    function citationRepairFixture(draft: WeeklyReviewV21, replacementRef = ref) {
+        const p = ports();
+        const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 };
+        p.invoke.mockResolvedValueOnce({ result: draft, usage }).mockResolvedValueOnce({
+            result: {
+                edits: ["topic-0-fact-0", "figure-0"].map(claimId => ({
+                    claimId,
+                    replacements: [{ invalidRef: unknownRef, replacementRef }],
+                })),
+            } as never,
+            usage,
+        });
+        const repairGeneration = model("citation-repair");
+        const authorizeCitationRepair = vi.fn(async () => {});
+        const onCitationRepair = vi.fn();
+        return {
+            ...p,
+            invoke: p.invoke as never,
+            repairGeneration,
+            authorizeCitationRepair,
+            onCitationRepair,
+            budgetProfile: "topic-first" as const,
+        };
+    }
+    it("repairs only the unknown refs, then validates and Judges the corrected candidate", async () => {
+        const context = topicInput();
+        const draft = withInvalidCitations();
+        const p = citationRepairFixture(draft);
+        const judge = vi.spyOn(p.validationJudge, "evaluate");
+        const candidate = await runWeeklyReviewV21(context, p);
+        const expected = report();
+        expected.keyFigures[0]!.refs = [ref, ref];
+        expect(candidate.report).toEqual({
+            ...expected,
+            topics: [{ ...expected.topics[0], id: "topic-0" }],
+        });
+        expect(candidate.evidence.reportHash).toBe(reviewFingerprint(candidate.report));
+        expect(candidate.evidence.citationRepair).toBe("succeeded");
+        expect(p.invoke).toHaveBeenCalledTimes(2);
+        expect(p.invoke).toHaveBeenLastCalledWith(
+            p.repairGeneration,
+            expect.anything(),
+            [
+                expect.objectContaining({
+                    content: expect.stringContaining(
+                        "Repair invalid Vantage Weekly Review citations."
+                    ),
+                }),
+                expect.objectContaining({
+                    content: JSON.stringify({
+                        candidate: draft,
+                        invalidRefs: ["topic-0-fact-0", "figure-0"].map(claimId => ({
+                            claimId,
+                            invalidRefs: [unknownRef],
+                        })),
+                        allowedSources: context.sources,
+                    }),
+                }),
+            ],
+            expect.objectContaining({ maxInputBytes: expect.any(Number) })
+        );
+        expect(p.authorizeCitationRepair).toHaveBeenCalledTimes(1);
+        expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
+        expect(judge).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(judge.mock.calls[0]?.[0])).not.toContain(unknownRef);
+    });
+    it("fails a still-invalid repair with both codes and no second repair or Judge", async () => {
+        const p = citationRepairFixture(withInvalidCitations(), "doc:still-unknown@v1");
+        const judge = vi.spyOn(p.validationJudge, "evaluate");
+        const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+        expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+            stage: "generation_validation",
+            ruleCodes: ["invalid_source_citation", "citation_repair_failed"],
+            citationRepair: "failed",
+        });
+        expect(p.invoke).toHaveBeenCalledTimes(2);
+        expect(p.authorizeCitationRepair).toHaveBeenCalledTimes(1);
+        expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("failed");
+        expect(judge).not.toHaveBeenCalled();
+    });
+    it("removes only the affected claim when it has no supporting frozen source", async () => {
+        const draft = report();
+        draft.topics[0]!.conflicts.push({ text: "Unsupported claim", refs: [unknownRef] });
+        const p = ports();
+        const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 };
+        p.invoke.mockResolvedValueOnce({ result: draft, usage }).mockResolvedValueOnce({
+            result: { edits: [{ claimId: "topic-0-conflict-1", replacements: null }] } as never,
+            usage,
+        });
+        const candidate = await runWeeklyReviewV21(topicInput(), {
+            ...p,
+            invoke: p.invoke as never,
+            repairGeneration: model("citation-repair"),
+            authorizeCitationRepair: async () => {},
+            budgetProfile: "topic-first",
+        });
+        const expected = report();
+        expect(candidate.report).toEqual({
+            ...expected,
+            topics: [{ ...expected.topics[0], id: "topic-0" }],
+        });
+    });
+    it("reports repair success even when the repaired report fails the unchanged Judge gate", async () => {
+        const p = citationRepairFixture(withInvalidCitations());
+        const passing = p.validationJudge.evaluate.bind(p.validationJudge);
+        vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {
+            const assessment = await passing(request, signal);
+            (assessment.judgment as Judgment).expectations[0]!.verdict = "missed";
+            return assessment;
+        });
+        const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+        expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+            stage: "judge",
+            ruleCodes: expect.arrayContaining(["judge_critical_expectation_missed"]),
+            citationRepair: "succeeded",
+        });
+        expect(p.invoke).toHaveBeenCalledTimes(2);
+        expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
+    });
+    it.each([
+        [
+            "unsupported_proposal_detail",
+            (draft: WeeklyReviewV21) => {
+                draft.topics[0]!.proposedOwner = "Unsupported person";
+            },
+        ],
+        [
+            "invalid_numeric_derivation",
+            (draft: WeeklyReviewV21) => {
+                draft.keyFigures[0]!.value = "15000";
+            },
+        ],
+    ] as const)("does not repair an unknown citation when %s also fails", async (code, mutate) => {
+        const draft = withInvalidCitations();
+        mutate(draft);
+        const p = citationRepairFixture(draft);
+        const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+        expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+            stage: "generation_validation",
+            ruleCodes: [code],
+        });
+        expect(p.invoke).toHaveBeenCalledTimes(1);
+        expect(p.authorizeCitationRepair).not.toHaveBeenCalled();
+        expect(p.onCitationRepair).not.toHaveBeenCalled();
+    });
     async function failure(p: ReturnType<typeof ports>) {
         try {
             await runWeeklyReviewV21(topicInput(), {

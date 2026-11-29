@@ -123,10 +123,24 @@ function fixture() {
                     a.settled_at = new Date().toISOString();
                     return [];
                 }
+                if (sql.startsWith("SELECT bool_or(stage='generation'")) {
+                    return [
+                        {
+                            generation_settled: local.attempts.some(
+                                a =>
+                                    a.stage === "generation" &&
+                                    a.settled_at &&
+                                    (a.outcome as { statusClass: string }).statusClass === "success"
+                            ),
+                            repair_reserved: local.attempts.some(a => a.stage === "citation_repair"),
+                        },
+                    ];
+                }
                 if (sql.startsWith("SELECT count(*)"))
                     return [
                         {
                             attempts: local.attempts.length,
+                            citation_repair: local.attempts.some(a => a.stage === "citation_repair"),
                             failures: local.attempts.filter(
                                 a =>
                                     a.outcome &&
@@ -191,6 +205,77 @@ const start = (f: ReturnType<typeof fixture>, attempt = 1) =>
         snapshotHash: "snapshot",
         expectedActiveId: null,
     });
+const repair = (f: ReturnType<typeof fixture>, attempt = 1) =>
+    f.repository.beginProviderAttempt(actor, id, {
+        stage: "citation_repair",
+        attempt,
+        messageBytes: 130,
+        snapshotHash: "snapshot",
+        expectedActiveId: null,
+    });
+
+it("reserves one repair only after a settled successful Generation and records its later Judge failure", async () => {
+    const f = fixture();
+    await expect(repair(f)).rejects.toThrow("dispatch_already_reserved_or_invalid_order");
+    const first = await start(f);
+    await expect(repair(f)).rejects.toThrow("dispatch_already_reserved_or_invalid_order");
+    await f.repository.completeProviderAttempt(actor, id, first, { statusClass: "rate_limited" });
+    await expect(repair(f)).rejects.toThrow("dispatch_already_reserved_or_invalid_order");
+    const second = await start(f, 2);
+    await f.repository.completeProviderAttempt(actor, id, second, { statusClass: "success" });
+    await expect(repair(f, 2)).rejects.toThrow("invalid_provider_attempt");
+    const outcomes = await Promise.allSettled([repair(f), repair(f)]);
+    const attempt = outcomes.find(result => result.status === "fulfilled")?.value;
+    expect(attempt).toEqual(expect.any(String));
+    expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    await f.repository.completeProviderAttempt(actor, id, attempt!, { statusClass: "success" });
+    const failure = await f.repository.fail(actor, id, "judge_admission_failed", {
+        stage: "judge",
+        citationRepair: "succeeded",
+    });
+    expect(failure).toMatchObject({
+        stage: "judge",
+        citationRepair: "succeeded",
+        counts: { providerAttempts: 3 },
+    });
+    const status = await f.repository.status(actor, id);
+    expect(status.failureRecord).toEqual(failure);
+    expect(status.providerAttempts[0]).toMatchObject({
+        stage: "citation_repair",
+        attempt: 1,
+        status: "settled",
+    });
+});
+
+it.each(["authority", "snapshot", "active", "judge"])(
+    "blocks repair if %s has changed",
+    async change => {
+        const f = fixture();
+        const attempt = await start(f);
+        await f.repository.completeProviderAttempt(actor, id, attempt, { statusClass: "success" });
+        if (change === "authority") f.authority.mockRejectedValueOnce(new Error("revoked"));
+        if (change === "snapshot") f.state.row.snapshot_hash = "changed";
+        if (change === "active") f.state.active = "replacement";
+        if (change === "judge") f.state.row.judge_dispatched = true;
+        await expect(repair(f)).rejects.toThrow();
+        expect(f.state.attempts).toHaveLength(1);
+    }
+);
+
+it("keeps the repair attempt in a failure that occurs before repair validation finishes", async () => {
+    const f = fixture();
+    const initial = await start(f);
+    await f.repository.completeProviderAttempt(actor, id, initial, { statusClass: "success" });
+    const pending = await repair(f);
+    await expect(
+        f.repository.fail(actor, id, "review_deadline_exceeded", { stage: "citation_repair" })
+    ).resolves.toMatchObject({ citationRepair: "attempted" });
+    await f.repository.completeProviderAttempt(actor, id, pending, { statusClass: "deadline" });
+    expect((await f.repository.status(actor, id)).failureRecord).toMatchObject({
+        citationRepair: "attempted",
+        counts: { providerAttempts: 2, providerFailures: 1 },
+    });
+});
 
 it("retains non-independent Judge diagnostics after failure clears trace and ciphertext", async () => {
     const f = fixture();

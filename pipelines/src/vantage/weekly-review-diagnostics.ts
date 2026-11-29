@@ -16,6 +16,7 @@ export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "enhancement_ids_duplicate",
     "expectation_source_citation_invalid",
     "invalid_source_citation",
+    "citation_repair_failed",
     "unsupported_proposal_detail",
     "derivation_reference_mismatch",
     "unsupported_derivation_input",
@@ -93,6 +94,7 @@ export interface WeeklyReviewDiagnosticSnapshot {
     stage: WeeklyReviewDiagnosticStage;
     ruleCodes: WeeklyReviewRuleCode[];
     counts: WeeklyReviewDiagnosticCounts;
+    citationRepair?: "failed" | "succeeded";
 }
 const codes = new Set<string>(WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES);
 const snapshots = new WeakMap<object, WeeklyReviewDiagnosticSnapshot>();
@@ -117,6 +119,9 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
             : "generation_validation",
         ruleCodes: [...new Set(snapshot.ruleCodes.filter(code => codes.has(code)))],
         counts,
+        ...(snapshot.citationRepair === "failed" || snapshot.citationRepair === "succeeded"
+            ? { citationRepair: snapshot.citationRepair }
+            : {}),
     };
 }
 /** Message stays compatible with callers; only the private safe snapshot is persisted. */

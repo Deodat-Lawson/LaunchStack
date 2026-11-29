@@ -7,6 +7,8 @@ import {
     weeklyReviewServices,
 } from "~/server/vantage/weekly-review-service";
 import { reviewActor, reviewError, requestKey } from "./_http";
+import type { WeeklyReviewFailureSummary } from "~/server/vantage/weekly-review-client-types";
+import { weeklyReviewFailureRecord } from "~/server/vantage/weekly-review-failure-record";
 export const maxDuration = 120;
 export async function GET(request: Request) {
     const auth = await reviewActor();
@@ -52,6 +54,7 @@ export async function POST(request: Request) {
             let connected = true;
             const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
+                    let failure: WeeklyReviewFailureSummary | undefined;
                     const send = (event: unknown) => {
                         if (!connected) return;
                         try {
@@ -61,8 +64,28 @@ export async function POST(request: Request) {
                         }
                     };
                     // Cancellation stops observation only. The authorized run retains its own lifecycle.
-                    void generateWeeklyReview(auth.actor, args, stage =>
-                        send({ type: "stage", stage })
+                    void generateWeeklyReview(
+                        auth.actor,
+                        args,
+                        stage => send({ type: "stage", stage }),
+                        record => {
+                            const {
+                                code,
+                                stage,
+                                statusClass,
+                                judgeCodes,
+                                validatorCodes,
+                                citationRepair,
+                            } = weeklyReviewFailureRecord(record.code, record);
+                            failure = {
+                                code,
+                                stage,
+                                statusClass,
+                                judgeCodes,
+                                validatorCodes,
+                                citationRepair,
+                            };
+                        }
                     )
                         .then(result => send({ type: "result", result }))
                         .catch(async error => {
@@ -70,7 +93,12 @@ export async function POST(request: Request) {
                             const body = z
                                 .object({ error: z.string() })
                                 .parse(await response.json());
-                            send({ type: "error", error: body.error, status: response.status });
+                            send({
+                                type: "error",
+                                error: body.error,
+                                status: response.status,
+                                failure,
+                            });
                         })
                         .finally(() => {
                             if (connected) {

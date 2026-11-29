@@ -622,6 +622,20 @@
     "invalidScope": "Enter a qualification and unique unit IDs with valid, non-overlapping integer ranges. Ranges must stay within the preview, preserve Unicode character boundaries, and contain at most 6,000 UTF-16 code units each.",
     "scopeSaveFailed": "The scope could not be saved. Reload this page and inspect the exact version again.",
     "scopeClearUnavailable": "This source cannot currently be used as whole-document context. Choose an explicit available version and approve a bounded scope, or update the configured source.",
+    "failure": {
+      "sourceCitation": "The draft used a citation that could not be matched to this review’s evidence. Review the sources in Context, then generate again.",
+      "citationRepairFailed": "Automatic citation repair could not produce a draft with valid evidence citations. Review the sources in Context, then generate again.",
+      "judgeCriticalAndMetrics": "The report missed key findings from the required evidence. Review Company Architecture and the required documents for this week, then generate again.",
+      "judgeCritical": "The report missed a key point supported by the evidence. Check the relevant sources in Context, then generate again.",
+      "judgeMetrics": "The report covered too little of the required evidence. Review Company Architecture and the required documents for this week, then generate again.",
+      "judge": "The report did not pass the evidence check. Review the sources in Context, then generate again.",
+      "authority": "The review lost access to a required source or permission. Check your workspace access and the sources in Context before trying again.",
+      "budget": "The selected evidence exceeded a review limit. Check for overlapping or oversized sources in Context before trying again.",
+      "timeout": "The review ran out of time. Try generating it again.",
+      "provider": "The model could not finish the review. Try again when the model is available.",
+      "validation": "The draft did not meet the report requirements. Check the selected sources in Context, then generate again.",
+      "unknown": "The latest review did not finish. Refresh the page and try again."
+    },
     "founder": {
       "previewDescription": "Preview: fictional data and injected reports. Changes reset when you reload.",
       "title": "This week",

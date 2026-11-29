@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import postgres from "postgres";
 import { fingerprint } from "@launchstack/pipelines/vantage/weekly-review-validation";
 import { calculateWeeklyReviewBudget } from "@launchstack/pipelines/vantage/weekly-review-v21";
@@ -97,8 +99,18 @@ const manifest = {
             id uuid PRIMARY KEY, run_id uuid NOT NULL, company_id bigint NOT NULL,
             owner_id text NOT NULL, stage text NOT NULL, attempt_ordinal integer NOT NULL,
             message_bytes integer, started_at timestamptz DEFAULT clock_timestamp(),
-            settled_at timestamptz, outcome jsonb
+            settled_at timestamptz, outcome jsonb,
+            CONSTRAINT vantage_review_provider_attempt_stage
+                CHECK (stage IN ('digest','exploration','generation','judge','decomposition','task_execution'))
         )`);
+        const migration = readFileSync(
+            resolve("drizzle/20261129060613_vantage_citation_repair_attempt.sql"),
+            "utf8"
+        ).split("--> statement-breakpoint");
+        await sql.begin(async tx => {
+            await tx.unsafe(`SET LOCAL search_path TO ${schema}`);
+            for (const statement of migration) await tx.unsafe(statement);
+        });
         const database: WeeklyReviewDatabase = {
             async transaction<T>(work: (query: WeeklyReviewQuery) => Promise<T>): Promise<T> {
                 try {
@@ -216,6 +228,48 @@ const manifest = {
         );
         expect(rows).toHaveLength(concurrency);
         expect(new Set(rows.map(row => row.id)).size).toBe(concurrency);
+    });
+
+    it("admits one concurrent citation repair and enforces the migration's unique index", async () => {
+        const id = await reserve();
+        const snapshotHash = "fixture-snapshot";
+        await sql.unsafe(
+            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs
+               SET generation_dispatched=true,snapshot_hash=$2 WHERE id=$1`,
+            [id, snapshotHash]
+        );
+        const dispatch = {
+            attempt: 1,
+            messageBytes: 50,
+            expectedActiveId: null,
+            snapshotHash,
+        };
+        const generation = await repository.beginProviderAttempt(actor, id, {
+            ...dispatch,
+            stage: "generation",
+        });
+        await repository.completeProviderAttempt(actor, id, generation, { statusClass: "success" });
+        const results = await Promise.allSettled(
+            [repository, otherRequest].map(request =>
+                request.beginProviderAttempt(actor, id, { ...dispatch, stage: "citation_repair" })
+            )
+        );
+        expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+        expect(results).toContainEqual({
+            status: "rejected",
+            reason: expect.objectContaining({ code: "dispatch_already_reserved_or_invalid_order" }),
+        });
+        await expect(
+            sql.unsafe(
+                `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts
+                 (id,run_id,company_id,owner_id,stage,attempt_ordinal)
+                 VALUES($1,$2,$3,$4,'citation_repair',1)`,
+                [randomUUID(), id, actor.companyId, actor.userId]
+            )
+        ).rejects.toMatchObject({
+            code: "23505",
+            constraint_name: "vantage_review_citation_repair_once",
+        });
     });
 
     it("settles eight physical attempts concurrently with failure and preserves terminal accounting", async () => {

@@ -22,7 +22,7 @@ import { useOptionalToolNav } from "~/components/tool-app/nav";
 import { toolTabHref } from "~/lib/tool-app/locations";
 import { cn } from "~/lib/utils";
 import { useWeeklyReviewData } from "../_lib/useWeeklyReviewData";
-import { useWeeklyReviewErrorText } from "../_lib/weekly-review-errors";
+import { useWeeklyReviewErrorText, useWeeklyReviewFailureText } from "../_lib/weekly-review-errors";
 import { useVantageFormat } from "../_lib/format";
 import { WeeklyReviewTopicCard } from "../_components/WeeklyReviewTopicCard";
 import { ReviewCitationDialog } from "../_components/ReviewCitationDialog";
@@ -38,6 +38,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
     const t = useTranslations("vantage.weeklyReview");
     const fmt = useVantageFormat();
     const errorText = useWeeklyReviewErrorText();
+    const failureText = useWeeklyReviewFailureText();
     const nav = useOptionalToolNav();
     const [week, setWeek] = useState(() => normalizedWeek(initialWeek));
     useEffect(() => {
@@ -45,6 +46,12 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
     }, [initialWeek]);
     const data = useWeeklyReviewData(week);
     const { review, context, generation } = data;
+    const latestRun = data.runs[0];
+    const failure = generation.error
+        ? generation.failure
+        : !generation.running && !generation.complete && latestRun?.status === "failed"
+          ? latestRun.failureRecord
+          : null;
     const [drafts, setDrafts] = useState<Record<string, Draft>>({});
     const [saving, setSaving] = useState<Record<string, boolean>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -233,7 +240,9 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                                 onRetry={() => void data.reloadContext()}
                             />
                         ) : null}
-                        {generation.error ? (
+                        {failure ? (
+                            <InlineError message={failureText(failure)} />
+                        ) : generation.error ? (
                             <InlineError message={errorText(generation.error)} />
                         ) : null}
                         {data.loading && !review ? (

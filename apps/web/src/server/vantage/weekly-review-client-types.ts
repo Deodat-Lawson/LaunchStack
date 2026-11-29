@@ -90,7 +90,11 @@ export type WeeklyReviewDecisionInput = {
     outcome?: string;
 };
 export type WeeklyReviewGenerateInput = { weekStart: string; expectedActiveId: string | null };
+export type WeeklyReviewFailureSummary = Pick<
+    WeeklyReviewFailureRecord,
+    "code" | "stage" | "statusClass" | "judgeCodes" | "validatorCodes" | "citationRepair"
+>;
 export type WeeklyReviewEvent =
     | { type: "stage"; stage: WeeklyReviewStage }
     | { type: "result"; result: WeeklyReviewDto }
-    | { type: "error"; error: string; status: number };
+    | { type: "error"; error: string; status: number; failure?: WeeklyReviewFailureSummary };

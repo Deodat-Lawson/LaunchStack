@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { VantageApiError } from "../api";
+import { VantageApiError, type WeeklyReviewFailureSummary } from "../api";
 
 const messages = {
     required_context_incomplete: "requiredContext",
@@ -65,5 +65,40 @@ export function useWeeklyReviewErrorText() {
             ? messages[code as keyof typeof messages]
             : "unavailable";
         return t(key);
+    };
+}
+
+export function useWeeklyReviewFailureText() {
+    const t = useTranslations("vantage.weeklyReview.failure");
+    return (failure: WeeklyReviewFailureSummary) => {
+        if (failure.statusClass === "authority") return t("authority");
+        if (failure.statusClass === "budget") return t("budget");
+        if (failure.statusClass === "timeout") return t("timeout");
+        if (failure.statusClass === "provider") return t("provider");
+        const validatorCodes = Array.isArray(failure.validatorCodes) ? failure.validatorCodes : [];
+        if (
+            failure.citationRepair === "failed" ||
+            failure.code === "citation_repair_failed" ||
+            validatorCodes.includes("citation_repair_failed")
+        )
+            return t("citationRepairFailed");
+        if (
+            failure.code === "invalid_source_citation" ||
+            (failure.stage !== "judge" && validatorCodes.includes("invalid_source_citation"))
+        )
+            return t("sourceCitation");
+        const judgeCodes = Array.isArray(failure.judgeCodes) ? failure.judgeCodes : [];
+        const critical =
+            failure.code === "judge_critical_expectation_missed" ||
+            judgeCodes.includes("judge_critical_expectation_missed");
+        const metrics =
+            failure.code === "judge_metric_coverage_below_threshold" ||
+            judgeCodes.includes("judge_metric_coverage_below_threshold");
+        if (critical && metrics) return t("judgeCriticalAndMetrics");
+        if (critical) return t("judgeCritical");
+        if (metrics) return t("judgeMetrics");
+        if (failure.stage === "judge") return t("judge");
+        if (failure.statusClass === "validation") return t("validation");
+        return t("unknown");
     };
 }

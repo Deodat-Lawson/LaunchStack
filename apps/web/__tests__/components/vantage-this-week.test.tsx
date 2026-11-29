@@ -306,6 +306,45 @@ test("progress exposes only server-observed phases", () => {
     );
 });
 
+test.each([
+    {
+        code: "judge_admission_failed",
+        stage: "judge",
+        judgeCodes: ["judge_metric_coverage_below_threshold"],
+        message: "报告对必读证据的覆盖不足。请核对公司架构文档和本周的其他必读文档，然后重新生成。",
+    },
+    {
+        code: "invalid_source_citation",
+        stage: "generation_validation",
+        judgeCodes: [],
+        message:
+            "草稿中的一条引用无法对应到本次周报的证据。请核对「上下文」中的来源，然后重新生成。",
+    },
+    {
+        code: "invalid_source_citation",
+        stage: "generation_validation",
+        judgeCodes: [],
+        validatorCodes: ["invalid_source_citation", "citation_repair_failed"],
+        citationRepair: "failed",
+        message: "自动修复未能生成证据引用有效的草稿。请核对「上下文」中的来源，然后重新生成。",
+    },
+])(
+    "explains the latest stored failure in Chinese after reload: $code",
+    ({ message, ...failure }) => {
+        data.runs.unshift({
+            id: "failed",
+            status: "failed",
+            failureRecord: {
+                ...failure,
+                statusClass: "validation",
+            },
+        });
+        renderWithLocale(<ThisWeekScreen />, "zh-CN");
+        expect(screen.getByRole("alert")).toHaveTextContent(message);
+        expect(screen.getByText("Report run-a")).toBeInTheDocument();
+    }
+);
+
 test("review decisions expose no commitment bridge or persisted workflow markers", async () => {
     sessionStorage.setItem("vantage-review-commitments:run-a", '{"topic-0":true}');
     const readStorage = jest.spyOn(Storage.prototype, "getItem");

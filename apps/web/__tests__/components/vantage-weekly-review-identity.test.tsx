@@ -354,43 +354,94 @@ it("keeps generation disabled when the new week list fails", async () => {
     expect(screen.queryByText("Report A")).not.toBeInTheDocument();
 });
 
-it("keeps the accepted report and marks the observed stage when quality checks fail", async () => {
-    mockFetch.mockImplementation(async (url, options) => {
-        if (url !== "/api/vantage/reviews" || options?.method !== "POST")
-            return defaultFetch(url, options);
-        return {
-            ok: true,
-            status: 200,
-            body: new ReadableStream({
-                start(controller) {
-                    for (const event of [
-                        { type: "stage", stage: "gathering" },
-                        { type: "stage", stage: "writing" },
-                        { type: "stage", stage: "checking" },
-                        { type: "error", error: "candidate_not_admitted", status: 409 },
-                    ])
-                        controller.enqueue(new TextEncoder().encode(JSON.stringify(event) + "\n"));
-                    controller.close();
-                },
-            }),
-        };
-    });
-    renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
-    await screen.findByText("Report A");
-    fireEvent.click(screen.getByRole("button", { name: /Generate review|Regenerate/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-        "The new report did not pass quality checks, so your previous report is still shown."
-    );
-    expect(screen.getByText("Report A")).toBeInTheDocument();
-    expect(document.querySelector('[data-stage="checking"]')).toHaveAttribute(
-        "data-state",
-        "failedStatus"
-    );
-    expect(document.querySelector('[data-stage="saving"]')).toHaveAttribute(
-        "data-state",
-        "pending"
-    );
-});
+it.each([
+    {
+        failure: undefined,
+        message:
+            "The new report did not pass quality checks, so your previous report is still shown.",
+    },
+    {
+        failure: {
+            code: "judge_admission_failed",
+            stage: "judge",
+            statusClass: "validation",
+            judgeCodes: [
+                "judge_critical_expectation_missed",
+                "judge_metric_coverage_below_threshold",
+            ],
+            validatorCodes: ["invalid_source_citation"],
+            citationRepair: "succeeded",
+        },
+        message:
+            "The report missed key findings from the required evidence. Review Company Architecture and the required documents for this week, then generate again.",
+    },
+    {
+        failure: {
+            code: "invalid_source_citation",
+            stage: "generation_validation",
+            statusClass: "validation",
+            judgeCodes: [],
+        },
+        message:
+            "The draft used a citation that could not be matched to this review’s evidence. Review the sources in Context, then generate again.",
+    },
+    {
+        failure: {
+            code: "invalid_source_citation",
+            stage: "generation_validation",
+            statusClass: "validation",
+            judgeCodes: [],
+            validatorCodes: ["invalid_source_citation", "citation_repair_failed"],
+        },
+        message:
+            "Automatic citation repair could not produce a draft with valid evidence citations. Review the sources in Context, then generate again.",
+    },
+])(
+    "keeps the accepted report and explains a failed quality check: $message",
+    async ({ failure, message }) => {
+        mockFetch.mockImplementation(async (url, options) => {
+            if (url !== "/api/vantage/reviews" || options?.method !== "POST")
+                return defaultFetch(url, options);
+            return {
+                ok: true,
+                status: 200,
+                body: new ReadableStream({
+                    start(controller) {
+                        for (const event of [
+                            { type: "stage", stage: "gathering" },
+                            { type: "stage", stage: "writing" },
+                            { type: "stage", stage: "checking" },
+                            {
+                                type: "error",
+                                error: "candidate_not_admitted",
+                                status: 409,
+                                failure,
+                            },
+                        ])
+                            controller.enqueue(
+                                new TextEncoder().encode(JSON.stringify(event) + "\n")
+                            );
+                        controller.close();
+                    },
+                }),
+            };
+        });
+        renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
+        await screen.findByText("Report A");
+        fireEvent.click(screen.getByRole("button", { name: /Generate review|Regenerate/ }));
+        expect(await screen.findByRole("alert")).toHaveTextContent(message);
+        expect(screen.queryByText("judge_admission_failed")).not.toBeInTheDocument();
+        expect(screen.getByText("Report A")).toBeInTheDocument();
+        expect(document.querySelector('[data-stage="checking"]')).toHaveAttribute(
+            "data-state",
+            "failedStatus"
+        );
+        expect(document.querySelector('[data-stage="saving"]')).toHaveAttribute(
+            "data-state",
+            "pending"
+        );
+    }
+);
 
 it("does not advance a stalled server stage on the elapsed timer", async () => {
     let finish!: () => void;

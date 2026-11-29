@@ -1,6 +1,10 @@
 jest.mock("~/server/beta-apps", () => ({ requireBetaAppContext: jest.fn() }));
 import { GET, POST } from "~/app/api/vantage/reviews/route";
-import { generateWeeklyReview, weeklyReviewEnabled, weeklyReviewServices } from "~/server/vantage/weekly-review-service";
+import {
+    generateWeeklyReview,
+    weeklyReviewEnabled,
+    weeklyReviewServices,
+} from "~/server/vantage/weekly-review-service";
 import { reviewActor } from "~/app/api/vantage/reviews/_http";
 import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
 import type * as ReviewTypes from "~/server/vantage/weekly-review-types";
@@ -74,6 +78,60 @@ it("streams stable errors with original status", async () => {
         status: 409,
     });
 });
+it("streams only the localized UI inputs from the failed run record", async () => {
+    const failure = {
+        code: "judge_admission_failed",
+        stage: "judge",
+        statusClass: "validation",
+        judgeCodes: ["judge_critical_expectation_missed", "judge_metric_coverage_below_threshold"],
+        validatorCodes: [],
+        citationRepair: "succeeded",
+    } as const;
+    generate.mockImplementation(async (_a, _b, _stage, onFailure) => {
+        onFailure?.({
+            ...failure,
+            judgeCodes: [...failure.judgeCodes, "private judge message"],
+            validatorCodes: ["private source reference"],
+            counts: { citationsChecked: 24 },
+            provider: { usage: { outputTokens: 123 } },
+        } as never);
+        throw new WeeklyReviewConflict("candidate_not_admitted", 409);
+    });
+    const response = await POST(request(true));
+    expect(JSON.parse((await response.text()).trim())).toEqual({
+        type: "error",
+        error: "candidate_not_admitted",
+        status: 409,
+        failure,
+    });
+});
+it("streams allowlisted repair codes without disclosing citation details", async () => {
+    generate.mockImplementation(async (_a, _b, _stage, onFailure) => {
+        onFailure?.({
+            code: "invalid_source_citation",
+            stage: "generation_validation",
+            statusClass: "validation",
+            judgeCodes: [],
+            validatorCodes: ["invalid_source_citation", "citation_repair_failed", "private-ref-id"],
+            citationRepair: "failed",
+        } as never);
+        throw new WeeklyReviewConflict("candidate_not_admitted", 409);
+    });
+    const response = await POST(request(true));
+    expect(JSON.parse((await response.text()).trim())).toEqual({
+        type: "error",
+        error: "candidate_not_admitted",
+        status: 409,
+        failure: {
+            code: "invalid_source_citation",
+            stage: "generation_validation",
+            statusClass: "validation",
+            judgeCodes: [],
+            validatorCodes: ["invalid_source_citation", "citation_repair_failed"],
+            citationRepair: "failed",
+        },
+    });
+});
 it("disconnect does not cancel or repeat generation", async () => {
     let finish!: (value: never) => void;
     let observer!: NonNullable<Parameters<typeof generateWeeklyReview>[2]>;
@@ -111,6 +169,12 @@ it("retains authorized history when creation is off", async () => {
     const list = jest.fn().mockResolvedValue([{ id: "historical" }]);
     const active = jest.fn().mockResolvedValue("historical");
     jest.mocked(weeklyReviewServices).mockReturnValue({ repository: { list, active } } as never);
-    const response = await GET(new Request("http://localhost/api/vantage/reviews?weekStart=2026-11-16"));
-    expect(await response.json()).toEqual({ enabled: false, activeId: "historical", runs: [{ id: "historical" }] });
+    const response = await GET(
+        new Request("http://localhost/api/vantage/reviews?weekStart=2026-11-16")
+    );
+    expect(await response.json()).toEqual({
+        enabled: false,
+        activeId: "historical",
+        runs: [{ id: "historical" }],
+    });
 });

@@ -66,6 +66,7 @@ function fixture(
         | "late_creation"
         | "raw"
         | "typed"
+        | "repair"
         | "deadline" = "success"
 ) {
     jest.mocked(getEngine).mockReturnValue({
@@ -172,11 +173,15 @@ function fixture(
         return null;
     });
     const models: ResolveChatModelOptions[] = [];
+    const chats: { modelKwargs: Record<string, unknown> }[] = [];
     jest.mocked(resolveConfiguredChatModel).mockImplementation(options => {
         models.push(options!);
+        const chat = { modelKwargs: { response_format: { type: "json_schema" } } };
+        chats.push(chat);
         return {
             modelId: "fake",
             behavior: { parameters: { maxOutputTokens: "supported" } },
+            chat,
         } as never;
     });
     jest.mocked(runWeeklyReviewV21).mockImplementation(async (_input, ports) => {
@@ -200,8 +205,30 @@ function fixture(
                 },
             });
         ports.onGenerationComplete?.();
+        if (mode === "repair") {
+            await ports.authorizeCitationRepair!();
+            const policy = models[2]!.providerRetry!;
+            const settle = await policy.beforeAttempt({ attempt: 1, messageBytes: 190 });
+            await settle({ statusClass: "success", httpStatus: 200 });
+            await expect(
+                policy.beforeAttempt({ attempt: 2, messageBytes: 190 })
+            ).rejects.toThrow("invalid_provider_attempt");
+            ports.onCitationRepair!("succeeded");
+        }
         await ports.authorizeDispatch("judge");
         await simulate("judge", models[1]!.providerRetry!);
+        if (mode === "repair")
+            throw new WeeklyReviewDiagnosticError("judge_admission_failed", {
+                stage: "judge",
+                ruleCodes: ["judge_admission_failed", "judge_critical_expectation_missed"],
+                counts: {
+                    sourceUnits: 1,
+                    evidenceBytes: 14,
+                    messageBytes: null,
+                    citationsChecked: 4,
+                    citationsFailed: 0,
+                },
+            });
         if (mode === "deadline") await new Promise(() => {});
         return { report: { topics: [] }, evidence: {} } as never;
     });
@@ -212,6 +239,7 @@ function fixture(
         errorLog,
         deadlines,
         models,
+        chats,
         run: () =>
             generateWeeklyReview(actor, {
                 weekStart: "2026-11-09",
@@ -272,6 +300,38 @@ it("wires all four stages with journaled physical attempts and unchanged retry d
                 attempt: 2,
                 snapshotHash: expect.any(String),
                 expectedActiveId: null,
+            })
+        );
+    } finally {
+        f.restore();
+    }
+});
+it("journals one physical repair on the Generation deployment and keeps the result on later Judge failure", async () => {
+    const f = fixture("repair");
+    try {
+        await expect(f.run()).rejects.toThrow("candidate_not_admitted");
+        expect(f.models[2]).toMatchObject({ route: f.models[0]!.route, maxRetries: 0 });
+        expect(f.chats[0]!.modelKwargs).toHaveProperty("response_format");
+        expect(f.chats[2]!.modelKwargs).not.toHaveProperty("response_format");
+        expect(
+            f.repository.beginProviderAttempt.mock.calls
+                .map(call => call[2])
+                .filter(attempt => attempt.stage === "citation_repair")
+        ).toEqual([
+            expect.objectContaining({
+                attempt: 1,
+                snapshotHash: expect.any(String),
+                expectedActiveId: null,
+                messageBytes: 190,
+            }),
+        ]);
+        expect(f.repository.fail).toHaveBeenCalledWith(
+            f.actor,
+            "run",
+            "judge_admission_failed",
+            expect.objectContaining({
+                citationRepair: "succeeded",
+                judgeCodes: ["judge_admission_failed", "judge_critical_expectation_missed"],
             })
         );
     } finally {

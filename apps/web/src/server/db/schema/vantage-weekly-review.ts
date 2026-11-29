@@ -12,6 +12,7 @@ import {
     text,
     timestamp,
     unique,
+    uniqueIndex,
     uuid,
 } from "drizzle-orm/pg-core";
 import { pgTable } from "@launchstack/store/schema/helpers";
@@ -96,9 +97,12 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
             t.runId,
             t.startedAt
         ),
+        citationRepairOnce: uniqueIndex("vantage_review_citation_repair_once")
+            .on(t.runId)
+            .where(sql`${t.stage}='citation_repair'`),
         stageValid: check(
             "vantage_review_provider_attempt_stage",
-            sql`${t.stage} IN ('digest','exploration','generation','judge','decomposition','task_execution')`
+            sql`${t.stage} IN ('digest','exploration','generation','citation_repair','judge','decomposition','task_execution')`
         ),
         ordinalValid: check("vantage_review_provider_attempt_ordinal", sql`${t.attemptOrdinal}>0`),
         bytesValid: check(

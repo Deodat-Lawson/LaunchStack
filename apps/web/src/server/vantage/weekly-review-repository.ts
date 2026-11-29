@@ -463,7 +463,7 @@ export function createWeeklyReviewRepository(
         id: string
     ) => {
         const [totals] = await query(
-            "SELECT count(*)::int AS attempts,count(*) FILTER (WHERE outcome IS NOT NULL AND outcome->>'statusClass'<>'success')::int AS failures FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid",
+            "SELECT count(*)::int AS attempts,count(*) FILTER (WHERE outcome IS NOT NULL AND outcome->>'statusClass'<>'success')::int AS failures,bool_or(stage='citation_repair') AS citation_repair FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid",
             [actor.companyId, actor.userId, id]
         );
         const [latest] = await query(
@@ -472,6 +472,7 @@ export function createWeeklyReviewRepository(
         );
         return {
             totals,
+            citationRepairReserved: totals?.citation_repair === true,
             provider: safeWeeklyReviewProviderOutcome(storedJson(latest?.outcome)),
             stage: PROVIDER_ATTEMPT_STAGES.find(stage => stage === latest?.stage),
             messageBytes: safeReviewCount(latest?.message_bytes),
@@ -856,6 +857,7 @@ export function createWeeklyReviewRepository(
                         providerFailures: safeReviewCount(accounting.totals?.failures),
                     },
                     provider: accounting.provider,
+                    citationRepair: accounting.citationRepairReserved ? "attempted" : undefined,
                 });
                 await query(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET failure_record=$2::jsonb WHERE id=$1::uuid AND status='failed'",
@@ -1059,16 +1061,36 @@ export function createWeeklyReviewRepository(
                 const row = await rowFor(query, actor, id, true);
                 if (row.status !== "reserved")
                     throw new WeeklyReviewConflict("review_not_reserved");
-                if (input.stage === "generation" || input.stage === "judge") {
+                if (
+                    input.stage === "generation" ||
+                    input.stage === "judge" ||
+                    input.stage === "citation_repair"
+                ) {
                     await checkedRetryDispatch(
                         query,
                         actor,
                         id,
                         row,
-                        input.stage,
+                        input.stage === "citation_repair" ? "generation" : input.stage,
                         input.expectedActiveId,
                         input.snapshotHash
                     );
+                    if (input.stage === "citation_repair") {
+                        if (
+                            row.retrieval_mode !== "topic_first" ||
+                            input.attempt !== 1 ||
+                            input.expectedActiveId === undefined
+                        )
+                            throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+                        const [attempts] = await query(
+                            "SELECT bool_or(stage='generation' AND settled_at IS NOT NULL AND outcome->>'statusClass'='success') AS generation_settled,bool_or(stage='citation_repair') AS repair_reserved FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid",
+                            [actor.companyId, actor.userId, id]
+                        );
+                        if (attempts?.generation_settled !== true || attempts.repair_reserved)
+                            throw new WeeklyReviewConflict(
+                                "dispatch_already_reserved_or_invalid_order"
+                            );
+                    }
                 } else {
                     if (
                         row.retrieval_mode !== "topic_first" ||
@@ -1200,6 +1222,9 @@ export function createWeeklyReviewRepository(
                     ...diagnostic,
                     stage: diagnostic?.stage ?? accounting.stage,
                     provider: accounting.provider,
+                    citationRepair: accounting.citationRepairReserved
+                        ? (diagnostic?.citationRepair ?? "attempted")
+                        : undefined,
                     counts: {
                         ...diagnostic?.counts,
                         messageBytes: diagnostic?.counts?.messageBytes ?? accounting.messageBytes,
@@ -1212,6 +1237,7 @@ export function createWeeklyReviewRepository(
                     [id, actor.companyId, actor.userId, failure.code, JSON.stringify(failure)]
                 );
                 await clearTerminalTrace(query, id);
+                return failure;
             });
         },
         accept(

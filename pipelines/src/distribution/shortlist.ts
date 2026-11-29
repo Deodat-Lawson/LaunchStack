@@ -76,20 +76,17 @@ export function segmentKey(
 
 /**
  * The key a verdict of the fit check after research is kept under. That check
- * asks a narrower question than the run's look at the listings: would this
- * company buy as the one kind of buyer it was filed under, in the areas the
- * check named? Those are the one area the company is filed under when its own
- * listing places it there, and every area of the run when it does not. The
- * caller works them out once, for the check and for this key.
+ * asks about the one kind of buyer a company was filed under, in the areas it
+ * names: every area of the run, as the run's look at the listings asks
+ * (enrichCandidate works them out once, for the check and for this key).
  *
- * A yes to that is a yes to every question that asks for that kind and those
- * areas among others, so it is kept under the run's key and the next run of
- * the segment starts from it. A no rules out that kind in those areas and
- * nothing more (research may have found the company in another of the
- * segment's areas), so it is kept under the narrower question's own key, where
- * it cannot stand in for the segment's answer. So is a yes to a kind or area
- * the run did not ask for. When the check named what the run asks for, one
- * kind in the same areas, the key is the same both ways.
+ * A yes to it is a yes to every question that asks for that kind among others,
+ * in those areas or more, so it is kept under the run's key and the next run
+ * of the segment starts from it. A no rules out that kind there and nothing
+ * more, so on a run for several kinds of buyer it is kept under the narrower
+ * question's own key, where it cannot stand in for the segment's answer. So is
+ * a yes to a kind or area the run did not ask for. When the check asked what
+ * the run asks, one kind in the same areas, the key is the same both ways.
  */
 export function researchVerdictKey(args: {
     program: Parameters<typeof segmentKey>[0];

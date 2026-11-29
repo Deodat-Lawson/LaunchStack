@@ -42,7 +42,7 @@ import {
 import { createShortlistLearner, type EarlierVerdict, type ShortlistLearner } from "./learn";
 import { planDiscovery, type PlanInput, type SellerProfile } from "./plan";
 import { makeDossierCreationKey, makeDossierFilename, renderDossierMarkdown } from "./render";
-import { bestTerritoryFit, listingPlacesIn, placeLabel, territoryOfListing } from "./locate";
+import { bestTerritoryFit, placeLabel, territoryOfListing } from "./locate";
 import { buildRationaleInput, computeFit, deriveRiskFlags, templateRationale } from "./score";
 import {
     buyerBrief,
@@ -279,8 +279,9 @@ function pickKind(org: ResolvedOrg, wanted: PartnerKind[]): PartnerKind {
 /**
  * The area a company is filed under: the one its own listing places it in.
  * When the listing names none of the run's areas, the first one in its
- * country, else the first: a place to keep it, not a claim about where it is
- * (the fit check after research then asks about every area of the run).
+ * country, else the first: a place to keep it, not a claim about where it is.
+ * The area gives the company its area score and is where research looks for
+ * its places; the fit check after research asks about every area of the run.
  */
 function pickTerritory(org: ResolvedOrg, territories: Territory[]): Territory | null {
     const placed = territoryOfListing(org, territories);
@@ -741,18 +742,14 @@ export async function enrichCandidate(
         db.getRun(ctx.runId, ctx.companyId),
     ]);
     if (!program || !org) throw new Error("Program or organisation not found");
-    // The areas the fit check after research is asked about; the key its
-    // verdict is kept under names the same ones. The area the company is filed
-    // under, when its own listing places it there. When it does not, that
-    // filing is only the first area in its country (or an earlier run's), so
-    // the check asks what the look at the listings asked: any area of this run.
-    const runTerritories = run?.options.territories?.length
+    // The areas the fit check after research is asked about, and the key its
+    // verdict is kept under names the same ones: every area of this run, as
+    // its look at the listings asked. Not the one a company is filed under:
+    // research may place it in another of them, a listing that names none is
+    // filed under the first, and a lead keeps the area an earlier run gave it.
+    const askedTerritories = run?.options.territories?.length
         ? run.options.territories
         : program.targetTerritories;
-    const askedTerritories =
-        relationship.territory && listingPlacesIn(org, relationship.territory)
-            ? [relationship.territory]
-            : runTerritories;
 
     const seedUrls = args.seedUrls ?? (org.domain ? [`https://${org.domain}/`] : []);
     const research = ports.profile ?? runDossierAgent;
@@ -890,10 +887,10 @@ export async function enrichCandidate(
                 console.info(`${LOG_PREFIX} research ruled out ${org.name}: ${verdict.reason}`);
             }
             // What research found outranks the look at the listing: the next
-            // run's ranking learns from it, under the listing's own words. The
-            // question above is narrower than the run's (this one kind, and
-            // the one area when the listing names it), so the verdict is kept
-            // under the question it answers: a yes under the key this run's
+            // run's ranking learns from it, under the listing's own words and
+            // under the question it answers. On a run for one kind of buyer
+            // that is the run's own question. On a run for several it is
+            // narrower (this one kind): a yes is kept under the key this run's
             // listing verdicts are kept under, a no under the narrower
             // question's own key.
             if (verdict)

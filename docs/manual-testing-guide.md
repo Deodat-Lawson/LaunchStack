@@ -319,9 +319,10 @@ companies, whatever the segment sold.
 **Areas.** On a segment with several areas, a company is filed under the area
 its own listing names: the city or region the search returned for it, else a
 city of the segment's that its name or description names. A listing that names
-none of them is kept under the first area in its country, and the fit check
-after research then asks about every area of the run, not that one. A lead an
-earlier run filed keeps the area it was filed under.
+none of them is kept under the first area in its country. That area gives the
+company its area score and is where research looks for its places. The fit
+check after research asks about every area of the run, as the look at the
+listings does. A lead an earlier run filed keeps the area it was filed under.
 
 1. Open Prospects with no program: the rail says "No segment"; New segment
    (segment switcher → New segment) asks for a name, what you sell,

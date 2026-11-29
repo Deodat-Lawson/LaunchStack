@@ -102,7 +102,7 @@ describe("researchVerdictKey", () => {
     };
     const netherlands = { country: "NL" };
     const distributor: PartnerKind = "distributor";
-    /** What research asked about: a distributor in the Netherlands. */
+    /** A check about a distributor in the Netherlands alone. */
     const narrower = segmentKey(segment, {
         partnerKinds: [distributor],
         territories: [netherlands],
@@ -131,16 +131,16 @@ describe("researchVerdictKey", () => {
 
     it("keeps a yes the run did not ask about under the narrower question's key", () => {
         const asked = { program: segment, kind: distributor, territories: [netherlands] };
-        // Filed under the Netherlands by an earlier run, researched again by a run for Flanders.
+        // The check named an area this run does not cover.
         const elsewhere = { territories: [{ country: "BE", region: "Flanders" }] };
         expect(researchVerdictKey({ ...asked, run: elsewhere, fit: true })).toBe(narrower);
-        // Filed as a distributor, researched again by a run for retailers.
+        // The check asked about a kind this run does not ask for.
         const otherKind = { partnerKinds: ["retailer"] as PartnerKind[] };
         expect(researchVerdictKey({ ...asked, run: otherKind, fit: true })).toBe(narrower);
     });
 
-    it("is keyed by every area the check named when a company's area is unknown", () => {
-        // The listing names no area, so the check asked about all the run's.
+    it("is keyed by every area of the run when the check names them all", () => {
+        // What the check after research names: every area of the run.
         const everyArea = segment.targetTerritories;
         const asked = { program: segment, kind: distributor, territories: everyArea };
         const allAreas = segmentKey(segment, { partnerKinds: [distributor] });

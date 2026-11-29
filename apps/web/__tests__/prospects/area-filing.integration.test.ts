@@ -17,7 +17,12 @@ import {
     segmentKey,
     type DistributionPorts,
 } from "@launchstack/pipelines/distribution";
-import { createProgram, createRun, listPartners } from "@launchstack/pipelines/distribution/db";
+import {
+    createProgram,
+    createRun,
+    listFitExamples,
+    listPartners,
+} from "@launchstack/pipelines/distribution/db";
 import {
     distributionFitVerdicts,
     partnerRelationships,
@@ -47,6 +52,8 @@ const describeDb =
 
 const oslo = { country: "NO", region: "Oslo" };
 const bergen = { country: "NO", region: "Bergen" };
+/** Every area of the segment, as a fit check names them. */
+const EVERY_AREA = "Oslo, Norway; Bergen, Norway";
 
 const hit = (domain: string, title: string, description: string): CompanyHit => ({
     title,
@@ -202,7 +209,7 @@ describeDb("filing a company under one of a segment's areas", () => {
         await testDb?.close();
     });
 
-    it("stores each company under the area its listing names, and asks research's fit check about that area", async () => {
+    it("stores each company under the area its listing names, and asks research's fit check about every area of the run", async () => {
         const program = await newProgram("Two areas");
         const run = await newRun(program.id);
         const ctx = { runId: run.id, companyId, programId: program.id };
@@ -210,7 +217,7 @@ describeDb("filing a company under one of a segment's areas", () => {
         const prepared = await prepareRun(ctx, ports(found("First"), asked));
 
         // The listings are judged against both areas at once.
-        expect(asked.map(a => a.where)).toEqual(["Oslo, Norway; Bergen, Norway"]);
+        expect(asked.map(a => a.where)).toEqual([EVERY_AREA]);
         expect(await filedAreas(program.id)).toEqual({
             "First Oslo Fulfilment AS": oslo,
             "First Bergen Fulfilment AS": bergen,
@@ -220,7 +227,7 @@ describeDb("filing a company under one of a segment's areas", () => {
             "First Silent Fulfilment AS": oslo,
         });
 
-        // Research rules out the company filed under Oslo and the one of unknown area.
+        // Research rules out two of them.
         asked.length = 0;
         const research = ports(found("First"), asked, [
             "First Oslo Fulfilment AS",
@@ -228,18 +235,16 @@ describeDb("filing a company under one of a segment's areas", () => {
         ]);
         for (const relationshipId of prepared.candidateRelationshipIds)
             await enrichCandidate(ctx, research, { relationshipId, profile: prepared.profile });
+        // What research found is judged against every area of the run, as the listings were.
         expect(Object.fromEntries(asked.map(a => [a.names[0], a.where]))).toEqual({
-            "First Oslo Fulfilment AS": "Oslo, Norway",
-            "First Bergen Fulfilment AS": "Bergen, Norway",
-            "First Vestland Fulfilment AS": "Bergen, Norway",
-            // Nothing says where it is: any area of the run will do.
-            "First Silent Fulfilment AS": "Oslo, Norway; Bergen, Norway",
+            "First Oslo Fulfilment AS": EVERY_AREA,
+            "First Bergen Fulfilment AS": EVERY_AREA,
+            "First Vestland Fulfilment AS": EVERY_AREA,
+            "First Silent Fulfilment AS": EVERY_AREA,
         });
 
-        // Each verdict is kept under the question the check asked.
+        // That is the run's own question, so each verdict is kept under the run's key, yes or no,
         const runKey = segmentKey(program, run.options);
-        const osloKey = segmentKey(program, { territories: [oslo] });
-        expect(osloKey).not.toBe(runKey);
         const kept = await testDb.db
             .select()
             .from(distributionFitVerdicts)
@@ -247,17 +252,29 @@ describeDb("filing a company under one of a segment's areas", () => {
         expect(
             Object.fromEntries(kept.map(row => [row.name, [row.basis, row.fit, row.segmentKey]]))
         ).toEqual({
-            // A yes holds for the run's wider question too.
+            "First Oslo Fulfilment AS": ["research", false, runKey],
             "First Bergen Fulfilment AS": ["research", true, runKey],
             "First Vestland Fulfilment AS": ["research", true, runKey],
-            // A no about Oslo says nothing about Bergen.
-            "First Oslo Fulfilment AS": ["research", false, osloKey],
-            // A no about every area of the run is the run's own answer.
             "First Silent Fulfilment AS": ["research", false, runKey],
+        });
+        // and the next run of the segment starts from research's no's as well as its yes's.
+        const partners = await listPartners(companyId, { programId: program.id });
+        const nameOf = new Map(partners.map(item => [item.org.resolveKey, item.org.name]));
+        const known = await listFitExamples({
+            companyId,
+            programId: program.id,
+            segmentKey: runKey,
+        });
+        expect(
+            Object.fromEntries(known.map(e => [nameOf.get(e.resolveKey), `${e.source}:${e.good}`]))
+        ).toEqual({
+            "First Oslo Fulfilment AS": "research:false",
+            "First Bergen Fulfilment AS": "research:true",
+            "First Vestland Fulfilment AS": "research:true",
+            "First Silent Fulfilment AS": "research:false",
         });
 
         // The score has the Bergen company inside the segment's area: full marks, no flag.
-        const partners = await listPartners(companyId, { programId: program.id });
         const inBergen = partners.find(item => item.org.name === "First Bergen Fulfilment AS")!;
         expect(inBergen.relationship.fitBreakdown?.territoryMatch).toBe(20);
         expect(inBergen.relationship.riskFlags).not.toContain("outside the segment's area");
@@ -293,9 +310,7 @@ describeDb("filing a company under one of a segment's areas", () => {
             relationshipId: lead.relationship.id,
             profile: prepared.profile,
         });
-        // Its listing names Bergen, not the area it is filed under: the check is not asked "in Oslo?".
-        expect(asked).toEqual([
-            { where: "Oslo, Norway; Bergen, Norway", names: ["Earlier Bergen Fulfilment AS"] },
-        ]);
+        // Not "in Oslo?": the check names every area of the run.
+        expect(asked).toEqual([{ where: EVERY_AREA, names: ["Earlier Bergen Fulfilment AS"] }]);
     });
 });

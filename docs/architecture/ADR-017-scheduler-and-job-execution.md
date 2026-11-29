@@ -61,12 +61,14 @@ child tasks finish.** One service does this for every subapp:
    hammered; the count is dropped the first time the job is tried and does
    not fail. A fault of the database as a whole (unreachable, read-only,
    shutting down, or a schema that is not the one the code expects, as in
-   the middle of a deploy) is not counted against any job, and after three
-   of those in a row the pass stops: the jobs behind would fail the same
-   way. A pass is followed at once by the next only while there is more it
-   can do — it stopped at its budget, or a job it advanced has another slot
-   due — and otherwise waits out the interval, so a fault can never become
-   a spin.
+   the middle of a deploy) is not counted against any job: the job is tried
+   again after the shortest wait (5 seconds), never later. A pass never
+   stops for what the jobs it meets fail with, which may be one workspace's
+   alone; it logs the first three and one line for the rest. A pass is
+   followed at once by the next only while there is more it can do — it
+   stopped at its budget, a job it advanced has another slot due, or the
+   round it ended took a slot from jobs that are due again — and otherwise
+   waits out the interval, so a fault can never become a spin.
 
    A row that stays held does not stay silent. The same due slot found
    held for a minute is logged and counted (`heldJobs` on the worker's
@@ -214,18 +216,21 @@ child tasks finish.** One service does this for every subapp:
     dispatched again under a new event id (at most five times); a run still
     queued 24 hours after it was created fails as `never_started`, and is
     not sent from then on, whether or not the pass could end it yet; a run
-    past its deadline plus a 15-minute finish allowance is timed out; a
+    past its deadline plus a 15-minute finish allowance is timed out (the
+    allowance counts from when its last phase began, when that was after
+    the deadline); a
     child its parent stopped waiting for is closed once that allowance has
     passed since the parent gave up and since the child's own limit ran out,
-    whichever is later. The pass does not wait on locks: the rows it needs
+    whichever is later. The pass does not wait for rows: the rows it needs
     (a run's, its job's, its workspace's, its children's, its unsent
     dispatch's) are taken at once or the run is left for the next pass, and
     anything else is waited for a quarter of a second at most. A run it
     cannot end does not stop the rest; each walk over runs carries on, next
     pass, from where this one ran out of its budget, so runs that cannot be
     dealt with never hide the ones behind them; and it reports what it could
-    not do, including a run it keeps finding held (`heldRuns`). All of it is
-    safe from several workers at once.
+    not do, including a run it keeps finding held (`heldRuns`; two workers
+    meeting on the rows of one job are not counted). All of it is safe from
+    several workers at once.
 17. A job whose stored schedule cannot be evaluated is paused with the reason
     on the row; the rest of the batch carries on.
 18. **Cancelling stops the work, not only the record.** A cancel writes the

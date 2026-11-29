@@ -44,8 +44,9 @@ writes one audit line to stderr.
   two should stay near `SCHEDULER_TICK_MS` (5000 by default), the third near
   `SCHEDULER_RECONCILE_INTERVAL_MS` (60000). A value that keeps growing means
   that loop is stuck. `lastError` and `lastDrainError` say what that loop's
-  last pass threw, and `lastError` also says when a pass stopped because the
-  database was refusing every job; `lastReconcileError` says what the
+  last pass threw, and `lastError` also says when the database refused every
+  job a pass tried (read-only, unreachable, a schema this build does not
+  expect), with the reason; `lastReconcileError` says what the
   reconciler's last pass could not do (a run it could not end, a step that
   failed), and is cleared by the next pass that does everything. `heldJobs`
   and `heldRuns` count due jobs and overdue runs this worker has been unable
@@ -173,9 +174,10 @@ case, and nothing is wrong.
    restarting the worker tries the job again at once. When the fault is the
    database's (unreachable, read-only, shutting down, or its schema not the
    one this build expects, as in the middle of a deploy) nothing is held
-   against the job and it is tried again on the next pass; after three such
-   failures in a row a pass stops, logs "scheduler pass stopped: the
-   database is refusing every job" and leaves the rest for the next one.
+   against the job: it is tried again after 5 seconds, never later, and the
+   pass goes on to the jobs behind it as usual. A pass logs the first three
+   jobs that fail one by one and the rest in one line, "scheduler tick
+   failed for more jobs; they stay due", with their ids.
    If the log has "scheduler cannot take a due job" for it, another session
    holds its row; see "A row is held". Empty, on a one-time job —
    its run is under way; the job becomes `completed` when that run ends.
@@ -258,7 +260,9 @@ That works for a one-time job that has completed, too; it stays `completed`.
   recording once more; failing that, the reconciler ends the run at its
   deadline.
 - If nothing finishes it, the reconciler marks it `timed_out`
-  (`deadline_exceeded`) 15 minutes after the deadline. A run it cannot get
+  (`deadline_exceeded`) 15 minutes after the deadline, or 15 minutes after
+  its last phase began if that was later (the step that runs it may have
+  waited its turn behind others of the workspace). A run it cannot get
   at because another session holds one of its rows is stepped over until
   the row is free; see "A row is held".
 - To stop a run now: `runs cancel <runId> --actor <you> --reason "<why>"`.
@@ -279,11 +283,17 @@ That works for a one-time job that has completed, too; it stays `completed`.
 ## A row is held
 
 Every row the loops need is taken without waiting: a job's row and its
-workspace's when a slot is taken, a run's row and its job's when the
-reconciler ends it. A row another database session holds — a transaction
-someone left open in a SQL console, a migration, a client that died
-mid-transaction on another host — is stepped over, and everything else
-carries on. The job or run behind it waits until the row is let go.
+workspace's when a slot is taken; a run's row, its job's, its children's and
+its unsent dispatch's when the reconciler ends it. A row another database
+session holds — a transaction someone left open in a SQL console, a client
+that died mid-transaction on another host — is stepped over, and everything
+else carries on. The job or run behind it waits until the row is let go. (A
+table something has locked whole, as a migration does while it alters it,
+is waited for, like by every other query.)
+
+Two workers ending runs of the same job at the same moment each find the
+job's row taken now and then. That is not counted: a run is only reported
+as held when no run of its job could be ended in the same pass.
 
 When the same due slot, or the same overdue run, has been stepped over for a
 minute, the worker says so: `heldJobs` / `heldRuns` in `/readyz`,
@@ -292,13 +302,14 @@ cannot take a due job: another session has held its row, or its
 workspace's, for some time" (`jobId`) or "scheduler reconciler cannot get at
 runs: another session has held a row of theirs for some time" (`runIds`).
 
-Find the session and what it is doing:
+Find the session: one whose transaction has been open for over a minute,
+whether it is idle or busy with another statement.
 
 ```sql
-SELECT a.pid, a.state, a.xact_start, a.application_name, a.client_addr, left(a.query, 120) AS last_query
-FROM pg_stat_activity a
-WHERE a.state = 'idle in transaction' AND a.xact_start < now() - interval '1 minute'
-ORDER BY a.xact_start;
+SELECT pid, state, now() - xact_start AS open_for, application_name, client_addr, left(query, 120) AS last_query
+FROM pg_stat_activity
+WHERE xact_start < now() - interval '1 minute' AND pid <> pg_backend_pid()
+ORDER BY xact_start;
 ```
 
 Ending it (`SELECT pg_terminate_backend(<pid>)`) rolls back what it had
@@ -386,8 +397,9 @@ a pass walks the due jobs 25 at a time, each one once, for at most 2 seconds
 or 2000 jobs, and is followed by the next at once while there is more it can
 do (it stopped at that budget, or a job it dealt with has another slot due);
 otherwise it waits out the interval. A job whose own transaction fails is
-left alone for 5 s doubling to 5 min; a pass stops after three jobs in a row
-fail for a reason of the database's; at least 15 s of grace for every slot
+left alone for 5 s doubling to 5 min, and one the database refused for 5 s,
+never longer; a pass logs three failed jobs one by one and the rest in one
+line; at least 15 s of grace for every slot
 (three tick intervals if that is longer); up to 5 minutes of waiting behind
 other due jobs not counted as lateness; 50 dispatches per sending pass,
 dispatch backoff 5 s doubling to 5 min, re-dispatch after 10 min up to 5
@@ -480,9 +492,10 @@ start late still get their full time), `no-partial` (a strict job),
 `run-again` (a one-time job whose run failed, run again by hand), `cancel`
 (a cancel in the database), `cancel-inngest` (a cancel through the service:
 Inngest stops the functions too), `cancel-after-end` (a child still working
-after its run ended, stopped by cancelling the run), `held-row` (a row held
-by another session: the reconciler steps over it and slots are still taken
-on time), `worker-killed` (the worker killed mid-run), `kill-switch` (a
+after its run ended, stopped by cancelling the run), `held-row` (rows held
+by another session for over a minute: the reconciler and the loop step over
+them, other slots are still taken on time, and the worker reports what it
+is being kept from), `worker-killed` (the worker killed mid-run), `kill-switch` (a
 worker started with `SCHEDULER_ENABLED=false`), `observability` (`/readyz`
 and `/metrics`) and `operator-cli` (this runbook's commands against the
 running stack).

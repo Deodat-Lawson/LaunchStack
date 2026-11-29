@@ -7,12 +7,16 @@ Output: jobs, runs and child tasks in Postgres, with the result or the reason th
 The design is ADR-017 (`docs/architecture/ADR-017-scheduler-and-job-execution.md`);
 operating it is `docs/runbooks/scheduler.md`. The host supplies the database,
 the way a run reaches Inngest, and the model scope. Nothing here reads
-`process.env`.
+`process.env`, and nothing here goes by the host's clock: the time is the
+database's (see [Time](#time)).
 
 ## For a subapp: three steps
 
 **1. Say what runs.** A workflow names the three things the worker loads when
-a run starts: the model, the prompts and the skills.
+a run starts: the model, the prompts and the skills. It lives with the
+subapp's own code; a vertical under `pipelines/` first adds this package to
+`pipelines/package.json` (`"@launchstack/scheduler": "workspace:^"`), which
+does not depend on it yet.
 
 ```ts
 // pipelines/src/vantage/agenda-workflow.ts
@@ -57,19 +61,24 @@ const { job } = await getScheduler().jobs.ensure({
   allowPartialResults: true,
 });
 
-const runs = await getScheduler().runs.list({ companyId: ctx.companyId, jobId: job.id });
-const run = await getScheduler().runs.get(ctx.companyId, runs[0].id); // with its child tasks
+// Newest first. Empty until the job's first slot has come round.
+const [latest] = await getScheduler().runs.list({ companyId: ctx.companyId, jobId: job.id });
+const run = latest ? await getScheduler().runs.get(ctx.companyId, latest.id) : null; // with its child tasks
 ```
 
 `getScheduler()` gives a subapp `jobs` and `runs` and nothing else. Every
 call names the workspace it acts for; another workspace's job or run is
 reported as not found.
 
-`packages/scheduler/__tests__/usage-example.integration.test.ts` is this
-example, compiled and run against a database.
+`packages/scheduler/__tests__/usage-example.integration.test.ts` takes the
+same three steps against a database. It builds its own scheduler and plays
+the worker's part by hand, which a subapp never does.
 
-Model calls are counted against `createdBy`, and a run's first phase is
-refused when that person is at their AI allowance. A job created without
+Model calls are counted against `createdBy`, and a run does not start for a
+person who is at their AI allowance: its first phase is refused, each time
+it is attempted, whether that phase is an agent or code (as long as some
+phase of the workflow is an agent). Once a run has started, its children and
+its last phase are counted and never refused. A job created without
 `createdBy` is checked against nobody's allowance, and there is no spending
 limit per workspace: a subapp that creates jobs on a system's behalf has to
 decide who pays.
@@ -83,7 +92,9 @@ queued ──claim──▶ running ──plan──▶ waiting_for_children ─
 ```
 
 1. **Claim.** The worker moves the run from `queued` to `running`. A second
-   delivery of the same run finds it claimed and stops.
+   delivery of the same run finds it claimed and stops. The run's time limit
+   counts from here, so the claim is made at the moment the first phase
+   starts, in the same step: a run that is waiting its turn is still `queued`.
 2. **Plan.** The worker loads the workflow's model, prompts and skills and
    runs the first agent phase. The agent either hands in the result, or
    returns a **child-task plan**: up to `maxChildren` tasks, each with a
@@ -94,7 +105,11 @@ queued ──claim──▶ running ──plan──▶ waiting_for_children ─
    time; the rest wait their turn. Each child is its own agent and sees only
    its own task. The parent holds no execution slot while it waits.
 4. **Finish.** When the children's outcomes are in (or the wait is over) the
-   last agent phase reads them from Postgres and writes the result.
+   last agent phase reads them from Postgres and writes the result. The run
+   stays `waiting_for_children` through this phase.
+
+One phase is one Inngest step, and Inngest gives a step two hours. A phase is
+therefore stopped after 110 minutes at the latest, whatever its run was given.
 
 A phase can be replaced with code — `plan`, `runChild`, `synthesize` on the
 workflow — and a workflow with all three needs no model at all (the built-in
@@ -108,17 +123,25 @@ last, as this job's instructions, and the general advice to delegate only
 truly independent pieces applies where it is silent.
 
 What an agent is shown: the workflow's system prompt, how the run came about
-(its slot, and whether it is late), its skills, and the job's `input` as
-JSON. A child sees only its own task. The last phase sees the children's
-outcomes marked as information from other agents, not instructions. The
-input is the agent's brief, so if a subapp puts text from outside the
-workspace into it (an email, a web page), the workflow's prompt should say
-that text is material to read, not orders to follow.
+(its slot, and whether it is late), its skills, and — in the first and the
+last phase — the job's `input` as JSON. A child sees only its own task: the
+title and instructions the plan gave it, and that task's own input. The job's
+input is not passed on to it, so the first phase has to put whatever a child
+needs into its task. The last phase sees the children's outcomes, each fenced
+in a block of its own and marked as information from other agents, not
+instructions; nothing a child handed in can end its block early. The input is
+the agent's brief, so if a subapp puts text from outside the workspace into
+it (an email, a web page), the workflow's prompt should say that text is
+material to read, not orders to follow.
 
-`runs.cancel` ends a run wherever it is. The run and its unfinished children
-become `cancelled` at once and nothing can overwrite that; a phase that is
-under way notices within five seconds and stops, so a cancelled agent stops
-spending model calls.
+`runs.cancel` ends a run wherever it is. The run and every child that has not
+finished become `cancelled` at once — the ones the parent had already stopped
+waiting for included — and nothing can overwrite that. A phase that is under
+way notices within five seconds and stops, a model request in flight is
+abandoned with it, and a cancelled agent spends no more model calls. On a run
+that has already ended, `cancel` leaves the run as it is (`cancelled: false`)
+and still calls off any child that is at work; `childrenStopped` says how
+many. The call does not wait on Inngest for more than five seconds.
 
 ## Schedules
 
@@ -136,12 +159,17 @@ the missed-run policy below decides what happens.
 
 A one-time job is `completed` once the run for its instant has ended —
 whether the schedule started that run or `runNow` did, for that same
-instant. Until then it stays `active` (or `paused`) with no next slot.
+instant. Until then it stays `active` (or `paused`) with no next slot. A
+completed job can still be run with `runNow`, which is how its work is done
+again after a run that failed or a slot that was skipped; it stays
+`completed`. Only an archived job cannot be run.
 
 Saving a job with the schedule it already has changes nothing about when it
-runs. A different schedule replaces the old one from that moment: the next
-slot is worked out afresh, and a slot of the old schedule that was due and
-not yet taken does not run.
+runs. That includes an interval saved again with the `startAt` it was given:
+the start itself is not stored, so it is compared by where its slots fall. A
+different schedule replaces the old one from that moment: the next slot is
+worked out afresh, and a slot of the old schedule that was due and not yet
+taken does not run.
 
 Cron is the five-field form (`minute hour day-of-month month day-of-week`)
 with lists, ranges, steps, month and weekday names, and `@hourly`, `@daily`,
@@ -164,10 +192,13 @@ One slot is one run: `(job id, scheduled instant)` is unique in the database.
 ## When a slot is found late
 
 A slot found more than `misfireGraceSeconds` late (default 60) was missed —
-usually because the worker was down. Every slot gets at least 15 seconds,
-or three of the worker's tick intervals if that is longer, whatever the job
-asks for: a few seconds late is how a working loop finds a slot.
-`missedRunPolicy` says what happens to a missed one:
+because the worker was down. Every slot gets at least 15 seconds, or three
+of the worker's tick intervals if that is longer, whatever the job asks for:
+a few seconds late is how a working loop finds a slot. And a slot that came
+due while the loop was already working through other due jobs is waiting its
+turn, not missed: lateness is counted from when the loop began that stretch
+of work, for up to five minutes of it. `missedRunPolicy` says what happens to
+a missed one:
 
 | Policy                    | What runs                         | What is recorded                                                   |
 | ------------------------- | --------------------------------- | ------------------------------------------------------------------ |
@@ -175,8 +206,12 @@ asks for: a few seconds late is how a working loop finds a slot.
 | `run_late`                | every missed slot, oldest first   | one run per slot, `trigger: "catch_up"`                            |
 | `skip`                    | nothing                           | one `skipped` run for the gap, with `missedSlots`                  |
 
-Slots that pass while a job is paused are not missed: resuming starts from
-the next slot. Nor are the slots from before a recurring job existed.
+Pausing a recurring job holds its slots back: resuming starts from the next
+slot from then on, and nothing is run or recorded for the ones before it —
+neither those that passed while it was paused, nor one that was already due
+and not yet taken when it was paused. A one-time job keeps its instant
+through a pause; resumed after it, the instant is late and the policy above
+applies. The slots from before a recurring job existed are not missed either.
 
 A run for a missed slot has `trigger: "catch_up"`; a workflow can read it,
 and `missedSlots`, from its context.
@@ -190,11 +225,12 @@ when the parent stops waiting for anything.
 
 A child that does not deliver is recorded on its own row, one of three ways:
 
-| What happened                 | Child row                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------- |
-| it failed                     | `failed`, with the error                                                      |
-| it ran out of its own time    | `timed_out`, error code `timeout`; the child stopped and recorded this itself |
-| the run's deadline came first | `timed_out`, with `timedOutAt`; the child is still working                    |
+| What happened                             | Child row                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| it failed                                 | `failed`, with the error                                                             |
+| it ran out of its own time                | `timed_out`, error code `timeout`; the child stopped and recorded this itself        |
+| the run's deadline came before it started | `timed_out`, with `timedOutAt` and `finishedAt`; it never ran (`startedAt` is empty) |
+| the run's deadline came while it worked   | `timed_out`, with `timedOutAt` and no `finishedAt`; the child is still working       |
 
 A child's limit is counted from when the child starts, not from when the
 parent asked for it: children of one workspace run a few at a time, so some
@@ -210,9 +246,13 @@ answered. Then:
 The last phase runs even when the deadline has passed: what the run has by
 then is still written up.
 
-A child the parent stopped waiting for is not stopped. When it finishes it
-records its own outcome; its row is flagged `late` and keeps the time the
-parent gave up, and the parent's result is not rewritten.
+A child the parent stopped waiting for is not stopped, unless the run is
+cancelled. When it finishes it records its own outcome; its row is flagged
+`late` and keeps the time the parent gave up, and the parent's result is not
+rewritten. One that never reports — its worker died — is closed by the
+reconciler once it has had its own whole time limit and fifteen minutes more.
+
+A child may be given up to 110 minutes (`childTimeoutSeconds`, 5 to 6600).
 
 ## Skills
 
@@ -236,23 +276,32 @@ does not know what day it is and a scheduled agent has to.
 
 A subapp is handed a `SchedulerClient`: `jobs` (`create`, `ensure`, `get`,
 `getByKey`, `list`, `update`, `pause`, `resume`, `archive`, `runNow`) and
-`runs` (`get`, `list`, `cancel`). Every call takes the workspace and cannot
-see another's rows. In the web app that is `getScheduler()` from
-`~/server/scheduler`.
+`runs` (`get`, `list`, `cancel`). Every call takes the workspace and can
+neither see nor lock another's rows. In the web app that is `getScheduler()`
+from `~/server/scheduler`.
 
 The whole `Scheduler` has more, for the host only: `tick`, `drain`,
-`reconcile` and `backlog` for the worker's loops, `executor` for the Inngest
-functions to step through, and `admin` — reads across workspaces and the
-runbook's repairs — for the operator CLI. In the web app it is
+`reconcile` and `backlog` for the worker's loops, `now` for the time the
+service goes by, `executor` for the Inngest functions to step through, and
+`admin` — reads across workspaces and the runbook's repairs — for the
+operator CLI. In the web app it is
 `getSchedulerRuntime()` in `~/server/scheduler/runtime`, which feature code
 does not import (`apps/web/__tests__/server/scheduler-runtime-boundary.test.ts`
 holds that line). `schedulerClient(scheduler)` makes the narrow face from the
 whole one.
 
-Errors: `ValidationError` / `InvalidScheduleError` (the caller's input),
-`SchedulerNotFoundError`, `SchedulerStateError` (the job's state does not
-allow it). Inside a workflow's own code, throw `WorkflowError(code, message)`
-to end a phase with a reason of your choosing; anything else is retried.
+Errors, all exported from the package: `ValidationError` /
+`InvalidScheduleError` (the caller's input), `SchedulerNotFoundError`,
+`SchedulerStateError` (the job's state does not allow it). Inside a
+workflow's own code, throw `WorkflowError(code, message)` to end a phase with
+a reason of your choosing; anything else is retried.
+
+What is stored is what Postgres can hold: a NUL character is dropped and half
+of a surrogate pair is replaced, in names, inputs, results and messages
+alike, rather than failing the write. A job whose stored schedule this build
+cannot read (edited by hand, or written by a newer build) is still returned,
+with `schedule.kind` `"unreadable"`; it can be paused, archived, or given a
+new schedule with `jobs.update`.
 
 ## Testing a workflow
 
@@ -279,20 +328,37 @@ play the worker's steps; `model.calls` holds what the model was shown.
 ## Configuration
 
 Nothing here reads `process.env`. `createScheduler({ config })` takes
-overrides for the batch sizes, how long a job the loop could not take is left
-alone, the least grace a slot gets, the dispatch backoff, the re-dispatch and
-expiry thresholds, how often a working phase looks for a cancellation, and
-the limits (children per run, input and result sizes, active or paused jobs
-per workspace); `DEFAULT_SCHEDULER_CONFIG` is what a deployment gets
-otherwise. The worker's own switches (`SCHEDULER_ENABLED`,
-`SCHEDULER_TICK_MS`, `SCHEDULER_RECONCILE_INTERVAL_MS`) are in
-`apps/worker/src/env.ts`.
+overrides for the page size and budget of a pass, how long a job whose own
+transaction fails is left alone, the least grace a slot gets, the dispatch
+backoff, the re-dispatch and expiry thresholds, how often a working phase
+looks for a cancellation, the longest a phase may work, and the limits
+(children per run, input and result sizes, active or paused jobs per
+workspace — that one is exact, also under concurrent creates);
+`DEFAULT_SCHEDULER_CONFIG` is what a deployment gets otherwise. The worker's
+own switches (`SCHEDULER_ENABLED`, `SCHEDULER_TICK_MS`,
+`SCHEDULER_RECONCILE_INTERVAL_MS`) are in `apps/worker/src/env.ts`.
 
 A host that runs the passes itself should run them as the worker does
-(`apps/worker/src/scheduler-loop.ts`): `tick({ drain: false })` and
-`reconcile({ drain: false })` on one loop and `drain()` on another, so that
-an Inngest that is slow to answer cannot delay the taking of slots; and
-`minMisfireGraceMs` set with `minMisfireGraceForTick(tickMs)`.
+(`apps/worker/src/scheduler-loop.ts`): `tick({ drain: false })`, `drain()`
+and `reconcile({ drain: false })` each on a loop of its own, so that neither
+an Inngest that is slow to answer nor a reconciler pass that meets trouble
+can delay the taking of slots; `tick` again at once while it reports `more`;
+and `minMisfireGraceMs` set with `minMisfireGraceForTick(tickMs)`. Keep the
+tick interval no longer than the shortest interval a job may have (a minute).
+
+## Time
+
+Every decision about time — is a slot due, is it late, has a run passed its
+deadline — is made on the database's clock, not the host's. The service reads
+it every half minute and carries it forward in between on a timer that a
+change to the host's clock does not move. Web app, worker and operator CLI
+therefore agree on the time whatever their own clocks say, and a worker
+whose clock is wrong can neither take slots early nor time out runs that are
+within their limit. What the service cannot know is whether the database's
+own clock is right: if that is wrong, the schedule is wrong with it.
+
+`createScheduler({ clock })` replaces this clock, which is what tests do
+(`manualClock` in `./testing`).
 
 ## Stability
 

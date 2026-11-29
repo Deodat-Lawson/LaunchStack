@@ -11,9 +11,30 @@ export type ChatProviderStatusClass =
     | "aborted"
     | "deadline";
 
+export type ChatProviderFinishReason =
+    | "stop"
+    | "length"
+    | "tool_calls"
+    | "function_call"
+    | "content_filter";
+
+export function safeChatProviderFinishReason(value: unknown): ChatProviderFinishReason | undefined {
+    switch (value) {
+        case "stop":
+        case "length":
+        case "tool_calls":
+        case "function_call":
+        case "content_filter":
+            return value;
+        default:
+            return undefined;
+    }
+}
+
 export interface ChatProviderAttemptOutcome {
     statusClass: ChatProviderStatusClass;
     httpStatus: number | null;
+    finishReason?: ChatProviderFinishReason;
     retryAfterMs?: number;
     usage?: {
         inputTokens?: number;
@@ -113,6 +134,15 @@ function hasGeneratedOutput(value: unknown, usage: ChatProviderAttemptOutcome["u
         if (typeof output === "string" || Array.isArray(output)) return output.length > 0;
         return output !== null && typeof output === "object" && Object.keys(output).length > 0;
     });
+}
+
+function reportedFinishReason(value: unknown): ChatProviderFinishReason | undefined {
+    if (!value || typeof value !== "object" || !("choices" in value) || !Array.isArray(value.choices))
+        return undefined;
+    const choice: unknown = value.choices[0];
+    return choice && typeof choice === "object" && "finish_reason" in choice
+        ? safeChatProviderFinishReason(choice.finish_reason)
+        : undefined;
 }
 
 function abortError(name: "AbortError" | "TimeoutError"): Error {
@@ -217,6 +247,7 @@ export async function fetchWithProviderRetry(
             let receivedBody = false;
             let retryAfterMs: number | undefined;
             let usage: ChatProviderAttemptOutcome["usage"];
+            let finishReason: ChatProviderFinishReason | undefined;
             try {
                 check();
                 response = await withinDeadline(() => send(input, { ...init, signal }));
@@ -245,6 +276,7 @@ export async function fetchWithProviderRetry(
                     try {
                         const value: unknown = JSON.parse(text);
                         usage = reportedUsage(value);
+                        finishReason = reportedFinishReason(value);
                         generatedOutput = hasGeneratedOutput(value, usage);
                     } catch {
                         // A malformed 200 remains a successful physical response, never a retry.
@@ -259,6 +291,7 @@ export async function fetchWithProviderRetry(
                     httpStatus: response.status,
                     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
                     ...(usage ? { usage } : {}),
+                    ...(finishReason ? { finishReason } : {}),
                 };
             } catch (error) {
                 failed = true;
@@ -277,6 +310,7 @@ export async function fetchWithProviderRetry(
                         ? { retryAfterMs }
                         : {}),
                     ...(usage ? { usage } : {}),
+                    ...(finishReason ? { finishReason } : {}),
                 };
             }
             // Settlement failure must stop the logical call rather than repeat a possibly paid send.

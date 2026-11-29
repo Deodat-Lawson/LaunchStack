@@ -249,3 +249,29 @@ The same Harborlight owner ran the November 23 review five times, with the exist
 Admission was **0/5**. None failed exclusively on unknown citations, so none attempted repair. The repair branch is verified offline. Live repair effectiveness was unmeasured in this series. The two generic Generation failures reported HTTP 200 and exactly 3,600 output tokens, the configured limit. The retained records do not establish the provider finish reason. The stream reported `candidate_not_admitted` for all five errors.
 
 The 35 live requests cost an estimated **USD 0.03215020**. The demo meter advanced from USD 0.02622107 to USD 0.05837127 of its USD 5 post-tracking cap. All requests settled. The demo remained running.
+
+## Generation output headroom and Judge attribution
+
+Generation now requests up to 8,000 output tokens. The advertised report allowance is the smaller of the existing 32,000-byte parser ceiling and the allowance derived from the Judge payload budget. The service still checks exact serialized sizes. The structured transport handles a provider `length` finish before decoding JSON, including the strict JSON SDK error path. Generation records this as `generation_output_truncated`.
+
+The attempt journal records the allowlisted finish reason for every physical Generation and Judge attempt, or null when unavailable. Failed reviews retain those attempts' stage, ordinal, finish reason and output tokens. The two earlier schema failures `76fc1a65` and `c6ecf325` reported 2,915 and 3,582 output tokens. Their finish reasons were absent from both historical journals, so truncation cannot be confirmed.
+
+Judge attribution identifies a critical partial or missed expectation using its frozen expectation ID and source reference. The failure record retains the verdict but excludes source text, report text and Judge prose. The owner sees the reference in localized guidance after current source authority is checked. Rubric weights and admission thresholds remain intact.
+
+Focused verification passed 58 transport tests, 131 pipeline tests, and 76 web tests across six suites, including the opt-in PostgreSQL attempt concurrency suite. Type checks for llm, pipelines and web passed.
+
+### Five live reviews with the higher Generation output limit
+
+The same owner ran five sequential November 23 reviews on the existing setup and shared Azure Luna Judge. The role, topics, goals, personas and required context stayed as configured by the owner.
+
+| Run | Outcome and stage | Failure code | Generation finish and tokens | Judge finish and tokens | Citation repair |
+| --- | --- | --- | --- | --- | --- |
+| `a52ba9a9-a344-4a0c-b729-994842b7e377` | Admitted | None | `stop`, 3,078 | `stop`, 1,952 | Skipped |
+| `a0f57ad3-ad74-4f6b-9d9a-9bfeb0c05ea4` | Failed in Generation | `generation_output_schema_invalid` | `stop`, 2,768 | Uncalled | Skipped |
+| `e0d4d398-2bee-4369-a036-5966b16762af` | Failed in Generation | `generation_output_schema_invalid` | `stop`, 3,711 | Uncalled | Skipped |
+| `4c391026-268a-4c30-9766-c60f1fa1d4fe` | Failed in Generation | `generation_output_schema_invalid` | `stop`, 3,583 | Uncalled | Skipped |
+| `a72a86d0-f711-4500-b86f-e84492fde414` | Admitted and active | None | `stop`, 3,544 | `stop`, 1,495 | Skipped |
+
+Admission was **2/5 (40%)**. Each of the three schema failures had a normal provider finish, including the response that exceeded the previous 3,600-token cap. Both admitted responses were below that cap. The trial required no fallback configuration or plan creation. The active brief is available for the owner to plan from in the running demo.
+
+The 34 requests reconciled against the attempt journal and cost an estimated **USD 0.03025351**. The demo meter moved from USD 0.05837127 to USD 0.08862478 of the USD 5 post-tracking cap, with no unsettled requests.

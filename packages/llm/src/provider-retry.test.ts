@@ -461,6 +461,30 @@ describe("opt-in journaled provider retries", () => {
         expect(h.outcomes).toEqual([{ statusClass: "success", httpStatus: 200 }]);
     });
 
+    it.each([
+        ["length", "length"],
+        ["PRIVATE_PROVIDER_REASON", undefined],
+        [null, undefined],
+    ])("settles only an allowlisted finish reason (%s)", async (finishReason, expected) => {
+        const base = vi.fn(async () =>
+            json(200, undefined, {
+                choices: [{ finish_reason: finishReason, message: { content: '{"incomplete":' } }],
+                usage: { completion_tokens: 256 },
+            })
+        );
+        const h = harness(base);
+        expect((await h.fetch(url, h.init)).status).toBe(200);
+        expect(base).toHaveBeenCalledTimes(1);
+        expect(h.outcomes).toEqual([
+            {
+                statusClass: "success",
+                httpStatus: 200,
+                usage: { outputTokens: 256 },
+                ...(expected ? { finishReason: expected } : {}),
+            },
+        ]);
+    });
+
     it.each([undefined, "settlement"] as const)(
         "keeps one structured authorization and accounts usage through %s",
         async usageAccounting => {
@@ -533,7 +557,7 @@ describe("opt-in journaled provider retries", () => {
                 httpStatus: 503,
                 usage: { inputTokens: 3, outputTokens: 0, totalTokens: 3 },
             });
-            expect(h.outcomes[1]?.usage).toMatchObject({ totalTokens: 7 });
+            expect(h.outcomes[1]).toMatchObject({ finishReason: "stop", usage: { totalTokens: 7 } });
             if (usageAccounting === "settlement") {
                 const identity = {
                     owner: "workspace",

@@ -77,6 +77,11 @@ export function useWeeklyReviewFailureText() {
         if (failure.statusClass === "provider") return t("provider");
         const validatorCodes = Array.isArray(failure.validatorCodes) ? failure.validatorCodes : [];
         if (
+            failure.code === "generation_output_truncated" ||
+            validatorCodes.includes("generation_output_truncated")
+        )
+            return t("generationTruncated");
+        if (
             failure.citationRepair === "failed" ||
             failure.code === "citation_repair_failed" ||
             validatorCodes.includes("citation_repair_failed")
@@ -94,8 +99,16 @@ export function useWeeklyReviewFailureText() {
         const metrics =
             failure.code === "judge_metric_coverage_below_threshold" ||
             judgeCodes.includes("judge_metric_coverage_below_threshold");
-        if (critical && metrics) return t("judgeCriticalAndMetrics");
-        if (critical) return t("judgeCritical");
+        if (critical) {
+            const guidance = t(metrics ? "judgeCriticalAndMetrics" : "judgeCritical");
+            const details = failure.criticalExpectations?.map(({ expectationId, sourceRef, verdict }) =>
+                t(verdict === "partial" ? "judgeExpectationPartial" : "judgeExpectationMissed", {
+                    expectationId,
+                    sourceRef,
+                })
+            );
+            return [guidance, ...(details ?? [])].join(" ");
+        }
         if (metrics) return t("judgeMetrics");
         if (failure.stage === "judge") return t("judge");
         if (failure.statusClass === "validation") return t("validation");

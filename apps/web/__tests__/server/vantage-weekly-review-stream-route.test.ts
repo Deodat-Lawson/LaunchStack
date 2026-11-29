@@ -86,12 +86,20 @@ it("streams only the localized UI inputs from the failed run record", async () =
         judgeCodes: ["judge_critical_expectation_missed", "judge_metric_coverage_below_threshold"],
         validatorCodes: [],
         citationRepair: "succeeded",
+        criticalExpectations: [
+            { expectationId: "required-0", sourceRef: "doc:2@5", verdict: "partial" },
+        ],
     } as const;
     generate.mockImplementation(async (_a, _b, _stage, onFailure) => {
         onFailure?.({
             ...failure,
             judgeCodes: [...failure.judgeCodes, "private judge message"],
             validatorCodes: ["private source reference"],
+            criticalExpectations: [
+                { ...failure.criticalExpectations[0], quote: "private source text" },
+                { expectationId: "provider string", sourceRef: "doc:1@2", verdict: "missed" },
+                { expectationId: "required-1", sourceRef: "private source text", verdict: "missed" },
+            ],
             counts: { citationsChecked: 24 },
             provider: { usage: { outputTokens: 123 } },
         } as never);

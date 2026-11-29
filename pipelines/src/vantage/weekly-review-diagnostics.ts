@@ -3,6 +3,7 @@ export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "generation_structured_output_invalid",
     "generation_output_json_invalid",
     "generation_output_schema_invalid",
+    "generation_output_truncated",
     "generation_output_too_large",
     "report_schema_invalid",
     "generation_validation_failed",
@@ -95,6 +96,12 @@ export interface WeeklyReviewDiagnosticSnapshot {
     ruleCodes: WeeklyReviewRuleCode[];
     counts: WeeklyReviewDiagnosticCounts;
     citationRepair?: "failed" | "succeeded";
+    criticalExpectations?: WeeklyReviewCriticalExpectation[];
+}
+export interface WeeklyReviewCriticalExpectation {
+    expectationId: string;
+    sourceRef: string;
+    verdict: "partial" | "missed";
 }
 const codes = new Set<string>(WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES);
 const snapshots = new WeakMap<object, WeeklyReviewDiagnosticSnapshot>();
@@ -121,6 +128,13 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
         counts,
         ...(snapshot.citationRepair === "failed" || snapshot.citationRepair === "succeeded"
             ? { citationRepair: snapshot.citationRepair }
+            : {}),
+        ...(snapshot.criticalExpectations?.length
+            ? {
+                  criticalExpectations: snapshot.criticalExpectations.map(
+                      ({ expectationId, sourceRef, verdict }) => ({ expectationId, sourceRef, verdict })
+                  ),
+              }
             : {}),
     };
 }
@@ -181,4 +195,5 @@ export interface JudgeDiagnosticEvent {
     ruleCodes: WeeklyReviewRuleCode[];
     citationsChecked?: number;
     citationsFailed?: number;
+    criticalExpectations?: WeeklyReviewCriticalExpectation[];
 }

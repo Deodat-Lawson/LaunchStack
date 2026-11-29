@@ -331,12 +331,12 @@ export async function evaluateVantage(
                   report.metrics.reduce((sum, metric) => sum + metric.score!, 0) / CRITERIA.length
               )
             : null;
-        const criticalMiss = input.scenario.expectations.some(
-            expected =>
-                expected.importance === "critical" &&
-                ["partial", "missed", "violated"].includes(
-                    judgment.expectations.find(item => item.expectationId === expected.id)!.verdict
-                )
+        const verdicts = new Map(
+            judgment.expectations.map(item => [item.expectationId, item.verdict])
+        );
+        const critical = input.scenario.expectations.filter(item => item.importance === "critical");
+        const criticalMiss = critical.some(expected =>
+            ["partial", "missed", "violated"].includes(verdicts.get(expected.id)!)
         );
         const lowMetrics = report.metrics.filter(
             metric =>
@@ -350,6 +350,14 @@ export async function evaluateVantage(
             const citations = [...judgment.expectations, ...judgment.ratings].flatMap(
                 item => item.evidence
             );
+            // IDs come from the frozen expectation, never from the Judge's citations or prose.
+            const criticalExpectations = critical.flatMap(expected => {
+                const verdict = verdicts.get(expected.id);
+                if (verdict !== "partial" && verdict !== "missed") return [];
+                return [...new Set(expected.evidence.map(evidence => evidence.sourceId))].map(
+                    sourceRef => ({ expectationId: expected.id, sourceRef, verdict })
+                );
+            });
             observe({
                 ruleCodes: [
                     ...(criticalMiss ? ["judge_critical_expectation_missed" as const] : []),
@@ -359,6 +367,7 @@ export async function evaluateVantage(
                 ],
                 citationsChecked: citations.length,
                 citationsFailed: 0,
+                ...(criticalExpectations.length ? { criticalExpectations } : {}),
             });
         }
         report.verdict = failed

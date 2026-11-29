@@ -345,6 +345,45 @@ test.each([
     }
 );
 
+test("shows exact frozen Judge expectation addresses and localized verdicts after reload", () => {
+    const sourceRef = "unit:" + "a".repeat(64);
+    data.runs.unshift({
+        id: "failed",
+        status: "failed",
+        failureRecord: {
+            code: "judge_admission_failed",
+            stage: "judge",
+            statusClass: "validation",
+            judgeCodes: ["judge_critical_expectation_missed"],
+            criticalExpectations: [
+                { expectationId: "required-0", sourceRef: "doc:9@11", verdict: "partial" },
+                { expectationId: "required-1", sourceRef, verdict: "missed" },
+            ],
+        },
+    });
+    renderWithLocale(<ThisWeekScreen />, "zh-CN");
+    expect(screen.getByRole("alert")).toHaveTextContent("仅部分覆盖要求 required-0（来源 doc:9@11）。");
+    expect(screen.getByRole("alert")).toHaveTextContent("遗漏要求 required-1（来源 " + sourceRef + "）。");
+    expect(screen.getByText("Report run-a")).toBeInTheDocument();
+});
+
+test("explains provider-confirmed Generation truncation", () => {
+    data.runs.unshift({
+        id: "failed",
+        status: "failed",
+        failureRecord: {
+            code: "generation_output_truncated",
+            stage: "generation",
+            statusClass: "validation",
+            validatorCodes: ["generation_output_truncated"],
+        },
+    });
+    renderWithLocale(<ThisWeekScreen />, "en");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+        "The model reached its output limit before it finished the brief."
+    );
+});
+
 test("review decisions expose no commitment bridge or persisted workflow markers", async () => {
     sessionStorage.setItem("vantage-review-commitments:run-a", '{"topic-0":true}');
     const readStorage = jest.spyOn(Storage.prototype, "getItem");

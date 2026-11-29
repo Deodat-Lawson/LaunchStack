@@ -625,8 +625,11 @@
     "failure": {
       "sourceCitation": "The draft used a citation that could not be matched to this review’s evidence. Review the sources in Context, then generate again.",
       "citationRepairFailed": "Automatic citation repair could not produce a draft with valid evidence citations. Review the sources in Context, then generate again.",
+      "generationTruncated": "The model reached its output limit before it finished the brief. Narrow the review topic, then generate again.",
       "judgeCriticalAndMetrics": "The report missed key findings from the required evidence. Review Company Architecture and the required documents for this week, then generate again.",
       "judgeCritical": "The report missed a key point supported by the evidence. Check the relevant sources in Context, then generate again.",
+      "judgeExpectationPartial": "Partially covered expectation {expectationId} (source {sourceRef}).",
+      "judgeExpectationMissed": "Missed expectation {expectationId} (source {sourceRef}).",
       "judgeMetrics": "The report covered too little of the required evidence. Review Company Architecture and the required documents for this week, then generate again.",
       "judge": "The report did not pass the evidence check. Review the sources in Context, then generate again.",
       "authority": "The review lost access to a required source or permission. Check your workspace access and the sources in Context before trying again.",

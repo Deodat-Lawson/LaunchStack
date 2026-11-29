@@ -141,6 +141,20 @@ function fixture() {
                         {
                             attempts: local.attempts.length,
                             citation_repair: local.attempts.some(a => a.stage === "citation_repair"),
+                            model_attempts: local.attempts
+                                .filter(a => a.stage === "generation" || a.stage === "judge")
+                                .map(a => {
+                                    const outcome = a.outcome as {
+                                        finishReason?: string;
+                                        usage?: { outputTokens?: number };
+                                    } | null;
+                                    return {
+                                        stage: a.stage,
+                                        attempt: a.attempt_ordinal,
+                                        finishReason: outcome?.finishReason,
+                                        outputTokens: outcome?.usage?.outputTokens,
+                                    };
+                                }),
                             failures: local.attempts.filter(
                                 a =>
                                     a.outcome &&
@@ -322,6 +336,7 @@ it("journals each physical retry and reported metering without rewriting dispatc
     await f.repository.completeProviderAttempt(actor, id, second, {
         statusClass: "success",
         httpStatus: 200,
+        finishReason: "length",
         usage: {
             inputTokens: 9,
             outputTokens: 4,
@@ -336,11 +351,20 @@ it("journals each physical retry and reported metering without rewriting dispatc
         attempt: 2,
         messageBytes: 120,
         status: "settled",
-        outcome: { usage: { totalTokens: 13, cachedInputTokens: 2, reasoningTokens: 1 } },
+        outcome: { finishReason: "length", usage: { totalTokens: 13, cachedInputTokens: 2, reasoningTokens: 1 } },
     });
     expect(f.authority).toHaveBeenCalledTimes(2);
     expect(f.sqlLog.filter(item => item.sql.includes("SET generation_dispatched"))).toHaveLength(0);
     expect(f.sqlLog.some(item => item.sql.includes("FOR UPDATE"))).toBe(true);
+    await f.repository.fail(actor, id, "generation_output_truncated", { stage: "generation" });
+    expect(f.state.row.failure_record).toMatchObject({
+        code: "generation_output_truncated",
+        provider: { finishReason: "length" },
+        modelAttempts: [
+            { stage: "generation", attempt: 1, finishReason: null, outputTokens: null },
+            { stage: "generation", attempt: 2, finishReason: "length", outputTokens: 4 },
+        ],
+    });
 });
 it.each(["authority", "snapshot", "active", "accepted", "judge"])(
     "blocks a retry after %s changes before inserting an attempt",
@@ -529,6 +553,43 @@ it("lists legacy failures with a safe fallback and only issues SELECTs on owner 
     ).toBe(true);
     expect(JSON.stringify(status)).not.toContain("legacy-ciphertext");
     expect(JSON.stringify(status)).not.toContain("CONFIDENTIAL_SOURCE_MARKER");
+});
+it("shows Judge attribution only for frozen required sources the owner can still read", async () => {
+    const f = fixture();
+    const architecture = {
+        kind: "document",
+        id: "2",
+        version: "5",
+        hash: "a".repeat(64),
+        purpose: "company-architecture",
+    } as const;
+    const expected = { expectationId: "required-0", sourceRef: "doc:2@5", verdict: "partial" };
+    f.state.row.dependencies = [
+        architecture,
+        { kind: "document", id: "3", version: "9", purpose: "retrieved" },
+    ];
+    await f.repository.fail(actor, id, "judge_admission_failed", {
+        stage: "judge",
+        judgeCodes: ["judge_critical_expectation_missed"],
+        criticalExpectations: [
+            { ...expected, verdict: "partial" },
+            { expectationId: "required-1", sourceRef: "doc:3@9", verdict: "missed" },
+            { expectationId: "required-2", sourceRef: "doc:4@9", verdict: "missed" },
+        ],
+    });
+    expect((await f.repository.list(actor))[0]?.failureRecord?.criticalExpectations).toEqual([
+        expected,
+    ]);
+    expect(f.authority).toHaveBeenLastCalledWith(expect.any(Function), actor, [architecture], "read");
+    f.authority.mockRejectedValue(new Error("source_access_denied"));
+    expect((await f.repository.status(actor, id)).failureRecord).toMatchObject({
+        code: "judge_admission_failed",
+        judgeCodes: ["judge_critical_expectation_missed"],
+    });
+    expect((await f.repository.list(actor))[0]?.failureRecord).not.toHaveProperty(
+        "criticalExpectations"
+    );
+    expect(f.state.row.failure_record).toHaveProperty("criticalExpectations");
 });
 it("does not overwrite accepted or already failed diagnostics with a late failure", async () => {
     const f = fixture();

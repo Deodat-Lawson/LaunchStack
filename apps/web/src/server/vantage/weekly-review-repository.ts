@@ -328,6 +328,38 @@ export function createWeeklyReviewRepository(
     database: WeeklyReviewDatabase,
     authority: AssertWeeklyReviewAuthority
 ) {
+    const visibleRunSummary = async (
+        query: WeeklyReviewQuery,
+        actor: WeeklyReviewActor,
+        row: Record<string, unknown>
+    ) => {
+        const summary = runSummary(row);
+        const failure = summary.failureRecord;
+        if (!failure?.criticalExpectations?.length) return summary;
+        const entries = failure.criticalExpectations;
+        delete failure.criticalExpectations;
+        try {
+            const matched = new Set<FrozenDependency>();
+            const visible = entries.filter(({ sourceRef }) => {
+                const dependency = dependenciesOf(row).find(item =>
+                    (item.purpose === "company-architecture" || item.purpose === "workspace-required") &&
+                    (item.kind === "document"
+                        ? sourceRef === "doc:" + item.id + "@" + item.version
+                        : item.scope?.dependency.units.some(unit => unit.ref === sourceRef))
+                );
+                if (!dependency) return false;
+                matched.add(dependency);
+                return true;
+            });
+            if (visible.length) {
+                await authority(query, actor, [...matched], "read");
+                failure.criticalExpectations = visible;
+            }
+        } catch {
+            // Keep the general failure visible if frozen source authority is no longer available.
+        }
+        return summary;
+    };
     const transact = async <T>(
         work: (query: WeeklyReviewQuery) => Promise<T>,
         access?: "READ ONLY"
@@ -463,7 +495,15 @@ export function createWeeklyReviewRepository(
         id: string
     ) => {
         const [totals] = await query(
-            "SELECT count(*)::int AS attempts,count(*) FILTER (WHERE outcome IS NOT NULL AND outcome->>'statusClass'<>'success')::int AS failures,bool_or(stage='citation_repair') AS citation_repair FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid",
+            `SELECT count(*)::int AS attempts,
+                    count(*) FILTER (WHERE outcome IS NOT NULL AND outcome->>'statusClass'<>'success')::int AS failures,
+                    bool_or(stage='citation_repair') AS citation_repair,
+                    jsonb_agg(jsonb_build_object(
+                        'stage',stage,'attempt',attempt_ordinal,
+                        'finishReason',outcome->'finishReason','outputTokens',outcome->'usage'->'outputTokens'
+                    ) ORDER BY started_at,id) FILTER (WHERE stage IN ('generation','judge')) AS model_attempts
+               FROM pdr_ai_v2_vantage_weekly_review_provider_attempts
+              WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid`,
             [actor.companyId, actor.userId, id]
         );
         const [latest] = await query(
@@ -474,6 +514,7 @@ export function createWeeklyReviewRepository(
             totals,
             citationRepairReserved: totals?.citation_repair === true,
             provider: safeWeeklyReviewProviderOutcome(storedJson(latest?.outcome)),
+            modelAttempts: storedJson(totals?.model_attempts),
             stage: PROVIDER_ATTEMPT_STAGES.find(stage => stage === latest?.stage),
             messageBytes: safeReviewCount(latest?.message_bytes),
         };
@@ -857,6 +898,7 @@ export function createWeeklyReviewRepository(
                         providerFailures: safeReviewCount(accounting.totals?.failures),
                     },
                     provider: accounting.provider,
+                    modelAttempts: accounting.modelAttempts,
                     citationRepair: accounting.citationRepairReserved ? "attempted" : undefined,
                 });
                 await query(
@@ -1195,6 +1237,7 @@ export function createWeeklyReviewRepository(
                     const failure = weeklyReviewFailureRecord(previous.code, {
                         ...previous,
                         provider: accounting.provider,
+                        modelAttempts: accounting.modelAttempts,
                         counts: {
                             ...previous.counts,
                             providerAttempts: safeReviewCount(accounting.totals?.attempts),
@@ -1222,6 +1265,7 @@ export function createWeeklyReviewRepository(
                     ...diagnostic,
                     stage: diagnostic?.stage ?? accounting.stage,
                     provider: accounting.provider,
+                    modelAttempts: accounting.modelAttempts,
                     citationRepair: accounting.citationRepairReserved
                         ? (diagnostic?.citationRepair ?? "attempted")
                         : undefined,
@@ -1613,10 +1657,12 @@ export function createWeeklyReviewRepository(
         list(actor: WeeklyReviewActor) {
             return transact(async query => {
                 const rows = await query(
-                    "SELECT id,week_start,status,review_version,created_at,failure_code,failure_record FROM pdr_ai_v2_vantage_weekly_review_runs WHERE company_id=$1::bigint AND owner_id=$2 ORDER BY created_at DESC,id DESC LIMIT 52",
+                    "SELECT id,week_start,status,review_version,created_at,failure_code,failure_record,dependencies FROM pdr_ai_v2_vantage_weekly_review_runs WHERE company_id=$1::bigint AND owner_id=$2 ORDER BY created_at DESC,id DESC LIMIT 52",
                     [actor.companyId, actor.userId]
                 );
-                return rows.map(runSummary);
+                const summaries = [];
+                for (const row of rows) summaries.push(await visibleRunSummary(query, actor, row));
+                return summaries;
             }, "READ ONLY");
         },
         status(actor: WeeklyReviewActor, id: string) {
@@ -1631,7 +1677,7 @@ export function createWeeklyReviewRepository(
                     [actor.companyId, actor.userId, id]
                 );
                 return {
-                    ...runSummary(row),
+                    ...(await visibleRunSummary(query, actor, row)),
                     judgeDeployment: readJudgeDeploymentDiagnostics(manifest?.judge_deployment),
                     providerAttempts: attempts.slice(0, 256).map(weeklyReviewProviderAttempt),
                     providerAttemptsTruncated: attempts.length > 256,

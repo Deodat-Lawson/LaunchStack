@@ -6,9 +6,15 @@ import type { ResolvedChatModel } from "./chat-model-factory";
 import { systemMessageFor } from "./messages";
 import { normalizeModelContent } from "./normalize-content";
 import { hasPreparedRequestTransport, singleAttemptChat } from "./openai-compatible-transport";
+import { safeChatProviderFinishReason } from "./provider-retry";
 import { normalizeTokenUsage } from "./usage";
 
-export type StructuredAttemptFailureReason = "json_invalid" | "schema_invalid" | "output_too_large";
+export const STRUCTURED_ATTEMPT_MAX_OUTPUT_BYTES = 32_000;
+export type StructuredAttemptFailureReason =
+    | "json_invalid"
+    | "schema_invalid"
+    | "output_too_large"
+    | "output_truncated";
 
 export class InvalidStructuredAttemptError extends Error {
     override readonly name = "InvalidStructuredAttemptError";
@@ -93,10 +99,17 @@ export async function invokeStructuredAttempt<T>(
     else if (!hasPreparedRequestTransport(resolved.chat))
         await checkPrepared(prompt.map(message => message.toDict()));
     const response = await chat.invoke(prompt, { signal: options.signal }).catch(error => {
-        throw preparationError ?? error;
+        if (preparationError instanceof Error) throw preparationError;
+        if (preparationError) throw new Error("Prepared request failed", { cause: preparationError });
+        // Strict JSON uses the SDK parser, which throws before model metadata is exposed.
+        if (error instanceof Error && error.constructor.name === "LengthFinishReasonError")
+            throw new InvalidStructuredAttemptError("output_truncated");
+        throw error;
     });
+    if (safeChatProviderFinishReason(response.response_metadata?.finish_reason) === "length")
+        throw new InvalidStructuredAttemptError("output_truncated");
     const text = normalizeModelContent(response.content);
-    if (Buffer.byteLength(text, "utf8") > 32000)
+    if (Buffer.byteLength(text, "utf8") > STRUCTURED_ATTEMPT_MAX_OUTPUT_BYTES)
         throw new InvalidStructuredAttemptError("output_too_large");
     let payload: unknown;
     try {

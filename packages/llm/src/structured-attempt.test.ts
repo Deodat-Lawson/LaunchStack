@@ -9,7 +9,7 @@ import { invokeStructuredAttempt, StructuredAttemptSetupError } from "./structur
 
 afterEach(() => vi.unstubAllGlobals());
 
-function injectedModel(instructions = "endpoint policy") {
+function injectedModel(instructions = "endpoint policy", strict = false) {
     const behavior = getChatModelPreset("google/gemini-3.8-flash")!.behavior;
     return {
         modelId: "injected",
@@ -24,13 +24,32 @@ function injectedModel(instructions = "endpoint policy") {
             modelId: "injected",
             behavior,
             maxRetries: 2,
+            ...(strict
+                ? {
+                      requestPatch: {
+                          response_format: {
+                              type: "json_schema",
+                              json_schema: {
+                                  name: "result",
+                                  strict: true,
+                                  schema: {
+                                      type: "object",
+                                      properties: { ok: { type: "boolean" } },
+                                      required: ["ok"],
+                                      additionalProperties: false,
+                                  },
+                              },
+                          },
+                      },
+                  }
+                : {}),
         }),
         prepareMessages: messages => applyMessageBehavior(behavior, messages),
     } as ResolvedChatModel;
 }
 
 const schema = z.object({ ok: z.boolean() });
-const completion = (content = '{"ok":true}') =>
+const completion = (content = '{"ok":true}', finishReason = "stop") =>
     new Response(
         JSON.stringify({
             id: "injected",
@@ -41,7 +60,7 @@ const completion = (content = '{"ok":true}') =>
                 {
                     index: 0,
                     message: { role: "assistant", content },
-                    finish_reason: "stop",
+                    finish_reason: finishReason,
                 },
             ],
             usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
@@ -68,6 +87,36 @@ describe("final prepared structured input", () => {
             message: "The model returned invalid structured output.",
             reason,
         });
+        expect(send).toHaveBeenCalledTimes(1);
+    });
+    it.each(['{"ok":', '{"ok":true}'])(
+        "rejects an explicit length finish before validating the response: %s",
+        async content => {
+            const send = vi.fn(async () => completion(content, "length"));
+            vi.stubGlobal("fetch", send);
+            await expect(
+                invokeStructuredAttempt(injectedModel(), schema, [new HumanMessage("hello")], {
+                    signal: new AbortController().signal,
+                    timeoutMs: 1000,
+                    maxOutputTokens: 256,
+                })
+            ).rejects.toMatchObject({ reason: "output_truncated" });
+            expect(send).toHaveBeenCalledTimes(1);
+        }
+    );
+    it("maps the strict JSON SDK length error before schema validation", async () => {
+        const send = vi.fn(async (_input, init) => {
+            expect(JSON.parse(init.body).response_format.type).toBe("json_schema");
+            return completion('{"ok":', "length");
+        });
+        vi.stubGlobal("fetch", send);
+        await expect(
+            invokeStructuredAttempt(injectedModel(undefined, true), schema, [new HumanMessage("hi")], {
+                signal: new AbortController().signal,
+                timeoutMs: 1000,
+                maxOutputTokens: 256,
+            })
+        ).rejects.toMatchObject({ reason: "output_truncated" });
         expect(send).toHaveBeenCalledTimes(1);
     });
     it.each([24000, 200000, 240000])(

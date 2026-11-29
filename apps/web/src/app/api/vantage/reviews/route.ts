@@ -76,6 +76,7 @@ export async function POST(request: Request) {
                                 judgeCodes,
                                 validatorCodes,
                                 citationRepair,
+                                criticalExpectations,
                             } = weeklyReviewFailureRecord(record.code, record);
                             failure = {
                                 code,
@@ -84,6 +85,7 @@ export async function POST(request: Request) {
                                 judgeCodes,
                                 validatorCodes,
                                 citationRepair,
+                                criticalExpectations,
                             };
                         }
                     )

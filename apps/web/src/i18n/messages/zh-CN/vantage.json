@@ -625,8 +625,11 @@
     "failure": {
       "sourceCitation": "草稿中的一条引用无法对应到本次周报的证据。请核对「上下文」中的来源，然后重新生成。",
       "citationRepairFailed": "自动修复未能生成证据引用有效的草稿。请核对「上下文」中的来源，然后重新生成。",
+      "generationTruncated": "模型在完成简报之前达到了输出限制。请缩小回顾主题的范围，然后重新生成。",
       "judgeCriticalAndMetrics": "报告遗漏了必读证据中的关键发现。请核对公司架构文档和本周的其他必读文档，然后重新生成。",
       "judgeCritical": "报告遗漏了证据支持的关键要点。请检查「上下文」中的相关来源，然后重新生成。",
+      "judgeExpectationPartial": "仅部分覆盖要求 {expectationId}（来源 {sourceRef}）。",
+      "judgeExpectationMissed": "遗漏要求 {expectationId}（来源 {sourceRef}）。",
       "judgeMetrics": "报告对必读证据的覆盖不足。请核对公司架构文档和本周的其他必读文档，然后重新生成。",
       "judge": "报告未通过证据检查。请核对「上下文」中的来源，然后重新生成。",
       "authority": "生成报告所需的来源或权限已无法访问。请检查工作区权限和「上下文」中的来源后重试。",

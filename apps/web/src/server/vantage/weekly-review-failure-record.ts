@@ -1,6 +1,10 @@
-/** Content-free operational records. Never retain provider messages, source refs,
- * document identifiers, validation paths, quotes, or arbitrary error strings. */
-import { WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES } from "@launchstack/pipelines/vantage/weekly-review-v21";
+/** Keep operational records free of provider messages, quotes, and arbitrary error strings.
+ * Judge attribution uses exact frozen source addresses and server-defined expectation IDs. */
+import {
+    WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES,
+    type WeeklyReviewCriticalExpectation,
+} from "@launchstack/pipelines/vantage/weekly-review-v21";
+import { safeChatProviderFinishReason, type ChatProviderFinishReason } from "@launchstack/llm";
 export const REVIEW_FAILURE_STAGES = [
     "prepare",
     "digest",
@@ -120,9 +124,11 @@ export interface WeeklyReviewFailureInput {
     statusClass?: WeeklyReviewFailureClass;
     validatorCodes?: readonly string[];
     judgeCodes?: readonly string[];
+    criticalExpectations?: readonly WeeklyReviewCriticalExpectation[];
     citationRepair?: WeeklyReviewCitationRepair;
     counts?: Partial<WeeklyReviewFailureCounts>;
     provider?: unknown;
+    modelAttempts?: unknown;
 }
 export interface WeeklyReviewFailureRecord {
     schemaVersion: "vantage-failure/v1";
@@ -131,9 +137,17 @@ export interface WeeklyReviewFailureRecord {
     statusClass: WeeklyReviewFailureClass;
     validatorCodes: string[];
     judgeCodes: string[];
+    criticalExpectations?: WeeklyReviewCriticalExpectation[];
     citationRepair?: WeeklyReviewCitationRepair;
     counts: WeeklyReviewFailureCounts;
     provider: WeeklyReviewProviderOutcome;
+    modelAttempts?: WeeklyReviewModelAttempt[];
+}
+export interface WeeklyReviewModelAttempt {
+    stage: "generation" | "judge";
+    attempt: number | null;
+    finishReason: ChatProviderFinishReason | null;
+    outputTokens: number | null;
 }
 export type WeeklyReviewCitationRepair = "attempted" | "succeeded" | "failed";
 export const safeReviewCount = (value: unknown): number | null =>
@@ -156,6 +170,20 @@ const codes = (value: unknown, allowed: readonly string[]): string[] =>
               ),
           ].slice(0, 32)
         : [];
+function safeModelAttempts(value: unknown): WeeklyReviewModelAttempt[] {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap(item => {
+        const row = object(item);
+        const stage = row.stage;
+        if (stage !== "generation" && stage !== "judge") return [];
+        return [{
+            stage,
+            attempt: safeReviewCount(row.attempt),
+            finishReason: safeChatProviderFinishReason(row.finishReason) ?? null,
+            outputTokens: safeReviewCount(row.outputTokens),
+        }];
+    });
+}
 export function safeWeeklyReviewFailureCode(value: unknown): string {
     return member(value, REVIEW_FAILURE_CODES, "candidate_not_admitted");
 }
@@ -171,6 +199,22 @@ function failureClass(code: string): WeeklyReviewFailureClass {
         return "validation";
     return "unknown";
 }
+function safeCriticalExpectations(value: unknown): WeeklyReviewCriticalExpectation[] {
+    if (!Array.isArray(value)) return [];
+    const result: WeeklyReviewCriticalExpectation[] = [];
+    for (const entry of value.slice(0, 16)) {
+        const { expectationId, sourceRef, verdict } = object(entry);
+        if (
+            typeof expectationId === "string" &&
+            /^required-(?:[0-9]|1[0-5])$/.test(expectationId) &&
+            typeof sourceRef === "string" &&
+            /^(?:doc:[1-9][0-9]{0,18}@[1-9][0-9]{0,18}|unit:[a-f0-9]{64})$/.test(sourceRef) &&
+            (verdict === "partial" || verdict === "missed")
+        )
+            result.push({ expectationId, sourceRef, verdict });
+    }
+    return result;
+}
 /** Also decodes historical/corrupt records, returning a stable safe fallback. */
 export function weeklyReviewFailureRecord(
     code: unknown,
@@ -179,7 +223,10 @@ export function weeklyReviewFailureRecord(
     const value = object(input),
         count = object(value.counts);
     const safeCode = safeWeeklyReviewFailureCode(code);
+    const modelAttempts = safeModelAttempts(value.modelAttempts);
     const citationRepair = value.citationRepair;
+    const criticalExpectations =
+        value.stage === "judge" ? safeCriticalExpectations(value.criticalExpectations) : [];
     return {
         schemaVersion: "vantage-failure/v1",
         stage: member(
@@ -191,6 +238,7 @@ export function weeklyReviewFailureRecord(
         statusClass: member(value.statusClass, REVIEW_FAILURE_CLASSES, failureClass(safeCode)),
         validatorCodes: codes(value.validatorCodes, REVIEW_VALIDATOR_CODES),
         judgeCodes: codes(value.judgeCodes, REVIEW_JUDGE_CODES),
+        ...(criticalExpectations.length ? { criticalExpectations } : {}),
         ...(citationRepair === "attempted" ||
         citationRepair === "succeeded" ||
         citationRepair === "failed"
@@ -206,6 +254,7 @@ export function weeklyReviewFailureRecord(
             providerFailures: safeReviewCount(count.providerFailures),
         },
         provider: safeWeeklyReviewProviderOutcome(value.provider),
+        ...(modelAttempts.length ? { modelAttempts } : {}),
     };
 }
 
@@ -244,6 +293,7 @@ export interface WeeklyReviewProviderOutcome {
     statusClass: WeeklyReviewProviderStatusClass;
     httpStatus: number | null;
     retryAfterMs: number | null;
+    finishReason: ChatProviderFinishReason | null;
     usage: {
         inputTokens: number | null;
         outputTokens: number | null;
@@ -260,6 +310,7 @@ export function safeWeeklyReviewProviderOutcome(input: unknown): WeeklyReviewPro
         statusClass: member(value.statusClass, PROVIDER_STATUS_CLASSES, "unknown"),
         httpStatus: status !== null && status >= 100 && status <= 599 ? status : null,
         retryAfterMs: safeReviewCount(value.retryAfterMs),
+        finishReason: safeChatProviderFinishReason(value.finishReason) ?? null,
         usage: {
             inputTokens: safeReviewCount(usage.inputTokens),
             outputTokens: safeReviewCount(usage.outputTokens),

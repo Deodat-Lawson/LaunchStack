@@ -11,6 +11,7 @@ import {
     type ChatProviderAttemptUsageIdentity,
 } from "@launchstack/llm";
 import {
+    WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
     runWeeklyReviewV21,
     weeklyReviewDiagnosticSnapshot,
     type WeeklyReviewInput,
@@ -501,7 +502,7 @@ export async function generateWeeklyReview(
                     const generation = resolveConfiguredChatModel({
                         route: generationRoute,
                         maxRetries: 0,
-                        maxOutputTokens: 3600,
+                        maxOutputTokens: WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
                         timeoutMs: TOPIC_FIRST_LIMITS.generationMs,
                         providerRetry: retryPolicy("generation"),
                     });
@@ -609,6 +610,7 @@ export async function generateWeeklyReview(
         const diagnostic = weeklyReviewFailureRecord(code, {
             stage: snapshot?.stage ?? failureStage,
             citationRepair: snapshot?.citationRepair ?? citationRepair,
+            criticalExpectations: snapshot?.criticalExpectations,
             ...(snapshot
                 ? {
                       statusClass: "validation",
@@ -644,7 +646,15 @@ export async function generateWeeklyReview(
         });
         const persistedFailure = await repository.fail(actor, reserved.id, code, diagnostic);
         try {
-            onFailure?.(persistedFailure ?? diagnostic);
+            const failure = { ...(persistedFailure ?? diagnostic) };
+            if (onFailure && failure.criticalExpectations?.length) {
+                // Recheck read authority before returning frozen source addresses.
+                delete failure.criticalExpectations;
+                const currentFailure = await repository.status(actor, reserved.id).catch(() => null);
+                if (currentFailure?.failureRecord?.criticalExpectations)
+                    failure.criticalExpectations = currentFailure.failureRecord.criticalExpectations;
+            }
+            onFailure?.(failure);
         } catch {
             /* An observer cannot change the run. */
         }

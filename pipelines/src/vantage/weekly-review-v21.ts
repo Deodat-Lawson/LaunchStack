@@ -12,6 +12,7 @@ export {
     weeklyReviewDiagnosticSnapshot,
     WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES,
     type WeeklyReviewDiagnosticSnapshot,
+    type WeeklyReviewCriticalExpectation,
     type WeeklyReviewDiagnosticCounts,
     type WeeklyReviewDiagnosticStage,
     type WeeklyReviewRuleCode,
@@ -21,6 +22,7 @@ import { z } from "zod";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import {
     InvalidStructuredAttemptError,
+    STRUCTURED_ATTEMPT_MAX_OUTPUT_BYTES,
     invokeStructuredAttempt,
     type ResolvedChatModel,
     type StructuredAttemptFailureReason,
@@ -389,6 +391,7 @@ const preflightReport = (input: WeeklyReviewInput): WeeklyReviewV21 => ({
     ],
 });
 export type WeeklyReviewBudgetProfile = "legacy" | "internal-v1" | "scoped-v2" | "topic-first";
+export const WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS = 8_000;
 export const WEEKLY_REVIEW_BUDGET_LIMITS = Object.freeze({
     generationInputBytes: 12000,
     judgeInputBytes: MAX_EVALUATION_INPUT_BYTES,
@@ -428,7 +431,10 @@ export function calculateWeeklyReviewBudget(
     const evaluationOverhead =
         Buffer.byteLength(JSON.stringify(preview)) -
         Buffer.byteLength(JSON.stringify(preview.actual));
-    const maxReportBytes = Math.floor((limits.judgeInputBytes - evaluationOverhead - 512) / 2);
+    const maxReportBytes = Math.min(
+        STRUCTURED_ATTEMPT_MAX_OUTPUT_BYTES,
+        Math.floor((limits.judgeInputBytes - evaluationOverhead - 512) / 2)
+    );
     // internal-v1 is an explicit experiment design choice, not an empirically optimal reserve.
     const reportReserveBytes =
         profile === "topic-first"
@@ -620,7 +626,7 @@ export async function runWeeklyReviewV21(
             {
                 signal,
                 timeoutMs,
-                maxOutputTokens: 3600,
+                maxOutputTokens: WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
                 ...(topic ? { maxInputBytes: limits.generationInputBytes } : {}),
                 ...(topic && !ports.invoke
                     ? { beforeDispatch: () => ports.authorizeDispatch("generation") }
@@ -635,6 +641,7 @@ export async function runWeeklyReviewV21(
                 json_invalid: "generation_output_json_invalid",
                 schema_invalid: "generation_output_schema_invalid",
                 output_too_large: "generation_output_too_large",
+                output_truncated: "generation_output_truncated",
             };
             const reason = error.reason;
             const code =
@@ -773,6 +780,7 @@ export async function runWeeklyReviewV21(
             })
     );
     const judgeRules: WeeklyReviewRuleCode[] = [];
+    let criticalExpectations: JudgeDiagnosticEvent["criticalExpectations"];
     diagnosticCounts.citationsChecked = null;
     diagnosticCounts.citationsFailed = null;
     const assessed = await evaluateVantage(evaluation, {
@@ -783,6 +791,7 @@ export async function runWeeklyReviewV21(
             ? {
                   onDiagnostic: (event: JudgeDiagnosticEvent) => {
                       judgeRules.push(...event.ruleCodes);
+                      if (event.criticalExpectations) criticalExpectations = event.criticalExpectations;
                       if (event.citationsChecked !== undefined)
                           diagnosticCounts.citationsChecked = event.citationsChecked;
                       if (event.citationsFailed !== undefined)
@@ -810,6 +819,7 @@ export async function runWeeklyReviewV21(
                 stage: "judge",
                 ruleCodes: ["judge_admission_failed", ...judgeRules],
                 counts: diagnosticCounts,
+                ...(criticalExpectations?.length ? { criticalExpectations } : {}),
                 ...(citationRepair ? { citationRepair } : {}),
             });
         }

@@ -455,13 +455,13 @@ describe("content-free topic-first failure diagnostics", () => {
             WeeklyReviewV21Schema,
             [
                 expect.objectContaining({
-                    content: expect.stringContaining(
-                        "Review each company-architecture and workspace-required source."
+                    content: expect.stringMatching(
+                        /Review each company-architecture and workspace-required source\.[\s\S]*Maximum serialized UTF-8 report bytes: 32000/
                     ),
                 }),
                 expect.objectContaining({ content: JSON.stringify(context) }),
             ],
-            expect.anything()
+            expect.objectContaining({ maxOutputTokens: 8000 })
         );
         expect(candidate.evidence.evaluation.expectations).toEqual([
             expect.objectContaining({ expectationId: "required-0", verdict: "met" }),
@@ -580,12 +580,14 @@ describe("content-free topic-first failure diagnostics", () => {
             topics: [{ ...expected.topics[0], id: "topic-0" }],
         });
     });
-    it("reports repair success even when the repaired report fails the unchanged Judge gate", async () => {
+    it.each(["partial", "missed"] as const)(
+        "reports repair success and the %s frozen expectation if Judge rejects the report",
+        async verdict => {
         const p = citationRepairFixture(withInvalidCitations());
         const passing = p.validationJudge.evaluate.bind(p.validationJudge);
         vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {
             const assessment = await passing(request, signal);
-            (assessment.judgment as Judgment).expectations[0]!.verdict = "missed";
+            (assessment.judgment as Judgment).expectations[0]!.verdict = verdict;
             return assessment;
         });
         const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
@@ -593,10 +595,12 @@ describe("content-free topic-first failure diagnostics", () => {
             stage: "judge",
             ruleCodes: expect.arrayContaining(["judge_critical_expectation_missed"]),
             citationRepair: "succeeded",
+            criticalExpectations: [{ expectationId: "required-0", sourceRef: ref, verdict }],
         });
         expect(p.invoke).toHaveBeenCalledTimes(2);
         expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
-    });
+        }
+    );
     it.each([
         [
             "unsupported_proposal_detail",
@@ -634,7 +638,12 @@ describe("content-free topic-first failure diagnostics", () => {
         } catch (error) {
             expect(error).toBeInstanceOf(WeeklyReviewDiagnosticError);
             const snapshot = weeklyReviewDiagnosticSnapshot(error)!;
-            const serialized = JSON.stringify(snapshot);
+            const { criticalExpectations, ...contentFree } = snapshot;
+            if (criticalExpectations)
+                expect(criticalExpectations).toEqual([
+                    { expectationId: "required-0", sourceRef: ref, verdict: "missed" },
+                ]);
+            const serialized = JSON.stringify(contentFree);
             for (const privateValue of [
                 ref,
                 "Revenue",
@@ -663,6 +672,7 @@ describe("content-free topic-first failure diagnostics", () => {
         ["json_invalid", "generation_output_json_invalid"],
         ["schema_invalid", "generation_output_schema_invalid"],
         ["output_too_large", "generation_output_too_large"],
+        ["output_truncated", "generation_output_truncated"],
         [undefined, "generation_structured_output_invalid"],
     ] as const)("audits a pre-validation generation failure (%s)", async (reason, code) => {
         const p = ports();

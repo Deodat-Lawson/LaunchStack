@@ -498,7 +498,8 @@ describe("content-free topic-first failure diagnostics", () => {
             const observed: { model: string; messages: { content: string }[] }[] = [];
             const fetch = vi.fn(async (url: string, init: RequestInit) => {
                 expect(url).toContain("injected.invalid");
-                const request = JSON.parse(String(init.body));
+                if (typeof init.body !== "string") throw new Error("Expected a JSON request body");
+                const request = JSON.parse(init.body);
                 observed.push(request);
                 const generation = request.model === "generation";
                 return new Response(

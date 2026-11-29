@@ -61,8 +61,10 @@ function isEmptyUnknownValue(value: unknown) {
  */
 function projectFormat(schema: z.ZodTypeAny, value: unknown, field?: string): unknown {
     if (schema.safeParse(value).success) return value;
-    if (schema instanceof z.ZodNullable)
-        return value === undefined ? null : projectFormat(schema.unwrap(), value, field);
+    if (schema instanceof z.ZodNullable) {
+        const nullable = schema as z.ZodNullable<z.ZodTypeAny>;
+        return value === undefined ? null : projectFormat(nullable.unwrap(), value, field);
+    }
     if ((value === undefined || value === null) && field === "proposedNextStep") return "";
     if (schema instanceof z.ZodNumber && typeof value === "string") {
         const numeric = Number(value);
@@ -71,8 +73,9 @@ function projectFormat(schema: z.ZodTypeAny, value: unknown, field?: string): un
     if (schema instanceof z.ZodArray) {
         if (value === undefined || value === null)
             return field && emptyListFields.has(field) ? [] : value;
+        const array = schema as z.ZodArray<z.ZodTypeAny>;
         const items: unknown[] = Array.isArray(value) ? value : [value];
-        return items.map(item => projectFormat(schema.element, item));
+        return items.map(item => projectFormat(array.element, item));
     }
     if (
         schema instanceof z.ZodObject &&

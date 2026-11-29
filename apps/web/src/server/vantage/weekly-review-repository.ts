@@ -11,6 +11,8 @@ import { decryptSecret, encryptSecret } from "@launchstack/store/crypto";
 import {
     calculateWeeklyReviewBudget,
     sanitizeVantageWeeklyReviewSchemaIssues,
+    sanitizeWeeklyReviewCompactionRecord,
+    sanitizeWeeklyReviewShape,
     weeklyReviewEvaluation,
     weeklyReviewAdmissionBytes,
     validateScopedWeeklyReviewInput,
@@ -330,10 +332,7 @@ export function createWeeklyReviewRepository(
     database: WeeklyReviewDatabase,
     authority: AssertWeeklyReviewAuthority
 ) {
-    const visibleRunSummary = async (
-        actor: WeeklyReviewActor,
-        row: Record<string, unknown>
-    ) => {
+    const visibleRunSummary = async (actor: WeeklyReviewActor, row: Record<string, unknown>) => {
         const summary = runSummary(row);
         const failure = summary.failureRecord;
         if (!failure?.criticalExpectations?.length) return summary;
@@ -342,11 +341,13 @@ export function createWeeklyReviewRepository(
         try {
             const matched = new Set<FrozenDependency>();
             const visible = entries.filter(({ sourceRef }) => {
-                const dependency = dependenciesOf(row).find(item =>
-                    (item.purpose === "company-architecture" || item.purpose === "workspace-required") &&
-                    (item.kind === "document"
-                        ? sourceRef === "doc:" + item.id + "@" + item.version
-                        : item.scope?.dependency.units.some(unit => unit.ref === sourceRef))
+                const dependency = dependenciesOf(row).find(
+                    item =>
+                        (item.purpose === "company-architecture" ||
+                            item.purpose === "workspace-required") &&
+                        (item.kind === "document"
+                            ? sourceRef === "doc:" + item.id + "@" + item.version
+                            : item.scope?.dependency.units.some(unit => unit.ref === sourceRef))
                 );
                 if (!dependency) return false;
                 matched.add(dependency);
@@ -504,6 +505,10 @@ export function createWeeklyReviewRepository(
                     bool_or(stage='format_repair') AS format_repair,
                     (jsonb_agg(outcome->'schemaIssues' ORDER BY started_at DESC,id DESC)
                         FILTER (WHERE stage='generation' AND outcome ? 'schemaIssues'))->0 AS schema_issues,
+                    (jsonb_agg(outcome->'compactionRepair' ORDER BY started_at DESC,id DESC)
+                        FILTER (WHERE stage='generation' AND outcome ? 'compactionRepair'))->0 AS compaction_repair,
+                    (jsonb_agg(outcome->'generationShape' ORDER BY started_at DESC,id DESC)
+                        FILTER (WHERE stage='generation' AND outcome ? 'generationShape'))->0 AS generation_shape,
                     jsonb_agg(jsonb_build_object(
                         'stage',stage,'attempt',attempt_ordinal,
                         'finishReason',outcome->'finishReason','outputTokens',outcome->'usage'->'outputTokens'
@@ -521,7 +526,13 @@ export function createWeeklyReviewRepository(
             totals,
             citationRepairReserved: totals?.citation_repair === true,
             formatRepairReserved: totals?.format_repair === true,
-            schemaIssues: sanitizeVantageWeeklyReviewSchemaIssues(storedJson(totals?.schema_issues)),
+            schemaIssues: sanitizeVantageWeeklyReviewSchemaIssues(
+                storedJson(totals?.schema_issues)
+            ),
+            compactionRepair: sanitizeWeeklyReviewCompactionRecord(
+                storedJson(totals?.compaction_repair)
+            ),
+            generationShape: sanitizeWeeklyReviewShape(storedJson(totals?.generation_shape)),
             provider: safeWeeklyReviewProviderOutcome(storedJson(latest?.outcome)),
             modelAttempts: storedJson(totals?.model_attempts),
             stage: PROVIDER_ATTEMPT_STAGES.find(stage => stage === latest?.stage),
@@ -911,6 +922,8 @@ export function createWeeklyReviewRepository(
                     citationRepair: accounting.citationRepairReserved ? "attempted" : undefined,
                     formatRepair: accounting.formatRepairReserved ? "attempted" : undefined,
                     schemaIssues: accounting.schemaIssues,
+                    compactionRepair: accounting.compactionRepair,
+                    generationShape: accounting.generationShape,
                 });
                 await query(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET failure_record=$2::jsonb WHERE id=$1::uuid AND status='failed'",
@@ -1114,12 +1127,9 @@ export function createWeeklyReviewRepository(
                 const row = await rowFor(query, actor, id, true);
                 if (row.status !== "reserved")
                     throw new WeeklyReviewConflict("review_not_reserved");
-                const isRepair = input.stage === "citation_repair" || input.stage === "format_repair";
-                if (
-                    input.stage === "generation" ||
-                    input.stage === "judge" ||
-                    isRepair
-                ) {
+                const isRepair =
+                    input.stage === "citation_repair" || input.stage === "format_repair";
+                if (input.stage === "generation" || input.stage === "judge" || isRepair) {
                     await checkedRetryDispatch(
                         query,
                         actor,
@@ -1138,7 +1148,9 @@ export function createWeeklyReviewRepository(
                             throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
                         const [attempts] = await query(
                             `SELECT bool_or(stage='generation' AND settled_at IS NOT NULL AND outcome->>'statusClass'='success') AS generation_settled,
-                                    bool_or(stage='generation' AND settled_at IS NOT NULL AND outcome->>'statusClass'='success' AND outcome ? 'schemaIssues') AS schema_invalid,
+                                    bool_or(stage='generation' AND settled_at IS NOT NULL AND outcome->>'statusClass'='success'
+                                        AND outcome->'compactionRepair'->>'outcome'='attempted'
+                                        AND jsonb_array_length(outcome->'compactionRepair'->'classes')>0) AS compaction_ready,
                                     bool_or(stage IN ('citation_repair','format_repair')) AS repair_reserved
                                FROM pdr_ai_v2_vantage_weekly_review_provider_attempts
                               WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid`,
@@ -1146,7 +1158,8 @@ export function createWeeklyReviewRepository(
                         );
                         if (
                             attempts?.generation_settled !== true ||
-                            (input.stage === "format_repair" && attempts.schema_invalid !== true) ||
+                            (input.stage === "format_repair" &&
+                                attempts.compaction_ready !== true) ||
                             attempts.repair_reserved
                         )
                             throw new WeeklyReviewConflict(
@@ -1221,6 +1234,69 @@ export function createWeeklyReviewRepository(
                 );
                 if (!recorded.length)
                     throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            });
+        },
+        recordGenerationShape(
+            actor: WeeklyReviewActor,
+            id: string,
+            attemptId: string,
+            shape: unknown
+        ): Promise<void> {
+            const safe = sanitizeWeeklyReviewShape(shape);
+            if (!safe) throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            return runTransaction(actor, id, async query => {
+                const row = await rowFor(query, actor, id, true);
+                if (row.status !== "reserved" || !row.generation_dispatched || row.judge_dispatched)
+                    throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
+                const recorded = await query(
+                    `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
+                        SET outcome=jsonb_set(outcome,'{generationShape}',$5::jsonb)
+                      WHERE id=$1::uuid AND run_id=$2::uuid AND company_id=$3::bigint AND owner_id=$4
+                        AND stage='generation' AND settled_at IS NOT NULL AND outcome->>'statusClass'='success'
+                        AND (outcome->'generationShape' IS NULL OR outcome->'generationShape'=$5::jsonb)
+                     RETURNING id`,
+                    [attemptId, id, actor.companyId, actor.userId, JSON.stringify(safe)]
+                );
+                if (!recorded.length)
+                    throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            });
+        },
+        recordCompactionRepair(
+            actor: WeeklyReviewActor,
+            id: string,
+            generationAttemptId: string,
+            record: unknown
+        ): Promise<void> {
+            const safe = sanitizeWeeklyReviewCompactionRecord(record);
+            if (!safe) throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            return runTransaction(actor, id, async query => {
+                const row = await rowFor(query, actor, id, true);
+                if (row.status !== "reserved" || !row.generation_dispatched || row.judge_dispatched)
+                    throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
+                const encoded = JSON.stringify(safe);
+                const recorded = await query(
+                    `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
+                        SET outcome=jsonb_set(outcome,'{compactionRepair}',$5::jsonb)
+                      WHERE id=$1::uuid AND run_id=$2::uuid AND company_id=$3::bigint AND owner_id=$4
+                        AND stage='generation' AND settled_at IS NOT NULL AND outcome->>'statusClass'='success'
+                        AND (outcome->'compactionRepair' IS NULL OR outcome->'compactionRepair'=$5::jsonb OR
+                            (outcome->'compactionRepair'->>'outcome'='attempted'
+                                AND outcome->'compactionRepair'->'classes'=$5::jsonb->'classes'
+                                AND outcome->'compactionRepair'->'before'=$5::jsonb->'before'))
+                     RETURNING id`,
+                    [generationAttemptId, id, actor.companyId, actor.userId, encoded]
+                );
+                if (!recorded.length)
+                    throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+                // Settlement records physical usage first. Attach only the same sanitized
+                // metadata to an already settled repair, preserving its provider receipt.
+                await query(
+                    `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
+                        SET outcome=jsonb_set(outcome,'{compactionRepair}',$4::jsonb)
+                      WHERE run_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3
+                        AND stage='format_repair' AND settled_at IS NOT NULL`,
+                    [id, actor.companyId, actor.userId, encoded]
+                );
             });
         },
         /** Append an attempt after the V2 caller checks its accepted brief and task fence. */
@@ -1323,6 +1399,8 @@ export function createWeeklyReviewRepository(
                     schemaIssues: accounting.schemaIssues.length
                         ? accounting.schemaIssues
                         : diagnostic?.schemaIssues,
+                    compactionRepair: accounting.compactionRepair ?? diagnostic?.compactionRepair,
+                    generationShape: accounting.generationShape ?? diagnostic?.generationShape,
                     counts: {
                         ...diagnostic?.counts,
                         messageBytes: diagnostic?.counts?.messageBytes ?? accounting.messageBytes,
@@ -1712,10 +1790,11 @@ export function createWeeklyReviewRepository(
         },
         async list(actor: WeeklyReviewActor) {
             const rows = await transact(
-                query => query(
-                    "SELECT id,week_start,status,review_version,created_at,failure_code,failure_record,dependencies FROM pdr_ai_v2_vantage_weekly_review_runs WHERE company_id=$1::bigint AND owner_id=$2 ORDER BY created_at DESC,id DESC LIMIT 52",
-                    [actor.companyId, actor.userId]
-                ),
+                query =>
+                    query(
+                        "SELECT id,week_start,status,review_version,created_at,failure_code,failure_record,dependencies FROM pdr_ai_v2_vantage_weekly_review_runs WHERE company_id=$1::bigint AND owner_id=$2 ORDER BY created_at DESC,id DESC LIMIT 52",
+                        [actor.companyId, actor.userId]
+                    ),
                 "READ ONLY"
             );
             const summaries = [];

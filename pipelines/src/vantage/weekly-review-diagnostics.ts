@@ -1,5 +1,11 @@
 import type { StructuredSchemaIssue } from "@launchstack/llm";
 import { sanitizeVantageWeeklyReviewSchemaIssues } from "./weekly-review-format-repair";
+import {
+    sanitizeWeeklyReviewCompactionRecord,
+    sanitizeWeeklyReviewShape,
+    type WeeklyReviewCompactionRecord,
+    type WeeklyReviewShape,
+} from "./weekly-review-compaction";
 
 /** Content-free, closed vocabulary. Never derive a code from provider or source text. */
 export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
@@ -22,6 +28,7 @@ export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "invalid_source_citation",
     "citation_repair_failed",
     "format_repair_failed",
+    "compaction_repair_failed",
     "unsupported_proposal_detail",
     "derivation_reference_mismatch",
     "unsupported_derivation_input",
@@ -102,6 +109,8 @@ export interface WeeklyReviewDiagnosticSnapshot {
     citationRepair?: "failed" | "succeeded";
     formatRepair?: "failed" | "succeeded";
     schemaIssues?: readonly StructuredSchemaIssue[];
+    compactionRepair?: WeeklyReviewCompactionRecord;
+    generationShape?: WeeklyReviewShape;
     criticalExpectations?: WeeklyReviewCriticalExpectation[];
 }
 export interface WeeklyReviewCriticalExpectation {
@@ -125,6 +134,8 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
             typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
     }
     const schemaIssues = sanitizeVantageWeeklyReviewSchemaIssues(snapshot.schemaIssues);
+    const compactionRepair = sanitizeWeeklyReviewCompactionRecord(snapshot.compactionRepair);
+    const generationShape = sanitizeWeeklyReviewShape(snapshot.generationShape);
     return {
         stage: ["generation", "generation_validation", "evaluation_input", "judge"].includes(
             snapshot.stage
@@ -140,6 +151,8 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
             ? { formatRepair: snapshot.formatRepair }
             : {}),
         ...(schemaIssues.length ? { schemaIssues } : {}),
+        ...(compactionRepair ? { compactionRepair } : {}),
+        ...(generationShape ? { generationShape } : {}),
         ...(snapshot.criticalExpectations?.length
             ? {
                   criticalExpectations: snapshot.criticalExpectations.map(

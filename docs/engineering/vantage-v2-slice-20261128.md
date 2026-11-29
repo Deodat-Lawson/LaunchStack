@@ -392,3 +392,71 @@ At `b4fe8c81` the first package run reproduced the documented Scenario worker-co
 - **Merge gate.** Chunk-insert batching improved same-company tails. Same-company document and chunk contention remains material. Clear it with a verified write/read soak while retaining the authority lock. Brief admission remains below the 8/10 target.
 
 Verified code HEAD is `60d7bcf8bb5d459511ef4eba490ad8d1623a91ad` on `vantage/port-to-main-20261123`. This report is the documentation-only follow-up. The final demo handoff records the running branch HEAD, listener checks and database continuity in local receipt `test-output/vantage-v2-demo-a6683001/overnight-worker-restart-receipt.json`. The demo URL is `http://localhost:3393`.
+
+## Bounded compaction and Generation effort study
+
+This round started from local and origin `f32bdf850f26a739179c128e6e4c43f3ed032015`. Vantage now gives an eligible draft one compaction attempt. Eligibility covers over-limit strings and arrays, citations outside the frozen registry, and unsupported derivation inputs. Other known deterministic failures stop that repair. The model receives the draft, exact violation paths and limits with observed sizes or invalid inputs, and the frozen source registry. It can combine attributable clauses, remove immaterial items, replace an unsupported reference, or correct a derivation from exact frozen values. The report still must pass claim provenance, each original deterministic validator, and Judge. Arbitrary paraphrases and claims with changed qualifiers can fail provenance. The stage retains the historical physical journal name `format_repair`. The plan, classes, before/after metrics and outcome are projected as content-free diagnostics. Old journal and failure records remain readable. [Compaction and shape diagnostics](../../pipelines/src/vantage/weekly-review-compaction.ts) · [Generation and admission](../../pipelines/src/vantage/weekly-review-v21.ts) · [Attempt journal](../../apps/web/src/server/vantage/weekly-review-repository.ts)
+
+Generation now names the existing caps and asks for the most consequential required-source findings first, with related findings combined within the cap. A focused review found a qualifier could be dropped after a semicolon. After the none arm, the guard grouped linked clauses and added optional numeric shape fields. Both prompts stayed byte-identical. The none arm admitted zero drafts, including the one repair that reached Judge, so the stronger guard cannot increase its measured admission count. The exact study trees were `fa2a85cd29e5529b7080f7728799b52684415289` for none and `9a2db884b7e051ebe8f9798d8b2ea9ee0c9fd189` for low and medium.
+
+### Live result
+
+Five sequential reviews per arm used the existing demo owner and reporting week `2026-11-23`. Wire receipts confirmed the requested effort on every original Generation request. All three stages used the demo's Azure GPT-6-Luna deployment, with compaction fixed at none and the shared Judge fixed at low. Low admitted fewer than four of five, the five-review equivalent of the stated 8/10 threshold, so medium ran. Each billable request reconciled to the relay and application attempt journal.
+
+| Generation effort | Admitted | Estimated USD | Physical requests | Repairs sent | Repairs cleared deterministic validation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| none | 0/5 (0%) | 0.04486542 | 49 | 3 | 1 |
+| low | 1/5 (20%) | 0.04135817 | 49 | 3 | 0 |
+| medium | 2/5 (40%) | 0.04513647 | 38 | 1 | 1 |
+
+**Default set to medium** for Vantage Generation models whose configured route offers it. It had the highest observed admission count and the only repaired draft that was admitted. Other fixed route settings retain their configured behavior. The result is descriptive for this demo, with five trials per arm, variable retrieval and a shared Judge. No arm reached 80%. Total estimated spend was **USD 0.13136006** over 136 physical requests, with zero unresolved charges and a USD 5 post-tracking guard. [Generation effort policy](../../apps/web/src/server/vantage/weekly-review-generation-effort.ts)
+
+Token cells show input/output and reasoning tokens in parentheses. Stage codes below omit the generic `candidate_not_admitted` stream wrapper. Digest and exploration cost are included above, with their tokens in the detailed local receipt.
+
+| Run | Outcome and underlying codes | Compaction | Finish reason and tokens |
+| --- | --- | --- | --- |
+| none 1 · `56d909bb-b7cb-4136-8f71-ee0684c9de0d` | Judge failed · `judge_admission_failed`, `judge_critical_expectation_missed`, `judge_metric_coverage_below_threshold`, `judge_verdict_fail` | None | Generation `stop` 12871/2884 (0) · Judge `stop` 16913/2014 (130) |
+| none 2 · `255145dc-c8d5-4f53-b429-b3dee597b282` | Judge failed · `judge_admission_failed`, `judge_critical_expectation_missed`, `judge_metric_coverage_below_threshold`, `judge_verdict_fail` | None | Generation `stop` 12849/2198 (0) · Judge `stop` 16012/2040 (211) |
+| none 3 · `fa8962f3-0433-4d9e-b6de-48ec49988354` | Generation failed · `generation_output_schema_invalid`, `compaction_repair_failed` | `schema_size`, `citation` · failed | Generation `stop` 12674/3115 (0) · Compaction `stop` 8400/3101 (0) |
+| none 4 · `66123840-282a-485d-b4b0-23258966170c` | Deterministic validation failed · `unsupported_derivation_input`, `compaction_repair_failed` | `derivation` · failed | Generation `stop` 12104/2334 (0) · Compaction `stop` 7092/2317 (0) |
+| none 5 · `133ded99-4e1f-46e5-8779-90433e338c5c` | Judge failed · `judge_admission_failed`, `judge_evidence_quote_invalid`, `invalid-judgment`, `judge_status_unavailable`, `judge_verdict_needs_review` | `citation` · succeeded | Generation `stop` 12890/2711 (0) · Compaction `stop` 8332/2705 (0) · Judge `stop` 16682/1535 (226) |
+| low 1 · `c96b02da-5530-4d1c-9c08-24d4ede618f7` | Generation failed · `generation_output_schema_invalid`, `compaction_repair_failed` | `schema_size` · failed | Generation `stop` 12503/2524 (0) · Compaction `stop` 7540/2873 (0) |
+| low 2 · `80eba2c9-d0f4-432c-af42-e5c68aba1614` | Generation failed · `generation_output_schema_invalid`, `compaction_repair_failed` | `schema_size` · failed | Generation `stop` 12883/3062 (128) · Compaction `stop` 8420/2908 (0) |
+| low 3 · `0e5624e4-226c-4fd3-b2e5-1f255e7506be` | Judge failed · `judge_admission_failed`, `judge_evidence_quote_invalid`, `invalid-judgment`, `judge_status_unavailable`, `judge_verdict_needs_review` | None | Generation `stop` 12781/2365 (0) · Judge `stop` 16069/1449 (98) |
+| low 4 · `4ff21dcd-63b9-4458-aa69-c6cd0ebcf3d2` | Deterministic validation failed · `invalid_source_citation`, `compaction_repair_failed` | `citation` · failed | Generation `stop` 11097/2756 (146) · Compaction `stop` 7094/2474 (0) |
+| low 5 · `70b85c84-d4ce-4224-8b88-7b5bd0b45d31` | Admitted | None | Generation `stop` 12834/3113 (174) · Judge `stop` 17152/1817 (241) |
+| medium 1 · `954d8c53-895d-4008-80c4-8c9f923ecbc6` | Judge failed · `judge_admission_failed`, `judge_critical_expectation_missed`, `judge_metric_coverage_below_threshold`, `judge_verdict_fail` | None | Generation `stop` 12046/4193 (1167) · Judge `stop` 16391/2175 (242) |
+| medium 2 · `020bee67-2163-40b0-952b-9ea1bb758f7c` | Judge failed · `judge_admission_failed`, `judge_critical_expectation_missed`, `judge_metric_coverage_below_threshold`, `judge_verdict_fail` | None | Generation `stop` 11683/3655 (1123) · Judge `stop` 15451/2038 (268) |
+| medium 3 · `7d0d1ec1-5b18-422a-8cc4-40b246e47801` | Judge failed · `judge_admission_failed`, `judge_critical_expectation_missed`, `judge_metric_coverage_below_threshold`, `judge_verdict_fail` | None | Generation `stop` 10655/3708 (1228) · Judge `stop` 14366/1724 (183) |
+| medium 4 · `603c892f-327d-4b43-a625-82342c7bbbdd` | Admitted | `citation` · succeeded | Generation `stop` 12883/3769 (1284) · Compaction `stop` 7974/2457 (0) · Judge `stop` 16388/1823 (264) |
+| medium 5 · `9fda1fd1-c44e-49a6-aaed-677800670140` | Admitted | None | Generation `stop` 12826/3605 (861) · Judge `stop` 16214/2063 (191) |
+
+### Report shape
+
+Each group on the right is one topic's fact count followed by every fact text length in characters. Top-level text lengths are headline / brief / summary. Byte lengths use the serialized parsed report. An arrow shows the parsed repair result when available. The local detailed receipt includes the recorded before/after field lengths, report shapes from the wire observer, and all physical stages.
+
+| Run | Generation → compaction bytes | Top-level characters | Facts per topic and exact character lengths |
+| --- | ---: | ---: | --- |
+| none 1 | 10849 | 62 / 182 / 827 | 4 [215, 327, 289, 247] · 4 [277, 369, 406, 348] |
+| none 2 | 8437 | 69 / 245 / 999 | 3 [243, 271, 282] · 2 [285, 296] |
+| none 3 | 12189 → unavailable | 70 / 224 / 974 | 4 [167, 248, 259, 227] · 4 [296, 273, 257, 260] · 2 [251, 195] |
+| none 4 | 9393 → 9393 | 59 / 175 / 985 | 4 [209, 264, 294, 279] · 3 [268, 320, 239] |
+| none 5 | 11178 → 11187 | 63 / 241 / 1034 | 3 [355, 371, 367] · 3 [385, 324, 442] |
+| low 1 | 10032 → 10023 | 69 / 191 / 892 | 4 [271, 303, 315, 195] · 3 [279, 298, 208] |
+| low 2 | 11916 → 11842 | 94 / 268 / 903 | 3 [235, 222, 338] · 3 [211, 245, 320] · 3 [314, 263, 263] |
+| low 3 | 9656 | 62 / 250 / 1082 | 4 [217, 243, 242, 315] · 3 [265, 303, 265] |
+| low 4 | 10086 → 9866 | 94 / 233 / 894 | 4 [257, 305, 354, 264] · 3 [241, 382, 308] |
+| low 5 | 12003 | 64 / 253 / 784 | 3 [263, 301, 280] · 3 [335, 322, 214] · 3 [221, 254, 224] |
+| medium 1 | 11949 | 91 / 228 / 913 | 4 [262, 202, 177, 191] · 3 [187, 195, 159] · 3 [224, 217, 234] |
+| medium 2 | 9835 | 62 / 228 / 562 | 4 [265, 219, 382, 223] · 3 [244, 327, 364] |
+| medium 3 | 10059 | 84 / 247 / 772 | 4 [413, 255, 356, 403] · 2 [285, 214] |
+| medium 4 | 10139 → 10138 | 68 / 228 / 948 | 4 [307, 328, 304, 213] · 3 [304, 305, 344] |
+| medium 5 | 9621 | 91 / 196 / 882 | 5 [272, 311, 286, 300, 159] · 3 [236, 232, 331] |
+
+Every original fact stayed within six facts per topic and 600 characters per fact. Remaining size failures were the figure label in low 1, Why Now in none 3 and low 2, and the recommendation call in low 2. All three schema-size repairs failed. The unsupported derivation repair in none 4 also failed. One citation repair from none reached Judge and failed its evidence quote check. The citation repair in medium 4 passed all gates. Five runs recorded the same partial critical expectation `required-0`, `doc:1@1`. The remaining admission problems are still measurable even with the fact size problem absent in this sample.
+
+The full redacted measurements are in local `test-output/vantage-v2-demo-a6683001/compaction-study-report.md` and the per-arm `compaction-*-results.jsonl` receipts.
+
+### Verification and demo handoff
+
+Workspace typecheck and full lint passed, with zero lint errors and 26 existing warnings. The focused checks passed 131 pipeline tests and 71 web tests, including simultaneous repair reservation on disposable PostgreSQL and the preserved historical journal projections. This change uses the existing journal migration. The final web reload clears the arm override so the tested application default selects medium, and returns the demo directly to its normal metered relay. The reload and authenticated smoke results are recorded in local `test-output/vantage-v2-demo-a6683001/compaction-final-demo.json`.

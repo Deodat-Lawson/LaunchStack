@@ -100,6 +100,8 @@ export type WeeklyReviewFailureSummary = Pick<
     | "citationRepair"
     | "formatRepair"
     | "schemaIssues"
+    | "compactionRepair"
+    | "generationShape"
     | "criticalExpectations"
 >;
 export type WeeklyReviewEvent =

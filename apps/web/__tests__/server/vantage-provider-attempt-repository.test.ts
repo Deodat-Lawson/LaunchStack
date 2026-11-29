@@ -119,20 +119,47 @@ function fixture() {
                     );
                 if (sql.startsWith("UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts")) {
                     if (sql.includes("jsonb_set")) {
-                        const a = local.attempts.find(a =>
-                            a.id === args[0] &&
-                            a.run_id === args[1] &&
-                            a.company_id === args[2] &&
-                            a.owner_id === args[3] &&
-                            a.stage === "generation" &&
-                            a.settled_at != null
+                        if (sql.includes("'{compactionRepair}'") && !sql.includes("WHERE id=$1")) {
+                            for (const attempt of local.attempts.filter(
+                                a =>
+                                    a.run_id === args[0] &&
+                                    a.stage === "format_repair" &&
+                                    a.settled_at
+                            ))
+                                (attempt.outcome as Record<string, unknown>).compactionRepair =
+                                    JSON.parse(String(args[3]));
+                            return [];
+                        }
+                        const a = local.attempts.find(
+                            a =>
+                                a.id === args[0] &&
+                                a.run_id === args[1] &&
+                                a.company_id === args[2] &&
+                                a.owner_id === args[3] &&
+                                a.stage === "generation" &&
+                                a.settled_at != null
                         );
                         const outcome = a?.outcome as Record<string, unknown> | undefined;
-                        if (outcome?.statusClass !== "success" ||
-                            (outcome.schemaIssues !== undefined &&
-                                JSON.stringify(outcome.schemaIssues) !== args[4]))
+                        const key = sql.includes("'{compactionRepair}'")
+                            ? "compactionRepair"
+                            : sql.includes("'{generationShape}'")
+                              ? "generationShape"
+                              : "schemaIssues";
+                        const existing = outcome?.[key] as Record<string, unknown> | undefined;
+                        const next = JSON.parse(String(args[4])) as Record<string, unknown>;
+                        const validTransition =
+                            key === "compactionRepair" &&
+                            existing?.outcome === "attempted" &&
+                            JSON.stringify(existing.classes) === JSON.stringify(next.classes) &&
+                            JSON.stringify(existing.before) === JSON.stringify(next.before);
+                        if (
+                            outcome?.statusClass !== "success" ||
+                            (existing !== undefined &&
+                                JSON.stringify(existing) !== args[4] &&
+                                !validTransition)
+                        )
                             return [];
-                        outcome.schemaIssues = JSON.parse(String(args[4]));
+                        outcome[key] = next;
                         return [{ id: a!.id }];
                     }
                     const a = local.attempts.find(a => a.id === args[0])!;
@@ -149,9 +176,22 @@ function fixture() {
                                     a.settled_at &&
                                     (a.outcome as { statusClass: string }).statusClass === "success"
                             ),
-                            schema_invalid: local.attempts.some(a =>
-                                a.stage === "generation" &&
-                                Array.isArray((a.outcome as Record<string, unknown> | null)?.schemaIssues)
+                            schema_invalid: local.attempts.some(
+                                a =>
+                                    a.stage === "generation" &&
+                                    Array.isArray(
+                                        (a.outcome as Record<string, unknown> | null)?.schemaIssues
+                                    )
+                            ),
+                            compaction_ready: local.attempts.some(
+                                a =>
+                                    a.stage === "generation" &&
+                                    (
+                                        (a.outcome as Record<string, unknown> | null)
+                                            ?.compactionRepair as
+                                            | Record<string, unknown>
+                                            | undefined
+                                    )?.outcome === "attempted"
                             ),
                             repair_reserved: local.attempts.some(
                                 a => a.stage === "citation_repair" || a.stage === "format_repair"
@@ -160,22 +200,45 @@ function fixture() {
                     ];
                 }
                 if (sql.startsWith("SELECT count(*)")) {
-                    const lastGenerationWithSchemaIssues = [...local.attempts].reverse().find(a =>
-                        a.stage === "generation" &&
-                        Array.isArray((a.outcome as Record<string, unknown> | null)?.schemaIssues)
-                    );
+                    const lastGenerationWithSchemaIssues = [...local.attempts]
+                        .reverse()
+                        .find(
+                            a =>
+                                a.stage === "generation" &&
+                                Array.isArray(
+                                    (a.outcome as Record<string, unknown> | null)?.schemaIssues
+                                )
+                        );
                     return [
                         {
                             attempts: local.attempts.length,
-                            citation_repair: local.attempts.some(a => a.stage === "citation_repair"),
+                            citation_repair: local.attempts.some(
+                                a => a.stage === "citation_repair"
+                            ),
                             format_repair: local.attempts.some(a => a.stage === "format_repair"),
-                            schema_issues: (lastGenerationWithSchemaIssues?.outcome as
-                                { schemaIssues?: unknown[] } | undefined)?.schemaIssues,
+                            schema_issues: (
+                                lastGenerationWithSchemaIssues?.outcome as
+                                    | { schemaIssues?: unknown[] }
+                                    | undefined
+                            )?.schemaIssues,
+                            generation_shape: (
+                                local.attempts.find(a => a.stage === "generation")?.outcome as
+                                    | Record<string, unknown>
+                                    | undefined
+                            )?.generationShape,
+                            compaction_repair: (
+                                local.attempts.find(a => a.stage === "generation")?.outcome as
+                                    | Record<string, unknown>
+                                    | undefined
+                            )?.compactionRepair,
                             model_attempts: local.attempts
                                 .filter(a =>
-                                    ["generation", "citation_repair", "format_repair", "judge"].includes(
-                                        String(a.stage)
-                                    )
+                                    [
+                                        "generation",
+                                        "citation_repair",
+                                        "format_repair",
+                                        "judge",
+                                    ].includes(String(a.stage))
                                 )
                                 .map(a => {
                                     const outcome = a.outcome as {
@@ -300,6 +363,65 @@ it("reserves one repair only after a settled successful Generation and records i
     });
 });
 
+it("retains compaction sizes and classes on the physical journal and later Judge failure", async () => {
+    const f = fixture();
+    const generation = await start(f);
+    const shape = { bytes: 2200, topicCount: 1, keyFigureCount: 0, topics: [], textLengths: {} };
+    const before = {
+        classes: ["schema_size", "citation", "derivation"],
+        before: shape,
+        outcome: "attempted",
+    };
+    const after = { ...before, after: { ...shape, bytes: 1800 }, outcome: "succeeded" };
+    await expect(f.repository.recordGenerationShape(actor, id, generation, shape)).rejects.toThrow(
+        "invalid_provider_attempt"
+    );
+    await f.repository.completeProviderAttempt(actor, id, generation, {
+        statusClass: "success",
+        finishReason: "stop",
+    });
+    await expect(async () =>
+        f.repository.recordGenerationShape(actor, id, generation, {
+            ...shape,
+            privateText: "PRIVATE_SOURCE",
+        })
+    ).rejects.toThrow("invalid_provider_attempt");
+    await f.repository.recordGenerationShape(actor, id, generation, shape);
+    await expect(
+        f.repository.recordGenerationShape(actor, id, generation, { ...shape, bytes: 2201 })
+    ).rejects.toThrow("invalid_provider_attempt");
+    await expect(async () =>
+        f.repository.recordCompactionRepair(actor, id, generation, {
+            ...before,
+            invalidInput: "PRIVATE_SOURCE",
+        })
+    ).rejects.toThrow("invalid_provider_attempt");
+    await f.repository.recordCompactionRepair(actor, id, generation, before);
+    const repairId = await repair(f, 1, "format_repair");
+    await f.repository.completeProviderAttempt(actor, id, repairId, {
+        statusClass: "success",
+        finishReason: "stop",
+    });
+    await f.repository.recordCompactionRepair(actor, id, generation, after);
+    await expect(
+        f.repository.recordCompactionRepair(actor, id, generation, {
+            ...before,
+            classes: ["citation"],
+        })
+    ).rejects.toThrow("invalid_provider_attempt");
+    const failure = await f.repository.fail(actor, id, "judge_admission_failed", {
+        stage: "judge",
+    });
+    expect(failure).toMatchObject({ compactionRepair: after, generationShape: shape });
+    const status = await f.repository.status(actor, id);
+    expect(
+        status.providerAttempts
+            .filter(attempt => [generation, repairId].includes(attempt.id))
+            .every(attempt => attempt.outcome.compactionRepair?.outcome === "succeeded")
+    ).toBe(true);
+    expect(JSON.stringify(status)).not.toContain("PRIVATE");
+});
+
 it("enriches the original successful Generation with safe schema issues before reserving format repair", async () => {
     const f = fixture();
     const generation = await start(f);
@@ -318,6 +440,15 @@ it("enriches the original successful Generation with safe schema issues before r
         { path: "$.headline", rule: "PRIVATE_RULE" },
     ]);
     await record(schemaIssues);
+    const shape = { bytes: 2200, topicCount: 1, keyFigureCount: 0, topics: [], textLengths: {} };
+    await expect(repair(f, 1, "format_repair")).rejects.toThrow(
+        "dispatch_already_reserved_or_invalid_order"
+    );
+    await f.repository.recordCompactionRepair(actor, id, generation, {
+        classes: ["schema_size"],
+        before: shape,
+        outcome: "attempted",
+    });
     await expect(record([{ path: "$.headline", rule: "invalid_type" }])).rejects.toThrow(
         "invalid_provider_attempt"
     );
@@ -339,8 +470,9 @@ it("enriches the original successful Generation with safe schema issues before r
         counts: { providerAttempts: 2 },
     });
     const status = await f.repository.status(actor, id);
-    expect(status.providerAttempts.find(attempt => attempt.id === generation)?.outcome)
-        .toMatchObject({ ...outcome, schemaIssues });
+    expect(
+        status.providerAttempts.find(attempt => attempt.id === generation)?.outcome
+    ).toMatchObject({ ...outcome, schemaIssues });
     expect(JSON.stringify(status)).not.toContain("PRIVATE");
 });
 
@@ -434,7 +566,10 @@ it("journals each physical retry and reported metering without rewriting dispatc
         attempt: 2,
         messageBytes: 120,
         status: "settled",
-        outcome: { finishReason: "length", usage: { totalTokens: 13, cachedInputTokens: 2, reasoningTokens: 1 } },
+        outcome: {
+            finishReason: "length",
+            usage: { totalTokens: 13, cachedInputTokens: 2, reasoningTokens: 1 },
+        },
     });
     expect(f.authority).toHaveBeenCalledTimes(2);
     expect(f.sqlLog.filter(item => item.sql.includes("SET generation_dispatched"))).toHaveLength(0);
@@ -663,7 +798,12 @@ it("shows Judge attribution only for frozen required sources the owner can still
     expect((await f.repository.list(actor))[0]?.failureRecord?.criticalExpectations).toEqual([
         expected,
     ]);
-    expect(f.authority).toHaveBeenLastCalledWith(expect.any(Function), actor, [architecture], "read");
+    expect(f.authority).toHaveBeenLastCalledWith(
+        expect.any(Function),
+        actor,
+        [architecture],
+        "read"
+    );
     f.authority.mockRejectedValue(new Error("source_access_denied"));
     expect((await f.repository.status(actor, id)).failureRecord).toMatchObject({
         code: "judge_admission_failed",

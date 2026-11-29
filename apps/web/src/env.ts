@@ -87,6 +87,10 @@ const serverSchema = z.object({
         z.enum(["true", "false"]).optional()
     ),
     VANTAGE_WEEKLY_REVIEW_GENERATION_ROUTE: optionalVantageRoute(),
+    VANTAGE_WEEKLY_REVIEW_GENERATION_EFFORT: z.preprocess(
+        normalize,
+        z.enum(["none", "low", "medium"]).optional()
+    ),
     VANTAGE_WEEKLY_REVIEW_JUDGE_ROUTE: optionalVantageRoute(),
     VANTAGE_TOPIC_FIRST_DIGEST_ROUTE: optionalVantageRoute(),
     VANTAGE_TOPIC_FIRST_EXPLORATION_ROUTE: optionalVantageRoute(),
@@ -628,6 +632,7 @@ function parseServerEnv() {
         VANTAGE_V2_ENABLED: process.env.VANTAGE_V2_ENABLED,
         VANTAGE_ALLOW_SHARED_JUDGE_DEPLOYMENT: process.env.VANTAGE_ALLOW_SHARED_JUDGE_DEPLOYMENT,
         VANTAGE_WEEKLY_REVIEW_GENERATION_ROUTE: process.env.VANTAGE_WEEKLY_REVIEW_GENERATION_ROUTE,
+        VANTAGE_WEEKLY_REVIEW_GENERATION_EFFORT: process.env.VANTAGE_WEEKLY_REVIEW_GENERATION_EFFORT,
         VANTAGE_WEEKLY_REVIEW_JUDGE_ROUTE: process.env.VANTAGE_WEEKLY_REVIEW_JUDGE_ROUTE,
         VANTAGE_TOPIC_FIRST_DIGEST_ROUTE: process.env.VANTAGE_TOPIC_FIRST_DIGEST_ROUTE,
         VANTAGE_TOPIC_FIRST_EXPLORATION_ROUTE: process.env.VANTAGE_TOPIC_FIRST_EXPLORATION_ROUTE,

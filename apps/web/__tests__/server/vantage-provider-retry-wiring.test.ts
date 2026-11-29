@@ -31,6 +31,9 @@ jest.mock("~/server/beta-apps", () => ({
     }),
 }));
 jest.mock("~/lib/models", () => ({ resolveConfiguredChatModel: jest.fn() }));
+jest.mock("~/server/vantage/weekly-review-generation-effort", () => ({
+    weeklyReviewGenerationReasoningControl: () => undefined,
+}));
 jest.mock("~/server/workspace-models/scope", () => ({
     withWorkspaceChatModels: async (_company: unknown, _scope: unknown, work: () => unknown) =>
         work(),
@@ -59,6 +62,23 @@ jest.mock("@launchstack/pipelines/vantage/weekly-review-v21", () => ({
 }));
 
 const schemaIssues = [{ path: "$.topics[0].recommendation", rule: "invalid_type" }] as const;
+const generationShape = {
+    bytes: 2200,
+    topicCount: 1,
+    keyFigureCount: 0,
+    topics: [],
+    textLengths: {},
+};
+const compactionBefore = {
+    classes: ["schema_size"],
+    before: generationShape,
+    outcome: "attempted",
+} as const;
+const compactionAfter = {
+    ...compactionBefore,
+    after: { ...generationShape, bytes: 1700 },
+    outcome: "succeeded",
+} as const;
 
 function fixture(
     mode:
@@ -135,6 +155,8 @@ function fixture(
         ),
         completeProviderAttempt: jest.fn(),
         recordGenerationSchemaIssues: jest.fn(),
+        recordGenerationShape: jest.fn(),
+        recordCompactionRepair: jest.fn(),
         accept: jest.fn(),
         get: jest.fn(async () => ({ id: "run" })),
         fail: jest.fn(),
@@ -191,6 +213,7 @@ function fixture(
     jest.mocked(runWeeklyReviewV21).mockImplementation(async (_input, ports) => {
         await ports.authorizeDispatch("generation");
         await simulate("generation", models[0]!.providerRetry!);
+        await ports.onGenerationShape?.(generationShape);
         if (mode === "raw")
             throw Object.assign(Error("PRIVATE_PROVIDER_RESPONSE"), {
                 code: "PRIVATE_ERROR_CODE",
@@ -209,26 +232,23 @@ function fixture(
                 },
             });
         ports.onGenerationComplete?.();
-        if (mode === "repair") {
-            await ports.authorizeCitationRepair!();
+        if (mode === "repair" || mode === "format_repair") {
+            if (mode === "format_repair") await ports.onGenerationSchemaIssues!(schemaIssues);
+            await ports.onCompaction!({
+                ...compactionBefore,
+                classes: [mode === "repair" ? "citation" : "schema_size"],
+            });
+            await ports.authorizeCompaction!();
             const policy = models[2]!.providerRetry!;
             const settle = await policy.beforeAttempt({ attempt: 1, messageBytes: 190 });
             await settle({ statusClass: "success", httpStatus: 200 });
-            await expect(
-                policy.beforeAttempt({ attempt: 2, messageBytes: 190 })
-            ).rejects.toThrow("invalid_provider_attempt");
-            ports.onCitationRepair!("succeeded");
-        }
-        if (mode === "format_repair") {
-            await ports.onGenerationSchemaIssues!(schemaIssues);
-            await ports.authorizeFormatRepair!();
-            const policy = models[3]!.providerRetry!;
-            const settle = await policy.beforeAttempt({ attempt: 1, messageBytes: 950 });
-            await settle({ statusClass: "success", httpStatus: 200 });
-            await expect(policy.beforeAttempt({ attempt: 2, messageBytes: 950 })).rejects.toThrow(
+            await expect(policy.beforeAttempt({ attempt: 2, messageBytes: 190 })).rejects.toThrow(
                 "invalid_provider_attempt"
             );
-            ports.onFormatRepair!("succeeded");
+            await ports.onCompaction!({
+                ...compactionAfter,
+                classes: [mode === "repair" ? "citation" : "schema_size"],
+            });
         }
         await ports.authorizeDispatch("judge");
         await simulate("judge", models[1]!.providerRetry!);
@@ -298,10 +318,13 @@ it("records schema issues on the successful physical Generation before reserving
     const f = fixture("format_repair");
     try {
         await expect(f.run()).rejects.toThrow("candidate_not_admitted");
-        expect(f.models[3]).toMatchObject({ route: f.models[0]!.route, maxRetries: 0 });
-        expect(f.chats[3]!.modelKwargs).not.toHaveProperty("response_format");
+        expect(f.models[2]).toMatchObject({ route: f.models[0]!.route, maxRetries: 0 });
+        expect(f.chats[2]!.modelKwargs).not.toHaveProperty("response_format");
         expect(f.repository.recordGenerationSchemaIssues).toHaveBeenCalledWith(
-            expect.anything(), "run", "generation-2", schemaIssues
+            expect.anything(),
+            "run",
+            "generation-2",
+            schemaIssues
         );
         const formatCalls = f.repository.beginProviderAttempt.mock.calls.flatMap((call, index) =>
             call[2].stage === "format_repair" ? [index] : []
@@ -314,7 +337,11 @@ it("records schema issues on the successful physical Generation before reserving
             expect.anything(),
             "run",
             "judge_admission_failed",
-            expect.objectContaining({ stage: "judge", formatRepair: "succeeded" })
+            expect.objectContaining({
+                stage: "judge",
+                compactionRepair: compactionAfter,
+                generationShape,
+            })
         );
     } finally {
         f.restore();
@@ -358,7 +385,7 @@ it("journals one physical repair on the Generation deployment and keeps the resu
         expect(
             f.repository.beginProviderAttempt.mock.calls
                 .map(call => call[2])
-                .filter(attempt => attempt.stage === "citation_repair")
+                .filter(attempt => attempt.stage === "format_repair")
         ).toEqual([
             expect.objectContaining({
                 attempt: 1,
@@ -372,7 +399,7 @@ it("journals one physical repair on the Generation deployment and keeps the resu
             "run",
             "judge_admission_failed",
             expect.objectContaining({
-                citationRepair: "succeeded",
+                compactionRepair: { ...compactionAfter, classes: ["citation"] },
                 judgeCodes: ["judge_admission_failed", "judge_critical_expectation_missed"],
             })
         );

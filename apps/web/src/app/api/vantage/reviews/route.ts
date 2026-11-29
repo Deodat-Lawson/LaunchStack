@@ -78,6 +78,8 @@ export async function POST(request: Request) {
                                 citationRepair,
                                 formatRepair,
                                 schemaIssues,
+                                compactionRepair,
+                                generationShape,
                                 criticalExpectations,
                             } = weeklyReviewFailureRecord(record.code, record);
                             failure = {
@@ -89,6 +91,8 @@ export async function POST(request: Request) {
                                 citationRepair,
                                 formatRepair,
                                 schemaIssues,
+                                compactionRepair,
+                                generationShape,
                                 criticalExpectations,
                             };
                         }

@@ -320,53 +320,100 @@ const manifest = {
     it.each(["citation_repair", "format_repair"] as const)(
         "admits one concurrent %s and enforces the migration's unique index",
         async stage => {
-        const id = await reserve();
-        const snapshotHash = "fixture-snapshot";
-        await sql.unsafe(
-            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs
+            const id = await reserve();
+            const snapshotHash = "fixture-snapshot";
+            await sql.unsafe(
+                `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs
                SET generation_dispatched=true,snapshot_hash=$2 WHERE id=$1`,
-            [id, snapshotHash]
-        );
-        const dispatch = {
-            attempt: 1,
-            messageBytes: 50,
-            expectedActiveId: null,
-            snapshotHash,
-        };
-        const generation = await repository.beginProviderAttempt(actor, id, {
-            ...dispatch,
-            stage: "generation",
-        });
-        await repository.completeProviderAttempt(actor, id, generation, { statusClass: "success" });
-        const schemaIssues = [{ path: "$.topics[0].recommendation", rule: "invalid_type" }];
-        if (stage === "format_repair")
-            await repository.recordGenerationSchemaIssues(actor, id, generation, schemaIssues);
-        const results = await Promise.allSettled(
-            [repository, otherRequest].map(request =>
-                request.beginProviderAttempt(actor, id, { ...dispatch, stage })
-            )
-        );
-        expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
-        expect(results).toContainEqual({
-            status: "rejected",
-            reason: expect.objectContaining({ code: "dispatch_already_reserved_or_invalid_order" }),
-        });
-        await expect(
-            sql.unsafe(
-                `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts
+                [id, snapshotHash]
+            );
+            const dispatch = {
+                attempt: 1,
+                messageBytes: 50,
+                expectedActiveId: null,
+                snapshotHash,
+            };
+            const generation = await repository.beginProviderAttempt(actor, id, {
+                ...dispatch,
+                stage: "generation",
+            });
+            await repository.completeProviderAttempt(actor, id, generation, {
+                statusClass: "success",
+            });
+            const shape = {
+                bytes: 4200,
+                topicCount: 1,
+                keyFigureCount: 0,
+                topics: [],
+                textLengths: {},
+            };
+            const compaction = {
+                classes: ["citation", "derivation"],
+                before: shape,
+                outcome: "attempted",
+            };
+            if (stage === "format_repair") {
+                await repository.recordGenerationShape(actor, id, generation, shape);
+                await repository.recordCompactionRepair(actor, id, generation, compaction);
+            }
+            const results = await Promise.allSettled(
+                [repository, otherRequest].map(request =>
+                    request.beginProviderAttempt(actor, id, { ...dispatch, stage })
+                )
+            );
+            expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+            expect(results).toContainEqual({
+                status: "rejected",
+                reason: expect.objectContaining({
+                    code: "dispatch_already_reserved_or_invalid_order",
+                }),
+            });
+            await expect(
+                sql.unsafe(
+                    `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts
                  (id,run_id,company_id,owner_id,stage,attempt_ordinal)
                  VALUES($1,$2,$3,$4,$5,1)`,
-                [randomUUID(), id, actor.companyId, actor.userId, stage]
-            )
-        ).rejects.toMatchObject({
-            code: "23505",
-            constraint_name: `vantage_review_${stage}_once`,
-        });
-        if (stage === "format_repair") {
-            const failure = await repository.fail(actor, id, "review_deadline_exceeded");
-            expect(failure).toMatchObject({ formatRepair: "attempted", schemaIssues });
+                    [randomUUID(), id, actor.companyId, actor.userId, stage]
+                )
+            ).rejects.toMatchObject({
+                code: "23505",
+                constraint_name: `vantage_review_${stage}_once`,
+            });
+            if (stage === "format_repair") {
+                const repaired = results.find(result => result.status === "fulfilled");
+                if (repaired?.status !== "fulfilled") throw Error("repair reservation missing");
+                await repository.completeProviderAttempt(actor, id, repaired.value, {
+                    statusClass: "success",
+                    finishReason: "stop",
+                    usage: { outputTokens: 321 },
+                });
+                const finished = {
+                    ...compaction,
+                    after: { ...shape, bytes: 3200 },
+                    outcome: "succeeded",
+                };
+                await repository.recordCompactionRepair(actor, id, generation, finished);
+                const failure = await repository.fail(actor, id, "review_deadline_exceeded");
+                expect(failure).toMatchObject({
+                    formatRepair: "attempted",
+                    compactionRepair: finished,
+                    generationShape: shape,
+                });
+                const status = await repository.status(actor, id);
+                const metadata = status.providerAttempts.filter(row =>
+                    [generation, repaired.value].includes(row.id)
+                );
+                expect(metadata).toHaveLength(2);
+                expect(
+                    metadata.every(row => row.outcome.compactionRepair?.outcome === "succeeded")
+                ).toBe(true);
+                expect(
+                    status.providerAttempts.find(row => row.id === repaired.value)?.outcome.usage
+                        ?.outputTokens
+                ).toBe(321);
+            }
         }
-    });
+    );
 
     it("settles eight physical attempts concurrently with failure and preserves terminal accounting", async () => {
         const id = await reserve();

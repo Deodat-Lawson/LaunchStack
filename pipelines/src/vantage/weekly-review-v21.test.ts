@@ -20,6 +20,8 @@ import {
     reviewFingerprint,
     type WeeklyReviewInput,
     type WeeklyReviewV21,
+    type WeeklyReviewCompactionRecord,
+    type WeeklyReviewShape,
 } from "./weekly-review-v21";
 const ref = "doc:finance@v1";
 const input = (): WeeklyReviewInput => ({
@@ -475,24 +477,8 @@ describe("content-free topic-first failure diagnostics", () => {
             expect.arrayContaining([expect.objectContaining({ criterion: "coverage", score: 100 })])
         );
     });
-    describe("bounded format repair through the injected provider transport", () => {
+    describe("bounded compaction through the injected provider transport", () => {
         afterEach(() => vi.unstubAllGlobals());
-
-        function formatDraft(expected = report()) {
-            const copied = structuredClone(expected);
-            const [item] = copied.topics;
-            return {
-                ...copied,
-                topics: [
-                    {
-                        ...Object.fromEntries(
-                            Object.entries(item!).filter(([field]) => field !== "helpRequested")
-                        ),
-                        facts: item!.facts.map(fact => ({ ...fact, refs: fact.refs[0] })),
-                    },
-                ],
-            };
-        }
 
         function repairPorts(draft: unknown, corrected: unknown, finishReason = "stop") {
             const observed: { model: string; messages: { content: string }[] }[] = [];
@@ -556,142 +542,163 @@ describe("content-free topic-first failure diagnostics", () => {
                 fetch,
                 generation: injectedModel("generation"),
                 judge: model("judge"),
-                formatRepairGeneration: injectedModel("format-repair"),
+                compactionGeneration: injectedModel("compaction-repair"),
                 authorizeDispatch: vi.fn(async (_kind: "generation" | "judge") => {}),
-                authorizeFormatRepair: vi.fn(async () => {}),
-                authorizeCitationRepair: vi.fn(async () => {}),
-                repairGeneration: injectedModel("citation-repair"),
-                onFormatRepair: vi.fn(),
                 onGenerationSchemaIssues: vi.fn(async () => {}),
                 validationJudge: passingJudge(),
                 budgetProfile: "topic-first" as const,
             };
         }
 
-        function expectedRepair() {
-            const corrected = report();
-            corrected.topics[0]!.helpRequested = null;
-            return corrected;
+        function compactionPorts(draft: unknown, corrected: unknown, finishReason = "stop") {
+            const p = repairPorts(draft, corrected, finishReason);
+            return {
+                ...p,
+                authorizeCompaction: vi.fn(async () => {}),
+                onGenerationShape: vi.fn(async (_shape: WeeklyReviewShape) => {}),
+                onCompaction: vi.fn(async (_record: WeeklyReviewCompactionRecord) => {}),
+            };
         }
 
-        const expectedIssues = [
-            { path: "$.topics[0].facts[0].refs", rule: "invalid_type" },
-            { path: "$.topics[0].helpRequested", rule: "invalid_type" },
-        ];
-
-        it("records the schema paths, dispatches exactly one format-only repair, then runs Judge", async () => {
-            const corrected = expectedRepair();
-            const draft = formatDraft(corrected);
-            const p = repairPorts(draft, corrected);
-            const judge = vi.spyOn(p.validationJudge, "evaluate");
+        it("keeps a valid first response and records its shape without a repair send", async () => {
+            const p = compactionPorts(report(), report());
             const result = await runWeeklyReviewV21(topicInput(), p);
-            expect(result.report).toEqual({
-                ...corrected,
-                topics: [{ ...corrected.topics[0], id: "topic-0" }],
+            expect(result.evidence.generationShape).toMatchObject({
+                topicCount: 1,
+                topics: [{ index: 0, facts: 1, conflicts: 1 }],
             });
-            expect(result.evidence).toMatchObject({
-                schemaIssues: expectedIssues,
-                formatRepair: "succeeded",
-            });
-            expect(p.onGenerationSchemaIssues).toHaveBeenCalledExactlyOnceWith(expectedIssues);
-            expect(p.onGenerationSchemaIssues.mock.invocationCallOrder[0]!).toBeLessThan(
-                p.authorizeFormatRepair.mock.invocationCallOrder[0]!
-            );
-            expect(p.onFormatRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
-            expect(p.observed.map(x => x.model)).toEqual(["generation", "format-repair"]);
-            expect(p.authorizeFormatRepair).toHaveBeenCalledTimes(1);
-            expect(p.authorizeCitationRepair).not.toHaveBeenCalled();
-            expect(p.authorizeDispatch.mock.calls).toEqual([["generation"], ["judge"]]);
-            expect(p.observed[1]!.messages.map(message => message.content).join("\n")).toContain(
-                'The original instruction was "Produce one Vantage Weekly Review V2.1 report".'
-            );
-            expect(p.observed[1]!.messages.map(message => message.content).join("\n")).toContain(
-                JSON.stringify({ candidate: draft, schemaIssues: expectedIssues })
-            );
-            expect(judge).toHaveBeenCalledTimes(1);
-        });
-
-        it.each(["still invalid", "changed a claim", "changed a valid citation"] as const)(
-            "rejects the only repair attempt when it %s",
-            async failure => {
-                const expected = expectedRepair();
-                const draft = formatDraft(expected);
-                if (failure === "changed a claim")
-                    expected.topics[0]!.facts[0]!.text = "New wording";
-                if (failure === "changed a valid citation")
-                    expected.topics[0]!.recommendation!.refs = ["doc:unfrozen@v1"];
-                const p = repairPorts(draft, failure === "still invalid" ? draft : expected);
-                const judge = vi.spyOn(p.validationJudge, "evaluate");
-                const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
-                expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-                    stage: "generation",
-                    ruleCodes: ["generation_output_schema_invalid", "format_repair_failed"],
-                    formatRepair: "failed",
-                    schemaIssues: expectedIssues,
-                });
-                expect(p.fetch).toHaveBeenCalledTimes(2);
-                expect(p.onFormatRepair).toHaveBeenCalledExactlyOnceWith("failed");
-                expect(p.authorizeCitationRepair).not.toHaveBeenCalled();
-                expect(judge).not.toHaveBeenCalled();
-            }
-        );
-
-        it("fails before repair if the projected draft has a citation failure as well", async () => {
-            const expected = expectedRepair();
-            expected.topics[0]!.facts[0]!.refs = ["doc:unfrozen@v1"];
-            const p = repairPorts(formatDraft(expected), report());
-            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
-            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-                stage: "generation",
-                ruleCodes: ["generation_output_schema_invalid", "invalid_source_citation"],
-                schemaIssues: expectedIssues,
-            });
+            expect(result.evidence.compactionRepair).toBeUndefined();
             expect(p.fetch).toHaveBeenCalledTimes(1);
-            expect(p.authorizeFormatRepair).not.toHaveBeenCalled();
-            expect(p.authorizeCitationRepair).not.toHaveBeenCalled();
-            expect(p.onFormatRepair).not.toHaveBeenCalled();
+            expect(p.authorizeCompaction).not.toHaveBeenCalled();
+            expect(p.onCompaction).not.toHaveBeenCalled();
         });
 
-        it("preserves exact over-length diagnostics without truncating or resending a claim", async () => {
-            const draft = expectedRepair();
-            draft.keyFigures[0]!.label = "x".repeat(33);
-            const p = repairPorts(draft, report());
-            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
-            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-                stage: "generation",
-                ruleCodes: ["generation_output_schema_invalid"],
-                schemaIssues: [{ path: "$.keyFigures[0].label", rule: "too_big" }],
-            });
-            expect(p.fetch).toHaveBeenCalledTimes(1);
-            expect(p.authorizeFormatRepair).not.toHaveBeenCalled();
-        });
-
-        it("does not repair a truncated response even when its body is parseable", async () => {
-            const p = repairPorts(formatDraft(), report(), "length");
+        it("does not compact a truncated response even if it contains complete JSON", async () => {
+            const p = compactionPorts(report(), report(), "length");
             const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
             expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
                 stage: "generation",
                 ruleCodes: ["generation_output_truncated"],
             });
             expect(p.fetch).toHaveBeenCalledTimes(1);
-            expect(p.onGenerationSchemaIssues).not.toHaveBeenCalled();
-            expect(p.authorizeFormatRepair).not.toHaveBeenCalled();
+            expect(p.authorizeCompaction).not.toHaveBeenCalled();
+            expect(p.onCompaction).not.toHaveBeenCalled();
         });
 
-        it("respects repair authority revoked after the first send", async () => {
-            const p = repairPorts(formatDraft(), expectedRepair());
-            p.authorizeFormatRepair.mockRejectedValueOnce(Error("authority_revoked"));
+        it.each(["size", "citation", "derivation", "combined"] as const)(
+            "runs one compaction for %s and all admission checks on the resulting report",
+            async kind => {
+                const draft = report();
+                const corrected = report();
+                if (kind === "size" || kind === "combined") {
+                    draft.topics[0]!.facts = Array.from({ length: 7 }, () => ({
+                        text: "Revenue is 12000.",
+                        refs: [ref],
+                    }));
+                    draft.topics[0]!.whyItMatters = "Understand margin. ".repeat(50);
+                    corrected.topics[0]!.whyItMatters = "Understand margin.";
+                }
+                if (kind === "citation" || kind === "combined")
+                    draft.topics[0]!.facts[0]!.refs = ["doc:unfrozen@v1"];
+                if (kind === "derivation" || kind === "combined") {
+                    draft.keyFigures[0]!.derivation!.inputs[0]!.value = 12001;
+                    draft.keyFigures[0]!.value = "9001";
+                    corrected.keyFigures = [];
+                }
+                const p = compactionPorts(draft, corrected);
+                const judge = vi.spyOn(p.validationJudge, "evaluate");
+                const result = await runWeeklyReviewV21(topicInput(), p);
+                expect(result.report).toEqual({
+                    ...corrected,
+                    topics: [{ ...corrected.topics[0], id: "topic-0" }],
+                });
+                expect(result.evidence.compactionRepair).toMatchObject({ outcome: "succeeded" });
+                expect(p.onCompaction).toHaveBeenCalledTimes(2);
+                expect(p.onCompaction.mock.calls.map(call => call[0])).toEqual([
+                    expect.objectContaining({ outcome: "attempted" }),
+                    expect.objectContaining({ outcome: "succeeded" }),
+                ]);
+                expect(p.onCompaction.mock.invocationCallOrder[0]!).toBeLessThan(
+                    p.authorizeCompaction.mock.invocationCallOrder[0]!
+                );
+                expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+                expect(p.fetch).toHaveBeenCalledTimes(2);
+                expect(judge).toHaveBeenCalledTimes(1);
+                expect(p.onGenerationShape).toHaveBeenCalledTimes(1);
+                expect(result.evidence.generationShape).toBeDefined();
+            }
+        );
+
+        it.each(["still oversized", "new claim", "unfrozen ref"] as const)(
+            "refuses a compaction result with %s without a second repair or Judge",
+            async failure => {
+                const draft = report();
+                draft.topics[0]!.facts = Array.from({ length: 7 }, () => ({
+                    text: "Revenue is 12000.",
+                    refs: [ref],
+                }));
+                const corrected = failure === "still oversized" ? draft : report();
+                if (failure === "new claim")
+                    corrected.topics[0]!.facts[0]!.text = "Revenue is verified at 50000.";
+                if (failure === "unfrozen ref") corrected.topics[0]!.facts[0]!.refs = ["doc:new@1"];
+                const p = compactionPorts(draft, corrected);
+                const judge = vi.spyOn(p.validationJudge, "evaluate");
+                const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+                expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                    ruleCodes: expect.arrayContaining([
+                        "generation_output_schema_invalid",
+                        "compaction_repair_failed",
+                    ]),
+                    compactionRepair: expect.objectContaining({
+                        outcome: "failed",
+                        before: expect.anything(),
+                        after: expect.anything(),
+                    }),
+                });
+                expect(p.fetch).toHaveBeenCalledTimes(2);
+                expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+                expect(judge).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each(["unsupported owner", "invalid type", "arithmetic"] as const)(
+            "never repairs a size violation mixed with %s",
+            async other => {
+                const draft = report();
+                draft.topics[0]!.facts = Array.from({ length: 7 }, () => ({
+                    text: "Revenue is 12000.",
+                    refs: [ref],
+                }));
+                if (other === "unsupported owner")
+                    draft.topics[0]!.proposedOwner = "Unfrozen owner";
+                if (other === "arithmetic") draft.keyFigures[0]!.value = "9001";
+                const raw = other === "invalid type" ? { ...draft, headline: 42 } : draft;
+                const p = compactionPorts(raw, report());
+                await expect(runWeeklyReviewV21(topicInput(), p)).rejects.toBeInstanceOf(
+                    WeeklyReviewDiagnosticError
+                );
+                expect(p.fetch).toHaveBeenCalledTimes(1);
+                expect(p.authorizeCompaction).not.toHaveBeenCalled();
+                expect(p.onCompaction).not.toHaveBeenCalled();
+            }
+        );
+
+        it("rechecks compaction authority and never sends on revocation", async () => {
+            const draft = report();
+            draft.topics[0]!.facts[0]!.refs = ["doc:unfrozen@1"];
+            const p = compactionPorts(draft, report());
+            p.authorizeCompaction.mockRejectedValueOnce(Error("authority_revoked"));
             const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
             expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-                ruleCodes: ["generation_output_schema_invalid", "format_repair_failed"],
-                formatRepair: "failed",
-                schemaIssues: expectedIssues,
+                compactionRepair: { outcome: "failed" },
             });
             expect(p.fetch).toHaveBeenCalledTimes(1);
         });
 
-        it("retains schema diagnostics and repair outcome when Judge rejects the normalized report", async () => {
-            const p = repairPorts(formatDraft(), expectedRepair());
+        it("retains successful compaction metrics when Judge rejects it", async () => {
+            const draft = report();
+            draft.topics[0]!.facts[0]!.refs = ["doc:unfrozen@1"];
+            const p = compactionPorts(draft, report());
             const passing = p.validationJudge.evaluate.bind(p.validationJudge);
             vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {
                 const assessment = await passing(request, signal);
@@ -701,169 +708,14 @@ describe("content-free topic-first failure diagnostics", () => {
             const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
             expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
                 stage: "judge",
-                ruleCodes: expect.arrayContaining(["judge_critical_expectation_missed"]),
-                formatRepair: "succeeded",
-                schemaIssues: expectedIssues,
+                compactionRepair: {
+                    outcome: "succeeded",
+                    before: expect.anything(),
+                    after: expect.anything(),
+                },
             });
             expect(p.fetch).toHaveBeenCalledTimes(2);
         });
-    });
-    const unknownRef = "doc:unknown@v2";
-    const withInvalidCitations = () => {
-        const draft = report();
-        draft.topics[0]!.facts[0]!.refs = [unknownRef];
-        draft.keyFigures[0]!.refs = [ref, unknownRef];
-        draft.keyFigures[0]!.derivation!.inputs[0]!.ref = unknownRef;
-        return draft;
-    };
-    function citationRepairFixture(draft: WeeklyReviewV21, replacementRef = ref) {
-        const p = ports();
-        const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 };
-        p.invoke.mockResolvedValueOnce({ result: draft, usage }).mockResolvedValueOnce({
-            result: {
-                edits: ["topic-0-fact-0", "figure-0"].map(claimId => ({
-                    claimId,
-                    replacements: [{ invalidRef: unknownRef, replacementRef }],
-                })),
-            } as never,
-            usage,
-        });
-        const repairGeneration = model("citation-repair");
-        const authorizeCitationRepair = vi.fn(async () => {});
-        const onCitationRepair = vi.fn();
-        return {
-            ...p,
-            invoke: p.invoke as never,
-            repairGeneration,
-            authorizeCitationRepair,
-            onCitationRepair,
-            budgetProfile: "topic-first" as const,
-        };
-    }
-    it("repairs only the unknown refs, then validates and Judges the corrected candidate", async () => {
-        const context = topicInput();
-        const draft = withInvalidCitations();
-        const p = citationRepairFixture(draft);
-        const judge = vi.spyOn(p.validationJudge, "evaluate");
-        const candidate = await runWeeklyReviewV21(context, p);
-        const expected = report();
-        expected.keyFigures[0]!.refs = [ref, ref];
-        expect(candidate.report).toEqual({
-            ...expected,
-            topics: [{ ...expected.topics[0], id: "topic-0" }],
-        });
-        expect(candidate.evidence.reportHash).toBe(reviewFingerprint(candidate.report));
-        expect(candidate.evidence.citationRepair).toBe("succeeded");
-        expect(p.invoke).toHaveBeenCalledTimes(2);
-        expect(p.invoke).toHaveBeenLastCalledWith(
-            p.repairGeneration,
-            expect.anything(),
-            [
-                expect.objectContaining({
-                    content: expect.stringContaining(
-                        "Repair invalid Vantage Weekly Review citations."
-                    ),
-                }),
-                expect.objectContaining({
-                    content: JSON.stringify({
-                        candidate: draft,
-                        invalidRefs: ["topic-0-fact-0", "figure-0"].map(claimId => ({
-                            claimId,
-                            invalidRefs: [unknownRef],
-                        })),
-                        allowedSources: context.sources,
-                    }),
-                }),
-            ],
-            expect.objectContaining({ maxInputBytes: expect.any(Number) })
-        );
-        expect(p.authorizeCitationRepair).toHaveBeenCalledTimes(1);
-        expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
-        expect(judge).toHaveBeenCalledTimes(1);
-        expect(JSON.stringify(judge.mock.calls[0]?.[0])).not.toContain(unknownRef);
-    });
-    it("fails a still-invalid repair with both codes and no second repair or Judge", async () => {
-        const p = citationRepairFixture(withInvalidCitations(), "doc:still-unknown@v1");
-        const judge = vi.spyOn(p.validationJudge, "evaluate");
-        const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
-        expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-            stage: "generation_validation",
-            ruleCodes: ["invalid_source_citation", "citation_repair_failed"],
-            citationRepair: "failed",
-        });
-        expect(p.invoke).toHaveBeenCalledTimes(2);
-        expect(p.authorizeCitationRepair).toHaveBeenCalledTimes(1);
-        expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("failed");
-        expect(judge).not.toHaveBeenCalled();
-    });
-    it("removes only the affected claim when it has no supporting frozen source", async () => {
-        const draft = report();
-        draft.topics[0]!.conflicts.push({ text: "Unsupported claim", refs: [unknownRef] });
-        const p = ports();
-        const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 };
-        p.invoke.mockResolvedValueOnce({ result: draft, usage }).mockResolvedValueOnce({
-            result: { edits: [{ claimId: "topic-0-conflict-1", replacements: null }] } as never,
-            usage,
-        });
-        const candidate = await runWeeklyReviewV21(topicInput(), {
-            ...p,
-            invoke: p.invoke as never,
-            repairGeneration: model("citation-repair"),
-            authorizeCitationRepair: async () => {},
-            budgetProfile: "topic-first",
-        });
-        const expected = report();
-        expect(candidate.report).toEqual({
-            ...expected,
-            topics: [{ ...expected.topics[0], id: "topic-0" }],
-        });
-    });
-    it.each(["partial", "missed"] as const)(
-        "reports repair success and the %s frozen expectation if Judge rejects the report",
-        async verdict => {
-            const p = citationRepairFixture(withInvalidCitations());
-            const passing = p.validationJudge.evaluate.bind(p.validationJudge);
-            vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {
-                const assessment = await passing(request, signal);
-                (assessment.judgment as Judgment).expectations[0]!.verdict = verdict;
-                return assessment;
-            });
-            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
-            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-                stage: "judge",
-                ruleCodes: expect.arrayContaining(["judge_critical_expectation_missed"]),
-                citationRepair: "succeeded",
-                criticalExpectations: [{ expectationId: "required-0", sourceRef: ref, verdict }],
-            });
-            expect(p.invoke).toHaveBeenCalledTimes(2);
-            expect(p.onCitationRepair).toHaveBeenCalledExactlyOnceWith("succeeded");
-        }
-    );
-    it.each([
-        [
-            "unsupported_proposal_detail",
-            (draft: WeeklyReviewV21) => {
-                draft.topics[0]!.proposedOwner = "Unsupported person";
-            },
-        ],
-        [
-            "invalid_numeric_derivation",
-            (draft: WeeklyReviewV21) => {
-                draft.keyFigures[0]!.value = "15000";
-            },
-        ],
-    ] as const)("does not repair an unknown citation when %s also fails", async (code, mutate) => {
-        const draft = withInvalidCitations();
-        mutate(draft);
-        const p = citationRepairFixture(draft);
-        const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
-        expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-            stage: "generation_validation",
-            ruleCodes: [code],
-        });
-        expect(p.invoke).toHaveBeenCalledTimes(1);
-        expect(p.authorizeCitationRepair).not.toHaveBeenCalled();
-        expect(p.onCitationRepair).not.toHaveBeenCalled();
     });
     async function failure(p: ReturnType<typeof ports>) {
         try {

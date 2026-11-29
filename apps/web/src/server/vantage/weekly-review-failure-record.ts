@@ -3,6 +3,8 @@
 import {
     WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES,
     sanitizeVantageWeeklyReviewSchemaIssues,
+    sanitizeWeeklyReviewCompactionRecord,
+    sanitizeWeeklyReviewShape,
     type WeeklyReviewCriticalExpectation,
 } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import { safeChatProviderFinishReason, type ChatProviderFinishReason } from "@launchstack/llm";
@@ -130,6 +132,8 @@ export interface WeeklyReviewFailureInput {
     citationRepair?: WeeklyReviewCitationRepair;
     formatRepair?: WeeklyReviewCitationRepair;
     schemaIssues?: unknown;
+    compactionRepair?: unknown;
+    generationShape?: unknown;
     counts?: Partial<WeeklyReviewFailureCounts>;
     provider?: unknown;
     modelAttempts?: unknown;
@@ -145,6 +149,8 @@ export interface WeeklyReviewFailureRecord {
     citationRepair?: WeeklyReviewCitationRepair;
     formatRepair?: WeeklyReviewCitationRepair;
     schemaIssues?: ReturnType<typeof sanitizeVantageWeeklyReviewSchemaIssues>;
+    compactionRepair?: ReturnType<typeof sanitizeWeeklyReviewCompactionRecord>;
+    generationShape?: ReturnType<typeof sanitizeWeeklyReviewShape>;
     counts: WeeklyReviewFailureCounts;
     provider: WeeklyReviewProviderOutcome;
     modelAttempts?: WeeklyReviewModelAttempt[];
@@ -188,12 +194,14 @@ function safeModelAttempts(value: unknown): WeeklyReviewModelAttempt[] {
             stage !== "format_repair"
         )
             return [];
-        return [{
-            stage,
-            attempt: safeReviewCount(row.attempt),
-            finishReason: safeChatProviderFinishReason(row.finishReason) ?? null,
-            outputTokens: safeReviewCount(row.outputTokens),
-        }];
+        return [
+            {
+                stage,
+                attempt: safeReviewCount(row.attempt),
+                finishReason: safeChatProviderFinishReason(row.finishReason) ?? null,
+                outputTokens: safeReviewCount(row.outputTokens),
+            },
+        ];
     });
 }
 export function safeWeeklyReviewFailureCode(value: unknown): string {
@@ -239,6 +247,8 @@ export function weeklyReviewFailureRecord(
     const citationRepair = value.citationRepair;
     const formatRepair = value.formatRepair;
     const schemaIssues = sanitizeVantageWeeklyReviewSchemaIssues(value.schemaIssues);
+    const compactionRepair = sanitizeWeeklyReviewCompactionRecord(value.compactionRepair);
+    const generationShape = sanitizeWeeklyReviewShape(value.generationShape);
     const criticalExpectations =
         value.stage === "judge" ? safeCriticalExpectations(value.criticalExpectations) : [];
     return {
@@ -258,10 +268,14 @@ export function weeklyReviewFailureRecord(
         citationRepair === "failed"
             ? { citationRepair }
             : {}),
-        ...(formatRepair === "attempted" || formatRepair === "succeeded" || formatRepair === "failed"
+        ...(formatRepair === "attempted" ||
+        formatRepair === "succeeded" ||
+        formatRepair === "failed"
             ? { formatRepair }
             : {}),
         ...(schemaIssues.length ? { schemaIssues } : {}),
+        ...(compactionRepair ? { compactionRepair } : {}),
+        ...(generationShape ? { generationShape } : {}),
         counts: {
             sourceUnits: safeReviewCount(count.sourceUnits),
             evidenceBytes: safeReviewCount(count.evidenceBytes),
@@ -358,11 +372,21 @@ export interface WeeklyReviewProviderAttempt {
     status: "pending" | "settled";
     outcome: WeeklyReviewProviderOutcome & {
         schemaIssues?: ReturnType<typeof sanitizeVantageWeeklyReviewSchemaIssues>;
+        compactionRepair?: ReturnType<typeof sanitizeWeeklyReviewCompactionRecord>;
+        generationShape?: ReturnType<typeof sanitizeWeeklyReviewShape>;
     };
 }
 /** A positive field list prevents accidental exposure after future schema additions. */
 export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProviderAttempt {
     const value = object(input);
+    const generationShape =
+        value.stage === "generation"
+            ? sanitizeWeeklyReviewShape(object(value.outcome).generationShape)
+            : undefined;
+    const compactionRepair =
+        value.stage === "generation" || value.stage === "format_repair"
+            ? sanitizeWeeklyReviewCompactionRecord(object(value.outcome).compactionRepair)
+            : undefined;
     const schemaIssues =
         value.stage === "generation"
             ? sanitizeVantageWeeklyReviewSchemaIssues(object(value.outcome).schemaIssues)
@@ -385,6 +409,8 @@ export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProvide
         outcome: {
             ...safeWeeklyReviewProviderOutcome(value.outcome),
             ...(schemaIssues.length ? { schemaIssues } : {}),
+            ...(compactionRepair ? { compactionRepair } : {}),
+            ...(generationShape ? { generationShape } : {}),
         },
     };
 }

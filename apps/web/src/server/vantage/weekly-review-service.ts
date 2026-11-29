@@ -14,6 +14,8 @@ import {
     WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
     runWeeklyReviewV21,
     weeklyReviewDiagnosticSnapshot,
+    type WeeklyReviewCompactionRecord,
+    type WeeklyReviewShape,
     type WeeklyReviewInput,
 } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import { getEngine } from "~/server/engine";
@@ -48,6 +50,7 @@ import {
     topicFirstEvidenceStrategy,
 } from "./weekly-review-topic-types";
 import { weeklyReviewTestPorts } from "./weekly-review-test-provider";
+import { weeklyReviewGenerationReasoningControl } from "./weekly-review-generation-effort";
 import {
     allowSharedJudgeDeployment,
     judgeDeploymentDiagnostics,
@@ -63,8 +66,7 @@ import {
 export function weeklyReviewEnabled() {
     return process.env.VANTAGE_WEEKLY_REVIEW_ENABLED === "true";
 }
-const CITATION_REPAIR_TIMEOUT_MS = 30_000;
-const FORMAT_REPAIR_TIMEOUT_MS = 60_000;
+const COMPACTION_REPAIR_TIMEOUT_MS = 60_000;
 export const weeklyReviewDatabase: WeeklyReviewDatabase = {
     async transaction(work) {
         return getEngine().db.transaction(async tx => {
@@ -229,8 +231,8 @@ export async function generateWeeklyReview(
     let messageBytes: number | null = null;
     let lastOutcome: ChatProviderAttemptOutcome | undefined;
     let generationAttemptId: string | undefined;
-    let citationRepair: "succeeded" | "failed" | undefined;
-    let formatRepair: "succeeded" | "failed" | undefined;
+    let compactionRepair: WeeklyReviewCompactionRecord | undefined;
+    let generationShape: WeeklyReviewShape | undefined;
     const checkRun = () => {
         if (terminal || Date.now() >= runDeadlineAt)
             throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
@@ -347,13 +349,15 @@ export async function generateWeeklyReview(
         if (kind === "generation") stage("writing");
     };
     const onGenerationComplete = () => stage("checking");
-    const authorizeRepair = async (kind: "citation_repair" | "format_repair", timeoutMs: number) => {
+    const authorizeRepair = async (
+        kind: "citation_repair" | "format_repair",
+        timeoutMs: number
+    ) => {
         checkRun();
         if (!weeklyReviewEnabled()) throw new WeeklyReviewConflict("weekly_review_disabled", 404);
         failureStage = kind;
         const policy = retryPolicies[kind];
-        if (policy)
-            policy.deadlineAt = Math.min(runDeadlineAt, Date.now() + timeoutMs);
+        if (policy) policy.deadlineAt = Math.min(runDeadlineAt, Date.now() + timeoutMs);
     };
     let runTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -507,6 +511,7 @@ export async function generateWeeklyReview(
                         throw Error("review_model_unavailable");
                     const generation = resolveConfiguredChatModel({
                         route: generationRoute,
+                        reasoningControl: weeklyReviewGenerationReasoningControl(generationRoute),
                         maxRetries: 0,
                         maxOutputTokens: WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
                         timeoutMs: TOPIC_FIRST_LIMITS.generationMs,
@@ -546,15 +551,10 @@ export async function generateWeeklyReview(
                         }
                         return model;
                     };
-                    const repairGeneration = repairModel(
-                        "citation_repair",
-                        3600,
-                        CITATION_REPAIR_TIMEOUT_MS
-                    );
-                    const formatRepairGeneration = repairModel(
+                    const compactionGeneration = repairModel(
                         "format_repair",
                         WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
-                        FORMAT_REPAIR_TIMEOUT_MS
+                        COMPACTION_REPAIR_TIMEOUT_MS
                     );
                     if (
                         generation.behavior.parameters.maxOutputTokens !== "supported" ||
@@ -573,28 +573,43 @@ export async function generateWeeklyReview(
                     return runWeeklyReviewV21(input, {
                         generation,
                         judge,
-                        repairGeneration,
-                        formatRepairGeneration,
-                        citationRepairTimeoutMs: CITATION_REPAIR_TIMEOUT_MS,
-                        formatRepairTimeoutMs: FORMAT_REPAIR_TIMEOUT_MS,
+                        compactionGeneration,
+                        compactionTimeoutMs: COMPACTION_REPAIR_TIMEOUT_MS,
                         ...budgetPorts,
                         authorizeDispatch,
-                        authorizeCitationRepair: () =>
-                            authorizeRepair("citation_repair", CITATION_REPAIR_TIMEOUT_MS),
-                        authorizeFormatRepair: () =>
-                            authorizeRepair("format_repair", FORMAT_REPAIR_TIMEOUT_MS),
+                        authorizeCompaction: () =>
+                            authorizeRepair("format_repair", COMPACTION_REPAIR_TIMEOUT_MS),
                         onGenerationSchemaIssues: async issues => {
                             if (!generationAttemptId)
                                 throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
                             await repository.recordGenerationSchemaIssues(
-                                current, reserved.id, generationAttemptId, issues
+                                current,
+                                reserved.id,
+                                generationAttemptId,
+                                issues
                             );
                         },
-                        onCitationRepair: outcome => {
-                            citationRepair = outcome;
+                        onGenerationShape: async shape => {
+                            generationShape = shape;
+                            if (!generationAttemptId)
+                                throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+                            await repository.recordGenerationShape(
+                                current,
+                                reserved.id,
+                                generationAttemptId,
+                                shape
+                            );
                         },
-                        onFormatRepair: outcome => {
-                            formatRepair = outcome;
+                        onCompaction: async record => {
+                            compactionRepair = record;
+                            if (!generationAttemptId)
+                                throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+                            await repository.recordCompactionRepair(
+                                current,
+                                reserved.id,
+                                generationAttemptId,
+                                record
+                            );
                         },
                         onGenerationComplete,
                         allowSharedJudgeDeployment: sharedJudgeAllowed,
@@ -646,8 +661,8 @@ export async function generateWeeklyReview(
         const classified = weeklyReviewFailureRecord(code);
         const diagnostic = weeklyReviewFailureRecord(code, {
             stage: snapshot?.stage ?? failureStage,
-            citationRepair: snapshot?.citationRepair ?? citationRepair,
-            formatRepair: snapshot?.formatRepair ?? formatRepair,
+            compactionRepair: snapshot?.compactionRepair ?? compactionRepair,
+            generationShape: snapshot?.generationShape ?? generationShape,
             schemaIssues: snapshot?.schemaIssues,
             criticalExpectations: snapshot?.criticalExpectations,
             ...(snapshot
@@ -689,9 +704,12 @@ export async function generateWeeklyReview(
             if (onFailure && failure.criticalExpectations?.length) {
                 // Recheck read authority before returning frozen source addresses.
                 delete failure.criticalExpectations;
-                const currentFailure = await repository.status(actor, reserved.id).catch(() => null);
+                const currentFailure = await repository
+                    .status(actor, reserved.id)
+                    .catch(() => null);
                 if (currentFailure?.failureRecord?.criticalExpectations)
-                    failure.criticalExpectations = currentFailure.failureRecord.criticalExpectations;
+                    failure.criticalExpectations =
+                        currentFailure.failureRecord.criticalExpectations;
             }
             onFailure?.(failure);
         } catch {

@@ -5,6 +5,60 @@ import {
 } from "~/server/vantage/weekly-review-failure-record";
 
 const secret = "CONFIDENTIAL_SOURCE_MARKER";
+it("persists only bounded compaction classes and numeric report shapes", () => {
+    const shape = {
+        bytes: 2400,
+        topicCount: 1,
+        keyFigureCount: 0,
+        topics: [
+            {
+                index: 0,
+                facts: 7,
+                conflicts: 0,
+                factTextLengths: [601],
+                conflictTextLengths: [],
+                textLengths: { title: 24 },
+            },
+        ],
+        textLengths: { headline: 32 },
+    };
+    const input = {
+        classes: ["schema_size", "citation", "derivation"],
+        before: shape,
+        after: { ...shape, bytes: 1800 },
+        outcome: "succeeded",
+    };
+    const record = weeklyReviewFailureRecord("judge_admission_failed", {
+        stage: "judge",
+        compactionRepair: input,
+        generationShape: shape,
+    });
+    expect(record.compactionRepair).toMatchObject({
+        classes: ["schema_size", "citation", "derivation"],
+        before: { bytes: 2400 },
+        after: { bytes: 1800 },
+        outcome: "succeeded",
+    });
+    expect(record.generationShape?.topics[0]?.factTextLengths).toEqual([601]);
+    expect(JSON.stringify(record)).not.toContain(secret);
+    const attempt = weeklyReviewProviderAttempt({
+        stage: "generation",
+        outcome: { statusClass: "success", compactionRepair: input, generationShape: shape },
+    });
+    expect(attempt.outcome.compactionRepair).toEqual(record.compactionRepair);
+    expect(attempt.outcome.generationShape).toEqual(record.generationShape);
+    expect(
+        weeklyReviewFailureRecord("judge_admission_failed", {
+            generationShape: { ...shape, sourceText: secret },
+            compactionRepair: { ...input, classes: [secret] },
+        })
+    ).not.toHaveProperty("generationShape");
+    expect(
+        weeklyReviewFailureRecord("judge_admission_failed", {
+            compactionRepair: { ...input, rawCandidate: secret },
+        })
+    ).not.toHaveProperty("compactionRepair");
+});
 it("retains only closed failure enums/rules and finite nonnegative integer counts", () => {
     const record = weeklyReviewFailureRecord(secret, {
         stage: secret,

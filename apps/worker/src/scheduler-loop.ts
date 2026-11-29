@@ -16,8 +16,13 @@
  * do: it stopped at its budget, or a job it dealt with is due again. A pass
  * that could not get anywhere (the writes are failing, the rows are locked)
  * waits out the interval like any other, so a fault can never become a spin.
- * An idle scheduler costs two small indexed queries per interval, and a
- * reading of the database's clock every half minute.
+ * An idle scheduler costs two small indexed queries per interval (one from
+ * the creating loop, one from the sending loop), a handful per reconciler
+ * pass, and a reading of the database's clock every half minute.
+ *
+ * What a pass could not do is not lost and not silent: `status` says when
+ * the database refused a pass, and how many due jobs and overdue runs this
+ * process keeps finding held by another session.
  *
  * Nothing here decides anything about a job: the passes are safe to run from
  * any number of workers at once, and a pass that throws is logged and the
@@ -41,6 +46,11 @@ export interface SchedulerLoopStatus {
     /** The last creating pass's error, cleared by the next pass that succeeds. */
     lastError: string | null;
     ticks: number;
+    /**
+     * Due jobs this process has been unable to take for a minute or more
+     * because another session holds their row or their workspace's.
+     */
+    heldJobs: number;
     /** Milliseconds since a sending pass last completed; null before the first. */
     lastDrainAgeMs: number | null;
     /** The last sending pass's error, cleared by the next pass that succeeds. */
@@ -50,6 +60,8 @@ export interface SchedulerLoopStatus {
     /** What the last reconciler pass could not do, cleared by the next pass that does all of it. */
     lastReconcileError: string | null;
     reconciles: number;
+    /** Runs the reconciler has been unable to end or re-send for a minute or more: a row of theirs is held. */
+    heldRuns: number;
 }
 
 export interface SchedulerLoop {
@@ -129,6 +141,8 @@ export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop
     let lastTickAt: number | null = null;
     let lastError: string | null = null;
     let ticks = 0;
+    let heldJobs = 0;
+    let heldRuns = 0;
     let lastDrainAt: number | null = null;
     let lastDrainError: string | null = null;
     let lastReconcileAt: number | null = null;
@@ -175,7 +189,12 @@ export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop
                 const result = await scheduler.tick({ drain: false });
                 ticks += 1;
                 lastTickAt = now();
-                lastError = null;
+                // A pass the database refused came back, but did not do its
+                // work; the pass itself logged the reason with the jobs.
+                lastError = result.gaveUpOnDatabase
+                    ? `the database is refusing every job: ${result.gaveUpOnDatabase}`
+                    : null;
+                heldJobs = result.heldJobIds.length;
                 if (result.dispatchIds.length > 0) kickSending();
                 if (result.runsCreated > 0 || result.slotsSkipped > 0 || result.jobsPaused > 0) {
                     logger.info(
@@ -238,6 +257,7 @@ export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop
                 reconciles += 1;
                 lastReconcileAt = now();
                 lastReconcileError = result.errors.length > 0 ? result.errors.join("; ") : null;
+                heldRuns = result.heldRunIds.length;
                 if (result.dispatchIds.length > 0) kickSending();
                 if (
                     result.expired > 0 ||
@@ -275,11 +295,13 @@ export function startSchedulerLoop(options: SchedulerLoopOptions): SchedulerLoop
             lastTickAgeMs: age(lastTickAt),
             lastError,
             ticks,
+            heldJobs,
             lastDrainAgeMs: age(lastDrainAt),
             lastDrainError,
             lastReconcileAgeMs: age(lastReconcileAt),
             lastReconcileError,
             reconciles,
+            heldRuns,
         }),
         async stop() {
             stopping = true;

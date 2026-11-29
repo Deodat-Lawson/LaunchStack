@@ -17,6 +17,9 @@ const tickResult = (due = 0, advanced = due, more = false) => ({
     failedJobIds: [] as number[],
     databaseFaultJobIds: [] as number[],
     deferredJobIds: [] as number[],
+    deferredSlots: [] as string[],
+    gaveUpOnDatabase: null as string | null,
+    heldJobIds: [] as number[],
     dispatchIds: [] as number[],
     more,
     cursor: null,
@@ -29,6 +32,8 @@ const reconcileResult = {
     childrenClosed: 0,
     dispatchIds: [] as number[],
     errors: [] as string[],
+    busy: 0,
+    heldRunIds: [] as number[],
     delivered: { sent: 0, failed: 0, abandoned: 0 },
 };
 const drainResult = (sent = 0, failed = 0, abandoned = 0) => ({ sent, failed, abandoned });
@@ -81,11 +86,13 @@ describe("startSchedulerLoop", () => {
             lastTickAgeMs: null,
             lastError: null,
             ticks: 0,
+            heldJobs: 0,
             lastDrainAgeMs: null,
             lastDrainError: null,
             lastReconcileAgeMs: null,
             lastReconcileError: null,
             reconciles: 0,
+            heldRuns: 0,
         });
 
         await until(
@@ -225,6 +232,58 @@ describe("startSchedulerLoop", () => {
         );
         expect(complaints).toHaveLength(1);
         expect(complaints[0]!.level).toBe("error");
+    });
+
+    it("says how many due jobs and overdue runs it keeps finding held by another session", async () => {
+        let passes = 0;
+        const { scheduler } = fakeScheduler({
+            // Held on the second pass and after; free again from the fifth.
+            tick: async () => {
+                passes += 1;
+                return {
+                    ...tickResult(2, 0),
+                    deferredJobIds: [7, 9],
+                    heldJobIds: passes >= 2 && passes < 5 ? [7, 9] : [],
+                };
+            },
+            reconcile: async () => ({
+                ...reconcileResult,
+                busy: 3,
+                heldRunIds: passes < 5 ? [41, 42, 43] : [],
+            }),
+        });
+        const { logger } = recordingLogger();
+        const loop = startSchedulerLoop({ scheduler, logger, tickMs: 5, reconcileMs: 5 });
+        await until(() => loop.status().heldJobs === 2 && loop.status().heldRuns === 3);
+        // Nothing went wrong in the loops themselves: a held row is not an error.
+        expect(loop.status()).toMatchObject({ lastError: null, lastReconcileError: null });
+        await until(() => loop.status().heldJobs === 0 && loop.status().heldRuns === 0);
+        await loop.stop();
+    });
+
+    it("says so when a pass stopped because the database was refusing every job, until one does not", async () => {
+        let refusing = true;
+        const { scheduler } = fakeScheduler({
+            tick: async () => ({
+                ...tickResult(3, 0),
+                failedJobIds: refusing ? [1, 2, 3] : [],
+                databaseFaultJobIds: refusing ? [1, 2, 3] : [],
+                gaveUpOnDatabase: refusing
+                    ? "The database refused a statement: cannot execute INSERT in a read-only transaction"
+                    : null,
+            }),
+        });
+        const { logger } = recordingLogger();
+        const loop = startSchedulerLoop({ scheduler, logger, tickMs: 5, reconcileMs: 1000 });
+        await until(() => loop.status().lastError !== null);
+        expect(loop.status().lastError).toBe(
+            "the database is refusing every job: The database refused a statement: cannot execute INSERT in a read-only transaction"
+        );
+        // The pass came back, so the loop is alive: its age stays small.
+        expect(loop.status().lastTickAgeMs).not.toBeNull();
+        refusing = false;
+        await until(() => loop.status().lastError === null);
+        await loop.stop();
     });
 
     it("is not ended by a logger that throws", async () => {

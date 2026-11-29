@@ -66,7 +66,15 @@ const schema = z.object({
         .min(5000)
         .max(3_600_000)
         .default(60_000),
-    LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+    /**
+     * The same six levels the web app takes, because the two read one
+     * `.env` in a checkout. The worker's logger has four: `trace` logs as
+     * `debug` and `fatal` as `error`.
+     */
+    LOG_LEVEL: z
+        .enum(["fatal", "error", "warn", "info", "debug", "trace"])
+        .default("info")
+        .transform(level => (level === "trace" ? "debug" : level === "fatal" ? "error" : level)),
 });
 
 export type WorkerEnv = z.infer<typeof schema>;

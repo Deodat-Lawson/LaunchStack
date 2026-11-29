@@ -78,6 +78,20 @@ describe("parseWorkerEnv", () => {
         ).toThrow(/WORKER_PORT[\s\S]*OUTBOX_BATCH_SIZE[\s\S]*LOG_LEVEL/);
     });
 
+    it("takes every log level the web app takes, since a checkout gives both the same .env", () => {
+        // The worker's logger has four levels: the two it lacks map to the nearest.
+        const level = (value: string) =>
+            parseWorkerEnv({ LOG_LEVEL: value } as NodeJS.ProcessEnv).LOG_LEVEL;
+        expect(["fatal", "error", "warn", "info", "debug", "trace"].map(level)).toEqual([
+            "error",
+            "error",
+            "warn",
+            "info",
+            "debug",
+            "debug",
+        ]);
+    });
+
     it("enforces the stale-claim floor (reclaiming live claims is destructive)", () => {
         expect(() =>
             parseWorkerEnv({ OUTBOX_STALE_CLAIM_MS: "1000" } as NodeJS.ProcessEnv)

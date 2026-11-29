@@ -97,6 +97,13 @@ export const schedulerReconciled = new Counter({
     registers: [metricsRegistry],
 });
 
+export const schedulerHeldRows = new Gauge({
+    name: "pdr_scheduler_held_rows",
+    help: "Due jobs (kind=job) and overdue runs (kind=run) this process keeps finding held by another database session, as of its last pass",
+    labelNames: ["kind"],
+    registers: [metricsRegistry],
+});
+
 export const schedulerDueJobs = new Gauge({
     name: "pdr_scheduler_due_jobs",
     help: "Active jobs whose slot has passed, at the last refresh",
@@ -171,6 +178,10 @@ export function recordSchedulerEvent(event: SchedulerEvent): void {
                 schedulerReconciled.inc({ action: "child_closed" }, event.childrenClosed);
             }
             if (event.failed > 0) schedulerReconciled.inc({ action: "failed" }, event.failed);
+            schedulerHeldRows.set({ kind: "run" }, event.held);
+            break;
+        case "jobs.held":
+            schedulerHeldRows.set({ kind: "job" }, event.count);
             break;
     }
 }

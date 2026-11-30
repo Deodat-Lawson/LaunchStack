@@ -1264,7 +1264,7 @@
       "placesTooMany": "一个细分最多 {max, number} 个地点，这里有 {count, number} 个。",
       "placeNotFound": "找不到“{place}”这个地点。请填写城市、州或国家，例如“Austin, Texas”，或填写“全球”。",
       "placeUnreadable": "暂时无法查询“{place}”。请加上所在国家，例如“Austin, USA”，或稍后再试。",
-      "worldwideNeedsSearch": "全球范围的细分需要配置搜索服务：未配置时，运行只能在你指定的地点中查找。请在“地区”中填写城市、州或国家，或配置网页搜索。",
+      "worldwideNeedsSearch": "全球范围的细分需要配置搜索服务：未配置时，运行只能在你指定的地点中查找。请在“地点”中填写城市、州或国家，或配置网页搜索。",
       "runSizeInvalid": "每次运行的公司数可以是 25、50 或 100。"
     },
     "stageErrors": {
@@ -1465,6 +1465,7 @@
       "companies": "{count} 家公司",
       "profilesOf": "{done}/{total}",
       "peopleLater": "将随联系人查找功能推出",
+      "peopleFound": "来自公司官网的 {count} 人",
       "found": "找到 {count} 个",
       "excluded": "排除 {count} 个",
       "failedGrounding": "{count} 个未通过依据核验",

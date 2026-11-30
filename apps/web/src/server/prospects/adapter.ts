@@ -567,6 +567,8 @@ const PAGE = /^(https?:\/\/\S+|www\.\S+|([a-z0-9-]+\.)+[a-z]{2,}\/\S*)$/i;
 /** How the company page shows a route: a number to call, a page to open, or words. */
 function routeKind(channel: string, value: string): ContactRoute["kind"] {
     if (PAGE.test(value)) return "page";
+    // A fax number is not a number to call.
+    if (/\bfax\b/i.test(channel)) return "text";
     const digits = value.replace(/\D/g, "").length;
     if (/^\+?[\d\s().\-/]+$/.test(value) && digits >= 6 && digits <= 15) return "phone";
     if (/phone|tel|call|mobile|whatsapp/i.test(channel) && digits >= 6) return "phone";
@@ -1489,15 +1491,28 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null, pe
                 ? copy("growth.server.runs.failedGrounding", { count: n(summary.gateRejections) })
                 : null,
         },
-        {
-            id: "people",
-            label: "People",
-            detail: "arrives with people lookup",
-            status: "skipped",
-            right: null,
-            labelCopy: stepLabel("people"),
-            detailCopy: copy("growth.server.runs.peopleLater"),
-        },
+        // People are what research found on each shortlisted company's own
+        // pages (mailboxes and named decision makers); a separate people
+        // lookup is still to come.
+        people > 0
+            ? {
+                  id: "people",
+                  label: "People",
+                  detail: `${people} from the companies' own pages`,
+                  status: "done",
+                  right: null,
+                  labelCopy: stepLabel("people"),
+                  detailCopy: copy("growth.server.runs.peopleFound", { count: n(people) }),
+              }
+            : {
+                  id: "people",
+                  label: "People",
+                  detail: "arrives with people lookup",
+                  status: "skipped",
+                  right: null,
+                  labelCopy: stepLabel("people"),
+                  detailCopy: copy("growth.server.runs.peopleLater"),
+              },
     ];
     const startedAt = run.startedAt ?? run.createdAt;
     const durationMs =

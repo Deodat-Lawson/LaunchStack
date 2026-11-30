@@ -66,6 +66,7 @@ describe("domain check", () => {
         const check = createDomainCheck({
             resolve: async host => {
                 if (host.startsWith("slow")) throw dnsError("ETIMEOUT");
+                if (host.endsWith("ipv6only.example")) throw dnsError("ENODATA");
                 if (!known.has(host)) throw dnsError("ENOTFOUND");
                 return ["192.0.2.1"];
             },
@@ -75,6 +76,8 @@ describe("domain check", () => {
         expect(await check("gone.example")).toBe(false);
         // A resolver that does not answer never drops a company.
         expect(await check("slow.example")).toBe(true);
+        // A name with no IPv4 address exists; it may have an IPv6 one.
+        expect(await check("ipv6only.example")).toBe(true);
         expect(
             await missingDomains(["alive.example", "gone.example", "gone.example", ""], check)
         ).toEqual(new Set(["gone.example"]));

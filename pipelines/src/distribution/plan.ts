@@ -144,7 +144,8 @@ export const PlanFromModelSchema = z.object({
 /** A country as a model writes it, "SG" or "Singapore", as its code when the table knows it. */
 function countryCode(country: string): string {
     const trimmed = country.trim();
-    if (trimmed.length <= 2) return trimmed.toUpperCase();
+    // ISO writes the United Kingdom as GB; models often write UK.
+    if (trimmed.length <= 2) return trimmed.toUpperCase() === "UK" ? "GB" : trimmed.toUpperCase();
     return countriesMentioned(trimmed)[0] ?? trimmed;
 }
 

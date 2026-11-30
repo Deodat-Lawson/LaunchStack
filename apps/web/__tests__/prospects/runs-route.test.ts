@@ -186,7 +186,7 @@ describe("POST /api/prospects/runs", () => {
         }
         const zh = await post({ segmentId: "prog-1" }, "zh-CN");
         expect(((await zh.json()) as { error: string }).error).toBe(
-            "全球范围的细分需要配置搜索服务：未配置时，运行只能在你指定的地点中查找。请在“地区”中填写城市、州或国家，或配置网页搜索。"
+            "全球范围的细分需要配置搜索服务：未配置时，运行只能在你指定的地点中查找。请在“地点”中填写城市、州或国家，或配置网页搜索。"
         );
         expect(mockCreateRun).not.toHaveBeenCalled();
     });

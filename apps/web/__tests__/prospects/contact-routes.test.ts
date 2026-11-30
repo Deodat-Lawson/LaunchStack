@@ -348,4 +348,34 @@ describe("a run's people", () => {
         expect(live!.summary).toBeNull();
         expect(toRunDto(run({}), null, 7).summary?.people).toBe(7);
     });
+
+    it("says in the run sheet how many people research found, and that a lookup is to come when none", () => {
+        const found = toRunDto(run({}), null, 7).steps.find(s => s.id === "people")!;
+        expect(found).toMatchObject({
+            status: "done",
+            detail: "7 from the companies' own pages",
+            detailCopy: { key: "growth.server.runs.peopleFound" },
+        });
+        const none = toRunDto(run({}), null, 0).steps.find(s => s.id === "people")!;
+        expect(none).toMatchObject({ status: "skipped", detail: "arrives with people lookup" });
+    });
+});
+
+describe("a fax number", () => {
+    it("is shown as text, not as a number to call", () => {
+        const { routes } = otherRoutes(
+            rel({
+                contactChannels: [
+                    { channel: "Fax", value: "562 908 1699", evidenceIds: [31] },
+                    { channel: "Phone", value: "562 908 1688", evidenceIds: [31] },
+                ],
+                decisionMakers: [],
+            }),
+            evidence
+        );
+        expect(routes.map(r => [r.label, r.kind, r.href])).toEqual([
+            ["Fax", "text", null],
+            ["Phone", "phone", "tel:5629081688"],
+        ]);
+    });
 });

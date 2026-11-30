@@ -159,7 +159,7 @@ export const MAX_CUSTOMER_DOMAINS = 25;
 /** Seeds one run searches lookalikes for (each is a description plus a company search). */
 export const MAX_LOOKALIKE_SEEDS = 5;
 
-export const ProgramInputSchema = z.object({
+const ProgramFieldsSchema = z.object({
     name: z.string().min(1).max(256),
     /** What is being distributed, in the tenant's words. */
     offering: z.string().min(1).max(4000),
@@ -183,7 +183,20 @@ export const ProgramInputSchema = z.object({
 });
 export type ProgramInput = z.infer<typeof ProgramInputSchema>;
 
-export const ProgramPatchSchema = ProgramInputSchema.partial().extend({
+/**
+ * A new program. Only a program that looks for customers may leave out its
+ * territories (worldwide): the reseller playbook plans per territory.
+ */
+export const ProgramInputSchema = ProgramFieldsSchema.superRefine((program, ctx) => {
+    if (program.targetTerritories.length === 0 && !looksForCustomers(program.partnerKinds))
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["targetTerritories"],
+            message: "A program that recruits resellers needs at least one territory.",
+        });
+});
+
+export const ProgramPatchSchema = ProgramFieldsSchema.partial().extend({
     status: z.enum(["active", "archived"]).optional(),
 });
 export type ProgramPatch = z.infer<typeof ProgramPatchSchema>;

@@ -249,6 +249,18 @@ describe("a plan the model wrote", () => {
             ],
         });
         expect(parsed.queries.map(q => q.territory.country)).toEqual(["SG", "GR"]);
+        expect(
+            planFromModel({
+                queries: [
+                    {
+                        kind: "web",
+                        territory: "UK",
+                        partnerKind: "customer",
+                        query: "ship managers in London",
+                    },
+                ],
+            }).queries[0]!.territory.country
+        ).toBe("GB");
         expect(parsed.queries[1]!.rationale).toBe("");
         expect(() => planFromModel({ queries: [] })).toThrow(/no usable search query/);
     });

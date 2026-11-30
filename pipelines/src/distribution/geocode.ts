@@ -9,6 +9,8 @@ import { KEYLESS_USER_AGENT } from "./keyless/osm";
 interface GeocodeHit {
     category?: string;
     addresstype?: string;
+    /** The place's own name ("Jurong Island"). */
+    name?: string;
     address?: Record<string, string> | null;
 }
 
@@ -17,7 +19,8 @@ const PLACE_PARTS = ["city", "town", "village", "municipality", "county", "state
 
 /**
  * The kinds of hit a segment can look in: a country, a state or region, a
- * county or district, a city, town or village, or a part of a city. Anything
+ * county or district, a city, town or village, a part of a city, or an
+ * island (Jurong Island, Long Island). Anything
  * else the geocoder matches by name (an office, a school, a shop, a club, a
  * road, a building, a hamlet or "community") is not where to look: "fda"
  * once became Tchien, Liberia, because a community there is called FDA.
@@ -37,6 +40,7 @@ const TARGETABLE = new Set([
     "city_district",
     "borough",
     "suburb",
+    "island",
 ]);
 
 /** Hits from the place and administrative-boundary layers; never a POI's own category. */
@@ -111,7 +115,11 @@ export async function lookUpPlace(
         if (!hit || !code) return { status: "not-found" };
         if (hit.addresstype === "country") return { status: "found", place: { country: code } };
         const address = hit.address ?? {};
-        const region = PLACE_PARTS.map(p => address[p]).find(Boolean);
+        // An island is its own area, not the city or state it sits in.
+        const region =
+            hit.addresstype === "island"
+                ? (hit.name ?? address.island)
+                : PLACE_PARTS.map(p => address[p]).find(Boolean);
         return {
             status: "found",
             place: region ? { country: code, region } : { country: code },

@@ -65,7 +65,11 @@ export type DomainExists = (domain: string) => Promise<boolean>;
 
 type Resolve = (hostname: string) => Promise<unknown>;
 
-const NO_SUCH_NAME = new Set(["ENOTFOUND", "ENODATA", "ENONAME", "NXDOMAIN"]);
+/**
+ * DNS saying the name does not exist. Not ENODATA: a name with no IPv4
+ * address may still have an IPv6 one, so it is kept.
+ */
+const NO_SUCH_NAME = new Set(["ENOTFOUND", "ENONAME", "NXDOMAIN"]);
 
 /**
  * DNS asked for the domain and for its `www.`: it exists when either has an

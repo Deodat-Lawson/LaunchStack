@@ -255,6 +255,21 @@ describe("lookUpPlace", () => {
         }
     });
 
+    it("accepts an island as its own area", async () => {
+        const island = {
+            category: "place",
+            type: "island",
+            addresstype: "island",
+            name: "Jurong Island",
+            address: { island: "Jurong Island", country: "Singapore", country_code: "sg" },
+        };
+        const { fetchImpl } = nominatim([island]);
+        await expect(lookUpPlace("Jurong Island", { fetchImpl })).resolves.toEqual({
+            status: "found",
+            place: { country: "SG", region: "Jurong Island" },
+        });
+    });
+
     it("refuses roads, shops, buildings and hamlets", async () => {
         for (const hit of [
             {

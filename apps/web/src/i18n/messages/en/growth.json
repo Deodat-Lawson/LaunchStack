@@ -1465,6 +1465,7 @@
       "companies": "{count} companies",
       "profilesOf": "{done} of {total}",
       "peopleLater": "arrives with people lookup",
+      "peopleFound": "{count} from the companies' own pages",
       "found": "{count} found",
       "excluded": "{count} excluded",
       "failedGrounding": "{count} failed grounding",

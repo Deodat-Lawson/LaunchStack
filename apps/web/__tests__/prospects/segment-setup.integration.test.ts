@@ -13,8 +13,8 @@ import { createFounderWeeklyReviewTestDatabase } from "../founderWeeklyReview/te
 jest.mock("~/env", () => ({ env: { server: {}, client: {} } }));
 // OpenStreetMap's geocoder, answering the way it does for these places.
 const mockGeocoded: string[] = [];
-jest.mock("@launchstack/pipelines/distribution/geocode", () => ({
-    geocodePlace: async (text: string, options: { homeCountry?: string | null } = {}) => {
+jest.mock("@launchstack/pipelines/distribution/geocode", () => {
+    const geocodePlace = async (text: string, options: { homeCountry?: string | null } = {}) => {
         mockGeocoded.push(text);
         const known: Record<string, { country: string; region?: string }> = {
             "Baltimore, Maryland, United States": { country: "US", region: "Baltimore" },
@@ -25,8 +25,15 @@ jest.mock("@launchstack/pipelines/distribution/geocode", () => ({
         if (text === "Austin")
             return options.homeCountry ? { country: options.homeCountry, region: "Austin" } : null;
         return known[text] ?? null;
-    },
-}));
+    };
+    return {
+        geocodePlace,
+        lookUpPlace: async (text: string, options: { homeCountry?: string | null } = {}) => {
+            const place = await geocodePlace(text, options);
+            return place ? { status: "found", place } : { status: "not-found" };
+        },
+    };
+});
 let mockDb: DbClient | null = null;
 jest.mock("~/server/db", () => ({
     get db() {
@@ -141,7 +148,7 @@ describeDb("segment setup", () => {
         expect(program?.targetTerritories).toEqual([{ country: "US", region: "Wilmington" }]);
     });
 
-    it("refuses a segment with nowhere to look", async () => {
+    it("refuses a place it cannot find, naming it under Where", async () => {
         await expect(
             createSegment(ctx(bare), {
                 name: "Nowhere",
@@ -149,6 +156,19 @@ describeDb("segment setup", () => {
                 industries: ["y"],
                 places: ["Austin"],
             })
-        ).rejects.toMatchObject({ status: 400 });
+        ).rejects.toMatchObject({ status: 400, extra: { field: "places" } });
+    });
+
+    it("stores a worldwide segment with no territory, looking for customers", async () => {
+        const segment = await createSegment(ctx(withProfile), {
+            name: "Shipping lines · Worldwide",
+            offering: "Maritime risk intelligence",
+            industries: ["shipping lines"],
+            places: ["Worldwide"],
+        });
+        const program = await getProgram(segment.id, withProfile);
+        expect(program?.targetTerritories).toEqual([]);
+        expect(program?.partnerKinds).toEqual(["customer"]);
+        expect(segment.headline).toBe("shipping lines worldwide");
     });
 });

@@ -25,12 +25,35 @@ const LIST_SPLIT = /[,，、]/;
 /** "What you sell" shows how much it holds from this share of its limit on. */
 const COUNT_FROM = 0.8;
 
+/** A sentence the server refused one answer with, shown under that answer. */
+export interface SegmentFieldError {
+    field: SegmentLimitProblem["field"];
+    message: string;
+}
+
+/**
+ * The answer a failed create names (`{ field }` in the error's body, as the
+ * segment routes send for a place they cannot find or an answer over its
+ * limit), with the sentence to show under it; null for any other failure.
+ */
+export function segmentFieldError(error: unknown, message: string): SegmentFieldError | null {
+    const body =
+        error && typeof error === "object" ? (error as { body?: unknown }).body : undefined;
+    const field =
+        body && typeof body === "object" ? (body as { field?: unknown }).field : undefined;
+    return field === "places" || field === "buyers" || field === "offering"
+        ? { field, message }
+        : null;
+}
+
 /**
  * Who you sell to, in three answers: what you sell, who buys it, and where.
  * The first and last are drafted from the company profile (its description
  * and headquarters); "who buys" is always the member's, because the seller's
  * own industry says nothing about its customers'. Places are typed the way
- * people write them ("Baltimore, MD, USA; Netherlands"), not as ISO codes.
+ * people write them ("Baltimore, MD, USA; Netherlands", or "Worldwide"), not
+ * as ISO codes. `fieldError` is the server's refusal of one answer; it shows
+ * under that answer until the answer is changed.
  */
 export function SegmentForm({
     idPrefix,
@@ -38,12 +61,14 @@ export function SegmentForm({
     busy,
     onSubmit,
     autoFocus = false,
+    fieldError = null,
 }: {
     idPrefix: string;
     submitLabel: string;
     busy: boolean;
     onSubmit: (input: NewSegmentInput) => void;
     autoFocus?: boolean;
+    fieldError?: SegmentFieldError | null;
 }) {
     const t = useTranslations("growth.prospects.setup");
     const suggestion = useResource("segment-suggestion", () => prospectsApi.segmentSuggestion());
@@ -51,6 +76,15 @@ export function SegmentForm({
     const [buyers, setBuyers] = useState("");
     const [where, setWhere] = useState("");
     const [touched, setTouched] = useState({ offering: false, where: false });
+    // The refusal last answered by editing its field: it stays hidden after.
+    const [answered, setAnswered] = useState<SegmentFieldError | null>(null);
+    const serverProblem = (field: SegmentFieldError["field"]) =>
+        fieldError && fieldError !== answered && fieldError.field === field
+            ? fieldError.message
+            : null;
+    const answer = (field: SegmentFieldError["field"]) => {
+        if (fieldError?.field === field) setAnswered(fieldError);
+    };
 
     // Fill in the draft once it arrives, without overwriting what the member typed.
     const draft = suggestion.data?.suggestion;
@@ -74,11 +108,16 @@ export function SegmentForm({
     const problems = segmentLimitProblems({ offering: offering.trim(), industries, places });
     const problemFor = (field: SegmentLimitProblem["field"]) =>
         problems.find(p => p.field === field);
-    const problemText = (problem: SegmentLimitProblem) =>
-        t(problem.key, { count: problem.count, max: problem.max });
-    const buyersProblem = problemFor("buyers");
-    const placesProblem = problemFor("places");
-    const offeringProblem = problemFor("offering");
+    // Over a limit first (it is what is in the box now), else the server's refusal.
+    const problemText = (field: SegmentLimitProblem["field"]) => {
+        const problem = problemFor(field);
+        return problem
+            ? t(problem.key, { count: problem.count, max: problem.max })
+            : serverProblem(field);
+    };
+    const buyersProblem = problemText("buyers");
+    const placesProblem = problemText("places");
+    const offeringProblem = problemText("offering");
     const offeringLength = offering.trim().length;
     const showCount = offeringLength >= SEGMENT_LIMITS.offering * COUNT_FROM;
 
@@ -119,7 +158,10 @@ export function SegmentForm({
                 <Input
                     id={`${idPrefix}-buyers`}
                     value={buyers}
-                    onChange={e => setBuyers(e.target.value)}
+                    onChange={e => {
+                        setBuyers(e.target.value);
+                        answer("buyers");
+                    }}
                     placeholder={t("buyersPlaceholder")}
                     autoFocus={autoFocus}
                     aria-invalid={buyersProblem ? true : undefined}
@@ -130,7 +172,7 @@ export function SegmentForm({
                     className={cn("text-xs", buyersProblem ? "text-danger" : "text-ink-3")}
                     role={buyersProblem ? "alert" : undefined}
                 >
-                    {buyersProblem ? problemText(buyersProblem) : t("buyersHint")}
+                    {buyersProblem ?? t("buyersHint")}
                 </p>
             </div>
             <div className="grid gap-1.5">
@@ -143,6 +185,7 @@ export function SegmentForm({
                     onChange={e => {
                         setWhere(e.target.value);
                         setTouched(v => ({ ...v, where: true }));
+                        answer("places");
                     }}
                     placeholder={t("wherePlaceholder")}
                     aria-invalid={placesProblem ? true : undefined}
@@ -153,11 +196,10 @@ export function SegmentForm({
                     className={cn("text-xs", placesProblem ? "text-danger" : "text-ink-3")}
                     role={placesProblem ? "alert" : undefined}
                 >
-                    {placesProblem
-                        ? problemText(placesProblem)
-                        : draft?.basis.headquarters && !touched.where
-                          ? t("whereFromProfile")
-                          : t("whereHint")}
+                    {placesProblem ??
+                        (draft?.basis.headquarters && !touched.where
+                            ? t("whereFromProfile")
+                            : t("whereHint"))}
                 </p>
             </div>
             <div className="grid gap-1.5">
@@ -171,6 +213,7 @@ export function SegmentForm({
                     onChange={e => {
                         setOffering(e.target.value);
                         setTouched(v => ({ ...v, offering: true }));
+                        answer("offering");
                     }}
                     placeholder={t("offeringPlaceholder")}
                     aria-invalid={offeringProblem ? true : undefined}
@@ -182,18 +225,17 @@ export function SegmentForm({
                         className={cn("text-xs", offeringProblem ? "text-danger" : "text-ink-3")}
                         role={offeringProblem ? "alert" : undefined}
                     >
-                        {offeringProblem
-                            ? problemText(offeringProblem)
-                            : draft?.basis.profile && !touched.offering
-                              ? t("offeringFromProfile")
-                              : t("offeringHint")}
+                        {offeringProblem ??
+                            (draft?.basis.profile && !touched.offering
+                                ? t("offeringFromProfile")
+                                : t("offeringHint"))}
                     </p>
                     {showCount && (
                         <span
                             data-testid={`${idPrefix}-offering-count`}
                             className={cn(
                                 "shrink-0 text-xs tabular-nums",
-                                offeringProblem ? "text-danger" : "text-ink-3"
+                                problemFor("offering") ? "text-danger" : "text-ink-3"
                             )}
                         >
                             {t("offeringCount", {

@@ -39,6 +39,7 @@ import { neighbours } from "../_lib/listOrder";
 import { useResource } from "~/lib/tools/useResource";
 import { ClaimText, evidenceAnchorId } from "../_components/Citation";
 import { EmailStatus, canOutreach } from "../_components/EmailStatus";
+import { OtherRoutes, hasOtherRoutes } from "../_components/OtherRoutes";
 import { EmptyState, InlineError } from "~/components/tools/EmptyState";
 import { FitMeter } from "~/components/tools/FitMeter";
 import { SkeletonBlock } from "~/components/tools/SkeletonRows";
@@ -262,8 +263,13 @@ export function CompanyScreen({ id }: { id: string }) {
                         <Button
                             size="sm"
                             onClick={() => setOutreachOpen(true)}
-                            disabled={c.excluded || c.people.length === 0}
-                            title={c.people.length === 0 ? t("company.noPeopleYet") : undefined}
+                            // A decision maker with no email yet is not someone to write to.
+                            disabled={c.excluded || !c.people.some(p => p.email !== null)}
+                            title={
+                                c.people.some(p => p.email !== null)
+                                    ? undefined
+                                    : t("company.noPeopleYet")
+                            }
                         >
                             {t("company.addPeople")}
                         </Button>
@@ -554,6 +560,12 @@ export function CompanyScreen({ id }: { id: string }) {
                                 </p>
                             </Side>
 
+                            {hasOtherRoutes(c) && (
+                                <Side title={t("company.otherRoutes")}>
+                                    <OtherRoutes company={c} />
+                                </Side>
+                            )}
+
                             <Side title={t("company.foundVia")}>
                                 <div className="flex flex-wrap gap-1.5">
                                     {c.foundVia.map(f => (
@@ -731,7 +743,9 @@ function OutreachDialog({
                                                 word(p.blockedReasonCopy, p.blockedReason)) ??
                                                 (p.emailStatus === "guess"
                                                     ? t("company.guessed")
-                                                    : t("company.sharedInbox"))}
+                                                    : p.emailStatus === "none"
+                                                      ? t("company.noEmail")
+                                                      : t("company.sharedInbox"))}
                                         </span>
                                     )}
                                 </label>

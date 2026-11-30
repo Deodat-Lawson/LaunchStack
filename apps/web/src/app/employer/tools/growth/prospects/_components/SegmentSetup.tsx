@@ -8,7 +8,7 @@ import { useErrorText } from "~/lib/tools/errorText";
 
 import { prospectsApi, type NewSegmentInput } from "../api";
 import { useProspects } from "../_lib/context";
-import { SegmentForm } from "./SegmentForm";
+import { SegmentForm, segmentFieldError, type SegmentFieldError } from "./SegmentForm";
 
 /**
  * Prospects' first screen in a workspace with no segment. It used to be a
@@ -22,16 +22,22 @@ export function SegmentSetup() {
     const { reloadSegments, setSegmentId, startRun } = useProspects();
     const errorText = useErrorText();
     const [busy, setBusy] = useState(false);
+    const [fieldError, setFieldError] = useState<SegmentFieldError | null>(null);
 
     const createAndFind = async (input: NewSegmentInput) => {
         setBusy(true);
+        setFieldError(null);
         try {
             const { segment } = await prospectsApi.createSegment(input);
             await reloadSegments();
             setSegmentId(segment.id);
             await startRun({ segmentId: segment.id });
         } catch (e) {
-            toast.error(errorText(e, t("failed")));
+            // A refused answer ("fda" is not a place) is said under it; anything else in a toast.
+            const message = errorText(e, t("failed"));
+            const refused = segmentFieldError(e, message);
+            if (refused) setFieldError(refused);
+            else toast.error(message);
         } finally {
             setBusy(false);
         }
@@ -40,13 +46,14 @@ export function SegmentSetup() {
     return (
         <section className="border-line bg-panel mx-auto w-full max-w-[640px] rounded-xl border p-5">
             <h2 className="text-ink text-lg font-semibold">{t("title")}</h2>
-            <p className="text-ink-3 mt-1 mb-4 text-[13px]">{t("body")}</p>
+            <p className="text-ink-3 mb-4 mt-1 text-[13px]">{t("body")}</p>
             <SegmentForm
                 idPrefix="setup"
                 submitLabel={t("submit")}
                 busy={busy}
                 onSubmit={input => void createAndFind(input)}
                 autoFocus
+                fieldError={fieldError}
             />
         </section>
     );

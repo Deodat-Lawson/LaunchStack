@@ -13,9 +13,12 @@ import "@testing-library/jest-dom";
 
 import { useSegmentText } from "~/app/employer/tools/growth/_lib/copy";
 import { useCopyText } from "~/lib/tools/copyText";
+import type { ProgramRecord } from "@launchstack/pipelines/distribution/types";
+
 import type { SegmentSummary } from "~/app/employer/tools/growth/prospects/api";
 import { copy } from "~/i18n/copy";
 import { renderWithLocale } from "~/i18n/testing/render";
+import { toSegmentSummary } from "~/server/prospects/adapter";
 
 const segment: Pick<SegmentSummary, "subtitle" | "headline" | "words"> = {
     subtitle: "NL, DE, GB · Distributors, Retailers",
@@ -62,4 +65,49 @@ it("reads Chinese in zh-CN", () => {
     expect(screen.getByTestId("plain")).toHaveTextContent("Server words");
     expect(screen.getByTestId("subtitle").textContent).toBe("NL、DE、GB · 分销商、零售商");
     expect(screen.getByTestId("headline").textContent).toBe("NL、DE和GB 的分销商、零售商");
+});
+
+describe("a worldwide customer segment", () => {
+    const summary = (categories: string[]) =>
+        toSegmentSummary(
+            {
+                id: "prog-1",
+                name: "Worldwide",
+                categories,
+                targetTerritories: [],
+                partnerKinds: ["customer"],
+                status: "active",
+            } as unknown as ProgramRecord,
+            [],
+            3
+        );
+
+    function WorldwideProbe({
+        of,
+    }: {
+        of: Pick<SegmentSummary, "subtitle" | "headline" | "words">;
+    }) {
+        const text = useSegmentText()(of);
+        return (
+            <>
+                <p data-testid="subtitle">{text.subtitle}</p>
+                <p data-testid="headline">{text.headline}</p>
+            </>
+        );
+    }
+
+    it("reads the server's English exactly in English", () => {
+        for (const of of [summary(["shipping lines", "ports"]), summary([])]) {
+            const { unmount } = renderWithLocale(<WorldwideProbe of={of} />, "en");
+            expect(screen.getByTestId("subtitle").textContent).toBe(of.subtitle);
+            expect(screen.getByTestId("headline").textContent).toBe(of.headline);
+            unmount();
+        }
+    });
+
+    it("says worldwide in Chinese, with the buyer types as typed", () => {
+        renderWithLocale(<WorldwideProbe of={summary([])} />, "zh-CN");
+        expect(screen.getByTestId("subtitle").textContent).toBe("全球 · 客户");
+        expect(screen.getByTestId("headline").textContent).toBe("全球的客户");
+    });
 });

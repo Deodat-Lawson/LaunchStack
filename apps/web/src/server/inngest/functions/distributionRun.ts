@@ -3,8 +3,10 @@
  *
  * Stages 1–4 are one step; every candidate's research is its own step so a
  * retry replays completed candidates instead of re-researching them; the
- * summary is the last step. Publishing dossiers into Sources and metering
- * are host ports because they need apps/web's storage and ledger.
+ * summary is the last step. Candidates are researched ENRICH_BATCH at a time
+ * (parallel steps), so a run of 100 takes about as long as one of 25 did.
+ * Publishing dossiers into Sources and metering are host ports because they
+ * need apps/web's storage and ledger.
  */
 import {
     DistributionRunEventDataSchema,
@@ -27,6 +29,30 @@ import { prospectEmbedder, prospectFitJudge } from "~/server/prospects/matching"
 import { processDocumentUpload } from "~/server/services/document-upload";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 
+/**
+ * Candidates researched at once. Inngest's concurrency limits count steps,
+ * so the per-workspace limit below is at least this, or a batch would wait
+ * on itself.
+ */
+const ENRICH_BATCH = 4;
+
+/**
+ * `work` over `items`, `size` at a time: each batch starts together and the
+ * next waits for it. Results stay in the items' order.
+ */
+async function inBatches<T, R>(
+    items: readonly T[],
+    size: number,
+    work: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+    const out: R[] = [];
+    for (let start = 0; start < items.length; start += size) {
+        const batch = items.slice(start, start + size);
+        out.push(...(await Promise.all(batch.map((item, i) => work(item, start + i)))));
+    }
+    return out;
+}
+
 function toErrorMessage(error: unknown): string {
     if (error instanceof Error && error.message) return error.message;
     if (typeof error === "string" && error.length > 0) return error;
@@ -42,7 +68,8 @@ export const distributionRunJob = inngest.createFunction(
         id: "distribution-run",
         name: "Distribution Discovery Run",
         retries: 1,
-        concurrency: [{ key: "event.data.companyId", limit: 2 }, { limit: 8 }],
+        // Steps, not runs: one workspace's batch of research runs at once.
+        concurrency: [{ key: "event.data.companyId", limit: ENRICH_BATCH }, { limit: 8 }],
         onFailure: async ({ error, event }) => {
             const parsed = DistributionRunEventDataSchema.safeParse(event.data.event.data);
             if (!parsed.success) {
@@ -125,18 +152,21 @@ export const distributionRunJob = inngest.createFunction(
             inWorkspace(async () => prepareRun(ctx, await ports()))
         );
 
-        const results: EnrichCandidateResult[] = [];
-        for (const [index, relationshipId] of prepared.candidateRelationshipIds.entries()) {
-            const result = await step.run(`enrich-${index}`, () =>
-                inWorkspace(async () =>
-                    enrichCandidate(ctx, await ports(), {
-                        relationshipId,
-                        profile: prepared.profile,
-                    })
+        // Same step ids as one at a time, so a run that was mid-way on retry
+        // replays what it finished.
+        const results: EnrichCandidateResult[] = await inBatches(
+            prepared.candidateRelationshipIds,
+            ENRICH_BATCH,
+            (relationshipId, index) =>
+                step.run(`enrich-${index}`, () =>
+                    inWorkspace(async () =>
+                        enrichCandidate(ctx, await ports(), {
+                            relationshipId,
+                            profile: prepared.profile,
+                        })
+                    )
                 )
-            );
-            results.push(result);
-        }
+        );
 
         const summary = await step.run("finalize", () =>
             finalizeRun(ctx, prepared, results, new Date(startedAtIso))

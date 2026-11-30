@@ -15,7 +15,7 @@ import {
 import { prospectsApi, type NewSegmentInput } from "../api";
 import { useErrorText } from "~/lib/tools/errorText";
 import { useProspects } from "../_lib/context";
-import { SegmentForm } from "./SegmentForm";
+import { SegmentForm, segmentFieldError, type SegmentFieldError } from "./SegmentForm";
 
 /**
  * Another segment, from the switcher: the same three questions as the first
@@ -33,9 +33,11 @@ export function NewSegmentDialog({
     const errorText = useErrorText();
     const { reloadSegments, setSegmentId } = useProspects();
     const [busy, setBusy] = useState(false);
+    const [fieldError, setFieldError] = useState<SegmentFieldError | null>(null);
 
     const submit = async (input: NewSegmentInput) => {
         setBusy(true);
+        setFieldError(null);
         try {
             const { segment } = await prospectsApi.createSegment(input);
             await reloadSegments();
@@ -43,14 +45,25 @@ export function NewSegmentDialog({
             toast.success(t("created", { name: segment.name }));
             onOpenChange(false);
         } catch (e) {
-            toast.error(errorText(e, t("createFailed")));
+            // A refused answer ("fda" is not a place) is said under it; anything else in a toast.
+            const message = errorText(e, t("createFailed"));
+            const refused = segmentFieldError(e, message);
+            if (refused) setFieldError(refused);
+            else toast.error(message);
         } finally {
             setBusy(false);
         }
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog
+            open={open}
+            onOpenChange={next => {
+                // Reopened, the form starts fresh: an old refusal does not come back with it.
+                if (!next) setFieldError(null);
+                onOpenChange(next);
+            }}
+        >
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>{t("title")}</DialogTitle>
@@ -63,6 +76,7 @@ export function NewSegmentDialog({
                         busy={busy}
                         onSubmit={input => void submit(input)}
                         autoFocus
+                        fieldError={fieldError}
                     />
                 )}
             </DialogContent>

@@ -28,7 +28,21 @@ jest.mock("~/app/employer/tools/growth/prospects/_lib/context", () => ({
 }));
 jest.mock("sonner", () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
 
+import { toast } from "sonner";
+
+import { NewSegmentDialog } from "~/app/employer/tools/growth/prospects/_components/NewSegmentDialog";
 import { SegmentSetup } from "~/app/employer/tools/growth/prospects/_components/SegmentSetup";
+
+const NOT_A_PLACE =
+    "“fda” isn't a place we can find. Name a city, a state or a country, such as “Austin, Texas”, or Worldwide.";
+
+/** What the client throws for the segments route's 400 naming a place. */
+const refusedPlace = () =>
+    Object.assign(new Error(NOT_A_PLACE), {
+        status: 400,
+        body: { error: NOT_A_PLACE, field: "places" },
+        generated: false,
+    });
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -120,9 +134,7 @@ it("says beside “What you sell” when it is too long, counts it, and holds th
 
     // Over it: the sentence replaces the hint, and nothing is sent.
     fireEvent.change(offering, { target: { value: "x".repeat(4_321) } });
-    expect(
-        screen.getByText("4,321 characters; this can be up to 4,000.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("4,321 characters; this can be up to 4,000.")).toBeInTheDocument();
     expect(offering).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("button", { name: "Find companies" })).toBeDisabled();
     fireEvent.submit(offering.closest("form")!);
@@ -149,6 +161,81 @@ it("says which kind of buyer or place is too long", async () => {
         )
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Find companies" })).toBeDisabled();
+});
+
+it("mentions Worldwide where it asks where", async () => {
+    render(<SegmentSetup />);
+    const where = screen.getByLabelText("Where");
+    await waitFor(() => expect(where).toHaveValue("Baltimore, United States"));
+    expect(where).toHaveAttribute("placeholder", "Baltimore, MD, USA; Netherlands — or Worldwide");
+    fireEvent.change(where, { target: { value: "Worldwide" } });
+    expect(
+        screen.getByText(
+            "A city, a state or a country, or Worldwide. Separate several with “;”. Companies outside it are left out."
+        )
+    ).toBeInTheDocument();
+});
+
+it("says under Where which place the server could not find, until it is changed", async () => {
+    mockCreate.mockRejectedValue(refusedPlace());
+    render(<SegmentSetup />);
+    await waitFor(() =>
+        expect(screen.getByLabelText("Where")).toHaveValue("Baltimore, United States")
+    );
+    fireEvent.change(screen.getByLabelText("Who buys from you"), {
+        target: { value: "shipping lines" },
+    });
+    fireEvent.change(screen.getByLabelText("Where"), { target: { value: "fda" } });
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Find companies" }));
+    });
+    const where = screen.getByLabelText("Where");
+    expect(screen.getByRole("alert")).toHaveTextContent(NOT_A_PLACE);
+    expect(where).toHaveAttribute("aria-invalid", "true");
+    expect(where).toHaveAccessibleDescription(NOT_A_PLACE);
+    // Said where it belongs, not in a toast too; nothing ran.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(mockStartRun).not.toHaveBeenCalled();
+
+    fireEvent.change(where, { target: { value: "Monrovia, Liberia" } });
+    expect(screen.queryByText(NOT_A_PLACE)).not.toBeInTheDocument();
+    expect(where).not.toHaveAttribute("aria-invalid");
+});
+
+it("still says any other failure in a toast", async () => {
+    mockCreate.mockRejectedValue(new Error("Database is down"));
+    render(<SegmentSetup />);
+    await waitFor(() =>
+        expect(screen.getByLabelText("Where")).toHaveValue("Baltimore, United States")
+    );
+    fireEvent.change(screen.getByLabelText("Who buys from you"), {
+        target: { value: "shipping lines" },
+    });
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Find companies" }));
+    });
+    expect(toast.error).toHaveBeenCalledWith("Database is down");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("says it under Where in the New segment dialog too", async () => {
+    mockCreate.mockRejectedValue(refusedPlace());
+    const onOpenChange = jest.fn();
+    render(<NewSegmentDialog open onOpenChange={onOpenChange} />);
+    await waitFor(() =>
+        expect(screen.getByLabelText("Where")).toHaveValue("Baltimore, United States")
+    );
+    fireEvent.change(screen.getByLabelText("Who buys from you"), {
+        target: { value: "shipping lines" },
+    });
+    fireEvent.change(screen.getByLabelText("Where"), { target: { value: "fda" } });
+    await act(async () => {
+        fireEvent.submit(screen.getByLabelText("Where").closest("form")!);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(NOT_A_PLACE);
+    expect(toast.error).not.toHaveBeenCalled();
+    // The dialog stays open on the answer to fix.
+    expect(onOpenChange).not.toHaveBeenCalled();
 });
 
 it("cuts the name made from long answers instead of having it refused", async () => {

@@ -99,13 +99,15 @@
         "verified": "Verified",
         "found": "Found",
         "generic": "Generic",
-        "guess": "Guess"
+        "guess": "Guess",
+        "none": "No email yet"
       },
       "help": {
         "verified": "Mailbox confirmed by the provider.",
         "found": "Published on a page we fetched; not verified.",
         "generic": "A shared inbox such as info@ or sales@.",
-        "guess": "Built from the company's address pattern. Confirm before using."
+        "guess": "Built from the company's address pattern. Confirm before using.",
+        "none": "Named on the company's own pages, with no published email. Reach them through the other routes on the company page."
       }
     },
     "sourceKind": {
@@ -234,6 +236,7 @@
       "subLive": "{count} so far · each run searches the sources this segment has on",
       "sampleAria": "Use sample data",
       "sample": "Sample data",
+      "size": "Companies per run",
       "noRuns": "No runs yet",
       "noRunsBody": "A run searches every source this segment has on, profiles the best matches and finds people. It takes a few minutes and shows its progress as it goes.",
       "started": "Started",
@@ -360,6 +363,9 @@
       "dialogDescription": "Drafts a campaign in Email for {company}. You approve it there.",
       "guessed": "Guessed address, confirm it first",
       "sharedInbox": "Shared inbox, not for a personal note",
+      "noEmail": "No email for this person yet",
+      "otherRoutes": "Other ways to reach them",
+      "whoDecides": "Who decides",
       "draftFor": "Draft campaign for {count}",
       "draftInbox": "Draft to the public inbox",
       "drafted": "Campaign drafted in Email with {count, plural, one {# person} other {# people}}. Approve it there; nothing is sent from here."
@@ -371,8 +377,8 @@
       "buyersPlaceholder": "Restaurants, coffee shops, dental clinics",
       "buyersHint": "The kinds of companies to find, separated by commas. Companies that don't mention any of these are left out.",
       "where": "Where",
-      "wherePlaceholder": "Baltimore, MD, USA; Netherlands",
-      "whereHint": "A city, a state or a country. Separate several with “;”. Companies outside it are left out.",
+      "wherePlaceholder": "Baltimore, MD, USA; Netherlands — or Worldwide",
+      "whereHint": "A city, a state or a country, or Worldwide. Separate several with “;”. Companies outside it are left out.",
       "whereFromProfile": "From your company profile. Change it to look somewhere else.",
       "offering": "What you sell",
       "offeringPlaceholder": "Bookkeeping and payroll for independent restaurants",
@@ -1255,7 +1261,11 @@
       "buyerTooLong": "Each kind of buyer can be up to {max, number} characters; one is {count, number}. Separate kinds with commas.",
       "buyersTooMany": "Up to {max, number} kinds of buyer fit in one segment; this has {count, number}.",
       "placeTooLong": "Each place can be up to {max, number} characters; one is {count, number}. Separate places with “;”.",
-      "placesTooMany": "Up to {max, number} places fit in one segment; this has {count, number}."
+      "placesTooMany": "Up to {max, number} places fit in one segment; this has {count, number}.",
+      "placeNotFound": "“{place}” isn't a place we can find. Name a city, a state or a country, such as “Austin, Texas”, or Worldwide.",
+      "placeUnreadable": "Couldn't look up “{place}” just now. Add its country, such as “Austin, USA”, or try again in a minute.",
+      "worldwideNeedsSearch": "A worldwide segment needs a search provider: without one, a run can only search places you name. Add cities, states or countries under Where, or set up web search.",
+      "runSizeInvalid": "Companies per run can be 25, 50 or 100."
     },
     "stageErrors": {
       "unknownStage": "Unknown stage \"{to}\".",
@@ -1284,7 +1294,9 @@
     "segment": {
       "subtitle": "{countries} · {kinds}",
       "headline": "{kinds} in {countries}",
-      "kind": "{kind, select, importer {Importers} distributor {Distributors} wholesaler {Wholesalers} retailer {Retailers} agent {Agents} reseller {Resellers} supplier {Suppliers} other {{kind}}}",
+      "headlineWorldwide": "{kinds} worldwide",
+      "worldwide": "Worldwide",
+      "kind": "{kind, select, importer {Importers} distributor {Distributors} wholesaler {Wholesalers} retailer {Retailers} agent {Agents} reseller {Resellers} supplier {Suppliers} customer {Customers} other {{kind}}}",
       "fields": {
         "offering": "What you sell",
         "archetype": "Buyer type",
@@ -1321,6 +1333,11 @@
       "inbox": "{local}@ inbox",
       "sharedInbox": "Shared inbox",
       "dossier": "Dossier"
+    },
+    "contact": {
+      "phone": "Phone",
+      "page": "Contact page",
+      "form": "Contact form"
     },
     "claims": {
       "carries": "Carries {list}.",

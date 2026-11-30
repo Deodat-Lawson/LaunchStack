@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { prospectsApi, type RunDto, type SegmentSummary } from "../api";
+import { DEFAULT_RUN_SIZE, isRunSize, type RunSize } from "~/lib/prospects/run-size";
 import { useResource } from "~/lib/tools/useResource";
 
 export interface ProspectsContextValue {
@@ -25,24 +26,40 @@ export interface ProspectsContextValue {
     runSheetOpen: boolean;
     openRunSheet: (runId?: string) => void;
     closeRunSheet: () => void;
-    /** Start a run on the selected segment, or on `segmentId` (a segment created a moment ago). */
+    /**
+     * Start a run on the selected segment, or on `segmentId` (a segment
+     * created a moment ago), of `runSize` companies.
+     */
     startRun: (options?: { sample?: boolean; segmentId?: string }) => Promise<void>;
     noteRunFinished: () => void;
     /** Remembered per browser: run with sample data instead of live providers. */
     samplePreferred: boolean;
     setSamplePreferred: (value: boolean) => void;
+    /** Remembered per browser: how many companies a run shortlists and profiles. */
+    runSize: RunSize;
+    setRunSize: (value: RunSize) => void;
 }
 
 const Ctx = createContext<ProspectsContextValue | null>(null);
 
 const SEGMENT_KEY = "prospects:segment";
 const SAMPLE_KEY = "prospects:sample";
+const RUN_SIZE_KEY = "prospects:run-size";
 
 function readSamplePreference(): boolean {
     try {
         return localStorage.getItem(SAMPLE_KEY) === "1";
     } catch {
         return false;
+    }
+}
+
+function readRunSizePreference(): RunSize {
+    try {
+        const stored = Number(localStorage.getItem(RUN_SIZE_KEY));
+        return isRunSize(stored) ? stored : DEFAULT_RUN_SIZE;
+    } catch {
+        return DEFAULT_RUN_SIZE;
     }
 }
 
@@ -132,16 +149,30 @@ export function ProspectsProvider({
         }
     }, []);
 
+    const [runSize, setRunSizeState] = useState<RunSize>(DEFAULT_RUN_SIZE);
+    useEffect(() => setRunSizeState(readRunSizePreference()), []);
+    const setRunSize = useCallback((value: RunSize) => {
+        setRunSizeState(value);
+        try {
+            localStorage.setItem(RUN_SIZE_KEY, String(value));
+        } catch {
+            /* fine */
+        }
+    }, []);
+
     const startRun = useCallback(
         async (options?: { sample?: boolean; segmentId?: string }) => {
             const target = options?.segmentId ?? segmentId;
             if (!target) return;
             const sample = options?.sample ?? samplePreferred;
-            const { run } = await prospectsApi.startRun(target, sample ? { sample: true } : {});
+            const { run } = await prospectsApi.startRun(
+                target,
+                sample ? { sample: true, size: runSize } : { size: runSize }
+            );
             setActiveRunId(run.id);
             setRunSheetOpen(true);
         },
-        [segmentId, samplePreferred]
+        [segmentId, samplePreferred, runSize]
     );
 
     const openRunSheet = useCallback((runId?: string) => {
@@ -172,6 +203,8 @@ export function ProspectsProvider({
             noteRunFinished,
             samplePreferred,
             setSamplePreferred,
+            runSize,
+            setRunSize,
         }),
         [
             basePath,
@@ -190,6 +223,8 @@ export function ProspectsProvider({
             noteRunFinished,
             samplePreferred,
             setSamplePreferred,
+            runSize,
+            setRunSize,
         ]
     );
 

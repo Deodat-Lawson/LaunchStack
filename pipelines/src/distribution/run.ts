@@ -42,7 +42,8 @@ import {
 import { planDiscovery, type PlanInput, type SellerProfile } from "./plan";
 import { withoutContactDetails } from "./redact";
 import { makeDossierCreationKey, makeDossierFilename, renderDossierMarkdown } from "./render";
-import { bestTerritoryFit, placeLabel } from "./locate";
+import { bestTerritoryFit, placeLabel, whereLabel } from "./locate";
+import { missingDomains, type DomainExists } from "./site-address";
 import { buildRationaleInput, computeFit, deriveRiskFlags, templateRationale } from "./score";
 import {
     buyerBrief,
@@ -52,6 +53,7 @@ import {
     type EmbedTexts,
     type JudgeFit,
 } from "./semantic";
+import { isWorldwide } from "./types";
 import type {
     DiscoveryPlan,
     PartnerKind,
@@ -154,6 +156,12 @@ export interface DistributionPorts {
     embed?: EmbedTexts | null;
     /** Chat-model check of the closest companies; null or absent → none. */
     judgeFit?: JudgeFit | null;
+    /**
+     * Does a company's domain still exist (./site-address)? Asked before the
+     * fit check; a company whose domain does not is left out. Null or absent
+     * → not asked.
+     */
+    domainExists?: DomainExists | null;
 }
 
 /** Companies the model checks per open shortlist place, each round down the ranking. */
@@ -211,6 +219,8 @@ function pickKind(org: ResolvedOrg, wanted: PartnerKind[]): PartnerKind {
 }
 
 function pickTerritory(org: ResolvedOrg, territories: Territory[]): Territory | null {
+    // Anywhere in the world: the company's own country, when known.
+    if (isWorldwide(territories)) return org.country ? { country: org.country } : null;
     if (org.country) {
         const match = territories.find(t => t.country === org.country);
         if (match) return match;
@@ -380,6 +390,19 @@ export async function prepareRun(
             orgs = orgs.filter(org => normalizeOrgName(org.name) !== sellerKey);
             const excluded = before - orgs.length;
 
+            // A company whose domain no longer exists cannot be read or reached:
+            // the index still lists some. Left out before anyone judges them.
+            const gone = await missingDomains(
+                orgs.map(o => o.domain ?? ""),
+                ports.domainExists
+            );
+            if (gone.size > 0) {
+                orgs = orgs.filter(o => !o.domain || !gone.has(o.domain));
+                warnings.push(
+                    `Left out ${gone.size} compan${gone.size === 1 ? "y" : "ies"} whose website address no longer exists.`
+                );
+            }
+
             // Gates before anyone spends a research turn on a company:
             // - where it is: out on evidence (a known country or city
             //   elsewhere); unknown stays, and is ranked below confirmed. A
@@ -389,7 +412,14 @@ export async function prepareRun(
             //   buyer than like business in general (./semantic);
             // - and, with a chat model, the closest ones are asked "would this
             //   business buy this?"; a no takes a company off the list.
-            const fitOf = new Map(orgs.map(o => [o.resolveKey, bestTerritoryFit(o, territories)]));
+            // A worldwide segment wants a company wherever it is.
+            const worldwide = isWorldwide(territories);
+            const fitOf = new Map(
+                orgs.map(o => [
+                    o.resolveKey,
+                    worldwide ? ("in" as const) : bestTerritoryFit(o, territories),
+                ])
+            );
             const isOut = (o: ResolvedOrg) => fitOf.get(o.resolveKey) === "out";
             let outOfArea = ports.judgeFit ? 0 : orgs.filter(isOut).length;
             if (!ports.judgeFit) orgs = orgs.filter(o => !isOut(o));
@@ -442,7 +472,7 @@ export async function prepareRun(
                         at += batch.length;
                         const verdicts = await ports.judgeFit({
                             brief: buyerBrief(program, partnerKinds, profile),
-                            where: territories.map(placeLabel).join("; "),
+                            where: whereLabel(territories),
                             seller: profile,
                             candidates: batch.map(o => ({
                                 id: o.resolveKey,
@@ -693,13 +723,18 @@ export async function enrichCandidate(
     // company that has closed, or turns out not to buy this, must not rank on
     // its website's evidence.
     let rejectedBecause: string | null = null;
+    // The fit check read the research and said yes: for a customer, the role
+    // the segment wants is confirmed.
+    let fitConfirmed = false;
     if (ports.judgeFit) {
         try {
             const verdicts = await ports.judgeFit({
                 brief: buyerBrief(program, [relationship.kind], args.profile),
-                where: relationship.territory
-                    ? placeLabel(relationship.territory)
-                    : program.targetTerritories.map(placeLabel).join("; "),
+                // Worldwide: anywhere, even where research filed the company.
+                where:
+                    relationship.territory && !isWorldwide(program.targetTerritories)
+                        ? placeLabel(relationship.territory)
+                        : whereLabel(program.targetTerritories),
                 seller: args.profile,
                 candidates: [
                     {
@@ -724,7 +759,7 @@ export async function enrichCandidate(
             if (verdict && !verdict.fit) {
                 rejectedBecause = verdict.reason;
                 console.info(`${LOG_PREFIX} research ruled out ${org.name}: ${verdict.reason}`);
-            }
+            } else if (verdict?.fit) fitConfirmed = true;
         } catch (error) {
             console.warn(`${LOG_PREFIX} fit check after research failed for ${org.name}:`, error);
         }
@@ -732,6 +767,7 @@ export async function enrichCandidate(
     const breakdown = computeFit({
         relevance,
         rejectedBecause,
+        fitConfirmed,
         program,
         org,
         kind: relationship.kind,
@@ -921,18 +957,31 @@ export async function failRun(
 
 // ─── In-process composition ──────────────────────────────────────────────────
 
+/** Candidates researched at once: a run of 100 takes about a quarter as long. */
+export const ENRICH_CONCURRENCY = 4;
+
 export async function runDistributionPipeline(
     ctx: RunContext,
-    ports: DistributionPorts
+    ports: DistributionPorts,
+    options: { concurrency?: number } = {}
 ): Promise<RunSummary> {
     const startedAt = new Date();
+    const concurrency = Math.max(1, options.concurrency ?? ENRICH_CONCURRENCY);
     try {
         const prepared = await prepareRun(ctx, ports);
         const enriched: EnrichCandidateResult[] = [];
-        for (const relationshipId of prepared.candidateRelationshipIds) {
+        const ids = prepared.candidateRelationshipIds;
+        for (let i = 0; i < ids.length; i += concurrency) {
             if (ctx.signal?.aborted) break;
             enriched.push(
-                await enrichCandidate(ctx, ports, { relationshipId, profile: prepared.profile })
+                ...(await Promise.all(
+                    ids.slice(i, i + concurrency).map(relationshipId =>
+                        enrichCandidate(ctx, ports, {
+                            relationshipId,
+                            profile: prepared.profile,
+                        })
+                    )
+                ))
             );
         }
         return await finalizeRun(ctx, prepared, enriched, startedAt);

@@ -105,7 +105,9 @@ export function factsInDossier(result: DossierAgentResult): number | null {
     if (result.outcome.status !== "ok") return null;
     const dossier = result.outcome.dossier;
     let mask = 0;
-    if (dossier.contactChannels.length > 0) mask |= FACT.email;
+    // The fact measured is a mailbox: the reader also records phone numbers
+    // and a contact page, which are not one.
+    if (dossier.contactChannels.some(c => c.channel === "email")) mask |= FACT.email;
     if (!dossier.openQuestions.includes(NO_DESCRIPTION)) mask |= FACT.description;
     if (dossier.sizeBand !== "unknown") mask |= FACT.staff;
     if (dossier.certifications.length > 0) mask |= FACT.certification;

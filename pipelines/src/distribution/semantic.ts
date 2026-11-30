@@ -19,7 +19,7 @@
  * categoryCoverage) and the run says so.
  */
 import type { SellerProfile } from "./plan";
-import type { PartnerKind, ProgramRecord } from "./types";
+import { looksForCustomers, type PartnerKind, type ProgramRecord } from "./types";
 import { categoryCoverage, textTerms } from "./score";
 
 export type EmbedTexts = (texts: string[]) => Promise<number[][]>;
@@ -57,6 +57,20 @@ export function buyerBrief(
     partnerKinds: readonly PartnerKind[],
     seller?: SellerContext | null
 ): string {
+    // A customer is any business of the buyer types that would buy it: the
+    // brief names them and nothing about channels, so a shipping line reads
+    // as a buyer of shipping software instead of as "not a distributor".
+    if (looksForCustomers(partnerKinds))
+        return [
+            `Businesses that would buy what this seller offers, for their own business: ${program.offering.trim()}`,
+            program.categories.length > 0 ? `Buyer types: ${program.categories.join(", ")}.` : "",
+            program.constraints ? `Not a fit: ${program.constraints}` : "",
+            seller?.identity.trim()
+                ? `Seller: ${seller.identity.trim().slice(0, SELLER_IN_BRIEF)}`
+                : "",
+        ]
+            .filter(Boolean)
+            .join(" ");
     return [
         `Businesses that would buy, stock or resell what this seller offers: ${program.offering.trim()}`,
         program.categories.length > 0

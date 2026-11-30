@@ -113,3 +113,22 @@ describe("the fit check's prompt", () => {
         expect(prompt).toContain("- id k2: Mango. AI notes");
     });
 });
+
+describe("the brief for customers", () => {
+    it("names the buyer types and nothing about channels", () => {
+        const brief = buyerBrief(
+            {
+                offering: "Risk intelligence for ocean freight",
+                categories: ["shipping lines", "commodity traders"],
+                constraints: "Freight forwarders under 20 staff",
+            },
+            ["customer"]
+        );
+        expect(brief).toBe(
+            "Businesses that would buy what this seller offers, for their own business: Risk intelligence for ocean freight Buyer types: shipping lines, commodity traders. Not a fit: Freight forwarders under 20 staff"
+        );
+        expect(
+            buyerBrief({ offering: "x", categories: [], constraints: null }, ["distributor"])
+        ).toContain("As: distributor.");
+    });
+});

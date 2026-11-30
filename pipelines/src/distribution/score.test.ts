@@ -414,3 +414,39 @@ describe("risk flags and rationale", () => {
         expect(text).toMatch(/Main reservation:/);
     });
 });
+
+describe("customers", () => {
+    const customers: ProgramRecord = {
+        ...program,
+        offering: "Risk intelligence for ocean freight",
+        categories: ["shipping lines"],
+        targetTerritories: [],
+        partnerKinds: ["customer"],
+    };
+    const line = org({ roles: [], country: "GR", description: "Container shipping line." });
+    const base = {
+        program: customers,
+        org: line,
+        kind: "customer" as const,
+        territory: null,
+        dossier: null,
+        evidenceCount: 6,
+        newestEvidenceAt: new Date(),
+        knownEntity: false,
+        sellerName: "Globot",
+        relevance: 0.6,
+    };
+
+    it("confirms the role from the fit check's yes, never from being a distributor", () => {
+        expect(computeFit({ ...base, fitConfirmed: true }).roleMatch).toBe(20);
+        expect(computeFit(base).roleMatch).toBe(10);
+        expect(computeFit({ ...base, relevance: 0.3 }).roleMatch).toBe(0);
+        const asDistributor = org({ roles: ["distributor"], country: "GR" });
+        expect(computeFit({ ...base, org: asDistributor, relevance: 0.3 }).roleMatch).toBe(0);
+    });
+
+    it("counts anywhere as inside a worldwide segment", () => {
+        expect(computeFit(base).territoryMatch).toBe(20);
+        expect(computeFit({ ...base, org: org({ country: null }) }).territoryMatch).toBe(20);
+    });
+});

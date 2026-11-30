@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import {
     bestTerritoryFit,
+    headquartersIn,
     locateFromEvidence,
     mentionsPlace,
     parsePlace,
     parsePlaces,
     placeLabel,
     territoryFit,
+    whereLabel,
 } from "./locate";
 
 describe("locateFromEvidence", () => {
@@ -121,5 +123,40 @@ describe("parsePlace", () => {
     it("labels a territory for people", () => {
         expect(placeLabel({ country: "US", region: "Baltimore" })).toBe("Baltimore, United States");
         expect(placeLabel({ country: "NL" })).toBe("Netherlands");
+    });
+});
+
+describe("stated headquarters", () => {
+    it("beats the country a search was aimed at", () => {
+        const text =
+            "Astrolkwx B.V. employs 15 people. Headquartered in Rotterdam, South Holland, Netherlands, with an office in Oud-Beijerland.";
+        expect(headquartersIn(text)).toMatchObject({ country: "NL", city: "Rotterdam" });
+        expect(locateFromEvidence(`${text} Ships to Singapore.`, { country: "SG" })).toEqual({
+            country: "NL",
+            region: "Rotterdam",
+        });
+    });
+
+    it("reads hub countries the free place search has no map for", () => {
+        expect(headquartersIn("Headquartered in Piraeus, Greece.")?.country).toBe("GR");
+        expect(headquartersIn("Headquartered in Hong Kong, China.")?.country).toBe("HK");
+        expect(
+            headquartersIn(
+                "Headquartered in Ho Chi Minh City, Vietnam, with presence in Hong Kong."
+            )?.country
+        ).toBe("VN");
+    });
+
+    it("says nothing when the clause names no country or two", () => {
+        expect(headquartersIn("Headquartered in Rotterdam.")).toBeNull();
+        expect(headquartersIn("Headquartered in Norway and Denmark.")).toBeNull();
+        expect(headquartersIn("We sell turkey sandwiches in Chile con carne bowls.")).toBeNull();
+    });
+
+    it("labels a worldwide run", () => {
+        expect(whereLabel([])).toBe("Anywhere in the world");
+        expect(whereLabel([{ country: "GR" }, { country: "NL", region: "Rotterdam" }])).toBe(
+            "Greece; Rotterdam, Netherlands"
+        );
     });
 });

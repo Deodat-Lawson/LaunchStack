@@ -29,6 +29,8 @@ import {
 
 import { loadPlaybook } from "./skills";
 import { createFitJudge } from "./judge";
+import { researchSiteFirst } from "./research";
+import { createDomainCheck, withWwwFallback } from "./site-address";
 import type { DistributionPorts, PublishDossierInput } from "./run";
 import type { EmbedTexts } from "./semantic";
 
@@ -94,7 +96,10 @@ export function createDefaultPorts(options: CreateDefaultPortsOptions = {}): Dis
     const scorePlaybook = loadPlaybook("score");
     return {
         model: createLangchainAgentPort(chat),
-        fetchPage: (url, signal) => fetchReadable(url, { signal }),
+        fetchPage: withWwwFallback((url, signal) => fetchReadable(url, { signal })),
+        // The company's own site first, then the model on top of what it read.
+        profile: (ports, input) => researchSiteFirst(ports, input),
+        domainExists: createDomainCheck(),
         searchWeb: !webEnabled || configuredWebSearchProvider() === null ? null : searchWebAll,
         searchCompanies: companies
             ? (query, { country, excludeDomains, signal }) =>

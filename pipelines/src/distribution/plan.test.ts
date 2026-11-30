@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPlanPrompt, sanitizePlan, type PlanInput } from "./plan";
+import {
+    buildPlanPrompt,
+    planFromModel,
+    planPlaybookFor,
+    sanitizePlan,
+    type PlanInput,
+} from "./plan";
 import type { DiscoveryPlan } from "./types";
 
 const input: PlanInput = {
@@ -126,5 +132,124 @@ describe("buildPlanPrompt", () => {
         expect(prompt).not.toContain("kind: trade");
         expect(prompt).toContain("Amsterdam, NL");
         expect(prompt).toContain("importer, retailer");
+    });
+});
+
+describe("plans for customers", () => {
+    const customers: PlanInput = {
+        ...input,
+        program: {
+            ...input.program,
+            name: "Shipping lines",
+            offering: "Risk intelligence for ocean freight",
+            categories: ["shipping lines", "tanker operators", "commodity importers"],
+            hsCodes: [],
+            targetTerritories: [],
+            partnerKinds: ["customer"],
+        },
+        territories: [],
+        partnerKinds: ["customer"],
+    };
+    const q = (
+        query: string,
+        country: string,
+        extra: Partial<DiscoveryPlan["queries"][0]> = {}
+    ) => ({
+        kind: "web" as const,
+        territory: { country },
+        partnerKind: "distributor" as const,
+        query,
+        label: "company",
+        rationale: "r",
+        ...extra,
+    });
+
+    it("uses the customer playbook and asks the planner to choose countries", () => {
+        expect(planPlaybookFor(["customer"]).name).toBe("plan-customer");
+        expect(planPlaybookFor(["distributor"]).name).toBe("plan");
+        const prompt = buildPlanPrompt(customers);
+        expect(prompt).toContain(
+            "Buyer types: shipping lines, tanker operators, commodity importers"
+        );
+        expect(prompt).toContain("Territories: anywhere in the world");
+    });
+
+    it("keeps any country worldwide, drops channel searches, and files everything as customer", () => {
+        const cleaned = sanitizePlan(
+            {
+                adjacentBrands: [],
+                strategy: "",
+                queries: [
+                    q("container shipping lines in Greece", "GR"),
+                    q("tanker operators in Norway", "NO"),
+                    q("distributors of maritime software in Singapore", "SG"),
+                    q("Windward resellers", "US", { label: "brand-channel" }),
+                    q("commodity importers in Switzerland", "CH"),
+                    q("logistics firms running distribution centres in Germany", "DE"),
+                ],
+            },
+            customers
+        );
+        expect(cleaned.queries.map(x => x.query)).toEqual([
+            "container shipping lines in Greece",
+            "tanker operators in Norway",
+            // Importers are a buyer type here, so they stay.
+            "commodity importers in Switzerland",
+            "logistics firms running distribution centres in Germany",
+        ]);
+        expect(new Set(cleaned.queries.map(x => x.partnerKind))).toEqual(new Set(["customer"]));
+    });
+
+    it("still keeps a named segment to its places", () => {
+        const cleaned = sanitizePlan(
+            {
+                adjacentBrands: [],
+                strategy: "",
+                queries: [
+                    q("shipping lines in Greece", "GR"),
+                    q("shipping lines in Germany", "DE"),
+                ],
+            },
+            { ...customers, territories: [{ country: "DE" }] }
+        );
+        expect(cleaned.queries.map(x => x.query)).toEqual(["shipping lines in Germany"]);
+    });
+});
+
+describe("a plan the model wrote", () => {
+    it("reads a country's name as its code, and drops only the queries it cannot read", () => {
+        const parsed = planFromModel({
+            adjacentBrands: [],
+            strategy: "",
+            queries: [
+                {
+                    kind: "web",
+                    territory: { country: "Singapore" },
+                    partnerKind: "customer",
+                    query: "container shipping lines in Singapore",
+                    label: "company",
+                    rationale: "r",
+                },
+                // As the live model writes it: the territory a string, no rationale.
+                {
+                    kind: "web",
+                    territory: "GR",
+                    partnerKind: "customer",
+                    query: "tanker operators in Athens",
+                    label: "company",
+                },
+                {
+                    kind: "web",
+                    territory: { country: "Atlantis" },
+                    partnerKind: "customer",
+                    query: "shipping lines in Atlantis",
+                    label: "company",
+                    rationale: "r",
+                },
+            ],
+        });
+        expect(parsed.queries.map(q => q.territory.country)).toEqual(["SG", "GR"]);
+        expect(parsed.queries[1]!.rationale).toBe("");
+        expect(() => planFromModel({ queries: [] })).toThrow(/no usable search query/);
     });
 });

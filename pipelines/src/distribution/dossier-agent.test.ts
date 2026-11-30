@@ -425,3 +425,58 @@ describe("runDossierAgent", () => {
         expect(result.outcome.status === "budget_exhausted" && result.outcome.reason).toBe("turns");
     });
 });
+
+describe("research that starts from pages already read", () => {
+    const prior: RecordedEvidence = {
+        id: 41,
+        kind: "contact",
+        claim: "Acme publishes a general mailbox: import@acme-import.de.",
+        sourceUrl: "https://acme-import.de/",
+        quote: "import@acme-import.de",
+        confidence: 0.85,
+    };
+
+    it("serves those pages from memory, outside the page budget, and lets the agent cite their facts", async () => {
+        let fetched = 0;
+        const asked: string[] = [];
+        const port = scriptedPort([
+            transcript => {
+                const first = transcript.find(item => item.role === "user");
+                asked.push(first?.role === "user" ? first.text : "");
+                return {
+                    text: "",
+                    toolCalls: [
+                        {
+                            id: "c1",
+                            name: "fetch_page",
+                            arguments: { url: "https://acme-import.de/" },
+                        },
+                    ],
+                };
+            },
+            () => ({
+                text: "",
+                toolCalls: [{ id: "c2", name: SUBMIT_TOOL_NAME, arguments: dossierCiting([41]) }],
+            }),
+        ]);
+        const ports = {
+            ...makePorts(port),
+            fetchPage: async (url: string) => {
+                fetched += 1;
+                return page(url);
+            },
+        };
+        const result = await runDossierAgent(ports, {
+            ...input,
+            kind: "customer",
+            limits: { maxTurns: 4, maxPagesPerCandidate: 0 },
+            prior: { pages: [page("https://acme-import.de/")], evidence: [prior] },
+        });
+
+        expect(fetched).toBe(0);
+        expect(result.outcome.status).toBe("ok");
+        expect(asked[0]).toContain("as a potential customer of the seller");
+        expect(asked[0]).toContain("41: contact — Acme publishes a general mailbox");
+        expect(asked[0]).not.toMatch(/potential importer/);
+    });
+});

@@ -10,6 +10,13 @@ import { z } from "zod";
 
 // ─── Vocabulary ──────────────────────────────────────────────────────────────
 
+/**
+ * How a program's companies would take what the seller offers. The first
+ * seven are channel roles (they resell it, or make it). `customer` is a
+ * business that buys it for itself: a shipping line that buys risk software,
+ * a café that buys coffee beans. Prospects segments look for customers; the
+ * channel roles stay for programs that recruit resellers.
+ */
 export const PARTNER_KINDS = [
     "importer",
     "distributor",
@@ -18,9 +25,27 @@ export const PARTNER_KINDS = [
     "agent",
     "reseller",
     "supplier",
+    "customer",
 ] as const;
 export const PartnerKindSchema = z.enum(PARTNER_KINDS);
 export type PartnerKind = z.infer<typeof PartnerKindSchema>;
+
+/** A business that buys what the seller offers for its own use. */
+export const CUSTOMER_KIND: Extract<PartnerKind, "customer"> = "customer";
+
+/** Whether a run looks for customers rather than channel partners. */
+export function looksForCustomers(kinds: readonly PartnerKind[]): boolean {
+    return kinds.includes(CUSTOMER_KIND);
+}
+
+/**
+ * A program with no territory looks anywhere in the world: the planner
+ * chooses the countries where its buyers are, and no company is left out for
+ * where it is.
+ */
+export function isWorldwide(territories: readonly Territory[]): boolean {
+    return territories.length === 0;
+}
 
 /**
  * A deal's stage, stored in the words the screens use. Until 2026-10 the
@@ -143,7 +168,8 @@ export const ProgramInputSchema = z.object({
         .array(z.string().regex(/^\d{2,10}$/))
         .max(20)
         .default([]),
-    targetTerritories: z.array(TerritorySchema).min(1).max(20),
+    /** None means worldwide (see isWorldwide). */
+    targetTerritories: z.array(TerritorySchema).max(20),
     partnerKinds: z.array(PartnerKindSchema).min(1),
     /** Minimums, exclusivity policy, certifications required, price band… */
     constraints: z.string().max(4000).optional().nullable(),

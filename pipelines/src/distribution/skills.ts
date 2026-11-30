@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 
 export const DISTRIBUTION_PLAYBOOK_VERSION = "distribution-playbook/v1";
 
-export type PlaybookName = "research" | "plan" | "score";
+/** `plan` and `research` recruit channel partners; the `-customer` pair finds buyers. */
+export type PlaybookName = "research" | "research-customer" | "plan" | "plan-customer" | "score";
 
 export interface Playbook {
     name: PlaybookName;

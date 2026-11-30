@@ -317,3 +317,91 @@ describe("prepareRun discovery", () => {
         expect(store.upserted.some(o => o.domain !== null && NEVER.includes(o.domain))).toBe(false);
     });
 });
+
+describe("prepareRun for customers, worldwide", () => {
+    const shippingLine = (domain: string, name: string, where: string): CompanyHit => ({
+        title: name,
+        url: `https://${domain}/`,
+        domain,
+        description: `# ${name} ${name} is a Maritime Transportation company. ${name} operates container ships. Headquartered in ${where}.`,
+    });
+
+    it("asks the fit check about buyers anywhere, with a brief that never says distributor", async () => {
+        store.program = {
+            ...program,
+            offering: "Risk intelligence software for container shipping",
+            categories: ["container shipping lines"],
+            partnerKinds: ["customer"],
+            targetTerritories: [],
+        };
+        const calls = { described: [] as string[][], searches: [] };
+        const asked: Array<{ brief: string; where: string; names: string[] }> = [];
+        const ports: DistributionPorts = {
+            ...livePorts(calls),
+            searchCompanies: async query =>
+                query.startsWith("Companies similar to")
+                    ? []
+                    : [
+                          shippingLine("athens-line.example", "Athens Line", "Piraeus, Greece"),
+                          shippingLine("oslo-line.example", "Oslo Line", "Oslo, Norway"),
+                      ],
+            plan: async () => ({
+                plan: {
+                    adjacentBrands: [],
+                    strategy: "",
+                    queries: [
+                        {
+                            kind: "web",
+                            territory: { country: "GR" },
+                            partnerKind: "customer",
+                            query: "container shipping lines in Greece",
+                            label: "company",
+                            rationale: "r",
+                        },
+                    ],
+                },
+                playbookHash: "test",
+            }),
+            judgeFit: async ({ brief, where, candidates }) => {
+                asked.push({ brief, where, names: candidates.map(c => c.name) });
+                return new Map(candidates.map(c => [c.id, { fit: true, reason: "Ships." }]));
+            },
+        };
+        const prepared = await prepareRun(ctx, ports);
+
+        expect(asked[0]!.where).toBe("Anywhere in the world");
+        expect(asked[0]!.brief).not.toMatch(/distribut|stock or resell|As:/i);
+        expect(asked[0]!.brief).toContain("Buyer types: container shipping lines.");
+        // Nobody is out of the area, and each company keeps its stated headquarters.
+        expect(asked[0]!.names.sort()).toEqual(["Athens Line", "Oslo Line"]);
+        const oslo = store.upserted.find(o => o.name === "Oslo Line")!;
+        expect(oslo.country).toBe("NO");
+        expect(oslo.categories).toEqual(["Maritime Transportation"]);
+        expect(oslo.description?.startsWith("Oslo Line operates container ships.")).toBe(true);
+        expect(prepared.candidateRelationshipIds).toHaveLength(2);
+    });
+
+    it("leaves out companies whose domain no longer exists, before the fit check", async () => {
+        const calls = { described: [] as string[][], searches: [] };
+        const judged: string[] = [];
+        const ports: DistributionPorts = {
+            ...livePorts(calls),
+            searchCompanies: async query =>
+                query.startsWith("Companies similar to")
+                    ? []
+                    : [hit("alive.example", "Alive BV"), hit("gone.example", "Gone BV")],
+            domainExists: async domain => domain !== "gone.example",
+            judgeFit: async ({ candidates }) => {
+                judged.push(...candidates.map(c => c.name));
+                return new Map(candidates.map(c => [c.id, { fit: true, reason: "Yes." }]));
+            },
+        };
+        const prepared = await prepareRun(ctx, ports);
+
+        expect(judged).toEqual(["Alive BV"]);
+        expect(store.upserted.map(o => o.domain)).toEqual(["alive.example"]);
+        expect(prepared.warnings.join(" ")).toContain(
+            "Left out 1 company whose website address no longer exists."
+        );
+    });
+});

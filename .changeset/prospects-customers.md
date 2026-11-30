@@ -14,7 +14,8 @@ resell it.
   against a brief that names the buyer types and nothing about channels, and
   scores a customer's role from the fit check's yes after research instead of
   from a distributor role.
-- A program with no territories is worldwide (`isWorldwide`): the planner
+- A customer program with no territories is worldwide (`isWorldwide`; a
+  reseller program still needs one): the planner
   chooses the countries, no company is left out for where it is, and the
   territory score is full. Keyless runs refuse a worldwide program
   (`WORLDWIDE_NEEDS_SEARCH`).
@@ -42,4 +43,4 @@ resell it.
 - `runDistributionPipeline` researches four candidates at a time.
 - `lookUpPlace` tells a place the geocoder knows from one it does not and from
   a geocoder that cannot be reached, and accepts only administrative places
-  and settlements (an office named "FDA" is not a place).
+  settlements and islands (an office named "FDA" is not a place).

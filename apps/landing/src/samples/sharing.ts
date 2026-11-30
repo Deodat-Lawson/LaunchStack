@@ -4,8 +4,9 @@
  * Steps match the Team and sharing journey: 0 private · 1 share · 2 public · 3 invite.
  *
  * Words come from src/messages/<locale>/samples/sharing.json through opts.t.
- * Names of people, groups, folders and files, emails and addresses stay here;
- * dates and sentences in documents are in the catalogue.
+ * Names of people, groups and files, emails and addresses stay here; the
+ * shared folder's name (a word), dates and sentences in documents are in the
+ * catalogue.
  */
 import { LSIcon } from "./icons";
 import { D, R, type Sample, type StepOptions } from "./runtime";
@@ -163,6 +164,9 @@ const sample: Sample = {
     steps: 4,
     mount(root, opts) {
         const t = opts.t;
+        // The shared folder's name is a word, so it comes from the catalogue; FOLDER stays its id.
+        const folder = t("app.folder");
+        const named = (name: string) => (name === FOLDER ? folder : name);
         const tl = D.timeline();
         const st: {
             step: number;
@@ -234,7 +238,7 @@ const sample: Sample = {
             return [
                 node(
                     "folder-open",
-                    FOLDER,
+                    folder,
                     shared
                         ? note("users", t("rail.sharedWith", { count: 3 }))
                         : note("lock", t("rail.onlyYou")),
@@ -248,7 +252,7 @@ const sample: Sample = {
                 ),
                 h("div.dh-inh", null, [
                     svg("corner-down-right", 11),
-                    h("span.d-trunc", { text: t("rail.sameAs", { folder: FOLDER }) }),
+                    h("span.d-trunc", { text: t("rail.sameAs", { folder }) }),
                 ]),
             ];
         }
@@ -383,7 +387,7 @@ const sample: Sample = {
                     key
                         ? select(t("share.levelFor", { name }), levels, st.levels[key], v => {
                               st.levels[key] = v;
-                              status.textContent = t("share.saved", { name: FOLDER });
+                              status.textContent = t("share.saved", { name: folder });
                           })
                         : h("span.d-muted.d-small", { text: t("share.owner") }),
                 ]);
@@ -403,13 +407,13 @@ const sample: Sample = {
                 "div.dh-dialog",
                 {
                     role: "group",
-                    "aria-label": t("share.title", { name: FOLDER }),
+                    "aria-label": t("share.title", { name: folder }),
                     "data-part": "share",
                 },
                 [
                     dialogHead(
                         "folder-open",
-                        t("share.title", { name: FOLDER }),
+                        t("share.title", { name: folder }),
                         t("share.folderNote")
                     ),
                     add,
@@ -593,7 +597,7 @@ const sample: Sample = {
                     dialogHead(
                         "file-text",
                         t("share.title", { name: FILE }),
-                        t("publicLink.fileNote", { folder: FOLDER })
+                        t("publicLink.fileNote", { folder })
                     ),
                     sec,
                 ]
@@ -719,7 +723,7 @@ const sample: Sample = {
                                         { names },
                                         {
                                             actor: h("b", { text: a.actor }),
-                                            name: h("i", { text: a.name }),
+                                            name: h("i", { text: named(a.name) }),
                                         }
                                     )
                                 ),

@@ -11,6 +11,16 @@
     "attention": "Needs attention",
     "stopped": "Stopped while reading"
   },
+  "folders": {
+    "customers": "Customers",
+    "interviews": "Interviews",
+    "product": "Product",
+    "launchPlan": "Launch plan",
+    "finance": "Finance",
+    "boardUpdates": "Board updates",
+    "designPartners": "Design partners",
+    "drafts": "Drafts"
+  },
   "sections": {
     "workspace": "Workspace",
     "shared": "Shared",

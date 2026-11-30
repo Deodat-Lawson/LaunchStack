@@ -6,9 +6,9 @@
   },
   "side": {
     "documents": "文档",
-    "documentsNote": "每份一行",
+    "documentsNote": "表格的行",
     "fields": "字段",
-    "fieldsNote": "每个一列",
+    "fieldsNote": "表格的列",
     "startFrom": "从模板开始",
     "run": "运行",
     "runNote": "读取会立即开始。你可以离开这个标签页，表格会继续填充。"

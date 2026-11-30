@@ -21,7 +21,7 @@
     "name": "Chat",
     "tagline": "Ask grounded questions over your knowledge",
     "headline": "Answers you can check.",
-    "lede": "Ask across every file, recording and diagram you can open in the workspace. Each answer cites the passage behind it, and one click opens the source at that passage.",
+    "lede": "Ask across every file, recording and diagram you can open in the workspace. When an answer comes from your sources, it cites the passage behind it, and one click opens the source at that passage.",
     "who": "For anyone who keeps asking where the team wrote something down.",
     "inApp": "Studio › Workspace › Chat",
     "journey": {

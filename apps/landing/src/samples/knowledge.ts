@@ -4,8 +4,9 @@
  * Steps match the Knowledge journey: 0 add · 1 queue · 2 browse · 3 viewer · 4 sync.
  *
  * Words come from src/messages/<locale>/samples/knowledge.json through opts.t.
- * Folder and file names stay here; dates, document headings and sentences in
- * documents are in the catalogue.
+ * File names, and folders named after an app or account, stay here; other
+ * folder names, dates, document headings and sentences in documents are in
+ * the catalogue.
  */
 import { LSBrand, LSIcon } from "./icons";
 import { D, R, type Sample, type StepOptions } from "./runtime";
@@ -187,6 +188,17 @@ const SECTIONS: Section[] = [
         folders: ["Gmail", "Gmail/dana@example.com", "Notion", "Notion/Acme", "Drafts"],
     },
 ];
+/** Folders whose names are words, by their key in the catalogue (folders.<key>). Paths above stay the ids. */
+const FOLDER_KEYS: Record<string, string> = {
+    Customers: "customers",
+    Interviews: "interviews",
+    Product: "product",
+    "Launch plan": "launchPlan",
+    Finance: "finance",
+    "Board updates": "boardUpdates",
+    "Design partners": "designPartners",
+    Drafts: "drafts",
+};
 
 /** A PDF's pages and outline; headings and sentences are catalogue entries under docs.<id>. */
 interface Doc {
@@ -440,8 +452,13 @@ const sample: Sample = {
         function typeLabel(k: KindId): string {
             return t("types." + KINDS[k].type);
         }
+        /** A folder's name in the page's language; app and account folders (Gmail, Notion, an address) keep theirs. */
+        function folderName(segment: string): string {
+            const key = FOLDER_KEYS[segment];
+            return key ? t("folders." + key) : segment;
+        }
         function where(path: string): string {
-            return path.split("/").join(" › ");
+            return path.split("/").map(folderName).join(" › ");
         }
 
         /* ── Queue: bars are kept as elements so a width change can animate ── */
@@ -584,7 +601,9 @@ const sample: Sample = {
                             },
                             [
                                 ico({ icon: st.folder === path ? "folder-open" : "folder" }, 13),
-                                h("span.d-trunc", { text: path.split("/").pop() ?? path }),
+                                h("span.d-trunc", {
+                                    text: folderName(path.split("/").pop() ?? path),
+                                }),
                             ]
                         )
                     );

@@ -3,7 +3,8 @@
     "title": "Team",
     "people": "People",
     "groups": "Groups",
-    "activity": "Activity"
+    "activity": "Activity",
+    "folder": "Board pack"
   },
   "rail": {
     "sources": "Sources",

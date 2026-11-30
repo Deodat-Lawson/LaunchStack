@@ -11,6 +11,16 @@
     "attention": "需要处理",
     "stopped": "读取时停止"
   },
+  "folders": {
+    "customers": "客户",
+    "interviews": "访谈",
+    "product": "产品",
+    "launchPlan": "发布计划",
+    "finance": "财务",
+    "boardUpdates": "董事会更新",
+    "designPartners": "设计合作伙伴",
+    "drafts": "草稿"
+  },
   "sections": {
     "workspace": "工作区",
     "shared": "共享",

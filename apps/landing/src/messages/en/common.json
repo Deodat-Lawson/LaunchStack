@@ -30,6 +30,7 @@
     "loading": "Loading…",
     "failed": "Search could not load. Check your connection and try again.",
     "close": "Close search",
+    "escKey": "esc",
     "groups": {
       "site": "Site",
       "apps": "Apps",

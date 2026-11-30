@@ -17,13 +17,12 @@ import type { PageProps } from "./types";
  * 404, for any address that is not a page. Never indexed. Prototype A's: a
  * few apps to try, and the way back home.
  *
- * Its styles are its own (not-found.module.css), and it imports no CSS module
- * that other pages share, such as the blocks' (AppCard) or PageBody's.
- * app/global-not-found.tsx imports this page before the root document's
- * global CSS, and a shared module imported there first makes Next's CSS
- * chunking put site.css ahead of Tailwind on every page (the phone menu
- * button then shows at desktop widths). Once that file imports RootDocument
- * first, this page can use the shared AppCard.
+ * Its styles are its own (not-found.module.css). app/global-not-found.tsx
+ * imports RootDocument (and with it Tailwind and site.css) before this page,
+ * so a CSS module this page imports lands after the global styles; if that
+ * order were reversed, a module shared with other pages would put site.css
+ * ahead of Tailwind on every page (the phone menu button then shows at
+ * desktop widths).
  */
 
 /** The apps the page offers: the model's first six, as in the prototype. */

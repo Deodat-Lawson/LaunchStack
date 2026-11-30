@@ -18,7 +18,28 @@ import ts from "typescript";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const port = Number(process.argv[2] ?? 3470);
-const TYPES = { ".html": "text/html", ".css": "text/css", ".json": "application/json", ".js": "text/javascript", ".mjs": "text/javascript", ".svg": "image/svg+xml" };
+// What the harness page loads: this app's scripts and sources, and the design tokens.
+// Nothing else in the repository is served: no dotfiles (.env), no node_modules.
+const SERVED = ["apps/landing/", "packages/design-tokens/"];
+
+/** The file a request may read, or null. */
+function servable(pathname) {
+    const file = path.join(repo, pathname);
+    const rel = path.relative(repo, file);
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
+    const parts = rel.split(path.sep);
+    if (parts.some(part => part.startsWith(".") || part === "node_modules")) return null;
+    const posix = parts.join("/");
+    return SERVED.some(prefix => posix.startsWith(prefix)) ? file : null;
+}
+const TYPES = {
+    ".html": "text/html",
+    ".css": "text/css",
+    ".json": "application/json",
+    ".js": "text/javascript",
+    ".mjs": "text/javascript",
+    ".svg": "image/svg+xml",
+};
 
 async function exists(file) {
     try {
@@ -30,8 +51,13 @@ async function exists(file) {
 
 createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    let file = path.join(repo, decodeURIComponent(url.pathname));
-    if (!file.startsWith(repo)) {
+    let file;
+    try {
+        file = servable(decodeURIComponent(url.pathname));
+    } catch {
+        file = null;
+    }
+    if (!file) {
         res.writeHead(403).end();
         return;
     }
@@ -43,13 +69,24 @@ createServer(async (req, res) => {
     const ext = path.extname(file);
     if (ext === ".ts") {
         const out = ts.transpileModule(await readFile(file, "utf8"), {
-            compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: false },
+            compilerOptions: {
+                module: ts.ModuleKind.ESNext,
+                target: ts.ScriptTarget.ES2022,
+                verbatimModuleSyntax: false,
+            },
             fileName: file,
         });
-        res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }).end(out.outputText);
+        res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }).end(
+            out.outputText
+        );
         return;
     }
-    res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": "no-store" }).end(await readFile(file));
+    res.writeHead(200, {
+        "content-type": TYPES[ext] ?? "application/octet-stream",
+        "cache-control": "no-store",
+    }).end(await readFile(file));
 }).listen(port, "127.0.0.1", () => {
-    console.log(`Sample harness: http://localhost:${port}/apps/landing/scripts/sample-harness.html?id=extract&lang=en`);
+    console.log(
+        `Sample harness: http://localhost:${port}/apps/landing/scripts/sample-harness.html?id=extract&lang=en`
+    );
 });

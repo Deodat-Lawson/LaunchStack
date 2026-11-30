@@ -423,7 +423,7 @@ button.d-item:hover {
     padding: 0 2px;
 }
 [data-theme="dark"] .d-quote mark {
-    background: oklch(0.8 0.17 75 / 0.28);
+    background: color-mix(in oklch, var(--warn) 28%, transparent);
 }
 .d-bar-track {
     height: 6px;
@@ -496,7 +496,7 @@ button.d-item:hover {
     }
 }
 
-/* ── Shared chrome used by every direction ─────────────────────────── */
+/* ── Chrome shared by the samples and the site ─────────────────────── */
 .ls-beta {
     display: inline-flex;
     align-items: center;
@@ -543,172 +543,4 @@ button.d-item:hover {
 .ls-toast.is-on {
     opacity: 1;
     transform: translate(-50%, 0);
-}
-.ls-pal {
-    width: min(620px, calc(100vw - 32px));
-    max-height: min(560px, calc(100vh - 96px));
-    margin-top: 12vh;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    background: var(--panel);
-    color: var(--ink);
-    box-shadow: var(--shadow-3);
-    overflow: hidden;
-}
-.ls-pal[open] {
-    display: flex;
-    flex-direction: column;
-}
-.ls-pal::backdrop {
-    background: var(--scrim);
-}
-.ls-pal__head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--line);
-    color: var(--ink-3);
-}
-.ls-pal__input {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    font-size: 16px;
-    color: var(--ink);
-}
-.ls-pal__list {
-    overflow: auto;
-    padding: 6px;
-    flex: 1;
-}
-.ls-pal__group {
-    padding: 10px 10px 4px;
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: var(--ls-wide);
-    text-transform: uppercase;
-    color: var(--ink-3);
-}
-.ls-pal__item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 8px 10px;
-    border-radius: var(--r-sm);
-    font-size: 14px;
-    min-width: 0;
-}
-.ls-pal__item.is-on {
-    background: var(--accent-soft);
-    color: var(--accent-ink);
-}
-.ls-pal__icon {
-    color: var(--ink-3);
-    display: inline-flex;
-}
-.ls-pal__item.is-on .ls-pal__icon {
-    color: inherit;
-}
-.ls-pal__label {
-    white-space: nowrap;
-}
-.ls-pal__hint {
-    margin-left: auto;
-    color: var(--ink-3);
-    font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-}
-.ls-pal__empty {
-    padding: 24px;
-    text-align: center;
-    color: var(--ink-3);
-}
-.ls-pal__foot {
-    display: flex;
-    gap: 16px;
-    padding: 8px 14px;
-    border-top: 1px solid var(--line);
-    color: var(--ink-3);
-    font-size: 12px;
-}
-.ls-pal__foot span {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
-/* Prototype bar (not part of the design: it only exists in these prototypes) */
-.ls-proto {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 6px max(16px, env(safe-area-inset-right, 0px)) 6px
-        max(16px, env(safe-area-inset-left, 0px));
-    background: var(--bg-sunk);
-    border-bottom: 1px dashed var(--line);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--ink-3);
-    min-height: 32px;
-    view-transition-name: ls-proto;
-}
-.ls-proto__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--ink-2);
-    white-space: nowrap;
-}
-.ls-proto__back:hover,
-a.ls-proto__dir:hover {
-    color: var(--accent-ink);
-}
-.ls-proto__name {
-    color: var(--ink);
-    white-space: nowrap;
-}
-.ls-proto__note {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-}
-.ls-proto__fill {
-    flex: 1;
-}
-.ls-proto__label {
-    white-space: nowrap;
-}
-.ls-proto__dir {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border-radius: var(--r-sm);
-    border: 1px solid var(--line);
-    color: var(--ink-2);
-}
-.ls-proto__dir.is-on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-fg);
-}
-@media (max-width: 640px) {
-    .ls-proto {
-        gap: 10px;
-    }
-    .ls-proto__note,
-    .ls-proto__label,
-    .ls-proto__back span {
-        display: none;
-    }
 }

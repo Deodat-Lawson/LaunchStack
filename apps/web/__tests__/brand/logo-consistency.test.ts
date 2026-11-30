@@ -106,11 +106,16 @@ describe("Launchstack logo", () => {
         // The diamond tile these files used to draw is what the mark replaced.
         // Every stylesheet of the public site, whatever it is called now, and
         // the workspace picker's.
-        const landingCss = (readdirSync(join(REPO_ROOT, "apps/landing/src"), { recursive: true }) as string[])
+        const landingCss = (
+            readdirSync(join(REPO_ROOT, "apps/landing/src"), { recursive: true }) as string[]
+        )
             .filter(file => file.endsWith(".css"))
             .map(file => join("apps/landing/src", file));
         expect(landingCss.length).toBeGreaterThan(0);
-        const cssThatDrewItsOwnMark = [...landingCss, "apps/web/src/app/workspaces/workspace-select.module.css"];
+        const cssThatDrewItsOwnMark = [
+            ...landingCss,
+            "apps/web/src/app/workspaces/workspace-select.module.css",
+        ];
 
         for (const path of cssThatDrewItsOwnMark) {
             expect(read(path)).not.toContain("clip-path: polygon(50% 0");

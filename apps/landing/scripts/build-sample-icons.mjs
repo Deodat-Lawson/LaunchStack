@@ -16,7 +16,8 @@ const lucideDir = path.join(
     "node_modules/lucide-react/dist/esm/icons"
 );
 
-const LUCIDE = `zap folder folder-open users bot users-round pen-line hand-coins waypoints table-2 briefcase
+const LUCIDE =
+    `zap folder folder-open users bot users-round pen-line hand-coins waypoints table-2 briefcase
 settings chart-column network message-square-text search command arrow-right arrow-up-right arrow-left arrow-down
 arrow-up check x plus minus chevron-down chevron-right chevron-left chevron-up sun moon menu file-text file-spreadsheet
 file-audio file-video file-image file-code image globe link mic git-branch sparkles shield-check lock key-round share-2
@@ -42,7 +43,9 @@ circle-arrow-right circle-arrow-left square-arrow-out-up-right
 mouse-pointer pointer grab move
 layout-dashboard layout-list layout-panel-left kanban gantt-chart
 brain cog wrench hammer
-`.split(/\s+/).filter(Boolean);
+`
+        .split(/\s+/)
+        .filter(Boolean);
 
 const kebabAttr = s => s.replace(/[A-Z]/g, m => "-" + m.toLowerCase());
 function nodeToSvg([tag, attrs]) {
@@ -75,12 +78,16 @@ for (const name of LUCIDE) {
 // Brand marks: the app draws them on a 20-unit grid at stroke 1.6.
 const brandSrc = readFileSync(path.join(repo, "apps/web/src/components/icons/brand.tsx"), "utf8");
 const brand = {};
-const re = /export const (Icon\w+) = \(p: BrandIconProps\) => \(\s*<Ic \{\.\.\.p\}>([\s\S]*?)<\/Ic>/g;
+const re =
+    /export const (Icon\w+) = \(p: BrandIconProps\) => \(\s*<Ic \{\.\.\.p\}>([\s\S]*?)<\/Ic>/g;
 let bm;
 while ((bm = re.exec(brandSrc))) {
     const body = bm[2]
         .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
-        .replace(/\b(strokeWidth|strokeLinecap|strokeLinejoin|fillRule|clipRule|strokeDasharray)=/g, (_, k) => kebabAttr(k) + "=")
+        .replace(
+            /\b(strokeWidth|strokeLinecap|strokeLinejoin|fillRule|clipRule|strokeDasharray)=/g,
+            (_, k) => kebabAttr(k) + "="
+        )
         .replace(/=\{([\d.]+)\}/g, '="$1"')
         .replace(/\s+/g, " ")
         .trim();
@@ -158,6 +165,8 @@ export const LSIconNames = Object.keys(L);
 export const LSBrandNames = Object.keys(B);
 `;
 writeFileSync(path.join(repo, "apps/landing/src/samples/icons.ts"), out);
-console.log(`icons: ${Object.keys(icons).length} lucide, ${Object.keys(brand).length} brand → apps/landing/src/samples/icons.ts (${(out.length / 1024).toFixed(1)} kB)`);
+console.log(
+    `icons: ${Object.keys(icons).length} lucide, ${Object.keys(brand).length} brand → apps/landing/src/samples/icons.ts (${(out.length / 1024).toFixed(1)} kB)`
+);
 console.log("brand names:", Object.keys(brand).join(", "));
 if (missing.length) console.log("not in this Lucide version (skipped):", missing.join(", "));

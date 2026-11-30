@@ -1,18 +1,12 @@
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { SIGN_UP_URL } from "~/config/site";
 import type { Locale } from "~/i18n/locales";
-import {
-    app,
-    JOBS,
-    jobsThrough,
-    type JobId,
-    type JobModel,
-    type AppId,
-} from "~/site/content/model";
+import { cn } from "~/lib/utils";
+import { firstStopIn } from "~/site/blocks/stations";
+import { app, JOBS, jobsThrough, type JobId, type JobModel } from "~/site/content/model";
 import { Icon } from "~/site/icon";
 import { appPath, href, jobPath, PATHS } from "~/site/link";
 import { pageMetadata } from "~/site/metadata";
@@ -20,13 +14,20 @@ import { JobStops, type JobLink, type JobStopView } from "~/site/sample/JobStops
 import { availableSamples, jobStopsLabels } from "~/site/sample/labels";
 import { Shell } from "~/site/shell/Shell";
 
+import styles from "./job.module.css";
 import type { PageProps } from "./types";
 
 /*
- * A job's page, /jobs/<id> (prototype C's pageRoute). A placeholder until the
- * job pages are built: the heading, then the job stop by stop with JobStops,
- * the app's sample at each stop's step.
+ * A job's page, /jobs/<id> (prototype C's pageRoute): the job's name in its
+ * line colour and what you walk away with, then the job stop by stop with
+ * JobStops: the line across the top, the stop's step, note and hand-off, the
+ * app's sample at that step (held still across stops of one app), "Change
+ * here for" the other jobs through the same app, and the end of the line.
+ * The stop is in the address (#stop-2, #end).
  */
+
+/** How many other jobs the end of the line offers. */
+const OTHERS_AT_THE_END = 4;
 
 export function jobStaticParams(): { id: JobId }[] {
     return JOBS.map(job => ({ id: job.id }));
@@ -49,19 +50,23 @@ export async function jobMetadata(locale: Locale, id: string): Promise<Metadata>
     });
 }
 
-/** The first stop of `job` in `appId`, for "Change here for" (from 0). */
-function stationOf(job: JobModel, appId: AppId): number {
-    const i = job.stops.findIndex(stop => stop.app === appId);
-    return i < 0 ? 0 : i;
+/** The jobs after this one in the list, from the top again at the end: each page offers different ones. */
+function jobsAfter(job: JobModel, count: number): JobModel[] {
+    const at = JOBS.findIndex(other => other.id === job.id);
+    return Array.from({ length: count }, (_, i) => JOBS[(at + 1 + i) % JOBS.length]!).filter(
+        other => other.id !== job.id
+    );
 }
 
 export default async function JobPage({ locale, id }: PageProps & { id: string }) {
     setRequestLocale(locale);
     const job = resolve(id);
-    const [common, apps, jobs] = await Promise.all([
+    const [t, common, apps, jobs, site] = await Promise.all([
+        getTranslations({ locale, namespace: "jobPage" }),
         getTranslations({ locale, namespace: "common" }),
         getTranslations({ locale, namespace: "apps" }),
         getTranslations({ locale, namespace: "jobs" }),
+        getTranslations({ locale, namespace: "site" }),
     ]);
     const samples = availableSamples();
     const link = (other: JobModel, stop?: number): JobLink => ({
@@ -71,8 +76,8 @@ export default async function JobPage({ locale, id }: PageProps & { id: string }
         hue: other.hue,
         beta: other.beta,
     });
-    /** A message when the catalogue has it (stop notes, step texts arrive with the content). */
-    const optional = (t: typeof apps, key: string) => (t.has(key) ? t(key) : undefined);
+    /** A message the catalogue may not have for every step or stop. */
+    const optional = (words: typeof apps, key: string) => (words.has(key) ? words(key) : undefined);
 
     const stops: JobStopView[] = job.stops.map((stop, i) => {
         const model = app(stop.app);
@@ -93,31 +98,53 @@ export default async function JobPage({ locale, id }: PageProps & { id: string }
             caveat: model.caveat ? optional(apps, `${stop.app}.caveat`) : undefined,
             changes: jobsThrough(stop.app)
                 .filter(other => other.id !== job.id)
-                .map(other => link(other, stationOf(other, stop.app))),
+                .map(other => link(other, firstStopIn(other, stop.app))),
             hasSample: samples.has(stop.app),
         };
     });
     const lastApp = app(job.stops[job.stops.length - 1]!.app);
 
+    // A job that runs into a beta app, or a beta part of one, says how to turn it on.
+    const betaPartApp = job.stops
+        .map(stop => app(stop.app))
+        .find((model, i) => model.betaPart && model.steps[job.stops[i]!.step]?.beta);
+    const betaNote = job.beta
+        ? site("betaNote")
+        : betaPartApp
+          ? apps(`${betaPartApp.id}.betaPart.note`)
+          : null;
+
     return (
         <Shell locale={locale} path={jobPath(job.id)}>
-            <section className="a-pagehero">
+            <section className={styles.head}>
                 <div className="a-wrap">
-                    <nav className="a-crumbs" aria-label={common("nav.breadcrumb")}>
-                        <a
-                            className="inline-flex items-center gap-1.5"
-                            href={href(locale, PATHS.jobs)}
-                        >
-                            <ArrowLeft aria-hidden="true" size={13} />
+                    <nav className={styles.crumbs} aria-label={common("nav.breadcrumb")}>
+                        <a href={href(locale, PATHS.jobs)}>
+                            <Icon name="map" size={13} />
                             {common("stops.allJobs")}
                         </a>
                     </nav>
-                    <h1>{jobs(`${job.id}.name`)}</h1>
-                    <p>{jobs(`${job.id}.outcome`)}</p>
-                </div>
-            </section>
-            <section className="a-sec a-sec--flush">
-                <div className="a-wrap">
+                    <div className={styles.row}>
+                        <div className={styles.title}>
+                            <p className="c-line" data-hue={job.hue}>
+                                <i aria-hidden="true" />
+                                <span className={styles.kind}>
+                                    {t("kind", { n: job.stops.length })}
+                                </span>
+                            </p>
+                            <h1>{jobs(`${job.id}.name`)}</h1>
+                            <p className={styles.out}>
+                                <Icon name="flag" size={15} />
+                                <span>{jobs(`${job.id}.outcome`)}</span>
+                            </p>
+                        </div>
+                        {betaNote ? (
+                            <p className={cn("a-callout a-callout--beta", styles.note)}>
+                                <Icon name="flask-conical" size={16} />
+                                <span>{betaNote}</span>
+                            </p>
+                        ) : null}
+                    </div>
                     <JobStops
                         locale={locale}
                         hue={job.hue}
@@ -126,9 +153,7 @@ export default async function JobPage({ locale, id }: PageProps & { id: string }
                             outcome: jobs(`${job.id}.outcome`),
                             step: lastApp.steps.length - 1,
                             signupHref: SIGN_UP_URL,
-                            others: JOBS.filter(other => other.id !== job.id)
-                                .slice(0, 4)
-                                .map(other => link(other)),
+                            others: jobsAfter(job, OTHERS_AT_THE_END).map(other => link(other)),
                         }}
                         labels={await jobStopsLabels(locale, stops.length)}
                     />

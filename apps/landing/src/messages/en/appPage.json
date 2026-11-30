@@ -1,0 +1,52 @@
+{
+  "journey": {
+    "kicker": "How it goes",
+    "title": "{n, plural, one {# step} other {# steps}}, start to finish."
+  },
+  "outputs": {
+    "kicker": "What comes out",
+    "title": "What you walk away with."
+  },
+  "proof": {
+    "kicker": "Why you can trust it",
+    "title": "Built so you can check it."
+  },
+  "types": {
+    "kicker": "What goes in",
+    "title": "Every kind of source."
+  },
+  "connections": {
+    "kicker": "Connections",
+    "title": "Sources that keep themselves current.",
+    "lede": "A connection appears when the instance operator has added that provider's keys."
+  },
+  "agents": {
+    "kicker": "Agents",
+    "title": "The same agents, in Chat and in the room."
+  },
+  "install": {
+    "kicker": "Install",
+    "title": "Two commands.",
+    "guide": "Read the deployment guide"
+  },
+  "where": {
+    "kicker": "Works with",
+    "title": "Where it sits in the workspace."
+  },
+  "limits": {
+    "kicker": "Limits, plainly",
+    "title": "What it does not do."
+  },
+  "jobs": {
+    "kicker": "Jobs",
+    "title": "Jobs that run through {app}."
+  },
+  "pager": {
+    "label": "More apps",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "band": {
+    "title": "Try {app} on your own files."
+  }
+}

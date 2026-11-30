@@ -1,0 +1,332 @@
+/* An app's page (prototype A's pageApp): the hero, the journey beside the
+   sample, what comes out, why to trust it, where it sits, its limits, the
+   jobs through it and the way to the next app. Tokens only. */
+
+/* ── Hero ──────────────────────────────────────────────────────────── */
+.hero {
+    padding-block: var(--s-6) var(--s-7);
+}
+.crumbs {
+    margin-bottom: var(--s-6);
+}
+.grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: var(--s-8);
+    align-items: end;
+}
+.name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: var(--s-5);
+}
+.name > span:last-child {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.grid h1 {
+    font-size: clamp(36px, 4.6vw, 64px);
+    line-height: 1.04;
+    letter-spacing: var(--ls-tighter);
+}
+/* Chinese headings break at punctuation and spaces where they can (see blocks.module.css). */
+.grid h1:lang(zh),
+.two h2:lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.copy {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.lede {
+    font-size: 18px;
+    color: var(--ink-2);
+}
+.who {
+    color: var(--ink-3);
+}
+.cta {
+    margin-top: 10px;
+}
+.callouts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: var(--s-6);
+}
+
+/* ── Journey band ──────────────────────────────────────────────────── */
+.journey {
+    padding-top: var(--s-6);
+    background: var(--bg-2);
+    border-block: 1px solid var(--line-2);
+}
+
+/* ── What you walk away with ───────────────────────────────────────── */
+.outputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--s-4);
+}
+.output {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 100%;
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--panel);
+    min-width: 0;
+}
+.outputIcon {
+    color: var(--accent);
+    margin-bottom: 6px;
+}
+.output h3 {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: var(--lh-body);
+}
+.output p {
+    color: var(--ink-2);
+}
+
+/* ── Built so you can check it ─────────────────────────────────────── */
+.proof {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    column-gap: var(--s-7);
+}
+.proof > div {
+    padding: var(--s-4) 0;
+    border-top: 1px solid var(--line);
+    min-width: 0;
+}
+.proof dt {
+    font-weight: 600;
+    color: var(--ink);
+}
+.proof dd {
+    margin: 4px 0 0;
+    color: var(--ink-2);
+}
+
+/* ── Agents (Meetings) ─────────────────────────────────────────────── */
+.note {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--panel);
+    max-width: 760px;
+}
+.noteTag {
+    font-family: var(--font-mono);
+    font-size: var(--fs-small);
+    color: var(--ink-3);
+}
+
+/* ── Where it sits, and its limits, side by side ───────────────────── */
+.two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-8);
+    align-items: start;
+}
+.two :global(.a-sec__head) {
+    margin-bottom: var(--s-5);
+}
+.two :global(.a-sec__head) h2 {
+    font-size: var(--fs-h2);
+}
+.flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--s-5);
+    align-items: center;
+}
+.flowCol {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+.flowLabel {
+    font-size: var(--fs-micro);
+    font-weight: 600;
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+}
+.flowSelf {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: var(--s-4) var(--s-5);
+    border-radius: var(--r-lg);
+    border: 1px dashed var(--line-dot);
+    text-align: center;
+}
+.flowLink {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    min-width: 0;
+    transition:
+        border-color 0.15s var(--ease),
+        background 0.15s var(--ease);
+}
+.flowLink:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+.flowIcon {
+    color: var(--accent);
+    display: inline-flex;
+}
+.flowText {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+.flowText b {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+}
+.flowText small {
+    color: var(--ink-3);
+    font-size: var(--fs-small);
+}
+.flowGo {
+    color: var(--ink-4);
+}
+.flowNone {
+    color: var(--ink-3);
+    font-size: var(--fs-small);
+}
+.limits {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.limits li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    color: var(--ink-2);
+}
+.limits li > svg {
+    color: var(--ink-4);
+    position: relative;
+    top: 2px;
+}
+
+/* ── Previous and next app ─────────────────────────────────────────── */
+.pager {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-4);
+    padding-block: var(--s-6) var(--s-8);
+}
+.pagerCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--panel);
+    min-width: 0;
+    transition: border-color 0.15s var(--ease);
+}
+.pagerCard:hover {
+    border-color: var(--accent);
+}
+.pagerNext {
+    grid-column: 2;
+    align-items: flex-end;
+    text-align: right;
+}
+.pagerDir {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-small);
+    color: var(--ink-3);
+}
+.pagerRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.pagerNext .pagerRow {
+    flex-direction: row-reverse;
+}
+.pagerRow > span:last-child {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.pagerRow b {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 600;
+}
+.pagerNext .pagerRow b {
+    justify-content: flex-end;
+}
+.pagerRow small {
+    color: var(--ink-3);
+    font-size: 14px;
+}
+
+@media (max-width: 959px) {
+    .grid,
+    .two {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--s-5);
+    }
+    .two {
+        gap: var(--s-8);
+    }
+    .pager {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pagerNext {
+        grid-column: 1;
+    }
+}
+@media (max-width: 720px) {
+    .flow {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .flowSelf {
+        flex-direction: row;
+        justify-content: center;
+    }
+}

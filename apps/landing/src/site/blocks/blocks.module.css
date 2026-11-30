@@ -1,0 +1,396 @@
+/* Page blocks several pages share (prototype A's a.css and shared/blocks.css):
+   sections, the call-to-action band, the app cards, the job rows, the FAQ,
+   file types, connections and the install commands. Tokens only. */
+
+/* A section that an in-page link can land on, clear of the sticky header. */
+.section {
+    scroll-margin-top: var(--header-h);
+}
+
+/* A Chinese heading breaks at its punctuation and spaces where it can, not
+   inside a word (balanced lines would split one down the middle); a run too
+   long for the line still breaks, so nothing runs off the page. */
+.section h2:lang(zh),
+.band h2:lang(zh),
+.group h3:lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+/* ── Links that look like buttons (kit buttonVariants + these) ───────── */
+.action {
+    min-width: 0;
+}
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+/* Long labels ("Open Investor relations in your workspace") wrap on a phone. */
+@media (max-width: 520px) {
+    .action {
+        height: auto;
+        min-height: 44px;
+        padding-block: 10px;
+        white-space: normal;
+        text-align: left;
+    }
+}
+
+/* ── Call-to-action band ───────────────────────────────────────────── */
+.band {
+    padding-block: var(--s-7) var(--s-9);
+}
+.bandIn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-6);
+}
+.bandIn > div:first-child {
+    padding-top: var(--s-7);
+    border-top: 1px solid var(--line);
+    flex: 1 1 420px;
+    min-width: 0;
+}
+.band h2 {
+    font-size: var(--fs-h1);
+    letter-spacing: var(--ls-tighter);
+}
+.band p {
+    color: var(--ink-3);
+    margin-top: 8px;
+}
+
+/* ── App cards by group ────────────────────────────────────────────── */
+.group {
+    display: grid;
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    gap: var(--s-7);
+    padding-block: var(--s-6);
+    border-top: 1px solid var(--line);
+}
+.group h3 {
+    font-size: var(--fs-h3);
+}
+.group p {
+    color: var(--ink-3);
+    margin-top: 6px;
+}
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+}
+.card {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    height: 100%;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--panel);
+    min-width: 0;
+    transition:
+        border-color 0.15s var(--ease),
+        transform 0.15s var(--ease);
+}
+.card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+}
+.cardBody {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+.cardBody b {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 600;
+}
+.cardBody > span {
+    color: var(--ink-3);
+    font-size: 14px;
+    line-height: 1.4;
+}
+.cardGo {
+    color: var(--ink-4);
+    padding-top: 2px;
+}
+.card:hover .cardGo {
+    color: var(--accent);
+}
+
+/* ── Job rows ("Start from the job") ───────────────────────────────── */
+.jobs {
+    border-top: 1px solid var(--line);
+}
+.job {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.5fr) 20px;
+    gap: var(--s-5);
+    align-items: center;
+    padding: 16px 8px;
+    margin-inline: -8px;
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    transition: background 0.15s var(--ease);
+}
+.job:hover {
+    background: var(--bg-2);
+}
+.jobName {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+/* The job's line colour, as on its own page, level with the name's first line. */
+.jobName > i {
+    position: relative;
+    top: -0.22em;
+    width: 16px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--job, var(--accent));
+    flex-shrink: 0;
+}
+.jobStops {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.jobHop {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.jobStop {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: var(--r-full);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+    white-space: nowrap;
+}
+.jobStop > svg {
+    color: var(--accent);
+}
+.jobSep {
+    color: var(--ink-4);
+    display: inline-flex;
+}
+.jobOut {
+    color: var(--ink-3);
+    font-size: 14px;
+}
+.jobGo {
+    color: var(--ink-4);
+    transition: transform 0.15s var(--ease);
+}
+.job:hover .jobGo {
+    transform: translateX(3px);
+    color: var(--accent);
+}
+
+/* ── FAQ ──────────────────────────────────────────────────────────── */
+.faq details {
+    border-top: 1px solid var(--line);
+}
+.faq details:last-child {
+    border-bottom: 1px solid var(--line);
+}
+.faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 0;
+    cursor: pointer;
+    font-size: 17px;
+    font-weight: 500;
+    list-style: none;
+}
+.faq summary::-webkit-details-marker {
+    display: none;
+}
+.faq summary > svg {
+    color: var(--ink-3);
+    transition: transform 0.2s var(--ease);
+}
+.faq details[open] summary > svg {
+    transform: rotate(45deg);
+}
+.faq details > p {
+    color: var(--ink-2);
+    max-width: 68ch;
+    padding-bottom: 12px;
+}
+.faq details > p.cites {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 18px;
+}
+.cites > span {
+    font-size: var(--fs-small);
+    color: var(--ink-3);
+}
+.cite {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: var(--r-full);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-size: var(--fs-small);
+    font-weight: 500;
+}
+.cite:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* ── File types ────────────────────────────────────────────────────── */
+.types {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0 var(--s-6);
+}
+.types > div {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    min-width: 0;
+}
+.types dt {
+    font-weight: 600;
+}
+.types dd {
+    margin: 2px 0 0;
+    color: var(--ink-2);
+}
+
+/* ── Connections ───────────────────────────────────────────────────── */
+.connectors li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: start;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+}
+.connectors li:last-child {
+    border-bottom: 1px solid var(--line);
+}
+.connIcon {
+    color: var(--ink-2);
+    padding-top: 2px;
+}
+.connectors h3 {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: var(--lh-body);
+}
+.connectors p {
+    color: var(--ink-2);
+}
+.connMeta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    color: var(--ink-3);
+    white-space: nowrap;
+}
+
+/* ── Install commands ──────────────────────────────────────────────── */
+.code {
+    border-radius: var(--r-lg);
+    background: var(--code-bg);
+    color: var(--code-ink);
+    border: 1px solid var(--code-line);
+    overflow: hidden;
+    min-width: 0;
+}
+.codeBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--code-line);
+    color: var(--code-ink-muted);
+    font-size: var(--fs-small);
+}
+/* The kit's ghost button, drawn for the terminal (its colours are set where it is used). */
+.copy {
+    border: 1px solid var(--code-line);
+}
+.copied {
+    color: var(--code-ink-muted);
+}
+.code pre {
+    margin: 0;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.7;
+}
+.prompt {
+    color: var(--code-accent);
+    user-select: none;
+}
+
+@media (max-width: 959px) {
+    .group {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--s-5);
+    }
+    .job {
+        grid-template-columns: minmax(0, 1fr) 20px;
+        gap: 8px;
+    }
+    .jobStops,
+    .jobOut {
+        grid-column: 1;
+    }
+    .jobGo {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+@media (max-width: 720px) {
+    .connectors li {
+        grid-template-columns: 28px minmax(0, 1fr);
+    }
+    .connMeta {
+        grid-column: 2;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        align-items: center;
+        white-space: normal;
+    }
+}

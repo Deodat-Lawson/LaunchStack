@@ -110,6 +110,13 @@ export function MenuPanel({ label, children }: { label: string; children: ReactN
         };
         const onKey = (event: KeyboardEvent) => {
             if (event.key === "Escape") close(true);
+            // Once the browser has moved focus: if Tab took it out of the header
+            // (to the skip link, or out of the page, where no element gains it),
+            // the menu was left.
+            else if (event.key === "Tab")
+                window.setTimeout(() => {
+                    if (header && !header.contains(document.activeElement)) close(false);
+                });
         };
         const onPointer = (event: MouseEvent) => {
             if (header && event.target instanceof Node && !header.contains(event.target))

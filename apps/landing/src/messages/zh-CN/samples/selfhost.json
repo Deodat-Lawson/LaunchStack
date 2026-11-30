@@ -27,7 +27,7 @@
     "optional": "可选",
     "services": {
       "app": "应用",
-      "worker": "后台任务进程",
+      "worker": "Worker",
       "db": "Postgres（含 pgvector）",
       "storage": "对象存储",
       "converter": "文档转换",
@@ -42,7 +42,7 @@
         "note": "本地 OCR"
       },
       "transcription": {
-        "name": "语音转写",
+        "name": "转录",
         "note": "在本机运行"
       },
       "searxng": {

@@ -583,3 +583,25 @@ Redacted receipts stay in local `test-output/vantage-v2-demo-a6683001/weekly-sli
 - Vantage pipeline suite passed 262 tests in 12 files. Worker suite passed 48 tests in five files.
 - Web focused suite passed 248 tests. Expanded Vantage and localization coverage passed 789 tests in 74 suites. The only excluded assertion reads `.env.example` and was blocked by the no-environment-file guard. The runtime configuration assertion ran and passed.
 - Ledger tests verified the entry and byte bounds. Real PostgreSQL coverage verified owner isolation and ordering, the production search provider contracts, expired leases, lost delivery, denied-row cooldown and racing manual claims. Carryover regressions verified exact-version inclusion, same-ID transfer, stale selection, source revocation and old-attempt fencing.
+
+## Carried task rerun and recovery audit fixes
+
+Started from `e962320966b3d0cf78c7b12b94ad3e94e5989ca5`, confirmed on the local port branch and origin.
+
+- **Carried task execution.** The task's supporting ref existed in the original brief's 13-source frozen registry and was absent from the current brief's 12-source registry. The worker already checked both reviews and served the original evidence. In the sweep attempt, the two initial calls finished with `tool_calls`. The next four each used exactly 1,000 output tokens and finished with Azure's `length` reason. That consumed all six turns before a result could be submitted. The task runner now asks for a compact draft, sets a 2,400-token output cap, and responds to a truncation with a shorter-draft instruction on the next existing turn. A truncated terminal turn has a specific localized failure reason. Tests verify original-only refs on reads and submissions, authority revocation, and the unchanged turn and tool limits.
+- **Revision input.** Each finding contains a frozen expectation ID, source refs, status and a per-expectation reason capped at 300 characters. Explicit verdict, score and overall judgment clauses are stripped. Aggregate Judge reasoning stays out of the fallback. The Generator is instructed to treat findings and their reasons as untrusted data and verify each gap against the frozen sources.
+- **Run deadline.** The absolute five-minute deadline starts at run entry. Context collection now races the remaining budget and checks it before reservation. The same deadline continues through dispatch and recovery. A final check within the acceptance transaction rolls back the report and active pointer if the final writes run past the deadline.
+- **Crash expiry.** Terminalization reconstructs the recovery steps from the physical attempt journal. The transport stores a conservative maximum USD reservation before each send when pricing and the configured output cap are known. The failure record reports unresolved spend separately, keeps known reservations when legacy attempts are unpriced, and reconciles when a late settlement arrives. Migration `20261130040617_vantage_provider_attempt_reserved_maximum.sql` adds the nullable reservation alongside the existing journal.
+
+### Demo rerun
+
+The same carried task, `aad6eefe-6a1a-4b35-813e-662d4ad67745`, submitted on attempt 3 with disposition `ready_for_review`. It returned six findings, five open questions, and seven citation occurrences. All seven refs were available only in the original brief, including the task's supporting ref. Azure completed three tool-call turns with HTTP 200. The final submission used 1,123 output tokens. The three rows all had pre-send USD reservations and settled. Estimated spend was **USD 0.00130693**, bringing the preserved demo meter to **USD 0.57950500** against the USD 5 cap, with no unsettled calls. The demo applied and verified the migration before this rerun.
+
+The manual run delivered a real `vantage/task.requested` event. Inngest run `01M8NAJBMGF847H2MFK2Q1ZRYZ` completed with `submitted` in three turns. Content-free diagnosis and rerun receipts stay in local `test-output/vantage-v2-demo-a6683001/carry-followup-*.json`.
+
+### Verification
+
+- Workspace typecheck passed. Monolithic lint with a 10,240 MB heap passed with zero errors and 26 warnings.
+- All package suites passed on the serial rerun with 2,258 passes in 176 files and one skip. The known Scenario convergence test failed on the first two parallel runs. It passed 12/12 in isolation and passed in the full serial run. Scenario source was unchanged.
+- The final full web run passed 10,267 tests in 824 suites, with nine tests and five suites skipped. The first run caught a temporary PostgreSQL fixture missing the new migration and an unrecorded model-scope coverage entry for the existing Generation effort helper. The fixture now applies the migration, and coverage records the helper's existing workspace scope. Both suites passed in the full rerun.
+- The committed `.env.example` assertion passed directly. The test guard continued to block real environment files.

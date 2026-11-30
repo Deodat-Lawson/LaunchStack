@@ -1,0 +1,46 @@
+/* What's new (prototype A's b-log): entries down a ruled line, a ring on
+   the line for each. */
+.log {
+    display: flex;
+    flex-direction: column;
+    max-width: 760px;
+}
+.log li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 16px;
+    padding-bottom: var(--s-6);
+}
+.log li::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 16px;
+    bottom: 0;
+    width: 1px;
+    background: var(--line);
+}
+.log li:last-child {
+    padding-bottom: 0;
+}
+.log li:last-child::before {
+    display: none;
+}
+.dot {
+    width: 11px;
+    height: 11px;
+    margin-top: 7px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--bg);
+}
+.log h2 {
+    font-size: var(--fs-h4);
+    letter-spacing: var(--ls-tight);
+}
+.log p {
+    max-width: 64ch;
+    margin: 4px 0 10px;
+    color: var(--ink-2);
+}

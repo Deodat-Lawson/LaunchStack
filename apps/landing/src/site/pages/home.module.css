@@ -1,0 +1,163 @@
+/* The home page (prototype A's pageHome): the hero with the live Chat
+   sample, then the jobs, the apps, what you can bring, ownership and the
+   questions. Tokens only. */
+
+.hero {
+    padding-block: var(--s-8) var(--s-7);
+}
+.heroIn {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--s-8);
+    align-items: end;
+    margin-bottom: var(--s-8);
+}
+.heroTitle {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s-5);
+}
+.heroTitle h1 {
+    font-size: var(--fs-display);
+    line-height: var(--lh-display);
+    letter-spacing: var(--ls-tighter);
+}
+/* The accent full stop of the English line. A Chinese heading takes none. */
+.heroTitle h1:lang(en)::after {
+    content: ".";
+    color: var(--accent);
+}
+/* Chinese breaks at spaces and punctuation where it can (see blocks.module.css). */
+.heroTitle h1:lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+    transition:
+        border-color 0.15s var(--ease),
+        color 0.15s var(--ease);
+}
+.badge:hover {
+    border-color: var(--ink-4);
+    color: var(--ink);
+}
+.badgeDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+.heroCopy {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.lede {
+    font-size: 18px;
+    color: var(--ink-2);
+}
+.cta {
+    margin-top: 10px;
+}
+.fine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-small);
+    color: var(--ink-3);
+}
+.fine > i {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--ink-4);
+}
+
+/* The live sample under the hero. */
+.demoCap {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+    font-size: var(--fs-small);
+    color: var(--ink-3);
+}
+.demoCap > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.demoCap i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+/* No journey beside it here, so nothing in the sample is ringed. */
+.demo :global(.d-root [data-part].is-focus) {
+    box-shadow: none;
+    z-index: auto;
+}
+
+/* On your terms: three platform pages. */
+.ownGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--s-4);
+}
+.ownItem {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--panel);
+    transition: border-color 0.15s var(--ease);
+}
+.ownItem:hover {
+    border-color: var(--accent);
+}
+.ownItem h3 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: var(--ls-tight);
+}
+.ownItem p {
+    color: var(--ink-2);
+    flex: 1;
+}
+.ownGo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent-ink);
+    font-weight: 500;
+    font-size: 14px;
+}
+
+@media (max-width: 959px) {
+    .hero {
+        padding-top: var(--s-6);
+    }
+    .heroIn {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--s-5);
+        margin-bottom: var(--s-7);
+    }
+    .demoCap > span:last-child {
+        display: none;
+    }
+}

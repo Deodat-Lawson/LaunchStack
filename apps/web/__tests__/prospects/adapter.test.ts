@@ -240,6 +240,7 @@ describe("runs", () => {
         createdAt: new Date("2026-09-17T09:00:00Z"),
         startedAt: new Date("2026-09-17T09:00:00Z"),
         completedAt: null,
+        input: null,
         ...over,
     });
 

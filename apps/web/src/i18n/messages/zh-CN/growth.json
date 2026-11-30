@@ -1290,7 +1290,8 @@
       "buyersTooMany": "一个细分最多 {max, number} 类买家，这里有 {count, number} 类。",
       "placeTooLong": "每个地点最多 {max, number} 个字符，有一个是 {count, number} 个。多个地点请用“;”分隔。",
       "placesTooMany": "一个细分最多 {max, number} 个地点，这里有 {count, number} 个。",
-      "runAlreadyFinished": "此次运行已经结束"
+      "runAlreadyFinished": "此次运行已经结束",
+      "invalidRerun": "无法理解这次重新运行的请求"
     },
     "stageErrors": {
       "unknownStage": "未知阶段“{to}”。",

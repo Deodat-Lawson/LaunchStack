@@ -1,5 +1,5 @@
 {
-  "id": "23b75c78-2179-4dd9-8f37-3e10be785afe",
+  "id": "6a6e3c12-53d7-4805-b18c-85444f09d87e",
   "prevId": "52da5472-2327-4f75-a7ce-851e407ca022",
   "version": "7",
   "dialect": "postgresql",
@@ -17900,6 +17900,36 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "distribution_run_results_relationship_idx": {
+          "name": "distribution_run_results_relationship_idx",
+          "columns": [
+            {
+              "expression": "relationship_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "distribution_run_results_org_idx": {
+          "name": "distribution_run_results_org_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -18845,6 +18875,18 @@
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "researched_at": {
+          "name": "researched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "researched_for": {
+          "name": "researched_for",
+          "type": "varchar(64)",
           "primaryKey": false,
           "notNull": false
         }

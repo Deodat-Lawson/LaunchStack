@@ -55,13 +55,18 @@ import {
     type EmbedTexts,
     type JudgeFit,
 } from "./semantic";
-import { RESEARCH_TIMEOUT_MS, REUSE_RESEARCH_DAYS } from "./types";
+import {
+    FINISHED_RUN_STATUSES,
+    RESEARCH_TIMEOUT_MS,
+    REUSE_RESEARCH_DAYS,
+    researchInputKey,
+} from "./types";
 import type {
     DiscoveryPlan,
     PartnerKind,
-    PartnerOrgRecord,
     ProgramRecord,
     RelationshipRecord,
+    RunProgram,
     RunOptions,
     RunRecord,
     RunStatus,
@@ -214,7 +219,7 @@ async function setStatus(
  */
 export async function programForRun(
     ctx: Pick<RunContext, "runId" | "companyId" | "programId">
-): Promise<{ run: RunRecord; program: ProgramRecord }> {
+): Promise<{ run: RunRecord; program: RunProgram }> {
     const [live, run] = await Promise.all([
         db.getProgram(ctx.programId, ctx.companyId),
         db.getRun(ctx.runId, ctx.companyId),
@@ -261,6 +266,17 @@ export async function prepareRun(
     const stage = stageRunner(ctx);
     const warnings: string[] = [];
     const { run, program } = await programForRun(ctx);
+    // Stopped before it was picked up: nothing to prepare.
+    if (run.status === "stopped")
+        return {
+            candidateRelationshipIds: [],
+            sources: [],
+            mentions: 0,
+            resolved: 0,
+            excluded: 0,
+            warnings: [],
+            profile: { companyName: "", industry: "", identity: "", knowledgeContext: "" },
+        };
     const options: RunOptions = run.options;
     const territories = options.territories?.length
         ? options.territories
@@ -337,7 +353,7 @@ export async function prepareRun(
     await setStatus(ctx, "gathering");
     // Read once for discovery and for the resolver: company search is told
     // to leave out excluded companies, customers and the lookalike seeds.
-    const exclusions = await db.listExclusions(ctx.companyId, ctx.programId);
+    const exclusions = await db.listExclusions(ctx.companyId, ctx.programId, program);
     const seeds = ports.searchCompanies
         ? lookalikeSeeds(
               program.customerDomains,
@@ -600,7 +616,8 @@ export async function prepareRun(
 
 export interface EnrichCandidateResult {
     relationshipId: string;
-    status: "ok" | "budget_exhausted" | "gate_failed";
+    /** "skipped": the run was stopped before or while this company was researched. */
+    status: "ok" | "budget_exhausted" | "gate_failed" | "skipped";
     fitScore: number;
     evidenceCount: number;
     flagged: boolean;
@@ -617,34 +634,50 @@ export interface EnrichCandidateResult {
  * score still run against this run's input.
  */
 export function reusableResearch(
-    relationship: Pick<RelationshipRecord, "dossier">,
-    org: Pick<PartnerOrgRecord, "lastEnrichedAt">,
+    relationship: Pick<RelationshipRecord, "dossier" | "researchedAt" | "researchedFor">,
     run: Pick<RunRecord, "options">,
+    inputKey: string,
     now = Date.now()
 ): DossierAgentResult | null {
-    if (run.options.freshResearch || !relationship.dossier || !org.lastEnrichedAt) return null;
-    if (now - org.lastEnrichedAt.getTime() > REUSE_RESEARCH_DAYS * 24 * 60 * 60 * 1000) return null;
+    // The segment's own research, for this same input (an edited segment or
+    // different answers research again), done by the agent less than
+    // REUSE_RESEARCH_DAYS ago. Reuse never renews that clock.
+    if (run.options.freshResearch || !relationship.dossier || !relationship.researchedAt)
+        return null;
+    if (relationship.researchedFor !== inputKey) return null;
+    if (now - relationship.researchedAt.getTime() > REUSE_RESEARCH_DAYS * 24 * 60 * 60 * 1000)
+        return null;
+    return emptyAgentResult(
+        { status: "ok", dossier: relationship.dossier, repaired: false },
+        "reused"
+    );
+}
+
+/** An agent result with no work behind it: reused research, or research that did not finish. */
+function emptyAgentResult(outcome: DossierAgentResult["outcome"], tag: string): DossierAgentResult {
     return {
-        outcome: { status: "ok", dossier: relationship.dossier, repaired: false },
+        outcome,
         evidence: [],
         fetchedUrls: [],
         turns: 0,
         usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-        playbookHash: "reused",
-        promptVersion: "reused",
+        playbookHash: tag,
+        promptVersion: tag,
     };
 }
 
-/** What a company's research is when it failed or ran out of time. */
-function unresearched(): DossierAgentResult {
+/** A company the run did not get to: stopped before or during its research. */
+function skipped(relationshipId: string): EnrichCandidateResult {
     return {
-        outcome: { status: "budget_exhausted", dossier: null, reason: "turns" },
-        evidence: [],
-        fetchedUrls: [],
-        turns: 0,
+        relationshipId,
+        status: "skipped",
+        fitScore: 0,
+        evidenceCount: 0,
+        flagged: false,
+        screened: false,
+        published: false,
         usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-        playbookHash: "none",
-        promptVersion: "none",
+        creditsDebited: 0,
     };
 }
 
@@ -660,94 +693,107 @@ export async function enrichCandidate(
         db.getOrg(relationship.orgId, ctx.companyId),
     ]);
     if (!org) throw new Error("Organisation not found");
+    // Stopped (or ended) already: a step that outlived the cancel does nothing.
+    if ((FINISHED_RUN_STATUSES as readonly string[]).includes(run.status) || ctx.signal?.aborted)
+        return skipped(relationship.id);
+    // The run is alive: `failStaleRuns` measures silence on this row.
+    await db.touchRun(ctx.runId, ctx.companyId);
 
     const seedUrls = args.seedUrls ?? (org.domain ? [`https://${org.domain}/`] : []);
+    // A company's research has its own deadline and its own failure: one
+    // slow or broken site leaves that company unresearched, not the run
+    // failed. Every page it reads is cut off at the deadline too.
+    const deadline = AbortSignal.timeout(RESEARCH_TIMEOUT_MS);
+    const researchSignal = AbortSignal.any([deadline, ...(ctx.signal ? [ctx.signal] : [])]);
     // The picture for the company's card: what its own site declares on the
     // first of its pages research reads. No extra request.
-    let pictures: { imageUrl: string | null; iconUrl: string | null } | null = null;
+    const found: { pictures: { imageUrl: string | null; iconUrl: string | null } | null } = {
+        pictures: null,
+    };
     const readPage = async (url: string) => {
-        const page = await ports.fetchPage(url, ctx.signal);
-        if (!pictures && (page.image || page.icon) && isOwnSite(page.finalUrl, org.domain))
-            pictures = { imageUrl: page.image ?? null, iconUrl: page.icon ?? null };
+        const page = await ports.fetchPage(url, researchSignal);
+        if (!found.pictures && (page.image || page.icon) && isOwnSite(page.finalUrl, org.domain))
+            found.pictures = { imageUrl: page.image ?? null, iconUrl: page.icon ?? null };
         return page;
     };
     const research = ports.profile ?? runDossierAgent;
-    const reused = reusableResearch(relationship, org, run);
-    // A company's research has its own deadline and its own failure: one
-    // slow or broken site leaves that company unresearched, not the run failed.
-    const deadline = AbortSignal.timeout(RESEARCH_TIMEOUT_MS);
-    const researchSignal = ctx.signal ? AbortSignal.any([ctx.signal, deadline]) : deadline;
+    const inputKey = researchInputKey(program);
+    const reused = reusableResearch(relationship, run, inputKey);
     let researchFailed = false;
-    const agentResult: DossierAgentResult = reused
-        ? reused
-        : await research(
-              {
-                  model: ports.model,
-                  fetchPage: readPage,
-                  searchWeb: ports.searchWeb
-                      ? async q =>
-                            ports.searchWeb!([
-                                { searchQuery: q, category: "dossier", rationale: "agent" },
-                            ])
-                      : null,
-                  searchPlaces:
-                      ports.searchPlaces && relationship.territory?.region
-                          ? async q =>
-                                ports.searchPlaces!({
-                                    query: q,
-                                    territory: relationship.territory!,
-                                })
-                          : null,
-                  tradeData: ports.tradeData,
-                  recordEvidence: async e =>
-                      (
-                          await db.insertEvidence({
-                              companyId: ctx.companyId,
-                              orgId: org.id,
-                              runId: ctx.runId,
-                              kind: e.kind,
-                              claim: e.claim,
-                              sourceUrl: e.sourceUrl,
-                              quote: e.quote,
-                              confidence: e.confidence,
-                              provenance: {
-                                  tool: "distribution.dossier-agent",
-                                  promptVersion: "distribution-dossier-agent/v1",
-                              },
-                          })
-                      ).id,
-                  signal: researchSignal,
-              },
-              {
-                  program,
-                  sellerSummary:
-                      `${args.profile.companyName} (${args.profile.industry}). ${args.profile.identity}`.slice(
-                          0,
-                          1200
-                      ),
-                  org,
-                  kind: relationship.kind,
-                  territory: relationship.territory,
-                  seedUrls,
-                  hsCodes: program.hsCodes,
-              }
-          ).catch((error: unknown): DossierAgentResult => {
-              // Stopped: let the stop end the step.
-              if (ctx.signal?.aborted) throw error;
-              researchFailed = true;
-              console.warn(
-                  `${LOG_PREFIX} research ${deadline.aborted ? "timed out" : "failed"} for ${org.name}:`,
-                  error
-              );
-              return unresearched();
-          });
+    const agentResult: DossierAgentResult =
+        reused ??
+        (await research(
+            {
+                model: ports.model,
+                fetchPage: readPage,
+                searchWeb: ports.searchWeb
+                    ? async q =>
+                          ports.searchWeb!([
+                              { searchQuery: q, category: "dossier", rationale: "agent" },
+                          ])
+                    : null,
+                searchPlaces:
+                    ports.searchPlaces && relationship.territory?.region
+                        ? async q =>
+                              ports.searchPlaces!({
+                                  query: q,
+                                  territory: relationship.territory!,
+                              })
+                        : null,
+                tradeData: ports.tradeData,
+                recordEvidence: async e =>
+                    (
+                        await db.insertEvidence({
+                            companyId: ctx.companyId,
+                            orgId: org.id,
+                            runId: ctx.runId,
+                            kind: e.kind,
+                            claim: e.claim,
+                            sourceUrl: e.sourceUrl,
+                            quote: e.quote,
+                            confidence: e.confidence,
+                            provenance: {
+                                tool: "distribution.dossier-agent",
+                                promptVersion: "distribution-dossier-agent/v1",
+                            },
+                        })
+                    ).id,
+                signal: researchSignal,
+            },
+            {
+                program,
+                sellerSummary:
+                    `${args.profile.companyName} (${args.profile.industry}). ${args.profile.identity}`.slice(
+                        0,
+                        1200
+                    ),
+                org,
+                kind: relationship.kind,
+                territory: relationship.territory,
+                seedUrls,
+                hsCodes: program.hsCodes,
+            }
+        ).catch((error: unknown): DossierAgentResult => {
+            researchFailed = true;
+            if (!ctx.signal?.aborted)
+                console.warn(
+                    `${LOG_PREFIX} research ${deadline.aborted ? "timed out" : "failed"} for ${org.name}:`,
+                    error
+                );
+            return emptyAgentResult(
+                { status: "budget_exhausted", dossier: null, reason: "turns" },
+                "none"
+            );
+        }));
+    // Stopped mid-research: record nothing for it; the run keeps what it did.
+    if (ctx.signal?.aborted) return skipped(relationship.id);
 
     // Only what was found: an image without an icon keeps the icon already saved.
-    const found = pictures as { imageUrl: string | null; iconUrl: string | null } | null;
-    if (found?.imageUrl || found?.iconUrl)
+    const pictures = found.pictures;
+    if (pictures?.imageUrl || pictures?.iconUrl)
         await db.updateOrg(org.id, ctx.companyId, {
-            ...(found.imageUrl ? { imageUrl: found.imageUrl } : {}),
-            ...(found.iconUrl ? { iconUrl: found.iconUrl } : {}),
+            ...(pictures.imageUrl ? { imageUrl: pictures.imageUrl } : {}),
+            ...(pictures.iconUrl ? { iconUrl: pictures.iconUrl } : {}),
         });
 
     // screen (advisory; degradable)
@@ -778,7 +824,14 @@ export async function enrichCandidate(
         (acc, e) => (!acc || e.capturedAt > acc ? e.capturedAt : acc),
         null
     );
-    const dossier = agentResult.outcome.status === "ok" ? agentResult.outcome.dossier : null;
+    // Research that failed or timed out keeps what earlier research found,
+    // rather than erasing a good profile and dropping its score.
+    const dossier =
+        agentResult.outcome.status === "ok"
+            ? agentResult.outcome.dossier
+            : researchFailed
+              ? relationship.dossier
+              : null;
     // Relevance by meaning, now with what research found (summary, brands).
     let relevance: number | null = null;
     if (ports.embed) {
@@ -872,6 +925,10 @@ export async function enrichCandidate(
         riskFlags.unshift("dossier failed grounding validation");
     if (screening.status === "flagged")
         riskFlags.unshift("compliance screening flagged (advisory)");
+    // A company list with no model to check the match: say so, rather than
+    // let an unchecked company look like one that was ruled lukewarm.
+    if (program.intent === "companies" && !ports.judgeFit)
+        riskFlags.unshift("match not checked: no model available");
 
     let rationale =
         matchReason && !breakdown.excludedBecause
@@ -901,6 +958,11 @@ export async function enrichCandidate(
         fitBreakdown: breakdown,
         riskFlags,
         screening,
+        // Only research the agent actually did restarts the reuse clock.
+        researched:
+            !reused && agentResult.outcome.status === "ok"
+                ? { at: new Date(), for: inputKey }
+                : null,
     });
     // This run's own copy: the relationship row is rescored by later runs.
     await db.recordRunResult({
@@ -935,7 +997,8 @@ export async function enrichCandidate(
     // report: publish the dossier as a Source (host port; a failure keeps the rows)
     let published = false;
     // Reused research was published when it was done.
-    if (ports.publishDossier && !reused) {
+    // (Unless a retried step stored it but never got to publish it.)
+    if (ports.publishDossier && !(reused && relationship.dossierDocumentId !== null)) {
         try {
             const markdown = renderDossierMarkdown({
                 program,
@@ -1080,7 +1143,9 @@ export async function runDistributionPipeline(
         if (!ctx.signal?.aborted) await fillPicturesAfterRun(ctx, ports);
         return await finalizeRun(ctx, prepared, enriched, startedAt);
     } catch (error) {
-        await failRun(ctx, error instanceof Error ? error.message : String(error));
+        // A stop is not a failure: the row already says "stopped".
+        if (!ctx.signal?.aborted)
+            await failRun(ctx, error instanceof Error ? error.message : String(error));
         throw error;
     }
 }
@@ -1122,7 +1187,7 @@ export async function fillPicturesAfterRun(
                 const deadline = AbortSignal.timeout(PICTURE_READ_MS);
                 return ports.fetchPage(
                     url,
-                    ctx.signal ? AbortSignal.any([ctx.signal, deadline]) : deadline
+                    AbortSignal.any([deadline, ...(ctx.signal ? [ctx.signal] : [])])
                 );
             },
             { limit: PICTURES_AFTER_RUN }

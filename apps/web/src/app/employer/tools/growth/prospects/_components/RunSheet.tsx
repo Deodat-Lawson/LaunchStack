@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { FitMeter } from "~/components/tools/FitMeter";
 import { Button } from "~/components/ui/button";
 import {
     Sheet,
@@ -13,16 +14,14 @@ import {
     SheetHeader,
     SheetTitle,
 } from "~/components/ui/sheet";
+import { useCopyText } from "~/lib/tools/copyText";
+import { useErrorText } from "~/lib/tools/errorText";
+import { useResource } from "~/lib/tools/useResource";
 import { cn } from "~/lib/utils";
 
-import { FitMeter } from "~/components/tools/FitMeter";
-import { useResource } from "~/lib/tools/useResource";
-
-import { prospectsApi, type RunDto, type RunResultDto, type RunStep } from "../api";
-import { useCopyText } from "~/lib/tools/copyText";
 import { useGrowthFormat } from "../../_lib/format";
-import { useErrorText } from "~/lib/tools/errorText";
 import { useProspects } from "../_lib/context";
+import { prospectsApi, type RunDto, type RunResultDto, type RunStep } from "../api";
 
 function StepIcon({ status }: { status: RunStep["status"] }) {
     const t = useTranslations("growth.prospects.runSheet");

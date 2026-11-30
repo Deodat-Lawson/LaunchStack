@@ -104,11 +104,19 @@ export function ProspectsProvider({
     // sheet stay live. The sheet reads the same object.
     const [activeRunId, setActiveRunId] = useState<string | null>(null);
     const [runSheetOpen, setRunSheetOpen] = useState(false);
+    const [runFinished, setRunFinished] = useState(false);
     const runRes = useResource(
         activeRunId ? `run:${activeRunId}` : null,
         () => prospectsApi.run(activeRunId!),
-        { pollMs: activeRunId ? RUN_POLL_MS : null }
+        // A finished run does not change: stop asking.
+        { pollMs: activeRunId && !runFinished ? RUN_POLL_MS : null }
     );
+    // A new run is live until it says otherwise.
+    useEffect(() => setRunFinished(false), [activeRunId]);
+    useEffect(() => {
+        const status = runRes.data?.run.status;
+        setRunFinished(status === "completed" || status === "failed" || status === "stopped");
+    }, [runRes.data]);
     const activeRun = runRes.data?.run ?? null;
 
     // Discover a run already in progress when the segment loads (page refresh).

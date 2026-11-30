@@ -51,6 +51,7 @@ vi.mock("./db", () => ({
     },
     listEvidenceForOrg: async () => store.evidence,
     recordRunResult: async () => undefined,
+    touchRun: async () => undefined,
     setResearchResult: async (_id: string, _companyId: bigint, result: { dossier: unknown }) => {
         store.researched.push(result);
         return null;

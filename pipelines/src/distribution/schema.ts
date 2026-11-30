@@ -243,6 +243,12 @@ export const partnerRelationships = pgTable(
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).$onUpdate(() => new Date()),
+        // Added by a later migration, so they are last: ADD COLUMN appends, and
+        // CI compares the migrated table with one built from this file.
+        /** When research last actually ran for this company in this segment (not reused). */
+        researchedAt: timestamp("researched_at", { withTimezone: true }),
+        /** `researchInputKey` of the run input that research was done for. */
+        researchedFor: varchar("researched_for", { length: 64 }),
     },
     table => ({
         programOrgKindUnique: uniqueIndex("partner_relationships_program_org_kind_unique").on(
@@ -294,6 +300,11 @@ export const distributionRunResults = pgTable(
             table.relationshipId
         ),
         companyIdx: index("distribution_run_results_company_idx").on(table.companyId),
+        // A relationship or organisation deleted cascades here without a scan.
+        relationshipIdx: index("distribution_run_results_relationship_idx").on(
+            table.relationshipId
+        ),
+        orgIdx: index("distribution_run_results_org_idx").on(table.orgId),
     })
 );
 export type DistributionRunResultRow = InferSelectModel<typeof distributionRunResults>;

@@ -53,8 +53,10 @@ export const distributionRunJob = inngest.createFunction(
         cancelOn: [{ event: "distribution/run.cancel", match: "data.runId" }],
         // A run nobody picked up, or one that hangs, ends instead of sitting
         // "queued" or "enriching" for days; `failStaleRuns` then says so on
-        // the row. A 100-company run finishes well inside this.
-        timeouts: { start: "15m", finish: "45m" },
+        // the row. Keep both below its STALE_QUEUED_MS (20m) and measured
+        // silence (each company bumps the row). Worst case: 100 companies,
+        // 5 at a time, RESEARCH_TIMEOUT_MS (3m) each = 60m, plus queueing.
+        timeouts: { start: "15m", finish: "90m" },
         // Inngest counts running steps, not runs: two runs per workspace, each
         // researching ENRICH_PARALLEL companies at once. At "2" a single run
         // only ever researched two companies at a time.

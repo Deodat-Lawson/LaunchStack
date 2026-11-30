@@ -182,13 +182,16 @@ export const ProgramPatchSchema = ProgramInputSchema.partial().extend({
 });
 export type ProgramPatch = z.infer<typeof ProgramPatchSchema>;
 
+/** Questions asked before a run, at most; and the longest question or answer. */
+export const MAX_CLARIFICATIONS = 2;
+export const CLARIFICATION_TEXT_MAX = 300;
+
 /** A question asked before a run, and the answer it was run with. */
 export const ClarificationSchema = z.object({
-    question: z.string().trim().min(1).max(300),
-    answer: z.string().trim().min(1).max(300),
+    question: z.string().trim().min(1).max(CLARIFICATION_TEXT_MAX),
+    answer: z.string().trim().min(1).max(CLARIFICATION_TEXT_MAX),
 });
 export type Clarification = z.infer<typeof ClarificationSchema>;
-export const MAX_CLARIFICATIONS = 3;
 
 export interface ProgramRecord {
     id: string;
@@ -207,12 +210,13 @@ export interface ProgramRecord {
     status: "active" | "archived";
     createdAt: Date;
     updatedAt: Date | null;
-    /**
-     * Answers given before this run. Only on the program a run works from
-     * (`programForRun`), never stored on the segment itself.
-     */
-    clarifications?: Clarification[];
 }
+
+/**
+ * The program a run works from (`programForRun`): the segment as frozen for
+ * the run, with the answers given before it. Absent answers: none were asked.
+ */
+export type RunProgram = ProgramRecord & { clarifications?: Clarification[] };
 
 /** What a segment said when a run started: the run works from this copy. */
 export const PROGRAM_SNAPSHOT_FIELDS = [
@@ -240,9 +244,42 @@ export interface RunInput {
 }
 
 export function snapshotProgram(program: ProgramRecord): ProgramSnapshot {
-    const out = {} as Record<string, unknown>;
-    for (const key of PROGRAM_SNAPSHOT_FIELDS) out[key] = structuredClone(program[key]);
-    return out as ProgramSnapshot;
+    return structuredClone({
+        name: program.name,
+        offering: program.offering,
+        categories: program.categories,
+        hsCodes: program.hsCodes,
+        targetTerritories: program.targetTerritories,
+        partnerKinds: program.partnerKinds,
+        constraints: program.constraints,
+        knownPartnerDomains: program.knownPartnerDomains,
+        customerDomains: program.customerDomains,
+        intent: program.intent,
+    });
+}
+
+/**
+ * What research depends on in a run's program, as a short key: who is
+ * wanted, where, and the answers given. Research done for another key (the
+ * segment was edited, or answered differently) is not reused.
+ */
+export function researchInputKey(program: RunProgram): string {
+    const meaning = JSON.stringify([
+        program.intent,
+        program.offering.trim().toLowerCase(),
+        [...program.categories].map(c => c.trim().toLowerCase()).sort(),
+        program.targetTerritories.map(t => `${t.country}|${t.region ?? ""}`).sort(),
+        program.constraints?.trim().toLowerCase() ?? "",
+        (program.clarifications ?? []).map(c => `${c.question}=${c.answer}`),
+    ]);
+    // FNV-1a, 64-bit: stable and dependency-free; for the handful of inputs
+    // one segment sees, a collision is vanishingly unlikely.
+    let hash = 0xcbf29ce484222325n;
+    for (const byte of new TextEncoder().encode(meaning)) {
+        hash ^= BigInt(byte);
+        hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+    }
+    return hash.toString(16).padStart(16, "0");
 }
 
 // ─── Run ─────────────────────────────────────────────────────────────────────
@@ -508,6 +545,10 @@ export interface FitBreakdown {
 }
 
 export interface RelationshipRecord {
+    /** When research last actually ran for this company in this segment; null if never. */
+    researchedAt?: Date | null;
+    /** The `researchInputKey` that research was done for. */
+    researchedFor?: string | null;
     id: string;
     companyId: bigint;
     programId: string;

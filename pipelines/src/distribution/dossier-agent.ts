@@ -35,7 +35,7 @@ import type {
     EvidenceKind,
     PartnerKind,
     PartnerOrgRecord,
-    ProgramRecord,
+    RunProgram,
     Territory,
 } from "./types";
 import { DossierSchema, EVIDENCE_KINDS } from "./types";
@@ -88,7 +88,8 @@ export interface DossierAgentPorts {
 }
 
 export interface DossierAgentInput {
-    program: ProgramRecord;
+    /** The run's program: the frozen segment and any answers given first. */
+    program: RunProgram;
     sellerSummary: string;
     org: PartnerOrgRecord;
     kind: PartnerKind;
@@ -456,6 +457,7 @@ function renderPage(page: ReadablePage, maxChars: number): string {
 }
 
 function taskPrompt(input: DossierAgentInput): string {
+    const clarified = clarifiedLine(input.program);
     const t = input.territory
         ? `${input.territory.region ? `${input.territory.region}, ` : ""}${input.territory.country}`
         : "the program's territories";
@@ -463,7 +465,7 @@ function taskPrompt(input: DossierAgentInput): string {
         return [
             `Research ${input.org.name}${input.org.domain ? ` (${input.org.domain})` : ""} and check it against this description, around ${t}.`,
             "",
-            `COMPANIES WANTED: ${input.program.offering}${input.program.categories.length ? ` Industries: ${input.program.categories.join(", ")}.` : ""}${input.program.constraints ? ` Not wanted: ${input.program.constraints}` : ""}${clarifiedLine(input.program) ? ` ${clarifiedLine(input.program)}` : ""}`,
+            `COMPANIES WANTED: ${input.program.offering}${input.program.categories.length ? ` Industries: ${input.program.categories.join(", ")}.` : ""}${input.program.constraints ? ` Not wanted: ${input.program.constraints}` : ""}${clarified ? ` ${clarified}` : ""}`,
             "",
             `KNOWN SO FAR: country ${input.org.country ?? "?"}, description: ${input.org.description ?? "none"}.`,
             input.seedUrls.length > 0
@@ -478,7 +480,7 @@ function taskPrompt(input: DossierAgentInput): string {
     return [
         `Research ${input.org.name}${input.org.domain ? ` (${input.org.domain})` : ""} as a potential ${input.kind} for ${t}.`,
         "",
-        `PROGRAM: ${input.program.name}. Offering: ${input.program.offering}. Categories: ${input.program.categories.join(", ") || "n/a"}.${input.program.constraints ? ` Constraints: ${input.program.constraints}` : ""}${clarifiedLine(input.program) ? ` ${clarifiedLine(input.program)}` : ""}`,
+        `PROGRAM: ${input.program.name}. Offering: ${input.program.offering}. Categories: ${input.program.categories.join(", ") || "n/a"}.${input.program.constraints ? ` Constraints: ${input.program.constraints}` : ""}${clarified ? ` ${clarified}` : ""}`,
         `SELLER: ${input.sellerSummary}`,
         "",
         `KNOWN SO FAR: country ${input.org.country ?? "?"}, roles seen: ${input.org.roles.join(", ") || "none"}, description: ${input.org.description ?? "none"}.`,

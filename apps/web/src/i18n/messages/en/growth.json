@@ -1290,7 +1290,8 @@
       "buyersTooMany": "Up to {max, number} kinds of buyer fit in one segment; this has {count, number}.",
       "placeTooLong": "Each place can be up to {max, number} characters; one is {count, number}. Separate places with “;”.",
       "placesTooMany": "Up to {max, number} places fit in one segment; this has {count, number}.",
-      "runAlreadyFinished": "This run has already finished"
+      "runAlreadyFinished": "This run has already finished",
+      "invalidRerun": "That request to run again was not understood"
     },
     "stageErrors": {
       "unknownStage": "Unknown stage \"{to}\".",

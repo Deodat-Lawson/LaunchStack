@@ -9,7 +9,7 @@ import { invokeStructured, resolveChatModel } from "@launchstack/llm";
 
 import { clarifiedLine } from "./semantic";
 import { loadPlaybook } from "./skills";
-import type { DiscoveryPlan, PartnerKind, ProgramRecord, Territory } from "./types";
+import type { DiscoveryPlan, PartnerKind, RunProgram, Territory } from "./types";
 import { DiscoveryPlanSchema } from "./types";
 
 export const PLAN_PROMPT_VERSION = "distribution-plan/2026-09-03.1";
@@ -23,7 +23,8 @@ export interface SellerProfile {
 }
 
 export interface PlanInput {
-    program: ProgramRecord;
+    /** The run's program: the frozen segment and any answers given first. */
+    program: RunProgram;
     profile: SellerProfile;
     territories: Territory[];
     partnerKinds: PartnerKind[];

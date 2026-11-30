@@ -19,7 +19,7 @@ import {
     or,
     sql,
 } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
+import type { AnyColumn, InferInsertModel } from "drizzle-orm";
 
 import { getDb } from "@launchstack/store/client";
 import { kgEntities } from "@launchstack/store/schema";
@@ -186,6 +186,8 @@ function toRelationship(row: PartnerRelationshipRow): RelationshipRecord {
         nextActionAt: row.nextActionAt ?? null,
         lastActivityAt: row.lastActivityAt ?? null,
         dossierDocumentId: row.dossierDocumentId ?? null,
+        researchedAt: row.researchedAt ?? null,
+        researchedFor: row.researchedFor ?? null,
         source: row.source,
         stageChangedAt: row.stageChangedAt,
         createdAt: row.createdAt,
@@ -378,24 +380,39 @@ export async function updateRun(
 ): Promise<RunRecord | null> {
     const db = getDb();
     const { status, completedAt, ...rest } = patch;
-    const values: Record<string, unknown> = { ...rest };
-    // A stopped run stays stopped: a step that was already running when the
-    // run was stopped still records what it did, but never its status.
-    const keepIfStopped = (
-        column: typeof distributionRuns.status | typeof distributionRuns.completedAt,
-        next: unknown
-    ) => sql`CASE WHEN ${distributionRuns.status} = 'stopped' THEN ${column} ELSE ${next} END`;
-    if (status !== undefined) values.status = keepIfStopped(distributionRuns.status, status);
+    // A finished run stays as it finished: a step that was still running when
+    // it was stopped (or ended as stale) records what it did, never its status.
+    // `sql.param` encodes `next` as the column does (a Date as a timestamp).
+    const unlessFinished = <T>(column: AnyColumn, next: T) =>
+        sql<T>`CASE WHEN ${distributionRuns.status} IN ${FINISHED_RUN_STATUSES} THEN ${column} ELSE ${sql.param(next, column)} END`;
     const finishedAt =
         completedAt ?? (status === "completed" || status === "failed" ? new Date() : undefined);
-    if (finishedAt !== undefined)
-        values.completedAt = keepIfStopped(distributionRuns.completedAt, finishedAt);
     const [row] = await db
         .update(distributionRuns)
-        .set(values as Partial<InferInsertModel<typeof distributionRuns>>)
+        .set({
+            ...rest,
+            ...(status !== undefined
+                ? { status: unlessFinished(distributionRuns.status, status) }
+                : {}),
+            ...(finishedAt !== undefined
+                ? { completedAt: unlessFinished(distributionRuns.completedAt, finishedAt) }
+                : {}),
+        })
         .where(and(eq(distributionRuns.id, id), eq(distributionRuns.companyId, companyId)))
         .returning();
     return row ? toRun(row) : null;
+}
+
+/**
+ * The run is alive: bumps its row so `failStaleRuns` does not mistake a long
+ * enrichment, which writes elsewhere, for a run that died.
+ */
+export async function touchRun(id: string, companyId: bigint): Promise<void> {
+    const db = getDb();
+    await db
+        .update(distributionRuns)
+        .set({ updatedAt: new Date() })
+        .where(and(eq(distributionRuns.id, id), eq(distributionRuns.companyId, companyId)));
 }
 
 /**
@@ -418,8 +435,16 @@ export async function stopRun(id: string, companyId: bigint): Promise<RunRecord 
     return row ? toRun(row) : null;
 }
 
-/** A run still "queued" after this never started; one silent this long has died. */
+/**
+ * A run still "queued" after this never started. Kept above the Inngest job's
+ * `timeouts.start` (15m, distributionRun.ts), so the platform ends it first.
+ */
 export const STALE_QUEUED_MS = 20 * 60 * 1000;
+/**
+ * A run whose row has not changed for this long has died. Every company a run
+ * researches bumps the row (`touchRun`), and one company's research is capped
+ * at RESEARCH_TIMEOUT_MS (3m), so a live run is never this quiet.
+ */
 export const STALE_RUNNING_MS = 50 * 60 * 1000;
 
 /**
@@ -451,10 +476,7 @@ export async function failStaleRuns(companyId: bigint, now = new Date()): Promis
                     ),
                     and(
                         sql`${distributionRuns.status} <> 'queued'`,
-                        lt(
-                            sql`coalesce(${distributionRuns.updatedAt}, ${distributionRuns.startedAt}, ${distributionRuns.createdAt})`,
-                            silentBefore
-                        )
+                        sql`coalesce(${distributionRuns.updatedAt}, ${distributionRuns.startedAt}, ${distributionRuns.createdAt}) < ${silentBefore.toISOString()}::timestamptz`
                     )
                 )
             )
@@ -1027,12 +1049,17 @@ export async function setResearchResult(
         fitBreakdown: FitBreakdown;
         riskFlags: string[];
         screening: ScreeningState;
+        /** Set when research actually ran: what it was done for, and when. */
+        researched?: { at: Date; for: string } | null;
     }
 ): Promise<RelationshipRecord | null> {
     const db = getDb();
     const [row] = await db
         .update(partnerRelationships)
         .set({
+            ...(result.researched
+                ? { researchedAt: result.researched.at, researchedFor: result.researched.for }
+                : {}),
             dossier: result.dossier,
             fitScore: result.fitScore,
             fitRationale: result.fitRationale,
@@ -1051,10 +1078,12 @@ export async function setResearchResult(
 /** Domains and resolve keys this program must never re-discover (design §4.4 exclusion gate). */
 export async function listExclusions(
     companyId: bigint,
-    programId: string
+    programId: string,
+    /** The run's frozen segment: its partners and customers, not the live segment's. */
+    frozen?: Pick<ProgramRecord, "knownPartnerDomains" | "customerDomains">
 ): Promise<{ domains: string[]; keys: string[] }> {
     const db = getDb();
-    const program = await getProgram(programId, companyId);
+    const program = frozen ?? (await getProgram(programId, companyId));
     // Customers the program names are lookalike seeds, never prospects.
     const domains = new Set<string>([
         ...(program?.knownPartnerDomains ?? []),

@@ -11,6 +11,8 @@ import { company } from "@launchstack/store/schema";
 import { configureDatabase } from "@launchstack/store/client";
 import {
     createFixturePorts,
+    enrichCandidate,
+    prepareRun,
     programForRun,
     runDistributionPipeline,
     type DistributionPorts,
@@ -21,8 +23,10 @@ import {
     createRun,
     failStaleRuns,
     getRun,
+    listPartners,
     listRunResults,
     stopRun,
+    touchRun,
     updateProgram,
     updateRun,
 } from "@launchstack/pipelines/distribution/db";
@@ -65,6 +69,15 @@ describeDb("a Prospects run's lifecycle (fixture providers, real database)", () 
             .where(and(eq(partnerEvidence.companyId, companyId), eq(partnerEvidence.runId, runId)));
         return Number(row?.n ?? 0);
     };
+
+    /** When each company's research last actually ran, by relationship. */
+    const researchedAt = async () =>
+        new Map(
+            (await listPartners(companyId, { programId: program.id })).map(p => [
+                p.relationship.id,
+                p.relationship.researchedAt?.getTime() ?? null,
+            ])
+        );
 
     const newRun = (options: { freshResearch?: boolean } = {}, extra = {}) =>
         createRun({
@@ -134,20 +147,30 @@ describeDb("a Prospects run's lifecycle (fixture providers, real database)", () 
 
         const firstResults = await listRunResults(first.id, companyId);
         expect(firstResults).toHaveLength(summary.shortlisted);
-        expect(firstResults.every(r => r.fitScore !== null)).toBe(true);
+        // Real scores, not placeholders: researched companies score above zero.
+        expect(firstResults.some(r => (r.fitScore ?? 0) > 0)).toBe(true);
         expect(await evidenceOf(first.id)).toBeGreaterThan(0);
+        const researchedFirst = await researchedAt();
+        expect([...researchedFirst.values()].every(t => t !== null)).toBe(true);
 
         // A rerun: same input and plan. No planning; research a day old is reused.
         const done = (await getRun(first.id, companyId))!;
         const again = await newRun({}, { plan: done.plan });
         const two = portsWithPlanLog();
-        await runDistributionPipeline({ runId: again.id, companyId, programId: program.id }, two.ports);
+        await runDistributionPipeline(
+            { runId: again.id, companyId, programId: program.id },
+            two.ports
+        );
         expect((await getRun(again.id, companyId))!.status).toBe("completed");
         expect(two.plans).toHaveLength(0);
         expect((await getRun(again.id, companyId))!.plan).toEqual(done.plan);
         expect(await evidenceOf(again.id)).toBe(0);
+        // Reuse did not restart the reuse clock: it would never expire otherwise.
+        expect(await researchedAt()).toEqual(researchedFirst);
         const againResults = await listRunResults(again.id, companyId);
-        expect(againResults.map(r => r.orgId).sort()).toEqual(firstResults.map(r => r.orgId).sort());
+        expect(againResults.map(r => r.orgId).sort()).toEqual(
+            firstResults.map(r => r.orgId).sort()
+        );
         // The first run still reports what it found.
         expect(await listRunResults(first.id, companyId)).toHaveLength(firstResults.length);
 
@@ -157,7 +180,11 @@ describeDb("a Prospects run's lifecycle (fixture providers, real database)", () 
             { runId: fresh.id, companyId, programId: program.id },
             portsWithPlanLog().ports
         );
-        expect(await evidenceOf(fresh.id)).toBeGreaterThan(0);
+        // Research ran again: every company's research time moved on. (Its
+        // evidence is the same facts from the same pages, stored once.)
+        const researchedFresh = await researchedAt();
+        for (const [id, at] of researchedFirst)
+            expect(researchedFresh.get(id)!).toBeGreaterThan(at!);
     }, 120_000);
 
     it("stops where it was stopped, keeps what it did, and stays stopped", async () => {
@@ -192,6 +219,50 @@ describeDb("a Prospects run's lifecycle (fixture providers, real database)", () 
         expect(await stopRun(run.id, companyId)).toBeNull();
     }, 120_000);
 
+    it("does nothing more once stopped, even when the job keeps running (a lost cancel)", async () => {
+        const run = await newRun({ freshResearch: true });
+        const ports: DistributionPorts = createFixturePorts({ category: "specialty coffee" });
+        const ctx = { runId: run.id, companyId, programId: program.id };
+        const prepared = await prepareRun(ctx, ports);
+        expect(prepared.candidateRelationshipIds.length).toBeGreaterThan(0);
+
+        // Stopped between steps; no signal reaches the job.
+        await stopRun(run.id, companyId);
+        for (const relationshipId of prepared.candidateRelationshipIds) {
+            const result = await enrichCandidate(ctx, ports, {
+                relationshipId,
+                profile: prepared.profile,
+            });
+            expect(result.status).toBe("skipped");
+        }
+        expect(await listRunResults(run.id, companyId)).toHaveLength(0);
+        expect(await evidenceOf(run.id)).toBe(0);
+    }, 120_000);
+
+    it("records nothing for a company stopped in the middle of its research", async () => {
+        const run = await newRun({ freshResearch: true });
+        const ports: DistributionPorts = createFixturePorts({ category: "specialty coffee" });
+        const controller = new AbortController();
+        const ctx = { runId: run.id, companyId, programId: program.id, signal: controller.signal };
+        const prepared = await prepareRun(ctx, ports);
+        const fetchPage = ports.fetchPage;
+        // The first page research reads: the person presses Stop.
+        ports.fetchPage = async (url, signal) => {
+            if (!controller.signal.aborted) {
+                await stopRun(run.id, companyId);
+                controller.abort();
+            }
+            return fetchPage(url, signal);
+        };
+        const result = await enrichCandidate(ctx, ports, {
+            relationshipId: prepared.candidateRelationshipIds[0]!,
+            profile: prepared.profile,
+        });
+        expect(result.status).toBe("skipped");
+        expect(await listRunResults(run.id, companyId)).toHaveLength(0);
+        expect((await getRun(run.id, companyId))!.status).toBe("stopped");
+    }, 120_000);
+
     it("ends a run nobody picked up, and leaves a fresh one alone", async () => {
         const forgotten = await newRun();
         const fresh = await newRun();
@@ -205,5 +276,27 @@ describeDb("a Prospects run's lifecycle (fixture providers, real database)", () 
         expect(ended.status).toBe("failed");
         expect(ended.errorMessage).toMatch(/never started/i);
         expect((await getRun(fresh.id, companyId))!.status).toBe("queued");
+        // An ended run stays ended, whatever a late step writes.
+        await updateRun(forgotten.id, companyId, { status: "completed" });
+        expect((await getRun(forgotten.id, companyId))!.status).toBe("failed");
+    });
+
+    it("ends a run that went silent, but not one still researching", async () => {
+        const silent = await newRun();
+        const busy = await newRun();
+        const longAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+        for (const run of [silent, busy])
+            await testDb.db
+                .update(distributionRuns)
+                .set({ status: "enriching", startedAt: longAgo, updatedAt: longAgo })
+                .where(eq(distributionRuns.id, run.id));
+        // Researching a company bumps the row, however long the run has gone.
+        await touchRun(busy.id, companyId);
+
+        expect(await failStaleRuns(companyId)).toBe(1);
+        const ended = (await getRun(silent.id, companyId))!;
+        expect(ended.status).toBe("failed");
+        expect(ended.errorMessage).toMatch(/stopped responding/i);
+        expect((await getRun(busy.id, companyId))!.status).toBe("enriching");
     });
 });

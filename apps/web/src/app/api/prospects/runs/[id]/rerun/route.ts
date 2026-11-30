@@ -1,23 +1,22 @@
 // POST /api/prospects/runs/[id]/rerun — { replan?: boolean, freshResearch?: boolean }
 //
 // Runs again from what that run was given: its frozen input (the segment as
-// it was, and the answers given first). By default it keeps the run's plan,
-// so the same searches run without planning again; research younger than a
-// week is reused unless `freshResearch`. A run from before inputs were frozen
-// reruns from the segment as it is now.
-import { NextResponse } from "next/server";
+// it was, and the answers given first) and, unless `replan`, its plan, so the
+// same searches run without planning again. Research this segment did for
+// the same input in the last week is reused unless `freshResearch`. The rules
+// for what a rerun starts from are `rerunOf`'s.
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { getProgram, getRun } from "@launchstack/pipelines/distribution/db";
-import { snapshotProgram } from "@launchstack/pipelines/distribution/types";
 import { localeOfRequest } from "~/i18n/server";
 import { withRateLimit } from "~/lib/rate-limit-middleware";
 import { refuseAtAiAllowance } from "~/server/ai-usage/refusal";
 import { toRunDto } from "~/server/prospects/adapter";
 import {
-    RUN_MINIMUM_CREDITS,
     canAffordRun,
+    insufficientCreditsResponse,
+    rerunOf,
     startProspectsRun,
 } from "~/server/prospects/run-dispatch";
 
@@ -30,14 +29,12 @@ import {
     readBody,
 } from "../../../_http";
 
-const Schema = z
-    .object({
-        /** Plan the searches again instead of reusing the run's plan. */
-        replan: z.boolean().optional(),
-        /** Research every company again instead of reusing recent research. */
-        freshResearch: z.boolean().optional(),
-    })
-    .default({});
+const Schema = z.object({
+    /** Plan the searches again instead of reusing the run's plan. */
+    replan: z.boolean().optional(),
+    /** Research every company again instead of reusing recent research. */
+    freshResearch: z.boolean().optional(),
+});
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const auth = await prospectsContext();
@@ -61,34 +58,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             try {
                 const t = prospectsT(request);
                 const { id } = await params;
-                const parsed = Schema.safeParse(await readBody(request).catch(() => ({})));
-                if (!parsed.success) return error(t("runNotFound"), 400);
+                const parsed = Schema.safeParse((await readBody(request).catch(() => null)) ?? {});
+                if (!parsed.success) return error(t("invalidRerun"), 400);
                 const source = await getRun(id, ctx.companyId);
                 if (!source) return error(t("runNotFound"), 404);
                 const program = await getProgram(source.programId, ctx.companyId);
                 if (!program) return error(t("segmentNotFound"), 404);
                 if (program.status !== "active") return error(t("confirmBeforeRun"), 409);
 
-                const mode = source.options.mode;
-                if (!(await canAffordRun(ctx.companyId, mode)))
-                    return NextResponse.json(
-                        {
-                            error: t("notEnoughCredits"),
-                            code: "insufficient_credits",
-                            required: RUN_MINIMUM_CREDITS,
-                        },
-                        { status: 402 }
-                    );
+                const from = await rerunOf(source, program, parsed.data);
+                if (!(await canAffordRun(ctx.companyId, from.mode)))
+                    return insufficientCreditsResponse(t("notEnoughCredits"));
                 const { run, status } = await startProspectsRun({
                     companyId: ctx.companyId,
                     userId: ctx.userId,
                     programId: program.id,
-                    mode,
-                    input: source.input ?? {
-                        program: snapshotProgram(program),
-                        clarifications: [],
-                    },
-                    plan: parsed.data.replan ? null : source.plan,
+                    ...from,
                     freshResearch: parsed.data.freshResearch,
                     requestUrl: request.url,
                 });

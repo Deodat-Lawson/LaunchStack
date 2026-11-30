@@ -339,19 +339,22 @@ function attr(tag: string, name: string): string | null {
     return m ? decodeEntities((m[1] ?? m[2] ?? m[3] ?? "").trim()) || null : null;
 }
 
-/** A URL from the page as an absolute https URL, or null (data:, http:, junk). */
 /**
- * A picture URL a viewer's browser may load: https, on a public name. The
- * page that declares it is untrusted, so an IP literal or a local name
- * (`localhost`, `*.local`, `*.internal`) is refused: every person who opens
- * the card would otherwise request it from their own network.
+ * A URL a page names (made absolute) that a viewer's browser may load: https,
+ * on a public name, else null (data:, http:, junk). The page is untrusted, so
+ * an IP literal or a local name (`localhost`, `*.local`, `*.internal`, with or
+ * without a trailing dot) is refused: every person who opens the card would
+ * otherwise request it from their own network.
  */
-export function absoluteHttps(raw: string | null, base: string): string | null {
+export function publicHttpsUrl(raw: string | null, base: string): string | null {
     if (!raw) return null;
     try {
         const url = new URL(raw, base);
         if (url.protocol !== "https:") return null;
-        const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+        const host = url.hostname
+            .toLowerCase()
+            .replace(/^\[|\]$/g, "")
+            .replace(/\.+$/, "");
         if (isIP(host) !== 0) return null;
         if (host === "localhost" || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host))
             return null;
@@ -380,7 +383,7 @@ export function pageImages(
                 const key = (attr(tag, "property") ?? attr(tag, "name") ?? "").toLowerCase();
                 if (key !== n) continue;
                 // An unusable one (http, data:, a local host) is skipped, not the end.
-                const url = absoluteHttps(attr(tag, "content"), pageUrl);
+                const url = publicHttpsUrl(attr(tag, "content"), pageUrl);
                 if (url) return url;
             }
         return null;
@@ -390,7 +393,7 @@ export function pageImages(
             for (const tag of links) {
                 const rel = (attr(tag, "rel") ?? "").toLowerCase().split(/\s+/);
                 if (!rel.includes(r)) continue;
-                const url = absoluteHttps(attr(tag, "href"), pageUrl);
+                const url = publicHttpsUrl(attr(tag, "href"), pageUrl);
                 if (url) return url;
             }
         return null;

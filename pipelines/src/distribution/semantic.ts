@@ -60,16 +60,17 @@ export type SellerContext = Pick<SellerProfile, "identity"> &
 
 const SELLER_IN_BRIEF = 500;
 
-/**
- * Who the segment wants, in one paragraph, from the segment and the company's
- * own profile: the text companies are matched against.
- */
 /** Answers given before a run, as one line a brief or prompt can carry. */
 export function clarifiedLine(program: { clarifications?: Clarification[] }): string {
     const answers = program.clarifications ?? [];
     if (answers.length === 0) return "";
     return `Clarified: ${answers.map(c => `${c.question.trim()} ${c.answer.trim()}`).join("; ")}.`;
 }
+
+/**
+ * Who the segment wants, in one paragraph, from the segment and the company's
+ * own profile: the text companies are matched against.
+ */
 
 export function buyerBrief(
     program: Pick<ProgramRecord, "offering" | "categories" | "constraints"> & {

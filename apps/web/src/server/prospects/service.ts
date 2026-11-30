@@ -32,7 +32,10 @@ import {
     ALLOWED_TRANSITIONS,
     StageTransitionError,
 } from "@launchstack/pipelines/distribution/stages";
-import { MAX_CUSTOMER_DOMAINS } from "@launchstack/pipelines/distribution/types";
+import {
+    FINISHED_RUN_STATUSES,
+    MAX_CUSTOMER_DOMAINS,
+} from "@launchstack/pipelines/distribution/types";
 import type {
     ProgramInput,
     ProgramPatch,
@@ -842,7 +845,15 @@ export async function draftOutreach(
 export async function runProgress(ctx: ProspectsCtx, run: RunRecord): Promise<RunProgress | null> {
     // Despite its name, the run row's list holds the shortlist's relationship ids.
     const shortlist = new Set(run.candidateOrgIds ?? []);
-    if (run.summary || run.status === "failed" || shortlist.size === 0) return null;
+    // A finished run (completed, failed, stopped) has nothing in progress: a
+    // stopped worker run has no summary, and must not cost a partners query
+    // on every poll.
+    if (
+        run.summary ||
+        (FINISHED_RUN_STATUSES as readonly string[]).includes(run.status) ||
+        shortlist.size === 0
+    )
+        return null;
     const since = (run.startedAt ?? run.createdAt).getTime();
     const items = await listPartners(ctx.companyId, { programId: run.programId, limit: 500 });
     const profiled = items.filter(
@@ -854,9 +865,22 @@ export async function runProgress(ctx: ProspectsCtx, run: RunRecord): Promise<Ru
     return { profiled, shortlisted: shortlist.size };
 }
 
+const STALE_CHECK_EVERY_MS = 60_000;
+const staleCheckedAt = new Map<string, number>();
+
+/** `failStaleRuns`, at most once a minute per workspace: listing is polled every 2s. */
+async function endStaleRunsNowAndThen(companyId: bigint): Promise<void> {
+    const key = companyId.toString();
+    const now = Date.now();
+    if (now - (staleCheckedAt.get(key) ?? 0) < STALE_CHECK_EVERY_MS) return;
+    staleCheckedAt.set(key, now);
+    await failStaleRuns(companyId);
+}
+
 export async function listRunDtos(ctx: ProspectsCtx, programId: string): Promise<RunDto[]> {
-    // Listing is when a dead run is noticed (not the per-run poll, every 2s).
-    await failStaleRuns(ctx.companyId);
+    // Listing is when a dead run is noticed; the runs list is polled too, so
+    // at most once a minute per workspace (per server).
+    await endStaleRunsNowAndThen(ctx.companyId);
     const runs = await listRuns(ctx.companyId, { programId, limit: 50 });
     return Promise.all(runs.map(async run => toRunDto(run, await runProgress(ctx, run))));
 }

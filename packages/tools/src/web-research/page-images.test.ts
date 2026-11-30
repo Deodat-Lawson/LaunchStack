@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { absoluteHttps, pageImages } from "./fetch";
+import { publicHttpsUrl, pageImages } from "./fetch";
 
 describe("pageImages", () => {
     it("takes the share image and the touch icon a page declares, made absolute", () => {
@@ -46,7 +46,7 @@ describe("pageImages", () => {
     });
 });
 
-describe("absoluteHttps", () => {
+describe("publicHttpsUrl", () => {
     it("refuses addresses a viewer's browser should never be sent to", () => {
         const base = "https://acme.example/";
         for (const bad of [
@@ -57,9 +57,11 @@ describe("absoluteHttps", () => {
             "https://printer.local/x.png",
             "https://wiki.internal/x.png",
             "https://intranet/x.png",
+            "https://localhost./x.png",
+            "https://printer.local./x.png",
             "http://acme.example/x.png",
         ])
-            expect(absoluteHttps(bad, base)).toBeNull();
-        expect(absoluteHttps("/logo.png", base)).toBe("https://acme.example/logo.png");
+            expect(publicHttpsUrl(bad, base)).toBeNull();
+        expect(publicHttpsUrl("/logo.png", base)).toBe("https://acme.example/logo.png");
     });
 });

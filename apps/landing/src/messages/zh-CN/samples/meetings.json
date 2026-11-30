@@ -1,0 +1,199 @@
+{
+  "app": {
+    "title": "会议"
+  },
+  "flows": {
+    "label": "从工作流开始",
+    "hint": "开始前一切都可以修改。",
+    "phases": "阶段",
+    "daciDecision": {
+      "title": "DACI 决策",
+      "tagline": "一位推动者、明确的贡献者，以及一份由你批准的建议。",
+      "phases": {
+        "frame": "梳理",
+        "contribute": "贡献意见",
+        "challenge": "质疑",
+        "recommend": "建议"
+      }
+    },
+    "sixThinkingHats": {
+      "title": "六顶思考帽",
+      "tagline": "事实、感受、收益、风险、替代方案——一次只谈一个。",
+      "phases": {
+        "blueOpen": "蓝帽：开场",
+        "white": "白帽：事实",
+        "red": "红帽：直觉",
+        "yellow": "黄帽：收益",
+        "black": "黑帽：风险",
+        "green": "绿帽：替代方案",
+        "blueClose": "蓝帽：决定"
+      }
+    },
+    "lightningDecisionJam": {
+      "title": "闪电决策会",
+      "tagline": "先问题，再优先级，再方案——不做开放讨论。",
+      "phases": {
+        "working": "哪些做得好",
+        "problems": "哪些不好",
+        "prioritise": "排序并改写",
+        "solutions": "解决方案",
+        "decide": "确定实验"
+      }
+    },
+    "premortem": {
+      "title": "事前验尸",
+      "tagline": "假设一年后计划失败了。为什么？",
+      "phases": {
+        "brief": "介绍计划",
+        "imagine": "设想失败",
+        "rank": "原因排序",
+        "mitigate": "制定缓解措施"
+      }
+    },
+    "prfaqReview": {
+      "title": "逆向工作法 PR/FAQ 评审",
+      "tagline": "从客户读到的新闻稿出发，倒推哪些前提必须成立。",
+      "phases": {
+        "pr": "新闻稿",
+        "customer": "客户问题",
+        "hardFaq": "尖锐 FAQ",
+        "verdict": "结论"
+      }
+    },
+    "pitchReview": {
+      "title": "路演评审",
+      "tagline": "使命、问题、方案、为何是现在、市场、模式、团队——投资人的提纲。",
+      "phases": {
+        "purpose": "使命与问题",
+        "solution": "方案与时机",
+        "market": "市场与竞争",
+        "model": "商业模式与财务",
+        "questions": "尖锐问题"
+      }
+    },
+    "retrospective4ls": {
+      "title": "复盘（4L）",
+      "tagline": "喜欢、厌恶、渴望、学到——然后是行动。",
+      "phases": {
+        "loved": "喜欢",
+        "loathed": "厌恶",
+        "longed": "渴望",
+        "learned": "学到",
+        "actions": "行动"
+      }
+    },
+    "openDiscussion": {
+      "title": "开放讨论",
+      "tagline": "没有阶段——只有目标和与会者。"
+    }
+  },
+  "form": {
+    "title": "新建会议",
+    "flowTag": "{count, plural, =0 {{workflow}} other {{workflow} · # 个阶段}}",
+    "description": "工作流会填好整个计划。改选其他工作流会覆盖你的修改。",
+    "titleLabel": "标题",
+    "titleHint": "将作为频道名称。",
+    "objective": "目标",
+    "objectiveHint": "会议需要产出什么。每个智能体每一轮都会看到它。",
+    "agenda": "议程",
+    "agendaHint": "每行一项。",
+    "start": "开始会议",
+    "startNote": "在应用中，这会按你选的工作流开始一场会议。这个示例始终演示事前验尸。"
+  },
+  "defaults": {
+    "title": "第三季度定价评审",
+    "objective": "商定第三季度的调价方案，并指定负责落地的人",
+    "agenda": "当前利润率\n拟议调整\n负责人和时间"
+  },
+  "seats": {
+    "ada": "引导者",
+    "ravi": "分析师",
+    "dana": "财务伙伴",
+    "kai": "客户之声",
+    "vera": "唱反调的人"
+  },
+  "you": "你",
+  "human": "真人",
+  "room": {
+    "label": "参会者",
+    "face": "{name}，{role}",
+    "seated": "已入座 {count}/{total}",
+    "chair": "主持人",
+    "whoSpeaks": "下一位发言者",
+    "turnLimit": "轮数上限",
+    "policy": "{policy, select, moderated {有主持人} reactive {自由响应} other {轮流发言}}",
+    "upNext": "接下来由 {name} 发言…",
+    "youHaveFloor": "你掌握着发言权"
+  },
+  "policies": {
+    "roundRobin": {
+      "label": "轮流发言",
+      "description": "所有人依次发言。可预期，没有人主导。"
+    },
+    "moderated": {
+      "label": "主持人点名",
+      "description": "由主持人开场、收尾，并把发言权交给其点名的人。"
+    },
+    "reactive": {
+      "label": "自由响应",
+      "description": "被点到的人下一个发言；否则由最相关的角色接话。"
+    }
+  },
+  "status": {
+    "scheduled": "已安排",
+    "live": "进行中",
+    "human": "人工接管",
+    "ended": "已结束"
+  },
+  "channel": {
+    "controls": "会议控制",
+    "transcript": "会议记录",
+    "workflowTitle": "本次会议遵循的工作流",
+    "phaseChip": "阶段 {number}/{total} · {title}",
+    "turnOf": "第 {turn} 轮，共 {max} 轮",
+    "turn": "第 {n} 轮",
+    "nothingSaid": "还没有人发言。点击“运行”让智能体轮流发言，或者自己写下第一条消息。",
+    "ended": "本次会议已结束。",
+    "newMeeting": "新建会议"
+  },
+  "controls": {
+    "run": "运行",
+    "oneTurn": "进行一轮",
+    "runToEnd": "运行到结束",
+    "takeOver": "接管",
+    "handBack": "交还",
+    "addComment": "发表评论",
+    "end": "结束"
+  },
+  "composer": {
+    "label": "发表评论",
+    "placeholder": "发表评论。智能体会在下一轮读到它。",
+    "send": "发送",
+    "haveFloor": "你掌握着发言权——智能体暂停中",
+    "lands": "按 Enter 发送 · 你的消息会在下一轮智能体发言前写入会议记录"
+  },
+  "minutes": {
+    "title": "纪要",
+    "decisions": "决策",
+    "noDecisions": "尚未做出任何决策。",
+    "actionItems": "待办事项",
+    "noActionItems": "尚未指派负责人。",
+    "keyPoints": "要点",
+    "noKeyPoints": "还没有人发言。",
+    "saidBy": "发言人：{name}",
+    "owner": "负责人：{name}",
+    "stats": "{turns, plural, other {# 轮智能体发言}} · {humans, plural, other {# 条真人消息}}",
+    "note": "从会议记录中提取，绝非生成——以上每一句都是这个频道里有人说过的话。"
+  },
+  "turns": {
+    "t0": "计划是：从 7 月 1 日起，新客户的价格上调 20%。现在是一年以后，这个计划失败了：为什么？",
+    "t1": "新注册量的跌幅超出了我们的模型预测。涨价 20% 要想划算，每 6 笔新单里丢掉的必须少于 1 笔。",
+    "t2": "现有客户以为下一个涨价的就是他们。没有人告诉他们，他们的价格不会变。",
+    "t3": "我们在同一天给所有新客户改了价。我们没有任何可以对照的数据，所以为原因争论了好几个月。",
+    "t4": "同一周，一个竞争对手压低了价格，而我们毫无准备。如果没有退路，我不会推这个方案。",
+    "t5": "最关键的原因有三个：注册流失、客户担忧，以及没有做测试。每个原因配一项缓解措施，并写明负责人。",
+    "t6": "我们决定为现有客户锁定 12 个月的价格。账单调整由我负责。",
+    "t7": "测试由我来做：连续四周，让一半的新注册用户看到新价格。如果每 6 笔里丢掉超过 1 笔，我们就停。",
+    "t8": "决定：如果测试结果站得住，Dana 在 7 月 1 日上线 20% 的涨价。给现有客户的说明由 Kai 负责。"
+  }
+}

@@ -1477,10 +1477,11 @@ const sample: Sample = {
                                             st.busy = null;
                                             st.tone = k;
                                             st.done = false;
-                                            st.fresh = "post";
+                                            // The new draft fades in, unless the visitor asked for less motion.
+                                            st.fresh = still ? null : "post";
                                             paint();
                                             st.fresh = null;
-                                            tl.at(600, settle);
+                                            if (!still) tl.at(600, settle);
                                         },
                                     })
                                 )

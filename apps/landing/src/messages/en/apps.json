@@ -669,7 +669,7 @@
       },
       "1": {
         "title": "Read why each company fits",
-        "ui": "Why them",
+        "ui": "Why they fit",
         "text": "Each company comes as a card with a picture from its own website, where it has one, and the evidence behind the match. One that doesn't fit says Ruled out, with the reason. Profiles are saved to your sources."
       },
       "2": {
@@ -837,7 +837,7 @@
       "3": {
         "title": "Bring people in",
         "ui": "Require approval",
-        "text": "A join link carries a role, an expiry and a use limit, and can wait for your approval."
+        "text": "An invite link carries a role, an expiry and a use limit, and can wait for your approval."
       }
     },
     "outputs": {

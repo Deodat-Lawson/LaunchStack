@@ -476,6 +476,11 @@ button.d-item:hover {
         transform: translateY(4px);
     }
 }
+@media (prefers-reduced-motion: reduce) {
+    .d-fade {
+        animation: none;
+    }
+}
 
 @container demo (max-width: 560px) {
     .d-body {

@@ -1,0 +1,121 @@
+{
+  "app": {
+    "title": "团队",
+    "people": "成员",
+    "groups": "群组",
+    "activity": "动态"
+  },
+  "rail": {
+    "sources": "来源",
+    "workspace": "工作区",
+    "shared": "共享",
+    "private": "私有",
+    "onlyYou": "仅你可见",
+    "sharedWith": "已共享给 {count} 个对象",
+    "sharedWithSpecific": "已共享给特定成员",
+    "publicLinkOn": "公开链接已开启",
+    "sameAs": "与 {folder} 相同"
+  },
+  "people": {
+    "title": "成员",
+    "sub": "工作区中有 {count, plural, other {# 名成员}}。打开某人，即可查看你们互相共享的内容。",
+    "you": "（你）"
+  },
+  "roles": {
+    "owner": "所有者",
+    "admin": "管理员",
+    "member": "成员",
+    "viewer": "查看者",
+    "guest": "访客"
+  },
+  "levels": {
+    "view": "可查看",
+    "edit": "可编辑",
+    "manage": "可管理"
+  },
+  "share": {
+    "title": "共享“{name}”",
+    "folderNote": "文件夹内的所有内容都沿用文件夹的共享设置，除非单独设置了共享。",
+    "addPlaceholder": "添加成员、群组或角色…",
+    "addLabel": "添加成员、群组或角色",
+    "addNote": "在应用中，这会在工作区里查找可添加的成员、群组和角色。",
+    "withAccess": "有访问权限的人",
+    "owner": "所有者",
+    "nameYou": "{name}（你）",
+    "levelFor": "{name} 的访问级别",
+    "group": "群组 · {count, plural, other {# 人}} · 由 {name} 添加",
+    "youAnd": "你和 {who} 能打开。",
+    "saved": "已更新“{name}”的共享设置"
+  },
+  "publicLink": {
+    "fileNote": "能打开 {folder} 的人都能打开它。",
+    "title": "公开链接",
+    "explainer": "任何拿到链接的人无需登录即可查看此文件，AI 智能体也能读取。",
+    "appliesNow": "对链接的更改会立即生效。",
+    "address": "公开链接地址",
+    "copy": "复制链接",
+    "copyForAi": "复制给 AI",
+    "copyForAiHint": "复制此链接的纯文本（Markdown）版本，供 AI 智能体读取。",
+    "copyNote": "在应用中，这会复制这个链接。",
+    "copyForAiNote": "在应用中，这会复制纯文本（Markdown）版本的链接，供 AI 智能体读取。",
+    "previewPage": "给人看的页面",
+    "previewMarkdown": "供 AI 智能体读取的 Markdown",
+    "download": "下载",
+    "markdown": "供 AI 读取的 Markdown",
+    "sharedFrom": "分享自 {workspace} · 更新于 {date}",
+    "agentSharedFrom": "通过 LaunchStack 公开链接从 {workspace} 分享。最后更新于 {updated}。",
+    "updated": "2026年11月24日",
+    "docLine": "收入比第二季度增长 18%，现有资金可支撑 19 个月。",
+    "expires": "过期时间",
+    "expiry": {
+      "never": "永不过期",
+      "7": "7 天后",
+      "30": "30 天后"
+    },
+    "expiresOn": {
+      "7": "2026年12月1日",
+      "30": "2026年12月24日"
+    },
+    "expiryUpdated": "链接将于 {date} 过期",
+    "expiryRemoved": "链接不再过期",
+    "allowDownload": "允许下载",
+    "downloadOn": "拿到链接的人可以下载“{name}”",
+    "downloadOff": "拿到链接的人不能再下载“{name}”",
+    "turnOff": "关闭链接",
+    "create": "创建公开链接",
+    "created": "已创建“{name}”的公开链接",
+    "turnedOff": "已关闭“{name}”的公开链接"
+  },
+  "invite": {
+    "title": "邀请链接",
+    "where": "工作区 › 成员与权限",
+    "copy": "复制链接",
+    "copyNote": "在应用中，这会复制邀请链接，由你发给要加入的人。",
+    "role": "链接分配的角色",
+    "expiresInDays": "有效期（天）",
+    "never": "永不",
+    "maxUses": "最大使用次数",
+    "unlimited": "不限",
+    "requireApproval": "需要审批",
+    "approvalNote": "打开链接的人会进入待审批列表，直到管理员批准。",
+    "openNote": "任何持有此链接的人都可以创建账户，并以{role}身份直接进入工作区。",
+    "usesOf": "已使用 {used}/{max} 次",
+    "uses": "{count, plural, other {已使用 # 次}}",
+    "neverExpires": "永不过期",
+    "expiresIn": "{count, plural, other {# 天后过期}}",
+    "terms": "{uses} · {expiry}。"
+  },
+  "activity": {
+    "title": "动态",
+    "sub": "这里只显示你能打开的内容。",
+    "publicLinkOn": "{actor} 为 {name} 创建了公开链接",
+    "sharedWith": "{actor} 将 {name} 共享给 {names}",
+    "added": "{actor} 添加了 {name}",
+    "createdFolder": "{actor} 新建了文件夹 {name}",
+    "pair": "{first}、{last}",
+    "ago": {
+      "minutes": "{count} 分钟前",
+      "hours": "{count} 小时前"
+    }
+  }
+}

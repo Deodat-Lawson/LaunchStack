@@ -12,6 +12,7 @@ import { configureDatabase } from "@launchstack/store/client";
 import {
     createFixturePorts,
     enrichCandidate,
+    failRun,
     prepareRun,
     programForRun,
     runDistributionPipeline,
@@ -213,9 +214,13 @@ describeDb("a Prospects run's lifecycle (fixture providers, real database)", () 
         expect(researched).toBe(1);
         expect(await listRunResults(run.id, companyId)).toHaveLength(1);
 
-        // Nothing after the stop changes its status, and stopping again is a no-op.
+        // Nothing after the stop changes its status or says it failed, and
+        // stopping again is a no-op.
         await updateRun(run.id, companyId, { status: "completed" });
-        expect((await getRun(run.id, companyId))!.status).toBe("stopped");
+        await failRun({ runId: run.id, companyId }, "a late step threw");
+        const after = (await getRun(run.id, companyId))!;
+        expect(after.status).toBe("stopped");
+        expect(after.errorMessage).toBeNull();
         expect(await stopRun(run.id, companyId)).toBeNull();
     }, 120_000);
 
@@ -261,6 +266,55 @@ describeDb("a Prospects run's lifecycle (fixture providers, real database)", () 
         expect(result.status).toBe("skipped");
         expect(await listRunResults(run.id, companyId)).toHaveLength(0);
         expect((await getRun(run.id, companyId))!.status).toBe("stopped");
+    }, 120_000);
+
+    it("does nothing at all for a run stopped before it was picked up", async () => {
+        const run = await newRun();
+        await stopRun(run.id, companyId);
+        const plans = portsWithPlanLog();
+        await runDistributionPipeline(
+            { runId: run.id, companyId, programId: program.id },
+            plans.ports
+        );
+        const after = (await getRun(run.id, companyId))!;
+        expect(after.status).toBe("stopped");
+        expect(after.summary).toBeNull();
+        expect(plans.plans).toHaveLength(0);
+    }, 120_000);
+
+    it("keeps a company's earlier research when new research fails, and marks the run alive while it works", async () => {
+        const run = await newRun({ freshResearch: true });
+        const ports: DistributionPorts = createFixturePorts({ category: "specialty coffee" });
+        const ctx = { runId: run.id, companyId, programId: program.id };
+        const prepared = await prepareRun(ctx, ports);
+        const relationshipId = prepared.candidateRelationshipIds[0]!;
+        const before = (await listPartners(companyId, { programId: program.id })).find(
+            p => p.relationship.id === relationshipId
+        )!;
+        expect(before.relationship.dossier).not.toBeNull();
+
+        const longAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+        await testDb.db
+            .update(distributionRuns)
+            .set({ updatedAt: longAgo })
+            .where(eq(distributionRuns.id, run.id));
+        ports.fetchPage = async () => {
+            throw new Error("site went away");
+        };
+        await enrichCandidate(ctx, ports, { relationshipId, profile: prepared.profile });
+
+        const after = (await listPartners(companyId, { programId: program.id })).find(
+            p => p.relationship.id === relationshipId
+        )!;
+        expect(after.relationship.dossier).toEqual(before.relationship.dossier);
+        // Not counted as new research: the reuse clock did not move.
+        expect(after.relationship.researchedAt).toEqual(before.relationship.researchedAt);
+        // Working on a company bumped the run row.
+        const [row] = await testDb.db
+            .select({ updatedAt: distributionRuns.updatedAt })
+            .from(distributionRuns)
+            .where(eq(distributionRuns.id, run.id));
+        expect(row!.updatedAt!.getTime()).toBeGreaterThan(longAgo.getTime());
     }, 120_000);
 
     it("ends a run nobody picked up, and leaves a fresh one alone", async () => {

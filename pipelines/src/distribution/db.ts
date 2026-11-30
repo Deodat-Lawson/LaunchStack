@@ -391,6 +391,15 @@ export async function updateRun(
         .update(distributionRuns)
         .set({
             ...rest,
+            // A stopped run says nothing failed, whatever a late step reports.
+            ...(rest.errorMessage !== undefined
+                ? {
+                      errorMessage: unlessFinished(
+                          distributionRuns.errorMessage,
+                          rest.errorMessage
+                      ),
+                  }
+                : {}),
             ...(status !== undefined
                 ? { status: unlessFinished(distributionRuns.status, status) }
                 : {}),

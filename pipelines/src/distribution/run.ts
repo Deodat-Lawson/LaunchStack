@@ -233,9 +233,39 @@ export async function programForRun(
     };
 }
 
+/** Whether a run status is one it never leaves. */
+export function isFinished(status: RunStatus): boolean {
+    return (FINISHED_RUN_STATUSES as readonly string[]).includes(status);
+}
+
+/** Reads the run's status now: a stop lands on the row, not in this process. */
+async function runHasFinished(ctx: Pick<RunContext, "runId" | "companyId">): Promise<boolean> {
+    const run = await db.getRun(ctx.runId, ctx.companyId);
+    return !run || isFinished(run.status);
+}
+
+/** What `prepareRun` reports for a run that has nothing more to do. */
+function finishedEarly(): PrepareRunResult {
+    return {
+        finished: true,
+        candidateRelationshipIds: [],
+        sources: [],
+        mentions: 0,
+        resolved: 0,
+        excluded: 0,
+        warnings: [],
+        profile: { companyName: "", industry: "", identity: "", knowledgeContext: "" },
+    };
+}
+
 // ─── prepareRun ─────────────────────────────────────────────────────────────
 
 export interface PrepareRunResult {
+    /**
+     * The run was already finished (stopped, ended as stale) when preparing
+     * started, or was stopped while it searched: nothing more should run.
+     */
+    finished?: boolean;
     candidateRelationshipIds: string[];
     sources: SourceCount[];
     mentions: number;
@@ -266,17 +296,8 @@ export async function prepareRun(
     const stage = stageRunner(ctx);
     const warnings: string[] = [];
     const { run, program } = await programForRun(ctx);
-    // Stopped before it was picked up: nothing to prepare.
-    if (run.status === "stopped")
-        return {
-            candidateRelationshipIds: [],
-            sources: [],
-            mentions: 0,
-            resolved: 0,
-            excluded: 0,
-            warnings: [],
-            profile: { companyName: "", industry: "", identity: "", knowledgeContext: "" },
-        };
+    // Finished before it was picked up (stopped, or ended as stale): nothing to prepare.
+    if (isFinished(run.status)) return finishedEarly();
     const options: RunOptions = run.options;
     const territories = options.territories?.length
         ? options.territories
@@ -418,6 +439,8 @@ export async function prepareRun(
     }
 
     // 4. resolve
+    // A stop while it searched: do not resolve, judge or shortlist.
+    if (await runHasFinished(ctx)) return finishedEarly();
     await setStatus(ctx, "resolving");
     const resolvedResult = await stage({
         id: "resolving",
@@ -694,8 +717,7 @@ export async function enrichCandidate(
     ]);
     if (!org) throw new Error("Organisation not found");
     // Stopped (or ended) already: a step that outlived the cancel does nothing.
-    if ((FINISHED_RUN_STATUSES as readonly string[]).includes(run.status) || ctx.signal?.aborted)
-        return skipped(relationship.id);
+    if (isFinished(run.status) || ctx.signal?.aborted) return skipped(relationship.id);
     // The run is alive: `failStaleRuns` measures silence on this row.
     await db.touchRun(ctx.runId, ctx.companyId);
 
@@ -826,12 +848,14 @@ export async function enrichCandidate(
     );
     // Research that failed or timed out keeps what earlier research found,
     // rather than erasing a good profile and dropping its score.
+    // So does research that ran out of its own turn or token budget; only a
+    // grounding rejection (the agent's dossier failed its checks) clears it.
     const dossier =
         agentResult.outcome.status === "ok"
             ? agentResult.outcome.dossier
-            : researchFailed
-              ? relationship.dossier
-              : null;
+            : agentResult.outcome.status === "gate_failed"
+              ? null
+              : relationship.dossier;
     // Relevance by meaning, now with what research found (summary, brands).
     let relevance: number | null = null;
     if (ports.embed) {
@@ -998,7 +1022,10 @@ export async function enrichCandidate(
     let published = false;
     // Reused research was published when it was done.
     // (Unless a retried step stored it but never got to publish it.)
-    if (ports.publishDossier && !(reused && relationship.dossierDocumentId !== null)) {
+    // Nor is an earlier dossier kept because this research did not finish.
+    const alreadyPublished = relationship.dossierDocumentId !== null;
+    const nothingNew = reused !== null || agentResult.outcome.status !== "ok";
+    if (ports.publishDossier && !(nothingNew && alreadyPublished)) {
         try {
             const markdown = renderDossierMarkdown({
                 program,
@@ -1115,6 +1142,27 @@ export async function finalizeRun(
     return summary;
 }
 
+/** A summary of nothing, for a run that was finished before it got going. */
+function emptySummary(startedAt: Date): RunSummary {
+    return {
+        sources: [],
+        mentions: 0,
+        resolved: 0,
+        excluded: 0,
+        shortlisted: 0,
+        enriched: 0,
+        gateRejections: 0,
+        budgetExhausted: 0,
+        screened: 0,
+        flagged: 0,
+        published: 0,
+        degraded: false,
+        warnings: [],
+        tokens: { input: 0, output: 0, total: 0 },
+        wallMs: Date.now() - startedAt.getTime(),
+    };
+}
+
 export async function failRun(
     ctx: Pick<RunContext, "runId" | "companyId">,
     message: string
@@ -1131,6 +1179,8 @@ export async function runDistributionPipeline(
     const startedAt = new Date();
     try {
         const prepared = await prepareRun(ctx, ports);
+        // Stopped before it got going: write nothing more on the row.
+        if (prepared.finished) return emptySummary(startedAt);
         const enriched = await mapInPool(
             prepared.candidateRelationshipIds,
             ports.enrichConcurrency ?? 1,

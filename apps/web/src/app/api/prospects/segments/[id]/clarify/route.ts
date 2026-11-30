@@ -22,7 +22,7 @@ import { error, handleProspectsError, json, prospectsContext, prospectsT } from 
  * answer, when it comes, still fills the cache for the next run.
  */
 const CLARIFY_TIMEOUT_MS = 8_000;
-/** Segment versions whose questions are kept, per server. */
+/** Segment versions whose questions are kept, per server instance (best-effort). */
 const CACHE_MAX = 200;
 const asked = new Map<string, Promise<ClarifyingQuestion[]>>();
 

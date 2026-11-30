@@ -270,7 +270,10 @@ export function researchInputKey(program: RunProgram): string {
         [...program.categories].map(c => c.trim().toLowerCase()).sort(),
         program.targetTerritories.map(t => `${t.country}|${t.region ?? ""}`).sort(),
         program.constraints?.trim().toLowerCase() ?? "",
-        (program.clarifications ?? []).map(c => `${c.question}=${c.answer}`),
+        [...program.hsCodes].sort(),
+        (program.clarifications ?? []).map(
+            c => `${c.question.trim().toLowerCase()}=${c.answer.trim().toLowerCase()}`
+        ),
     ]);
     // FNV-1a, 64-bit: stable and dependency-free; for the handful of inputs
     // one segment sees, a collision is vanishingly unlikely.

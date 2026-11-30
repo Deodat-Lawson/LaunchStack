@@ -71,7 +71,6 @@ export function clarifiedLine(program: { clarifications?: Clarification[] }): st
  * Who the segment wants, in one paragraph, from the segment and the company's
  * own profile: the text companies are matched against.
  */
-
 export function buyerBrief(
     program: Pick<ProgramRecord, "offering" | "categories" | "constraints"> & {
         intent?: ProgramIntent;

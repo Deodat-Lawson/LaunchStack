@@ -1,6 +1,8 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentProps, type ReactNode } from "react";
+
+import { Button } from "~/components/ui/button";
 
 import { openSearch, searchStore, useSearchOpen } from "../stores";
 
@@ -20,22 +22,30 @@ export function warmSearch(indexUrl: string): void {
     void loadDialog().then(module => module.prefetchIndex(indexUrl));
 }
 
+type ButtonProps = ComponentProps<typeof Button>;
+
 /** A button that opens search. Use it anywhere; the one SearchRoot in the shell does the rest. */
 export function SearchButton({
     indexUrl,
     label,
+    variant,
+    size,
     className,
     children,
 }: {
     indexUrl: string;
     /** The accessible name, when the visible text is not enough ("Search the site"). */
     label?: string;
+    variant: ButtonProps["variant"];
+    size?: ButtonProps["size"];
     className?: string;
     children: ReactNode;
 }) {
     return (
-        <button
+        <Button
             type="button"
+            variant={variant}
+            size={size}
             className={className}
             aria-label={label}
             aria-haspopup="dialog"
@@ -44,7 +54,7 @@ export function SearchButton({
             onFocus={() => warmSearch(indexUrl)}
         >
             {children}
-        </button>
+        </Button>
     );
 }
 

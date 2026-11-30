@@ -290,6 +290,11 @@ main:focus {
     color: var(--ink);
     background: var(--bg-2);
 }
+/* Product is the kit's Button, sized and weighted like the nav links beside it. */
+.a-nav .a-nav__menu {
+    height: auto;
+    font-weight: inherit;
+}
 .a-nav__menu svg {
     transition: transform 0.2s var(--ease);
 }
@@ -440,9 +445,20 @@ main:focus {
     gap: 6px;
     color: var(--ink-2);
 }
+/* Search here is the kit's link Button, set like the links beside it. */
+.a-menu__site button {
+    height: auto;
+    padding: 0;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+}
 .a-menu__site a:hover,
 .a-menu__site button:hover {
     color: var(--ink);
+}
+.a-menu__site button:hover {
+    text-decoration: none;
 }
 
 /* ── Footer ─────────────────────────────────────────────────────────── */
@@ -503,14 +519,23 @@ main:focus {
 .a-footer__base button:hover {
     color: var(--ink);
 }
+.a-footer__base button:hover {
+    text-decoration: none;
+}
 .a-footer__fill {
     flex: 1;
 }
+/* Search here is the kit's link Button, set like the links beside it. */
 .a-footer__base button {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    height: auto;
+    padding: 0;
     color: var(--ink-3);
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
 }
 
 /* ── A sample on a page (SampleHost) ────────────────────────────────── */

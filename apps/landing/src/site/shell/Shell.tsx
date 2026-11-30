@@ -44,6 +44,7 @@ export async function Shell({
         loading: t("search.loading"),
         failed: t("search.failed"),
         close: t("search.close"),
+        escKey: t("search.escKey"),
     };
     return (
         <>

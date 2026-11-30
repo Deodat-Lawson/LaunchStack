@@ -169,7 +169,7 @@ export default function SearchDialog({
                         onKeyDown={onKeyDown}
                         className="h-9 flex-1 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 md:text-base dark:bg-transparent"
                     />
-                    <kbd className="ls-kbd max-sm:hidden">esc</kbd>
+                    <kbd className="ls-kbd max-sm:hidden">{labels.escKey}</kbd>
                     <DialogClose
                         aria-label={labels.close}
                         title={labels.close}

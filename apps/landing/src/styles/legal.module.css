@@ -90,8 +90,11 @@
     font-size: 14.5px;
     line-height: 1.55;
 }
+/* The kit's table keeps cells on one line; these hold sentences, so they wrap. */
 .table th,
 .table td {
+    height: auto;
+    white-space: normal;
     text-align: left;
     vertical-align: top;
     padding: 10px 14px;

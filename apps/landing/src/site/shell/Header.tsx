@@ -72,10 +72,9 @@ export async function Header({ locale, path }: { locale: Locale; path: string })
                     <SearchButton
                         indexUrl={indexUrl}
                         label={t("search.open")}
-                        className={cn(
-                            buttonVariants({ variant: "outline", size: "sm" }),
-                            "a-search"
-                        )}
+                        variant="outline"
+                        size="sm"
+                        className="a-search"
                     >
                         <Search aria-hidden="true" className="size-[15px]" />
                         <span>{t("search.button")}</span>
@@ -153,7 +152,7 @@ export async function Header({ locale, path }: { locale: Locale; path: string })
                             <span lang={other}>{t("language.short")}</span>
                         </LanguageLink>
                         <MenuSearchButton>
-                            <Search aria-hidden="true" size={14} />
+                            <Search aria-hidden="true" className="size-3.5" />
                             {t("search.button")}
                         </MenuSearchButton>
                     </span>

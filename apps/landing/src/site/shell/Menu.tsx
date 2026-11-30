@@ -14,16 +14,18 @@ export const MENU_ID = "site-menu";
 export function ProductButton({ label, active = false }: { label: string; active?: boolean }) {
     const open = useMenuOpen();
     return (
-        <button
+        <Button
             type="button"
+            variant="ghost"
+            size="sm"
             className={cn("a-nav__link a-nav__menu", active && "is-on")}
             aria-expanded={open}
             aria-controls={MENU_ID}
             onClick={() => menuStore.set(!open)}
         >
             {label}
-            <ChevronDown aria-hidden="true" size={14} />
-        </button>
+            <ChevronDown aria-hidden="true" className="size-3.5" />
+        </Button>
     );
 }
 
@@ -55,9 +57,14 @@ export function MenuToggle({ openLabel, closeLabel }: { openLabel: string; close
 /** Opens search from inside the menu (the phone layout lists it with the site's pages). */
 export function MenuSearchButton({ children }: { children: ReactNode }) {
     return (
-        <button type="button" onClick={event => openSearch(event.currentTarget)}>
+        <Button
+            type="button"
+            variant="link"
+            aria-haspopup="dialog"
+            onClick={event => openSearch(event.currentTarget)}
+        >
             {children}
-        </button>
+        </Button>
     );
 }
 
@@ -67,9 +74,9 @@ export function MenuSearchButton({ children }: { children: ReactNode }) {
  * in as children; this only opens and closes it.
  *
  * Open, it takes focus (the first app), and the page behind it is out of
- * reach (inert), so Tab stays in the header and the menu. Escape closes it
- * and puts focus back on the button that opened it; so does a click outside
- * the header. Following a link closes it.
+ * reach (inert). Escape closes it and puts focus back on the button that
+ * opened it. A click outside the header closes it, and so does focus moving
+ * out of the header (Tab past its last link). Following a link closes it.
  */
 export function MenuPanel({ label, children }: { label: string; children: ReactNode }) {
     const open = useMenuOpen();
@@ -111,12 +118,20 @@ export function MenuPanel({ label, children }: { label: string; children: ReactN
         const onLink = (event: MouseEvent) => {
             if (event.target instanceof Element && event.target.closest("a[href]")) close(false);
         };
+        // Focus arriving anywhere outside the header (the skip link, the page
+        // again after the browser's own controls) means the menu was left.
+        const onFocus = (event: FocusEvent) => {
+            if (header && event.target instanceof Node && !header.contains(event.target))
+                close(false);
+        };
         document.addEventListener("keydown", onKey);
         document.addEventListener("click", onPointer);
+        document.addEventListener("focusin", onFocus);
         el.addEventListener("click", onLink);
         return () => {
             document.removeEventListener("keydown", onKey);
             document.removeEventListener("click", onPointer);
+            document.removeEventListener("focusin", onFocus);
             el.removeEventListener("click", onLink);
         };
     }, [open]);

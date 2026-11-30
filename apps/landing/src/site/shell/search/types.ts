@@ -12,6 +12,8 @@ export interface SearchLabels {
     loading: string;
     failed: string;
     close: string;
+    /** The Escape key's cap, as the hint beside the input shows it. */
+    escKey: string;
 }
 
 /** One thing search can find: a page, an app, a job, a section of the guide, or an action. */

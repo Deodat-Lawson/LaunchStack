@@ -65,7 +65,7 @@ export async function Footer({ locale }: { locale: Locale }) {
                 <a href={href(locale, PATHS.privacy)}>{t("pages.privacy")}</a>
                 <a href={href(locale, PATHS.terms)}>{t("pages.terms")}</a>
                 <span className="a-footer__fill" />
-                <SearchButton indexUrl={localePath(locale, "/search.json")}>
+                <SearchButton indexUrl={localePath(locale, "/search.json")} variant="link">
                     {t("footer.jump")}
                     <kbd className="ls-kbd">⌘K</kbd>
                 </SearchButton>

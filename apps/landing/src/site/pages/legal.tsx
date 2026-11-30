@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "~/components/ui/table";
 import { APP_URL, GITHUB_REPO, PRIVACY_EMAIL } from "~/config/site";
 import type { Locale } from "~/i18n/locales";
 import { Icon } from "~/site/icon";
@@ -111,24 +119,24 @@ function Block({ block, values }: { block: LegalBlock; values: Values }) {
         case "table":
             return (
                 <div className={styles.table}>
-                    <table>
-                        <thead>
-                            <tr>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
                                 {block.head.map(cell => (
-                                    <th key={cell}>{cell}</th>
+                                    <TableHead key={cell}>{cell}</TableHead>
                                 ))}
-                            </tr>
-                        </thead>
-                        <tbody>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {block.rows.map(row => (
-                                <tr key={row[0]}>
+                                <TableRow key={row[0]}>
                                     {row.map((cell, i) => (
-                                        <td key={i}>{inline(cell, values)}</td>
+                                        <TableCell key={i}>{inline(cell, values)}</TableCell>
                                     ))}
-                                </tr>
+                                </TableRow>
                             ))}
-                        </tbody>
-                    </table>
+                        </TableBody>
+                    </Table>
                 </div>
             );
     }

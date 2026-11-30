@@ -317,9 +317,15 @@ describe.skipIf(!url)("scenario v2 store (Postgres)", () => {
         const accepted = await acceptRun(input(), credits, handle.db);
         const provider = countingProvider({ delayMs: 3 });
         const workers = [deps({}, provider), deps({}, provider), deps({}, provider)];
-        // Three deliveries of the same run, each stepping until it stops.
+        // Three deliveries of the same run, each stepping until it stops. The
+        // wait is bounded by the clock, not by a number of turns: a worker
+        // that finds the lease taken looks again 3 ms later, so how many
+        // turns a run takes depends on how fast Postgres answers the worker
+        // holding the lease. Sixty turns were about twice what a laptop
+        // needed and too few with 1 ms more on every query.
+        const deadline = Date.now() + 30_000;
         const loop = async (d: EngineDeps) => {
-            for (let i = 0; i < 60; i++) {
+            while (Date.now() < deadline) {
                 const outcome = await stepV2(d, accepted.run.id);
                 if (["done", "failed", "cancelled"].includes(outcome.state)) return outcome.state;
                 if (outcome.state === "skipped") await sleep(3);
@@ -327,7 +333,7 @@ describe.skipIf(!url)("scenario v2 store (Postgres)", () => {
             return "gave up";
         };
         const states = await Promise.all(workers.map(loop));
-        expect(states.every(s => s === "done")).toBe(true);
+        expect(states).toEqual(["done", "done", "done"]);
 
         const units = await listRunUnits(accepted.run.id, 1, handle.db);
         expect(units.every(u => u.status === "committed")).toBe(true);
@@ -342,7 +348,7 @@ describe.skipIf(!url)("scenario v2 store (Postgres)", () => {
         expect(final.step).toBe(units.length);
         expect(final.usage.credits).toBe(-debits.reduce((s, d) => s + d.amount, 0));
         expect(final.leaseOwner).toBeNull();
-    });
+    }, 40_000);
 
     it("hands an expired lease to the next worker; the stale one cannot commit", async () => {
         const accepted = await acceptRun(input(), credits, handle.db);

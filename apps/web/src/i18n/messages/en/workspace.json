@@ -139,7 +139,7 @@
       "description": "Claude Code and Codex conversations, as sources"
     },
     "growth": {
-      "description": "Brand and Prospects in one app: schedule and publish posts, find the companies that would buy, run the deals"
+      "description": "Prospects and Brand (beta) in one app: find the companies that would buy, run the deals, schedule and publish posts"
     },
     "brand": {
       "label": "Brand",
@@ -407,6 +407,7 @@
     "indexHint": "Index this map so answers can cite it",
     "askAbout": "Ask about this",
     "shareHint": "Share · {audience}",
+    "anyoneWithLink": "Anyone with the link",
     "deleteDocument": "Delete document",
     "editLinkedHint": "Edit it here. Saving writes into the Google Doc.",
     "previewingBanner": "Previewing v{number}. Search still uses the current version.",

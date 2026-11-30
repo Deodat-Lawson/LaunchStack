@@ -181,7 +181,8 @@ export interface ComposeInput {
      */
     postTestId?: number;
     /**
-     * A campaign post whose claims the documents don't back: the member saw
+     * A campaign post whose claims neither the documents nor the company
+     * profile back: the member saw
      * them and posts anyway. Without it the server answers 409
      * `unsupported_claims` with the claims.
      */

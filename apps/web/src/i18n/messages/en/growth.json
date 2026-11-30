@@ -21,7 +21,11 @@
       "segment": "Segment",
       "sources": "Sources"
     },
-    "notFoundHome": "Brand overview"
+    "notFoundHome": "Prospects",
+    "brandOff": {
+      "title": "Brand is a beta app",
+      "body": "Beta apps are off in this workspace. Someone who manages the workspace can turn them on in Workspace › Labs. Prospects is here for everyone."
+    }
   },
   "common": {
     "listSeparator": ", ",
@@ -399,7 +403,13 @@
       "describe": "Describe the companies",
       "describePlaceholder": "Tech companies worth $3B or more, consumer or enterprise",
       "describeHint": "Industry, size, stage, anything else that matters. Every company found is checked against this.",
-      "whereHintCompanies": "A city, a state or a country. Separate several with “;”. Nearby cities in the same area count."
+      "whereHintCompanies": "A city, a state or a country. Separate several with “;”. Nearby cities in the same area count.",
+      "buyerTooLong": "One kind of buyer is {count, number} characters; each can be up to {max, number}. Separate kinds with commas.",
+      "buyersTooMany": "{count, number} kinds of buyer; up to {max, number} fit in one segment.",
+      "placeTooLong": "One place is {count, number} characters; each can be up to {max, number}. Separate places with “;”.",
+      "placesTooMany": "{count, number} places; up to {max, number} fit in one segment.",
+      "offeringTooLong": "{count, number} characters; this can be up to {max, number}.",
+      "offeringCount": "{count, number} / {max, number}"
     }
   },
   "brand": {
@@ -793,7 +803,7 @@
   },
   "marketingPipeline": {
     "title": "Marketing Pipeline",
-    "subtitle": "Create campaign-ready posts for Reddit, X, LinkedIn & Bluesky from your company knowledge base",
+    "subtitle": "Create campaign-ready drafts for LinkedIn, X, Instagram, TikTok and more from your company knowledge base",
     "howItWorks": {
       "pick": "Pick a platform",
       "describe": "Describe what to promote",
@@ -855,16 +865,18 @@
       "performance": "Performance insights"
     },
     "claims": {
-      "title": "Claims checked against your documents ({supported}/{total} supported)",
-      "explainer": "Supported means a passage in your documents states the claim. It says nothing about claims your documents don't cover — check those yourself.",
+      "title": "Claims checked against your documents and company profile ({supported}/{total} supported)",
+      "explainer": "Supported means a passage in your documents, or your company profile, states the claim. It says nothing about claims neither covers — check those yourself.",
       "supported": "Stated in {doc}",
+      "supportedByProfile": "Stated in your company profile",
       "contradicted": "Your documents say otherwise ({doc})",
-      "unsupported": "Not stated in your documents",
+      "contradictedByProfile": "Your company profile says otherwise",
+      "unsupported": "Not stated in your documents or company profile",
       "unchecked": "Couldn't be checked — review it yourself",
       "unavailable": "The claims in this post couldn't be checked. Review them yourself before posting.",
-      "gateTitle": "{count, plural, one {# claim isn't} other {# claims aren't}} backed by your documents",
+      "gateTitle": "{count, plural, one {# claim isn't} other {# claims aren't}} backed by your documents or company profile",
       "gateBody": "Before this goes out as the company, check: {claims}",
-      "gateBodyUnavailable": "The claim check couldn't run, so nobody has checked this post's claims against your documents.",
+      "gateBodyUnavailable": "The claim check couldn't run, so nobody has checked this post's claims against your documents or company profile.",
       "gateConfirm": "Post anyway",
       "gateCancel": "Go back and edit"
     },
@@ -958,6 +970,105 @@
           "t2": "Share a behind-the-scenes look at what we're building",
           "t3": "Start a conversation about a trend in our space"
         }
+      },
+      "instagram": {
+        "subtitle": "Visual stories",
+        "bestFor": "Product visuals, behind the scenes, community",
+        "charLimit": "~2,200 chars",
+        "placeholder": "What photo, carousel or Reel is this caption for, and what is the story behind it?",
+        "templates": {
+          "t1": "Caption a behind-the-scenes look at how we build the product",
+          "t2": "Turn a customer result into a carousel caption",
+          "t3": "Announce a new feature with a tip worth saving"
+        }
+      },
+      "threads": {
+        "subtitle": "Open conversation",
+        "bestFor": "Opinions, quick takes, replies",
+        "charLimit": "~500 chars",
+        "placeholder": "What opinion or question do you want to start a conversation with?",
+        "templates": {
+          "t1": "Share a contrarian take on how our industry works",
+          "t2": "Ask our audience how they handle a common problem",
+          "t3": "Post a quick lesson from building this week"
+        }
+      },
+      "facebook": {
+        "subtitle": "Community updates",
+        "bestFor": "Existing customers, local and community audiences",
+        "charLimit": "40–120 words",
+        "placeholder": "What news or story do you want to tell the people who follow your Page?",
+        "templates": {
+          "t1": "Tell our followers about a new feature and why we built it",
+          "t2": "Share a customer story in a few friendly sentences",
+          "t3": "Ask our community a question about their day-to-day work"
+        }
+      },
+      "tiktok": {
+        "subtitle": "Short video scripts",
+        "bestFor": "Demos, founder to camera, quick tips",
+        "charLimit": "20–40 s script + caption",
+        "placeholder": "What should the video show, and what should someone remember after watching it?",
+        "templates": {
+          "t1": "Script a 30-second demo of our most useful feature",
+          "t2": "Explain one mistake our customers make, and the fix",
+          "t3": "Show a before and after of the problem we solve"
+        }
+      },
+      "youtube": {
+        "subtitle": "Searchable video",
+        "bestFor": "Tutorials, demos, deep dives",
+        "charLimit": "Title + outline + description",
+        "placeholder": "What will the viewer be able to do after watching this video?",
+        "templates": {
+          "t1": "Outline a tutorial that walks through our main workflow",
+          "t2": "Plan a demo video for a new feature",
+          "t3": "Explain a concept in our industry and where our product fits"
+        }
+      },
+      "mastodon": {
+        "subtitle": "Open-web communities",
+        "bestFor": "Open-source, privacy and tech communities",
+        "charLimit": "~500 chars",
+        "placeholder": "What did you build or learn that this community would care about?",
+        "templates": {
+          "t1": "Introduce our project to the open-source community",
+          "t2": "Share what we learned building a hard feature",
+          "t3": "Ask the community how they solve a problem we work on"
+        }
+      },
+      "hackernews": {
+        "subtitle": "Show HN launches",
+        "bestFor": "Engineers, founders, technical feedback",
+        "charLimit": "Title ≤ 80 chars + text",
+        "placeholder": "What did you build, how does it work, and what feedback do you want?",
+        "templates": {
+          "t1": "Write a Show HN post for our product",
+          "t2": "Explain the technical approach behind a feature we shipped",
+          "t3": "Share what we learned open-sourcing part of our stack"
+        }
+      },
+      "producthunt": {
+        "subtitle": "Launch-day copy",
+        "bestFor": "Launches, makers, early adopters",
+        "charLimit": "Tagline ≤ 60 · description ≤ 260",
+        "placeholder": "What are you launching, who is it for, and why did you build it?",
+        "templates": {
+          "t1": "Write the launch copy for our product",
+          "t2": "Launch a major new version and say what changed",
+          "t3": "Launch a free tool we built for our community"
+        }
+      },
+      "discord": {
+        "subtitle": "Community announcements",
+        "bestFor": "Your own server, existing users",
+        "charLimit": "~2,000 chars",
+        "placeholder": "What is new for the people in your server, and what should they do next?",
+        "templates": {
+          "t1": "Announce a new feature to our community server",
+          "t2": "Invite members to try a beta and send feedback",
+          "t3": "Share this month's changes with the community"
+        }
       }
     },
     "workspace": {
@@ -992,6 +1103,7 @@
       "publishTitle": "Publish this post directly to {platform}",
       "publishing": "Publishing…",
       "publishTo": "Publish to {platform}",
+      "copyOnly": "Brand doesn't post to {platform}. Copy the draft and post it there yourself.",
       "qualityScore": "Quality score",
       "judge": "judge {model} · rubric {version}",
       "publishedTo": "Published to {platform}.",
@@ -1161,7 +1273,12 @@
       "newSegmentRequired": "Name, what you sell and where to look are required",
       "sourceSettingsLater": "Source settings arrive with the source registry; keys in the environment decide for now",
       "customerDomainInvalid": "“{value}” is not a website. Use a domain such as acme.com.",
-      "customerDomainsTooMany": "List up to {max} customer websites."
+      "customerDomainsTooMany": "List up to {max} customer websites.",
+      "offeringTooLong": "“What you sell” is {count, number} characters; it can be up to {max, number}.",
+      "buyerTooLong": "Each kind of buyer can be up to {max, number} characters; one is {count, number}. Separate kinds with commas.",
+      "buyersTooMany": "Up to {max, number} kinds of buyer fit in one segment; this has {count, number}.",
+      "placeTooLong": "Each place can be up to {max, number} characters; one is {count, number}. Separate places with “;”.",
+      "placesTooMany": "Up to {max, number} places fit in one segment; this has {count, number}."
     },
     "stageErrors": {
       "unknownStage": "Unknown stage \"{to}\".",
@@ -1329,6 +1446,8 @@
         "territoriesFailed": "{count} territories failed",
         "lookalikeNeedsExa": "needs Exa as the search engine",
         "noCustomersYet": "no customers yet",
+        "morePlacesNextRun": "more places on the next run",
+        "notEveryPlace": "not every place could be listed",
         "fromCustomers": "{count, plural, one {from # customer} other {from # customers}}",
         "customersFailed": "{failed} of {total} customers failed"
       },
@@ -1397,7 +1516,7 @@
         "cannotPostAs": "This deployment's LinkedIn app cannot post as {name}.",
         "postTestNotFound": "Post test not found",
         "imageMissing": "One of the images is missing. Add it again.",
-        "unbackedClaims": "Some claims in this post aren't backed by your documents. Review them, or confirm to post anyway."
+        "unbackedClaims": "Some claims in this post aren't backed by your documents or company profile. Review them, or confirm to post anyway."
       },
       "reasons": {
         "refusedKeepPosting": "{network} no longer accepts this sign-in. Reconnect to keep posting.",

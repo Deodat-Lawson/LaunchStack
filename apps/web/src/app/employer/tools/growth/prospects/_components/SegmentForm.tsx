@@ -8,8 +8,15 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Spinner } from "~/components/ui/spinner";
 import { Textarea } from "~/components/ui/textarea";
+import {
+    SEGMENT_LIMITS,
+    fitSegmentName,
+    segmentLimitProblems,
+    type SegmentLimitProblem,
+} from "~/lib/prospects/segment-limits";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { useResource } from "~/lib/tools/useResource";
+import { cn } from "~/lib/utils";
 
 import { prospectsApi, type NewSegmentInput } from "../api";
 
@@ -23,6 +30,9 @@ function shortName(text: string): string {
     const words = text.trim().split(/\s+/);
     return words.length > 6 ? `${words.slice(0, 6).join(" ")}…` : text.trim();
 }
+
+/** "What you sell" shows how much it holds from this share of its limit on. */
+const COUNT_FROM = 0.8;
 
 /**
  * Two kinds of list. "Find buyers" (the default): who you sell to, in three answers: what you sell, who buys it, and where.
@@ -75,16 +85,37 @@ export function SegmentForm({
         .map(s => s.trim())
         .filter(Boolean);
     const companies = intent === "companies";
-    const valid = companies
-        ? description.trim().length > 0 && places.length > 0
-        : offering.trim().length > 0 && industries.length > 0 && places.length > 0;
+    // Over a limit says so beside the answer, before anything is sent. A
+    // "companies" list keeps its description as the offering, so the
+    // offering's limit is the description's.
+    const problems = companies
+        ? segmentLimitProblems({ offering: description.trim(), industries: [], places })
+        : segmentLimitProblems({ offering: offering.trim(), industries, places });
+    const problemFor = (field: SegmentLimitProblem["field"]) =>
+        problems.find(p => p.field === field);
+    const problemText = (problem: SegmentLimitProblem) =>
+        t(problem.key, { count: problem.count, max: problem.max });
+    const buyersProblem = problemFor("buyers");
+    const placesProblem = problemFor("places");
+    const offeringProblem = problemFor("offering");
+    const offeringLength = offering.trim().length;
+    const showCount = offeringLength >= SEGMENT_LIMITS.offering * COUNT_FROM;
+
+    const valid =
+        problems.length === 0 &&
+        places.length > 0 &&
+        (companies
+            ? description.trim().length > 0
+            : offering.trim().length > 0 && industries.length > 0);
 
     const submit = () => {
         if (!valid || busy) return;
         if (companies) {
             onSubmit({
                 intent: "companies",
-                name: t("defaultName", { buyers: shortName(description), where: places[0]! }),
+                name: fitSegmentName(
+                    t("defaultName", { buyers: shortName(description), where: places[0]! })
+                ),
                 offering: description.trim(),
                 industries: [],
                 places,
@@ -92,10 +123,13 @@ export function SegmentForm({
             return;
         }
         onSubmit({
-            name: t("defaultName", {
-                buyers: industries.slice(0, 2).join(", "),
-                where: places[0]!,
-            }),
+            // Made from the answers, so cut to fit rather than refused.
+            name: fitSegmentName(
+                t("defaultName", {
+                    buyers: industries.slice(0, 2).join(", "),
+                    where: places[0]!,
+                })
+            ),
             offering: offering.trim(),
             industries,
             places,
@@ -145,8 +179,12 @@ export function SegmentForm({
                         autoFocus={autoFocus}
                         aria-describedby={`${idPrefix}-describe-hint`}
                     />
-                    <p id={`${idPrefix}-describe-hint`} className="text-ink-3 text-xs">
-                        {t("describeHint")}
+                    <p
+                        id={`${idPrefix}-describe-hint`}
+                        className={cn("text-xs", offeringProblem ? "text-danger" : "text-ink-3")}
+                        role={offeringProblem ? "alert" : undefined}
+                    >
+                        {offeringProblem ? problemText(offeringProblem) : t("describeHint")}
                     </p>
                 </div>
             )}
@@ -160,10 +198,15 @@ export function SegmentForm({
                     onChange={e => setBuyers(e.target.value)}
                     placeholder={t("buyersPlaceholder")}
                     autoFocus={autoFocus}
+                    aria-invalid={buyersProblem ? true : undefined}
                     aria-describedby={`${idPrefix}-buyers-hint`}
                 />
-                <p id={`${idPrefix}-buyers-hint`} className="text-ink-3 text-xs">
-                    {t("buyersHint")}
+                <p
+                    id={`${idPrefix}-buyers-hint`}
+                    className={cn("text-xs", buyersProblem ? "text-danger" : "text-ink-3")}
+                    role={buyersProblem ? "alert" : undefined}
+                >
+                    {buyersProblem ? problemText(buyersProblem) : t("buyersHint")}
                 </p>
             </div>
             <div className="grid gap-1.5">
@@ -178,14 +221,21 @@ export function SegmentForm({
                         setTouched(v => ({ ...v, where: true }));
                     }}
                     placeholder={t("wherePlaceholder")}
+                    aria-invalid={placesProblem ? true : undefined}
                     aria-describedby={`${idPrefix}-where-hint`}
                 />
-                <p id={`${idPrefix}-where-hint`} className="text-ink-3 text-xs">
-                    {companies
-                        ? t("whereHintCompanies")
-                        : draft?.basis.headquarters && !touched.where
-                          ? t("whereFromProfile")
-                          : t("whereHint")}
+                <p
+                    id={`${idPrefix}-where-hint`}
+                    className={cn("text-xs", placesProblem ? "text-danger" : "text-ink-3")}
+                    role={placesProblem ? "alert" : undefined}
+                >
+                    {placesProblem
+                        ? problemText(placesProblem)
+                        : companies
+                          ? t("whereHintCompanies")
+                          : draft?.basis.headquarters && !touched.where
+                            ? t("whereFromProfile")
+                            : t("whereHint")}
                 </p>
             </div>
             <div className={companies ? "hidden" : "grid gap-1.5"}>
@@ -201,13 +251,36 @@ export function SegmentForm({
                         setTouched(v => ({ ...v, offering: true }));
                     }}
                     placeholder={t("offeringPlaceholder")}
+                    aria-invalid={offeringProblem ? true : undefined}
                     aria-describedby={`${idPrefix}-offering-hint`}
                 />
-                <p id={`${idPrefix}-offering-hint`} className="text-ink-3 text-xs">
-                    {draft?.basis.profile && !touched.offering
-                        ? t("offeringFromProfile")
-                        : t("offeringHint")}
-                </p>
+                <div className="flex items-start justify-between gap-3">
+                    <p
+                        id={`${idPrefix}-offering-hint`}
+                        className={cn("text-xs", offeringProblem ? "text-danger" : "text-ink-3")}
+                        role={offeringProblem ? "alert" : undefined}
+                    >
+                        {offeringProblem
+                            ? problemText(offeringProblem)
+                            : draft?.basis.profile && !touched.offering
+                              ? t("offeringFromProfile")
+                              : t("offeringHint")}
+                    </p>
+                    {showCount && (
+                        <span
+                            data-testid={`${idPrefix}-offering-count`}
+                            className={cn(
+                                "shrink-0 text-xs tabular-nums",
+                                offeringProblem ? "text-danger" : "text-ink-3"
+                            )}
+                        >
+                            {t("offeringCount", {
+                                count: offeringLength,
+                                max: SEGMENT_LIMITS.offering,
+                            })}
+                        </span>
+                    )}
+                </div>
             </div>
             <div className="flex items-center justify-end gap-2">
                 <Button type="submit" size="sm" disabled={!valid || busy}>

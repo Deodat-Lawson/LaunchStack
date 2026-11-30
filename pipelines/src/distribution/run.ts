@@ -42,6 +42,7 @@ import {
 import { planDiscovery, type PlanInput, type SellerProfile } from "./plan";
 import { fillMissingPictures } from "./pictures";
 import { mapInPool } from "./pool";
+import { withoutContactDetails } from "./redact";
 import { makeDossierCreationKey, makeDossierFilename, renderDossierMarkdown } from "./render";
 import { bestTerritoryFit, placeLabel } from "./locate";
 import { buildRationaleInput, computeFit, deriveRiskFlags, templateRationale } from "./score";
@@ -729,14 +730,17 @@ export async function enrichCandidate(
                     {
                         id: org.id,
                         name: org.name,
+                        // Without email addresses and phone numbers: they say
+                        // nothing about fit, and on a small company's site
+                        // they are often one person's.
                         text: companyText({
-                            name: org.name,
-                            description: org.description,
+                            name: withoutContactDetails(org.name),
+                            description: withoutContactDetails(org.description ?? ""),
                             extra: [
                                 dossier?.summary ?? "",
                                 ...(dossier?.risks.map(r => r.risk) ?? []),
                                 ...evidence.slice(0, 20).map(e => e.claim),
-                            ],
+                            ].map(withoutContactDetails),
                         }),
                     },
                 ],

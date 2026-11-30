@@ -33,6 +33,7 @@ apps/web  apps/worker   composition root, UI/API, durable execution
 
 Beside the engine spine:
 packages/editing                    Adeu wire contracts + client (→ runtime)
+packages/scheduler                  scheduled jobs and agent runs (→ runtime, store, llm)
 packages/collab                     channels, meetings, signed HTTP protocol
 packages/document-conversion-engine Gotenberg PDF client
 packages/google-drive              Drive + OAuth client; injected credentials
@@ -128,7 +129,8 @@ worker's `/readyz` (see `docs/runbooks/outbox.md`).
   and the shared `src/server/engine.ts` composition root.
   No durable ingestion orchestration; no Inngest serve endpoint.
 - `apps/worker` — outbox consumer + Inngest functions for background
-  verticals; dynamically imports the web host's `getEngine`.
+  verticals + the scheduler loop (ADR-017); dynamically imports the web
+  host's `getEngine`.
 - `apps/landing` — public site; depends on design tokens, not the engine.
 - `pipelines/` (`@launchstack/pipelines`) — 12 vertical compositions:
   client prospector, company metadata, connectors, distribution, email,
@@ -156,6 +158,9 @@ worker's `/readyz` (see `docs/runbooks/outbox.md`).
   subsystems and exposes the aggregate API; it is not a facade-only package.
 - `packages/editing` — typed tracked-changes Word client and Adeu wire
   contracts (ADR-007).
+- `packages/scheduler` — scheduled jobs and agent runs (ADR-017): schedule
+  math, the tick, the dispatch outbox to Inngest, the run state machine with
+  child tasks, and the workflow contract subapps register.
 - `packages/collab` — channels, multi-agent meetings, and the signed HTTP
   protocol; hosts supply storage and the model registry.
 - `packages/document-conversion-engine` — typed Gotenberg PDF client

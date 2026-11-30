@@ -219,9 +219,10 @@ export function NewScreen() {
         );
     };
 
-    // Prospects and post comments come from Growth, a beta app: no switch
-    // for either while the workspace has its beta apps off.
-    const growthSources = offered?.betaApps !== false;
+    // Comments on your posts come from Brand, still being built: no switch
+    // for them while the workspace has its beta apps off. Prospects is for
+    // every workspace.
+    const brandSources = offered?.betaApps !== false;
     const allSwitches: SourceSwitch[] = [
         {
             id: "profile",
@@ -274,9 +275,7 @@ export function NewScreen() {
             disabled: offered ? offered.brandComments === 0 : true,
         },
     ];
-    const switches = growthSources
-        ? allSwitches
-        : allSwitches.filter(s => s.id !== "prospects" && s.id !== "comments");
+    const switches = brandSources ? allSwitches : allSwitches.filter(s => s.id !== "comments");
 
     const hasNotes = notes.trim().length > 0;
     const builtFrom = [
@@ -318,10 +317,10 @@ export function NewScreen() {
             sources: {
                 documentIds: docs,
                 searchFiles,
-                prospects: growthSources && prospects && (offered?.prospects ?? 0) > 0,
+                prospects: prospects && (offered?.prospects ?? 0) > 0,
                 prospectSegmentId: prospectSegment === "all" ? null : prospectSegment,
                 prospectIds,
-                brandComments: growthSources && brandComments && (offered?.brandComments ?? 0) > 0,
+                brandComments: brandSources && brandComments && (offered?.brandComments ?? 0) > 0,
                 companyProfile: profileOn,
                 notes: notes.trim(),
             },
@@ -411,7 +410,7 @@ export function NewScreen() {
                             </h2>
                             <p className="text-ink-3 mt-0.5 text-[13px]">{t("builtFromAside")}</p>
                         </div>
-                        {growthSources && prospects && (offered?.prospects ?? 0) > 0 && (
+                        {prospects && (offered?.prospects ?? 0) > 0 && (
                             <div className="border-line bg-panel flex flex-wrap items-center gap-2.5 rounded-lg border px-3 py-2.5">
                                 <Users className="text-ink-3 size-4" aria-hidden />
                                 {prospectIds.length > 0 ? (

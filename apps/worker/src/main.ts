@@ -7,6 +7,8 @@
  * 2. The Inngest serve endpoint for the remaining background verticals
  *    (trend search, prospector, founder review, predictive analysis,
  *    website crawl, document modify, reindex), moved from apps/web.
+ * 3. The scheduler loop (ADR-017): turns due jobs into runs and hands them
+ *    to Inngest, whose functions (served here) execute them.
  *
  * Boot order matters: the engine (shared composition root from apps/web)
  * must be configured before any port touches the DB or providers.
@@ -30,7 +32,18 @@ import { createLogger } from "./logger";
 // env validation runs at module load, so a static import would parse the
 // environment before the default exists.
 
+/** How often the scheduler's backlog gauges are read from Postgres. */
+const SCHEDULER_BACKLOG_REFRESH_MS = 15_000;
+
 async function main(): Promise<void> {
+    const workerDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+    // The root .env first, before anything reads the environment: the
+    // worker's own settings (the scheduler's switch among them) may be set
+    // there, and so may CHAT_MODELS_CONFIG below. Same precedence as dotenv:
+    // variables already set win, so a deployment's environment is untouched.
+    const rootEnv = path.resolve(workerDir, "../../.env");
+    if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
     const workerEnv = parseWorkerEnv();
     const logger = createLogger(workerEnv.LOG_LEVEL);
 
@@ -42,12 +55,6 @@ async function main(): Promise<void> {
     // relative path degrades gracefully instead of crash-looping the container.
     // Startup-time resolution only — never mutated after boot.
     {
-        const workerDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-        // The root .env is otherwise loaded only when ~/env is imported below —
-        // after this block — so a CHAT_MODELS_CONFIG set there lost to the
-        // default. Same precedence as dotenv: variables already set win.
-        const rootEnv = path.resolve(workerDir, "../../.env");
-        if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
         const resolved = resolveChatModelsConfig({
             configured: process.env.CHAT_MODELS_CONFIG,
             workerDir,
@@ -79,6 +86,9 @@ async function main(): Promise<void> {
         { createStorageDeletionPort },
         { createMetricsHandler },
         { env },
+        { getSchedulerRuntime },
+        { refreshSchedulerBacklog },
+        { startBacklogGauges, startSchedulerLoop },
     ] = await Promise.all([
         import("./inngest"),
         import("./ports/ingestion"),
@@ -88,6 +98,9 @@ async function main(): Promise<void> {
         import("./ports/storage-deletion"),
         import("./metrics-http"),
         import("~/env"),
+        import("~/server/scheduler/runtime"),
+        import("~/server/metrics/scheduler"),
+        import("./scheduler-loop"),
     ]);
 
     const clock = { now: () => new Date() };
@@ -110,6 +123,38 @@ async function main(): Promise<void> {
 
     let stopping = false;
     let tickRunning = false;
+
+    // Built before the Inngest handler so the scheduler's functions log
+    // through the worker's JSON logger from their first step.
+    // The tick interval goes in so that no slot counts as missed merely
+    // because this loop looks for due jobs less often than a job's grace.
+    const scheduler = getSchedulerRuntime({ logger, tickMs: workerEnv.SCHEDULER_TICK_MS });
+    const schedulerLoop = workerEnv.SCHEDULER_ENABLED
+        ? startSchedulerLoop({
+              scheduler,
+              logger,
+              tickMs: workerEnv.SCHEDULER_TICK_MS,
+              reconcileMs: workerEnv.SCHEDULER_RECONCILE_INTERVAL_MS,
+          })
+        : null;
+    // On its own timer, and on every worker whether or not it runs the loop:
+    // the gauges have to keep reporting when the loop is the thing that stopped.
+    const schedulerBacklogGauges = startBacklogGauges({
+        refresh: () => refreshSchedulerBacklog(scheduler),
+        logger,
+        everyMs: SCHEDULER_BACKLOG_REFRESH_MS,
+    });
+    logger.info(
+        {
+            enabled: workerEnv.SCHEDULER_ENABLED,
+            tickMs: workerEnv.SCHEDULER_TICK_MS,
+            reconcileMs: workerEnv.SCHEDULER_RECONCILE_INTERVAL_MS,
+            workflows: scheduler.registry.list().map(w => `${w.subapp}/${w.name}`),
+        },
+        workerEnv.SCHEDULER_ENABLED
+            ? "scheduler loop starting"
+            : "scheduler loop disabled (SCHEDULER_ENABLED); this worker still runs scheduler functions"
+    );
 
     const inngestHandler = createInngestHandler();
     const metricsHandler = createMetricsHandler({
@@ -151,7 +196,17 @@ async function main(): Promise<void> {
                     }
                     const dead = await outbox.countDead();
                     res.writeHead(200, { "Content-Type": "application/json" });
-                    res.end(JSON.stringify({ status: "ready", deadOutboxEvents: dead }));
+                    res.end(
+                        JSON.stringify({
+                            status: "ready",
+                            deadOutboxEvents: dead,
+                            // Reported, not gating: a stalled scheduler loop must
+                            // not take ingestion out of rotation with it.
+                            scheduler: schedulerLoop
+                                ? { enabled: true, ...schedulerLoop.status() }
+                                : { enabled: false },
+                        })
+                    );
                 } catch (error) {
                     res.writeHead(503, { "Content-Type": "application/json" });
                     res.end(
@@ -279,7 +334,17 @@ async function main(): Promise<void> {
         stopping = true;
         logger.info({ signal }, "worker shutting down");
         clearInterval(reclaimTimer);
+        schedulerBacklogGauges.stop();
         server.close();
+        // Stop scheduling first. A pass in flight finishes (a send in flight
+        // is bounded by its own timeout); anything it did not reach is still
+        // due for the next worker.
+        if (schedulerLoop) {
+            await Promise.race([
+                schedulerLoop.stop(),
+                new Promise(resolve => setTimeout(resolve, 10_000)),
+            ]);
+        }
         // Let an in-flight tick finish its current handler before closing the
         // pool — but never block past the deadline: an unconditional `await loop`
         // here would wait for the in-flight handler regardless, making the 30s

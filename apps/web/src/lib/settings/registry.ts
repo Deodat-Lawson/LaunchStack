@@ -75,6 +75,14 @@ export interface SettingDefinition<T = unknown> {
  */
 export const BETA_APPS_SETTING = "labs.betaApps";
 
+/**
+ * The workspace's switch for public links (Workspace › People and access,
+ * ADR-016). Off, every public link stops opening and none can be made; on
+ * again, the links that were live open again. Read by
+ * `~/server/workspace/public-links`.
+ */
+export const PUBLIC_LINKS_SETTING = "sharing.publicLinks";
+
 const RETENTION_DAYS_OPTIONS = [
     { value: null, key: "forever", label: "Keep forever" },
     { value: 30, key: "days30", label: "30 days" },
@@ -273,6 +281,28 @@ export const SETTINGS: readonly SettingDefinition[] = [
         bound: true,
     },
     {
+        key: PUBLIC_LINKS_SETTING,
+        section: "people",
+        label: "Public links",
+        description:
+            "Lets people who manage a file make a link anyone can open without signing in, to send to someone outside the workspace or to an AI agent.",
+        consequence:
+            "Turning it off stops every public link from opening at once. Turning it back on makes the links that were live open again.",
+        aliases: [
+            "public link",
+            "share link",
+            "anyone with the link",
+            "external sharing",
+            "publish",
+            "公开链接",
+        ],
+        scopes: ["workspace"],
+        permission: "settings.manage",
+        schema: z.boolean(),
+        default: true,
+        control: { kind: "switch" },
+    },
+    {
         key: "agents.defaultAutonomy",
         section: "agents",
         label: "Default autonomy for agents",
@@ -358,15 +388,17 @@ export const SETTINGS: readonly SettingDefinition[] = [
     {
         // Read by `useStudioAccess` (which apps a person sees) and by
         // `~/server/beta-apps` (whether the apps' APIs answer). The apps are
-        // the Studio entries marked `beta` in `_workspace/types.ts`.
+        // the Studio entries marked `beta` in `_workspace/types.ts` (Vantage)
+        // and the places in `~/lib/tool-app/beta-places` (Growth's Brand).
+        // Prospects, the rest of Growth, is not behind it.
         key: BETA_APPS_SETTING,
         section: "labs",
         label: "Beta apps",
         description:
-            "Shows the apps that are still being built: Growth and Vantage. Off, they are hidden for everyone in the workspace and their data is kept as it is.",
+            "Shows the apps that are still being built: Brand (in Growth) and Vantage. Off, they are hidden for everyone in the workspace and their data is kept as it is. Prospects, the rest of Growth, is always on.",
         consequence:
-            "Turning it off hides Growth and Vantage for everyone at once. Posts already scheduled in Growth still go out.",
-        aliases: ["beta", "growth", "vantage", "brand", "prospects", "unfinished", "preview"],
+            "Turning it off hides Brand and Vantage for everyone at once. Posts already scheduled in Brand still go out.",
+        aliases: ["beta", "vantage", "brand", "unfinished", "preview"],
         scopes: ["workspace"],
         permission: "settings.manage",
         schema: z.boolean(),

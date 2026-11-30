@@ -6,8 +6,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { ReadablePage } from "@launchstack/tools/web-research";
+import type { PageLink, ReadablePage } from "@launchstack/tools/web-research";
 
+import { gather } from "../gather";
 import type { PlanInput } from "../plan";
 import type { PartnerOrgRecord, ProgramRecord } from "../types";
 import { countriesMentioned, nativeTermsFor, overpassAreas } from "./geo";
@@ -25,8 +26,14 @@ import { fakeEmbed } from "../semantic.fixture";
 import { searchNominatim } from "./nominatim";
 import { locateCity, photonAreas, photonTagsFor, searchPhoton } from "./photon";
 import { buildKeylessPlan, keywordsFor } from "./plan";
-import { createKeylessPorts } from "./ports";
-import { extractFacts, firstDescription, profileFromPages } from "./profile";
+import { createFakeMap, fakePopulation, noWait } from "./map.fixture";
+import { createMemoryPlacePoolStore } from "./pool";
+import {
+    DEFAULT_SWEEP_REQUESTS_PER_RUN,
+    createKeylessPorts,
+    readSweepRequestsPerRun,
+} from "./ports";
+import { extractFacts, firstDescription, profileFromPages, readSite } from "./profile";
 
 const urlOf = (input: RequestInfo | URL): string =>
     typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -496,7 +503,7 @@ describe("Photon + OSM API", () => {
                 );
             return new Response("nope", { status: 404 });
         };
-        expect(await locateCity("Amsterdam", "NL", { fetchImpl })).toEqual({
+        expect(await locateCity("Amsterdam", "NL", { fetchImpl })).toMatchObject({
             lat: 52.37,
             lon: 4.9,
         });
@@ -525,20 +532,27 @@ describe("Photon + OSM API", () => {
 });
 
 describe("page profiler", () => {
-    const page = (url: string, title: string, text: string): ReadablePage => ({
+    const page = (url: string, title: string, text: string, links?: PageLink[]): ReadablePage => ({
         url,
         finalUrl: url,
         status: 200,
         contentType: "text/html",
         title,
         text,
+        ...(links ? { links } : {}),
         truncated: false,
         fetchedAt: new Date().toISOString(),
     });
     const home = page(
         "https://bocca.example/",
         "Bocca Coffee Roasters",
-        "Menu Shop Wholesale About Contact. Bocca is a specialty coffee roaster in Amsterdam supplying cafés, restaurants and offices across the Netherlands and Belgium with freshly roasted beans. We are a wholesaler for over 400 hospitality customers. Certified organic (EU Organic) and Fairtrade. Contact wholesale@bocca.example for prices. © 2026"
+        "Menu Shop Wholesale About Contact. Bocca is a specialty coffee roaster in Amsterdam supplying cafés, restaurants and offices across the Netherlands and Belgium with freshly roasted beans. We are a wholesaler for over 400 hospitality customers. Certified organic (EU Organic) and Fairtrade. Contact wholesale@bocca.example for prices. © 2026",
+        [
+            { url: "https://bocca.example/", text: "Home" },
+            { url: "https://bocca.example/shop", text: "Shop" },
+            { url: "https://bocca.example/about", text: "About" },
+            { url: "https://instagram.com/bocca", text: "Instagram" },
+        ]
     );
     const about = page(
         "https://bocca.example/about",
@@ -659,6 +673,216 @@ describe("page profiler", () => {
         ]);
         expect(recorded.every(e => e.sourceUrl.startsWith("https://bocca.example/"))).toBe(true);
         expect(result.modelId).toBe("keyless/page-reader");
+        expect(result.promptVersion).toBe("keyless-profile/v2");
+    });
+
+    describe("which pages it reads", () => {
+        const body =
+            "Welkom bij Bocca. Wij branden specialty koffie in Amsterdam voor horeca en kantoren in heel Nederland, elke week vers en met de hand verpakt.";
+        const site = "https://bocca.example";
+        const site_ = (path: string): string => `${site}${path}`;
+        const input = { org, seedUrls: [site_("/")] };
+        /** A `fetchPage` over a map of pages; anything else is a 404. Records what was asked. */
+        const serve = (pages: Record<string, ReadablePage>) => {
+            const asked: string[] = [];
+            const fetchPage = async (url: string): Promise<ReadablePage> => {
+                asked.push(url);
+                const found = pages[url];
+                if (!found) throw new Error("404");
+                return found;
+            };
+            return { asked, fetchPage };
+        };
+
+        it("follows the homepage's own links, best words first, and never guesses a path", async () => {
+            const linked = page(site_("/"), "Bocca", body, [
+                { url: site_("/"), text: "Home" },
+                { url: site_("/webshop"), text: "Webshop" },
+                { url: site_("/nieuws"), text: "Nieuws" },
+                { url: site_("/het-verhaal-van-bocca"), text: "Over ons" },
+                { url: site_("/werken-bij"), text: "Werken bij Bocca" },
+                { url: site_("/klantenservice/bereik-ons"), text: "Contact" },
+                { url: site_("/mijn-account"), text: "Inloggen" },
+                { url: site_("/colofon"), text: "Colofon" },
+                { url: "https://instagram.com/bocca", text: "Instagram" },
+            ]);
+            const { asked, fetchPage } = serve({
+                [site_("/")]: linked,
+                [site_("/klantenservice/bereik-ons")]: page(
+                    site_("/klantenservice/bereik-ons"),
+                    "Contact",
+                    `${body} Mail naar verkoop@bocca.example.`
+                ),
+                [site_("/colofon")]: page(site_("/colofon"), "Colofon", `${body} KvK 12345678.`),
+                [site_("/het-verhaal-van-bocca")]: page(
+                    site_("/het-verhaal-van-bocca"),
+                    "Over",
+                    body
+                ),
+                [site_("/werken-bij")]: page(site_("/werken-bij"), "Vacatures", body),
+            });
+            const read = await readSite({ fetchPage }, input);
+            // Contact, then the imprint, then about: the paths say none of that, the words do.
+            expect(asked).toEqual([
+                site_("/"),
+                site_("/klantenservice/bereik-ons"),
+                site_("/colofon"),
+                site_("/het-verhaal-van-bocca"),
+            ]);
+            expect(read.requested).toEqual(asked);
+            expect(read.pages).toHaveLength(4);
+            expect(read.guessed).toBe(false);
+        });
+
+        it("guesses paths only when the homepage has no link to follow", async () => {
+            const bare = page(site_("/"), "Bocca", body, [
+                { url: site_("/"), text: "Bocca" },
+                { url: site_("/login"), text: "Log in" },
+                { url: "https://instagram.com/bocca", text: "Instagram" },
+            ]);
+            const contact = page(site_("/contact"), "Contact", `${body} Bel 020 123 45 67.`);
+            const { asked, fetchPage } = serve({
+                [site_("/")]: bare,
+                [site_("/contact")]: contact,
+            });
+            const read = await readSite({ fetchPage }, input);
+            expect(asked).toEqual([
+                site_("/"),
+                site_("/contact"),
+                site_("/kontakt"),
+                site_("/about"),
+            ]);
+            expect(read.guessed).toBe(true);
+            expect(read.pages).toEqual([bare, contact]);
+
+            // One link is enough to stop guessing, even when it leaves requests unused.
+            const one = serve({
+                [site_("/")]: page(site_("/"), "Bocca", body, [
+                    { url: site_("/koffie"), text: "Onze koffie" },
+                ]),
+            });
+            const single = await readSite({ fetchPage: one.fetchPage }, input);
+            expect(one.asked).toEqual([site_("/"), site_("/koffie")]);
+            expect(single.guessed).toBe(false);
+        });
+
+        it("counts every request against the budget, whatever comes back", async () => {
+            const many = page(
+                site_("/"),
+                "Bocca",
+                body,
+                ["contact", "about", "team", "careers", "products", "blog"].map(word => ({
+                    url: site_(`/${word}`),
+                    text: word,
+                }))
+            );
+            const thin = page(site_("/about"), "About", "Coming soon.");
+            const gone = { ...page(site_("/team"), "Not found", body), status: 404 };
+            const { asked, fetchPage } = serve({
+                [site_("/")]: many,
+                [site_("/about")]: thin,
+                [site_("/team")]: gone,
+                [site_("/careers")]: page(site_("/careers"), "Careers", body),
+            });
+            // /contact throws, /about is too thin to read, /team is a 404 page: three requests, no page.
+            const read = await readSite({ fetchPage }, input);
+            expect(asked).toEqual([site_("/"), site_("/contact"), site_("/about"), site_("/team")]);
+            expect(read.pages).toEqual([many]);
+
+            const wider = serve({
+                [site_("/")]: many,
+                [site_("/careers")]: page(site_("/careers"), "Careers", body),
+            });
+            const more = await readSite({ fetchPage: wider.fetchPage }, input, { maxRequests: 6 });
+            expect(wider.asked).toHaveLength(6);
+            expect(more.pages.map(p => p.finalUrl)).toEqual([site_("/"), site_("/careers")]);
+
+            const none = serve({ [site_("/")]: many });
+            await readSite({ fetchPage: none.fetchPage }, input, { maxRequests: 1 });
+            expect(none.asked).toEqual([site_("/")]);
+        });
+
+        it("does not spend a request on a page it already read through a redirect", async () => {
+            const linked = page(site_("/"), "Bocca", body, [
+                { url: site_("/contact-us"), text: "Contact" },
+                { url: site_("/contact"), text: "Contact page" },
+                { url: site_("/about"), text: "About" },
+                { url: site_("/team"), text: "Team" },
+                { url: site_("/jobs"), text: "Jobs" },
+            ]);
+            const { asked, fetchPage } = serve({
+                [site_("/")]: linked,
+                // /contact-us answers as /contact.
+                [site_("/contact-us")]: {
+                    ...page(site_("/contact"), "Contact", `${body} Bel ons.`),
+                    url: site_("/contact-us"),
+                },
+                [site_("/about")]: page(site_("/about"), "About", `${body} Sinds 2000.`),
+                [site_("/team")]: page(site_("/team"), "Team", `${body} Ons team.`),
+            });
+            const read = await readSite({ fetchPage }, input);
+            expect(asked).toEqual([
+                site_("/"),
+                site_("/contact-us"),
+                site_("/about"),
+                site_("/team"),
+            ]);
+            expect(read.pages).toHaveLength(4);
+        });
+
+        it("reads nothing more when the homepage cannot be read, or the run was stopped", async () => {
+            const down = serve({});
+            const read = await readSite({ fetchPage: down.fetchPage }, input);
+            expect(down.asked).toEqual([site_("/")]);
+            expect(read).toEqual({ pages: [], requested: [site_("/")], guessed: false });
+
+            const stopped = new AbortController();
+            stopped.abort();
+            const idle = serve({ [site_("/")]: home });
+            await readSite({ fetchPage: idle.fetchPage, signal: stopped.signal }, input);
+            expect(idle.asked).toEqual([]);
+        });
+    });
+
+    it("reads within the request budget its ports were given", async () => {
+        const run = async (requestsPerCandidate?: number): Promise<string[]> => {
+            const asked: string[] = [];
+            const ports = createKeylessPorts(
+                requestsPerCandidate === undefined ? {} : { requestsPerCandidate }
+            );
+            await ports.profile!(
+                {
+                    model: ports.model,
+                    fetchPage: async (url: string) => {
+                        asked.push(url);
+                        if (url === "https://bocca.example/") return home;
+                        if (url === "https://bocca.example/about") return about;
+                        throw new Error("404");
+                    },
+                    searchWeb: null,
+                    searchPlaces: null,
+                    tradeData: null,
+                    recordEvidence: async () => asked.length,
+                },
+                {
+                    program,
+                    sellerSummary: "Acme Roasters",
+                    org,
+                    kind: "wholesaler",
+                    territory: { country: "NL" },
+                    seedUrls: ["https://bocca.example/"],
+                    hsCodes: [],
+                }
+            );
+            return asked;
+        };
+        // The homepage links two pages of its own: about, then the shop.
+        expect(await run()).toEqual([
+            "https://bocca.example/",
+            "https://bocca.example/about",
+            "https://bocca.example/shop",
+        ]);
+        expect(await run(2)).toEqual(["https://bocca.example/", "https://bocca.example/about"]);
     });
 
     it("leaves roles empty when the site names none instead of echoing the requested kind", async () => {
@@ -779,6 +1003,410 @@ describe("keyless ports", () => {
         expect(ports.searchWeb).toBeNull();
         const { plan } = await ports.plan!(planInput);
         expect(plan.queries.filter(q => q.kind === "place")).toHaveLength(2);
-        // Three stubbed sources in turn, with the profiler's polite pauses.
     }, 20_000);
 });
+
+describe("keyless place search", () => {
+    const bicycles = {
+        query: "bicycle shop",
+        categoryIds: ['["shop"="bicycle"]'],
+        territory: { country: "NL" },
+    };
+    const quiet = <T>(work: () => Promise<T>): Promise<T> => {
+        const info = console.info;
+        console.info = () => undefined;
+        return work().finally(() => {
+            console.info = info;
+        });
+    };
+
+    it("hands the whole pool to ranking, not the first 40, one place per website", async () => {
+        const places = fakePopulation(700);
+        const map = createFakeMap(places);
+        const ports = createKeylessPorts({
+            fetchImpl: map.fetchImpl,
+            placePools: createMemoryPlacePoolStore(),
+            throttle: noWait,
+        });
+        const found = await quiet(() => ports.searchPlaces!(bicycles));
+        const withSite = places.filter(p => p.website ?? p.contactWebsite);
+        expect(found).toHaveLength(withSite.length);
+        expect(found.length).toBeGreaterThan(400);
+        expect(new Set(found.map(p => p.website)).size).toBe(found.length);
+        expect(found[0]).toMatchObject({
+            fsqId: expect.stringMatching(/^osm:(node|way)\/\d+$/),
+            categories: [{ id: "shop=bicycle", name: "bicycle" }],
+            roles: ["retailer"],
+        });
+        // Overpass was asked first and answered: Photon was never needed.
+        expect(map.calls).toEqual(["overpass overpass-api.de"]);
+    });
+
+    it("cuts a pool larger than the limit instead of passing thousands on", async () => {
+        const map = createFakeMap(fakePopulation(700));
+        const ports = createKeylessPorts({
+            fetchImpl: map.fetchImpl,
+            placePools: createMemoryPlacePoolStore(),
+            throttle: noWait,
+            placesPerTerritory: 100,
+        });
+        expect(await quiet(() => ports.searchPlaces!(bicycles))).toHaveLength(100);
+    });
+
+    it("sweeps Photon when Overpass is down, within the run's request cap, and resumes on the next run", async () => {
+        const places = fakePopulation(700);
+        const map = createFakeMap(places, { overpass: 504 });
+        const placePools = createMemoryPlacePoolStore();
+        const run = () =>
+            createKeylessPorts({
+                fetchImpl: map.fetchImpl,
+                placePools,
+                throttle: noWait,
+                sweepRequestsPerRun: 40,
+            });
+        const first = await quiet(() => run().searchPlaces!(bicycles));
+        expect(map.sweepUrls()).toHaveLength(40);
+        expect(first.length).toBeGreaterThan(40);
+
+        const second = await quiet(() => run().searchPlaces!(bicycles));
+        expect(map.sweepUrls()).toHaveLength(80);
+        expect(new Set(map.sweepUrls()).size).toBe(80);
+        expect(second.length).toBeGreaterThan(first.length);
+        // The first run's places are all still there.
+        const secondIds = new Set(second.map(p => p.fsqId));
+        expect(first.every(p => secondIds.has(p.fsqId))).toBe(true);
+    });
+
+    it("tells the run when a pool is not the whole territory yet, and stops telling it once it is", async () => {
+        const places = fakePopulation(700);
+        const map = createFakeMap(places, { overpass: 504 });
+        const placePools = createMemoryPlacePoolStore();
+        const gathered = () => {
+            const ports = createKeylessPorts({
+                fetchImpl: map.fetchImpl,
+                placePools,
+                throttle: noWait,
+                sweepRequestsPerRun: 40,
+            });
+            return quiet(() =>
+                gather(
+                    [
+                        {
+                            kind: "place",
+                            territory: { country: "NL" },
+                            partnerKind: "retailer",
+                            query: bicycles.query,
+                            label: "openstreetmap",
+                            rationale: "r",
+                            categoryIds: bicycles.categoryIds,
+                        },
+                    ],
+                    {
+                        searchWeb: null,
+                        searchPlaces: query =>
+                            ports.searchPlaces!({
+                                query: query.query,
+                                categoryIds: query.categoryIds,
+                                territory: query.territory,
+                            }),
+                        tradeData: null,
+                        hsCodes: [],
+                    }
+                )
+            );
+        };
+        // Overpass is down and 40 requests are not the whole sweep.
+        const first = await gathered();
+        expect(first.sources.find(s => s.source === "place")).toMatchObject({
+            status: "degraded",
+            detail: "more places on the next run",
+        });
+        expect(first.mentions.length).toBeGreaterThan(40);
+
+        // Overpass answers on a later run: the pool is complete and the source reads ok.
+        map.options.overpass = "answers";
+        const later = await gathered();
+        const source = later.sources.find(s => s.source === "place")!;
+        expect(source.status).toBe("ok");
+        expect(source.detail).toBeUndefined();
+        expect(later.mentions.length).toBeGreaterThan(first.mentions.length);
+    });
+
+    it("says more places are to come even when the run's requests found none yet", async () => {
+        // Four kinds are 104 whole-country boxes; ten requests answer the first ten, all
+        // empty. Overpass, which the name search then tries city by city, is down: that is
+        // not a failed search while the sweep is being answered and has more to ask.
+        const map = createFakeMap(fakePopulation(50, { tag: "shop:outdoor" }), { overpass: 504 });
+        const ports = createKeylessPorts({
+            fetchImpl: map.fetchImpl,
+            placePools: createMemoryPlacePoolStore(),
+            throttle: noWait,
+            sweepRequestsPerRun: 10,
+        });
+        const found = await quiet(() =>
+            gather(
+                [
+                    {
+                        kind: "place",
+                        territory: { country: "DE" },
+                        partnerKind: "retailer",
+                        query: "bicycle shop",
+                        label: "openstreetmap",
+                        rationale: "r",
+                        categoryIds: ["a", "b", "c", "d"].map(v => `["shop"="${v}"]`),
+                    },
+                ],
+                {
+                    searchWeb: null,
+                    searchPlaces: q =>
+                        ports.searchPlaces!({
+                            query: q.query,
+                            categoryIds: q.categoryIds,
+                            territory: q.territory,
+                        }),
+                    tradeData: null,
+                    hsCodes: [],
+                }
+            )
+        );
+        expect(map.sweepUrls()).toHaveLength(10);
+        expect(found.sources.find(s => s.source === "place")).toMatchObject({
+            status: "degraded",
+            results: 0,
+            detail: "more places on the next run",
+        });
+    });
+
+    it("says it could not list every place, not that more will come, when a later run has nothing left to ask", async () => {
+        const named = [
+            {
+                osm_type: "node",
+                osm_id: 7,
+                name: "Koffiebranderij Blanche Dael",
+                lat: "50.85",
+                lon: "5.69",
+                category: "shop",
+                type: "coffee",
+                extratags: { website: "https://blanchedael.example" },
+                address: { city: "Maastricht" },
+            },
+        ];
+        /** No tagged place anywhere; Nominatim knows one by name. */
+        const onlyByName = () => {
+            const map = createFakeMap([], { overpass: "empty" });
+            const fetchImpl: typeof fetch = (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.href
+                          : input.url;
+                return new URL(url).hostname === "nominatim.openstreetmap.org"
+                    ? Promise.resolve(new Response(JSON.stringify(named)))
+                    : map.fetchImpl(input, init);
+            };
+            return { map, fetchImpl };
+        };
+        const placeSource = async (
+            ports: ReturnType<typeof createKeylessPorts>,
+            query: { query: string; categoryIds: string[]; territory: { country: string } }
+        ) => {
+            const result = await quiet(() =>
+                gather(
+                    [
+                        {
+                            kind: "place",
+                            territory: query.territory,
+                            partnerKind: "retailer",
+                            query: query.query,
+                            label: "openstreetmap",
+                            rationale: "r",
+                            categoryIds: query.categoryIds,
+                        },
+                    ],
+                    {
+                        searchWeb: null,
+                        searchPlaces: q =>
+                            ports.searchPlaces!({
+                                query: q.query,
+                                categoryIds: q.categoryIds,
+                                territory: q.territory,
+                            }),
+                        tradeData: null,
+                        hsCodes: [],
+                    }
+                )
+            );
+            return result.sources.find(s => s.source === "place")!;
+        };
+
+        // No category was chosen: Overpass has answered and there is no tag to sweep by.
+        const noTag = onlyByName();
+        const first = await placeSource(
+            createKeylessPorts({
+                fetchImpl: noTag.fetchImpl,
+                placePools: createMemoryPlacePoolStore(),
+                throttle: noWait,
+            }),
+            { query: "specialty coffee", categoryIds: [], territory: { country: "NL" } }
+        );
+        expect(first).toMatchObject({
+            status: "degraded",
+            results: 1,
+            detail: "not every place could be listed",
+        });
+
+        // A large country is only ever swept, and this deployment asks Photon nothing.
+        const noPhoton = onlyByName();
+        const second = await placeSource(
+            createKeylessPorts({
+                fetchImpl: noPhoton.fetchImpl,
+                placePools: createMemoryPlacePoolStore(),
+                throttle: noWait,
+                sweepRequestsPerRun: 0,
+            }),
+            {
+                query: "specialty coffee",
+                categoryIds: ['["shop"="coffee"]'],
+                territory: { country: "DE" },
+            }
+        );
+        expect(noPhoton.map.count("photon")).toBe(0);
+        expect(second).toMatchObject({
+            status: "degraded",
+            results: 1,
+            detail: "not every place could be listed",
+        });
+    });
+
+    it("shares one run's cap between the territories it planned", async () => {
+        const places = [
+            ...fakePopulation(400),
+            ...fakePopulation(400, {
+                country: "BE",
+                box: [2.5, 49.45, 6.45, 51.55],
+                firstId: 5_000,
+            }),
+        ];
+        const map = createFakeMap(places, { overpass: 504 });
+        const ports = createKeylessPorts({
+            fetchImpl: map.fetchImpl,
+            placePools: createMemoryPlacePoolStore(),
+            throttle: noWait,
+            sweepRequestsPerRun: 60,
+            embed: null,
+        });
+        const { plan } = await createPlanFor(ports, [{ country: "NL" }, { country: "BE" }]);
+        expect(plan.queries.filter(q => q.kind === "place")).toHaveLength(2);
+        await quiet(() => ports.searchPlaces!(bicycles));
+        expect(map.sweepUrls()).toHaveLength(30);
+        await quiet(() => ports.searchPlaces!({ ...bicycles, territory: { country: "BE" } }));
+        // 30 each: the cap is the run's, whatever the number of territories.
+        expect(map.sweepUrls()).toHaveLength(60);
+        // A third query in the same run has nothing left to send: not a sweep
+        // request, and not the name search's Photon requests either.
+        await quiet(() =>
+            ports.searchPlaces!({ ...bicycles, categoryIds: ['["shop"="sports"]'] }).catch(() => [])
+        );
+        expect(map.sweepUrls()).toHaveLength(60);
+        expect(map.count("photon")).toBe(60);
+    });
+
+    it("reads the request cap from the environment", () => {
+        expect(DEFAULT_SWEEP_REQUESTS_PER_RUN).toBe(64);
+        expect(readSweepRequestsPerRun({})).toBe(64);
+        expect(readSweepRequestsPerRun({ PROSPECTS_PLACE_SWEEP_REQUESTS: " 120 " })).toBe(120);
+        // Zero: Photon is asked nothing; Overpass only.
+        expect(readSweepRequestsPerRun({ PROSPECTS_PLACE_SWEEP_REQUESTS: "0" })).toBe(0);
+        expect(readSweepRequestsPerRun({ PROSPECTS_PLACE_SWEEP_REQUESTS: "100000" })).toBe(500);
+        expect(readSweepRequestsPerRun({ PROSPECTS_PLACE_SWEEP_REQUESTS: "many" })).toBe(64);
+        expect(readSweepRequestsPerRun({ PROSPECTS_PLACE_SWEEP_REQUESTS: "-5" })).toBe(64);
+    });
+
+    it("looks for the segment's words in place names when nothing carries its tags", async () => {
+        const nameSearch = (sweepRequestsPerRun?: number) => {
+            const calls: string[] = [];
+            const fetchImpl: typeof fetch = async url => {
+                const u = urlOf(url);
+                calls.push(new URL(u).hostname);
+                if (u.includes("overpass")) return new Response(JSON.stringify({ elements: [] }));
+                if (u.includes("photon")) return new Response(JSON.stringify({ features: [] }));
+                if (u.includes("nominatim"))
+                    return new Response(
+                        JSON.stringify([
+                            {
+                                osm_type: "node",
+                                osm_id: 7,
+                                name: "Koffiebranderij Blanche Dael",
+                                lat: "50.85",
+                                lon: "5.69",
+                                category: "shop",
+                                type: "coffee",
+                                extratags: { website: "https://blanchedael.example" },
+                                address: { city: "Maastricht" },
+                            },
+                        ])
+                    );
+                return new Response("not found", { status: 404 });
+            };
+            const ports = createKeylessPorts({
+                fetchImpl,
+                placePools: createMemoryPlacePoolStore(),
+                throttle: noWait,
+                sweepRequestsPerRun,
+            });
+            const found = quiet(() =>
+                ports.searchPlaces!({
+                    query: "specialty coffee",
+                    categoryIds: ['["shop"="coffee"]'],
+                    territory: { country: "NL" },
+                })
+            );
+            return { calls, found };
+        };
+
+        const { calls, found } = nameSearch();
+        expect((await found).map(p => p.name)).toEqual(["Koffiebranderij Blanche Dael"]);
+        // Overpass first; then Photon (the sweep finds nothing, then the name
+        // search); Nominatim last.
+        expect(calls[0]).toBe("overpass-api.de");
+        const photon = calls.filter(host => host === "photon.komoot.io").length;
+        // 26 letters, then a city lookup for each of the three largest cities.
+        expect(photon).toBe(26 + 3);
+        expect(calls.lastIndexOf("nominatim.openstreetmap.org")).toBeGreaterThan(
+            calls.lastIndexOf("photon.komoot.io")
+        );
+
+        // The cap holds for the name search too: with a cap of 27, one lookup; with 0, none.
+        const tight = nameSearch(27);
+        await tight.found;
+        expect(tight.calls.filter(host => host === "photon.komoot.io")).toHaveLength(27);
+        const none = nameSearch(0);
+        expect((await none.found).map(p => p.name)).toEqual(["Koffiebranderij Blanche Dael"]);
+        expect(none.calls).not.toContain("photon.komoot.io");
+    });
+
+    it("fails the source, with the reason, when no server answers and nothing is found", async () => {
+        const map = createFakeMap([], { overpass: 504, photonFails: () => true });
+        const ports = createKeylessPorts({
+            fetchImpl: map.fetchImpl,
+            placePools: createMemoryPlacePoolStore(),
+            throttle: noWait,
+        });
+        await expect(quiet(() => ports.searchPlaces!(bicycles))).rejects.toThrow(
+            /Overpass did not answer \(overpass-api\.de: Overpass 504/
+        );
+    });
+});
+
+/** The keyless plan for a segment with these territories, through the ports. */
+async function createPlanFor(
+    ports: ReturnType<typeof createKeylessPorts>,
+    territories: Array<{ country: string }>
+) {
+    return ports.plan!({
+        ...planInput,
+        program: { ...program, targetTerritories: territories },
+        territories,
+    });
+}

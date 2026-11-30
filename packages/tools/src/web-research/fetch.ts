@@ -10,7 +10,9 @@
  *    cannot reach an internal service;
  *  - redirects are followed manually, at most three, each re-checked;
  *  - bodies are capped (2 MB default) and the cap is reported, not hidden;
- *  - scripts, styles and markup are stripped; whitespace is collapsed.
+ *  - scripts, styles and markup are stripped; whitespace is collapsed;
+ *  - the page's links are kept beside the text, each with its target and
+ *    its words, so a caller can follow a site's own navigation.
  *
  * Page content is *data*. Callers hand it to a model as untrusted text.
  */
@@ -21,6 +23,17 @@ import { Agent, fetch as undiciFetch } from "undici";
 
 import { ToolError } from "../contract";
 
+/** One link of a fetched page. */
+export interface PageLink {
+    /** Where it points: an absolute http(s) URL, without its fragment. */
+    url: string;
+    /**
+     * The link's words: its visible text, or for an icon link its aria-label,
+     * title or image alt. Empty when it has none.
+     */
+    text: string;
+}
+
 export interface ReadablePage {
     /** The URL requested. */
     url: string;
@@ -30,6 +43,14 @@ export interface ReadablePage {
     contentType: string | null;
     title: string | null;
     text: string;
+    /**
+     * Every link of the page in document order, relative targets resolved
+     * against the URL that answered. `text` keeps a link's words but only an
+     * absolute target, so the page's own navigation is read from here. Absent
+     * when the response was not HTML, or when a page did not come from
+     * `fetchReadable`.
+     */
+    links?: PageLink[];
     /** True when the body was cut at `maxBytes`. */
     truncated: boolean;
     fetchedAt: string;
@@ -111,18 +132,73 @@ export function isPrivateAddress(address: string): boolean {
         return PRIVATE_V4.some(([base, bits]) => inCidr(ip, base, bits));
     }
     if (kind === 6) {
-        const lower = address.toLowerCase();
-        if (lower === "::" || lower === "::1") return true;
-        // IPv4-mapped (::ffff:a.b.c.d) — judge the embedded v4.
-        const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(lower);
-        if (mapped) return isPrivateAddress(mapped[1]!);
-        if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // fc00::/7
-        if (/^fe[89ab]/.test(lower)) return true; // fe80::/10
-        if (lower.startsWith("ff")) return true; // multicast
-        if (lower.startsWith("2001:db8")) return true; // documentation
+        const words = ipv6Words(address);
+        if (!words) return true; // unparseable: fail closed
+        if (words.every(w => w === 0)) return true; // :: unspecified
+        if (words.slice(0, 7).every(w => w === 0) && words[7] === 1) return true; // ::1
+        // An address that carries an IPv4 is judged by that IPv4, whatever
+        // the notation: `new URL("http://[::ffff:127.0.0.1]/")` hands back
+        // the host as `::ffff:7f00:1`, which a dotted-only check let through.
+        const v4 = embeddedIPv4(words);
+        if (v4) return isPrivateAddress(v4);
+        const first = words[0]!;
+        if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
+        if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+        if ((first & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (deprecated)
+        if ((first & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+        if (first === 0x2001 && words[1] === 0x0db8) return true; // 2001:db8::/32 documentation
         return false;
     }
     return true;
+}
+
+/**
+ * An IPv6 literal as its eight 16-bit words: `::` expanded, a dotted IPv4
+ * tail (`::ffff:127.0.0.1`) folded into two words, a zone (`%eth0`) dropped,
+ * any case. Null when it is not an IPv6 address.
+ */
+function ipv6Words(address: string): number[] | null {
+    let hex = address.split("%")[0]!.toLowerCase();
+    if (isIP(hex) !== 6) return null;
+    const tail = /^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(hex);
+    if (tail) {
+        const octets = tail[2]!.split(".").map(Number);
+        if (octets.some(o => o > 255)) return null;
+        const [o1, o2, o3, o4] = octets as [number, number, number, number];
+        hex = `${tail[1]}${((o1 << 8) | o2).toString(16)}:${((o3 << 8) | o4).toString(16)}`;
+    }
+    const halves = hex.split("::");
+    if (halves.length > 2) return null;
+    const groups = (part: string) => (part === "" ? [] : part.split(":").map(g => parseInt(g, 16)));
+    let words: number[];
+    if (halves.length === 2) {
+        const left = groups(halves[0]!);
+        const right = groups(halves[1]!);
+        const fill = 8 - left.length - right.length;
+        if (fill < 0) return null;
+        words = [...left, ...new Array<number>(fill).fill(0), ...right];
+    } else {
+        words = groups(hex);
+    }
+    if (words.length !== 8 || words.some(w => Number.isNaN(w) || w < 0 || w > 0xffff)) return null;
+    return words;
+}
+
+/**
+ * The IPv4 an IPv6 address stands for, when it is in a prefix that embeds
+ * one: IPv4-mapped `::ffff:0:0/96`, IPv4-compatible `::/96`, NAT64
+ * `64:ff9b::/96` (all in the low 32 bits) and 6to4 `2002::/16` (bits 16–47).
+ */
+function embeddedIPv4(words: number[]): string | null {
+    const dotted = (hi: number, lo: number) => `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+    const zeros = (from: number, to: number) => words.slice(from, to).every(w => w === 0);
+    if (zeros(0, 5) && words[5] === 0xffff) return dotted(words[6]!, words[7]!); // mapped
+    if (zeros(0, 6)) return dotted(words[6]!, words[7]!); // compatible
+    if (words[0] === 0x0064 && words[1] === 0xff9b && zeros(2, 6)) {
+        return dotted(words[6]!, words[7]!); // NAT64
+    }
+    if (words[0] === 0x2002) return dotted(words[1]!, words[2]!); // 6to4
+    return null;
 }
 
 const defaultLookup: HostLookup = async hostname => {
@@ -349,6 +425,132 @@ export function htmlToReadableText(html: string): { title: string | null; text: 
     return { title, text };
 }
 
+/**
+ * Named entities that turn up in link words (German, Scandinavian, Dutch and
+ * French navigation, and the arrows around "next"). `decodeEntities` handles
+ * the numeric ones.
+ */
+const LINK_TEXT_ENTITIES: Record<string, string> = {
+    uuml: "ü",
+    Uuml: "Ü",
+    ouml: "ö",
+    Ouml: "Ö",
+    auml: "ä",
+    Auml: "Ä",
+    szlig: "ß",
+    oslash: "ø",
+    Oslash: "Ø",
+    aring: "å",
+    Aring: "Å",
+    aelig: "æ",
+    AElig: "Æ",
+    eacute: "é",
+    Eacute: "É",
+    egrave: "è",
+    Egrave: "È",
+    euml: "ë",
+    iuml: "ï",
+    raquo: " ",
+    laquo: " ",
+    rsaquo: " ",
+    lsaquo: " ",
+    ndash: "-",
+    mdash: "-",
+};
+
+function decodeLinkText(text: string): string {
+    return decodeEntities(text).replace(
+        /&([a-z]+);/gi,
+        (whole, name: string) =>
+            LINK_TEXT_ENTITIES[name] ?? LINK_TEXT_ENTITIES[name.toLowerCase()] ?? whole
+    );
+}
+
+const ATTRIBUTE_PATTERNS = new Map<string, RegExp>();
+
+/** The decoded value of one attribute of a tag, or null when the tag does not carry it. */
+function attributeValue(attributes: string, name: string): string | null {
+    let pattern = ATTRIBUTE_PATTERNS.get(name);
+    if (!pattern) {
+        pattern = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i");
+        ATTRIBUTE_PATTERNS.set(name, pattern);
+    }
+    const match = pattern.exec(attributes);
+    if (!match) return null;
+    return decodeLinkText(match[1] ?? match[2] ?? match[3] ?? "").trim();
+}
+
+function firstNonEmpty(...values: Array<string | null>): string {
+    for (const value of values) if (value) return value;
+    return "";
+}
+
+/** The most links kept per page; far above any real navigation. */
+const MAX_PAGE_LINKS = 5_000;
+
+/**
+ * HTML → the page's links, in document order, one entry per `<a href>`, at
+ * most `maxLinks` of them.
+ *
+ * Relative targets are resolved against `pageUrl` (or the page's `<base>`),
+ * fragments are dropped, and only http(s) targets are kept: a link to a place
+ * on the same page, a `mailto:` or a script is not somewhere a reader can go.
+ * A link drawn as an icon has no text of its own, so its aria-label, title or
+ * image alt stands in.
+ */
+export function extractPageLinks(
+    html: string,
+    pageUrl: string,
+    maxLinks: number = MAX_PAGE_LINKS
+): PageLink[] {
+    let page: URL;
+    try {
+        page = new URL(pageUrl);
+    } catch {
+        return [];
+    }
+    const body = html
+        .replace(/<!--[\s\S]*?-->/g, " ")
+        .replace(/<(script|style|template|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
+    let base = page;
+    const baseTag = /<base\b([^>]*)>/i.exec(body);
+    const baseHref = baseTag ? attributeValue(baseTag[1] ?? "", "href") : null;
+    if (baseHref) {
+        try {
+            base = new URL(baseHref, page);
+        } catch {
+            base = page;
+        }
+    }
+    const links: PageLink[] = [];
+    for (const match of body.matchAll(/<a\b([^>]*)>([\s\S]{0,4000}?)<\/a\s*>/gi)) {
+        if (links.length >= maxLinks) break;
+        const attributes = match[1] ?? "";
+        const href = attributeValue(attributes, "href");
+        if (!href || href.startsWith("#")) continue;
+        let target: URL;
+        try {
+            target = new URL(href, base);
+        } catch {
+            continue;
+        }
+        if (target.protocol !== "http:" && target.protocol !== "https:") continue;
+        target.hash = "";
+        const inner = match[2] ?? "";
+        const visible = decodeLinkText(inner.replace(/<[^>]*>/g, " "))
+            .replace(/\s+/g, " ")
+            .trim();
+        const text = firstNonEmpty(
+            visible,
+            attributeValue(attributes, "aria-label"),
+            attributeValue(attributes, "title"),
+            attributeValue(/<img\b([^>]*)>/i.exec(inner)?.[1] ?? "", "alt")
+        );
+        links.push({ url: target.href, text });
+    }
+    return links;
+}
+
 async function readBodyCapped(
     response: Response,
     maxBytes: number
@@ -461,6 +663,7 @@ export async function fetchReadable(
                 contentType,
                 title: readable.title,
                 text: readable.text,
+                ...(isHtml ? { links: extractPageLinks(raw, current.toString()) } : {}),
                 truncated,
                 fetchedAt: new Date().toISOString(),
                 ...(isHtml ? pageImages(raw, current.toString()) : { image: null, icon: null }),

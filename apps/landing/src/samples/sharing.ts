@@ -208,7 +208,7 @@ const sample: Sample = {
                 all[k] = mark;
             });
             return t(key, all)
-                .split(/([-])/)
+                .split(/([\uE000-\uE00F])/)
                 .filter(Boolean)
                 .map(part => marks.get(part) ?? document.createTextNode(part));
         }

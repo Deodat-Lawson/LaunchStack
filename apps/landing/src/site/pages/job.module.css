@@ -1,0 +1,58 @@
+/* A job's page (prototype C's pageRoute): the head with the job's line
+   colour and what you walk away with, then the stops (JobStops, styled in
+   site.css). Tokens only; the line's colour is --job from [data-hue]. */
+
+.head {
+    padding-top: var(--s-6);
+}
+.crumbs {
+    margin-bottom: var(--s-4);
+    font-size: var(--fs-small);
+}
+.crumbs a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-3);
+}
+.crumbs a:hover {
+    color: var(--ink);
+}
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s-5);
+}
+.title {
+    min-width: 0;
+}
+.title h1 {
+    font-size: clamp(32px, 3.8vw, 52px);
+    letter-spacing: var(--ls-tighter);
+    line-height: 1.05;
+    margin: 10px 0;
+}
+.kind {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--ink-3);
+}
+.out {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    color: var(--ink-2);
+    font-size: 17px;
+    max-width: 62ch;
+}
+.out > svg {
+    color: var(--ink-3);
+    position: relative;
+    top: 5px;
+}
+.note {
+    max-width: 520px;
+}

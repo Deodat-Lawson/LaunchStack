@@ -10,7 +10,9 @@
  *    cannot reach an internal service;
  *  - redirects are followed manually, at most three, each re-checked;
  *  - bodies are capped (2 MB default) and the cap is reported, not hidden;
- *  - scripts, styles and markup are stripped; whitespace is collapsed.
+ *  - scripts, styles and markup are stripped; whitespace is collapsed;
+ *  - the page's links are kept beside the text, each with its target and
+ *    its words, so a caller can follow a site's own navigation.
  *
  * Page content is *data*. Callers hand it to a model as untrusted text.
  */
@@ -21,6 +23,17 @@ import { Agent, fetch as undiciFetch } from "undici";
 
 import { ToolError } from "../contract";
 
+/** One link of a fetched page. */
+export interface PageLink {
+    /** Where it points: an absolute http(s) URL, without its fragment. */
+    url: string;
+    /**
+     * The link's words: its visible text, or for an icon link its aria-label,
+     * title or image alt. Empty when it has none.
+     */
+    text: string;
+}
+
 export interface ReadablePage {
     /** The URL requested. */
     url: string;
@@ -30,9 +43,21 @@ export interface ReadablePage {
     contentType: string | null;
     title: string | null;
     text: string;
+    /**
+     * Every link of the page in document order, relative targets resolved
+     * against the URL that answered. `text` keeps a link's words but only an
+     * absolute target, so the page's own navigation is read from here. Absent
+     * when the response was not HTML, or when a page did not come from
+     * `fetchReadable`.
+     */
+    links?: PageLink[];
     /** True when the body was cut at `maxBytes`. */
     truncated: boolean;
     fetchedAt: string;
+    /** The page's own share image (`og:image`, `twitter:image`), absolute https; null when none. */
+    image?: string | null;
+    /** The page's own icon (`apple-touch-icon`, then `icon`), absolute https; null when none. */
+    icon?: string | null;
 }
 
 export type HostLookup = (hostname: string) => Promise<string[]>;
@@ -308,6 +333,57 @@ function decodeEntities(text: string): string {
         });
 }
 
+/** An attribute of one tag, unquoted or quoted, case-insensitively. */
+function attr(tag: string, name: string): string | null {
+    const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
+    return m ? decodeEntities((m[1] ?? m[2] ?? m[3] ?? "").trim()) || null : null;
+}
+
+/** A URL from the page as an absolute https URL, or null (data:, http:, junk). */
+function absoluteHttps(raw: string | null, base: string): string | null {
+    if (!raw) return null;
+    try {
+        const url = new URL(raw, base);
+        return url.protocol === "https:" ? url.toString() : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The pictures a page names for itself in its <head>: its share image and its
+ * icon, resolved against the page's URL. Only https, so a card never loads
+ * mixed content; only what the page declares, never guessed paths.
+ */
+export function pageImages(
+    html: string,
+    pageUrl: string
+): { image: string | null; icon: string | null } {
+    const head = /<head[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? html.slice(0, 20_000);
+    const metas = head.match(/<meta\b[^>]*>/gi) ?? [];
+    const links = head.match(/<link\b[^>]*>/gi) ?? [];
+    const meta = (names: string[]) => {
+        for (const n of names)
+            for (const tag of metas) {
+                const key = (attr(tag, "property") ?? attr(tag, "name") ?? "").toLowerCase();
+                if (key === n) return absoluteHttps(attr(tag, "content"), pageUrl);
+            }
+        return null;
+    };
+    const link = (rels: string[]) => {
+        for (const r of rels)
+            for (const tag of links) {
+                const rel = (attr(tag, "rel") ?? "").toLowerCase().split(/\s+/);
+                if (rel.includes(r)) return absoluteHttps(attr(tag, "href"), pageUrl);
+            }
+        return null;
+    };
+    return {
+        image: meta(["og:image", "og:image:url", "og:image:secure_url", "twitter:image"]),
+        icon: link(["apple-touch-icon", "icon"]),
+    };
+}
+
 /** HTML → { title, text }: drops script/style/noscript/template/svg, keeps block breaks. */
 export function htmlToReadableText(html: string): { title: string | null; text: string } {
     const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
@@ -347,6 +423,132 @@ export function htmlToReadableText(html: string): { title: string | null; text: 
         .replace(/\n{3,}/g, "\n\n")
         .trim();
     return { title, text };
+}
+
+/**
+ * Named entities that turn up in link words (German, Scandinavian, Dutch and
+ * French navigation, and the arrows around "next"). `decodeEntities` handles
+ * the numeric ones.
+ */
+const LINK_TEXT_ENTITIES: Record<string, string> = {
+    uuml: "ü",
+    Uuml: "Ü",
+    ouml: "ö",
+    Ouml: "Ö",
+    auml: "ä",
+    Auml: "Ä",
+    szlig: "ß",
+    oslash: "ø",
+    Oslash: "Ø",
+    aring: "å",
+    Aring: "Å",
+    aelig: "æ",
+    AElig: "Æ",
+    eacute: "é",
+    Eacute: "É",
+    egrave: "è",
+    Egrave: "È",
+    euml: "ë",
+    iuml: "ï",
+    raquo: " ",
+    laquo: " ",
+    rsaquo: " ",
+    lsaquo: " ",
+    ndash: "-",
+    mdash: "-",
+};
+
+function decodeLinkText(text: string): string {
+    return decodeEntities(text).replace(
+        /&([a-z]+);/gi,
+        (whole, name: string) =>
+            LINK_TEXT_ENTITIES[name] ?? LINK_TEXT_ENTITIES[name.toLowerCase()] ?? whole
+    );
+}
+
+const ATTRIBUTE_PATTERNS = new Map<string, RegExp>();
+
+/** The decoded value of one attribute of a tag, or null when the tag does not carry it. */
+function attributeValue(attributes: string, name: string): string | null {
+    let pattern = ATTRIBUTE_PATTERNS.get(name);
+    if (!pattern) {
+        pattern = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i");
+        ATTRIBUTE_PATTERNS.set(name, pattern);
+    }
+    const match = pattern.exec(attributes);
+    if (!match) return null;
+    return decodeLinkText(match[1] ?? match[2] ?? match[3] ?? "").trim();
+}
+
+function firstNonEmpty(...values: Array<string | null>): string {
+    for (const value of values) if (value) return value;
+    return "";
+}
+
+/** The most links kept per page; far above any real navigation. */
+const MAX_PAGE_LINKS = 5_000;
+
+/**
+ * HTML → the page's links, in document order, one entry per `<a href>`, at
+ * most `maxLinks` of them.
+ *
+ * Relative targets are resolved against `pageUrl` (or the page's `<base>`),
+ * fragments are dropped, and only http(s) targets are kept: a link to a place
+ * on the same page, a `mailto:` or a script is not somewhere a reader can go.
+ * A link drawn as an icon has no text of its own, so its aria-label, title or
+ * image alt stands in.
+ */
+export function extractPageLinks(
+    html: string,
+    pageUrl: string,
+    maxLinks: number = MAX_PAGE_LINKS
+): PageLink[] {
+    let page: URL;
+    try {
+        page = new URL(pageUrl);
+    } catch {
+        return [];
+    }
+    const body = html
+        .replace(/<!--[\s\S]*?-->/g, " ")
+        .replace(/<(script|style|template|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
+    let base = page;
+    const baseTag = /<base\b([^>]*)>/i.exec(body);
+    const baseHref = baseTag ? attributeValue(baseTag[1] ?? "", "href") : null;
+    if (baseHref) {
+        try {
+            base = new URL(baseHref, page);
+        } catch {
+            base = page;
+        }
+    }
+    const links: PageLink[] = [];
+    for (const match of body.matchAll(/<a\b([^>]*)>([\s\S]{0,4000}?)<\/a\s*>/gi)) {
+        if (links.length >= maxLinks) break;
+        const attributes = match[1] ?? "";
+        const href = attributeValue(attributes, "href");
+        if (!href || href.startsWith("#")) continue;
+        let target: URL;
+        try {
+            target = new URL(href, base);
+        } catch {
+            continue;
+        }
+        if (target.protocol !== "http:" && target.protocol !== "https:") continue;
+        target.hash = "";
+        const inner = match[2] ?? "";
+        const visible = decodeLinkText(inner.replace(/<[^>]*>/g, " "))
+            .replace(/\s+/g, " ")
+            .trim();
+        const text = firstNonEmpty(
+            visible,
+            attributeValue(attributes, "aria-label"),
+            attributeValue(attributes, "title"),
+            attributeValue(/<img\b([^>]*)>/i.exec(inner)?.[1] ?? "", "alt")
+        );
+        links.push({ url: target.href, text });
+    }
+    return links;
 }
 
 async function readBodyCapped(
@@ -461,8 +663,10 @@ export async function fetchReadable(
                 contentType,
                 title: readable.title,
                 text: readable.text,
+                ...(isHtml ? { links: extractPageLinks(raw, current.toString()) } : {}),
                 truncated,
                 fetchedAt: new Date().toISOString(),
+                ...(isHtml ? pageImages(raw, current.toString()) : { image: null, icon: null }),
             };
         }
     } finally {

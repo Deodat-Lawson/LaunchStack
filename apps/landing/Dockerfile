@@ -22,6 +22,7 @@ FROM base AS deps
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .pnpmfile.cjs ./
 COPY patches ./patches/
 COPY packages/runtime/package.json ./packages/runtime/
+COPY packages/scheduler/package.json ./packages/scheduler/
 COPY packages/evidence/package.json ./packages/evidence/
 COPY packages/store/package.json ./packages/store/
 COPY packages/llm/package.json ./packages/llm/

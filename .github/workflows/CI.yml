@@ -118,13 +118,31 @@ jobs:
 
       # Includes the outbox + lifecycle integration tests against the real
       # migrated database above (replay, retry/backoff, dead-letter,
-      # supersession, stale-claim reclaim).
-      - name: Orchestration + indexing tests (integration, real Postgres)
+      # supersession, stale-claim reclaim), and the scheduler's (one run per
+      # slot under racing ticks, the dispatch outbox, the run state machine).
+      - name: Orchestration + indexing + scheduler tests (integration, real Postgres)
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/launchstack_test
         run: >-
           pnpm --filter @launchstack/orchestration
-          --filter @launchstack/indexing test
+          --filter @launchstack/indexing
+          --filter @launchstack/scheduler test
+
+      # The compositions tier: Prospects, Scenarios, marketing, connectors.
+      # The `build` job compiles this package, but no step ran its tests, so
+      # a green PR said nothing about `pipelines/**/*.test.ts`.
+      # TEST_DATABASE_URL switches on the Scenarios v2 store tests, which
+      # build and drop a throwaway database on the service above; without it
+      # they skip and the step stays green. What still skips here, by design:
+      # the company-search replays that need the recordings, which are never
+      # committed (they hold contact details).
+      # The suite calls no model and nothing on the network, so the step
+      # gets no key.
+      - name: Pipelines tests (unit + integration, real Postgres)
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+          OPENAI_API_KEY: ""
+        run: pnpm --filter @launchstack/pipelines test
 
       # Blocking and complete (ADR-006): the nine formerly-excluded legacy
       # suites are fixed and run with everything else.

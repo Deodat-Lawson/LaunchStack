@@ -40,8 +40,27 @@ post's factual claims back to source documents.
 
 ### 1.2 Platforms
 
-`x`, `linkedin`, `reddit`, `bluesky` (`packages/tools/src/platform-profiles/index.ts:19`,
-re-exported by `pipelines/src/marketing/types.ts:113-117`).
+Two vocabularies, both in `packages/tools/src/platform-profiles/index.ts` and
+re-exported by `pipelines/src/marketing/types.ts`:
+
+- **`MarketingPlatform`** — `x`, `linkedin`, `reddit`, `bluesky`. The networks
+  Brand can post to: publish adapters, `brand_posts`, channels and accounts key
+  on these four only.
+- **`CampaignPlatform`** — those four plus the draft-only ones (2026-11):
+  `instagram`, `threads`, `facebook`, `tiktok`, `youtube`, `mastodon`,
+  `hackernews`, `producthunt`, `discord`. Generation, refinement and scoring
+  take this. A draft-only network has a profile
+  (`platform-profiles/draft-only.ts`) and nothing else: no adapter, no channel,
+  no Publish or Schedule in the UI, and the publish route refuses it. Four of
+  them (TikTok, YouTube, Hacker News, Product Hunt) are written as labelled
+  parts (a script and caption, a title and text) rather than one post; their
+  profile's `formatRules` join the generation task and win over the generic
+  one-post rules. Hacker News and Product Hunt have to say what the product
+  is, so where the company context does not say (what it is, how it works,
+  why it was built, how it differs) the draft carries a blank in square
+  brackets, such as `[one line: what the product is]`, for the person posting
+  to fill in. The convention sits in those two structure templates, so the
+  quality gate, refinement and the judge keep a blank rather than fill it.
 
 ### 1.3 Content types
 
@@ -53,7 +72,7 @@ directive, while `post` uses the base prompt (`generator.ts:159-171`).
 
 | Field                    | Required | Constraint                                      | Use                        |
 | ------------------------ | -------- | ----------------------------------------------- | -------------------------- |
-| `platform`               | Yes      | `x` \| `linkedin` \| `reddit` \| `bluesky`      | Platform formatting        |
+| `platform`               | Yes      | any `CampaignPlatform` (§1.2)                   | Platform formatting        |
 | `prompt`                 | No       | 1–2000 chars (defaults to a generic prompt)     | Campaign request           |
 | `maxResearchResults`     | No       | 1–12                                            | Trend research depth       |
 | `platformMeta.subreddit` | No       | ≤100 chars                                      | Reddit generation context; does not change publish destination |
@@ -76,7 +95,7 @@ and controls `dnaDebug` in `run.ts:518`.
 | ------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------- |
 | `variants`                | `ContentVariant[]` | One surviving post per returned strategy, in strategy order; normally 3, possibly 1–2 (`generator.ts:192-267`) |
 | `pipelineStages`          | `PipelineStages`   | DNA, competitors, trends, strategies, optional voice/persona, performance insights, and the base company knowledge context used for generation (`run.ts:520-530`) |
-| `claimSources`            | `CheckedClaim[]`   | Up to 5 extracted claims with a nullable `match` (document, excerpt, retrieval `relevance`) and optional lookup `error` (`packages/tools/src/claim-evidence/index.ts:41-60,82-113`) |
+| `claimSources`            | `CheckedClaim[]`   | Up to 5 extracted claims, each with a `support` verdict and a nullable `match` (`source`: document or company-profile, source name, excerpt, retrieval `relevance`) and optional lookup `error` (`packages/tools/src/claim-evidence/index.ts:41-60,82-113`) |
 | `message` / `image/video`  | top-level          | Copied from the ranked winner when ranking is enabled and succeeds; otherwise the first surviving variant. Media is an `image`/`video` recommendation, not an asset (`run.ts:445-449,500-503`) |
 
 Ranking scores and `bestVariantId` are streamed in generation `step_data`
@@ -209,7 +228,7 @@ this execution path; total run time is logged (`run.ts:497-498`).
 | 9   | Strategy synthesis  | `positioning.ts:12-171`, `types.ts:197-208`, `run.ts:347-372` | after gather barrier | DNA, competitors, trends, prompt, optional voice/persona, insights, in three bands: ABOUT US (DNA, the only source for `keyProof`), THE OUTSIDE WORLD (competitors, the analyst's view, trends), OUR EARLIER POSTS (past angles) | requests thought-leadership, pain-point, proof-driven; schema permits 1–3 strategies and does not enforce those IDs | route "fast" | gathered in-memory context | none | required; error stops run | none | generation |
 | 10  | Content generation  | `generator.ts:178-267`, `run.ts:380-398` | after strategies | one strategy each, company context, research, optional voice/persona/type, platformMeta | 1–3 surviving `ContentVariant`s, in strategy order | route "fast", per-strategy calls concurrent | in-memory + platform profile guidance | none | `Promise.allSettled` retains fulfilled variants; only zero survivors throws `All variant generations failed` | logs failed variants; automatic rewrite quality gate remains OFF (`run.ts:393`) | optional ranking / selection |
 | 10a | Ranking / selection | `run.ts:400-452`, `packages/tools/src/content-scoring/index.ts:110-169` | rank only when enableVariantRanking=true and >1 survivor | surviving messages, platform | 1–10 scores/issues + bestIndex in generation step data; primary message and matching strategy | route "fast", concurrent per-variant scoring | quality-editor prompt (5 criteria); no company-context input | none | individual scoring failures → null score; unexpected ranking error logged | highest available score; ties choose earliest tied survivor; all scores failed/ranking absent → first survivor. Ranking ignores suggested rewrites and does not reject low scores | claim lookup, final result, history |
-| 11  | Claim source lookup | `packages/tools/src/claim-evidence/index.ts:63-114`, `run.ts:454-486` | after primary selection | companyId, selected message | ≤5 `CheckedClaim`s; total found available to step-detail truncation notice | route "fast" extraction | parallel per-claim RAG (topK 2); first result's doc/excerpt/relevance | none | extraction failure → degradable failed step; per-claim retrieval errors are handled independently | extraction failure → `[]`; no source → match null; lookup failure → match null + error true; missing score → relevance null | SSE result, claim panel |
+| 11  | Claim source lookup | `packages/tools/src/claim-evidence/index.ts:63-114`, `run.ts:454-486` | after primary selection | companyId, selected message | ≤5 `CheckedClaim`s with a `support` verdict and the source that decides it (document or company profile); total found available to step-detail truncation notice | route "fast": extraction, a document judgment, a company-profile judgment | parallel per-claim RAG (topK 2); first result's doc/excerpt/relevance. The company profile (`getCompanyProfileLines`: company row + `company_metadata`) once for all claims | none | extraction failure → degradable failed step; per-claim retrieval errors are handled independently | extraction failure → `[]`; no source → match null; lookup failure → match null + error true; missing score → relevance null; profile unreadable or its judgment fails → claims no document states are `unchecked`, never supported | SSE result, claim panel |
 | 12  | Save to history     | `performance.ts:77-92`, `run.ts:488-495` | after claim lookup | companyId, platform, selected message + its matched strategy angle, contentType | launches 1-row insert | — | `marketing_content_history` | **write**, selected surviving/ranked variant only | logs `console.warn`; does not fail result | fire-and-forget; final SSE result does not await insert | next run's Stage 8; best-effort publish matching |
 | 13  | Refine (dedicated)  | `generator.ts:280-320`, `apps/web/src/app/api/marketing-pipeline/refine/route.ts:18-48` | UI Refine sheet / POST | originalMessage, platform, feedback, optional run brand voice; server rebuilds company context using feedback | refined message, mediaType, feedbackApplied in success data | route "fast" | workspace-scoped fresh KB context; caller-supplied voice | none | auth/validation responses; unexpected error → generic 500 via handleRouteError | no generation fallback | **UI wired** through RewriteWorkflow's injected backend (`useMarketingPipelineController.ts:704-724`) |
 | 14  | Publish             | `packages/tools/src/social-publish/index.ts:31-51`, `apps/web/src/app/api/marketing-pipeline/publish/route.ts:17-64` | UI Publish / POST | platform, message, optional title; deployment-held credentials | tool returns optional postId/postUrl; route returns `{ success: true, data: { platform, postUrl } }` | — | X/LinkedIn/Reddit/Bluesky APIs | non-awaited history postId/postUrl/publishedAt write-back + published Brand-calendar row (`publish/route.ts:34-59`) | adapter failure → 502; unexpected route error → generic 500; write-back failures warn without failing publish | credential/network errors surfaced; Reddit HTTP-200 body errors checked; X/Bluesky truncate at profile limits | **UI wired** (`useMarketingPipelineController.ts:610-653`); URL-envelope mismatch remains (§7.4) |

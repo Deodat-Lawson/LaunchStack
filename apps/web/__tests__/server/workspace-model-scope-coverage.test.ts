@@ -54,7 +54,7 @@ const SCANNED = [
  * entity extraction) from the same scope.
  */
 const CHAT_CALL =
-    /\b(resolveConfiguredChatModel|resolveConfiguredChatRoute|resolveChatModel|resolveChatRoute|generateStructured|invokeToolStructured|invokeStructured|getConfiguredPublicChatConfig|getPublicChatConfig|getChatModelsConfig|describeChatError|resolveAuxiliaryModel)\s*\(/;
+    /\b(resolveConfiguredChatModel|resolveConfiguredChatRoute|resolveChatModel|resolveAgentChatModel|resolveChatRoute|generateStructured|invokeToolStructured|invokeStructured|getConfiguredPublicChatConfig|getPublicChatConfig|getChatModelsConfig|describeChatError|resolveAuxiliaryModel)\s*\(/;
 
 type Coverage =
     /** Runs only inside these entry points, each of which enters the workspace's scope. */
@@ -180,6 +180,14 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         { scopedBy: [`${JOBS}/founderWeeklyReview.ts`], note: "generation job, step generate" },
     ],
     self(`${JOBS}/repoExplainerJob.ts`, "step explain, under the event's company"),
+
+    [
+        "packages/scheduler/src/agent.ts",
+        {
+            scopedBy: [`${JOBS}/schedulerRun.ts`],
+            note: "a scheduled run's agent phases: the plan and finish steps of scheduler-run and the execute step of scheduler-child-task, each under the run's company",
+        },
+    ],
 
     // --- Document ingestion (resolveAuxiliaryModel) ---------------------------
     [
@@ -477,6 +485,8 @@ const NO_MODEL_CALL: Record<string, string> = {
         "loadOverview reads rows; only prepareWeek (vantage/agendas) resolves a model",
     [`${API}/vantage/triage/route.ts`]:
         "loadTriage reads rows; only prepareWeek (vantage/agendas) resolves a model",
+    "apps/worker/src/main.ts":
+        "builds the scheduler to run its loop (tick, dispatch outbox, reconciler): SQL and event sends only. A run's agent phases execute in schedulerRun's steps, which enter the scope",
 };
 
 /**

@@ -1,0 +1,262 @@
+{
+  "app": {
+    "title": "Vantage",
+    "tag": "Sample data · Beta"
+  },
+  "tabs": {
+    "label": "Vantage screens",
+    "week": "This week",
+    "agenda": "Agenda",
+    "commit": "Commitments",
+    "evidence": "Evidence",
+    "metrics": "Metrics"
+  },
+  "steps": {
+    "label": "This week's steps",
+    "note": "Vantage reads only what is logged here: evidence, numbers and commitments.",
+    "review": "Review Vantage's suggestions",
+    "noAgenda": "no agenda for this week yet",
+    "reviewWaiting": "{count, plural, one {# suggestion waiting} other {# suggestions waiting}}",
+    "allAnswered": "all answered",
+    "ready": "Ready for the meeting",
+    "readyDetail": "{count, plural, one {# topic on the agenda} other {# topics on the agenda}}",
+    "hold": "Hold the meeting",
+    "held": "held",
+    "holdPending": "mark it held afterwards",
+    "commit": "Commit to next steps",
+    "commitDetail": "{decided, number} of {kept, number} decided",
+    "nothingToDecide": "nothing to decide yet",
+    "done": "done"
+  },
+  "basis": {
+    "observed": "Observed",
+    "interpretation": "Interpretation",
+    "suggestion": "Suggestion",
+    "unknown": "Unknown",
+    "conflict": "Conflict"
+  },
+  "kinds": {
+    "note": "Note",
+    "interview": "Interview",
+    "link": "Link",
+    "claim": "Claim",
+    "document": "Document"
+  },
+  "status": {
+    "open": "Open",
+    "done": "Done",
+    "missed": "Missed",
+    "dropped": "Dropped"
+  },
+  "week": {
+    "title": "Your week,",
+    "accent": "prepared by Vantage",
+    "draft": "Draft this week",
+    "addEvidence": "Add evidence",
+    "reading": "{commitments, plural, =0 {{evidence, plural, one {# piece of evidence} other {# pieces of evidence}} and {metrics, plural, one {# metric} other {# metrics}}} one {{evidence, plural, one {# piece of evidence} other {# pieces of evidence}}, {metrics, plural, one {# metric} other {# metrics}} and # open commitment} other {{evidence, plural, one {# piece of evidence} other {# pieces of evidence}}, {metrics, plural, one {# metric} other {# metrics}} and # open commitments}}",
+    "from": "From {reading}",
+    "fromWaiting": "{count, plural, one {From {reading} · # suggestion waiting below} other {From {reading} · # suggestions waiting below}}",
+    "noAgendaTitle": "No agenda for {range} yet",
+    "noAgendaBody": "Vantage drafts three to five topics from {reading}.",
+    "drafting": "Vantage is drafting your week…",
+    "draftingReading": "Reading {reading} to draft the meeting on {range}.",
+    "caughtUp": "You're all caught up",
+    "caughtUpBody": "Vantage suggests more as conversations, numbers and promises come in.",
+    "openAgenda": "Open the agenda",
+    "onAgendaList": "On the agenda: {titles}.",
+    "forMeeting": "For the meeting",
+    "aiDraft": "AI draft",
+    "addToAgenda": "Add to agenda",
+    "ignore": "Ignore",
+    "conflictKicker": "Two numbers disagree"
+  },
+  "agenda": {
+    "title": "The agenda for the",
+    "accent": "week of 16 Nov",
+    "status": {
+      "draft": "Draft",
+      "ready": "Ready for the meeting",
+      "held": "Meeting held"
+    },
+    "subCounts": "{count, plural, one {# topic} other {# topics}} on the agenda, {decided, number} decided, {shared, number} shared",
+    "markReady": "Mark ready",
+    "backToDraft": "Back to draft",
+    "meetingHeld": "Meeting held",
+    "onAgenda": "On the agenda",
+    "ofFive": "{count, number} of 5",
+    "empty": "Nothing on the agenda. Add Vantage's suggestions on This week.",
+    "ignored": "Ignored",
+    "undo": "Undo",
+    "decidedLine": "Decided: {decision}",
+    "questionLine": "The decision: {question}",
+    "decidedOpened": "Decided · commitment opened",
+    "recordDecision": "Record a decision"
+  },
+  "decision": {
+    "title": "Record the decision",
+    "decided": "What was decided",
+    "openCommitment": "Open a commitment",
+    "openCommitmentHint": "Next week's agenda checks whether it happened.",
+    "action": "Action",
+    "owner": "Owner",
+    "test": "The test",
+    "record": "Record",
+    "cancel": "Cancel",
+    "recorded": "Decision recorded",
+    "recordedWithCommitment": "Decision recorded and commitment opened"
+  },
+  "commit": {
+    "title": "What was promised,",
+    "accent": "and what came of it",
+    "copy": "Copy weekly update (shared)",
+    "copyNote": "In the app, this copies the weekly update to the clipboard as Markdown, built from shared topics and commitments only.",
+    "sub": "{count, plural, one {# open commitment} other {# open commitments}} · {resolved, number} resolved",
+    "subLater": "{count, plural, one {# open commitment} other {# open commitments}} · {resolved, number} resolved · one week later, week of 23 Nov",
+    "lineDue": "{owner} · from “{topic}” · {days, plural, one {in # day} other {in # days}}",
+    "lineWasDue": "{owner} · from “{topic}” · was due 22 Nov",
+    "test": "Test: {test}",
+    "measured": "Activation, 16–22 Nov: 34%",
+    "checkIn": "Check in",
+    "marked": {
+      "done": "Marked done",
+      "missed": "Marked missed — it will be on the next agenda",
+      "dropped": "Dropped"
+    },
+    "reopen": "Reopen",
+    "emptyTitle": "No commitments yet",
+    "emptyBody": "A commitment is made when a decision is recorded on an agenda topic: an action, an owner, a date, and the test that would settle it. Next week's agenda checks whether it happened.",
+    "update": "Weekly update",
+    "updateNote": "Markdown · shared topics and commitments only",
+    "updateAria": "Weekly update, as Markdown",
+    "cardAria": "Commitment"
+  },
+  "evidence": {
+    "title": "Everything the week",
+    "accent": "can cite",
+    "add": "Add evidence",
+    "addNote": "In the app, this opens Add evidence: the kind, what happened, its source and the date it is about.",
+    "logConversation": "Log a conversation",
+    "logNote": "In the app, this opens Add evidence with Interview picked.",
+    "enterNumbers": "Enter numbers",
+    "importCsv": "Import CSV",
+    "sub": "{count, plural, one {# item} other {# items}} · private unless you share it",
+    "source": "Source: {source}",
+    "shared": "shared",
+    "private": "private",
+    "metrics": "Metrics"
+  },
+  "metrics": {
+    "title": "Numbers that say",
+    "accent": "what they count",
+    "importCsv": "Import CSV",
+    "importNote": "In the app, this imports numbers from a spreadsheet: metric, value, period and source columns.",
+    "recordNumber": "Record a number",
+    "recordNote": "In the app, this records one number with its metric, value, period and source.",
+    "sub": "{metrics, plural, one {# metric} other {# metrics}} · {numbers, plural, one {# number} other {# numbers}} recorded",
+    "conflictReason": "Every draft that cites this metric depends on which one counts. Keep one and the other is removed — Undo puts it back.",
+    "keep": "Keep {value} · {source}",
+    "kept": "Kept {value} for {name}",
+    "undo": "Undo",
+    "table": {
+      "metric": "Metric",
+      "value": "Value",
+      "period": "Period",
+      "source": "Source",
+      "note": "Note"
+    }
+  },
+  "update": {
+    "head": "# Week of Nov 16 — update",
+    "topics": "## Topics",
+    "topic": "### {title}",
+    "happened": "**What happened**",
+    "fact": "- {text} — _{ref} ({date})_",
+    "item": "- {text}",
+    "why": "**Why it matters:** {text}",
+    "conflicting": "**Conflicting evidence**",
+    "unknown": "**Unknown**",
+    "decision": "**Decision:** {text}",
+    "openDecision": "**Open decision:** {text}",
+    "commitments": "## Commitments",
+    "open": "- [ ] {action} — {owner}, due {date}",
+    "resolved": "- [{mark}] {action} — {owner}, {status}",
+    "rule": "---",
+    "footer": "_Every number above carries its period, source and definition. Facts marked unverified have no source on file._"
+  },
+  "data": {
+    "topics": {
+      "t0": {
+        "title": "Onboarding drop-off",
+        "f0": "40 people signed up; 6 finished onboarding.",
+        "f1": "Most people leave at the import step, before they see any value.",
+        "f2": "Improve onboarding, or spend next week on another acquisition channel?",
+        "decided": "We fix onboarding first; the channel test waits a week.",
+        "action": "Cut onboarding to three screens and re-measure for one week",
+        "test": "Activation above 30% for the week"
+      },
+      "t1": {
+        "title": "User count in the deck",
+        "f1": "Investors will check the deck against the dashboard.",
+        "f2": "Correct the deck now, or define what counts as a user first?",
+        "decided": "We define a user first, then correct the deck.",
+        "action": "Write the definition of a user and update the deck",
+        "test": "Deck and dashboard show the same number"
+      },
+      "t2": {
+        "title": "Import step support load",
+        "f0": "Five tickets this week mention the import step.",
+        "f1": "Whether they come from new sign-ups or long-standing customers.",
+        "f2": "Add a sample file to the import step, or wait for the onboarding change?",
+        "decided": "We add a sample file this week.",
+        "action": "Add a sample file to the import step",
+        "test": "Import tickets halve within two weeks"
+      }
+    },
+    "conflict": "{name}: {a} from {sourceA}, or {b} from {sourceB}?",
+    "sources": {
+      "analytics": "Product analytics",
+      "deck": "Seed deck v3",
+      "priya": "Priya, Northwind Logistics",
+      "dana": "Dana, Acme"
+    },
+    "metrics": {
+      "signups": "Sign-ups",
+      "finished": "Finished onboarding",
+      "activation": "Activation",
+      "activationNote": "Finished ÷ signed up",
+      "users": "Users"
+    },
+    "evidence": {
+      "e0": {
+        "title": "Onboarding funnel this week",
+        "body": "40 sign-ups, 6 finished onboarding."
+      },
+      "e1": {
+        "title": "Call with Priya (Northwind Logistics)",
+        "body": "“I stopped at the import step. I didn't have a file ready.”"
+      },
+      "e2": {
+        "title": "Import support thread",
+        "body": "Five tickets this week mention the import step."
+      },
+      "e3": {
+        "title": "Deck: 1,200 users",
+        "body": "The seed deck says 1,200 users."
+      },
+      "e4": {
+        "title": "Onboarding review, October",
+        "body": "Three of five screens ask for things we never use."
+      }
+    },
+    "dates": {
+      "nov9": "9 Nov",
+      "nov10": "10 Nov",
+      "nov11": "11 Nov",
+      "nov12": "12 Nov",
+      "nov13": "13 Nov",
+      "nov15": "15 Nov",
+      "week": "9–15 Nov",
+      "nextWeek": "16–22 Nov"
+    }
+  }
+}

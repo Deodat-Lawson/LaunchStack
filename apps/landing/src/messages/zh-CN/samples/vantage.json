@@ -1,0 +1,262 @@
+{
+  "app": {
+    "title": "Vantage",
+    "tag": "示例数据 · 测试版"
+  },
+  "tabs": {
+    "label": "Vantage 页面",
+    "week": "本周",
+    "agenda": "议程",
+    "commit": "承诺",
+    "evidence": "证据",
+    "metrics": "指标"
+  },
+  "steps": {
+    "label": "本周步骤",
+    "note": "Vantage 只读取这里记录的内容：证据、数字和承诺。",
+    "review": "查看 Vantage 的建议",
+    "noAgenda": "本周还没有议程",
+    "reviewWaiting": "{count, plural, other {# 条建议待处理}}",
+    "allAnswered": "已全部处理",
+    "ready": "准备开会",
+    "readyDetail": "{count, plural, other {议程上有 # 个议题}}",
+    "hold": "召开会议",
+    "held": "已召开",
+    "holdPending": "会后标记为已召开",
+    "commit": "承诺下一步",
+    "commitDetail": "已决定 {decided, number}/{kept, number}",
+    "nothingToDecide": "暂无需要决定的事项",
+    "done": "已完成"
+  },
+  "basis": {
+    "observed": "观察",
+    "interpretation": "解读",
+    "suggestion": "建议",
+    "unknown": "未知",
+    "conflict": "冲突"
+  },
+  "kinds": {
+    "note": "笔记",
+    "interview": "访谈",
+    "link": "链接",
+    "claim": "声明",
+    "document": "文档"
+  },
+  "status": {
+    "open": "进行中",
+    "done": "已完成",
+    "missed": "未完成",
+    "dropped": "已放弃"
+  },
+  "week": {
+    "title": "你的一周，",
+    "accent": "由 Vantage 准备",
+    "draft": "起草本周议程",
+    "addEvidence": "添加证据",
+    "reading": "{commitments, plural, =0 {{evidence, plural, other {# 条证据}}和 {metrics, plural, other {# 个指标}}} other {{evidence, plural, other {# 条证据}}、{metrics, plural, other {# 个指标}}和 # 个进行中的承诺}}",
+    "from": "依据：{reading}",
+    "fromWaiting": "{count, plural, other {依据：{reading} · 下方有 # 条建议待处理}}",
+    "noAgendaTitle": "{range} 还没有议程",
+    "noAgendaBody": "Vantage 会根据 {reading}起草三到五个议题。",
+    "drafting": "Vantage 正在起草你的本周安排…",
+    "draftingReading": "正在阅读 {reading}，为 {range} 的会议起草议程。",
+    "caughtUp": "已全部处理完",
+    "caughtUpBody": "随着对话、数字和承诺不断进来，Vantage 会给出更多建议。",
+    "openAgenda": "打开议程",
+    "onAgendaList": "已加入议程：{titles}。",
+    "forMeeting": "用于会议",
+    "aiDraft": "AI 草稿",
+    "addToAgenda": "加入议程",
+    "ignore": "忽略",
+    "conflictKicker": "两个数字不一致"
+  },
+  "agenda": {
+    "title": "议程",
+    "accent": "11月16日当周",
+    "status": {
+      "draft": "草稿",
+      "ready": "可以开会",
+      "held": "已开会"
+    },
+    "subCounts": "议程上有 {count, plural, other {# 个议题}}，{decided, number} 个已决定，{shared, number} 个已共享",
+    "markReady": "标记为可以开会",
+    "backToDraft": "退回草稿",
+    "meetingHeld": "已开会",
+    "onAgenda": "议程上",
+    "ofFive": "{count, number}/5",
+    "empty": "议程上还没有议题。可以在“本周”采纳 Vantage 的建议。",
+    "ignored": "已忽略",
+    "undo": "撤销",
+    "decidedLine": "已决定：{decision}",
+    "questionLine": "要做的决定：{question}",
+    "decidedOpened": "已决定 · 已创建承诺",
+    "recordDecision": "记录决定"
+  },
+  "decision": {
+    "title": "记录决定",
+    "decided": "决定了什么",
+    "openCommitment": "创建承诺",
+    "openCommitmentHint": "下周的议程会检查它是否完成。",
+    "action": "行动",
+    "owner": "负责人",
+    "test": "检验标准",
+    "record": "记录",
+    "cancel": "取消",
+    "recorded": "已记录决定",
+    "recordedWithCommitment": "已记录决定并创建承诺"
+  },
+  "commit": {
+    "title": "许下的承诺，",
+    "accent": "以及结果如何",
+    "copy": "复制每周进展汇报（共享版）",
+    "copyNote": "在应用中，这会把每周进展汇报以 Markdown 格式复制到剪贴板，只包含共享的议题和承诺。",
+    "sub": "{count, plural, other {# 个进行中的承诺}} · {resolved, number} 个已了结",
+    "subLater": "{count, plural, other {# 个进行中的承诺}} · {resolved, number} 个已了结 · 一周之后，11月23日当周",
+    "lineDue": "{owner} · 来自“{topic}” · {days, plural, other {# 天后到期}}",
+    "lineWasDue": "{owner} · 来自“{topic}” · 原定 11月22日到期",
+    "test": "检验标准：{test}",
+    "measured": "激活率，11月16日–22日：34%",
+    "checkIn": "跟进",
+    "marked": {
+      "done": "已标记为完成",
+      "missed": "已标记为未完成——它会出现在下一次议程中",
+      "dropped": "已放弃"
+    },
+    "reopen": "重新打开",
+    "emptyTitle": "还没有承诺",
+    "emptyBody": "在议程议题上记录决定时就会产生承诺：一个行动、一位负责人、一个日期，以及能检验结果的标准。下周的议程会检查它是否完成。",
+    "update": "每周进展汇报",
+    "updateNote": "Markdown · 只包含共享的议题和承诺",
+    "updateAria": "每周进展汇报（Markdown）",
+    "cardAria": "承诺"
+  },
+  "evidence": {
+    "title": "本周可以引用的",
+    "accent": "全部证据",
+    "add": "添加证据",
+    "addNote": "在应用中，这会打开“添加证据”：类型、发生了什么、出处，以及它涉及的日期。",
+    "logConversation": "记录一次对话",
+    "logNote": "在应用中，这会打开“添加证据”，并已选好“访谈”类型。",
+    "enterNumbers": "录入数字",
+    "importCsv": "导入 CSV",
+    "sub": "{count, plural, other {# 条}} · 除非你共享，否则为私密",
+    "source": "出处：{source}",
+    "shared": "已共享",
+    "private": "私密",
+    "metrics": "指标"
+  },
+  "metrics": {
+    "title": "说清楚",
+    "accent": "统计口径的数字",
+    "importCsv": "导入 CSV",
+    "importNote": "在应用中，这会从电子表格导入数字：指标、数值、周期和出处各占一列。",
+    "recordNumber": "记录数字",
+    "recordNote": "在应用中，这会记录一个数字，连同它的指标、数值、周期和出处。",
+    "sub": "{metrics, plural, other {# 个指标}} · 已记录 {numbers, plural, other {# 个数字}}",
+    "conflictReason": "所有引用这个指标的草稿都取决于以哪个数字为准。保留一个，另一个会被移除——撤销即可恢复。",
+    "keep": "保留 {value} · {source}",
+    "kept": "已保留 {name} 的 {value}",
+    "undo": "撤销",
+    "table": {
+      "metric": "指标",
+      "value": "数值",
+      "period": "周期",
+      "source": "出处",
+      "note": "备注"
+    }
+  },
+  "update": {
+    "head": "# Week of Nov 16 — update",
+    "topics": "## Topics",
+    "topic": "### {title}",
+    "happened": "**What happened**",
+    "fact": "- {text} — _{ref} ({date})_",
+    "item": "- {text}",
+    "why": "**Why it matters:** {text}",
+    "conflicting": "**Conflicting evidence**",
+    "unknown": "**Unknown**",
+    "decision": "**Decision:** {text}",
+    "openDecision": "**Open decision:** {text}",
+    "commitments": "## Commitments",
+    "open": "- [ ] {action} — {owner}, due {date}",
+    "resolved": "- [{mark}] {action} — {owner}, {status}",
+    "rule": "---",
+    "footer": "_Every number above carries its period, source and definition. Facts marked unverified have no source on file._"
+  },
+  "data": {
+    "topics": {
+      "t0": {
+        "title": "新手引导流失",
+        "f0": "40 人注册，6 人完成了新手引导。",
+        "f1": "大多数人在导入这一步就离开了，还没看到任何价值。",
+        "f2": "改进新手引导，还是下周去尝试另一个获客渠道？",
+        "decided": "我们先修复新手引导，渠道测试推迟一周。",
+        "action": "把新手引导缩减到三屏，并重新测量一周",
+        "test": "本周激活率高于 30%"
+      },
+      "t1": {
+        "title": "融资演示中的用户数",
+        "f1": "投资人会拿融资演示和数据看板对照核实。",
+        "f2": "现在就更正融资演示，还是先定义什么算一个用户？",
+        "decided": "我们先定义什么算一个用户，再更正融资演示。",
+        "action": "写下用户的定义，并更新融资演示",
+        "test": "融资演示和数据看板显示同一个数字"
+      },
+      "t2": {
+        "title": "导入步骤的客服压力",
+        "f0": "本周有五张工单提到了导入步骤。",
+        "f1": "这些工单来自新注册的用户，还是老客户。",
+        "f2": "在导入步骤加一个示例文件，还是等新手引导改版？",
+        "decided": "我们本周就加一个示例文件。",
+        "action": "在导入步骤加一个示例文件",
+        "test": "两周内导入相关的工单减半"
+      }
+    },
+    "conflict": "{name}：{a}（{sourceA}），还是 {b}（{sourceB}）？",
+    "sources": {
+      "analytics": "产品分析",
+      "deck": "种子轮演示 v3",
+      "priya": "Priya，Northwind Logistics",
+      "dana": "Dana，Acme"
+    },
+    "metrics": {
+      "signups": "注册数",
+      "finished": "完成新手引导",
+      "activation": "激活率",
+      "activationNote": "完成数 ÷ 注册数",
+      "users": "用户数"
+    },
+    "evidence": {
+      "e0": {
+        "title": "本周新手引导漏斗",
+        "body": "40 人注册，6 人完成新手引导。"
+      },
+      "e1": {
+        "title": "与 Priya（Northwind Logistics）的通话",
+        "body": "“我在导入那一步停下了，手头没有准备好的文件。”"
+      },
+      "e2": {
+        "title": "导入问题的客服讨论串",
+        "body": "本周有五张工单提到了导入步骤。"
+      },
+      "e3": {
+        "title": "融资演示：1,200 名用户",
+        "body": "种子轮融资演示写的是 1,200 名用户。"
+      },
+      "e4": {
+        "title": "新手引导复盘（10 月）",
+        "body": "五个页面里有三个在要我们从不使用的信息。"
+      }
+    },
+    "dates": {
+      "nov9": "11月9日",
+      "nov10": "11月10日",
+      "nov11": "11月11日",
+      "nov12": "11月12日",
+      "nov13": "11月13日",
+      "nov15": "11月15日",
+      "week": "11月9日–15日",
+      "nextWeek": "11月16日–22日"
+    }
+  }
+}

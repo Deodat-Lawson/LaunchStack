@@ -1,0 +1,331 @@
+{
+  "app": {
+    "title": "Growth",
+    "areas": "Growth areas",
+    "prospects": "Prospects",
+    "brand": "Brand",
+    "prospectsScreens": "Prospects screens",
+    "brandScreens": "Brand screens"
+  },
+  "nav": {
+    "home": "Home",
+    "companies": "Companies",
+    "deals": "Deals",
+    "compose": "Compose"
+  },
+  "seg": {
+    "title": "Who do you sell to?",
+    "body": "Three answers and Growth goes looking. You can refine every one of them afterwards under Segment.",
+    "intent": "What to look for",
+    "partners": "Find buyers",
+    "companies": "Find companies like this",
+    "buyers": "Who buys from you",
+    "buyersPlaceholder": "Restaurants, coffee shops, dental clinics",
+    "buyersHint": "The kinds of companies to find, separated by commas. Companies that don't mention any of these are left out.",
+    "where": "Where",
+    "wherePlaceholder": "Baltimore, MD, USA; Netherlands",
+    "whereFromProfile": "From your company profile. Change it to look somewhere else.",
+    "whereHintCompanies": "A city, a state or a country. Separate several with “;”. Nearby cities in the same area count.",
+    "offering": "What you sell",
+    "offeringPlaceholder": "Bookkeeping and payroll for independent restaurants",
+    "offeringFromProfile": "Drafted from your company profile. Edit it to fit this group of customers.",
+    "describe": "Describe the companies",
+    "describePlaceholder": "Tech companies worth $3B or more, consumer or enterprise",
+    "describeHint": "Industry, size, stage, anything else that matters. Every company found is checked against this.",
+    "submit": "Find companies",
+    "whoValue": "Restaurants, cafés, bakeries",
+    "whereValue": "Baltimore, MD, USA",
+    "whatValue": "Bookkeeping and payroll for independent restaurants",
+    "describeValue": "Independent restaurant groups with two to five sites and their own payroll"
+  },
+  "companies": {
+    "title": "Companies",
+    "subNew": "{count} in this segment · {fresh} new since the last run",
+    "view": "View",
+    "views": {
+      "all": "All",
+      "new": "New"
+    },
+    "running": "Finding companies · searching sources",
+    "simulate": "Simulate this segment",
+    "simulateHint": "Open Scenarios built from this segment's prospects, or the ones you picked.",
+    "simulateNote": "In the app, this opens Scenarios with simulated people built from this segment’s prospects.",
+    "newBadge": "new",
+    "select": "Select {name}",
+    "open": "Open {name}",
+    "people": "People",
+    "ruledOut": "Ruled out",
+    "ruledOutWhy": "Ruled out: {reason}"
+  },
+  "fit": {
+    "label": "Fit {value} of 100",
+    "labelled": "Fit {value}"
+  },
+  "stages": {
+    "lead": "Lead",
+    "qualified": "Qualified",
+    "contacted": "Contacted",
+    "meeting": "Meeting",
+    "proposal": "Proposal",
+    "negotiating": "Negotiating",
+    "won": "Won",
+    "lost": "Not a fit",
+    "nurture": "Nurture"
+  },
+  "mail": {
+    "verified": "Verified",
+    "found": "Found",
+    "generic": "Generic",
+    "guess": "Guess",
+    "help": {
+      "verified": "Mailbox confirmed by the provider.",
+      "found": "Published on a page we fetched; not verified.",
+      "generic": "A shared inbox such as info@ or sales@.",
+      "guess": "Built from the company's address pattern. Confirm before using."
+    }
+  },
+  "bulk": {
+    "selected": "{count} selected",
+    "outreach": "Add to outreach",
+    "outreachNote": "In the app, this drafts a campaign in Email for the people at {count, plural, one {this company} other {these # companies}}. You approve it there; nothing is sent from here.",
+    "qualify": "Move to Qualified",
+    "moved": "{count} moved to Qualified",
+    "notMoved": "Not moved: {names}",
+    "exclude": "Exclude",
+    "excludeNote": "In the app, this leaves {count, plural, one {this company} other {these # companies}} out of future runs.",
+    "clear": "Clear"
+  },
+  "moves": {
+    "aria": "Stage: {stage}. Change stage",
+    "moveTo": "Move to",
+    "current": "current",
+    "moveFirst": "Move to {stage, select, lead {Lead} qualified {Qualified} contacted {Contacted} meeting {Meeting} proposal {Proposal} negotiating {Negotiating} won {Won} lost {Not a fit} nurture {Nurture} other {{stage}}} first",
+    "notFrom": "Not available from {stage, select, lead {Lead} qualified {Qualified} contacted {Contacted} meeting {Meeting} proposal {Proposal} negotiating {Negotiating} won {Won} lost {Not a fit} nurture {Nurture} other {{stage}}}",
+    "backOne": "Move back one stage at a time",
+    "owner": "Needs an owner",
+    "nextStep": "Needs a next step"
+  },
+  "company": {
+    "staff": "{size} staff",
+    "addPeople": "Add people to outreach",
+    "addPeopleNote": "In the app, this drafts a campaign in Email for {company}. You approve it there; nothing is sent from here.",
+    "whyFit": "Why they fit",
+    "evidence": "Evidence",
+    "evidenceAside": "{count, plural, one {# source} other {# sources}}",
+    "quote": "“{quote}”",
+    "people": "People",
+    "inbox": "{local}@ inbox",
+    "sharedInbox": "Shared inbox",
+    "outreachRule": "Verified and Found emails can go to outreach. A guess needs confirming first.",
+    "foundVia": "Found via",
+    "profileSaved": "Profile saved to {sources} as “{title}”.",
+    "sources": "Sources",
+    "sourcesNote": "In the app, this opens the profile in Sources, where Chat and every app can cite it.",
+    "notProfiled": "Not profiled yet",
+    "notProfiledBody": "This company was found but the profile step has not run for it. It will be profiled in the next run if it stays above the fit threshold.",
+    "noPeople": "No people found yet. They are looked up for the top companies after each run.",
+    "noPeopleYet": "No people found yet",
+    "fitTitle": "Fit {fit}",
+    "notAFit": "Not a fit"
+  },
+  "deals": {
+    "title": "Deals",
+    "inMotion": "{count} in motion",
+    "leads": "{count, plural, one {# lead} other {# leads}} not yet qualified",
+    "board": "Deals board",
+    "noActivity": "No activity for {count} days",
+    "lastActivity": "Last activity {when}",
+    "justNow": "just now",
+    "you": "You",
+    "empty": "Empty"
+  },
+  "co": {
+    "hq": "Baltimore, US",
+    "lantern": {
+      "why": "Three cafés that kept their books in a spreadsheet.",
+      "fit1": "Three cafés",
+      "fit2": "Kept the books in a spreadsheet until this year",
+      "ev1t": "News",
+      "ev1q": "We finally retired the spreadsheet.",
+      "role": "Owner",
+      "next": "Signed on 12 Nov"
+    },
+    "copper": {
+      "why": "Two kitchens and a third opening in spring; hiring a part-time bookkeeper.",
+      "fit1": "Runs two kitchens and has announced a third, so payroll will span three sites",
+      "fit2": "Advertising for a part-time bookkeeper: the books are not yet with a firm",
+      "ev1t": "Jobs",
+      "ev1q": "We’re hiring a part-time bookkeeper for our second kitchen.",
+      "ev2t": "Our kitchens",
+      "ev2q": "Two kitchens in the city, and a third opening this spring.",
+      "role": "Owner"
+    },
+    "fig": {
+      "why": "Wine bar and kitchen with 31 staff; the owner writes about doing payroll on Sunday nights.",
+      "fit1": "31 staff across the bar and the kitchen",
+      "fit2": "The owners run payroll themselves, late on Sundays",
+      "ev1t": "Journal",
+      "ev1q": "Sunday night is payroll night. Send coffee.",
+      "ev2t": "Team",
+      "ev2q": "Thirty-one of us, front and back of house.",
+      "role": "Co-owner",
+      "next": "Confirm Lionel’s address"
+    },
+    "gulls": {
+      "why": "Seafood restaurant with 40 staff; tips pooled across kitchen and floor.",
+      "fit1": "40 staff",
+      "fit2": "Tips are pooled across the kitchen and the floor",
+      "ev1t": "Working here",
+      "ev1q": "Tips are pooled across the kitchen and the floor.",
+      "role": "Owner",
+      "next": "Thursday 2 pm, at their place"
+    },
+    "marigold": {
+      "why": "Family bakery café with 22 staff, paid weekly, and no finance role on the team page.",
+      "fit1": "22 employees across the bakery and the café",
+      "fit2": "Staff are paid weekly, which is the payroll you run",
+      "ev1t": "About us",
+      "ev1q": "Three generations, 22 employees and one very old cash register.",
+      "ev2t": "Work with us",
+      "ev2q": "Paid weekly. Tips are shared across the whole shift.",
+      "role": "General manager"
+    },
+    "secondproof": {
+      "why": "Wholesale and retail bakery, hiring drivers and counter staff.",
+      "fit1": "Sells wholesale and over the counter, with two payrolls to run",
+      "fit2": "Hiring for early shifts, so the headcount is growing",
+      "ev1t": "Jobs",
+      "ev1q": "Now hiring drivers and counter staff for early shifts.",
+      "role": "Operations",
+      "next": "Intro email sent 2 days ago"
+    },
+    "plum": {
+      "why": "Café and catering under one owner, with two teams to pay.",
+      "fit1": "A café team and a catering team under one owner",
+      "ev1t": "About",
+      "ev1q": "Catering and café teams, one family.",
+      "role": "Owner",
+      "next": "Proposal sent on Monday"
+    },
+    "tinkettle": {
+      "why": "Three cafés under one owner; shift leads still split the tips by hand.",
+      "fit1": "Three cafés under one owner",
+      "fit2": "Tips are counted and split by hand every night",
+      "ev1t": "Shift lead",
+      "ev1q": "Shift leads count the tip jar and split it at close.",
+      "ev2t": "Locations",
+      "ev2q": "Find us in three neighbourhoods."
+    },
+    "thimble": {
+      "why": "Deli and lunch counter with 14 staff.",
+      "fit1": "14 staff behind one counter",
+      "ev1t": "Our story",
+      "ev1q": "Fourteen of us behind the counter.",
+      "role": "Manager",
+      "next": "Asked for monthly billing"
+    },
+    "brothwick": {
+      "why": "Opened a second site in March and is hiring for both.",
+      "fit1": "A second site opened in March",
+      "fit2": "Hiring cooks and servers for both sites",
+      "ev1t": "News",
+      "ev1q": "Now open: our second home, with twelve new team members.",
+      "ev2t": "Join us",
+      "ev2q": "Cooks and servers wanted at both noodle bars.",
+      "role": "Owner"
+    },
+    "brindle": {
+      "why": "Two cafés by the harbour that double their staff every summer.",
+      "fit1": "Seasonal staff from May to September",
+      "ev1t": "Summer jobs",
+      "ev1q": "We double the team every summer."
+    },
+    "saltbox": {
+      "ruledOut": "It sells kitchen supplies to restaurants; it does not run one.",
+      "ev1t": "Wholesale",
+      "ev1q": "We supply more than 300 restaurant kitchens across Maryland."
+    }
+  },
+  "compose": {
+    "heading": "Say it once, {accent}",
+    "accent": "everywhere it belongs",
+    "platform": "Choose platform",
+    "characters": "{count} characters",
+    "placeholder": "What do you want people to know this week?",
+    "tone": "Tone",
+    "generate": "Generate campaign draft",
+    "generateNote": "In the app, what you write here becomes a campaign-ready draft in about 30 seconds.",
+    "channel": "{network} · {kind}",
+    "kinds": {
+      "page": "Page",
+      "account": "Account"
+    }
+  },
+  "status": {
+    "draft": "Draft",
+    "scheduled": "Scheduled",
+    "published": "Published"
+  },
+  "tones": {
+    "conversational": "Conversational",
+    "formal": "Formal",
+    "technical": "Technical",
+    "bold": "Bold"
+  },
+  "posts": {
+    "conversational": {
+      "a": "Closing time just got shorter. Acme now splits the tip pool for you: every shift, every role, straight into payroll. It works with weekly and biweekly pay runs",
+      "b": ", and it saves managers three hours a week",
+      "c": ". Live today for every restaurant on Acme."
+    },
+    "formal": {
+      "a": "Acme payroll now includes tip pooling. Tips are allocated by shift and role and paid with wages. The feature supports weekly and biweekly pay runs",
+      "b": " and saves managers three hours a week",
+      "c": ". It is available today to every restaurant on Acme."
+    },
+    "technical": {
+      "a": "New in Acme payroll: tip pooling. Set pool rules by role and shift, and allocations post to each pay run. Supports weekly and biweekly pay runs",
+      "b": " and saves managers three hours a week",
+      "c": ". Enabled today for every restaurant on Acme."
+    },
+    "bold": {
+      "a": "Stop splitting tips on a napkin. Acme runs the tip pool for you, every shift, straight into payroll. Weekly or biweekly pay runs: it just works.",
+      "b": " It saves managers three hours a week.",
+      "c": " Live today for every restaurant on Acme."
+    }
+  },
+  "claims": {
+    "checking": "Checking claims against your documents",
+    "title": "Claims checked against your documents and company profile ({supported}/{total} supported)",
+    "c0": "Tip pooling is live for every restaurant on Acme",
+    "c1": "Works with weekly and biweekly pay runs",
+    "c2": "Saves managers three hours a week",
+    "supported": "Stated in {doc}",
+    "unsupported": "Not stated in your documents or company profile",
+    "gateTitle": "{count, plural, one {# claim isn't} other {# claims aren't}} backed by your documents or company profile",
+    "gateConfirm": "Post anyway",
+    "gateCancel": "Go back and edit"
+  },
+  "publish": {
+    "title": "When to publish",
+    "whenAria": "When",
+    "later": "Schedule for",
+    "now": "Publish now",
+    "draft": "Save as draft",
+    "laterAt": "Schedule for {when}",
+    "week": "The week of the post",
+    "slotNow": "Now",
+    "publishTo": "Publish to {count, plural, one {# channel} other {# channels}}",
+    "schedule": "Schedule",
+    "saveDraft": "Save draft",
+    "saving": "Saving…",
+    "published": "Published to {count, plural, one {# channel} other {# channels}}",
+    "scheduled": "Scheduled on {count, plural, one {# channel} other {# channels}}",
+    "saved": "Saved {count, plural, one {# draft} other {# drafts}}",
+    "nowNote": "In the app, this publishes the post to {network} now.",
+    "laterNote": "In the app, this puts the post on the calendar, to go out on {network} at that time.",
+    "draftNote": "In the app, this keeps the post as a draft on the calendar.",
+    "test": "Test this post",
+    "testNote": "In the app, this shows the draft to simulated readers built from your records, round by round, before it goes out."
+  }
+}

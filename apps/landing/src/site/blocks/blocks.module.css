@@ -24,6 +24,9 @@
         padding-block: 10px;
         white-space: normal;
         text-align: left;
+        /* The kit's button never shrinks (shrink-0); on a phone it must, or the label cannot wrap. */
+        flex-shrink: 1;
+        max-width: 100%;
     }
 }
 

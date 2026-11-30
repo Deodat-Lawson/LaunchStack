@@ -41,7 +41,7 @@ export const GUIDES: Guide[] = [
         title: "Deploy your workspace",
         group: "Get started",
         summary:
-            "Run the startup operating system on infrastructure you control. Start with the local stack, configure your models, then choose a production host.",
+            "Run your Launchstack workspace on infrastructure you control. Start with the local stack, configure your models, then choose a production host.",
         keywords: "overview quick start requirements install setup self hosted",
         blocks: [
             {

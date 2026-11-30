@@ -1,7 +1,11 @@
 import { setRequestLocale } from "next-intl/server";
 
-import NotFoundPage, { notFoundMetadata } from "~/site/pages/not-found";
+// The document comes first: it brings the site's global CSS, and Next orders
+// the whole site's stylesheets by the first import that reaches each one. With
+// the page first, a shared CSS module it uses landed before Tailwind and site.css
+// on every page (the header broke at phone width).
 import { RootDocument, rootViewport } from "~/site/shell/RootDocument";
+import NotFoundPage, { notFoundMetadata } from "~/site/pages/not-found";
 
 // The English 404, written to out/404.html (next.config.ts:
 // experimental.globalNotFound). The site has two root layouts, so this file

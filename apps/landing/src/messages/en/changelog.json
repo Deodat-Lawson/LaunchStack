@@ -13,16 +13,16 @@
       "text": "A writing app of its own: find funders, turn a call into a checklist, draft with citations, review before you submit."
     },
     "3": {
+      "title": "New meeting shows the whole plan at once",
+      "text": "Workflows down the left, the room and the run plan beside them."
+    },
+    "4": {
       "title": "Split the workspace centre",
       "text": "Open panes side by side and stacked, so a chat can sit next to the document it cites."
     },
-    "4": {
+    "5": {
       "title": "Studio apps open in centre tabs",
       "text": "Every app opens as a tab in the workspace centre, and switching between tabs keeps drafts, scroll and undo."
-    },
-    "5": {
-      "title": "New meeting shows the whole plan at once",
-      "text": "Workflows down the left, the room and the run plan beside them."
     }
   }
 }

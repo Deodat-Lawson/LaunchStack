@@ -285,6 +285,7 @@ main:focus {
 }
 .a-nav__link:hover,
 .a-nav__link[aria-current="page"],
+.a-nav__link[aria-current="true"],
 .a-nav__link.is-on {
     color: var(--ink);
     background: var(--bg-2);

@@ -577,13 +577,14 @@ export const FAQS: { cite: (AppId | "pricing")[] }[] = [
  * What's new, in the order CHANGELOG.md's Unreleased section lists them, each
  * entry with the app it belongs to (catalogue: changelog.items.<n>).
  */
+/** Newest first, by the date each entry entered CHANGELOG.md. */
 export const CHANGELOG: { app: AppId }[] = [
     { app: "selfhost" },
     { app: "knowledge" },
     { app: "proposals" },
-    { app: "chat" },
-    { app: "chat" },
     { app: "meetings" },
+    { app: "chat" },
+    { app: "chat" },
 ];
 
 export function app(id: AppId): AppModel {

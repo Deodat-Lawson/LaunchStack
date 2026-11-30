@@ -78,10 +78,16 @@ export default async function JobPage({ locale, id }: PageProps & { id: string }
     });
     /** A message the catalogue may not have for every step or stop. */
     const optional = (words: typeof apps, key: string) => (words.has(key) ? words(key) : undefined);
+    /** Where a step's label is found when it is not in the app. */
+    const where = {
+        terminal: common("journey.inTerminal"),
+        assistant: common("journey.inAssistant"),
+    };
 
     const stops: JobStopView[] = job.stops.map((stop, i) => {
         const model = app(stop.app);
         const step = `${stop.app}.journey.${stop.step}`;
+        const stepWhere = model.steps[stop.step]?.where;
         return {
             app: stop.app,
             step: stop.step,
@@ -91,6 +97,7 @@ export default async function JobPage({ locale, id }: PageProps & { id: string }
             appBeta: model.beta,
             title: apps(`${step}.title`),
             ui: optional(apps, `${step}.ui`),
+            uiWhere: stepWhere ? where[stepWhere] : undefined,
             text: optional(apps, `${step}.text`),
             beta: model.steps[stop.step]?.beta,
             handoff: stop.handoff ? optional(jobs, `${job.id}.stops.${i}.handoff`) : undefined,

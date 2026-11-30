@@ -153,12 +153,21 @@ export default async function AppPage({ locale, slug }: PageProps & { slug: stri
     const optional = (key: string) => (apps.has(key) ? apps(key) : undefined);
 
     const titles = journeyTitles(apps, model);
+    const where = {
+        terminal: common("journey.inTerminal"),
+        assistant: common("journey.inAssistant"),
+    };
     const steps: JourneyStep[] = model.steps.map((step, i) => ({
         title: titles[i]!,
         ui: optional(`${id}.journey.${i}.ui`),
+        uiWhere: step.where ? where[step.where] : undefined,
         text: optional(`${id}.journey.${i}.text`),
         beta: step.beta,
     }));
+    // Self-hosting is not a screen in the app: its line says where it runs.
+    const heroWhere = model.steps.every(step => step.where === "terminal")
+        ? common("journey.runsOn")
+        : common("journey.inTheApp");
 
     const betaNote = model.beta
         ? site("betaNote")
@@ -229,7 +238,7 @@ export default async function AppPage({ locale, slug }: PageProps & { slug: stri
                                 {openInApp}
                             </Actions>
                             <p className="a-where">
-                                <span>{common("journey.inTheApp")}</span>
+                                <span>{heroWhere}</span>
                                 <code>{apps(`${id}.inApp`)}</code>
                             </p>
                         </div>

@@ -43,6 +43,8 @@ export interface JobStopView {
     /** The journey step's title, and if the page has them its "In the app" label and text. */
     title: string;
     ui?: string;
+    /** What goes before the `ui` chip when it is not in the app (a terminal command, the assistant's own menu). */
+    uiWhere?: string;
     text?: string;
     /** The step is in a beta part of the app. */
     beta?: boolean;
@@ -240,7 +242,7 @@ export function JobStops({ locale, hue, stops, end, labels }: JobStopsProps) {
                                 </h2>
                                 {stop.ui ? (
                                     <p className="c-stop__ui">
-                                        <span>{labels.inTheApp}</span>
+                                        <span>{stop.uiWhere ?? labels.inTheApp}</span>
                                         <code>{stop.ui}</code>
                                     </p>
                                 ) : null}

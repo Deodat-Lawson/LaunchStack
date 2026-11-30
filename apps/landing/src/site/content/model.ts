@@ -60,6 +60,12 @@ export interface StepModel {
     part: string;
     /** This step belongs to a beta part of the app (Brand inside Growth). */
     beta?: boolean;
+    /**
+     * Where the step's `ui` label is found when it is not in the app: a command
+     * typed in the terminal, or a menu of the assistant itself (common: journey.inTerminal,
+     * journey.inAssistant). Without it, the label is "In the app".
+     */
+    where?: "terminal" | "assistant";
 }
 
 export interface AppModel {
@@ -347,7 +353,12 @@ export const APPS: AppModel[] = [
         group: "platform",
         icon: "plug",
         deeplink: null,
-        steps: [{ part: "url" }, { part: "client" }, { part: "signin" }, { part: "tools" }],
+        steps: [
+            { part: "url" },
+            { part: "client", where: "assistant" },
+            { part: "signin" },
+            { part: "tools" },
+        ],
         from: [],
         to: ["knowledge", "mindmap"],
         counts: { outputs: 3, proof: 3, limits: 2 },
@@ -360,7 +371,12 @@ export const APPS: AppModel[] = [
         group: "platform",
         icon: "server",
         deeplink: null,
-        steps: [{ part: "install" }, { part: "setup" }, { part: "doctor" }, { part: "operate" }],
+        steps: [
+            { part: "install", where: "terminal" },
+            { part: "setup", where: "terminal" },
+            { part: "doctor", where: "terminal" },
+            { part: "operate", where: "terminal" },
+        ],
         from: [],
         to: ["models", "docs"],
         counts: { outputs: 3, proof: 3, limits: 2 },

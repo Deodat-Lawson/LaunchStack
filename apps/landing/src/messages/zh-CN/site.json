@@ -12,7 +12,7 @@
   "betaNote": "测试版。由管理工作区的人在“工作区 › 实验室 › 测试版应用”中开启。",
   "sampleNote": "示例数据来自一家虚构的公司 Acme。",
   "betaBadge": "测试版",
-  "openInApp": "在你的工作区中打开 {app}",
+  "openInApp": "在你的工作区中打开“{app}”",
   "worksWith": {
     "from": "来自",
     "to": "流向"

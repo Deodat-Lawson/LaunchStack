@@ -65,7 +65,10 @@
     "previous": "Previous step",
     "next": "Next step",
     "position": "Step {n} of {total} · {title}",
-    "inTheApp": "In the app"
+    "inTheApp": "In the app",
+    "inTerminal": "In the terminal",
+    "inAssistant": "In your assistant",
+    "runsOn": "Runs on"
   },
   "stops": {
     "allJobs": "All jobs",

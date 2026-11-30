@@ -16,6 +16,8 @@ export interface JourneyStep {
     title: string;
     /** The app's own label for where this happens ("In the app"), if the page shows it. */
     ui?: string;
+    /** What goes before the `ui` chip when it is not in the app (a terminal command, the assistant's own menu). */
+    uiWhere?: string;
     text?: string;
     /** The step is in a beta part of the app. */
     beta?: boolean;
@@ -232,7 +234,7 @@ export function JourneyController({
                                     </b>
                                     {step.ui ? (
                                         <span className="a-step__ui">
-                                            <span>{labels.inTheApp}</span>
+                                            <span>{step.uiWhere ?? labels.inTheApp}</span>
                                             <code>{step.ui}</code>
                                         </span>
                                     ) : null}

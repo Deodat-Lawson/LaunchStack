@@ -28,6 +28,7 @@ import type { ReadablePage } from "@launchstack/tools/web-research";
 import type { RawSearchResult } from "@launchstack/tools/web-research";
 import type { TradeDataProvider } from "@launchstack/tools/trade-data";
 
+import { withoutContactDetails } from "./redact";
 import { loadPlaybook } from "./skills";
 import type {
     Dossier,
@@ -499,7 +500,10 @@ function taskPrompt(input: DossierAgentInput): string {
                   "",
                   `ALREADY READ FOR YOU (fetch_page returns these from memory, free):\n${prior.pages.map(p => `- ${p.finalUrl}${p.title ? ` (${p.title.slice(0, 80)})` : ""}`).join("\n")}`,
                   prior.evidence.length > 0
-                      ? `ALREADY RECORDED (cite these ids; do not record them again):\n${prior.evidence.map(e => `${e.id}: ${e.kind} — ${e.claim} (${e.sourceUrl})`).join("\n")}`
+                      ? // Mailboxes and phone numbers already recorded are kept with the
+                        // dossier whatever the agent writes, so they are not repeated to it
+                        // ("[email]"): its turns go to what is missing (./redact).
+                        `ALREADY RECORDED (cite these ids; do not record them again; contact routes listed here are already kept):\n${prior.evidence.map(e => `${e.id}: ${e.kind} — ${withoutContactDetails(e.claim)} (${e.sourceUrl})`).join("\n")}`
                       : "Nothing was recorded from them yet.",
               ]
             : []),

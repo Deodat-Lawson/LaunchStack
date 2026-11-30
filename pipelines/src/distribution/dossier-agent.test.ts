@@ -476,7 +476,8 @@ describe("research that starts from pages already read", () => {
         expect(fetched).toBe(0);
         expect(result.outcome.status).toBe("ok");
         expect(asked[0]).toContain("as a potential customer of the seller");
-        expect(asked[0]).toContain("41: contact — Acme publishes a general mailbox");
+        expect(asked[0]).toContain("41: contact — Acme publishes a general mailbox: [email]");
+        expect(asked[0]).not.toContain("import@acme-import.de");
         expect(asked[0]).not.toMatch(/potential importer/);
     });
 });

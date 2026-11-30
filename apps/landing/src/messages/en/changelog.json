@@ -1,0 +1,28 @@
+{
+  "items": {
+    "0": {
+      "title": "Self-host installer",
+      "text": "Run your own instance on a machine that has only Docker: one command, then launchstack setup. Doctor, update, backup and restore are built in."
+    },
+    "1": {
+      "title": "Watch and listen to media sources",
+      "text": "Audio and video play in the source viewer with the transcript underneath. A citation into a transcript cues the player to the cited line."
+    },
+    "2": {
+      "title": "Proposals",
+      "text": "A writing app of its own: find funders, turn a call into a checklist, draft with citations, review before you submit."
+    },
+    "3": {
+      "title": "Split the workspace centre",
+      "text": "Open panes side by side and stacked, so a chat can sit next to the document it cites."
+    },
+    "4": {
+      "title": "Studio apps open in centre tabs",
+      "text": "Every app opens as a tab in the workspace centre, and switching between tabs keeps drafts, scroll and undo."
+    },
+    "5": {
+      "title": "New meeting shows the whole plan at once",
+      "text": "Workflows down the left, the room and the run plan beside them."
+    }
+  }
+}

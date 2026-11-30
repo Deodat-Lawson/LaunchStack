@@ -50,6 +50,10 @@ export type GuideSectionId =
     | "capabilities"
     | "operations"
     | "vercel";
+/** The deployment guide's groups (catalogue: guides.groups.<id>). */
+export type GuideGroupId = "start" | "configure" | "operate";
+/** The pricing page's columns (catalogue: pricing.plans.<id>). */
+export type PlanId = "hosted" | "self" | "cloud";
 
 export interface StepModel {
     /** The part of the sample this step rings (data-part in the sample). */
@@ -74,12 +78,20 @@ export interface AppModel {
     /** Where "Open in your workspace" goes, on the app's origin; null when the page has no such link. */
     deeplink: string | null;
     steps: StepModel[];
-    /** Apps that hand work to this one (catalogue: apps.<id>.from.<appId>). */
+    /**
+     * Apps that hand work to this one (catalogue: apps.<id>.from.<appId>).
+     * Empty: the catalogue has apps.<id>.fromNone, the line to show instead.
+     */
     from: AppId[];
-    /** Apps (or the Docs page) this one hands work to (catalogue: apps.<id>.to.<id>). */
+    /**
+     * Apps (or the Docs page) this one hands work to (catalogue: apps.<id>.to.<id>).
+     * Empty: the catalogue has apps.<id>.toNone, the line to show instead.
+     */
     to: (AppId | "docs")[];
     /** How many of each list the page shows (catalogue: apps.<id>.outputs.<n>, .proof.<n>, .limits.<n>). */
     counts: { outputs: number; proof: number; limits: number };
+    /** One icon per output, in order (same naming as `icon`); as many as counts.outputs. */
+    outputIcons: string[];
     /** The page has a caveat line (catalogue: apps.<id>.caveat). */
     caveat?: boolean;
 }
@@ -123,6 +135,7 @@ export const APPS: AppModel[] = [
         from: ["knowledge", "mindmap", "extract"],
         to: ["knowledge", "sharing"],
         counts: { outputs: 3, proof: 4, limits: 2 },
+        outputIcons: ["quote", "bookmark", "share-2"],
     },
     {
         id: "knowledge",
@@ -140,7 +153,8 @@ export const APPS: AppModel[] = [
         ],
         from: ["assistants", "mindmap", "proposals"],
         to: ["chat", "extract", "scenarios"],
-        counts: { outputs: 3, proof: 4, limits: 3 },
+        counts: { outputs: 3, proof: 4, limits: 4 },
+        outputIcons: ["folder-open", "audio-lines", "refresh-cw"],
     },
     {
         id: "mindmap",
@@ -148,7 +162,8 @@ export const APPS: AppModel[] = [
         kind: "app",
         group: "know",
         icon: "network",
-        deeplink: "/employer/documents",
+        // Add knowledge, open on its Mindmap tab (the workspace reads ?add=1&tab=).
+        deeplink: "/employer/documents?add=1&tab=mindmap",
         steps: [
             { part: "generate" },
             { part: "steps" },
@@ -159,6 +174,7 @@ export const APPS: AppModel[] = [
         from: ["assistants"],
         to: ["knowledge", "chat"],
         counts: { outputs: 3, proof: 4, limits: 1 },
+        outputIcons: ["file-image", "braces", "bookmark"],
     },
     {
         id: "extract",
@@ -177,6 +193,7 @@ export const APPS: AppModel[] = [
         from: ["knowledge"],
         to: ["chat", "sharing"],
         counts: { outputs: 3, proof: 4, limits: 2 },
+        outputIcons: ["table-2", "file-spreadsheet", "zap"],
     },
     {
         id: "scenarios",
@@ -195,6 +212,7 @@ export const APPS: AppModel[] = [
         from: ["knowledge", "growth"],
         to: ["sharing"],
         counts: { outputs: 3, proof: 4, limits: 2 },
+        outputIcons: ["scroll-text", "users-round", "message-square"],
         caveat: true,
     },
     {
@@ -214,6 +232,7 @@ export const APPS: AppModel[] = [
         from: ["chat"],
         to: [],
         counts: { outputs: 3, proof: 4, limits: 3 },
+        outputIcons: ["clipboard-check", "messages-square", "brand:slack"],
     },
     {
         id: "proposals",
@@ -233,6 +252,7 @@ export const APPS: AppModel[] = [
         from: ["knowledge"],
         to: ["knowledge", "investors"],
         counts: { outputs: 3, proof: 4, limits: 2 },
+        outputIcons: ["list-checks", "file-check", "library"],
     },
     {
         id: "investors",
@@ -251,6 +271,7 @@ export const APPS: AppModel[] = [
         from: ["knowledge"],
         to: ["chat", "knowledge"],
         counts: { outputs: 3, proof: 3, limits: 1 },
+        outputIcons: ["list", "mail", "presentation"],
     },
     {
         id: "growth",
@@ -271,6 +292,7 @@ export const APPS: AppModel[] = [
         from: ["knowledge"],
         to: ["knowledge", "scenarios"],
         counts: { outputs: 3, proof: 4, limits: 3 },
+        outputIcons: ["building-2", "kanban", "megaphone"],
     },
     {
         id: "vantage",
@@ -290,6 +312,7 @@ export const APPS: AppModel[] = [
         from: [],
         to: [],
         counts: { outputs: 3, proof: 4, limits: 2 },
+        outputIcons: ["calendar-check", "target", "send"],
     },
     {
         id: "sharing",
@@ -302,6 +325,7 @@ export const APPS: AppModel[] = [
         from: [],
         to: ["knowledge", "chat"],
         counts: { outputs: 3, proof: 4, limits: 1 },
+        outputIcons: ["lock", "link", "history"],
     },
     {
         id: "models",
@@ -314,6 +338,7 @@ export const APPS: AppModel[] = [
         from: [],
         to: ["selfhost"],
         counts: { outputs: 3, proof: 3, limits: 2 },
+        outputIcons: ["key-round", "gauge", "chart-column"],
     },
     {
         id: "assistants",
@@ -326,6 +351,7 @@ export const APPS: AppModel[] = [
         from: [],
         to: ["knowledge", "mindmap"],
         counts: { outputs: 3, proof: 3, limits: 2 },
+        outputIcons: ["search", "save", "network"],
     },
     {
         id: "selfhost",
@@ -338,6 +364,7 @@ export const APPS: AppModel[] = [
         from: [],
         to: ["models", "docs"],
         counts: { outputs: 3, proof: 3, limits: 2 },
+        outputIcons: ["server", "archive", "shield-check"],
     },
 ];
 
@@ -465,20 +492,82 @@ export const JOBS: JobModel[] = [
     },
 ];
 
-export const GUIDE_SECTIONS: { id: GuideSectionId; group: string }[] = [
-    { id: "main", group: "Get started" },
-    { id: "docker", group: "Get started" },
-    { id: "production", group: "Get started" },
-    { id: "local-dev", group: "Get started" },
-    { id: "ai-providers", group: "Configure" },
-    { id: "storage", group: "Configure" },
-    { id: "auth", group: "Configure" },
-    { id: "workers", group: "Configure" },
-    { id: "processing", group: "Configure" },
-    { id: "connections", group: "Configure" },
-    { id: "capabilities", group: "Configure" },
-    { id: "operations", group: "Operate" },
-    { id: "vercel", group: "Operate" },
+/** The guide's groups, in reading order (catalogue: guides.groups.<id>). */
+export const GUIDE_GROUPS: GuideGroupId[] = ["start", "configure", "operate"];
+
+/** The guide's sections, in reading order (catalogue: guides.<id>.title). */
+export const GUIDE_SECTIONS: { id: GuideSectionId; group: GuideGroupId }[] = [
+    { id: "main", group: "start" },
+    { id: "docker", group: "start" },
+    { id: "production", group: "start" },
+    { id: "local-dev", group: "start" },
+    { id: "ai-providers", group: "configure" },
+    { id: "storage", group: "configure" },
+    { id: "auth", group: "configure" },
+    { id: "workers", group: "configure" },
+    { id: "processing", group: "configure" },
+    { id: "connections", group: "configure" },
+    { id: "capabilities", group: "configure" },
+    { id: "operations", group: "operate" },
+    { id: "vercel", group: "operate" },
+];
+
+/** The connections on the Knowledge page, in order (catalogue: connectors.items.<n>). */
+export const CONNECTORS: { icon: string }[] = [
+    { icon: "brand:drive" },
+    { icon: "brand:gmail" },
+    { icon: "brand:notion" },
+    { icon: "brand:onedrive" },
+    { icon: "brand:outlook" },
+    { icon: "brand:obsidian" },
+    { icon: "sparkles" },
+    { icon: "terminal" },
+];
+
+/** How many kinds of file the "what goes in" list names (catalogue: connectors.fileTypes.<n>). */
+export const FILE_TYPE_COUNT = 6;
+
+/**
+ * The pricing page's columns, in order (catalogue: pricing.plans.<id>, with
+ * .points.<n> as many as `points`). `cta` says where the column's button goes:
+ * sign-up on the app's origin, the deployment guide, or the repository.
+ */
+export const PLANS: {
+    id: PlanId;
+    featured?: boolean;
+    points: number;
+    cta: "signup" | "docs" | "github";
+}[] = [
+    { id: "hosted", points: 4, cta: "signup" },
+    { id: "self", featured: true, points: 4, cta: "docs" },
+    { id: "cloud", points: 2, cta: "github" },
+];
+
+/** What self-hosting costs, as a list (catalogue: pricing.costs.<n>). */
+export const PRICING_COST_COUNT = 4;
+
+/** The questions, in order, each with the pages that back its answer (catalogue: faq.items.<n>). */
+export const FAQS: { cite: (AppId | "pricing")[] }[] = [
+    { cite: ["chat", "knowledge"] },
+    { cite: ["chat", "assistants"] },
+    { cite: ["knowledge"] },
+    { cite: ["pricing", "selfhost"] },
+    { cite: ["selfhost", "sharing"] },
+    { cite: ["models"] },
+    { cite: ["growth", "vantage"] },
+];
+
+/**
+ * What's new, in the order CHANGELOG.md's Unreleased section lists them, each
+ * entry with the app it belongs to (catalogue: changelog.items.<n>).
+ */
+export const CHANGELOG: { app: AppId }[] = [
+    { app: "selfhost" },
+    { app: "knowledge" },
+    { app: "proposals" },
+    { app: "chat" },
+    { app: "chat" },
+    { app: "meetings" },
 ];
 
 export function app(id: AppId): AppModel {

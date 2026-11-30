@@ -1,5 +1,6 @@
+/* The guide sits in the site's shell: its rail sticks under the site header
+   (var(--header-h), 64px) and its article fills the rest of the width. */
 .root {
-    min-height: 100vh;
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
@@ -39,71 +40,6 @@
     white-space: nowrap;
     border: 0;
 }
-.skipLink {
-    position: fixed;
-    top: 8px;
-    left: 16px;
-    z-index: 100;
-    padding: 8px 16px;
-    color: var(--accent-fg);
-    background: var(--accent);
-    border-radius: 6px;
-    transform: translateY(-160%);
-}
-.skipLink:focus {
-    transform: translateY(0);
-}
-.header {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    height: 64px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 0 32px;
-    border-bottom: 1px solid var(--line);
-    background: var(--panel);
-}
-.headerStart,
-.headerActions,
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 24px;
-}
-.brand {
-    gap: 8px;
-    color: var(--ink);
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: var(--ls-tight);
-}
-.headerDivider {
-    height: 20px;
-    width: 1px;
-    background: var(--line);
-}
-.docsLabel {
-    color: var(--ink-2);
-    font-size: 13px;
-}
-.headerActions {
-    gap: 12px;
-}
-.sourceLink {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 13px;
-    color: var(--ink-2);
-    margin-right: 8px;
-}
-.sourceLink:hover,
-.docsLabel:hover {
-    color: var(--ink);
-}
 .iconButton {
     display: inline-flex;
     align-items: center;
@@ -119,24 +55,24 @@
     background: var(--line-2);
     color: var(--ink);
 }
-.appLink {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 6px;
-    background: var(--accent);
-    color: var(--accent-fg);
-    font-size: 13px;
-    font-weight: 600;
-}
-.appLink:hover {
-    background: color-mix(in oklch, var(--accent), var(--ink) 8%);
+/* On a phone the rail is a dialog, opened from this bar above the article. */
+.mobileBar {
+    display: none;
 }
 .mobileMenu {
-    display: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--ink-2);
+    font-size: 13px;
+}
+.mobileMenu:hover {
+    color: var(--ink);
 }
 .shell {
     display: flex;
@@ -145,11 +81,11 @@
 }
 .sidebar {
     position: sticky;
-    top: 64px;
+    top: var(--header-h, 64px);
     align-self: flex-start;
     width: 280px;
     flex: 0 0 280px;
-    height: calc(100dvh - 64px);
+    height: calc(100dvh - var(--header-h, 64px));
     overflow-y: auto;
     padding: 28px 20px 24px;
     border-right: 1px solid var(--line);
@@ -587,52 +523,23 @@
     .sidebar {
         display: none;
     }
-    .mobileMenu {
-        display: inline-flex;
-    }
-    .header {
-        padding: 0 24px;
-    }
-    .headerStart {
-        gap: 16px;
+    .mobileBar {
+        display: flex;
+        margin-bottom: 20px;
     }
     .main {
-        padding: 32px 24px 48px;
+        padding: 24px 16px 48px;
     }
     .article h1 {
         font-size: 32px;
-    }
-    .sourceLink {
-        display: none;
     }
     .mobileRail input {
         font-size: 16px;
     }
 }
 @media (max-width: 560px) {
-    .header {
-        padding: 0 16px;
-        height: 60px;
-    }
-    .headerActions {
-        gap: 8px;
-    }
-    .brand {
-        font-size: 16px;
-    }
-    .brand svg {
-        width: 24px;
-    }
-    .docsLabel,
-    .headerDivider {
-        display: none;
-    }
-    .appLink {
-        font-size: 12px;
-        padding: 0 10px;
-    }
     .main {
-        padding: 24px 20px 40px;
+        padding: 20px 16px 40px;
     }
     .breadcrumb {
         margin-bottom: 24px;
@@ -678,29 +585,5 @@
 @media (prefers-reduced-motion: reduce) {
     .root * {
         scroll-behavior: auto;
-    }
-}
-
-@media (max-width: 360px) {
-    .header {
-        padding: 0 12px;
-        gap: 8px;
-    }
-    .brand {
-        font-size: 14px;
-        gap: 6px;
-    }
-    .headerActions {
-        gap: 6px;
-    }
-    .iconButton {
-        width: 32px;
-        flex-shrink: 0;
-    }
-    .appLink {
-        white-space: nowrap;
-        font-size: 11px;
-        padding: 0 8px;
-        gap: 4px;
     }
 }

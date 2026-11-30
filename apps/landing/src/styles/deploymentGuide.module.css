@@ -1,7 +1,7 @@
-/* The deployment guide in prototype A's look: the docs page's install block
-   and index (b-code, b-guides) and the guide's first page (b-guide), and a
-   section page's rail beside its article, inside the site's 1200px frame.
-   Used by src/site/pages/docs.tsx and src/site/guide/*. */
+/* The deployment guide in prototype A's look: the docs page's index
+   (b-guides) and the guide's first page (b-guide), and a section page's rail
+   beside its article, inside the site's 1200px frame. Used by
+   src/site/pages/docs.tsx and src/site/guide/*. */
 
 /* ── A section page: the rail beside the article ─────────────────────── */
 .layout {
@@ -182,7 +182,7 @@
     color: currentColor;
 }
 
-/* ── Code: the install commands and the guide's code (b-code) ─────────── */
+/* ── The guide's code (b-code, as the shared install commands draw it) ── */
 .code {
     min-width: 0;
     overflow: hidden;
@@ -214,10 +214,7 @@
     font-size: 13px;
     line-height: 1.7;
 }
-.prompt {
-    color: var(--code-accent);
-    user-select: none;
-}
+/* The docs page's install commands (blocks/InstallCommands), under the lede. */
 .install {
     margin-top: var(--s-3);
 }

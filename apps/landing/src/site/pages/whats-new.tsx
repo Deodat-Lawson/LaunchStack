@@ -3,14 +3,13 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { GITHUB_REPO } from "~/config/site";
 import type { Locale } from "~/i18n/locales";
+import { CtaBand, PageButton, SignUpLink } from "~/site/blocks/actions";
 import { app, CHANGELOG } from "~/site/content/model";
 import { Icon } from "~/site/icon";
 import { appPath, href, PATHS } from "~/site/link";
 import { pageMetadata } from "~/site/metadata";
 import { Shell } from "~/site/shell/Shell";
 
-import cite from "./cite.module.css";
-import { CtaBand } from "./cta-band";
 import { PageBody } from "./page-body";
 import type { PageProps } from "./types";
 import s from "./whats-new.module.css";
@@ -18,7 +17,8 @@ import s from "./whats-new.module.css";
 /*
  * /whats-new (prototype A): the repository changelog's entries as a
  * timeline, in the model's order (CHANGELOG), each linked to the page of the
- * app it belongs to. Words: changelog (content), whatsNewPage (layout).
+ * app it belongs to, then the shared call-to-action band. Words: changelog
+ * (content), whatsNewPage (layout), home.band (the band's).
  */
 
 const CHANGELOG_URL = `${GITHUB_REPO}/blob/main/CHANGELOG.md`;
@@ -35,11 +35,13 @@ export async function whatsNewMetadata(locale: Locale): Promise<Metadata> {
 
 export default async function WhatsNewPage({ locale }: PageProps) {
     setRequestLocale(locale);
-    const [common, page, changelog, apps] = await Promise.all([
+    const [common, page, changelog, apps, home, site] = await Promise.all([
         getTranslations({ locale, namespace: "common" }),
         getTranslations({ locale, namespace: "whatsNewPage" }),
         getTranslations({ locale, namespace: "changelog" }),
         getTranslations({ locale, namespace: "apps" }),
+        getTranslations({ locale, namespace: "home" }),
+        getTranslations({ locale, namespace: "site" }),
     ]);
 
     return (
@@ -77,12 +79,12 @@ export default async function WhatsNewPage({ locale }: PageProps) {
                                         <h2>{changelog(`items.${n}.title`)}</h2>
                                         <p>{changelog(`items.${n}.text`)}</p>
                                         <a
-                                            className={cite.cite}
+                                            className={s.app}
                                             href={href(locale, appPath(entry.app))}
                                         >
-                                            <Icon name={app(entry.app).icon} />
+                                            <Icon name={app(entry.app).icon} size={13} />
                                             {apps(`${entry.app}.name`)}
-                                            <Icon name="arrow-right" />
+                                            <Icon name="arrow-right" size={13} />
                                         </a>
                                     </div>
                                 </li>
@@ -91,7 +93,14 @@ export default async function WhatsNewPage({ locale }: PageProps) {
                     </div>
                 </section>
 
-                <CtaBand locale={locale} />
+                <CtaBand title={home("band.title")} text={home("band.text")}>
+                    <SignUpLink label={site("cta")} />
+                    <PageButton
+                        locale={locale}
+                        path={appPath("selfhost")}
+                        label={home("band.selfHost")}
+                    />
+                </CtaBand>
             </PageBody>
         </Shell>
     );

@@ -1,4 +1,5 @@
-/* The pricing page (prototype A: b-plans, b-proof as costs, b-faq). */
+/* The pricing page (prototype A: b-plans, and b-proof as the costs). The
+   questions and the band are the shared blocks'. */
 
 /* The three columns. */
 .plans {
@@ -102,49 +103,4 @@
 .costs dd {
     margin-top: 4px;
     color: var(--ink-2);
-}
-
-/* The questions: each opens in place, and works without JavaScript. */
-.faq details {
-    border-top: 1px solid var(--line);
-}
-.faq details:last-child {
-    border-bottom: 1px solid var(--line);
-}
-.faq summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 18px 0;
-    cursor: pointer;
-    font-size: 17px;
-    font-weight: 500;
-    list-style: none;
-}
-.faq summary::-webkit-details-marker {
-    display: none;
-}
-.faq summary svg {
-    color: var(--ink-3);
-    transition: transform 0.2s var(--ease);
-}
-.faq details[open] summary svg {
-    transform: rotate(45deg);
-}
-.faq details > p {
-    max-width: 68ch;
-    padding-bottom: 12px;
-    color: var(--ink-2);
-}
-.faq details > .cites {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding-bottom: 18px;
-}
-.cites > span {
-    font-size: var(--fs-small);
-    color: var(--ink-3);
 }

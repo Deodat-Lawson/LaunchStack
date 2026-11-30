@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import type { Locale } from "~/i18n/locales";
+import { AppCard } from "~/site/blocks/AppCards";
 import { APPS } from "~/site/content/model";
-import { AppTile, Icon } from "~/site/icon";
-import { appPath, href, PATHS } from "~/site/link";
+import { Icon } from "~/site/icon";
+import { href, PATHS } from "~/site/link";
 import { pageMetadata } from "~/site/metadata";
 import { Shell } from "~/site/shell/Shell";
 
@@ -16,7 +17,7 @@ import type { PageProps } from "./types";
  * The not-found page: out/404.html in English (app/global-not-found.tsx) and
  * /zh-CN/not-found in Chinese, which the static servers send, with status
  * 404, for any address that is not a page. Never indexed. Prototype A's: a
- * few apps to try, and the way back home.
+ * few apps to try (the shared app cards), and the way back home.
  */
 
 /** The apps the page offers: the model's first six, as in the prototype. */
@@ -53,24 +54,15 @@ export default async function NotFoundPage({ locale }: PageProps) {
                 </section>
                 <section className="a-sec a-sec--flush">
                     <div className="a-wrap">
-                        <ul className={s.cards}>
+                        <ul className={s.cards} role="list">
                             {SUGGESTED.map(model => (
                                 <li key={model.id}>
-                                    <a className={s.card} href={href(locale, appPath(model.id))}>
-                                        <AppTile id={model.id} size={40} morph />
-                                        <span className={s.body}>
-                                            <b>
-                                                {apps(`${model.id}.name`)}
-                                                {model.beta ? (
-                                                    <span className="ls-beta">
-                                                        {common("beta")}
-                                                    </span>
-                                                ) : null}
-                                            </b>
-                                            <span>{apps(`${model.id}.headline`)}</span>
-                                        </span>
-                                        <Icon name="arrow-right" className={s.go} />
-                                    </a>
+                                    <AppCard
+                                        locale={locale}
+                                        id={model.id}
+                                        apps={apps}
+                                        beta={model.beta ? common("beta") : undefined}
+                                    />
                                 </li>
                             ))}
                         </ul>

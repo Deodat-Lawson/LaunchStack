@@ -35,8 +35,7 @@
   "code": {
     "file": "配置",
     "copy": "复制",
-    "copied": "已复制",
-    "done": "代码已复制到剪贴板。",
+    "copied": "已复制。",
     "failed": "无法复制。请选中代码后手动复制。",
     "copyLabel": "复制“{title}”的代码",
     "region": "“{title}”的代码"

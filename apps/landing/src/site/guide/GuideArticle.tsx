@@ -72,7 +72,6 @@ export async function GuideArticle({
     const copyWords = (block: GuideBlock): CopyWords => ({
         copy: t("code.copy"),
         copied: t("code.copied"),
-        done: t("code.done"),
         failed: t("code.failed"),
         name: t("code.copyLabel", { title: block.title }),
     });

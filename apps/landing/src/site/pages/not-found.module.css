@@ -1,53 +1,9 @@
-/* The not-found page's app cards (prototype A's a-cards). */
+/* The not-found page: the shared app cards (blocks/AppCards), laid out as
+   prototype A's a-cards grid. */
 .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 12px;
-}
-.card {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    height: 100%;
-    min-width: 0;
-    padding: 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    background: var(--panel);
-    transition:
-        border-color 0.15s var(--ease),
-        transform 0.15s var(--ease);
-}
-.card:hover {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-}
-.body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-.body b {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--ink);
-}
-.body > span {
-    color: var(--ink-3);
-    font-size: 14px;
-    line-height: 1.4;
-}
-.go {
-    margin-top: 2px;
-    color: var(--ink-4);
-}
-.card:hover .go {
-    color: var(--accent);
 }
 @media (max-width: 340px) {
     .cards {

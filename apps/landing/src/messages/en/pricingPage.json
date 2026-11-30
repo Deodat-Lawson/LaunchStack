@@ -7,10 +7,5 @@
   "faq": {
     "kicker": "Questions",
     "title": "About price and control."
-  },
-  "band": {
-    "title": "Start with a few files and one question.",
-    "text": "Free. Open source, and yours to self-host.",
-    "selfHost": "Host it yourself"
   }
 }

@@ -4,6 +4,9 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { GITHUB_REPO } from "~/config/site";
 import { LOCALE_PREFIX, localePath, type Locale } from "~/i18n/locales";
+import { CtaBand, PageButton, SignUpLink } from "~/site/blocks/actions";
+import { InstallCommands } from "~/site/blocks/InstallCommands";
+import { Section } from "~/site/blocks/Section";
 import { GUIDE_GROUPS, GUIDE_SECTIONS } from "~/site/content/model";
 import {
     GUIDES,
@@ -12,7 +15,6 @@ import {
     guideSearchText,
     type Guide,
 } from "~/site/guide/content";
-import { CopyButton } from "~/site/guide/CopyButton";
 import { GuideArticle } from "~/site/guide/GuideArticle";
 import {
     GuideFrame,
@@ -22,12 +24,11 @@ import {
 } from "~/site/guide/GuideNav";
 import { legacySectionScript } from "~/site/guide/legacy";
 import { Icon } from "~/site/icon";
-import { guidePath, PATHS } from "~/site/link";
+import { appPath, guidePath, PATHS } from "~/site/link";
 import { CARDS, pageMetadata } from "~/site/metadata";
 import { Shell } from "~/site/shell/Shell";
 import s from "~/styles/deploymentGuide.module.css";
 
-import { CtaBand } from "./cta-band";
 import { PageBody } from "./page-body";
 import type { PageProps } from "./types";
 
@@ -44,13 +45,9 @@ import type { PageProps } from "./types";
  * section titles and group names come from the guides catalogue, the page's
  * own words from docsPage, and a Chinese page says the body is English. Old
  * /deployment?section=<id> links are forwarded by the script on the docs
- * page (src/site/guide/legacy.ts).
+ * page (src/site/guide/legacy.ts). The install commands, the sections'
+ * headings and the band are the shared blocks (src/site/blocks).
  */
-
-/** The installer, exactly as docs/self-hosting.md gives it. */
-const INSTALL =
-    "curl -fsSL https://raw.githubusercontent.com/Deodat-Lawson/LaunchStack/main/deploy/install.sh | bash";
-const SETUP = "launchstack setup";
 
 /** The sections that are pages of their own under /deployment/<section>. */
 export function docsStaticParams(): { section: string }[] {
@@ -132,10 +129,11 @@ async function guideNav(locale: Locale) {
 }
 
 async function DocsFront({ locale, guide }: { locale: Locale; guide: Guide }) {
-    const [t, common, site, nav] = await Promise.all([
+    const [t, common, site, home, nav] = await Promise.all([
         getTranslations({ locale, namespace: "docsPage" }),
         getTranslations({ locale, namespace: "common" }),
         getTranslations({ locale, namespace: "site" }),
+        getTranslations({ locale, namespace: "home" }),
         guideNav(locale),
     ]);
     return (
@@ -152,57 +150,39 @@ async function DocsFront({ locale, guide }: { locale: Locale; guide: Guide }) {
                                 <span>{t("englishNote")}</span>
                             </p>
                         )}
-                        <div
-                            className={`${s.code} ${s.install}`}
-                            role="group"
-                            aria-label={site("install.label")}
-                        >
-                            <div className={s.codeBar}>
-                                <span>{site("install.where")}</span>
-                                <CopyButton
-                                    text={`${INSTALL}\n${SETUP}`}
-                                    words={{
-                                        copy: site("install.copy"),
-                                        copied: t("code.copied"),
-                                        done: site("install.copied"),
-                                        failed: site("install.copyFailed"),
-                                    }}
-                                />
-                            </div>
-                            <pre tabIndex={0}>
-                                <code>
-                                    <span className={s.prompt}>$ </span>
-                                    {INSTALL}
-                                    {"\n"}
-                                    <span className={s.prompt}>$ </span>
-                                    {SETUP}
-                                </code>
-                            </pre>
+                        <div className={s.install}>
+                            <InstallCommands
+                                labels={{
+                                    label: site("install.label"),
+                                    where: site("install.where"),
+                                    copy: site("install.copy"),
+                                    copied: site("install.copied"),
+                                    copyFailed: site("install.copyFailed"),
+                                }}
+                            />
                         </div>
                     </div>
                 </section>
-                <section className="a-sec">
-                    <div className="a-wrap">
-                        <header className="a-sec__head">
-                            <p className="a-kicker">{t("index.kicker")}</p>
-                            <h2>{t("index.title")}</h2>
-                            <p>{t("index.lede")}</p>
-                        </header>
-                        <GuideIndex groups={nav.groups} texts={nav.texts} words={nav.words} />
+                <Section kicker={t("index.kicker")} title={t("index.title")} lede={t("index.lede")}>
+                    <GuideIndex groups={nav.groups} texts={nav.texts} words={nav.words} />
+                </Section>
+                <Section
+                    kicker={t("first.kicker")}
+                    title={t("first.title")}
+                    className="a-sec--flush"
+                >
+                    <div id="guide-content">
+                        <GuideArticle guide={guide} locale={locale} front />
                     </div>
-                </section>
-                <section className="a-sec a-sec--flush">
-                    <div className="a-wrap">
-                        <header className="a-sec__head">
-                            <p className="a-kicker">{t("first.kicker")}</p>
-                            <h2>{t("first.title")}</h2>
-                        </header>
-                        <div id="guide-content">
-                            <GuideArticle guide={guide} locale={locale} front />
-                        </div>
-                    </div>
-                </section>
-                <CtaBand locale={locale} />
+                </Section>
+                <CtaBand title={home("band.title")} text={home("band.text")}>
+                    <SignUpLink label={site("cta")} />
+                    <PageButton
+                        locale={locale}
+                        path={appPath("selfhost")}
+                        label={home("band.selfHost")}
+                    />
+                </CtaBand>
             </PageBody>
         </Shell>
     );

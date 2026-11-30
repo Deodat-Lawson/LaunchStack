@@ -6,14 +6,15 @@ import { buttonVariants } from "~/components/ui/button";
 import { GITHUB_REPO, SIGN_UP_URL } from "~/config/site";
 import type { Locale } from "~/i18n/locales";
 import { cn } from "~/lib/utils";
-import { app, FAQS, PLANS, PRICING_COST_COUNT } from "~/site/content/model";
+import { CtaBand, PageButton, SignUpLink } from "~/site/blocks/actions";
+import { Faq } from "~/site/blocks/Faq";
+import { Section } from "~/site/blocks/Section";
+import { PLANS, PRICING_COST_COUNT } from "~/site/content/model";
 import { Icon } from "~/site/icon";
 import { appPath, href, PATHS } from "~/site/link";
 import { CARDS, pageMetadata } from "~/site/metadata";
 import { Shell } from "~/site/shell/Shell";
 
-import cite from "./cite.module.css";
-import { CtaBand } from "./cta-band";
 import { PageBody } from "./page-body";
 import s from "./pricing.module.css";
 import type { PageProps } from "./types";
@@ -22,8 +23,10 @@ import type { PageProps } from "./types";
  * /pricing (prototype A): the three ways to have Launchstack side by side
  * (the hosted workspace, free and available now; self-hosted, featured;
  * managed cloud, later), what running it yourself costs, the questions, and
- * the call to action. Words: pricing, faq (content) and pricingPage (this
- * page's layout); the columns and their buttons from PLANS in the model.
+ * the call to action. Words: pricing (content) and pricingPage (this page's
+ * layout); the columns and their buttons from PLANS in the model. The
+ * questions and the band are the shared blocks (Faq, CtaBand; the band's
+ * words are home.band's).
  */
 
 export async function pricingMetadata(locale: Locale): Promise<Metadata> {
@@ -39,12 +42,12 @@ export async function pricingMetadata(locale: Locale): Promise<Metadata> {
 
 export default async function PricingPage({ locale }: PageProps) {
     setRequestLocale(locale);
-    const [common, pricing, page, faq, apps] = await Promise.all([
+    const [common, pricing, page, home, site] = await Promise.all([
         getTranslations({ locale, namespace: "common" }),
         getTranslations({ locale, namespace: "pricing" }),
         getTranslations({ locale, namespace: "pricingPage" }),
-        getTranslations({ locale, namespace: "faq" }),
-        getTranslations({ locale, namespace: "apps" }),
+        getTranslations({ locale, namespace: "home" }),
+        getTranslations({ locale, namespace: "site" }),
     ]);
 
     return (
@@ -126,69 +129,33 @@ export default async function PricingPage({ locale }: PageProps) {
                     </div>
                 </section>
 
-                <section className="a-sec">
-                    <div className="a-wrap">
-                        <header className="a-sec__head">
-                            <p className="a-kicker">{page("costs.kicker")}</p>
-                            <h2>{page("costs.title")}</h2>
-                            <p>{page("costs.lede")}</p>
-                        </header>
-                        <dl className={s.costs}>
-                            {Array.from({ length: PRICING_COST_COUNT }, (_, i) => (
-                                <div key={i}>
-                                    <dt>{pricing(`costs.${i}.title`)}</dt>
-                                    <dd>{pricing(`costs.${i}.text`)}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                    </div>
-                </section>
+                <Section
+                    kicker={page("costs.kicker")}
+                    title={page("costs.title")}
+                    lede={page("costs.lede")}
+                >
+                    <dl className={s.costs}>
+                        {Array.from({ length: PRICING_COST_COUNT }, (_, i) => (
+                            <div key={i}>
+                                <dt>{pricing(`costs.${i}.title`)}</dt>
+                                <dd>{pricing(`costs.${i}.text`)}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </Section>
 
-                <section className="a-sec">
-                    <div className="a-wrap">
-                        <header className="a-sec__head">
-                            <p className="a-kicker">{page("faq.kicker")}</p>
-                            <h2>{page("faq.title")}</h2>
-                        </header>
-                        <div className={s.faq}>
-                            {FAQS.map((item, n) => (
-                                <details key={n}>
-                                    <summary>
-                                        <span>{faq(`items.${n}.q`)}</span>
-                                        <Icon name="plus" />
-                                    </summary>
-                                    <p>{faq(`items.${n}.a`)}</p>
-                                    <p className={s.cites}>
-                                        <span>{faq("readMore")}</span>
-                                        {item.cite.map(id =>
-                                            id === "pricing" ? (
-                                                <a
-                                                    key={id}
-                                                    className={cite.cite}
-                                                    href={href(locale, PATHS.pricing)}
-                                                >
-                                                    <Icon name="tag" />
-                                                    {common("pages.pricing")}
-                                                </a>
-                                            ) : (
-                                                <a
-                                                    key={id}
-                                                    className={cite.cite}
-                                                    href={href(locale, appPath(id))}
-                                                >
-                                                    <Icon name={app(id).icon} />
-                                                    {apps(`${id}.name`)}
-                                                </a>
-                                            )
-                                        )}
-                                    </p>
-                                </details>
-                            ))}
-                        </div>
-                    </div>
-                </section>
+                <Section kicker={page("faq.kicker")} title={page("faq.title")}>
+                    <Faq locale={locale} />
+                </Section>
 
-                <CtaBand locale={locale} />
+                <CtaBand title={home("band.title")} text={home("band.text")}>
+                    <SignUpLink label={site("cta")} />
+                    <PageButton
+                        locale={locale}
+                        path={appPath("selfhost")}
+                        label={home("band.selfHost")}
+                    />
+                </CtaBand>
             </PageBody>
         </Shell>
     );

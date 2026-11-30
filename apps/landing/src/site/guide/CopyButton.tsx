@@ -1,82 +1,61 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Copy } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
-import { cn } from "~/lib/utils";
 
 export interface CopyWords {
     /** The button's label. */
     copy: string;
-    /** The label while the text is on the clipboard. */
+    /** Said beside the button once the code is on the clipboard. */
     copied: string;
-    /** Said to screen readers once the text is copied. */
-    done: string;
-    /** Shown when the clipboard refuses. */
+    /** Said instead when the browser will not copy. */
     failed: string;
-    /** The button's accessible name, when its label alone does not say what it copies. */
-    name?: string;
+    /** The button's accessible name, saying which code it copies. */
+    name: string;
 }
 
+/** How long "Copied." stays before the bar is quiet again. */
+const SAID_MS = 2400;
+
 /**
- * Copies a block's text: the install commands on the docs page, each code
- * block in the guide. Drawn for the dark code panel it sits on. The label
- * says "Copied" for a few seconds after a copy; nothing runs until then.
+ * Copies one of the guide's code blocks. It behaves like the shared install
+ * commands block (src/site/blocks/InstallCommands.tsx) on the docs page: the
+ * result is said beside the button, and announced; nothing runs until a copy.
  */
-export function CopyButton({
-    text,
-    words,
-    className,
-}: {
-    text: string;
-    words: CopyWords;
-    className?: string;
-}) {
-    const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
-    useEffect(() => {
-        if (status !== "copied") return;
-        const timer = setTimeout(() => setStatus("idle"), 3500);
-        return () => clearTimeout(timer);
-    }, [status]);
+export function CopyButton({ text, words }: { text: string; words: CopyWords }) {
+    const [said, setSaid] = useState<"" | "copied" | "failed">("");
+    const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    useEffect(() => () => clearTimeout(timer.current), []);
 
     async function copy() {
+        clearTimeout(timer.current);
         try {
             await navigator.clipboard.writeText(text);
-            setStatus("copied");
+            setSaid("copied");
+            timer.current = setTimeout(() => setSaid(""), SAID_MS);
         } catch {
-            setStatus("failed");
+            setSaid("failed");
         }
     }
 
     return (
-        <>
+        <span className="inline-flex flex-wrap items-center gap-3">
+            <span role="status" className="text-[color:var(--code-ink-muted)]">
+                {said === "copied" ? words.copied : said === "failed" ? words.failed : ""}
+            </span>
             <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 aria-label={words.name}
                 onClick={() => void copy()}
-                className={cn(
-                    "h-7 gap-1.5 rounded-[var(--r-sm)] border border-[var(--code-line)] px-2 text-xs font-normal text-[var(--code-ink)] hover:bg-[var(--code-bg-2)] hover:text-[var(--code-ink)]",
-                    className
-                )}
+                className="h-7 gap-1.5 rounded-[var(--r-sm)] border border-[var(--code-line)] px-2 text-xs font-normal text-[color:var(--code-ink)] hover:bg-[color:var(--code-bg-2)] hover:text-[color:var(--code-ink)]"
             >
-                {status === "copied" ? (
-                    <Check aria-hidden="true" className="size-[13px]" />
-                ) : (
-                    <Copy aria-hidden="true" className="size-[13px]" />
-                )}
-                {status === "copied" ? words.copied : words.copy}
+                <Copy aria-hidden="true" className="size-[13px]" />
+                {words.copy}
             </Button>
-            <span
-                role="status"
-                className={
-                    status === "failed" ? "basis-full text-xs text-[var(--code-ink)]" : "sr-only"
-                }
-            >
-                {status === "copied" ? words.done : status === "failed" ? words.failed : ""}
-            </span>
-        </>
+        </span>
     );
 }

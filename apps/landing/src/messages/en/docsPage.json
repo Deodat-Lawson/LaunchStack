@@ -35,8 +35,7 @@
   "code": {
     "file": "Configuration",
     "copy": "Copy",
-    "copied": "Copied",
-    "done": "Code copied to the clipboard.",
+    "copied": "Copied.",
     "failed": "Couldn’t copy. Select the code and copy it yourself.",
     "copyLabel": "Copy the code for “{title}”",
     "region": "Code for “{title}”"

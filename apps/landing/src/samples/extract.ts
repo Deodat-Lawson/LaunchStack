@@ -67,32 +67,130 @@ const SETS: Record<SetId, SetDef> = {
     invoice: {
         fields: ["vendor", "invoiceNumber", "invoiceDate", "totalAmount", "currency"],
         docs: [
-            { n: "Northwind Logistics INV-2041.pdf", v: ["Northwind Logistics", "INV-2041", { t: "d0date" }, "4,180.00", "USD"] },
-            { n: "Brightline Hosting 2026-08.pdf", v: ["Brightline Hosting", "BH-88213", { t: "d1date" }, "1,249.00", "USD"] },
-            { n: "Harbor Print Co 7731.pdf", v: ["Harbor Print Co", "7731", { t: "d2date" }, "612.40", "USD"] },
-            { n: "Atlas Legal Aug retainer.pdf", v: ["Atlas Legal LLP", null, { t: "d3date" }, "6,500.00", "USD"] },
-            { n: "Kestrel Analytics Q3.pdf", v: ["Kestrel Analytics", "KA-0193", { t: "d4date" }, "2,900.00", "EUR"] },
-            { n: "scan_0092.jpg", img: true, v: ["Mesa Courier", "44017", { t: "d5date" }, "318.75", "USD"] },
+            {
+                n: "Northwind Logistics INV-2041.pdf",
+                v: ["Northwind Logistics", "INV-2041", { t: "d0date" }, "4,180.00", "USD"],
+            },
+            {
+                n: "Brightline Hosting 2026-08.pdf",
+                v: ["Brightline Hosting", "BH-88213", { t: "d1date" }, "1,249.00", "USD"],
+            },
+            {
+                n: "Harbor Print Co 7731.pdf",
+                v: ["Harbor Print Co", "7731", { t: "d2date" }, "612.40", "USD"],
+            },
+            {
+                n: "Atlas Legal Aug retainer.pdf",
+                v: ["Atlas Legal LLP", null, { t: "d3date" }, "6,500.00", "USD"],
+            },
+            {
+                n: "Kestrel Analytics Q3.pdf",
+                v: ["Kestrel Analytics", "KA-0193", { t: "d4date" }, "2,900.00", "EUR"],
+            },
+            {
+                n: "scan_0092.jpg",
+                img: true,
+                v: ["Mesa Courier", "44017", { t: "d5date" }, "318.75", "USD"],
+            },
         ],
     },
     contract: {
         fields: ["parties", "effectiveDate", "term", "governingLaw", "terminationNotice"],
         docs: [
-            { n: "Northwind MSA.pdf", v: [{ t: "d0parties" }, { t: "d0date" }, { t: "d0term" }, { t: "d0law" }, { t: "d0notice" }] },
-            { n: "Brightline hosting agreement.pdf", v: [{ t: "d1parties" }, { t: "d1date" }, { t: "d1term" }, { t: "d1law" }, { t: "d1notice" }] },
-            { n: "Harbor Print order terms.docx", v: [{ t: "d2parties" }, { t: "d2date" }, { t: "d2term" }, { t: "d2law" }, null] },
-            { n: "Kestrel data licence.pdf", v: [{ t: "d3parties" }, { t: "d3date" }, { t: "d3term" }, { t: "d3law" }, { t: "d3notice" }] },
-            { n: "Mesa Courier SLA photo.jpg", img: true, v: [{ t: "d4parties" }, { t: "d4date" }, { t: "d4term" }, { t: "d4law" }, { t: "d4notice" }] },
+            {
+                n: "Northwind MSA.pdf",
+                v: [
+                    { t: "d0parties" },
+                    { t: "d0date" },
+                    { t: "d0term" },
+                    { t: "d0law" },
+                    { t: "d0notice" },
+                ],
+            },
+            {
+                n: "Brightline hosting agreement.pdf",
+                v: [
+                    { t: "d1parties" },
+                    { t: "d1date" },
+                    { t: "d1term" },
+                    { t: "d1law" },
+                    { t: "d1notice" },
+                ],
+            },
+            {
+                n: "Harbor Print order terms.docx",
+                v: [{ t: "d2parties" }, { t: "d2date" }, { t: "d2term" }, { t: "d2law" }, null],
+            },
+            {
+                n: "Kestrel data licence.pdf",
+                v: [
+                    { t: "d3parties" },
+                    { t: "d3date" },
+                    { t: "d3term" },
+                    { t: "d3law" },
+                    { t: "d3notice" },
+                ],
+            },
+            {
+                n: "Mesa Courier SLA photo.jpg",
+                img: true,
+                v: [
+                    { t: "d4parties" },
+                    { t: "d4date" },
+                    { t: "d4term" },
+                    { t: "d4law" },
+                    { t: "d4notice" },
+                ],
+            },
         ],
     },
     resume: {
         fields: ["name", "email", "currentRole", "yearsOfExperience", "skills"],
         docs: [
-            { n: "Dana Whitfield.pdf", v: ["Dana Whitfield", "dana.whitfield@example.com", { t: "d0role" }, "9", { t: "d0skills" }] },
-            { n: "Ravi Menon.pdf", v: ["Ravi Menon", "ravi.menon@example.com", { t: "d1role" }, "6", { t: "d1skills" }] },
-            { n: "Priya Castellan.docx", v: ["Priya Castellan", "priya.c@example.com", { t: "d2role" }, "8", { t: "d2skills" }] },
-            { n: "Sam Okafor.pdf", v: ["Sam Okafor", null, { t: "d3role" }, "11", { t: "d3skills" }] },
-            { n: "Noor Haddad.pdf", v: ["Noor Haddad", "noor.haddad@example.com", { t: "d4role" }, "5", { t: "d4skills" }] },
+            {
+                n: "Dana Whitfield.pdf",
+                v: [
+                    "Dana Whitfield",
+                    "dana.whitfield@example.com",
+                    { t: "d0role" },
+                    "9",
+                    { t: "d0skills" },
+                ],
+            },
+            {
+                n: "Ravi Menon.pdf",
+                v: [
+                    "Ravi Menon",
+                    "ravi.menon@example.com",
+                    { t: "d1role" },
+                    "6",
+                    { t: "d1skills" },
+                ],
+            },
+            {
+                n: "Priya Castellan.docx",
+                v: [
+                    "Priya Castellan",
+                    "priya.c@example.com",
+                    { t: "d2role" },
+                    "8",
+                    { t: "d2skills" },
+                ],
+            },
+            {
+                n: "Sam Okafor.pdf",
+                v: ["Sam Okafor", null, { t: "d3role" }, "11", { t: "d3skills" }],
+            },
+            {
+                n: "Noor Haddad.pdf",
+                v: [
+                    "Noor Haddad",
+                    "noor.haddad@example.com",
+                    { t: "d4role" },
+                    "5",
+                    { t: "d4skills" },
+                ],
+            },
         ],
     },
 };
@@ -111,9 +209,22 @@ const sample: Sample = {
             sel: Cell | null;
             menu: boolean;
             step: number;
-        } = { set: "invoice", off: {}, cols: true, filled: 99, sel: { r: 1, c: 3 }, menu: false, step: 3 };
+        } = {
+            set: "invoice",
+            off: {},
+            cols: true,
+            filled: 99,
+            sel: { r: 1, c: 3 },
+            menu: false,
+            step: 3,
+        };
         const tl = D.timeline();
-        const frame = D.frame(root, { icon: "table-2", title: t("app.title"), tabs: [t("app.tabTables"), t("app.tabNew")], active: 1 });
+        const frame = D.frame(root, {
+            icon: "table-2",
+            title: t("app.title"),
+            tabs: [t("app.tabTables"), t("app.tabNew")],
+            active: 1,
+        });
         const side = h("div.d-side.dx-side");
         const main = h("div.dx-main");
         frame.body.appendChild(side);
@@ -138,7 +249,10 @@ const sample: Sample = {
             side.textContent = "";
             side.appendChild(
                 h("div.dx-block", null, [
-                    h("div.d-row", null, [h("span.d-label", { text: t("side.documents") }), h("span.d-muted.d-small", { text: t("side.documentsNote") })]),
+                    h("div.d-row", null, [
+                        h("span.d-label", { text: t("side.documents") }),
+                        h("span.d-muted.d-small", { text: t("side.documentsNote") }),
+                    ]),
                     h(
                         "div.dx-docs",
                         { "data-part": "documents" },
@@ -181,7 +295,10 @@ const sample: Sample = {
             );
             side.appendChild(
                 h("div.dx-block", null, [
-                    h("div.d-row", null, [h("span.d-label", { text: t("side.fields") }), h("span.d-muted.d-small", { text: t("side.fieldsNote") })]),
+                    h("div.d-row", null, [
+                        h("span.d-label", { text: t("side.fields") }),
+                        h("span.d-muted.d-small", { text: t("side.fieldsNote") }),
+                    ]),
                     h("div.d-col", { "data-part": "fields", style: "gap:6px;padding:2px" }, [
                         h("span.d-muted.d-small", { text: t("side.startFrom") }),
                         seg,
@@ -225,9 +342,23 @@ const sample: Sample = {
                 !st.cols || !filled
                     ? h("span.d-badge", { text: t("grid.documents", { count: list.length }) })
                     : filled < list.length
-                      ? h("span.d-badge.d-badge--accent", { text: t("grid.reading", { finished: filled, total: list.length }) })
-                      : h("span.d-badge.d-badge--ok", { html: LSIcon("check", 11) + "<span>" + esc(t("grid.read", { count: list.length })) + "</span>" });
-            main.appendChild(h("div.dx-head", null, [h("span.d-h.d-trunc", { text: t("sets." + st.set + ".table") }), h("span.d-grow"), status]));
+                      ? h("span.d-badge.d-badge--accent", {
+                            text: t("grid.reading", { finished: filled, total: list.length }),
+                        })
+                      : h("span.d-badge.d-badge--ok", {
+                            html:
+                                LSIcon("check", 11) +
+                                "<span>" +
+                                esc(t("grid.read", { count: list.length })) +
+                                "</span>",
+                        });
+            main.appendChild(
+                h("div.dx-head", null, [
+                    h("span.d-h.d-trunc", { text: t("sets." + st.set + ".table") }),
+                    h("span.d-grow"),
+                    status,
+                ])
+            );
 
             const head = h("tr", null, [h("th", { text: t("grid.document") })]);
             if (st.cols)
@@ -240,20 +371,34 @@ const sample: Sample = {
                     h("td", { title: doc.n }, [
                         h("div.dx-docname", null, [
                             h("span.dx-doc.d-trunc", { text: doc.n }),
-                            doc.img && r < filled && st.cols ? h("span.d-badge.d-badge--info", { text: t("grid.readFromImage") }) : null,
+                            doc.img && r < filled && st.cols
+                                ? h("span.d-badge.d-badge--info", { text: t("grid.readFromImage") })
+                                : null,
                         ]),
                     ]),
                 ]);
                 if (st.cols)
                     d.fields.forEach(function (k, c) {
                         const td = h("td");
-                        if (r >= filled) td.appendChild(h("div.d-skel", { style: "width:" + (38 + ((r * 7 + c * 13) % 40)) + "%;margin:5px 0" }));
-                        else if (doc.v[c] == null) td.appendChild(h("span.dx-nf", { text: t("grid.notFound") }));
+                        if (r >= filled)
+                            td.appendChild(
+                                h("div.d-skel", {
+                                    style:
+                                        "width:" +
+                                        (38 + ((r * 7 + c * 13) % 40)) +
+                                        "%;margin:5px 0",
+                                })
+                            );
+                        else if (doc.v[c] == null)
+                            td.appendChild(h("span.dx-nf", { text: t("grid.notFound") }));
                         else
                             td.appendChild(
                                 h("button.dx-cell", {
                                     type: "button",
-                                    "aria-pressed": st.sel && st.sel.r === r && st.sel.c === c ? "true" : "false",
+                                    "aria-pressed":
+                                        st.sel && st.sel.r === r && st.sel.c === c
+                                            ? "true"
+                                            : "false",
                                     text: value(doc.v[c]),
                                     onclick: function () {
                                         st.sel = { r: r, c: c };
@@ -265,7 +410,11 @@ const sample: Sample = {
                     });
                 body.appendChild(tr);
             });
-            main.appendChild(h("div.dx-gridwrap.d-scroll", null, [h("table.d-table.dx-grid", null, [h("thead", null, [head]), body])]));
+            main.appendChild(
+                h("div.dx-gridwrap.d-scroll", null, [
+                    h("table.d-table.dx-grid", null, [h("thead", null, [head]), body]),
+                ])
+            );
 
             const ev = h("div.dx-evidence", { "data-part": "evidence", "aria-live": "polite" });
             const sel = st.sel;
@@ -281,7 +430,11 @@ const sample: Sample = {
                         h("span.d-badge", { text: t("evidence.page", { page: page }) }),
                         h("button.d-btn.d-btn--ghost", {
                             type: "button",
-                            html: "<span>" + esc(t("evidence.openSource")) + "</span>" + LSIcon("arrow-up-right", 12),
+                            html:
+                                "<span>" +
+                                esc(t("evidence.openSource")) +
+                                "</span>" +
+                                LSIcon("arrow-up-right", 12),
                             onclick: function () {
                                 R.toast(t("evidence.openSourceNote", { doc: doc.n, page: page }));
                             },
@@ -298,15 +451,38 @@ const sample: Sample = {
             if (st.menu)
                 foot.appendChild(
                     h("div.dx-menu", { role: "menu" }, [
-                        h("button", { type: "button", role: "menuitem", html: LSIcon("file-text", 13) + "<span>" + esc(t("export.csv")) + "</span>", onclick: closeMenu }),
-                        h("button", { type: "button", role: "menuitem", html: LSIcon("file-spreadsheet", 13) + "<span>" + esc(t("export.xlsx")) + "</span>", onclick: closeMenu }),
+                        h("button", {
+                            type: "button",
+                            role: "menuitem",
+                            html:
+                                LSIcon("file-text", 13) +
+                                "<span>" +
+                                esc(t("export.csv")) +
+                                "</span>",
+                            onclick: closeMenu,
+                        }),
+                        h("button", {
+                            type: "button",
+                            role: "menuitem",
+                            html:
+                                LSIcon("file-spreadsheet", 13) +
+                                "<span>" +
+                                esc(t("export.xlsx")) +
+                                "</span>",
+                            onclick: closeMenu,
+                        }),
                     ])
                 );
             foot.appendChild(
                 h("button.d-btn", {
                     type: "button",
                     "aria-expanded": st.menu ? "true" : "false",
-                    html: LSIcon("download", 13) + "<span>" + esc(t("export.export")) + "</span>" + LSIcon("chevron-down", 12),
+                    html:
+                        LSIcon("download", 13) +
+                        "<span>" +
+                        esc(t("export.export")) +
+                        "</span>" +
+                        LSIcon("chevron-down", 12),
                     onclick: function () {
                         st.menu = !st.menu;
                         paintMain();

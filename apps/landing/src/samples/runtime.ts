@@ -95,11 +95,20 @@ let toastEl: HTMLElement | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 function reduced(): boolean {
-    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return (
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
 }
 
 function esc(s: string | number | null | undefined): string {
-    const map: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    const map: Record<string, string> = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+    };
     return String(s ?? "").replace(/[&<>"']/g, c => map[c] ?? c);
 }
 
@@ -121,7 +130,9 @@ function h(sel: string, attrs?: Attrs | null, kids?: Kid | Kid[]): HTMLElement {
     const list = Array.isArray(kids) ? kids : [kids];
     for (const k of list) {
         if (k == null || k === false) continue;
-        el.appendChild(typeof k === "string" || typeof k === "number" ? document.createTextNode(String(k)) : k);
+        el.appendChild(
+            typeof k === "string" || typeof k === "number" ? document.createTextNode(String(k)) : k
+        );
     }
     return el;
 }
@@ -167,7 +178,9 @@ function css(id: string, text: string): void {
 
 /** The standard window chrome: the app's name, the screen it is on, and "Sample data". */
 function frame(rootEl: HTMLElement, o: FrameOptions): Frame {
-    const tabs = (o.tabs ?? []).map((label, i) => h("span.d-tab" + (i === (o.active ?? 0) ? ".is-on" : ""), { text: label }));
+    const tabs = (o.tabs ?? []).map((label, i) =>
+        h("span.d-tab" + (i === (o.active ?? 0) ? ".is-on" : ""), { text: label })
+    );
     const bar = h("div.d-bar", null, [
         h("span.d-bar__app", { html: LSAnyIcon(o.icon, 14) + "<b>" + esc(o.title) + "</b>" }),
         tabs.length ? h("span.d-tabs", null, tabs) : null,
@@ -191,7 +204,9 @@ function frame(rootEl: HTMLElement, o: FrameOptions): Frame {
 function focus(rootEl: HTMLElement, part: string | null | undefined): void {
     rootEl.querySelectorAll("[data-part].is-focus").forEach(el => el.classList.remove("is-focus"));
     if (!part) return;
-    rootEl.querySelectorAll('[data-part~="' + part + '"]').forEach(el => el.classList.add("is-focus"));
+    rootEl
+        .querySelectorAll('[data-part~="' + part + '"]')
+        .forEach(el => el.classList.add("is-focus"));
 }
 
 /**
@@ -205,13 +220,16 @@ function fit(rootEl: HTMLElement): void {
     const win = rootEl.querySelector<HTMLElement>(".d-win");
     if (!win) return;
     if (win.scrollHeight > win.clientHeight + 1) rootEl.classList.add("is-tall");
-    const parts = Array.from(rootEl.querySelectorAll<HTMLElement>("[data-part].is-focus")).filter(el => el.getClientRects().length > 0);
+    const parts = Array.from(rootEl.querySelectorAll<HTMLElement>("[data-part].is-focus")).filter(
+        el => el.getClientRects().length > 0
+    );
     if (!parts.length) return;
     const bar = win.querySelector<HTMLElement>(".d-bar");
     // Every box that can scroll around a ringed part, innermost first.
     const boxes: HTMLElement[] = [];
     for (const el of parts)
-        for (let b = el.parentElement; b && b !== document.body; b = b.parentElement) if (!boxes.includes(b)) boxes.push(b);
+        for (let b = el.parentElement; b && b !== document.body; b = b.parentElement)
+            if (!boxes.includes(b)) boxes.push(b);
     const depth = (el: HTMLElement): number => {
         let n = 0;
         for (let p: HTMLElement | null = el; p; p = p.parentElement) n++;
@@ -255,7 +273,14 @@ function fitSoon(rootEl: HTMLElement): void {
             fit(rootEl);
             state.runs++;
             const quietIn = busyUntil - Date.now();
-            const next = state.runs === 1 ? 410 : state.runs === 2 ? 850 : quietIn > -400 ? Math.max(quietIn + 400, 300) : 0;
+            const next =
+                state.runs === 1
+                    ? 410
+                    : state.runs === 2
+                      ? 850
+                      : quietIn > -400
+                        ? Math.max(quietIn + 400, 300)
+                        : 0;
             if (next && state.runs < 16) state.timer = setTimeout(state.run, next);
             else state.owed = false;
         };
@@ -318,7 +343,12 @@ function listen(): void {
 }
 
 /** Mount a loaded sample into `el`. Returns its controller. */
-export function mount(def: Sample, id: string, el: HTMLElement, opts: Omit<SampleOptions, "reduced">): MountedSample {
+export function mount(
+    def: Sample,
+    id: string,
+    el: HTMLElement,
+    opts: Omit<SampleOptions, "reduced">
+): MountedSample {
     listen();
     el.classList.add("d-root");
     el.setAttribute("data-demo", id);

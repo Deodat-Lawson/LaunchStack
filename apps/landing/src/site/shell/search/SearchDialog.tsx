@@ -9,7 +9,7 @@ import { Input } from "~/components/ui/input";
 import { localePath, otherLocale, splitLocale } from "~/i18n/locales";
 import { cn } from "~/lib/utils";
 
-import { nextTheme } from "../stores";
+import { nextTheme, searchReturnFocus } from "../stores";
 
 import type { SearchIndex, SearchItem, SearchLabels } from "./types";
 
@@ -136,6 +136,12 @@ export default function SearchDialog({
                     event.preventDefault();
                     input.current?.focus();
                 }}
+                // Radix gives focus back to a Dialog.Trigger; search opens from
+                // several places (and ⌘K), so it goes back to what opened it.
+                onCloseAutoFocus={event => {
+                    event.preventDefault();
+                    searchReturnFocus()?.focus();
+                }}
                 className="top-[12vh] flex max-h-[min(560px,calc(100dvh-96px))] w-[min(620px,calc(100vw-32px))] max-w-none -translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
             >
                 <DialogTitle className="sr-only">{labels.title}</DialogTitle>
@@ -143,7 +149,9 @@ export default function SearchDialog({
                     <Search aria-hidden="true" className="size-4 shrink-0" />
                     <Input
                         ref={input}
-                        type="search"
+                        type="text"
+                        inputMode="search"
+                        enterKeyHint="go"
                         role="combobox"
                         aria-expanded="true"
                         aria-controls="search-results"

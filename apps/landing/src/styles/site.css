@@ -20,11 +20,20 @@ html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
 }
+/* The page is a column, so the footer sits at the foot of the window even
+   when a page is short. */
 body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
     font-size: var(--fs-body);
     line-height: var(--lh-body);
     font-optical-sizing: auto;
     text-rendering: optimizeLegibility;
+}
+body > main {
+    flex: 1 0 auto;
 }
 h1,
 h2,
@@ -40,7 +49,9 @@ p {
 svg {
     flex-shrink: 0;
 }
-:focus-visible {
+/* Zero specificity, so a component that draws its own focus (the kit's
+   fields, outline-none) wins. */
+:where(:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
 }

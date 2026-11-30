@@ -6,15 +6,9 @@ import { ChevronDown, Menu as MenuIcon, X } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
-import { menuStore, openSearch, useMenuOpen } from "./stores";
+import { menuStore, openSearch, useMenuOpen, visibleMenuTrigger } from "./stores";
 
 export const MENU_ID = "site-menu";
-
-/** The visible trigger of the menu (the Product button on a wide screen, the menu button on a phone). */
-function shownTrigger(): HTMLElement | null {
-    const triggers = document.querySelectorAll<HTMLElement>(`[aria-controls="${MENU_ID}"]`);
-    return Array.from(triggers).find(el => el.offsetParent !== null) ?? null;
-}
 
 /** "Product" in the header's navigation: opens the menu of apps. `active` on an app or job page. */
 export function ProductButton({ label, active = false }: { label: string; active?: boolean }) {
@@ -61,7 +55,7 @@ export function MenuToggle({ openLabel, closeLabel }: { openLabel: string; close
 /** Opens search from inside the menu (the phone layout lists it with the site's pages). */
 export function MenuSearchButton({ children }: { children: ReactNode }) {
     return (
-        <button type="button" onClick={openSearch}>
+        <button type="button" onClick={event => openSearch(event.currentTarget)}>
             {children}
         </button>
     );
@@ -103,7 +97,7 @@ export function MenuPanel({ label, children }: { label: string; children: ReactN
         el.querySelector<HTMLElement>("a[href]")?.focus();
 
         const close = (restoreFocus: boolean) => {
-            const trigger = restoreFocus ? shownTrigger() : null;
+            const trigger = restoreFocus ? visibleMenuTrigger() : null;
             menuStore.set(false);
             trigger?.focus();
         };

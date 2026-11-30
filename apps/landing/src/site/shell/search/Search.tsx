@@ -39,7 +39,7 @@ export function SearchButton({
             className={className}
             aria-label={label}
             aria-haspopup="dialog"
-            onClick={openSearch}
+            onClick={event => openSearch(event.currentTarget)}
             onPointerEnter={() => warmSearch(indexUrl)}
             onFocus={() => warmSearch(indexUrl)}
         >

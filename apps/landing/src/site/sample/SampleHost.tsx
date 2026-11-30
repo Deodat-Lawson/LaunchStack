@@ -43,8 +43,9 @@ export interface SampleHostProps {
     /** The height the slot keeps before the sample loads, and the sample window's minimum (--d-h). */
     height?: number;
     /**
-     * A height-limited slot (beside a journey): a sample taller than its window
-     * scrolls inside it, and what each step rings is brought into view.
+     * A height-limited slot (.d-fit, beside a journey): a sample taller than
+     * its window scrolls inside it. Either way, what each step rings is
+     * brought into view after the step (D.fitSoon).
      */
     fit?: boolean;
     /** Called once the sample is on screen, with its number of steps. */
@@ -84,13 +85,17 @@ export const SampleHost = forwardRef<SampleHostHandle, SampleHostProps>(function
     ready.current = onReady;
     const [status, setStatus] = useState<Status>("waiting");
 
+    // After every step, D.fitSoon brings what the step rings into view: in the
+    // sample's window when the slot is height-limited (.d-fit), and in any
+    // column of the sample that scrolls on its own. The samples leave this to
+    // their host, as the sample harness does.
     function show(i: number, instant: boolean) {
         pending.current = i;
         const node = el.current;
         const sample = ctl.current;
         if (!node || !sample) return;
         sample.setStep(i, { instant });
-        if (fit) fitter.current?.(node);
+        fitter.current?.(node);
     }
 
     useImperativeHandle(ref, () => ({
@@ -115,7 +120,7 @@ export const SampleHost = forwardRef<SampleHostHandle, SampleHostProps>(function
                     ctl.current = mounted;
                     fitter.current = fitSoon;
                     mounted.setStep(pending.current, { instant: true });
-                    if (fit) fitSoon(node);
+                    fitSoon(node);
                     setStatus("ready");
                     ready.current?.({ steps: mounted.steps });
                 })
@@ -142,8 +147,8 @@ export const SampleHost = forwardRef<SampleHostHandle, SampleHostProps>(function
             mounted?.destroy();
             ctl.current = null;
         };
-        // labels.data and fit are read when the sample mounts; a change of
-        // either alone does not remount it.
+        // labels.data is read when the sample mounts; a change of it alone
+        // does not remount the sample.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id, locale]);
 
@@ -154,7 +159,6 @@ export const SampleHost = forwardRef<SampleHostHandle, SampleHostProps>(function
             return;
         }
         show(step, false);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [step]);
 
     return (

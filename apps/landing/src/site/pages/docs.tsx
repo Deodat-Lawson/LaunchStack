@@ -8,13 +8,7 @@ import { CtaBand, PageButton, SignUpLink } from "~/site/blocks/actions";
 import { InstallCommands } from "~/site/blocks/InstallCommands";
 import { Section } from "~/site/blocks/Section";
 import { GUIDE_GROUPS, GUIDE_SECTIONS } from "~/site/content/model";
-import {
-    GUIDES,
-    GUIDE_INDEX_ID,
-    guideHref,
-    guideSearchText,
-    type Guide,
-} from "~/site/guide/content";
+import { GUIDES, GUIDE_INDEX_ID, guideHref, type Guide } from "~/site/guide/content";
 import { GuideArticle } from "~/site/guide/GuideArticle";
 import {
     GuideFrame,
@@ -23,6 +17,7 @@ import {
     type GuideNavWords,
 } from "~/site/guide/GuideNav";
 import { legacySectionScript } from "~/site/guide/legacy";
+import { searchText } from "~/site/guide/search";
 import { Icon } from "~/site/icon";
 import { appPath, guidePath, PATHS } from "~/site/link";
 import { CARDS, pageMetadata } from "~/site/metadata";
@@ -87,7 +82,12 @@ export async function docsMetadata(locale: Locale, section?: string): Promise<Me
     });
 }
 
-/** Every section by group, each section's search text, and the search's words, in a language. */
+/**
+ * Every section by group and the search's words, in a language. The guide's
+ * text for the search loads in the browser (src/site/guide/search-texts.ts);
+ * a Chinese page adds each section's Chinese title and group to it, so a
+ * Chinese reader can search by those too.
+ */
 async function guideNav(locale: Locale) {
     const [t, guides] = await Promise.all([
         getTranslations({ locale, namespace: "docsPage" }),
@@ -102,17 +102,18 @@ async function guideNav(locale: Locale) {
             href: localePath(locale, guidePath(section.id)),
         })),
     }));
-    // A Chinese reader can search by the Chinese titles too.
-    const texts = Object.fromEntries(
-        GUIDE_SECTIONS.map(section => {
-            const guide = GUIDES.find(item => item.id === section.id)!;
-            const extra =
-                locale === "en"
-                    ? []
-                    : [guides(`${section.id}.title`), guides(`groups.${section.group}`)];
-            return [section.id, guideSearchText(guide, extra)];
-        })
-    );
+    const extra: Record<string, string> =
+        locale === "en"
+            ? {}
+            : Object.fromEntries(
+                  GUIDE_SECTIONS.map(section => [
+                      section.id,
+                      searchText([
+                          guides(`${section.id}.title`),
+                          guides(`groups.${section.group}`),
+                      ]),
+                  ])
+              );
     const words: GuideNavWords = {
         label: t("nav.label"),
         search: t("search.label"),
@@ -125,7 +126,7 @@ async function guideNav(locale: Locale) {
         emptyHint: t("search.emptyHint"),
         reset: t("search.reset"),
     };
-    return { groups, texts, words };
+    return { groups, extra, words };
 }
 
 async function DocsFront({ locale, guide }: { locale: Locale; guide: Guide }) {
@@ -164,7 +165,7 @@ async function DocsFront({ locale, guide }: { locale: Locale; guide: Guide }) {
                     </div>
                 </section>
                 <Section kicker={t("index.kicker")} title={t("index.title")} lede={t("index.lede")}>
-                    <GuideIndex groups={nav.groups} texts={nav.texts} words={nav.words} />
+                    <GuideIndex groups={nav.groups} extra={nav.extra} words={nav.words} />
                 </Section>
                 <Section
                     kicker={t("first.kicker")}
@@ -216,7 +217,7 @@ export default async function DocsPage({ locale, section }: PageProps & { sectio
                 <div className="a-wrap">
                     <GuideFrame
                         groups={nav.groups}
-                        texts={nav.texts}
+                        extra={nav.extra}
                         words={nav.words}
                         current={guide.id}
                         home={{

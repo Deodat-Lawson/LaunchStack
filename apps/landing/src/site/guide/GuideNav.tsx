@@ -21,9 +21,25 @@ import { matchesQuery, queryWords } from "./search";
  *   GuideIndex: the docs page's index of the whole guide.
  *
  * Both arrive with everything rendered by the server (the links work without
- * JavaScript); the search filters them in the browser. Each section's search
- * text comes from guideSearchText (./content.ts), built on the server.
+ * JavaScript); the search filters them in the browser. The sections' text
+ * (./search-texts.ts) is loaded the first time the search field is used, as
+ * a chunk of its own, so it is not in every page; until it arrives the list
+ * stays whole, and if it cannot load the search falls back to the titles.
  */
+
+let loading: Promise<Record<string, string>> | null = null;
+
+/** The sections' search texts, loaded once and shared by every search on the page. */
+function loadSearchTexts(): Promise<Record<string, string>> {
+    loading ??= import("./search-texts").then(
+        module => module.SEARCH_TEXTS,
+        (error: unknown) => {
+            loading = null;
+            throw error;
+        }
+    );
+    return loading;
+}
 
 export interface GuideNavSection {
     id: string;
@@ -54,21 +70,55 @@ export interface GuideNavWords {
     reset: string;
 }
 
-function useGuideSearch(groups: GuideNavGroup[], texts: Record<string, string>) {
+/**
+ * The search over the groups. `extra` adds words a page shows for a section
+ * (its title and group in Chinese), lower-cased, by section id.
+ */
+function useGuideSearch(groups: GuideNavGroup[], extra: Record<string, string>) {
     const [query, setQuery] = useState("");
-    const searching = queryWords(query).length > 0;
+    const [texts, setTexts] = useState<Record<string, string> | null>(null);
+    const [failed, setFailed] = useState(false);
+
+    /** Starts loading the sections' text, once, when the search is about to be used. */
+    function prepare() {
+        if (texts) return;
+        loadSearchTexts().then(
+            loaded => {
+                setTexts(loaded);
+                setFailed(false);
+            },
+            () => setFailed(true)
+        );
+    }
+
+    const textOf = (section: GuideNavSection, group: GuideNavGroup) =>
+        texts
+            ? `${texts[section.id] ?? ""} ${extra[section.id] ?? ""}`
+            : `${section.title} ${group.name}`.toLowerCase();
+    // Until the text arrives the list stays whole, rather than show "no matches".
+    const searching = queryWords(query).length > 0 && (texts !== null || failed);
     const shown = searching
         ? groups
               .map(group => ({
                   ...group,
                   sections: group.sections.filter(section =>
-                      matchesQuery(texts[section.id] ?? "", query)
+                      matchesQuery(textOf(section, group), query)
                   ),
               }))
               .filter(group => group.sections.length > 0)
         : groups;
     const count = shown.reduce((total, group) => total + group.sections.length, 0);
-    return { query, setQuery, searching, shown, count };
+    return {
+        query,
+        setQuery: (next: string) => {
+            prepare();
+            setQuery(next);
+        },
+        prepare,
+        searching,
+        shown,
+        count,
+    };
 }
 
 type SearchState = ReturnType<typeof useGuideSearch>;
@@ -91,6 +141,7 @@ function SearchField({
                 ref={input}
                 id={id}
                 value={query}
+                onFocus={search.prepare}
                 onChange={event => setQuery(event.target.value)}
                 onKeyDown={event => {
                     if (event.key === "Escape" && query) {
@@ -198,14 +249,15 @@ function Results({
 /** The docs page's index of the guide: the search, then every section by group. */
 export function GuideIndex({
     groups,
-    texts,
+    extra,
     words,
 }: {
     groups: GuideNavGroup[];
-    texts: Record<string, string>;
+    /** Words a page adds to each section's search text (its Chinese title and group), by id. */
+    extra: Record<string, string>;
     words: GuideNavWords;
 }) {
-    const search = useGuideSearch(groups, texts);
+    const search = useGuideSearch(groups, extra);
     const id = useId();
     return (
         <nav className={s.index} aria-label={words.label}>
@@ -223,7 +275,7 @@ export function GuideIndex({
  */
 export function GuideFrame({
     groups,
-    texts,
+    extra,
     words,
     current,
     home,
@@ -232,7 +284,8 @@ export function GuideFrame({
     children,
 }: {
     groups: GuideNavGroup[];
-    texts: Record<string, string>;
+    /** Words a page adds to each section's search text (its Chinese title and group), by id. */
+    extra: Record<string, string>;
     words: GuideNavWords;
     /** The section on show. */
     current: string;
@@ -244,7 +297,7 @@ export function GuideFrame({
     report: { href: string; label: string; newTab: string };
     children: ReactNode;
 }) {
-    const search = useGuideSearch(groups, texts);
+    const search = useGuideSearch(groups, extra);
     const rail = useId();
     const folded = useId();
     return (

@@ -1,0 +1,120 @@
+{
+    "brand": {
+        "line": "The AI workspace that knows your startup",
+        "home": "Launchstack home"
+    },
+    "skipToContent": "Skip to content",
+    "nav": {
+        "label": "Main",
+        "product": "Product",
+        "signIn": "Sign in",
+        "startFree": "Start free",
+        "openMenu": "Open the menu",
+        "closeMenu": "Close the menu",
+        "menu": "Product menu",
+        "notSure": "Not sure which app you need?",
+        "startFromJob": "Start from the job",
+        "backHome": "Back to the home page",
+        "breadcrumb": "Breadcrumb"
+    },
+    "search": {
+        "button": "Search",
+        "open": "Search the site",
+        "title": "Jump to anything",
+        "placeholder": "Search apps, jobs and the guide",
+        "inputLabel": "Search pages, apps, jobs and guide sections",
+        "results": "Results",
+        "empty": "Nothing matches “{query}”.",
+        "toMove": "to move",
+        "toOpen": "to open",
+        "loading": "Loading…",
+        "failed": "Search could not load. Check your connection and try again.",
+        "close": "Close search",
+        "groups": {
+            "site": "Site",
+            "apps": "Apps",
+            "platform": "Platform",
+            "jobs": "Jobs",
+            "guide": "Deployment guide",
+            "actions": "Actions"
+        }
+    },
+    "theme": {
+        "toggle": "Switch theme",
+        "light": "Light",
+        "dark": "Dark"
+    },
+    "language": {
+        "switch": "Read this page in Simplified Chinese",
+        "short": "中文",
+        "names": {
+            "en": "English",
+            "zhCN": "简体中文"
+        }
+    },
+    "beta": "Beta",
+    "newTab": "(opens in a new tab)",
+    "sample": {
+        "data": "Sample data",
+        "loading": "Loading the sample…",
+        "failed": "This sample could not load."
+    },
+    "journey": {
+        "play": "Play the journey",
+        "stop": "Stop",
+        "previous": "Previous step",
+        "next": "Next step",
+        "position": "Step {n} of {total} · {title}",
+        "inTheApp": "In the app"
+    },
+    "stops": {
+        "allJobs": "All jobs",
+        "line": "Stops on this job",
+        "position": "Stop {n} of {total}",
+        "inTheApp": "In the app",
+        "changeHere": "Change here for",
+        "next": "Next stop",
+        "finish": "Finish",
+        "previous": "Previous stop",
+        "endOfLine": "End of the line",
+        "whatYouHave": "What you have",
+        "walkAway": "You walk away with this.",
+        "doItYourself": "Do it on your own files",
+        "anotherJob": "Another job",
+        "backOneStop": "Back one stop"
+    },
+    "footer": {
+        "tagline": "The AI workspace that knows your startup. Free and open source under {license}.",
+        "site": "Site",
+        "github": "GitHub",
+        "copyright": "© {year} Launchstack",
+        "jump": "Jump to anything"
+    },
+    "pages": {
+        "home": "Home",
+        "apps": "Apps",
+        "jobs": "Jobs",
+        "pricing": "Pricing",
+        "docs": "Docs",
+        "whatsNew": "What’s new",
+        "contact": "Contact",
+        "privacy": "Privacy Policy",
+        "terms": "Terms of Service",
+        "notFound": "Page not found"
+    },
+    "meta": {
+        "title": "Launchstack — The AI workspace that knows your startup",
+        "description": "Bring in your docs, notes, recordings and code, and get answers that cite the exact source. Free and open source: start a free workspace or run it yourself.",
+        "jobs": "Pick a job and follow it through the apps that do it, stop by stop.",
+        "pricing": "The hosted workspace is free and available now. You can also run the open-source stack yourself with your own keys. A managed cloud is planned.",
+        "docsTitle": "Deployment Guide — Self-Host Launchstack",
+        "docsDescription": "Deploy the current Launchstack app and worker. Configure Docker, chat models, embeddings, storage, document services, and workspace connections.",
+        "docsSection": "{title} — Deployment Guide",
+        "guideSection": "{title}: a page of the guide to running Launchstack yourself.",
+        "whatsNew": "What changed in Launchstack lately, taken from the repository’s changelog.",
+        "contact": "Write to the Launchstack team: questions, a problem with your instance, or something we got wrong.",
+        "privacy": "What Launchstack collects, how it is used, who processes it, how Google user data is handled, and how to delete your data.",
+        "terms": "The terms for using the hosted Launchstack service: your account, your content, acceptable use, AI output, and our responsibilities.",
+        "notFound": "This page could not be found."
+    }
+}

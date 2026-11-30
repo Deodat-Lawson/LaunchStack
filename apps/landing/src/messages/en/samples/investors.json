@@ -1,0 +1,110 @@
+{
+  "app": {
+    "title": "Investor relations",
+    "screens": "Investor relations screens"
+  },
+  "find": {
+    "title": "Find investors",
+    "sub": "Venture funds raising a new fund right now.",
+    "searching": "Searching SEC filings",
+    "focusPlaceholder": "Focus — climate, health, fintech…",
+    "focusLabel": "Focus: words in the fund's name",
+    "stateLabel": "Fund's state",
+    "anywhere": "Anywhere",
+    "withinLabel": "Filed within",
+    "search": "Search",
+    "spvs": "Include single-deal SPVs and syndicates",
+    "sourceNote": "From SEC Form D filings."
+  },
+  "within": {
+    "d30": "Last 30 days",
+    "d90": "Last 90 days",
+    "d180": "Last 6 months",
+    "d365": "Last 12 months"
+  },
+  "raise": {
+    "raisingNothing": "Raising {target} · nothing closed yet",
+    "raisingClosed": "Raising {target} · {sold} closed"
+  },
+  "summary": {
+    "funds": "{count, plural, one {# fund} other {# funds}}",
+    "filings": "{count, number} filings in the window",
+    "hidden": "{count, plural, one {# single-deal vehicle hidden} other {# single-deal vehicles hidden}}"
+  },
+  "filed": "Filed {date}",
+  "results": {
+    "label": "Funds",
+    "sortLabel": "Sort funds",
+    "newest": "Newest",
+    "largest": "Largest",
+    "empty": "No venture funds filed with these words in this window. Try fewer words, another state, or a longer window.",
+    "sampleOnly": "This sample holds climate funds only."
+  },
+  "save": {
+    "save": "Save list as a source",
+    "saved": "Saved as a source: {title}",
+    "open": "Open it in your sources",
+    "note": "In the app, this opens Add a source with the list pasted in; add it there and later answers can use it."
+  },
+  "card": {
+    "draftIntro": "Draft intro",
+    "draftIntroAria": "Draft intro to {fund}",
+    "filing": "Filing",
+    "filingNote": "In the app, this opens the fund's Form D filing at the SEC.",
+    "website": "Website",
+    "websiteNote": "In the app, this searches the web for the fund's own site. A Form D does not carry one."
+  },
+  "intro": {
+    "to": "To {name} at {fund}",
+    "close": "Close the draft",
+    "mailAria": "Draft intro email",
+    "subject": "Subject: {company} · 20 minutes?",
+    "greeting": "Hi {name},",
+    "filing": "I saw that {fund} filed a Form D on {date} and is {raise}.",
+    "raiseClosed": "raising {target}, with {sold} closed",
+    "raiseNothing": "raising {target}, with nothing closed yet",
+    "about": "I'm a co-founder of {company}. Our controls cut heating and cooling energy in small commercial buildings: 41 buildings today, and $780K in annual recurring revenue.",
+    "ask": "Could we find 20 minutes next week?",
+    "sign": "{name}, {company}",
+    "markWord": "Marked",
+    "marked": "{word} comes from the filing. The rest cites your sources.",
+    "guess": "It won't guess what the fund invests in. Add what you know.",
+    "knownLabel": "What you know about this fund",
+    "knownPlaceholder": "They said on a panel that…",
+    "add": "Add",
+    "openInChat": "Open in Chat",
+    "inChat": "Draft intro starts it in Chat, written from your sources."
+  },
+  "pitch": {
+    "title": "Pitch starters",
+    "sub": "Each one drafts in chat from your sources, cites them, and lists what is missing. Add your deck, financials and metrics as sources first and the drafts get specific.",
+    "draftInChat": "Draft in chat",
+    "draftInChatAria": "Draft in chat: {title}"
+  },
+  "starters": {
+    "onePager": {
+      "title": "Investor one-pager",
+      "desc": "Problem, solution, market, traction, model, team, the raise"
+    },
+    "deck": {
+      "title": "Pitch deck outline",
+      "desc": "Ten to twelve slides, each with its headline and proof"
+    },
+    "hardQuestions": {
+      "title": "Hard questions",
+      "desc": "What a sceptical partner will ask, and our best answers"
+    },
+    "metrics": {
+      "title": "Traction summary",
+      "desc": "The numbers that matter, with where each comes from"
+    },
+    "update": {
+      "title": "Investor update",
+      "desc": "A monthly update for the investors you already have"
+    },
+    "dataRoom": {
+      "title": "Data-room checklist",
+      "desc": "What diligence will ask for, and what we already have"
+    }
+  }
+}

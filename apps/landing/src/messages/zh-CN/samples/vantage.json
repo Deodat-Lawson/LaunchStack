@@ -109,7 +109,7 @@
     "title": "许下的承诺，",
     "accent": "以及结果如何",
     "copy": "复制每周进展汇报（共享版）",
-    "copyNote": "在应用中，这会把每周进展汇报以 Markdown 格式复制到剪贴板，只包含共享的议题和承诺。",
+    "copyNote": "在应用中，这个操作位于议程的“更多”菜单：它会把每周进展汇报以 Markdown 格式复制到剪贴板，只包含共享的议题和承诺。",
     "sub": "{count, plural, other {# 个进行中的承诺}} · {resolved, number} 个已了结",
     "subLater": "{count, plural, other {# 个进行中的承诺}} · {resolved, number} 个已了结 · 一周之后，11月23日当周",
     "lineDue": "{owner} · 来自“{topic}” · {days, plural, other {# 天后到期}}",

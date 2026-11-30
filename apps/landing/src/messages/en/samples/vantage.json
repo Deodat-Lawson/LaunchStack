@@ -109,7 +109,7 @@
     "title": "What was promised,",
     "accent": "and what came of it",
     "copy": "Copy weekly update (shared)",
-    "copyNote": "In the app, this copies the weekly update to the clipboard as Markdown, built from shared topics and commitments only.",
+    "copyNote": "In the app, this is in the agenda's More menu: it copies the weekly update to the clipboard as Markdown, built from shared topics and commitments only.",
     "sub": "{count, plural, one {# open commitment} other {# open commitments}} · {resolved, number} resolved",
     "subLater": "{count, plural, one {# open commitment} other {# open commitments}} · {resolved, number} resolved · one week later, week of 23 Nov",
     "lineDue": "{owner} · from “{topic}” · {days, plural, one {in # day} other {in # days}}",

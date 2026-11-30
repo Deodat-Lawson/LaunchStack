@@ -603,7 +603,14 @@ export async function collectScenarioSources(
             ? guarded(
                   { sourceType: "prospect", sourceId: "prospects", label: "Prospects" },
                   async () => ({
-                      sections: unversioned(await prospectDrafts(companyId), "prospect", byOrder),
+                      sections: unversioned(
+                          await prospectDrafts(companyId, {
+                              segmentId: s.prospectSegmentId,
+                              ids: s.prospectIds,
+                          }),
+                          "prospect",
+                          byOrder
+                      ),
                       omissions: [],
                   })
               )

@@ -20,7 +20,7 @@
     "sharedWith": "已共享给 {count} 个对象",
     "sharedWithSpecific": "已共享给特定成员",
     "publicLinkOn": "公开链接已开启",
-    "sameAs": "与 {folder} 相同"
+    "sameAs": "与“{folder}”相同"
   },
   "people": {
     "title": "成员",
@@ -54,7 +54,7 @@
     "saved": "已更新“{name}”的共享设置"
   },
   "publicLink": {
-    "fileNote": "能打开 {folder} 的人都能打开它。",
+    "fileNote": "能打开“{folder}”的人都能打开它。",
     "title": "公开链接",
     "explainer": "任何拿到链接的人无需登录即可查看此文件，AI 智能体也能读取。",
     "appliesNow": "对链接的更改会立即生效。",
@@ -114,10 +114,10 @@
   "activity": {
     "title": "动态",
     "sub": "这里只显示你能打开的内容。",
-    "publicLinkOn": "{actor} 为 {name} 创建了公开链接",
-    "sharedWith": "{actor} 将 {name} 共享给 {names}",
-    "added": "{actor} 添加了 {name}",
-    "createdFolder": "{actor} 新建了文件夹 {name}",
+    "publicLinkOn": "{actor} 为“{name}”创建了公开链接",
+    "sharedWith": "{actor} 将“{name}”共享给 {names}",
+    "added": "{actor} 添加了“{name}”",
+    "createdFolder": "{actor} 新建了文件夹“{name}”",
     "pair": "{first}、{last}",
     "ago": {
       "minutes": "{count} 分钟前",

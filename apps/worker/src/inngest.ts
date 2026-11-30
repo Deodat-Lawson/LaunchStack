@@ -49,13 +49,14 @@ import {
 } from "~/server/inngest/functions/microsoft365Sync";
 import { outlookSyncCron, outlookSyncJob } from "~/server/inngest/functions/outlookSync";
 import { assistantConversationFollowUpJob } from "~/server/inngest/functions/assistantConversationFollowUp";
-import { vantageTaskJob } from "~/server/vantage/v2/worker";
+import { vantageTaskJob, vantageTaskSweepJob } from "~/server/vantage/v2/worker";
 
 export function createInngestHandler() {
     return serve({
         client: inngest,
         functions: [
             vantageTaskJob,
+            vantageTaskSweepJob,
             trendSearchJob,
             clientProspectorJob,
             predictiveAnalysisJob,

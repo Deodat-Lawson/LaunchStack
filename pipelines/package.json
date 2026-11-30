@@ -80,6 +80,7 @@
     "./vantage/week": "./src/vantage/week.ts",
     "./vantage/scoped-evidence": "./src/vantage/scoped-evidence.ts",
     "./vantage/weekly-review-v21": "./src/vantage/weekly-review-v21.ts",
+    "./vantage/weekly-review-task-ledger": "./src/vantage/weekly-review-task-ledger.ts",
     "./vantage/weekly-review-validation": "./src/vantage/weekly-review-validation.ts",
     "./vantage/dynamic-retrieval-v3": "./src/vantage/dynamic-retrieval-v3.ts",
     "./vantage/question-lexical-ranking": "./src/vantage/question-lexical-ranking.mjs",
@@ -359,6 +360,10 @@
       "./vantage/weekly-review-v21": {
         "types": "./dist/vantage/weekly-review-v21.d.ts",
         "default": "./dist/vantage/weekly-review-v21.js"
+      },
+      "./vantage/weekly-review-task-ledger": {
+        "types": "./dist/vantage/weekly-review-task-ledger.d.ts",
+        "default": "./dist/vantage/weekly-review-task-ledger.js"
       },
       "./vantage/weekly-review-validation": {
         "types": "./dist/vantage/weekly-review-validation.d.ts",

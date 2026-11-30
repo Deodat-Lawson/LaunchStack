@@ -31,6 +31,12 @@ export const ActionInput = z
         result: z.string().max(12000).optional(),
     })
     .strict();
+export const CarryoverInput = z
+    .object({
+        expectedVersion: z.number().int().positive(),
+        taskIds: z.array(z.string().uuid()).max(15),
+    })
+    .strict();
 export type TaskStatus =
     | "proposed"
     | "todo"
@@ -50,6 +56,9 @@ export type VantageTask = Omit<TaskSpec, "workType"> & {
     version: number;
     status: TaskStatus;
     provenance: "proposal" | "grounded";
+    /** Frozen brief that originally supplied this task's supporting refs. */
+    originReviewId?: string;
+    originPlanId?: string;
     result?: string;
     structuredResult?: VantageTaskResult;
     reason?: string;
@@ -61,6 +70,21 @@ export type VantageTask = Omit<TaskSpec, "workType"> & {
         leaseUntil: string | null;
     };
 };
+export interface VantageCarryover {
+    task: VantageTask;
+    sourcePlanId: string;
+    sourceReviewId: string;
+    sourceWeek: string;
+    included: boolean;
+}
+export interface VantageCarryoverSelection {
+    taskId: string;
+    taskVersion: number;
+    sourcePlanId: string;
+    sourceReviewId: string;
+    sourceWeek: string;
+    task: VantageTask;
+}
 export interface VantagePlan {
     id: string;
     reviewId: string;
@@ -70,4 +94,5 @@ export interface VantagePlan {
     approvedHash: string | null;
     tasks: VantageTask[];
     discarded: { reason: string }[];
+    includedCarryover?: VantageCarryoverSelection[];
 }

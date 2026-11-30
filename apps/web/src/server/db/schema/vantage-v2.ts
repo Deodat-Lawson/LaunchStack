@@ -42,6 +42,7 @@ export const vantageV2Tasks = pgTable(
         planId: uuid("plan_id")
             .notNull()
             .references(() => vantageV2Plans.id, { onDelete: "cascade" }),
+        originReviewId: uuid("origin_review_id").references(() => vantageWeeklyReviewRuns.id),
         topicId: text("topic_id").notNull(),
         parentId: uuid("parent_id"),
         assigneeType: text("assignee_type").notNull(),
@@ -53,11 +54,16 @@ export const vantageV2Tasks = pgTable(
         attemptId: uuid("attempt_id"),
         leaseUntil: timestamp("lease_until", { withTimezone: true }),
         attempt: integer("attempt").notNull().default(0),
+        nextDispatchAt: timestamp("next_dispatch_at", { withTimezone: true })
+            .notNull()
+            .defaultNow(),
+        automaticDispatches: integer("automatic_dispatches").notNull().default(0),
         reason: text("reason"),
         resultCiphertext: text("result_ciphertext"),
     },
     t => ({
         queue: index("vantage_v2_task_queue").on(t.status, t.leaseUntil),
+        dispatch: index("vantage_v2_task_dispatch").on(t.status, t.nextDispatchAt),
         status: check(
             "vantage_v2_task_status",
             sql`${t.status} IN ('proposed','queued','running','submitted','completed','cancelled','failed','blocked') OR (${t.status}='todo' AND ${t.assigneeType}='owner')`

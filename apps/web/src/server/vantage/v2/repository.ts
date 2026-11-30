@@ -8,18 +8,29 @@ import {
     type WeeklyReviewQuery,
     type WeeklyReviewDatabase,
 } from "../weekly-review-types";
-import { type VantagePlan, type VantageTask, TaskPatch, ActionInput } from "./contracts";
+import {
+    type VantagePlan,
+    type VantageTask,
+    type VantageCarryover,
+    type VantageCarryoverSelection,
+    TaskPatch,
+    ActionInput,
+    CarryoverInput,
+} from "./contracts";
 import { assertVantageV2Authority } from "./authority";
 import { eligiblePersonas, loadSettings } from "./settings";
 export const planAAD = (a: WeeklyReviewActor, id: string) =>
     "vantage-v2-plan:" + a.companyId + ":" + a.userId + ":" + id;
 export const taskAAD = (a: WeeklyReviewActor, id: string) =>
     "vantage-v2-task:" + a.companyId + ":" + a.userId + ":" + id;
-export const planHash = (tasks: VantageTask[]) =>
+export const planHash = (
+    tasks: VantageTask[],
+    includedCarryover: VantageCarryoverSelection[] = []
+) =>
     createHash("sha256")
         .update(
             JSON.stringify(
-                [...tasks]
+                [...tasks, ...includedCarryover.map(item => item.task)]
                     .sort((a, b) => a.id.localeCompare(b.id))
                     .map(
                         ({
@@ -35,6 +46,8 @@ export const planHash = (tasks: VantageTask[]) =>
                             assigneeId,
                             refs,
                             provenance,
+                            originReviewId,
+                            originPlanId,
                         }) => ({
                             id,
                             topicId,
@@ -48,6 +61,8 @@ export const planHash = (tasks: VantageTask[]) =>
                             assigneeId,
                             refs,
                             provenance,
+                            ...(originReviewId ? { originReviewId } : {}),
+                            ...(originPlanId ? { originPlanId } : {}),
                         })
                     )
             )
@@ -72,7 +87,8 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         q: WeeklyReviewQuery,
         a: WeeklyReviewActor,
         reviewId: string,
-        lock = false
+        lock = false,
+        authorizeSelections = true
     ): Promise<VantagePlan | null> {
         const rows = await q(
             "SELECT * FROM pdr_ai_v2_vantage_v2_plans WHERE review_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3" +
@@ -129,7 +145,23 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                   )
                 : {}),
         }));
+        for (const origin of new Set(p.tasks.map(task => task.originReviewId).filter(Boolean)))
+            if (origin !== reviewId) await assertVantageV2Authority(q, a, origin!, "read");
+        if (authorizeSelections)
+            for (const item of p.includedCarryover ?? [])
+                await authorizeCarryoverSelection(q, a, item);
         return p;
+    }
+    async function authorizeCarryoverSelection(
+        q: WeeklyReviewQuery,
+        a: WeeklyReviewActor,
+        item: VantageCarryoverSelection
+    ) {
+        for (const reviewId of new Set([
+            item.sourceReviewId,
+            item.task.originReviewId ?? item.sourceReviewId,
+        ]))
+            await assertVantageV2Authority(q, a, reviewId, "read");
     }
     async function saveTask(
         q: WeeklyReviewQuery,
@@ -170,6 +202,69 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 throw new WeeklyReviewConflict("task_assignee_invalid", 400);
         }
     }
+    async function carryoverFor(
+        q: WeeklyReviewQuery,
+        a: WeeklyReviewActor,
+        reviewId: string,
+        included: VantageCarryoverSelection[] = []
+    ): Promise<VantageCarryover[]> {
+        const rows = await q(
+            `SELECT p.review_id,r.week_start::text AS source_week
+             FROM pdr_ai_v2_vantage_v2_plans p
+             JOIN pdr_ai_v2_vantage_weekly_review_runs r ON r.id=p.review_id
+             JOIN pdr_ai_v2_vantage_weekly_review_runs current ON current.id=$1::uuid
+             WHERE p.company_id=$2::bigint AND p.owner_id=$3
+               AND current.company_id=p.company_id AND current.owner_id=p.owner_id
+               AND r.week_start<current.week_start
+               AND EXISTS (SELECT 1 FROM pdr_ai_v2_vantage_v2_tasks t
+                           WHERE t.plan_id=p.id AND t.status NOT IN ('completed','cancelled'))
+             ORDER BY r.week_start DESC,p.id LIMIT 24`,
+            [reviewId, a.companyId, a.userId]
+        );
+        const items: VantageCarryover[] = [];
+        for (const row of rows) {
+            const sourceReviewId = String(row.review_id);
+            try {
+                await assertVantageV2Authority(q, a, sourceReviewId, "read");
+            } catch (error) {
+                if (error instanceof WeeklyReviewConflict) continue;
+                throw error;
+            }
+            let source: VantagePlan | null;
+            try {
+                source = await planFor(q, a, sourceReviewId);
+            } catch (error) {
+                if (error instanceof WeeklyReviewConflict) continue;
+                throw error;
+            }
+            if (!source) continue;
+            for (const task of source.tasks) {
+                if (["completed", "cancelled"].includes(task.status)) continue;
+                items.push({
+                    task,
+                    sourcePlanId: source.id,
+                    sourceReviewId,
+                    sourceWeek: String(row.source_week),
+                    included: included.some(item => item.taskId === task.id),
+                });
+                if (items.length >= 40) return items;
+            }
+        }
+        return items;
+    }
+    async function savePlan(q: WeeklyReviewQuery, a: WeeklyReviewActor, p: VantagePlan) {
+        await q(
+            "UPDATE pdr_ai_v2_vantage_v2_plans SET version=$2,hash=$3,approved_version=$4,approved_hash=$5,ciphertext=$6 WHERE id=$1::uuid",
+            [
+                p.id,
+                p.version,
+                p.hash,
+                p.approvedVersion,
+                p.approvedHash,
+                encryptSecret(JSON.stringify({ ...p, tasks: [] }), planAAD(a, p.id)).ciphertext,
+            ]
+        );
+    }
     async function mutate(
         a: WeeklyReviewActor,
         id: string,
@@ -193,7 +288,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
             const edited = await work(q, p, t);
             if (edited) {
                 p.version++;
-                p.hash = planHash(p.tasks);
+                p.hash = planHash(p.tasks, p.includedCarryover);
                 p.approvedVersion = null;
                 p.approvedHash = null;
                 for (const active of p.tasks)
@@ -210,10 +305,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                     "UPDATE pdr_ai_v2_vantage_v2_tasks SET claim_token=NULL,lease_until=NULL,attempt_id=NULL,result_ciphertext=NULL,reason=NULL WHERE plan_id=$1::uuid AND status='proposed'",
                     [p.id]
                 );
-                await q(
-                    "UPDATE pdr_ai_v2_vantage_v2_plans SET version=$2,hash=$3,approved_version=NULL,approved_hash=NULL WHERE id=$1::uuid",
-                    [p.id, p.version, p.hash]
-                );
+                await savePlan(q, a, p);
             }
             return { plan: p };
         });
@@ -222,7 +314,73 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         get(a: WeeklyReviewActor, id: string) {
             return db.transaction(async q => {
                 await assertVantageV2Authority(q, a, id, "read");
-                return { plan: await planFor(q, a, id) };
+                const plan = await planFor(q, a, id, false, false);
+                let unavailableCarryoverCount = 0;
+                if (plan?.includedCarryover) {
+                    const visible: VantageCarryoverSelection[] = [];
+                    for (const item of plan.includedCarryover) {
+                        try {
+                            await authorizeCarryoverSelection(q, a, item);
+                            visible.push(item);
+                        } catch (error) {
+                            if (!(error instanceof WeeklyReviewConflict)) throw error;
+                            unavailableCarryoverCount++;
+                        }
+                    }
+                    plan.includedCarryover = visible;
+                }
+                return {
+                    plan,
+                    carryover: await carryoverFor(q, a, id, plan?.includedCarryover),
+                    unavailableCarryoverCount,
+                };
+            });
+        },
+        includeCarryover(a: WeeklyReviewActor, reviewId: string, input: unknown) {
+            const { expectedVersion, taskIds } = CarryoverInput.parse(input);
+            if (new Set(taskIds).size !== taskIds.length)
+                throw new WeeklyReviewConflict("task_duplicate", 400);
+            return db.transaction(async q => {
+                await assertVantageV2Authority(q, a, reviewId);
+                // Replacing the draft selection can remove revoked snapshots.
+                // Only the new selected items are retained and authorized below.
+                const p = await planFor(q, a, reviewId, true, false);
+                if (!p) throw new WeeklyReviewConflict("plan_unavailable", 404);
+                if (p.version !== expectedVersion)
+                    throw new WeeklyReviewConflict("plan_version_conflict");
+                if (isPlanApproved(p)) throw new WeeklyReviewConflict("plan_already_approved");
+                const available = await carryoverFor(q, a, reviewId);
+                const included: VantageCarryoverSelection[] = taskIds.map(taskId => {
+                    const item = available.find(candidate => candidate.task.id === taskId);
+                    if (!item || p.tasks.some(task => task.id === taskId))
+                        throw new WeeklyReviewConflict("task_unavailable", 404);
+                    return {
+                        taskId,
+                        taskVersion: item.task.version,
+                        sourcePlanId: item.sourcePlanId,
+                        sourceReviewId: item.sourceReviewId,
+                        sourceWeek: item.sourceWeek,
+                        task: {
+                            ...item.task,
+                            originReviewId: item.task.originReviewId ?? item.sourceReviewId,
+                            originPlanId: item.task.originPlanId ?? item.sourcePlanId,
+                        },
+                    };
+                });
+                const topicCount = new Set(p.tasks.map(task => task.topicId)).size;
+                if (p.tasks.length + included.length + topicCount + 1 > 15)
+                    throw new WeeklyReviewConflict("task_limit", 400);
+                p.includedCarryover = included;
+                p.version++;
+                p.hash = planHash(p.tasks, included);
+                await savePlan(q, a, p);
+                return {
+                    plan: p,
+                    carryover: available.map(item => ({
+                        ...item,
+                        included: taskIds.includes(item.task.id),
+                    })),
+                };
             });
         },
         create(
@@ -302,12 +460,86 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         approve(a: WeeklyReviewActor, id: string, version: number, hash: string) {
             return db.transaction(async q => {
                 await assertVantageV2Authority(q, a, id);
+                // Source authority precedes task/plan locks, matching worker claims.
+                const observed = await planFor(q, a, id);
+                for (const item of observed?.includedCarryover ?? [])
+                    await assertVantageV2Authority(
+                        q,
+                        a,
+                        item.task.originReviewId ?? item.sourceReviewId
+                    );
                 const p = await planFor(q, a, id, true);
                 if (!p) throw new WeeklyReviewConflict("plan_unavailable", 404);
                 if (p.version !== version || p.hash !== hash)
                     throw new WeeklyReviewConflict("plan_version_conflict");
                 if (isPlanApproved(p)) return { plan: p };
-                await selected(q, a, p.tasks);
+                const carries = p.includedCarryover ?? [];
+                await selected(q, a, [...p.tasks, ...carries.map(item => item.task)]);
+                for (const item of carries) {
+                    const source = await planFor(q, a, item.sourceReviewId, true);
+                    const original = source?.tasks.find(task => task.id === item.taskId);
+                    if (
+                        !source ||
+                        source.id !== item.sourcePlanId ||
+                        !original ||
+                        original.version !== item.taskVersion ||
+                        ["completed", "cancelled"].includes(original.status) ||
+                        p.tasks.some(task => task.id === original.id)
+                    )
+                        throw new WeeklyReviewConflict("carryover_task_changed");
+                    const carried: VantageTask = {
+                        ...original,
+                        originReviewId: original.originReviewId ?? item.sourceReviewId,
+                        originPlanId: original.originPlanId ?? item.sourcePlanId,
+                    };
+                    if (planHash([carried]) !== planHash([item.task]))
+                        throw new WeeklyReviewConflict("carryover_task_changed");
+                    carried.status = carried.assigneeType === "persona" ? "queued" : "todo";
+                    carried.version++;
+                    delete carried.latestAttempt;
+                    delete carried.result;
+                    delete carried.structuredResult;
+                    delete carried.reason;
+                    const moved = await q(
+                        `UPDATE pdr_ai_v2_vantage_v2_tasks
+                         SET plan_id=$2::uuid,origin_review_id=COALESCE(origin_review_id,$3::uuid),
+                             claim_token=NULL,attempt_id=NULL,lease_until=NULL,result_ciphertext=NULL,
+                             reason=NULL,status=$4,version=$5,ciphertext=$6,
+                             automatic_dispatches=0,next_dispatch_at=clock_timestamp()
+                         WHERE id=$1::uuid AND plan_id=$7::uuid AND version=$8
+                           AND status NOT IN ('completed','cancelled') RETURNING id`,
+                        [
+                            carried.id,
+                            p.id,
+                            carried.originReviewId,
+                            carried.status,
+                            carried.version,
+                            encryptSecret(JSON.stringify(carried), taskAAD(a, carried.id))
+                                .ciphertext,
+                            source.id,
+                            item.taskVersion,
+                        ]
+                    );
+                    if (!moved.length) throw new WeeklyReviewConflict("carryover_task_changed");
+                    // A transfer removes only this task from an approved source plan.
+                    // Preserve its approval receipt and the fences of unrelated attempts.
+                    // A source draft still needs a fresh version for its remaining tasks.
+                    if (!isPlanApproved(source)) {
+                        source.tasks = source.tasks.filter(task => task.id !== carried.id);
+                        source.version++;
+                        source.hash = planHash(source.tasks, source.includedCarryover);
+                        source.approvedVersion = null;
+                        source.approvedHash = null;
+                        await savePlan(q, a, source);
+                    }
+                    p.tasks.push(carried);
+                }
+                if (carries.length) {
+                    p.includedCarryover = [];
+                    if (p.hash !== planHash(p.tasks))
+                        throw new WeeklyReviewConflict("plan_version_conflict");
+                    await savePlan(q, a, p);
+                }
                 await q(
                     "UPDATE pdr_ai_v2_vantage_v2_plans SET approved_version=version,approved_hash=hash WHERE id=$1::uuid",
                     [p.id]
@@ -322,6 +554,11 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                     else continue;
                     t.version++;
                     await saveTask(q, a, p, t);
+                    if (t.status === "queued")
+                        await q(
+                            "UPDATE pdr_ai_v2_vantage_v2_tasks SET next_dispatch_at=clock_timestamp(),automatic_dispatches=0,reason=NULL WHERE id=$1::uuid",
+                            [t.id]
+                        );
                 }
                 p.approvedVersion = p.version;
                 p.approvedHash = p.hash;
@@ -382,7 +619,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                     delete t.reason;
                     delete t.latestAttempt;
                     await q(
-                        "UPDATE pdr_ai_v2_vantage_v2_tasks SET claim_token=NULL,lease_until=NULL,attempt_id=NULL,result_ciphertext=NULL,reason=NULL WHERE id=$1::uuid",
+                        "UPDATE pdr_ai_v2_vantage_v2_tasks SET claim_token=NULL,lease_until=NULL,attempt_id=NULL,result_ciphertext=NULL,reason=NULL,next_dispatch_at=clock_timestamp(),automatic_dispatches=0 WHERE id=$1::uuid",
                         [t.id]
                     );
                 }

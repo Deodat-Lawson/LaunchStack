@@ -30,7 +30,11 @@ import type { VantageTask } from "~/server/vantage/v2/contracts";
 
 test("decomposition receives only selected active company personas with their roles", async () => {
     const actor = { companyId: "1", userId: "owner" };
-    jest.mocked(vantageV2Repository.get).mockResolvedValue({ plan: null });
+    jest.mocked(vantageV2Repository.get).mockResolvedValue({
+        plan: null,
+        carryover: [],
+        unavailableCarryoverCount: 0,
+    });
     jest.mocked(weeklyReviewServices).mockReturnValue({
         repository: {
             get: jest.fn(async () => ({

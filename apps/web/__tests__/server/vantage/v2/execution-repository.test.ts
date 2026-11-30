@@ -19,6 +19,24 @@ import type { TaskExecutionClaim } from "~/server/vantage/v2/execute";
 import type { WeeklyReviewQuery } from "~/server/vantage/weekly-review-types";
 import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
 import { assertVantageV2Authority } from "~/server/vantage/v2/authority";
+import { createHash } from "node:crypto";
+
+function authorizedReview(report: object = {}, evidence: object = {}) {
+    return {
+        id: "review",
+        companyId: "1",
+        ownerId: "owner",
+        schema: "vantage-weekly-review/v2.1",
+        report,
+        evidence,
+    } as unknown as Awaited<ReturnType<typeof assertVantageV2Authority>>;
+}
+
+beforeEach(() => {
+    jest.mocked(assertVantageV2Authority).mockImplementation(async () =>
+        authorizedReview({}, { inputSnapshot: { sources: [{ ref: "frozen:1", text: "source" }] } })
+    );
+});
 
 const claim: TaskExecutionClaim = {
     taskId: "task",
@@ -93,6 +111,8 @@ test.each([
     { attempt_id: "newer" },
     { lease_until: "expired" },
     { approved_hash: "changed" },
+    { plan_id: "moved-plan" },
+    { review_id: "moved-review" },
 ])("stale or revoked completion is fenced %j", async patch => {
     const { repository, query } = fixture(patch);
     await expect(
@@ -104,6 +124,54 @@ test.each([
         })
     ).rejects.toThrow("task_unavailable");
     expect(query.mock.calls.some(([sql]) => sql.includes("result_ciphertext="))).toBe(false);
+});
+
+test("carried execution reads original frozen evidence and rechecks both reviews", async () => {
+    const origin = "d9f132e1-0b80-4b7f-85c0-a9797659c4d7";
+    const { repository } = fixture({ origin_review_id: origin });
+    const original = authorizedReview(
+        { headline: "Previous brief" },
+        {
+            inputSnapshot: {
+                sources: [
+                    {
+                        ref: "frozen:1",
+                        text: "source",
+                        hash: createHash("sha256").update("source").digest("hex"),
+                    },
+                ],
+            },
+        }
+    );
+    jest.mocked(assertVantageV2Authority).mockImplementation(async (_query, _actor, id) =>
+        id === origin ? original : authorizedReview()
+    );
+    const result = await repository.inspect({ ...claim, originReviewId: origin });
+    expect(result.brief).toEqual(original.report);
+    expect(assertVantageV2Authority).toHaveBeenCalledWith(
+        expect.any(Function),
+        { companyId: "1", userId: "owner" },
+        "review"
+    );
+    expect(assertVantageV2Authority).toHaveBeenCalledWith(
+        expect.any(Function),
+        { companyId: "1", userId: "owner" },
+        origin
+    );
+});
+
+test("carried execution fails closed on origin revocation or malformed origin", async () => {
+    const origin = "d9f132e1-0b80-4b7f-85c0-a9797659c4d7";
+    const { repository } = fixture({ origin_review_id: origin });
+    jest.mocked(assertVantageV2Authority).mockImplementation(async (_query, _actor, id) => {
+        if (id === origin) throw new WeeklyReviewConflict("review_access_denied", 403);
+        return authorizedReview();
+    });
+    await expect(repository.inspect({ ...claim, originReviewId: origin })).rejects.toThrow(
+        "review_access_denied"
+    );
+    const malformed = fixture({ origin_review_id: "untrusted" });
+    await expect(malformed.repository.inspect(claim)).rejects.toThrow("task_unavailable");
 });
 test("blocked terminal update is conditional on both current attempt and token", async () => {
     const { repository, query } = fixture();

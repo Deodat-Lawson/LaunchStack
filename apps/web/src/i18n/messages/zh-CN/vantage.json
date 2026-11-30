@@ -816,6 +816,16 @@
     }
   },
   "v2": {
+    "carryoverTitle": "前几周未完成的任务",
+    "carryoverHint": "这些任务在此处只读。纳入任务并批准本计划后，将移动同一任务并停止其旧尝试。",
+    "carryoverFrom": "来自 {week} 周，简报 {review}",
+    "carryoverTaskId": "任务 ID {id}",
+    "carryoverInclude": "纳入本计划",
+    "carryoverRemove": "从本计划中移除",
+    "carryoverUnavailable": "部分已选任务已无法访问。请移除这些任务后再批准。",
+    "carryoverClearUnavailable": "移除无法访问的任务",
+    "carriedTasks": "结转任务",
+    "carriedEvidence": "支持证据属于原始简报 {review}。",
     "settingsTitle": "设置",
     "settingsSaved": "设置已保存。",
     "settingsLoading": "正在加载设置…",
@@ -877,6 +887,7 @@
     "resultBlocked": "智能体报告了阻碍。请查看研究发现与待解问题。",
     "resultReview": "智能体草稿，等待你审核。",
     "reasons": {
+      "task_retrying_automatically": "正在自动重试",
       "task_authority_revoked": "访问权限或执行许可已变化。请先检查分配，再重试。",
       "task_deadline": "任务已达到时间上限。",
       "task_execution_failed": "智能体未能完成本次尝试。",

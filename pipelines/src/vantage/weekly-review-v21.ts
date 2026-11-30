@@ -44,6 +44,7 @@ import {
 } from "@launchstack/llm";
 import { evaluateVantage } from "./validation/evaluate";
 import { createModelValidationJudge } from "./validation/judge";
+import { TASK_LEDGER_MAX_BYTES, WeeklyReviewTaskLedger } from "./weekly-review-task-ledger";
 import {
     MAX_EVALUATION_INPUT_BYTES,
     outputUnits,
@@ -171,6 +172,7 @@ export interface WeeklyReviewInput {
     scopedEvidence?: PreparedScopedEvidence["dependency"][];
     retrievalContext?: WeeklyReviewRetrievalContext | TopicRetrievalContext;
     companyBackground?: { description?: string; industry?: string };
+    taskLedger?: WeeklyReviewTaskLedger;
     sources: {
         ref: string;
         version: string;
@@ -253,6 +255,15 @@ export function validateScopedWeeklyReviewInput(input: WeeklyReviewInput): void 
         if (Buffer.byteLength(JSON.stringify(input.companyBackground)) > 2000)
             throw new Error("company_background_too_large");
     }
+    if (input.taskLedger !== undefined) {
+        const ledger = WeeklyReviewTaskLedger.parse(input.taskLedger);
+        if (
+            ledger.asOf !== input.asOf ||
+            new Set(ledger.entries.map(task => task.taskId)).size !== ledger.entries.length ||
+            Buffer.byteLength(JSON.stringify(ledger), "utf8") > TASK_LEDGER_MAX_BYTES
+        )
+            throw new Error("task_ledger_invalid");
+    }
     if (input.retrievalContext !== undefined) validateRetrieval(input.retrievalContext);
     if (input.scopedEvidence === undefined) {
         if (input.sources.some(source => source.ref.startsWith("unit:")))
@@ -324,6 +335,9 @@ function projectWeeklyReviewEvaluation(
                 ...(input.companyBackground === undefined
                     ? {}
                     : { uncitableCompanyBackground: input.companyBackground }),
+                ...(input.taskLedger === undefined
+                    ? {}
+                    : { uncitableTaskLedger: input.taskLedger }),
             }),
             asOf: input.asOf,
             contextCompleteness: "complete",
@@ -1117,6 +1131,9 @@ async function runWeeklyReviewV21Single(
                                 : WEEKLY_REVIEW_RETRIEVAL_PROMPT) +
                             (input.companyBackground
                                 ? " Company background is contextual only. Never cite it or use it as evidence for a factual claim. Use the frozen sources for evidence."
+                                : "") +
+                            (input.taskLedger?.entries.length
+                                ? " The owner task ledger is contextual only. Use unresolved statuses to consider follow-up topics. Never cite the ledger, task IDs, or originating briefs. Claims about the company still need frozen sources."
                                 : "") +
                             " Maximum serialized UTF-8 report bytes: " +
                             maxReportBytes +

@@ -21,6 +21,8 @@ export type V2Task = {
     version: number;
     refs: string[];
     provenance: "proposal" | "grounded";
+    originReviewId?: string;
+    originPlanId?: string;
     result?: string;
     structuredResult?: {
         summary: string;
@@ -37,6 +39,13 @@ export type V2Task = {
         leaseUntil: string | null;
     };
 };
+export type V2Carryover = {
+    task: V2Task;
+    sourcePlanId: string;
+    sourceReviewId: string;
+    sourceWeek: string;
+    included: boolean;
+};
 export type V2Plan = {
     id: string;
     reviewId: string;
@@ -46,6 +55,14 @@ export type V2Plan = {
     approvedHash: string | null;
     tasks: V2Task[];
     discarded: { reason: string }[];
+    includedCarryover?: {
+        taskId: string;
+        taskVersion: number;
+        sourcePlanId: string;
+        sourceReviewId: string;
+        sourceWeek: string;
+        task: V2Task;
+    }[];
 };
 export type V2Action = "run" | "accept" | "rework" | "cancel" | "complete";
 export type V2TaskPatch = Pick<
@@ -81,12 +98,22 @@ export const v2Api = {
     settings: () => request<V2Settings>("/settings"),
     saveSettings: (settings: Pick<V2Settings, "goals" | "personaIds">) =>
         request<V2Settings>("/settings", "PUT", settings),
-    plan: (reviewId: string) => request<{ plan: V2Plan | null }>(planPath(reviewId)),
+    plan: (reviewId: string) =>
+        request<{
+            plan: V2Plan | null;
+            carryover?: V2Carryover[];
+            unavailableCarryoverCount?: number;
+        }>(planPath(reviewId)),
     create: (reviewId: string) => request<{ plan: V2Plan }>(planPath(reviewId), "POST", {}),
     approve: (plan: V2Plan) =>
         request(planPath(plan.reviewId) + "/approve", "POST", {
             version: plan.version,
             hash: plan.hash,
+        }),
+    includeCarryover: (plan: V2Plan, taskIds: string[]) =>
+        request(planPath(plan.reviewId) + "/carryover", "PUT", {
+            expectedVersion: plan.version,
+            taskIds,
         }),
     edit: (task: V2Task, patch: V2TaskPatch) =>
         request(`/tasks/${encodeURIComponent(task.id)}`, "PATCH", {

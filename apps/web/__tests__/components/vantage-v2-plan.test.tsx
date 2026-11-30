@@ -18,6 +18,7 @@ jest.mock("~/app/employer/tools/vantage/v2-api", () => ({
         remove: jest.fn(),
         action: jest.fn(),
         saveSettings: jest.fn(),
+        includeCarryover: jest.fn(),
     },
 }));
 const review: any = {
@@ -74,6 +75,99 @@ test("top-level proposals appear as editable tasks under the accepted decision t
     expect(screen.getByRole("button", { name: "Remove task" })).toBeEnabled();
     expect(screen.queryByRole("textbox", { name: "Your long-term goals" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save goals and agents" })).not.toBeInTheDocument();
+});
+
+test("prior-week tasks stay read-only while the owner includes and removes the same task ID", async () => {
+    const task = {
+        ...plan.tasks[0]!,
+        id: "previous-task",
+        title: "Previous comparison",
+        status: "failed" as const,
+    };
+    const item = {
+        task,
+        sourcePlanId: "previous-plan",
+        sourceReviewId: "previous-review",
+        sourceWeek: "2026-11-23",
+        included: false,
+    };
+    jest.mocked(v2Api.plan).mockImplementation(async () => ({ plan, carryover: [item] }));
+    jest.mocked(v2Api.includeCarryover).mockImplementation(async (_plan, taskIds) => {
+        plan = {
+            ...plan,
+            version: plan.version + 1,
+            hash: "changed-hash",
+            includedCarryover: taskIds.length
+                ? [{ ...item, taskId: task.id, taskVersion: task.version }]
+                : [],
+        };
+        return {};
+    });
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
+    expect(await screen.findByText("Previous comparison")).toBeVisible();
+    expect(screen.getAllByRole("textbox", { name: "Task title" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Include in this plan" }));
+    await screen.findByRole("button", { name: "Remove from this plan" });
+    expect(v2Api.includeCarryover).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ version: 3 }),
+        ["previous-task"]
+    );
+    expect(screen.getAllByRole("textbox", { name: "Task title" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Remove from this plan" }));
+    await screen.findByRole("button", { name: "Include in this plan" });
+    expect(v2Api.includeCarryover).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ version: 4 }),
+        []
+    );
+});
+
+test("carried source refs do not open the current brief's source inspector", async () => {
+    plan = {
+        ...plan,
+        tasks: [
+            {
+                ...plan.tasks[0]!,
+                originReviewId: "previous-review",
+                refs: ["source:old"],
+                provenance: "grounded",
+            },
+        ],
+    };
+    const inspect = jest.fn();
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={inspect} />, "en");
+    expect(await screen.findByText("Carried-over tasks")).toBeVisible();
+    expect(
+        screen.getByText("Supporting evidence belongs to original brief previous-review.")
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /source:old/ })).not.toBeInTheDocument();
+    expect(inspect).not.toHaveBeenCalled();
+});
+
+test("an inaccessible selection must be cleared before approval", async () => {
+    let unavailableCarryoverCount = 1;
+    jest.mocked(v2Api.plan).mockImplementation(async () => ({ plan, unavailableCarryoverCount }));
+    jest.mocked(v2Api.includeCarryover).mockImplementation(async () => {
+        unavailableCarryoverCount = 0;
+        return {};
+    });
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
+    const clear = await screen.findByRole("button", { name: "Remove inaccessible tasks" });
+    const approve = screen.getByRole("button", { name: "Approve whole plan" });
+    expect(approve).toBeDisabled();
+    fireEvent.click(clear);
+    await waitFor(() => expect(approve).toBeEnabled());
+    expect(v2Api.includeCarryover).toHaveBeenCalledWith(plan, []);
+});
+
+test("queued sweep retries show localized automatic recovery status", async () => {
+    plan = {
+        ...plan,
+        tasks: [{ ...plan.tasks[0]!, status: "queued", reason: "task_retrying_automatically" }],
+    };
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "zh-CN");
+    expect(await screen.findByText(/正在自动重试/)).toBeVisible();
 });
 
 test("approval binds exact displayed version/hash and stale approval refreshes without replay", async () => {

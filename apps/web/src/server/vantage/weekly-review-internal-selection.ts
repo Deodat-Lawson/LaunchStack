@@ -12,7 +12,8 @@ import {
 import type { WeeklyReviewAuthorityActor } from "./weekly-review-authority";
 import { parseConfirmedBusinessRole } from "./weekly-review-business-role";
 import { collectTopicSeed } from "./weekly-review-topic-seed";
-import { readCompanyBackground } from "./v2/company-background";
+import { workspaceGeneralCompanyContext } from "./v2/company-background";
+import { readTaskLedger } from "./v2/task-ledger";
 import { loadSettings } from "./v2/settings";
 import {
     TOPIC_FIRST_LIMITS,
@@ -323,8 +324,14 @@ export async function collectInternalWeeklyReviewContext(
         }
         if (topic) {
             const settings = topic.v2 ? await loadSettings(query, actor) : undefined;
-            const companyBackground = topic.v2
-                ? await readCompanyBackground(query, actor.companyId)
+            const companyContext = topic.v2
+                ? await workspaceGeneralCompanyContext.read(query, {
+                      companyId: actor.companyId,
+                      asOf: identity.asOf,
+                  })
+                : undefined;
+            const taskLedger = topic.v2
+                ? await readTaskLedger(query, actor, week, identity.asOf)
                 : undefined;
             const context: WeeklyReviewContext = {
                 actor: expected,
@@ -343,7 +350,8 @@ export async function collectInternalWeeklyReviewContext(
                     ...(scope ? { scope } : {}),
                 })),
                 inputIdentity: identity,
-                ...(companyBackground ? { companyBackground } : {}),
+                ...(companyContext ? { companyBackground: companyContext.fields } : {}),
+                ...(taskLedger ? { taskLedger } : {}),
                 ...(scopedEvidence.length ? { scopedEvidence } : {}),
             };
             const seed = await collectTopicSeed(query, actor, context, {

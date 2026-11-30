@@ -38,6 +38,8 @@ export interface TaskExecutionClaim {
     taskId: string;
     planId: string;
     reviewId: string;
+    /** A carried task continues to read its original accepted frozen evidence. */
+    originReviewId?: string;
     companyId: string;
     ownerId: string;
     claimToken: string;

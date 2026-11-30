@@ -118,6 +118,7 @@ export async function fitTopicEvidence(
             mandatoryCoverage: context.mandatoryCoverage,
             sources: nextSources,
             ...(context.companyBackground ? { companyBackground: context.companyBackground } : {}),
+            ...(context.taskLedger ? { taskLedger: context.taskLedger } : {}),
             ...(nextProofs.length ? { scopedEvidence: nextProofs } : {}),
         };
         const contextFields = {

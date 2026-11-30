@@ -22,6 +22,7 @@ import {
     type V2Settings,
     type V2Task,
     type V2TaskPatch,
+    type V2Carryover,
 } from "../v2-api";
 import { Field, FormError, StatusWord } from "./Primitives";
 import { ReviewCitationChips, reviewSources } from "./ReviewCitationChips";
@@ -36,6 +37,7 @@ const SAFE_REASONS = [
     "task_read_failed",
     "task_source_unavailable",
     "task_provider_unavailable",
+    "task_retrying_automatically",
 ] as const;
 
 /** Mounted only after the server confirms V2 visibility; no client-side env gate. */
@@ -51,6 +53,8 @@ export function V2PlanPanel({
     const t = useTranslations("vantage.v2");
     const [settings, setSettings] = useState<V2Settings | null>(null);
     const [plan, setPlan] = useState<V2Plan | null>(null);
+    const [carryover, setCarryover] = useState<V2Carryover[]>([]);
+    const [hasUnavailableCarryover, setHasUnavailableCarryover] = useState(false);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -63,12 +67,14 @@ export function V2PlanPanel({
     const reviewId = review?.id;
     const refresh = useCallback(
         async (discardDrafts = false) => {
-            const response = reviewId ? await v2Api.plan(reviewId) : { plan: null };
+            const response = reviewId ? await v2Api.plan(reviewId) : null;
             if (alive.current) {
-                setPlan(response.plan);
+                setPlan(response?.plan ?? null);
+                setCarryover(response?.carryover ?? []);
+                setHasUnavailableCarryover((response?.unavailableCarryoverCount ?? 0) > 0);
                 const previousVersions = loadedVersions.current;
                 const versions = new Map(
-                    response.plan?.tasks.map(task => [task.id, task.version]) ?? []
+                    response?.plan?.tasks.map(task => [task.id, task.version]) ?? []
                 );
                 setDirty(previous =>
                     discardDrafts
@@ -93,14 +99,16 @@ export function V2PlanPanel({
         setLoading(true);
         Promise.all([
             reviewId ? v2Api.settings() : Promise.resolve(null),
-            reviewId ? v2Api.plan(reviewId) : Promise.resolve({ plan: null }),
+            reviewId ? v2Api.plan(reviewId) : Promise.resolve(null),
         ])
             .then(([nextSettings, response]) => {
                 if (cancelled) return;
                 setSettings(nextSettings);
-                setPlan(response.plan);
+                setPlan(response?.plan ?? null);
+                setCarryover(response?.carryover ?? []);
+                setHasUnavailableCarryover((response?.unavailableCarryoverCount ?? 0) > 0);
                 loadedVersions.current = new Map(
-                    response.plan?.tasks.map(task => [task.id, task.version]) ?? []
+                    response?.plan?.tasks.map(task => [task.id, task.version]) ?? []
                 );
             })
             .catch(() => {
@@ -179,10 +187,21 @@ export function V2PlanPanel({
         degradation !== null && typeof degradation === "object" && "reason" in degradation;
     const tasksByTopic = new Map<string, V2Task[]>();
     for (const task of plan?.tasks ?? []) {
-        const tasks = tasksByTopic.get(task.topicId);
+        const key = task.originReviewId ? "carried:" + task.originReviewId : task.topicId;
+        const tasks = tasksByTopic.get(key);
         if (tasks) tasks.push(task);
-        else tasksByTopic.set(task.topicId, [task]);
+        else tasksByTopic.set(key, [task]);
     }
+    const availableCarryover = [...carryover];
+    for (const item of plan?.includedCarryover ?? [])
+        if (!availableCarryover.some(candidate => candidate.task.id === item.taskId))
+            availableCarryover.push({
+                task: item.task,
+                sourcePlanId: item.sourcePlanId,
+                sourceReviewId: item.sourceReviewId,
+                sourceWeek: item.sourceWeek,
+                included: true,
+            });
     return (
         <Card className="space-y-5 p-5" aria-busy={loading || busy}>
             <header className="space-y-1">
@@ -215,6 +234,7 @@ export function V2PlanPanel({
                                     busy ||
                                     refreshRequired ||
                                     approved ||
+                                    hasUnavailableCarryover ||
                                     dirty.size > 0 ||
                                     plan.tasks.some(
                                         task => task.assigneeType === "persona" && !task.workType
@@ -236,6 +256,104 @@ export function V2PlanPanel({
                         <p className="text-ink-3 break-all font-mono text-xs">
                             {t("hash", { hash: plan.hash })}
                         </p>
+                        {availableCarryover.length || hasUnavailableCarryover ? (
+                            <section
+                                className="border-line space-y-3 rounded-md border p-4"
+                                aria-label={t("carryoverTitle")}
+                            >
+                                <h3 className="font-semibold">{t("carryoverTitle")}</h3>
+                                <p className="text-ink-2 text-sm">{t("carryoverHint")}</p>
+                                {hasUnavailableCarryover ? (
+                                    <div className="space-y-2">
+                                        <p role="status" className="text-warn-ink text-sm">
+                                            {t("carryoverUnavailable")}
+                                        </p>
+                                        <Button
+                                            variant="outline"
+                                            disabled={
+                                                !canEdit ||
+                                                busy ||
+                                                refreshRequired ||
+                                                dirty.size > 0
+                                            }
+                                            onClick={() =>
+                                                void mutate(() =>
+                                                    v2Api.includeCarryover(
+                                                        plan,
+                                                        plan.includedCarryover?.map(
+                                                            item => item.taskId
+                                                        ) ?? []
+                                                    )
+                                                )
+                                            }
+                                        >
+                                            {t("carryoverClearUnavailable")}
+                                        </Button>
+                                    </div>
+                                ) : null}
+                                {availableCarryover.map(item => {
+                                    const included =
+                                        plan.includedCarryover?.some(
+                                            selected => selected.taskId === item.task.id
+                                        ) === true;
+                                    return (
+                                        <article
+                                            key={item.task.id}
+                                            className="border-line space-y-2 border-t pt-3"
+                                        >
+                                            <h4 className="font-medium">{item.task.title}</h4>
+                                            <p className="text-ink-2 whitespace-pre-wrap text-sm">
+                                                {item.task.description}
+                                            </p>
+                                            <p className="text-ink-3 text-sm">
+                                                {t("carryoverFrom", {
+                                                    week: item.sourceWeek,
+                                                    review: item.sourceReviewId,
+                                                })}
+                                            </p>
+                                            <p className="text-ink-3 text-sm">
+                                                {t("carryoverTaskId", { id: item.task.id })}
+                                            </p>
+                                            <p className="text-ink-2 text-sm">
+                                                {t(`status.${item.task.status}`)}
+                                            </p>
+                                            <Button
+                                                variant={included ? "outline" : "secondary"}
+                                                disabled={
+                                                    !canEdit ||
+                                                    busy ||
+                                                    refreshRequired ||
+                                                    approved ||
+                                                    dirty.size > 0
+                                                }
+                                                onClick={() => {
+                                                    const ids =
+                                                        plan.includedCarryover?.map(
+                                                            selected => selected.taskId
+                                                        ) ?? [];
+                                                    void mutate(() =>
+                                                        v2Api.includeCarryover(
+                                                            plan,
+                                                            included
+                                                                ? ids.filter(
+                                                                      id => id !== item.task.id
+                                                                  )
+                                                                : [...ids, item.task.id]
+                                                        )
+                                                    );
+                                                }}
+                                            >
+                                                {t(
+                                                    included
+                                                        ? "carryoverRemove"
+                                                        : "carryoverInclude"
+                                                )}
+                                            </Button>
+                                        </article>
+                                    );
+                                })}
+                            </section>
+                        ) : null}
                         {[...tasksByTopic].map(([topicId, tasks]) => {
                             const topic = review.report.topics.find(item => item.id === topicId);
                             return (
@@ -243,7 +361,9 @@ export function V2PlanPanel({
                                     key={topicId}
                                     className="border-line space-y-3 border-l-2 pl-4"
                                 >
-                                    {topic ? (
+                                    {topicId.startsWith("carried:") ? (
+                                        <h3 className="font-semibold">{t("carriedTasks")}</h3>
+                                    ) : topic ? (
                                         <h3 className="font-semibold">{topic.title}</h3>
                                     ) : null}
                                     {tasks.map(task => (
@@ -524,11 +644,17 @@ function V2TaskEditor({
                 </div>
             </fieldset>
             {task.provenance === "grounded" && task.refs.length ? (
-                <ReviewCitationChips
-                    refs={task.refs}
-                    sources={reviewSources(review)}
-                    onInspect={onInspect}
-                />
+                task.originReviewId ? (
+                    <p className="text-ink-3 text-sm">
+                        {t("carriedEvidence", { review: task.originReviewId })}
+                    </p>
+                ) : (
+                    <ReviewCitationChips
+                        refs={task.refs}
+                        sources={reviewSources(review)}
+                        onInspect={onInspect}
+                    />
+                )
             ) : (
                 <p className="text-ink-3 text-sm">{t("uncited")}</p>
             )}
@@ -542,11 +668,17 @@ function V2TaskEditor({
                             {task.structuredResult.claims.map((claim, index) => (
                                 <div key={index} className="space-y-1">
                                     <p className="whitespace-pre-wrap text-sm">{claim.text}</p>
-                                    <ReviewCitationChips
-                                        refs={claim.refs}
-                                        sources={reviewSources(review)}
-                                        onInspect={onInspect}
-                                    />
+                                    {task.originReviewId ? (
+                                        <p className="text-ink-3 text-sm">
+                                            {t("carriedEvidence", { review: task.originReviewId })}
+                                        </p>
+                                    ) : (
+                                        <ReviewCitationChips
+                                            refs={claim.refs}
+                                            sources={reviewSources(review)}
+                                            onInspect={onInspect}
+                                        />
+                                    )}
                                 </div>
                             ))}
                         </div>

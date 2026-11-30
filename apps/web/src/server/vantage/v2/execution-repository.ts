@@ -27,6 +27,34 @@ const identity = (row: Record<string, unknown>) => ({
     companyId: String(row.company_id),
     userId: String(row.owner_id),
 });
+const evidenceReviewId = (row: Record<string, unknown>) =>
+    typeof row.origin_review_id === "string" ? row.origin_review_id : String(row.review_id);
+async function assertTaskEvidenceAuthority(query: WeeklyReviewQuery, row: Record<string, unknown>) {
+    const actor = identity(row);
+    const current = await assertVantageV2Authority(query, actor, String(row.review_id));
+    if (row.origin_review_id === null || row.origin_review_id === undefined) return current;
+    if (
+        typeof row.origin_review_id !== "string" ||
+        !z.string().uuid().safeParse(row.origin_review_id).success
+    )
+        throw unavailable();
+    return assertVantageV2Authority(query, actor, row.origin_review_id);
+}
+export const VANTAGE_TASK_SWEEP_LIMITS = Object.freeze({
+    batch: 20,
+    automaticDispatches: 5,
+    initialBackoffMs: 60_000,
+    maximumBackoffMs: 16 * 60_000,
+    deniedBackoffMs: 5 * 60_000,
+});
+export const VANTAGE_TASK_AUTOMATIC_RETRY = "task_retrying_automatically";
+
+export function automaticTaskDispatchBackoff(dispatches: number) {
+    return Math.min(
+        VANTAGE_TASK_SWEEP_LIMITS.maximumBackoffMs,
+        VANTAGE_TASK_SWEEP_LIMITS.initialBackoffMs * 2 ** Math.max(0, dispatches)
+    );
+}
 
 export function createTaskExecutionRepository(
     database: WeeklyReviewDatabase = weeklyReviewDatabase
@@ -41,7 +69,7 @@ export function createTaskExecutionRepository(
         const observed = initial ?? (await query(select, [taskId]))[0];
         if (!observed || !vantageV2Enabled()) throw unavailable();
         // Match owner mutation order: V1 epoch/source guard before plan/task locks.
-        await assertVantageV2Authority(query, identity(observed), String(observed.review_id));
+        await assertTaskEvidenceAuthority(query, observed);
         const rows = await query(select + " FOR UPDATE OF p,t", [taskId]);
         const row = rows[0];
         if (!row || !vantageV2Enabled()) throw unavailable();
@@ -71,6 +99,9 @@ export function createTaskExecutionRepository(
         if (claim) {
             if (
                 row.status !== "running" ||
+                row.plan_id !== claim.planId ||
+                row.review_id !== claim.reviewId ||
+                evidenceReviewId(row) !== (claim.originReviewId ?? claim.reviewId) ||
                 row.claim_token !== claim.claimToken ||
                 row.attempt_id !== claim.attemptId ||
                 Number(row.plan_version) !== claim.planVersion ||
@@ -82,10 +113,91 @@ export function createTaskExecutionRepository(
             ]);
             if (!live.length) throw unavailable();
         }
-        const review = await assertVantageV2Authority(query, identity(row), String(row.review_id));
+        const review = await assertTaskEvidenceAuthority(query, row);
         return { review, persona };
     }
     return {
+        async dueAutomaticDispatches(): Promise<string[]> {
+            if (!vantageV2Enabled()) return [];
+            return database.transaction(async query => {
+                const rows = await query(
+                    `SELECT t.id FROM pdr_ai_v2_vantage_v2_tasks t
+                     JOIN pdr_ai_v2_vantage_v2_plans p ON p.id=t.plan_id
+                     WHERE t.assignee_type='persona'
+                       AND p.approved_version=p.version AND p.approved_hash=p.hash
+                       AND t.automatic_dispatches<$1
+                       AND t.next_dispatch_at<=clock_timestamp()
+                       AND (t.status='queued' OR
+                           (t.status='running' AND t.lease_until<=clock_timestamp()))
+                     ORDER BY t.next_dispatch_at,t.id LIMIT $2`,
+                    [VANTAGE_TASK_SWEEP_LIMITS.automaticDispatches, VANTAGE_TASK_SWEEP_LIMITS.batch]
+                );
+                return rows.map(row => String(row.id));
+            });
+        },
+        async reserveAutomaticDispatch(taskId: string): Promise<boolean> {
+            if (!vantageV2Enabled()) return false;
+            let observed: Record<string, unknown> | undefined;
+            try {
+                return await database.transaction(async query => {
+                    await query("SET LOCAL lock_timeout='1000ms'");
+                    await query("SET LOCAL statement_timeout='5000ms'");
+                    observed = (await query(select, [taskId]))[0];
+                    if (!observed) return false;
+                    const row = await locked(query, taskId, observed);
+                    if (!["queued", "running"].includes(String(row.status))) return false;
+                    await authorize(query, row);
+                    const backoffMs = automaticTaskDispatchBackoff(
+                        Number(row.automatic_dispatches ?? 0)
+                    );
+                    const changed = await query(
+                        `UPDATE pdr_ai_v2_vantage_v2_tasks
+                         SET status='queued',reason=$2,claim_token=NULL,attempt_id=NULL,
+                             lease_until=NULL,result_ciphertext=NULL,version=version+1,
+                             automatic_dispatches=automatic_dispatches+1,
+                             next_dispatch_at=clock_timestamp()+($3::int*interval '1 millisecond')
+                         WHERE id=$1::uuid AND automatic_dispatches<$4
+                           AND next_dispatch_at<=clock_timestamp()
+                           AND (status='queued' OR
+                               (status='running' AND lease_until<=clock_timestamp()))
+                         RETURNING id`,
+                        [
+                            taskId,
+                            VANTAGE_TASK_AUTOMATIC_RETRY,
+                            backoffMs,
+                            VANTAGE_TASK_SWEEP_LIMITS.automaticDispatches,
+                        ]
+                    );
+                    return changed.length === 1;
+                });
+            } catch (error) {
+                if (error instanceof WeeklyReviewConflict) {
+                    // Move denied candidates behind other due work. Match the
+                    // observation so a concurrent owner action or claim wins.
+                    const denied = observed;
+                    if (denied)
+                        await database.transaction(query =>
+                            query(
+                                `UPDATE pdr_ai_v2_vantage_v2_tasks
+                                 SET next_dispatch_at=clock_timestamp()+($5::int*interval '1 millisecond')
+                                 WHERE id=$1::uuid AND plan_id=$2::uuid AND version=$3
+                                   AND automatic_dispatches=$4 AND next_dispatch_at<=clock_timestamp()
+                                   AND (status='queued' OR
+                                       (status='running' AND lease_until<=clock_timestamp()))`,
+                                [
+                                    taskId,
+                                    denied.plan_id,
+                                    denied.version,
+                                    denied.automatic_dispatches ?? 0,
+                                    VANTAGE_TASK_SWEEP_LIMITS.deniedBackoffMs,
+                                ]
+                            ).then(() => undefined)
+                        );
+                    return false;
+                }
+                throw error;
+            }
+        },
         async assertInTransaction(query: WeeklyReviewQuery, claim: TaskExecutionClaim) {
             const row = await locked(query, claim.taskId);
             await authorize(query, row, claim);
@@ -97,7 +209,7 @@ export function createTaskExecutionRepository(
                     observed = (await query(select, [taskId]))[0];
                     if (!observed) return null;
                     const row = await locked(query, taskId, observed);
-                    // An expired attempt terminalizes. Replayed deliveries cannot silently restart it.
+                    // Expired attempts re-enter this path only after a guarded manual or sweep wake.
                     if (row.status !== "queued") return null;
                     const { persona } = await authorize(query, row);
                     const task = z
@@ -114,7 +226,7 @@ export function createTaskExecutionRepository(
                     const claimToken = randomUUID();
                     const attemptId = randomUUID();
                     const updated = await query(
-                        "UPDATE pdr_ai_v2_vantage_v2_tasks SET status='running',claim_token=$2::uuid,attempt_id=$3::uuid,lease_until=clock_timestamp()+interval '3 minutes',attempt=attempt+1,version=version+1 WHERE id=$1::uuid AND status='queued' RETURNING lease_until",
+                        "UPDATE pdr_ai_v2_vantage_v2_tasks SET status='running',reason=NULL,claim_token=$2::uuid,attempt_id=$3::uuid,lease_until=clock_timestamp()+interval '3 minutes',next_dispatch_at=clock_timestamp()+interval '3 minutes',attempt=attempt+1,version=version+1 WHERE id=$1::uuid AND status='queued' RETURNING lease_until",
                         [taskId, claimToken, attemptId]
                     );
                     if (!updated[0]) return null;
@@ -122,6 +234,9 @@ export function createTaskExecutionRepository(
                         taskId,
                         planId: String(row.plan_id),
                         reviewId: String(row.review_id),
+                        ...(typeof row.origin_review_id === "string"
+                            ? { originReviewId: row.origin_review_id }
+                            : {}),
                         companyId: String(row.company_id),
                         ownerId: String(row.owner_id),
                         claimToken,

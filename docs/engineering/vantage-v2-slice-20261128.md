@@ -552,3 +552,34 @@ G1 is the first original. G2 is the second original, generated from the same fro
 | 10 `e3e585b4-28e6-4e0e-9cb3-fadac32a3ae4` | Admitted | None | G1 original, Judge 1 | 89.342 | 0.00927936 |
 
 The active admitted brief at the end of the trial is `e3e585b4-28e6-4e0e-9cb3-fadac32a3ae4`. The detailed redacted stage, finish-reason, token and spend receipts are in local `test-output/vantage-v2-demo-a6683001/recovery-followup-study-report.md`. The final demo reload receipt is `test-output/vantage-v2-demo-a6683001/recovery-followup-demo.json`. The demo is at `http://localhost:3393`.
+
+## Weekly carryover and scheduled task recovery
+
+Started from origin's `vantage/port-to-main-20261123` at `182255bcc4fc580786b19cc5d5c39f2f90bae193`. The slice uses the existing V2, Beta and capability gates. Carryover and automatic recovery controls and status messages are available in English and Simplified Chinese.
+
+- New briefs freeze an owner-scoped task ledger as of collection time. It contains stable task and originating brief IDs and status, with unfinished work first. The bounds are 20 entries and 2,500 serialized UTF-8 bytes, with a truncation flag. Generation can use the ledger to suggest follow-up topics. The frozen source registry and citation validator still require document evidence for company claims.
+- Plan drafts show authorized unfinished work from prior weeks as read-only candidates. Inclusion records the existing task ID and exact source task version. Approval moves the row atomically, clears the old claim, lease and result, and enqueues eligible agent work. The previous brief stays the source of carried task evidence. Unrelated tasks and live attempts retain their existing approvals. If source access changes before approval, the UI withholds the inaccessible selection and lets the owner remove it.
+- The worker registers `pdr-ai-vantage-task-sweep` on `*/5 * * * *`. It examines at most 20 due approved agent tasks per tick, allows five automatic dispatches per queue cycle and reserves each dispatch with exponential backoff from one to 16 minutes. The sweep emits `vantage/task.requested`, which `pdr-ai-vantage-task` handles through the ordinary claim. Due rows are checked against current owner and source permissions. Denied rows cool down for five minutes so they cannot repeatedly take every slot ahead of authorized work. The UI shows “Retrying automatically” while a recovered task is queued.
+- Product migration `20261130033419_vantage_v2_weekly_carryover_sweep.sql` adds the originating review reference, next dispatch time, retry count and due-task index. The live demo applied and verified the 67-entry product migration chain.
+- `CompanyContextProvider` is the seam for the future Central Search company metadata graph query. Its only implementation returns Workspace General's existing `industry` and `description` with source, as-of time and company audience. Vantage still uses the existing 2,000-byte uncitable field projection. `TopicCandidateProvider` is the seam for Central Search document ranking. It accepts topics and goals alongside the decision-week and permission scope and returns permission-filtered ranked candidates, including the reserved exploration lane. The existing lexical implementation, budgets and order remain in use. Evidence freezing, authority and citations remain Vantage's responsibility. PostgreSQL contract tests exercise both production implementations.
+
+### November 30 demo
+
+The existing Harborlight demo owner generated an admitted brief for `2026-11-30` at `a1e647b5-8e0e-4f3f-ab03-5101e83f1003` with three decision topics. Its frozen ledger included all 16 prior-week tasks, with 13 to do, two submitted and one accepted, without truncation. The draft plan exposed 15 unfinished candidates. The brief used cached digests and made five live exploration, three Generation and two Judge calls.
+
+Plan `d262a203-44c3-45f7-884f-6af308a69004` proposed four agent tasks and three owner tasks, with no drops. Approval moved task `aad6eefe-6a1a-4b35-813e-662d4ad67745` from brief `e3e585b4-28e6-4e0e-9cb3-fadac32a3ae4`. The old plan no longer returned that task. Inngest delivered the five approval events. Four agents submitted results and the carried task's first attempt finished with `task_execution_failed`. The three owner tasks stayed to do. The demo used its configured shared Luna Judge, which the new brief recorded as non-independent.
+
+At 03:51:08 UTC, the demo requeued that carried task through its normal repository transition and deliberately omitted the event. The 03:55 UTC `inngest/scheduled.timer` run examined one row and dispatched one event. Inngest delivered `vantage/task.requested` to the normal task handler for the same ID. The prior 03:50 UTC timer examined and dispatched zero tasks and made no model calls.
+
+The recovered execution reached attempt 2. Its six Azure requests settled with HTTP 200, and the task finished `failed` with `task_execution_failed`. No more specific failure was persisted and it produced no result. This verifies recovery of the lost dispatch through a real worker claim and terminal state. Four of the other executions submitted reviewable results.
+
+The relay recorded 38 settled Azure requests and estimated **USD 0.03140214** for this slice. Brief generation and admission used USD 0.01625139 across ten requests. Decomposition cost USD 0.00364740 for one request. The five initial task runs used USD 0.00869324 across 21 requests. The recovered task used USD 0.00281011 across six requests. No charges remain unresolved. The preserved cumulative demo meter ended at USD 0.57819807 against its USD 5 post-tracked cap.
+
+Redacted receipts stay in local `test-output/vantage-v2-demo-a6683001/weekly-slice-live-*.json` and `weekly-slice-delivery.json`. The demo uses the preserved local database and remains available at `http://localhost:3393`.
+
+### Verification
+
+- Workspace typecheck passed. Monolithic lint with a 10,240 MB Node heap passed with zero errors and 26 warnings.
+- Vantage pipeline suite passed 262 tests in 12 files. Worker suite passed 48 tests in five files.
+- Web focused suite passed 248 tests. Expanded Vantage and localization coverage passed 789 tests in 74 suites. The only excluded assertion reads `.env.example` and was blocked by the no-environment-file guard. The runtime configuration assertion ran and passed.
+- Ledger tests verified the entry and byte bounds. Real PostgreSQL coverage verified owner isolation and ordering, the production search provider contracts, expired leases, lost delivery, denied-row cooldown and racing manual claims. Carryover regressions verified exact-version inclusion, same-ID transfer, stale selection, source revocation and old-attempt fencing.

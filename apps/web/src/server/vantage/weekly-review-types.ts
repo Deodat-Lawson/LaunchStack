@@ -83,4 +83,5 @@ export interface WeeklyReviewContext {
     retrievalContext?: WeeklyReviewRetrievalContext;
     topicSeed?: TopicSeed;
     companyBackground?: WeeklyReviewInput["companyBackground"];
+    taskLedger?: WeeklyReviewInput["taskLedger"];
 }

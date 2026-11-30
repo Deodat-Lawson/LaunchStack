@@ -3,7 +3,12 @@ jest.mock("~/server/vantage/v2/access", () => ({
     vantageV2Error: jest.fn(() => Response.json({ error: "invalid_request" }, { status: 400 })),
 }));
 jest.mock("~/server/vantage/v2/service", () => ({
-    vantageV2Repository: { get: jest.fn(), patch: jest.fn(), remove: jest.fn() },
+    vantageV2Repository: {
+        get: jest.fn(),
+        patch: jest.fn(),
+        remove: jest.fn(),
+        includeCarryover: jest.fn(),
+    },
     createVantageV2Plan: jest.fn(),
     approveVantageV2Plan: jest.fn(),
     actVantageV2Task: jest.fn(),
@@ -17,6 +22,7 @@ import { approveVantageV2Plan, vantageV2Repository } from "~/server/vantage/v2/s
 import { POST as approve } from "~/app/api/vantage/planning/reviews/[id]/plan/approve/route";
 import { GET as read } from "~/app/api/vantage/planning/reviews/[id]/plan/route";
 import { DELETE as remove } from "~/app/api/vantage/planning/tasks/[id]/route";
+import { PUT as includeCarryover } from "~/app/api/vantage/planning/reviews/[id]/plan/carryover/route";
 const params = { params: Promise.resolve({ id: "22222222-2222-4222-8222-222222222222" }) };
 beforeEach(() => {
     jest.clearAllMocks();
@@ -63,4 +69,37 @@ it("does not allow unknown extra approval fields", async () => {
     );
     expect(response.status).toBe(400);
     expect(approveVantageV2Plan).not.toHaveBeenCalled();
+});
+it("gates carryover selection before reading input or calling the repository", async () => {
+    jest.mocked(vantageV2Actor).mockResolvedValueOnce({
+        ok: false,
+        response: Response.json({ error: "denied" }, { status: 403 }),
+    } as Awaited<ReturnType<typeof vantageV2Actor>>);
+    const response = await includeCarryover(
+        new Request("http://localhost", { method: "PUT", body: "not json" }),
+        params
+    );
+    expect(response.status).toBe(403);
+    expect(vantageV2Repository.includeCarryover).not.toHaveBeenCalled();
+    expect(vantageV2Actor).toHaveBeenCalledWith(true);
+});
+it("forwards carryover selection with the authenticated owner and review", async () => {
+    const input = {
+        expectedVersion: 3,
+        taskIds: ["33333333-3333-4333-8333-333333333333"],
+    };
+    jest.mocked(vantageV2Repository.includeCarryover).mockResolvedValueOnce({
+        plan: {} as never,
+        carryover: [],
+    });
+    const response = await includeCarryover(
+        new Request("http://localhost", { method: "PUT", body: JSON.stringify(input) }),
+        params
+    );
+    expect(response.status).toBe(200);
+    expect(vantageV2Repository.includeCarryover).toHaveBeenCalledWith(
+        { companyId: "1", userId: "owner" },
+        "22222222-2222-4222-8222-222222222222",
+        input
+    );
 });

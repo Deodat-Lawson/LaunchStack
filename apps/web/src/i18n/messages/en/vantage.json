@@ -816,6 +816,16 @@
     }
   },
   "v2": {
+    "carryoverTitle": "Unfinished work from previous weeks",
+    "carryoverHint": "These tasks are read-only here. Include a task, then approve this plan to move the same task and stop its old attempt.",
+    "carryoverFrom": "From week {week}, brief {review}",
+    "carryoverTaskId": "Task ID {id}",
+    "carryoverInclude": "Include in this plan",
+    "carryoverRemove": "Remove from this plan",
+    "carryoverUnavailable": "Some selected tasks are no longer accessible. Remove them before approving.",
+    "carryoverClearUnavailable": "Remove inaccessible tasks",
+    "carriedTasks": "Carried-over tasks",
+    "carriedEvidence": "Supporting evidence belongs to original brief {review}.",
     "title": "Plan and progress",
     "description": "Turn this accepted brief into proposed work. Edit the plan before approving its exact version.",
     "settingsTitle": "Settings",
@@ -877,6 +887,7 @@
     "resultBlocked": "The agent reported a blocker. Review the findings and open questions.",
     "resultReview": "Agent draft awaiting your review.",
     "reasons": {
+      "task_retrying_automatically": "Retrying automatically",
       "task_authority_revoked": "Access or execution consent changed. Review the assignment before trying again.",
       "task_deadline": "The task reached its time limit.",
       "task_execution_failed": "The agent could not finish this attempt.",

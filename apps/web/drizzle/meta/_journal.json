@@ -463,6 +463,13 @@
       "when": 1795975472543,
       "tag": "20261129180432_vantage_bounded_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796009659080,
+      "tag": "20261130033419_vantage_v2_weekly_carryover_sweep",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { vantageV2Enabled } from "./v2/enabled";
 import {
     fingerprint,
     SCOPED_EVALUATION_VERSION,
@@ -184,6 +185,9 @@ function reportReadEvidence(value: unknown, topicRun: boolean): unknown {
             mandatoryCoverage: snapshot.mandatoryCoverage,
             sources: snapshot.sources,
             scopedEvidence: snapshot.scopedEvidence,
+            ...(vantageV2Enabled() && snapshot.taskLedger
+                ? { taskLedger: snapshot.taskLedger }
+                : {}),
         };
         return {
             schemaVersion: evidence.schemaVersion,

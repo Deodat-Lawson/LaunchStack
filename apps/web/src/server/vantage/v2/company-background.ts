@@ -1,14 +1,33 @@
 import type { WeeklyReviewInput } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import type { WeeklyReviewQuery } from "../weekly-review-types";
 
-export async function readCompanyBackground(query: WeeklyReviewQuery, companyId: string) {
-    // These fields are already visible to every active member in Workspace General.
-    const [row] = await query(
-        "SELECT left(description,2000) AS description,industry FROM pdr_ai_v2_company WHERE id=$1::bigint",
-        [companyId]
-    );
-    return boundCompanyBackground(row ?? {});
+export interface CompanyContextSnapshot {
+    fields: NonNullable<WeeklyReviewInput["companyBackground"]>;
+    source: string;
+    asOf: string;
+    audience: "company";
 }
+
+export interface CompanyContextProvider {
+    read(
+        query: WeeklyReviewQuery,
+        input: { companyId: string; asOf: string }
+    ): Promise<CompanyContextSnapshot | undefined>;
+}
+
+/** Central Search company metadata (graph) plugs in here. Vantage owns the uncitable projection. */
+export const workspaceGeneralCompanyContext: CompanyContextProvider = {
+    async read(query, { companyId, asOf }) {
+        const [row] = await query(
+            "SELECT left(description,2000) AS description,industry FROM pdr_ai_v2_company WHERE id=$1::bigint",
+            [companyId]
+        );
+        const fields = boundCompanyBackground(row ?? {});
+        return fields
+            ? { fields, source: "workspace-general", asOf, audience: "company" }
+            : undefined;
+    },
+};
 
 export function boundCompanyBackground(row: Record<string, unknown>) {
     const result: NonNullable<WeeklyReviewInput["companyBackground"]> = {};

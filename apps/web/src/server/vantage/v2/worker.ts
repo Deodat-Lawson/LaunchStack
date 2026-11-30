@@ -6,8 +6,13 @@ import { executeVantageTask } from "./execute";
 import { createTaskExecutionRepository } from "./execution-repository";
 import { vantageV2RetryPolicy } from "./model-journal";
 import { createVantageTaskModel } from "./task-model";
+import { defaultVantageTaskSweepPorts, sweepVantageTasks } from "./sweep";
 
 export const VANTAGE_TASK_EVENT = "vantage/task.requested" as const;
+
+export async function reconcileVantageTasks() {
+    return sweepVantageTasks(defaultVantageTaskSweepPorts(wakeVantageTasks));
+}
 
 export async function runVantageTask(taskId: string) {
     if (!vantageV2Enabled()) return { status: "disabled" };
@@ -72,4 +77,15 @@ export const vantageTaskJob = inngest.createFunction(
     },
     { event: VANTAGE_TASK_EVENT },
     async ({ event, step }) => step.run("execute", () => runVantageTask(event.data.taskId))
+);
+
+export const vantageTaskSweepJob = inngest.createFunction(
+    {
+        id: "vantage-task-sweep",
+        name: "Vantage task recovery",
+        retries: 0,
+        concurrency: [{ limit: 1 }],
+    },
+    { cron: "*/5 * * * *" },
+    async ({ step }) => step.run("redispatch-due-tasks", reconcileVantageTasks)
 );

@@ -201,7 +201,7 @@
       "2": {
         "title": "Expand a topic",
         "ui": "Expand with AI",
-        "text": "Ask for more on one topic. One undo takes it back if it is not what you wanted."
+        "text": "On a mind map, ask for more on one topic. One undo takes it back if it is not what you wanted."
       },
       "3": {
         "title": "Pick a look and present",
@@ -1018,7 +1018,7 @@
     "name": "Self-hosting",
     "tagline": "Run your own instance on a machine that has only Docker",
     "headline": "Run it on your own machine.",
-    "lede": "One command installs it on a Linux server with Docker. A setup wizard asks for an address, a chat key and an embeddings key, offers a few optional extras, generates every secret and starts the stack. No telemetry, no usage gate.",
+    "lede": "One command installs it on a Linux server with Docker. A setup wizard asks for an address, a chat key and an embeddings key, offers a few optional extras, generates every secret and starts the stack. No telemetry, and no token limits from us.",
     "who": "For teams that want their documents on infrastructure they control.",
     "inApp": "Your server",
     "journey": {

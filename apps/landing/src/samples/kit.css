@@ -9,6 +9,10 @@
     --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 /* What the prototypes' base styles gave every sample beyond Tailwind's preflight. */
+.d-root [hidden] {
+    /* A sample's own class can set display, and its styles load after the site's. */
+    display: none !important;
+}
 .d-root button {
     text-align: inherit;
 }
@@ -204,7 +208,9 @@
     font-size: 12px;
     font-weight: 500;
     white-space: nowrap;
-    transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+    transition:
+        background 0.15s var(--ease),
+        border-color 0.15s var(--ease);
 }
 .d-btn:hover {
     background: var(--panel-2);
@@ -245,7 +251,9 @@
 .d-seg button[aria-pressed="true"] {
     background: var(--panel);
     color: var(--ink);
-    box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line);
+    box-shadow:
+        var(--shadow-1),
+        inset 0 0 0 1px var(--line);
 }
 .d-input {
     width: 100%;
@@ -447,11 +455,15 @@ button.d-item:hover {
 
 /* The part of the UI the current step is about */
 .d-root [data-part] {
-    transition: box-shadow 0.25s var(--ease), background 0.25s var(--ease);
+    transition:
+        box-shadow 0.25s var(--ease),
+        background 0.25s var(--ease);
     border-radius: var(--r-sm);
 }
 .d-root [data-part].is-focus {
-    box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px var(--accent-glow);
+    box-shadow:
+        0 0 0 2px var(--accent),
+        0 0 0 6px var(--accent-glow);
     position: relative;
     z-index: 2;
 }
@@ -518,7 +530,9 @@ button.d-item:hover {
     box-shadow: var(--shadow-3);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+    transition:
+        opacity 0.2s var(--ease),
+        transform 0.2s var(--ease);
     z-index: 1100;
 }
 .ls-toast.is-on {
@@ -631,7 +645,8 @@ button.d-item:hover {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 6px max(16px, env(safe-area-inset-right, 0px)) 6px max(16px, env(safe-area-inset-left, 0px));
+    padding: 6px max(16px, env(safe-area-inset-right, 0px)) 6px
+        max(16px, env(safe-area-inset-left, 0px));
     background: var(--bg-sunk);
     border-bottom: 1px dashed var(--line);
     font-family: var(--font-mono);

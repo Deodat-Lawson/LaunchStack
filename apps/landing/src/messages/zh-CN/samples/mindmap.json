@@ -1,0 +1,99 @@
+{
+  "app": {
+    "title": "思维导图"
+  },
+  "steps": {
+    "title": "步骤",
+    "example": "开始\n收到订单\n检查库存\n有货吗？\n  有：拣货并打包\n  没有：向供应商补货 -> 检查库存\n发货并发送物流单号\n结束",
+    "useExample": "使用示例",
+    "count": "{count, plural, =0 {还没有画出内容} other {# 个方框}}",
+    "syntax": {
+      "decisionCode": "有货吗？",
+      "decision": "以问号结尾：判断",
+      "branchCode": "  是：发货",
+      "branch": "缩进在判断下：分支",
+      "jumpCode": "-> 打包订单",
+      "jump": "改为跳到那个步骤"
+    }
+  },
+  "outline": {
+    "title": "大纲"
+  },
+  "generate": {
+    "label": "描述一下，AI 来绘制",
+    "placeholder": "例如：客户退款的流程，从申请到打款",
+    "prompt": "我们如何完成一笔订单，从结账到物流跟踪",
+    "kindLabel": "图表类型",
+    "kinds": {
+      "auto": "任意类型",
+      "mindmap": "思维导图",
+      "flowchart": "流程图",
+      "org_chart": "组织结构图",
+      "tree": "树状图"
+    },
+    "generate": "生成",
+    "otherKinds": "本示例只绘制流程图和思维导图。在应用中，同一个输入框还能绘制组织结构图和树状图。",
+    "ownWords": "在应用中，AI 会根据你的描述绘制图表。本示例只绘制自带的例子。"
+  },
+  "tools": {
+    "theme": "主题",
+    "themes": {
+      "default": "Launchstack",
+      "mono": "单色",
+      "ocean": "海洋",
+      "sunset": "日落",
+      "forest": "森林"
+    },
+    "themeAria": "{name}主题",
+    "present": "演示",
+    "presentNote": "在应用中，“演示”会全屏展示图表；用“复制演示链接”分享后，工作区里的任何人打开都会直接进入演示。",
+    "export": "导出",
+    "exportNote": "在应用中，这会把图表导出为 {format}。",
+    "hints": {
+      "png": "位图，适合放进幻灯片和聊天",
+      "svg": "矢量图 — 可缩放，仍可编辑",
+      "pdf": "单页，尺寸贴合图表",
+      "json": "无损 — 可重新导入思维导图",
+      "markdown": "包含所有主题的缩进大纲",
+      "mermaid": "可放进 README 的流程图代码"
+    },
+    "addToSources": "添加到来源",
+    "addToSourcesNote": "在应用中，这会把图表发布为可引用的来源，工作区中的回答便可引用它。",
+    "inSources": "已在你的来源中"
+  },
+  "canvas": {
+    "label": "图表",
+    "emptyTitle": "开始绘制流程图",
+    "emptyGhost": "输入第一步",
+    "keys": {
+      "next": "{key} 下一步",
+      "branch": "{key} 分支",
+      "decision": "以 {key} 结尾即为判断"
+    },
+    "new": "新",
+    "flowAria": "{count, plural, other {流程图，共 # 个方框}}",
+    "mapAria": "{count, plural, other {思维导图，共 # 个主题}}",
+    "select": "选择“{label}”",
+    "expand": "用 AI 展开",
+    "thinking": "正在为“{topic}”构思子主题…",
+    "expanded": "{count, plural, other {已添加 # 个子主题}}。按 ⌘Z 可撤销。",
+    "undo": "撤销",
+    "more": "{count, plural, other {还有 # 行未在本示例中绘制}}",
+    "expandOther": "在应用中，“用 AI 展开”可以为任意主题建议子主题。本示例只为四个主要主题准备了子主题。",
+    "expandDone": "本示例中这个主题已经展开了。"
+  },
+  "map": {
+    "root": "订单履约",
+    "receive": "收到订单",
+    "stock": "检查库存",
+    "pack": "拣货并打包",
+    "ship": "发货并发送物流单号",
+    "confirm": "确认付款",
+    "notify": "发送订单确认",
+    "reserve": "预留商品",
+    "label": "打印运单",
+    "weigh": "称量包裹",
+    "email": "给客户发邮件",
+    "close": "关闭订单"
+  }
+}

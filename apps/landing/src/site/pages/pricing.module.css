@@ -1,0 +1,150 @@
+/* The pricing page (prototype A: b-plans, b-proof as costs, b-faq). */
+
+/* The three columns. */
+.plans {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: var(--s-4);
+    align-items: stretch;
+}
+.plan {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--panel);
+}
+.featured {
+    border-color: var(--accent);
+    box-shadow:
+        0 0 0 1px var(--accent),
+        var(--shadow-3);
+}
+/* The name comes first in the document, the badge first on screen. */
+.badge {
+    order: -1;
+    align-self: flex-start;
+    padding: 2px 9px;
+    border-radius: var(--r-full);
+    font-size: var(--fs-micro);
+    font-weight: 600;
+    line-height: 1.6;
+    background: var(--bg-sunk);
+    color: var(--ink-2);
+}
+.featured .badge {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+}
+.plan h2 {
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: var(--lh-body);
+    color: var(--ink-2);
+}
+.price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+}
+.price b {
+    font-size: 40px;
+    line-height: 1;
+    font-weight: var(--fw-display);
+    letter-spacing: var(--ls-tighter);
+    color: var(--ink);
+}
+.price span {
+    color: var(--ink-3);
+}
+.text {
+    color: var(--ink-2);
+}
+.plan ul {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    margin: 6px 0 var(--s-4);
+}
+.plan li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: var(--ink-2);
+}
+.plan li svg {
+    position: relative;
+    top: 2px;
+    color: var(--ok);
+}
+
+/* What it costs to run it yourself. */
+.costs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    column-gap: var(--s-7);
+}
+.costs > div {
+    min-width: 0;
+    padding: var(--s-4) 0;
+    border-top: 1px solid var(--line);
+}
+.costs dt {
+    font-weight: 600;
+    color: var(--ink);
+}
+.costs dd {
+    margin-top: 4px;
+    color: var(--ink-2);
+}
+
+/* The questions: each opens in place, and works without JavaScript. */
+.faq details {
+    border-top: 1px solid var(--line);
+}
+.faq details:last-child {
+    border-bottom: 1px solid var(--line);
+}
+.faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 0;
+    cursor: pointer;
+    font-size: 17px;
+    font-weight: 500;
+    list-style: none;
+}
+.faq summary::-webkit-details-marker {
+    display: none;
+}
+.faq summary svg {
+    color: var(--ink-3);
+    transition: transform 0.2s var(--ease);
+}
+.faq details[open] summary svg {
+    transform: rotate(45deg);
+}
+.faq details > p {
+    max-width: 68ch;
+    padding-bottom: 12px;
+    color: var(--ink-2);
+}
+.faq details > .cites {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 18px;
+}
+.cites > span {
+    font-size: var(--fs-small);
+    color: var(--ink-3);
+}

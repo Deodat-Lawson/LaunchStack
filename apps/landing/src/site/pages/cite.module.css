@@ -1,0 +1,21 @@
+/* A link to the page that backs a line (prototype A's b-cite): the FAQ's
+   "Read more" chips and each What's new entry's app. */
+.cite {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: var(--r-full);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-size: var(--fs-small);
+    font-weight: 500;
+    line-height: 1.5;
+}
+.cite:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+.cite svg {
+    width: 13px;
+    height: 13px;
+}

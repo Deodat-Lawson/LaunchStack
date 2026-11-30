@@ -343,6 +343,13 @@
 .rows dd {
     color: var(--ink-2);
 }
+/* Setting names (GOOGLE_DRIVE_FOLDER_ACCESS_ENABLED=true) have nowhere to
+   break, so they break anywhere rather than run off a phone's screen. */
+.rows dt,
+.rows dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 .note {
     display: flex;
     align-items: flex-start;
@@ -474,8 +481,10 @@
     }
 }
 @media (max-width: 720px) {
+    /* On a phone a row reads name, then what it is. */
     .rows > div {
-        grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
     }
     .pager {
         grid-template-columns: minmax(0, 1fr);

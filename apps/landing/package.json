@@ -6,10 +6,10 @@
   "description": "launchstack.app — the public site (home, app and job pages, pricing, docs, what's new, contact, legal), in English and Simplified Chinese. A static export: no database, no auth, no engine packages. Every CTA that needs an account crosses to NEXT_PUBLIC_APP_URL (apps/web).",
   "license": "Apache-2.0",
   "scripts": {
-    "build": "next build",
+    "build": "next build && node scripts/prune-export.mjs",
     "dev": "next dev --turbo --port 3001",
     "lint": "eslint .",
-    "preview": "next build && node scripts/serve-static.mjs --port 3001",
+    "preview": "pnpm build && node scripts/serve-static.mjs --port 3001",
     "start": "node scripts/serve-static.mjs --port 3001",
     "typecheck": "tsc --noEmit",
     "test:smoke": "node --test scripts/smoke.test.mjs",

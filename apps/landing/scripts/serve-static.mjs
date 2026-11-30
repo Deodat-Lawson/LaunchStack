@@ -84,7 +84,8 @@ const TYPES = {
 const CARD_NAME = "opengraph-image";
 
 // Files under /_next/static carry a content hash in their name, so a name
-// never changes meaning. Everything else is revalidated on every use.
+// never changes meaning, and so does the icon sprite's address
+// (/icons.svg?v=<hash>). Everything else is revalidated on every use.
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const REVALIDATE = "public, max-age=0, must-revalidate";
 
@@ -167,7 +168,10 @@ function handle(req, res) {
         if (fileSize(page) === null) return sendText(req, res, 404);
         return sendFile(req, res, 404, page, REVALIDATE);
     }
-    sendFile(req, res, 200, file, pathname.startsWith("/_next/static/") ? IMMUTABLE : REVALIDATE);
+    const hashed =
+        pathname.startsWith("/_next/static/") ||
+        (pathname === "/icons.svg" && /[?&]v=/.test(query));
+    sendFile(req, res, 200, file, hashed ? IMMUTABLE : REVALIDATE);
 }
 
 const server = createServer((req, res) => {

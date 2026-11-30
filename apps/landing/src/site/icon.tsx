@@ -1,16 +1,19 @@
 /**
  * Icons by name, for server components: a Lucide name ("zap"), one of the two
  * app marks ("mark:growth", "mark:vantage") or a brand mark ("brand:github").
- * They are drawn from the same generated set the samples use
+ * They come from the same generated set the samples use
  * (src/samples/icons.ts, built from lucide-react's own data), so an app's
  * icon is the same glyph in the menu, on its page and inside its sample.
  *
- * Server-only by use: this ships no JavaScript. A client component that needs
- * an icon receives it rendered, as a prop, or imports lucide-react itself.
+ * Each icon is a <use> of the site's sprite (src/site/icon-sprite.ts), so it
+ * costs a page about a hundred bytes. Server-only by use: this ships no
+ * JavaScript. A client component that needs an icon receives it rendered, as
+ * a prop, or imports lucide-react itself.
  */
-import { LSAnyIcon } from "~/samples/icons";
-import { app, type AppId } from "~/site/content/model";
 import { cn } from "~/lib/utils";
+import { app, type AppId } from "~/site/content/model";
+
+import { iconHref } from "./icon-sprite";
 
 export function Icon({
     name,
@@ -22,11 +25,15 @@ export function Icon({
     className?: string;
 }) {
     return (
-        <span
+        <svg
+            width={size}
+            height={size}
             aria-hidden="true"
+            focusable="false"
             className={cn("ls-icon", className)}
-            dangerouslySetInnerHTML={{ __html: LSAnyIcon(name, size) }}
-        />
+        >
+            <use href={iconHref(name)} />
+        </svg>
     );
 }
 
@@ -48,6 +55,7 @@ export function AppTile({
     morph?: boolean;
     className?: string;
 }) {
+    const glyph = Math.round(size * 0.5);
     return (
         <span
             aria-hidden="true"
@@ -57,7 +65,10 @@ export function AppTile({
                 ["--tile" as string]: `${size}px`,
                 ...(morph ? { viewTransitionName: `app-${id}` } : null),
             }}
-            dangerouslySetInnerHTML={{ __html: LSAnyIcon(app(id).icon, Math.round(size * 0.5)) }}
-        />
+        >
+            <svg width={glyph} height={glyph} focusable="false">
+                <use href={iconHref(app(id).icon)} />
+            </svg>
+        </span>
     );
 }

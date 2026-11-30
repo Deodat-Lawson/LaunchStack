@@ -180,7 +180,7 @@ test("the header reaches every part of the site, and the Product menu every app"
 test("every link inside the site leads to a page that exists", async () => {
     const known = new Set(ALL_PAGES);
     const files =
-        /^\/(_next\/|brands\/|icon\.svg$|favicon\.ico$|logo-512\.png$|(zh-CN\/)?search\.json$)/;
+        /^\/(_next\/|brands\/|icons?\.svg$|favicon\.ico$|logo-512\.png$|(zh-CN\/)?search\.json$)/;
     const checked = new Set();
     for (const page of [...ALL_PAGES, "/no-such-page", "/zh-CN/no-such-page"]) {
         const { body } = await fetchPage(page);
@@ -347,6 +347,7 @@ test("every route is served as a page or file of its own", async () => {
         ["/sitemap.xml", /^(application|text)\/xml/],
         ["/search.json", /^application\/json/],
         ["/zh-CN/search.json", /^application\/json/],
+        ["/icons.svg", /^image\/svg\+xml/],
         ["/icon.svg", /^image\/svg\+xml/],
         ["/favicon.ico", /^image\/(x-icon|vnd\.microsoft\.icon)/],
         ["/logo-512.png", /^image\/png/],
@@ -354,7 +355,7 @@ test("every route is served as a page or file of its own", async () => {
         ["/pricing/opengraph-image", /^image\/png/],
         ["/deployment/opengraph-image", /^image\/png/],
     ];
-    assert.equal(new Set(routes.map(([path]) => path)).size, ALL_PAGES.length + 10);
+    assert.equal(new Set(routes.map(([path]) => path)).size, ALL_PAGES.length + 11);
     for (const [path, type] of routes) {
         const response = await fetch(new URL(path, origin), { redirect: "manual" });
         assert.equal(response.status, 200, path);
@@ -536,6 +537,18 @@ test("pages are revalidated and hashed build files are cached for good", async (
             asset
         );
     }
+    // The icon sprite: pages ask for it by an address with its hash, cached for
+    // good; the bare address is revalidated like any page.
+    const sprite = /<use href="(\/icons\.svg\?v=[0-9a-f]+)#i-[a-z0-9-]+"/.exec(body)?.[1];
+    assert.ok(sprite, "pages draw icons from the sprite");
+    const hashed = await fetch(new URL(sprite, origin));
+    assert.equal(hashed.status, 200);
+    assert.equal(hashed.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    const svg = await hashed.text();
+    for (const [, id] of body.matchAll(/<use href="\/icons\.svg\?v=[0-9a-f]+#(i-[a-z0-9-]+)"/g))
+        assert.ok(svg.includes(`<symbol id="${id}"`), id);
+    const bare = await fetch(new URL("/icons.svg", origin));
+    assert.equal(bare.headers.get("cache-control"), "public, max-age=0, must-revalidate");
 });
 
 test("no page loads a sample with it: samples are fetched when they come into view", async () => {
@@ -609,5 +622,11 @@ test(
         }
         assert.ok(files.includes("404.html"));
         assert.ok(files.includes("zh-CN/not-found.html"));
+        // The client-navigation payloads are pruned (scripts/prune-export.mjs):
+        // the site links with plain <a>, so nothing asks for them.
+        assert.deepEqual(
+            files.filter(file => file.endsWith(".txt")),
+            ["robots.txt"]
+        );
     }
 );

@@ -65,11 +65,7 @@ main:focus {
     outline: none;
 }
 .ls-icon {
-    display: inline-flex;
     flex-shrink: 0;
-}
-.ls-icon > svg {
-    display: block;
 }
 .ls-beta {
     display: inline-flex;

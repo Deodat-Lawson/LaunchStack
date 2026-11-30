@@ -40,9 +40,16 @@
 	# never changes meaning. Everything else is revalidated on every use: a
 	# deploy replaces the HTML and the hashed files it points at together, and
 	# a page cached from the previous build would ask for files that are gone.
+	# The icon sprite is asked for by an address that carries a hash of its
+	# content (/icons.svg?v=…), so it is cached for good too.
+	@sprite {
+		path /icons.svg
+		query v=*
+	}
 	route {
 		header Cache-Control "public, max-age=0, must-revalidate"
 		header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
+		header @sprite Cache-Control "public, max-age=31536000, immutable"
 	}
 
 	# The export writes each Open Graph card without a file extension

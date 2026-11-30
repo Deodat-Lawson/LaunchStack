@@ -204,7 +204,6 @@ const SHELL_KEYS = [
     ].map(k => `stops.${k}`),
     ...[
         "home",
-        "apps",
         "jobs",
         "pricing",
         "docs",

@@ -94,11 +94,13 @@ export interface JobStopsProps {
     labels: JobStopsLabels;
 }
 
-function Line({ link, small = true }: { link: JobLink; small?: boolean }) {
+/** A job as a line: its colour and its name, and the Beta tag when it runs through a beta app. */
+function Line({ link, beta }: { link: JobLink; beta: string }) {
     return (
-        <span className={cn("c-line", small && "c-line--s")} data-hue={link.hue}>
+        <span className="c-line c-line--s" data-hue={link.hue}>
             <i aria-hidden="true" />
             {link.name}
+            {link.beta ? <span className="ls-beta">{beta}</span> : null}
         </span>
     );
 }
@@ -200,7 +202,7 @@ export function JobStops({ locale, hue, stops, end, labels }: JobStopsProps) {
                                         <span>{labels.anotherJob}</span>
                                         {end.others.map(link => (
                                             <a key={link.id} href={link.href}>
-                                                <Line link={link} />
+                                                <Line link={link} beta={labels.beta} />
                                             </a>
                                         ))}
                                     </div>
@@ -266,7 +268,7 @@ export function JobStops({ locale, hue, stops, end, labels }: JobStopsProps) {
                                         <span>{labels.changeHere}</span>
                                         {stop.changes.map(link => (
                                             <a key={link.id} href={link.href}>
-                                                <Line link={link} />
+                                                <Line link={link} beta={labels.beta} />
                                             </a>
                                         ))}
                                     </div>

@@ -50,6 +50,7 @@ vi.mock("./db", () => ({
         return saved;
     },
     listEvidenceForOrg: async () => store.evidence,
+    recordRunResult: async () => undefined,
     setResearchResult: async (_id: string, _companyId: bigint, result: { dossier: unknown }) => {
         store.researched.push(result);
         return null;
@@ -99,6 +100,7 @@ const run = {
     createdAt: new Date("2026-10-01T00:00:00Z"),
     startedAt: new Date("2026-10-01T00:00:00Z"),
     completedAt: null,
+    input: null,
 } satisfies RunRecord;
 
 const org = {

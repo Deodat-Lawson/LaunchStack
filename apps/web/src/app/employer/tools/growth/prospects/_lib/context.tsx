@@ -2,7 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { prospectsApi, type RunDto, type SegmentSummary } from "../api";
+import {
+    prospectsApi,
+    type Clarification,
+    type ClarifyingQuestionDto,
+    type RunDto,
+    type SegmentSummary,
+} from "../api";
 import { useResource } from "~/lib/tools/useResource";
 
 export interface ProspectsContextValue {
@@ -25,8 +31,17 @@ export interface ProspectsContextValue {
     runSheetOpen: boolean;
     openRunSheet: (runId?: string) => void;
     closeRunSheet: () => void;
-    /** Start a run on the selected segment, or on `segmentId` (a segment created a moment ago). */
+    /**
+     * Start a run on the selected segment, or on `segmentId` (a segment
+     * created a moment ago). A live run first asks whether anything in the
+     * segment is ambiguous; when it is, the questions open (`clarifying`)
+     * and the run starts once they are answered or skipped.
+     */
     startRun: (options?: { sample?: boolean; segmentId?: string }) => Promise<void>;
+    /** Questions waiting to be answered before a run starts, if any. */
+    clarifying: { segmentId: string; questions: ClarifyingQuestionDto[] } | null;
+    /** Start the waiting run with these answers (`[]` to skip), or `null` to cancel it. */
+    answerClarifying: (answers: Clarification[] | null) => Promise<void>;
     noteRunFinished: () => void;
     /** Remembered per browser: run with sample data instead of live providers. */
     samplePreferred: boolean;
@@ -134,16 +149,44 @@ export function ProspectsProvider({
         }
     }, []);
 
+    const [clarifying, setClarifying] = useState<{
+        segmentId: string;
+        questions: ClarifyingQuestionDto[];
+    } | null>(null);
+    const launch = useCallback(
+        async (target: string, body: Parameters<typeof prospectsApi.startRun>[1]) => {
+            const { run } = await prospectsApi.startRun(target, body);
+            setActiveRunId(run.id);
+            setRunSheetOpen(true);
+        },
+        []
+    );
     const startRun = useCallback(
         async (options?: { sample?: boolean; segmentId?: string }) => {
             const target = options?.segmentId ?? segmentId;
             if (!target) return;
             const sample = options?.sample ?? samplePreferred;
-            const { run } = await prospectsApi.startRun(target, sample ? { sample: true } : {});
-            setActiveRunId(run.id);
-            setRunSheetOpen(true);
+            if (sample) return launch(target, { sample: true });
+            // Never in the way: no questions, or a failed ask, starts the run.
+            const { questions } = await prospectsApi
+                .clarify(target)
+                .catch(() => ({ questions: [] as ClarifyingQuestionDto[] }));
+            if (questions.length > 0) {
+                setClarifying({ segmentId: target, questions });
+                return;
+            }
+            return launch(target, {});
         },
-        [segmentId, samplePreferred]
+        [segmentId, samplePreferred, launch]
+    );
+    const answerClarifying = useCallback(
+        async (answers: Clarification[] | null) => {
+            const pending = clarifying;
+            setClarifying(null);
+            if (!pending || answers === null) return;
+            await launch(pending.segmentId, answers.length > 0 ? { clarifications: answers } : {});
+        },
+        [clarifying, launch]
     );
 
     const openRunSheet = useCallback((runId?: string) => {
@@ -171,6 +214,8 @@ export function ProspectsProvider({
             openRunSheet,
             closeRunSheet,
             startRun,
+            clarifying,
+            answerClarifying,
             noteRunFinished,
             samplePreferred,
             setSamplePreferred,
@@ -189,6 +234,8 @@ export function ProspectsProvider({
             openRunSheet,
             closeRunSheet,
             startRun,
+            clarifying,
+            answerClarifying,
             noteRunFinished,
             samplePreferred,
             setSamplePreferred,

@@ -152,7 +152,13 @@
       "starting": "Starting…",
       "spend": "{spent} of {cap} spent · {credits} credits",
       "background": "Run in background",
-      "running": "Running"
+      "running": "Running",
+      "runAgain": "Run again",
+      "rerunFailed": "Could not run it again",
+      "results": "{count, plural, one {# company} other {# companies}} this run found",
+      "resultsMore": "{count, plural, one {# more} other {# more}} in Companies",
+      "ruledOut": "Ruled out",
+      "ruledOutWhy": "Ruled out: {reason}"
     },
     "home": {
       "off": "off",
@@ -410,6 +416,12 @@
       "placesTooMany": "{count, number} places; up to {max, number} fit in one segment.",
       "offeringTooLong": "{count, number} characters; this can be up to {max, number}.",
       "offeringCount": "{count, number} / {max, number}"
+    },
+    "clarify": {
+      "title": "Before we search",
+      "description": "A quick answer makes the results fit what you meant. The suggested answers are already picked.",
+      "skip": "Skip",
+      "run": "Find companies"
     }
   },
   "brand": {
@@ -1265,7 +1277,6 @@
       "invalidKind": "Invalid kind",
       "invalidLimit": "Invalid limit",
       "invalidOffset": "Invalid offset",
-      "runsCannotStop": "Runs cannot be stopped once queued; they finish within a few minutes",
       "confirmBeforeRun": "Confirm the segment before running",
       "notEnoughCredits": "Not enough credits to start a run",
       "insufficientCredits": "Insufficient credits",
@@ -1278,7 +1289,8 @@
       "buyerTooLong": "Each kind of buyer can be up to {max, number} characters; one is {count, number}. Separate kinds with commas.",
       "buyersTooMany": "Up to {max, number} kinds of buyer fit in one segment; this has {count, number}.",
       "placeTooLong": "Each place can be up to {max, number} characters; one is {count, number}. Separate places with “;”.",
-      "placesTooMany": "Up to {max, number} places fit in one segment; this has {count, number}."
+      "placesTooMany": "Up to {max, number} places fit in one segment; this has {count, number}.",
+      "runAlreadyFinished": "This run has already finished"
     },
     "stageErrors": {
       "unknownStage": "Unknown stage \"{to}\".",

@@ -21,6 +21,7 @@ import {
     listExclusions,
     listPartners,
     listPrograms,
+    failStaleRuns,
     listRuns,
     transitionStage,
     updateProgram,
@@ -854,6 +855,8 @@ export async function runProgress(ctx: ProspectsCtx, run: RunRecord): Promise<Ru
 }
 
 export async function listRunDtos(ctx: ProspectsCtx, programId: string): Promise<RunDto[]> {
+    // Listing is when a dead run is noticed (not the per-run poll, every 2s).
+    await failStaleRuns(ctx.companyId);
     const runs = await listRuns(ctx.companyId, { programId, limit: 50 });
     return Promise.all(runs.map(async run => toRunDto(run, await runProgress(ctx, run))));
 }

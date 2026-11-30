@@ -6,9 +6,11 @@
  */
 import { getCompanyEmbeddingConfig, resolveEmbeddingIndex } from "@launchstack/llm/embeddings";
 import {
+    createClarifier,
     createFitJudge,
     type EmbedTexts,
     type JudgeFit,
+    type ProposeClarifications,
 } from "@launchstack/pipelines/distribution";
 
 import { getEmbeddings } from "~/lib/models";
@@ -36,4 +38,11 @@ export async function prospectFitJudge(companyId: bigint): Promise<JudgeFit | nu
     const scope = await loadWorkspaceChatModelsScope(companyId);
     const ownModel = scope.source === "workspace" && Boolean(scope.config);
     return readRunEnvironment(process.env, ownModel).hasModel ? createFitJudge() : null;
+}
+
+/** The pre-run questions, when the workspace or the deployment has a chat model. */
+export async function prospectClarifier(companyId: bigint): Promise<ProposeClarifications | null> {
+    const scope = await loadWorkspaceChatModelsScope(companyId);
+    const ownModel = scope.source === "workspace" && Boolean(scope.config);
+    return readRunEnvironment(process.env, ownModel).hasModel ? createClarifier() : null;
 }

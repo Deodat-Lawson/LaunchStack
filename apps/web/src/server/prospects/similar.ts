@@ -410,7 +410,6 @@ export async function findSimilarCompanies(
                     at,
                     at + (query.limit - kept.length) * JUDGE_POOL_FACTOR
                 );
-                at += batch.length;
                 const verdicts = await deps.judgeFit({
                     brief,
                     where: [...new Set(territories.map(placeLabel))].join("; "),
@@ -433,6 +432,9 @@ export async function findSimilarCompanies(
                             });
                     } else if (kept.length < query.limit) kept.push(c);
                 });
+                // Only once the batch is judged: a check that fails mid-batch
+                // leaves `at` on that batch, so the fallback starts with it.
+                at += batch.length;
             }
         } catch (error) {
             console.warn("[prospects/similar] fit check failed; ranking by meaning only:", error);

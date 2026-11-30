@@ -81,6 +81,7 @@ vi.mock("./db", () => ({
     }),
     listEvidenceForOrg: async () => [],
     setResearchResult: async () => undefined,
+    recordRunResult: async () => undefined,
     addEvent: async () => undefined,
 }));
 
@@ -121,6 +122,7 @@ const run = {
     createdAt: new Date(),
     startedAt: null,
     completedAt: null,
+    input: null,
 } satisfies RunRecord;
 
 const ctx = { runId: "run-1", companyId: 1n, programId: "prog-1" };

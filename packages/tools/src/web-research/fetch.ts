@@ -340,11 +340,23 @@ function attr(tag: string, name: string): string | null {
 }
 
 /** A URL from the page as an absolute https URL, or null (data:, http:, junk). */
-function absoluteHttps(raw: string | null, base: string): string | null {
+/**
+ * A picture URL a viewer's browser may load: https, on a public name. The
+ * page that declares it is untrusted, so an IP literal or a local name
+ * (`localhost`, `*.local`, `*.internal`) is refused: every person who opens
+ * the card would otherwise request it from their own network.
+ */
+export function absoluteHttps(raw: string | null, base: string): string | null {
     if (!raw) return null;
     try {
         const url = new URL(raw, base);
-        return url.protocol === "https:" ? url.toString() : null;
+        if (url.protocol !== "https:") return null;
+        const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+        if (isIP(host) !== 0) return null;
+        if (host === "localhost" || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host))
+            return null;
+        if (!host.includes(".")) return null;
+        return url.toString();
     } catch {
         return null;
     }
@@ -366,7 +378,10 @@ export function pageImages(
         for (const n of names)
             for (const tag of metas) {
                 const key = (attr(tag, "property") ?? attr(tag, "name") ?? "").toLowerCase();
-                if (key === n) return absoluteHttps(attr(tag, "content"), pageUrl);
+                if (key !== n) continue;
+                // An unusable one (http, data:, a local host) is skipped, not the end.
+                const url = absoluteHttps(attr(tag, "content"), pageUrl);
+                if (url) return url;
             }
         return null;
     };
@@ -374,7 +389,9 @@ export function pageImages(
         for (const r of rels)
             for (const tag of links) {
                 const rel = (attr(tag, "rel") ?? "").toLowerCase().split(/\s+/);
-                if (rel.includes(r)) return absoluteHttps(attr(tag, "href"), pageUrl);
+                if (!rel.includes(r)) continue;
+                const url = absoluteHttps(attr(tag, "href"), pageUrl);
+                if (url) return url;
             }
         return null;
     };

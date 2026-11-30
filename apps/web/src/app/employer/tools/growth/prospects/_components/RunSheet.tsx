@@ -15,7 +15,10 @@ import {
 } from "~/components/ui/sheet";
 import { cn } from "~/lib/utils";
 
-import { prospectsApi, type RunDto, type RunStep } from "../api";
+import { FitMeter } from "~/components/tools/FitMeter";
+import { useResource } from "~/lib/tools/useResource";
+
+import { prospectsApi, type RunDto, type RunResultDto, type RunStep } from "../api";
 import { useCopyText } from "~/lib/tools/copyText";
 import { useGrowthFormat } from "../../_lib/format";
 import { useErrorText } from "~/lib/tools/errorText";
@@ -106,8 +109,10 @@ export function RunSheet() {
     const { money } = useGrowthFormat();
     const word = useCopyText();
     const errorText = useErrorText();
-    const { activeRun, runSheetOpen, closeRunSheet, noteRunFinished, segment } = useProspects();
+    const { activeRun, runSheetOpen, closeRunSheet, noteRunFinished, openRunSheet, segment } =
+        useProspects();
     const [stopping, setStopping] = useState(false);
+    const [rerunning, setRerunning] = useState(false);
     const run = activeRun;
     const live = runIsLive(run);
 
@@ -124,10 +129,24 @@ export function RunSheet() {
         }
     };
 
+    // Same input, same plan: research younger than a week is reused.
+    const runAgain = async () => {
+        if (!run) return;
+        setRerunning(true);
+        try {
+            const { run: next } = await prospectsApi.rerun(run.id);
+            openRunSheet(next.id);
+        } catch (e) {
+            toast.error(errorText(e, t("rerunFailed")));
+        } finally {
+            setRerunning(false);
+        }
+    };
+
     return (
         <Sheet open={runSheetOpen} onOpenChange={open => !open && closeRunSheet()}>
             <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[460px]">
-                <SheetHeader className="px-6 pb-2 pt-6">
+                <SheetHeader className="px-6 pt-6 pb-2">
                     <SheetTitle className="text-ink text-lg font-semibold tracking-[-0.02em]">
                         {run?.status === "completed"
                             ? t("titleCompleted")
@@ -164,6 +183,9 @@ export function RunSheet() {
                                 </span>
                                 <span>{word(run.capsCopy, run.caps)}</span>
                             </div>
+                            {(run.status === "completed" || run.status === "stopped") && (
+                                <RunResults runId={run.id} />
+                            )}
                             <div className="mt-5 flex justify-end gap-2">
                                 {live ? (
                                     <>
@@ -181,9 +203,19 @@ export function RunSheet() {
                                         </Button>
                                     </>
                                 ) : (
-                                    <Button size="sm" onClick={noteRunFinished}>
-                                        {tc("done")}
-                                    </Button>
+                                    <>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={rerunning}
+                                            onClick={() => void runAgain()}
+                                        >
+                                            {t("runAgain")}
+                                        </Button>
+                                        <Button size="sm" onClick={noteRunFinished}>
+                                            {tc("done")}
+                                        </Button>
+                                    </>
                                 )}
                             </div>
                         </>
@@ -191,5 +223,61 @@ export function RunSheet() {
                 </div>
             </SheetContent>
         </Sheet>
+    );
+}
+
+/** How many of a run's results the sheet lists; the rest are in Companies. */
+const RESULTS_SHOWN = 8;
+
+/**
+ * What this run found, as this run scored it: kept per run, so a later run
+ * rescoring the same companies does not change what this one reported.
+ */
+function RunResults({ runId }: { runId: string }) {
+    const t = useTranslations("growth.prospects.runSheet");
+    const res = useResource(`run-results:${runId}`, () => prospectsApi.runResults(runId), {
+        keepAcrossMounts: true,
+    });
+    const results = res.data?.results ?? [];
+    if (res.loading || results.length === 0) return null;
+    return (
+        <section className="border-line mt-4 border-t pt-3">
+            <h3 className="text-ink-2 mb-2 text-xs font-medium">
+                {t("results", { count: results.length })}
+            </h3>
+            <ul className="grid gap-2">
+                {results.slice(0, RESULTS_SHOWN).map(r => (
+                    <ResultRow key={r.companyId} result={r} />
+                ))}
+            </ul>
+            {results.length > RESULTS_SHOWN && (
+                <p className="text-ink-3 mt-2 text-xs">
+                    {t("resultsMore", { count: results.length - RESULTS_SHOWN })}
+                </p>
+            )}
+        </section>
+    );
+}
+
+function ResultRow({ result }: { result: RunResultDto }) {
+    const t = useTranslations("growth.prospects.runSheet");
+    return (
+        <li className="flex items-start justify-between gap-3 text-[13px]">
+            <div className="min-w-0">
+                <p className="text-ink truncate font-medium">{result.name}</p>
+                <p className="text-ink-3 line-clamp-1 text-xs">
+                    {result.ruledOut
+                        ? t("ruledOutWhy", { reason: result.ruledOut })
+                        : (result.why ?? result.domain ?? "")}
+                </p>
+            </div>
+            {result.ruledOut ? (
+                <span className="border-line text-ink-3 shrink-0 rounded border px-1.5 py-px text-[11px]">
+                    {t("ruledOut")}
+                </span>
+            ) : (
+                <FitMeter value={result.fit} className="shrink-0" />
+            )}
+        </li>
     );
 }

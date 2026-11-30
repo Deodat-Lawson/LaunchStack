@@ -29,6 +29,7 @@ import type {
     DiscoveryPlan,
     Dossier,
     FitBreakdown,
+    RunInput,
     RunOptions,
     RunSummary,
     ScreeningState,
@@ -103,6 +104,10 @@ export const distributionRuns = pgTable(
         startedAt: timestamp("started_at", { withTimezone: true }),
         completedAt: timestamp("completed_at", { withTimezone: true }),
         updatedAt: timestamp("updated_at", { withTimezone: true }).$onUpdate(() => new Date()),
+        // Added by a later migration, so it is last: ADD COLUMN appends, and
+        // CI compares the migrated table with one built from this file.
+        /** The segment and answers the run works from, frozen at creation. */
+        input: jsonb("input").$type<RunInput>(),
     },
     table => ({
         companyIdx: index("distribution_runs_company_idx").on(table.companyId),
@@ -252,6 +257,46 @@ export const partnerRelationships = pgTable(
     })
 );
 export type PartnerRelationshipRow = InferSelectModel<typeof partnerRelationships>;
+
+// ─── Run results ─────────────────────────────────────────────────────────────
+
+/**
+ * What each run found, as that run scored it. A relationship is the company's
+ * one row in the segment (its stage, notes and people) and a later run
+ * rescores it in place; this keeps every run's own result beside it, so runs
+ * can be compared and a past run read back as it was.
+ */
+export const distributionRunResults = pgTable(
+    "distribution_run_results",
+    {
+        runId: varchar("run_id", { length: 256 })
+            .notNull()
+            .references(() => distributionRuns.id, { onDelete: "cascade" }),
+        relationshipId: varchar("relationship_id", { length: 256 })
+            .notNull()
+            .references(() => partnerRelationships.id, { onDelete: "cascade" }),
+        companyId: bigint("company_id", { mode: "bigint" })
+            .notNull()
+            .references(() => company.id, { onDelete: "cascade" }),
+        orgId: varchar("org_id", { length: 256 })
+            .notNull()
+            .references(() => partnerOrgs.id, { onDelete: "cascade" }),
+        fitScore: integer("fit_score"),
+        fitBreakdown: jsonb("fit_breakdown").$type<FitBreakdown>(),
+        rationale: text("rationale"),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
+    },
+    table => ({
+        runRelationshipUnique: uniqueIndex("distribution_run_results_run_relationship_unique").on(
+            table.runId,
+            table.relationshipId
+        ),
+        companyIdx: index("distribution_run_results_company_idx").on(table.companyId),
+    })
+);
+export type DistributionRunResultRow = InferSelectModel<typeof distributionRunResults>;
 
 // ─── Events ──────────────────────────────────────────────────────────────────
 

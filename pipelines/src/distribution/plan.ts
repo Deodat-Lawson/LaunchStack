@@ -7,6 +7,7 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { invokeStructured, resolveChatModel } from "@launchstack/llm";
 
+import { clarifiedLine } from "./semantic";
 import { loadPlaybook } from "./skills";
 import type { DiscoveryPlan, PartnerKind, ProgramRecord, Territory } from "./types";
 import { DiscoveryPlanSchema } from "./types";
@@ -42,6 +43,7 @@ export function buildCompaniesPlanPrompt(input: PlanInput): string {
         `Industries or kinds: ${program.categories.join(", ") || "(none given)"}`,
         `Places: ${territories.map(territoryLabel).join("; ")}`,
         `Not wanted: ${program.constraints ?? "(none given)"}`,
+        ...(clarifiedLine(program) ? [clarifiedLine(program)] : []),
         `Partner kind to put on every query: ${partnerKinds[0] ?? "distributor"}`,
         "",
         `SOURCES AVAILABLE IN THIS RUN: ${sources.web ? "web search (kind: web)" : "none"}`,
@@ -75,6 +77,7 @@ export function buildPlanPrompt(input: PlanInput): string {
         `Territories: ${territories.map(territoryLabel).join("; ")}`,
         `Partner kinds wanted: ${partnerKinds.join(", ")}`,
         `Constraints: ${program.constraints ?? "(none given)"}`,
+        ...(clarifiedLine(program) ? [clarifiedLine(program)] : []),
         "",
         `SOURCES AVAILABLE IN THIS RUN: ${available || "none"}`,
         "",

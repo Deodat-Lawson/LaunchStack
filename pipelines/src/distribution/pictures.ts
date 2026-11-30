@@ -4,7 +4,7 @@
  * reader as discovery, so no private address is ever fetched. Nothing is
  * guessed or taken from a third party: a site with none keeps none.
  */
-import type { ReadablePage } from "@launchstack/tools/web-research";
+import { absoluteHttps, type ReadablePage } from "@launchstack/tools/web-research";
 
 import { mapInPool } from "./pool";
 import * as db from "./db";
@@ -27,7 +27,8 @@ export async function discoverPictures(
     if (!imageUrl && !iconUrl) {
         const favicon = await read(`https://${domain}/favicon.ico`).catch(() => null);
         if (favicon && favicon.status < 400 && /^image\//i.test(favicon.contentType ?? ""))
-            iconUrl = favicon.finalUrl;
+            // A redirect can land anywhere: keep it only where a card may load it.
+            iconUrl = absoluteHttps(favicon.finalUrl, favicon.finalUrl);
     }
     return imageUrl || iconUrl ? { imageUrl, iconUrl } : null;
 }

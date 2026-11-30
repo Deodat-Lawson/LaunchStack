@@ -33,6 +33,7 @@ import {
     type RelationshipRecord,
     type RelationshipStage,
     type RunRecord,
+    type RunResultRecord,
     type SourceCount,
 } from "@launchstack/pipelines/distribution/types";
 import { normalizeDomain } from "@launchstack/tools/org-resolver";
@@ -51,6 +52,7 @@ import type {
     FoundVia,
     PersonRow,
     RunDto,
+    RunResultDto,
     RunStep,
     SalesStage,
     SegmentDto,
@@ -1160,6 +1162,17 @@ export interface RunProgress {
     shortlisted: number;
 }
 
+export function toRunResultDto(result: RunResultRecord): RunResultDto {
+    return {
+        companyId: result.relationshipId,
+        name: result.orgName,
+        domain: result.domain,
+        fit: result.fitScore,
+        ruledOut: result.ruledOut,
+        why: result.rationale,
+    };
+}
+
 export function toRunDto(run: RunRecord, progress: RunProgress | null = null): RunDto {
     const summary = run.summary;
     const sourceChildren: RunStep[] = (
@@ -1286,9 +1299,11 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
                 ? "completed"
                 : run.status === "failed"
                   ? "failed"
-                  : run.status === "queued"
-                    ? "queued"
-                    : "running",
+                  : run.status === "stopped"
+                    ? "stopped"
+                    : run.status === "queued"
+                      ? "queued"
+                      : "running",
         startedAt: startedAt.toISOString(),
         completedAt: iso(run.completedAt),
         steps,

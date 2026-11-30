@@ -45,7 +45,16 @@ export const distributionRunJob = inngest.createFunction(
     {
         id: "distribution-run",
         name: "Distribution Discovery Run",
-        retries: 1,
+        // Steps are memoised and their writes repeatable (results upsert, a
+        // company's research fails on its own), so a retry only repeats the
+        // step that hit a passing database or network error.
+        retries: 2,
+        // A person's Stop: the stop route marks the row and sends this.
+        cancelOn: [{ event: "distribution/run.cancel", match: "data.runId" }],
+        // A run nobody picked up, or one that hangs, ends instead of sitting
+        // "queued" or "enriching" for days; `failStaleRuns` then says so on
+        // the row. A 100-company run finishes well inside this.
+        timeouts: { start: "15m", finish: "45m" },
         // Inngest counts running steps, not runs: two runs per workspace, each
         // researching ENRICH_PARALLEL companies at once. At "2" a single run
         // only ever researched two companies at a time.

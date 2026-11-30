@@ -28,6 +28,7 @@ import type { ReadablePage } from "@launchstack/tools/web-research";
 import type { RawSearchResult } from "@launchstack/tools/web-research";
 import type { TradeDataProvider } from "@launchstack/tools/trade-data";
 
+import { clarifiedLine } from "./semantic";
 import { loadPlaybook } from "./skills";
 import type {
     Dossier,
@@ -462,7 +463,7 @@ function taskPrompt(input: DossierAgentInput): string {
         return [
             `Research ${input.org.name}${input.org.domain ? ` (${input.org.domain})` : ""} and check it against this description, around ${t}.`,
             "",
-            `COMPANIES WANTED: ${input.program.offering}${input.program.categories.length ? ` Industries: ${input.program.categories.join(", ")}.` : ""}${input.program.constraints ? ` Not wanted: ${input.program.constraints}` : ""}`,
+            `COMPANIES WANTED: ${input.program.offering}${input.program.categories.length ? ` Industries: ${input.program.categories.join(", ")}.` : ""}${input.program.constraints ? ` Not wanted: ${input.program.constraints}` : ""}${clarifiedLine(input.program) ? ` ${clarifiedLine(input.program)}` : ""}`,
             "",
             `KNOWN SO FAR: country ${input.org.country ?? "?"}, description: ${input.org.description ?? "none"}.`,
             input.seedUrls.length > 0
@@ -477,7 +478,7 @@ function taskPrompt(input: DossierAgentInput): string {
     return [
         `Research ${input.org.name}${input.org.domain ? ` (${input.org.domain})` : ""} as a potential ${input.kind} for ${t}.`,
         "",
-        `PROGRAM: ${input.program.name}. Offering: ${input.program.offering}. Categories: ${input.program.categories.join(", ") || "n/a"}.${input.program.constraints ? ` Constraints: ${input.program.constraints}` : ""}`,
+        `PROGRAM: ${input.program.name}. Offering: ${input.program.offering}. Categories: ${input.program.categories.join(", ") || "n/a"}.${input.program.constraints ? ` Constraints: ${input.program.constraints}` : ""}${clarifiedLine(input.program) ? ` ${clarifiedLine(input.program)}` : ""}`,
         `SELLER: ${input.sellerSummary}`,
         "",
         `KNOWN SO FAR: country ${input.org.country ?? "?"}, roles seen: ${input.org.roles.join(", ") || "none"}, description: ${input.org.description ?? "none"}.`,

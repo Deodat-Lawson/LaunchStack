@@ -98,7 +98,7 @@
     "unlimited": "不限",
     "requireApproval": "需要审批",
     "approvalNote": "打开链接的人会进入待审批列表，直到管理员批准。",
-    "openNote": "任何持有此链接的人都可以创建账户，并以{role}身份直接进入工作区。",
+    "openNote": "任何持有此链接的人都可以创建账户，并以 {role} 身份直接进入工作区。",
     "usesOf": "已使用 {used}/{max} 次",
     "uses": "{count, plural, other {已使用 # 次}}",
     "neverExpires": "永不过期",

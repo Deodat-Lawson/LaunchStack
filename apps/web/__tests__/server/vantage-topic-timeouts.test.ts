@@ -63,6 +63,42 @@ jest.mock("@launchstack/pipelines/vantage/weekly-review-v21", () => ({
 }));
 
 const timingFailures = ["digest-timing", "authority-timing"];
+it("context collection consumes the five-minute run deadline before any reservation or provider call", async () => {
+    jest.clearAllMocks();
+    let now = Date.now();
+    const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
+    const env = jest.replaceProperty(process, "env", {
+        ...process.env,
+        VANTAGE_WEEKLY_REVIEW_ENABLED: "true",
+        VANTAGE_TOPIC_FIRST_PROVIDER: "seeds",
+        VANTAGE_WEEKLY_REVIEW_TEST_PROVIDER: "true",
+        DATABASE_URL: "postgres://postgres:vantage_port_disposable@127.0.0.1:55439/vantage_port",
+    });
+    const reserveTopic = jest.fn();
+    try {
+        jest.mocked(createWeeklyReviewRepository).mockReturnValue({
+            findByKey: async () => null,
+            reserveTopic,
+        } as never);
+        jest.mocked(createWeeklyReviewAuthority).mockReturnValue({
+            collectWeeklyReviewContext: async () => {
+                now += 300_000;
+                return { topicSeed: { manifest: { configuration: { provider: "seeds" } } } };
+            },
+        } as never);
+        await expect(
+            generateWeeklyReview(
+                { companyId: "1", userId: "owner" },
+                { weekStart: "2026-11-09", key: "timeout", expectedActiveId: null }
+            )
+        ).rejects.toThrow("review_deadline_exceeded");
+        expect(reserveTopic).not.toHaveBeenCalled();
+        expect(runWeeklyReviewV21).not.toHaveBeenCalled();
+    } finally {
+        clock.mockRestore();
+        env.restore();
+    }
+});
 it.each(["digest", "exploring", "writing", "checking", "authority", ...timingFailures])(
     "preserves the active report on a %s failure",
     async scenario => {

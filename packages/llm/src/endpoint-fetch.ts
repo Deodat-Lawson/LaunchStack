@@ -187,7 +187,8 @@ export function createEndpointFetch(
                   baseFetch ?? globalThis.fetch,
                   providerRetry,
                   guard,
-                  usageIdentity
+                  usageIdentity,
+                  behavior.parameters.maxOutputTokensField ?? "max_tokens"
               )
             : await (baseFetch ?? globalThis.fetch)(input, send);
         if (response.ok) return metered ? metered(response) : response;

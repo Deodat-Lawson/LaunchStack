@@ -142,6 +142,7 @@ export interface WeeklyReviewFailureInput {
     counts?: Partial<WeeklyReviewFailureCounts>;
     provider?: unknown;
     modelAttempts?: unknown;
+    unresolvedSpend?: unknown;
 }
 export interface WeeklyReviewFailureRecord {
     schemaVersion: "vantage-failure/v1";
@@ -160,6 +161,13 @@ export interface WeeklyReviewFailureRecord {
     counts: WeeklyReviewFailureCounts;
     provider: WeeklyReviewProviderOutcome;
     modelAttempts?: WeeklyReviewModelAttempt[];
+    unresolvedSpend?: {
+        currency: "USD";
+        attempts: number;
+        maximumUsd: number | null;
+        knownMaximumUsd: number | null;
+        unpricedAttempts: number;
+    };
 }
 export interface WeeklyReviewModelAttempt {
     stage: "generation" | "citation_repair" | "format_repair" | "judge";
@@ -309,6 +317,18 @@ export function weeklyReviewFailureRecord(
         },
         provider: safeWeeklyReviewProviderOutcome(value.provider),
         ...(modelAttempts.length ? { modelAttempts } : {}),
+        ...(value.unresolvedSpend !== undefined
+            ? {
+                  unresolvedSpend: {
+                      currency: "USD" as const,
+                      attempts: safeReviewCount(object(value.unresolvedSpend).attempts) ?? 0,
+                      unpricedAttempts:
+                          safeReviewCount(object(value.unresolvedSpend).unpricedAttempts) ?? 0,
+                      knownMaximumUsd: safeUsd(object(value.unresolvedSpend).knownMaximumUsd),
+                      maximumUsd: safeUsd(object(value.unresolvedSpend).maximumUsd),
+                  },
+              }
+            : {}),
     };
 }
 
@@ -332,6 +352,7 @@ export interface WeeklyReviewProviderAttemptInput {
     snapshotHash?: string;
     expectedActiveId?: string | null;
     recoveryStep?: WeeklyReviewRecoveryStep;
+    reservedMaximumUsd?: number;
 }
 
 export const PROVIDER_STATUS_CLASSES = [
@@ -392,6 +413,7 @@ export interface WeeklyReviewProviderAttempt {
     stage: WeeklyReviewProviderStage | VantageV2ModelStage | "unknown";
     attempt: number | null;
     messageBytes: number | null;
+    reservedMaximumUsd?: number | null;
     startedAt: string | null;
     settledAt: string | null;
     status: "pending" | "settled";
@@ -433,6 +455,14 @@ export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProvide
         ),
         attempt: safeReviewCount(value.attempt_ordinal),
         messageBytes: safeReviewCount(value.message_bytes),
+        ...(value.reserved_maximum_usd !== undefined
+            ? {
+                  reservedMaximumUsd:
+                      value.reserved_maximum_usd === null
+                          ? null
+                          : safeUsd(Number(value.reserved_maximum_usd)),
+              }
+            : {}),
         startedAt: date(value.started_at),
         settledAt: date(value.settled_at),
         status: value.settled_at == null ? "pending" : "settled",

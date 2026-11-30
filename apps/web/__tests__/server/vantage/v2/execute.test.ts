@@ -162,6 +162,52 @@ test("six model turns and ten tool calls are hard ceilings", async () => {
     expect(other.ports.commit).not.toHaveBeenCalled();
 });
 
+test("a truncated carried submission gets a compact retry using the original refs", async () => {
+    const { claim, ports } = fixture();
+    claim.originReviewId = "previous-review";
+    ports.model = (turn, retry) => ({
+        respond: async ({ system, transcript }) => {
+            if (turn === 1) {
+                expect(system).toContain("original accepted brief");
+                return { text: "", toolCalls: [call("read_frozen_excerpt", { ref: "frozen:1" })] };
+            }
+            if (turn === 2) {
+                expect(transcript).toContainEqual(
+                    expect.objectContaining({
+                        content: '{"ref":"frozen:1","text":"Exact excerpt"}',
+                    })
+                );
+                const settle = await retry.beforeAttempt({ attempt: 1, messageBytes: 2000 });
+                await settle({ statusClass: "success", httpStatus: 200, finishReason: "length" });
+                return { text: "", toolCalls: [] };
+            }
+            expect(system).toContain("previous response reached the output limit");
+            return { text: "", toolCalls: [call("submit_result", result)] };
+        },
+    });
+    expect(await executeVantageTask(claim, ports)).toEqual({ status: "submitted", turns: 3 });
+    expect(ports.commit).toHaveBeenCalledWith(claim, result);
+});
+
+test("a repeatedly truncated response terminalizes with a specific reason within six turns", async () => {
+    const { claim, ports } = fixture();
+    const respond = jest.fn();
+    ports.model = (_turn, retry) => ({
+        respond: respond.mockImplementation(async () => {
+            const settle = await retry.beforeAttempt({ attempt: 1, messageBytes: 2000 });
+            await settle({ statusClass: "success", httpStatus: 200, finishReason: "length" });
+            return { text: "", toolCalls: [] };
+        }),
+    });
+    expect(await executeVantageTask(claim, ports)).toEqual({
+        status: "failed",
+        reason: "task_output_limit",
+    });
+    expect(respond).toHaveBeenCalledTimes(6);
+    expect(ports.commit).not.toHaveBeenCalled();
+    expect(ports.fail).toHaveBeenCalledWith(claim, "task_output_limit");
+});
+
 test("revocation at the conditional commit records a blocked authority outcome", async () => {
     const { claim, ports } = fixture();
     let revoked = false;

@@ -84,6 +84,8 @@ function fixture(patch: Record<string, unknown> = {}) {
                 row.status = "running";
                 return [{ lease_until: new Date(Date.now() + 180_000).toISOString() }];
             }
+            if (sql.startsWith("UPDATE") && sql.includes("result_ciphertext=$3"))
+                return [{ id: row.id }];
             return [];
         }
     );
@@ -143,11 +145,17 @@ test("carried execution reads original frozen evidence and rechecks both reviews
             },
         }
     );
-    jest.mocked(assertVantageV2Authority).mockImplementation(async (_query, _actor, id) =>
-        id === origin ? original : authorizedReview()
+    const current = authorizedReview(
+        { headline: "Current brief" },
+        { inputSnapshot: { sources: [{ ref: "current:1", text: "current source" }] } }
     );
-    const result = await repository.inspect({ ...claim, originReviewId: origin });
+    jest.mocked(assertVantageV2Authority).mockImplementation(async (_query, _actor, id) =>
+        id === origin ? original : current
+    );
+    const carriedClaim = { ...claim, originReviewId: origin };
+    const result = await repository.inspect(carriedClaim);
     expect(result.brief).toEqual(original.report);
+    expect(result.sources.map(source => source.ref)).toEqual(["frozen:1"]);
     expect(assertVantageV2Authority).toHaveBeenCalledWith(
         expect.any(Function),
         { companyId: "1", userId: "owner" },
@@ -158,6 +166,15 @@ test("carried execution reads original frozen evidence and rechecks both reviews
         { companyId: "1", userId: "owner" },
         origin
     );
+    const submission = (ref: string) =>
+        repository.commit(carriedClaim, {
+            summary: "draft",
+            claims: [{ text: "finding", refs: [ref] }],
+            unknowns: [],
+            disposition: "ready_for_review",
+        });
+    await expect(submission("frozen:1")).resolves.toBeUndefined();
+    await expect(submission("current:1")).rejects.toThrow("task_unavailable");
 });
 
 test("carried execution fails closed on origin revocation or malformed origin", async () => {

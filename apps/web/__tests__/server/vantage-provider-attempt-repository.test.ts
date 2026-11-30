@@ -103,6 +103,8 @@ function fixture() {
                         stage: args[4],
                         attempt_ordinal: args[5],
                         message_bytes: args[6],
+                        recovery_step: typeof args[8] === "string" ? JSON.parse(args[8]) : null,
+                        reserved_maximum_usd: args[9] ?? null,
                         started_at: new Date().toISOString(),
                         settled_at: null,
                         outcome: null,
@@ -212,6 +214,29 @@ function fixture() {
                     return [
                         {
                             attempts: local.attempts.length,
+                            pending_attempts: local.attempts.filter(a => a.settled_at === null)
+                                .length,
+                            unpriced_attempts: local.attempts.filter(
+                                a => a.settled_at === null && a.reserved_maximum_usd === null
+                            ).length,
+                            known_unresolved_usd: local.attempts
+                                .filter(a => a.settled_at === null)
+                                .reduce((sum, a) => sum + Number(a.reserved_maximum_usd ?? 0), 0),
+                            unresolved_maximum_usd: local.attempts.some(
+                                a => a.settled_at === null && a.reserved_maximum_usd === null
+                            )
+                                ? null
+                                : local.attempts
+                                      .filter(a => a.settled_at === null)
+                                      .reduce((sum, a) => sum + Number(a.reserved_maximum_usd), 0),
+                            recovery_steps: local.attempts
+                                .filter(a => a.recovery_step)
+                                .map(a => ({
+                                    ...(a.recovery_step as object),
+                                    codes:
+                                        (a.outcome as { recovery?: { codes: string[] } } | null)
+                                            ?.recovery?.codes ?? [],
+                                })),
                             citation_repair: local.attempts.some(
                                 a => a.stage === "citation_repair"
                             ),
@@ -743,6 +768,60 @@ it("expires uncertain runs and retains pending attempts as unknown accounting", 
         provider: { statusClass: "unknown", usage: { totalTokens: null } },
     });
     expect(result.providerAttempts[0]?.status).toBe("pending");
+});
+it("crash expiry retains the sent recovery step and reserved unresolved USD", async () => {
+    const f = fixture();
+    const attempt = await f.repository.beginProviderAttempt(actor, id, {
+        stage: "generation",
+        attempt: 1,
+        messageBytes: 120,
+        snapshotHash: "snapshot",
+        expectedActiveId: null,
+        reservedMaximumUsd: 0.012345671,
+    });
+    const step = { generation: 1, revision: 1, stage: "generation" };
+    f.state.attempts[0]!.recovery_step = step;
+    await f.repository.expireUncertain(actor, id);
+    const result = await f.repository.status(actor, id);
+    expect(result.failureRecord).toMatchObject({
+        recovery: { steps: [{ ...step, codes: [] }], timedOut: true },
+        unresolvedSpend: { currency: "USD", attempts: 1, maximumUsd: 0.01234568 },
+    });
+    expect(result.providerAttempts[0]).toMatchObject({
+        status: "pending",
+        reservedMaximumUsd: 0.01234568,
+    });
+    expect(f.state.trace).toBeNull();
+    await f.repository.completeProviderAttempt(actor, id, attempt, {
+        statusClass: "success",
+        usage: { inputTokens: 1, outputTokens: 1 },
+    });
+    expect((await f.repository.status(actor, id)).failureRecord).toMatchObject({
+        recovery: { steps: [{ ...step, codes: [] }] },
+        unresolvedSpend: { currency: "USD", attempts: 0, maximumUsd: 0 },
+    });
+});
+it("keeps a known reservation visible when an unpriced pending legacy call also exists", async () => {
+    const f = fixture();
+    await f.repository.beginProviderAttempt(actor, id, {
+        stage: "generation",
+        attempt: 1,
+        messageBytes: 120,
+        snapshotHash: "snapshot",
+        expectedActiveId: null,
+        reservedMaximumUsd: 0.025,
+    });
+    await start(f, 2);
+    await f.repository.expireUncertain(actor, id);
+    expect((await f.repository.status(actor, id)).failureRecord).toMatchObject({
+        unresolvedSpend: {
+            currency: "USD",
+            attempts: 2,
+            maximumUsd: null,
+            knownMaximumUsd: 0.025,
+            unpricedAttempts: 1,
+        },
+    });
 });
 it("lists legacy failures with a safe fallback and only issues SELECTs on owner reads", async () => {
     const f = fixture();

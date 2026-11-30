@@ -470,6 +470,13 @@
       "when": 1796009659080,
       "tag": "20261130033419_vantage_v2_weekly_carryover_sweep",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796011577231,
+      "tag": "20261130040617_vantage_provider_attempt_reserved_maximum",
+      "breakpoints": true
     }
   ]
 }

@@ -196,8 +196,10 @@ function fixture(reservedWeek: string | Date = "2026-11-09", dynamic = false) {
     const calls: string[] = [];
     let active: string | null = null;
     let ciphertext: unknown;
+    let observeQuery = (_sql: string) => {};
     const query: WeeklyReviewQuery = async (sql, parameters = []) => {
         calls.push(sql);
+        observeQuery(sql);
         if (sql.includes("SET status='accepted'")) ciphertext = parameters[1];
         if (sql.startsWith("SELECT * FROM pdr_ai_v2_vantage_weekly_review_runs"))
             return [
@@ -208,6 +210,7 @@ function fixture(reservedWeek: string | Date = "2026-11-09", dynamic = false) {
                     key_version: 1,
                     schema_version: "vantage-weekly-review/v2.1",
                     review_version: 1,
+                    created_at: new Date().toISOString(),
                     week_start: reservedWeek,
                     dependencies,
                     generation_dispatched: true,
@@ -219,14 +222,25 @@ function fixture(reservedWeek: string | Date = "2026-11-09", dynamic = false) {
     };
     const authority = jest.fn(async () => undefined);
     const repository = createWeeklyReviewRepository(
-        { transaction: work => work(query) },
+        {
+            transaction: async work => {
+                const previous = ciphertext;
+                try {
+                    return await work(query);
+                } catch (error) {
+                    ciphertext = previous;
+                    throw error;
+                }
+            },
+        },
         authority
     );
-    const accept = (value: unknown = evidence) =>
+    const accept = (value: unknown = evidence, deadlineAt?: number) =>
         repository.accept({ companyId: "1", userId: "actor", authorityEpoch: "1" }, id, {
             report,
             evidence: value,
             expectedActiveId: null,
+            deadlineAt,
         });
     return {
         input,
@@ -237,6 +251,10 @@ function fixture(reservedWeek: string | Date = "2026-11-09", dynamic = false) {
         accept,
         id,
         report,
+        observe: (callback: (sql: string) => void) => {
+            observeQuery = callback;
+        },
+        hasAcceptedCiphertext: () => ciphertext !== undefined,
         read: () => repository.get({ companyId: "1", userId: "actor" }, id),
         setActive: (value: string) => {
             active = value;
@@ -245,6 +263,25 @@ function fixture(reservedWeek: string | Date = "2026-11-09", dynamic = false) {
 }
 
 describe("scoped v3 activation recomputation (offline)", () => {
+    it("rolls back activation if its final transaction write crosses the run deadline", async () => {
+        let now = Date.now();
+        const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
+        try {
+            const f = fixture();
+            const deadline = now + 500;
+            f.observe(sql => {
+                if (sql.startsWith("INSERT INTO pdr_ai_v2_vantage_weekly_review_activation_events"))
+                    now = deadline;
+            });
+            await expect(f.accept(f.evidence, deadline)).rejects.toThrow(
+                "review_deadline_exceeded"
+            );
+            expect(f.calls.some(sql => sql.includes("SET status='accepted'"))).toBe(true);
+            expect(f.hasAcceptedCiphertext()).toBe(false);
+        } finally {
+            clock.mockRestore();
+        }
+    });
     it("binds dynamic trace and omits private discovery identities from report readback", async () => {
         const f = fixture("2026-11-09", true);
         await expect(f.accept()).resolves.toBe(f.id);

@@ -33,6 +33,7 @@ routes:
         expect(JSON.parse(request.body)).toMatchObject({
             model: "gpt-6-luna",
             reasoning_effort: "none",
+            max_completion_tokens: 2400,
             tools: [{ function: { name: "submit_result" } }],
         });
         return Response.json({

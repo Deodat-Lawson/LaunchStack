@@ -1,4 +1,5 @@
 import type { ChatModelPricing } from "./types";
+import { priceUsage } from "./usage-meter";
 
 /** Opt-in physical retry policy. SDK and logical/structured retries remain disabled. */
 export type ChatProviderStatusClass =
@@ -62,6 +63,8 @@ export interface ChatProviderRetryPolicy {
     beforeAttempt(info: {
         attempt: number;
         messageBytes: number;
+        /** Conservative visible-input plus configured output reservation, in USD. */
+        reservedMaximumUsd?: number;
     }): Promise<
         (
             outcome: ChatProviderAttemptOutcome,
@@ -168,7 +171,8 @@ export async function fetchWithProviderRetry(
     send: Fetch,
     policy: ChatProviderRetryPolicy,
     guard?: (body: string) => Promise<void>,
-    usageIdentity?: ChatProviderAttemptUsageIdentity
+    usageIdentity?: ChatProviderAttemptUsageIdentity,
+    maxOutputTokensField = "max_tokens"
 ): Promise<Response> {
     if (!Number.isFinite(policy.deadlineAt)) throw new Error("Invalid provider deadline.");
     const maxAttempts = policy.maxAttempts ?? 3;
@@ -244,9 +248,27 @@ export async function fetchWithProviderRetry(
                 !Array.isArray(payload.messages)
             )
                 throw new Error("Expected prepared messages.");
+            const outputCap = (payload as Record<string, unknown>)[maxOutputTokensField];
             const settle = await policy.beforeAttempt({
                 attempt,
                 messageBytes: Buffer.byteLength(JSON.stringify(payload.messages), "utf8"),
+                ...(usageIdentity?.pricing &&
+                typeof outputCap === "number" &&
+                Number.isSafeInteger(outputCap) &&
+                outputCap > 0
+                    ? {
+                          reservedMaximumUsd: priceUsage(
+                              {
+                                  // UTF-8 bytes bound text tokens; include framing for each message.
+                                  inputTokens:
+                                      Buffer.byteLength(init.body, "utf8") +
+                                      payload.messages.length * 16,
+                                  outputTokens: outputCap,
+                              },
+                              usageIdentity.pricing
+                          ),
+                      }
+                    : {}),
             });
             let response: Response | undefined;
             let outcome: ChatProviderAttemptOutcome;

@@ -891,6 +891,7 @@
       "task_authority_revoked": "Access or execution consent changed. Review the assignment before trying again.",
       "task_deadline": "The task reached its time limit.",
       "task_execution_failed": "The agent could not finish this attempt.",
+      "task_output_limit": "The agent reached the output limit before submitting a result.",
       "task_result_refs_invalid": "The result contained unsupported source references.",
       "task_result_size": "The result exceeded the allowed size.",
       "task_read_failed": "A required source could not be read.",

@@ -15,7 +15,7 @@ export function createVantageTaskModel(deadlineAt: number, retry: ChatProviderRe
             reasoningControl,
             maxRetries: 0,
             timeoutMs: Math.max(1, Math.min(45_000, deadlineAt - Date.now())),
-            maxOutputTokens: 1000,
+            maxOutputTokens: 2400,
             providerRetry: retry,
         })
     );

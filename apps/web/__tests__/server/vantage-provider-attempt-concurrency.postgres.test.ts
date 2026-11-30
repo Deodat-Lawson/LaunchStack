@@ -117,6 +117,7 @@ const manifest = {
                 "20261129060613_vantage_citation_repair_attempt",
                 "20261129065155_vantage_format_repair_attempt",
                 "20261129180432_vantage_bounded_recovery",
+                "20261130040617_vantage_provider_attempt_reserved_maximum",
             ]) {
                 const migration = readFileSync(resolve(`drizzle/${tag}.sql`), "utf8");
                 for (const statement of migration.split("--> statement-breakpoint"))

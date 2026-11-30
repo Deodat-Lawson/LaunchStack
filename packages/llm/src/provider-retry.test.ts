@@ -66,6 +66,42 @@ afterEach(() => {
 });
 
 describe("opt-in journaled provider retries", () => {
+    it("journals a conservative USD reservation before a prepared request is sent", async () => {
+        const beforeAttempt = vi.fn(
+            async (_info: Parameters<ChatProviderRetryPolicy["beforeAttempt"]>[0]) => async () => {}
+        );
+        const base = vi.fn(
+            async (_input: Parameters<typeof fetch>[0], _init?: Parameters<typeof fetch>[1]) => {
+                expect(beforeAttempt).toHaveBeenCalledTimes(1);
+                return json();
+            }
+        );
+        const wire = createEndpointFetch(
+            endpoint,
+            behavior,
+            base,
+            {
+                owner: "deployment",
+                modelId: "fixture",
+                pricing: { input: 1, output: 2 },
+            },
+            undefined,
+            { deadlineAt: Date.now() + 1000, usageAccounting: "settlement", beforeAttempt }
+        );
+        const request = JSON.stringify({
+            messages: [{ role: "user", content: "hello" }],
+            max_tokens: 100,
+        });
+        await wire(url, { method: "POST", body: request });
+        const info = beforeAttempt.mock.calls[0]![0];
+        const sentBody = base.mock.calls[0]?.[1]?.body;
+        if (typeof sentBody !== "string") throw new Error("Expected a prepared request body.");
+        const parsed = JSON.parse(sentBody);
+        expect(info.reservedMaximumUsd).toBe(
+            (Buffer.byteLength(sentBody) + parsed.messages.length * 16 + 200) / 1_000_000
+        );
+        expect(info.messageBytes).toBe(Buffer.byteLength(JSON.stringify(parsed.messages)));
+    });
     it.each([429, 503])(
         "keeps one physical attempt for an explicit HTTP %i recovery slot",
         async status => {

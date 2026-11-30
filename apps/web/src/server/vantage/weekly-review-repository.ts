@@ -15,6 +15,7 @@ import {
     sanitizeVantageWeeklyReviewSchemaIssues,
     sanitizeWeeklyReviewCompactionRecord,
     sanitizeWeeklyReviewShape,
+    sanitizeWeeklyReviewRecoveryRecord,
     weeklyReviewEvaluation,
     weeklyReviewAdmissionBytes,
     validateScopedWeeklyReviewInput,
@@ -721,6 +722,14 @@ export function createWeeklyReviewRepository(
                     count(*) FILTER (WHERE outcome IS NOT NULL AND outcome->>'statusClass'<>'success')::int AS failures,
                     bool_or(stage='citation_repair') AS citation_repair,
                     bool_or(stage='format_repair') AS format_repair,
+                    count(*) FILTER (WHERE settled_at IS NULL)::int AS pending_attempts,
+                    count(*) FILTER (WHERE settled_at IS NULL AND reserved_maximum_usd IS NULL)::int AS unpriced_attempts,
+                    coalesce(sum(reserved_maximum_usd) FILTER (WHERE settled_at IS NULL),0) AS known_unresolved_usd,
+                    CASE WHEN count(*) FILTER (WHERE settled_at IS NULL AND reserved_maximum_usd IS NULL)>0
+                         THEN NULL ELSE coalesce(sum(reserved_maximum_usd)
+                             FILTER (WHERE settled_at IS NULL),0) END AS unresolved_maximum_usd,
+                    jsonb_agg(recovery_step || jsonb_build_object('codes',coalesce(outcome->'recovery'->'codes','[]'::jsonb)) ORDER BY started_at,id)
+                        FILTER (WHERE recovery_step IS NOT NULL) AS recovery_steps,
                     (jsonb_agg(outcome->'schemaIssues' ORDER BY started_at DESC,id DESC)
                         FILTER (WHERE stage='generation' AND outcome ? 'schemaIssues'))->0 AS schema_issues,
                     (jsonb_agg(outcome->'compactionRepair' ORDER BY started_at DESC,id DESC)
@@ -756,6 +765,20 @@ export function createWeeklyReviewRepository(
             modelAttempts: storedJson(totals?.model_attempts),
             stage: PROVIDER_ATTEMPT_STAGES.find(stage => stage === latest?.stage),
             messageBytes: safeReviewCount(latest?.message_bytes),
+            recovery: sanitizeWeeklyReviewRecoveryRecord({
+                steps: storedJson(totals?.recovery_steps) ?? [],
+                timedOut: true,
+            }),
+            unresolvedSpend: {
+                currency: "USD" as const,
+                attempts: safeReviewCount(totals?.pending_attempts) ?? 0,
+                unpricedAttempts: safeReviewCount(totals?.unpriced_attempts) ?? 0,
+                knownMaximumUsd: Number(totals?.known_unresolved_usd ?? 0),
+                maximumUsd:
+                    totals?.unresolved_maximum_usd == null
+                        ? null
+                        : Number(totals.unresolved_maximum_usd),
+            },
         };
     };
     const checkedRetryDispatch = async (
@@ -1144,6 +1167,8 @@ export function createWeeklyReviewRepository(
                     schemaIssues: accounting.schemaIssues,
                     compactionRepair: accounting.compactionRepair,
                     generationShape: accounting.generationShape,
+                    recovery: accounting.recovery,
+                    unresolvedSpend: accounting.unresolvedSpend,
                 });
                 await query(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET failure_record=$2::jsonb WHERE id=$1::uuid AND status='failed'",
@@ -1434,7 +1459,7 @@ export function createWeeklyReviewRepository(
                 if (deadline !== undefined && Date.now() >= deadline)
                     throw new WeeklyReviewConflict("provider_attempt_timeout", 503);
                 await query(
-                    "INSERT INTO pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,message_bytes,recovery_slot,recovery_step) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5,$6,$7,$8,$9::jsonb)",
+                    "INSERT INTO pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,message_bytes,recovery_slot,recovery_step,reserved_maximum_usd) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5,$6,$7,$8,$9::jsonb,$10::numeric)",
                     [
                         attemptId,
                         id,
@@ -1445,6 +1470,11 @@ export function createWeeklyReviewRepository(
                         input.messageBytes,
                         recovery ? recoverySlot(recovery) : null,
                         recovery ? JSON.stringify(recovery) : null,
+                        typeof input.reservedMaximumUsd === "number" &&
+                        Number.isFinite(input.reservedMaximumUsd) &&
+                        input.reservedMaximumUsd >= 0
+                            ? Math.ceil(input.reservedMaximumUsd * 100_000_000) / 100_000_000
+                            : null,
                     ]
                 );
                 await query(
@@ -1582,13 +1612,18 @@ export function createWeeklyReviewRepository(
             query: WeeklyReviewQuery,
             actor: WeeklyReviewActor,
             id: string,
-            input: { stage: VantageV2ModelStage; attempt: number; messageBytes: number | null }
+            input: {
+                stage: VantageV2ModelStage;
+                attempt: number;
+                messageBytes: number | null;
+                reservedMaximumUsd?: number;
+            }
         ): Promise<string> {
             if (!VANTAGE_V2_MODEL_STAGES.includes(input.stage))
                 throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
             const attemptId = randomUUID();
             await query(
-                "INSERT INTO pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,message_bytes) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5,$6,$7)",
+                "INSERT INTO pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,message_bytes,reserved_maximum_usd) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5,$6,$7,$8::numeric)",
                 [
                     attemptId,
                     id,
@@ -1597,6 +1632,11 @@ export function createWeeklyReviewRepository(
                     input.stage,
                     input.attempt,
                     input.messageBytes,
+                    typeof input.reservedMaximumUsd === "number" &&
+                    Number.isFinite(input.reservedMaximumUsd) &&
+                    input.reservedMaximumUsd >= 0
+                        ? Math.ceil(input.reservedMaximumUsd * 100_000_000) / 100_000_000
+                        : null,
                 ]
             );
             return attemptId;
@@ -1658,6 +1698,7 @@ export function createWeeklyReviewRepository(
                         ...previous,
                         provider: accounting.provider,
                         modelAttempts: accounting.modelAttempts,
+                        unresolvedSpend: accounting.unresolvedSpend,
                         counts: {
                             ...previous.counts,
                             providerAttempts: safeReviewCount(accounting.totals?.attempts),
@@ -1686,6 +1727,7 @@ export function createWeeklyReviewRepository(
                     stage: diagnostic?.stage ?? accounting.stage,
                     provider: accounting.provider,
                     modelAttempts: accounting.modelAttempts,
+                    unresolvedSpend: accounting.unresolvedSpend,
                     citationRepair: accounting.citationRepairReserved
                         ? (diagnostic?.citationRepair ?? "attempted")
                         : undefined,
@@ -2125,6 +2167,10 @@ export function createWeeklyReviewRepository(
                         id,
                     ]
                 );
+                // Any wait or write above may consume the remaining run budget.
+                // Throw inside this transaction so the report and active pointer roll back together.
+                if (deadlineAt !== undefined && Date.now() >= deadlineAt)
+                    throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
                 return id;
             });
         },
@@ -2155,7 +2201,7 @@ export function createWeeklyReviewRepository(
                     [id, actor.companyId, actor.userId]
                 );
                 const attempts = await query(
-                    "SELECT id,stage,attempt_ordinal,message_bytes,started_at,settled_at,outcome,recovery_slot,recovery_step FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid ORDER BY started_at DESC,id DESC LIMIT 257",
+                    "SELECT id,stage,attempt_ordinal,message_bytes,reserved_maximum_usd,started_at,settled_at,outcome,recovery_slot,recovery_step FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid ORDER BY started_at DESC,id DESC LIMIT 257",
                     [actor.companyId, actor.userId, id]
                 );
                 return { row, manifest, attempts };

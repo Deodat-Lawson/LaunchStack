@@ -171,6 +171,10 @@ export async function generateWeeklyReview(
     onFailure?: (failure: WeeklyReviewFailureRecord) => void
 ) {
     const runDeadlineAt = Date.now() + 300_000;
+    const checkDeadline = () => {
+        if (Date.now() >= runDeadlineAt)
+            throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
+    };
     assertWeeklyReviewWeek(args.weekStart);
     const stage = (value: WeeklyReviewStage) => {
         try {
@@ -188,17 +192,28 @@ export async function generateWeeklyReview(
         );
     };
     const prior = await repository.findByKey(actor, args.weekStart, args.key);
+    checkDeadline();
     if (prior) return replay(prior);
     const topicProvider = topicFirstProvider();
     const v2 = vantageV2Enabled();
     const identity = { candidateId: randomUUID(), asOf: new Date().toISOString() };
     stage("gathering");
-    const context = await authority.collectWeeklyReviewContext(actor, args.weekStart, identity, {
-        provider: topicProvider,
-        ...(v2 ? { v2 } : {}),
-        expectedActiveId: args.expectedActiveId,
-        carryover: query => repository.topicCarryover(query, actor, args.weekStart),
-    });
+    let contextTimer: ReturnType<typeof setTimeout> | undefined;
+    const context = await Promise.race([
+        authority.collectWeeklyReviewContext(actor, args.weekStart, identity, {
+            provider: topicProvider,
+            ...(v2 ? { v2 } : {}),
+            expectedActiveId: args.expectedActiveId,
+            carryover: query => repository.topicCarryover(query, actor, args.weekStart),
+        }),
+        new Promise<never>((_, reject) => {
+            contextTimer = setTimeout(
+                () => reject(new WeeklyReviewConflict("review_deadline_exceeded", 503)),
+                Math.max(0, runDeadlineAt - Date.now())
+            );
+        }),
+    ]).finally(() => clearTimeout(contextTimer));
+    checkDeadline();
     const seed = context.topicSeed;
     if (!seed) throw new WeeklyReviewConflict("topic_seed_required");
     seed.manifest.configuration = {
@@ -295,6 +310,7 @@ export async function generateWeeklyReview(
                     attempt: step?.stage === "judge" ? (step.judgeAttempt ?? 1) : info.attempt,
                     ...(step ? { recoveryStep: step } : {}),
                     messageBytes: info.messageBytes,
+                    reservedMaximumUsd: info.reservedMaximumUsd,
                     deadlineAt: policy.deadlineAt,
                     ...(kind === "generation" || kind === "judge" || isRepair
                         ? {

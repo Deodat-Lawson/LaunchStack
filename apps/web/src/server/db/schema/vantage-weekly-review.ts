@@ -8,6 +8,7 @@ import {
     index,
     integer,
     jsonb,
+    numeric,
     primaryKey,
     text,
     timestamp,
@@ -88,6 +89,7 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         recoverySlot: integer("recovery_slot"),
         recoveryStep: jsonb("recovery_step"),
         messageBytes: integer("message_bytes"),
+        reservedMaximumUsd: numeric("reserved_maximum_usd", { precision: 18, scale: 8 }),
         outcome: jsonb("outcome"),
         startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
         settledAt: timestamp("settled_at", { withTimezone: true }),
@@ -130,6 +132,10 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         bytesValid: check(
             "vantage_review_provider_attempt_bytes",
             sql`${t.messageBytes} IS NULL OR ${t.messageBytes}>=0`
+        ),
+        reservedMaximumValid: check(
+            "vantage_review_provider_attempt_reserved_maximum",
+            sql`${t.reservedMaximumUsd} IS NULL OR (${t.reservedMaximumUsd}>=0 AND ${t.reservedMaximumUsd}<>'NaN'::numeric)`
         ),
         outcomeValid: check(
             "vantage_review_provider_attempt_settlement",

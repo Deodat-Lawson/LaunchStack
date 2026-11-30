@@ -32,6 +32,7 @@ const SAFE_REASONS = [
     "task_authority_revoked",
     "task_deadline",
     "task_execution_failed",
+    "task_output_limit",
     "task_result_refs_invalid",
     "task_result_size",
     "task_read_failed",

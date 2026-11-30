@@ -891,6 +891,7 @@
       "task_authority_revoked": "访问权限或执行许可已变化。请先检查分配，再重试。",
       "task_deadline": "任务已达到时间上限。",
       "task_execution_failed": "智能体未能完成本次尝试。",
+      "task_output_limit": "智能体在提交结果前已达到输出上限。",
       "task_result_refs_invalid": "结果包含不受支持的来源引用。",
       "task_result_size": "结果超过了允许的大小。",
       "task_read_failed": "无法读取必需的来源。",

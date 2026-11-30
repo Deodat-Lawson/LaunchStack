@@ -34,6 +34,11 @@
     line-height: 1.05;
     margin: 10px 0;
 }
+/* Chinese headings break at punctuation and spaces where they can (see blocks.module.css). */
+.title h1:lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
 .kind {
     font-family: var(--font-mono);
     font-weight: 500;

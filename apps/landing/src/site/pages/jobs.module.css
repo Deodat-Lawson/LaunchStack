@@ -2,6 +2,11 @@
    (prototype C's lines, without the map). Tokens only; a line's colour is
    --job, set by [data-hue] in site.css. */
 
+/* Chinese headings break at punctuation and spaces where they can (see blocks.module.css). */
+.hero h1:lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
 .lines {
     border-top: 1px solid var(--line);
 }

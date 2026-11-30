@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import type { Locale } from "~/i18n/locales";
+import { cn } from "~/lib/utils";
 import { CtaBand, PageButton, SignUpLink } from "~/site/blocks/actions";
 import { stationName, stationsOf } from "~/site/blocks/stations";
 import { JOBS } from "~/site/content/model";
@@ -43,7 +44,7 @@ export default async function JobsPage({ locale }: PageProps) {
     const beta = common("beta");
     return (
         <Shell locale={locale} path={PATHS.jobs}>
-            <section className="a-pagehero">
+            <section className={cn("a-pagehero", styles.hero)}>
                 <div className="a-wrap">
                     <p className="a-kicker">{common("nav.startFromJob")}</p>
                     <h1>{t("title")}</h1>

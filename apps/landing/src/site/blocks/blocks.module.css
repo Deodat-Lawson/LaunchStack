@@ -7,6 +7,16 @@
     scroll-margin-top: var(--header-h);
 }
 
+/* A Chinese heading breaks at its punctuation and spaces where it can, not
+   inside a word (balanced lines would split one down the middle); a run too
+   long for the line still breaks, so nothing runs off the page. */
+.section h2:lang(zh),
+.band h2:lang(zh),
+.group h3:lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
 /* ── Links that look like buttons (kit buttonVariants + these) ───────── */
 .action {
     min-width: 0;
@@ -321,7 +331,6 @@
     border: 1px solid var(--code-line);
     overflow: hidden;
     min-width: 0;
-    max-width: 860px;
 }
 .codeBar {
     display: flex;

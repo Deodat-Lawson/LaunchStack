@@ -1,0 +1,37 @@
+{
+  "hero": "The AI workspace that knows your startup",
+  "category": "For startup founders and small teams",
+  "lede": "Bring in your docs, notes, recordings and code. Ask anything and get answers that cite the exact source. Then put the same knowledge to work in tools built for the jobs founders actually have.",
+  "cta": "Create a free workspace",
+  "ctaShort": "Start free",
+  "signIn": "Sign in",
+  "finePrint": {
+    "0": "No credit card",
+    "1": "Open source, self-hostable"
+  },
+  "betaNote": "Beta. Turn it on in Workspace › Labs › Beta apps.",
+  "sampleNote": "Sample data from a fictional company, Acme.",
+  "betaBadge": "Beta",
+  "openInApp": "Open {app} in your workspace",
+  "worksWith": {
+    "from": "Comes from",
+    "to": "Goes to"
+  },
+  "deploymentGuide": "Deployment guide",
+  "install": {
+    "label": "Install commands",
+    "where": "On your server",
+    "copy": "Copy",
+    "copied": "Copied.",
+    "copyFailed": "Couldn't copy. Select the text and copy it yourself."
+  },
+  "pages": {
+    "home": "Home",
+    "pricing": "Pricing",
+    "docs": "Docs",
+    "changelog": "What's new",
+    "contact": "Contact",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
+  }
+}

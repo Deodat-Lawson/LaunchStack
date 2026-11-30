@@ -152,12 +152,14 @@ describe("opt-in journaled provider retries", () => {
                 {
                     statusClass: status === 429 ? "rate_limited" : "unavailable",
                     httpStatus: status,
+                    dispatched: true,
                     retryAfterMs: 0,
                     usage: { totalTokens: 2 },
                 },
                 {
                     statusClass: "success",
                     httpStatus: 200,
+                    dispatched: true,
                     usage: {
                         inputTokens: 5,
                         outputTokens: 3,
@@ -226,7 +228,11 @@ describe("opt-in journaled provider retries", () => {
         const first = h.settled();
         const result = h.fetch(url, h.init);
         await first;
-        expect(h.outcomes[0]).toEqual({ statusClass: "connection_failed", httpStatus: null });
+        expect(h.outcomes[0]).toEqual({
+            statusClass: "connection_failed",
+            httpStatus: null,
+            dispatched: true,
+        });
         await vi.advanceTimersByTimeAsync(1000);
         await result;
         expect(base).toHaveBeenCalledTimes(2);
@@ -292,7 +298,7 @@ describe("opt-in journaled provider retries", () => {
         const h = harness(base);
         await expect(h.fetch(url, h.init)).rejects.toThrow("socket reset");
         expect(base).toHaveBeenCalledTimes(1);
-        expect(h.outcomes).toEqual([{ statusClass: "unknown", httpStatus: 503 }]);
+        expect(h.outcomes).toEqual([{ statusClass: "unknown", httpStatus: 503, dispatched: true }]);
     });
 
     it.each(["ETIMEDOUT", "UND_ERR_SOCKET", undefined])(
@@ -304,7 +310,9 @@ describe("opt-in journaled provider retries", () => {
             const h = harness(base);
             await expect(h.fetch(url, h.init)).rejects.toThrow("fetch failed");
             expect(base).toHaveBeenCalledTimes(1);
-            expect(h.outcomes).toEqual([{ statusClass: "unknown", httpStatus: null }]);
+            expect(h.outcomes).toEqual([
+                { statusClass: "unknown", httpStatus: null, dispatched: true },
+            ]);
         }
     );
 
@@ -363,7 +371,7 @@ describe("opt-in journaled provider retries", () => {
         const h = harness(base);
         await expect(h.fetch(url, h.init)).rejects.toThrow("response interrupted");
         expect(base).toHaveBeenCalledTimes(1);
-        expect(h.outcomes).toEqual([{ statusClass: "unknown", httpStatus: 503 }]);
+        expect(h.outcomes).toEqual([{ statusClass: "unknown", httpStatus: 503, dispatched: true }]);
     });
 
     it("can retry an ordinary complete HTML rejection", async () => {
@@ -406,13 +414,17 @@ describe("opt-in journaled provider retries", () => {
             return new Promise<Response>(() => {});
         });
         const h = harness(base, controller.signal);
+        h.policy.onDispatch = vi.fn();
         const result = h.fetch(url, h.init);
         const rejected = expect(result).rejects.toMatchObject({ name: "AbortError" });
         await sending;
         controller.abort();
         await rejected;
         expect(base).toHaveBeenCalledTimes(1);
-        expect(h.outcomes).toEqual([{ statusClass: "aborted", httpStatus: null }]);
+        expect(h.policy.onDispatch).toHaveBeenCalledTimes(1);
+        expect(h.outcomes).toEqual([
+            { statusClass: "aborted", httpStatus: null, dispatched: true },
+        ]);
     });
 
     it.each(["aborted", "deadline"])("does not journal or send when already %s", async reason => {
@@ -432,15 +444,18 @@ describe("opt-in journaled provider retries", () => {
         const base = vi.fn(async () => json());
         const h = harness(base, controller.signal);
         const settle = vi.fn(async (_outcome: ChatProviderAttemptOutcome) => {});
+        h.policy.onDispatch = vi.fn();
         h.policy.beforeAttempt = async () => {
             controller.abort();
             return settle;
         };
         await expect(h.fetch(url, h.init)).rejects.toMatchObject({ name: "AbortError" });
         expect(base).not.toHaveBeenCalled();
+        expect(h.policy.onDispatch).not.toHaveBeenCalled();
         expect(settle).toHaveBeenCalledExactlyOnceWith({
             statusClass: "aborted",
             httpStatus: null,
+            dispatched: false,
         });
     });
 
@@ -475,7 +490,9 @@ describe("opt-in journaled provider retries", () => {
         await rejected;
         expect(sentSignal?.aborted).toBe(true);
         expect(base).toHaveBeenCalledTimes(1);
-        expect(h.outcomes).toEqual([{ statusClass: "deadline", httpStatus: null }]);
+        expect(h.outcomes).toEqual([
+            { statusClass: "deadline", httpStatus: null, dispatched: true },
+        ]);
     });
 
     it("rechecks final prepared UTF-8 bytes before every journal and send", async () => {
@@ -520,7 +537,7 @@ describe("opt-in journaled provider retries", () => {
         const h = harness(base);
         expect(await (await h.fetch(url, h.init)).text()).toBe("not json");
         expect(base).toHaveBeenCalledTimes(1);
-        expect(h.outcomes).toEqual([{ statusClass: "success", httpStatus: 200 }]);
+        expect(h.outcomes).toEqual([{ statusClass: "success", httpStatus: 200, dispatched: true }]);
     });
 
     it.each([
@@ -541,6 +558,7 @@ describe("opt-in journaled provider retries", () => {
             {
                 statusClass: "success",
                 httpStatus: 200,
+                dispatched: true,
                 usage: { outputTokens: 256 },
                 ...(expected ? { finishReason: expected } : {}),
             },

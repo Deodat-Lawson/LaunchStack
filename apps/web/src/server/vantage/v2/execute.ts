@@ -6,6 +6,7 @@ import {
     type ChatProviderRetryPolicy,
 } from "@launchstack/llm";
 import { z } from "zod";
+import { WeeklyReviewConflict } from "../weekly-review-types";
 
 export const VANTAGE_TASK_LIMITS = Object.freeze({
     turns: 6,
@@ -17,6 +18,22 @@ export const VANTAGE_TASK_TOOLS = [
     "read_frozen_excerpt",
     "submit_result",
 ] as const;
+const TASK_PRE_SEND_REFUSALS: Readonly<Record<string, string>> = {
+    provider_input_budget_exceeded: "provider_input_budget_exceeded",
+    provider_attempt_timeout: "provider_attempt_timeout",
+    review_deadline_exceeded: "provider_attempt_timeout",
+    task_unavailable: "task_authority_revoked",
+    review_access_denied: "task_authority_revoked",
+    review_not_found: "task_authority_revoked",
+    review_not_accepted: "task_authority_revoked",
+    review_identity_invalid: "task_authority_revoked",
+    source_access_denied: "task_authority_revoked",
+    source_authority_changed: "task_authority_revoked",
+    invalid_provider_attempt: "task_journal_refused",
+    review_storage_corrupt: "task_journal_refused",
+    review_concurrent_update: "task_journal_unavailable",
+    review_lock_unavailable: "task_journal_unavailable",
+};
 export const TaskResultSchema = z
     .object({
         summary: z.string().trim().min(1).max(8000),
@@ -35,6 +52,12 @@ export const TaskResultSchema = z
     })
     .strict();
 export type VantageTaskResult = z.infer<typeof TaskResultSchema>;
+export interface TaskExecutionAttemptContext {
+    taskId: string;
+    claimToken: string;
+    attemptId: string;
+    turn: number;
+}
 export interface TaskExecutionClaim {
     taskId: string;
     planId: string;
@@ -58,7 +81,10 @@ export interface TaskExecutionPorts {
     /** Trusted frozen registry; never assembled from model output. */
     refs: readonly string[];
     model(turn: number, retry: ChatProviderRetryPolicy): AgentModelPort;
-    beforeAttempt: ChatProviderRetryPolicy["beforeAttempt"];
+    beforeAttempt(
+        info: Parameters<ChatProviderRetryPolicy["beforeAttempt"]>[0],
+        execution: TaskExecutionAttemptContext
+    ): ReturnType<ChatProviderRetryPolicy["beforeAttempt"]>;
     commit(claim: TaskExecutionClaim, result: VantageTaskResult): Promise<void>;
     fail(claim: TaskExecutionClaim, code: string): Promise<void>;
     now?: () => number;
@@ -98,17 +124,33 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
     };
     let turn = 0;
     let finishReason: ChatProviderAttemptOutcome["finishReason"];
+    let refusalReason: string | undefined;
     const retry: ChatProviderRetryPolicy = {
         deadlineAt,
         usageAccounting: "settlement",
         async beforeAttempt(info) {
             await check();
-            const settle = await ports.beforeAttempt(info);
+            let settle: Awaited<ReturnType<TaskExecutionPorts["beforeAttempt"]>>;
+            try {
+                settle = await ports.beforeAttempt(info, {
+                    taskId: claim.taskId,
+                    claimToken: claim.claimToken,
+                    attemptId: claim.attemptId,
+                    turn,
+                });
+            } catch (error) {
+                if (
+                    error instanceof WeeklyReviewConflict &&
+                    Object.hasOwn(TASK_PRE_SEND_REFUSALS, error.code)
+                )
+                    refusalReason = TASK_PRE_SEND_REFUSALS[error.code];
+                throw error;
+            }
             // Journal reservation may itself race a revocation. Never send after it.
             try {
                 await check();
             } catch (error) {
-                await settle({ statusClass: "aborted", httpStatus: null });
+                await settle({ statusClass: "aborted", httpStatus: null, dispatched: false });
                 throw error;
             }
             return async (outcome, ...identity) => {
@@ -230,6 +272,11 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
             (error instanceof Error && error.message === "agent_tool_call_limit");
         const code =
             fatal?.message ??
+            refusalReason ??
+            (error instanceof WeeklyReviewConflict &&
+            ["provider_input_budget_exceeded", "provider_attempt_timeout"].includes(error.code)
+                ? error.code
+                : undefined) ??
             (exhausted && finishReason === "length" ? "task_output_limit" : undefined) ??
             (exhausted ? invalidSubmissionReason : undefined) ??
             "task_execution_failed";

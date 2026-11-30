@@ -369,7 +369,7 @@ test("keeps last failure guidance and recovery counts visible after reload", () 
     renderWithLocale(<ThisWeekScreen />, "en");
     expect(
         screen.getByText(
-            /Recovery used 2 generation attempts, 1 revisions, 1 Judge retries and 1 compaction repairs/
+            /Recovery used 2 generation attempts, 1 revision, 1 Judge retry and 1 compaction repair/
         )
     ).toBeVisible();
     expect(

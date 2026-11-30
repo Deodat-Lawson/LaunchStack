@@ -35,6 +35,8 @@ export function safeChatProviderFinishReason(value: unknown): ChatProviderFinish
 export interface ChatProviderAttemptOutcome {
     statusClass: ChatProviderStatusClass;
     httpStatus: number | null;
+    /** The prepared request was handed to the provider transport. */
+    dispatched?: boolean;
     finishReason?: ChatProviderFinishReason;
     retryAfterMs?: number;
     usage?: {
@@ -60,6 +62,7 @@ export interface ChatProviderRetryPolicy {
     maxAttempts?: 1 | 2 | 3;
     /** The settlement hook writes usage with the journal; suppress the response meter. */
     usageAccounting?: "settlement";
+    onDispatch?(): void;
     beforeAttempt(info: {
         attempt: number;
         messageBytes: number;
@@ -280,9 +283,14 @@ export async function fetchWithProviderRetry(
             let retryAfterMs: number | undefined;
             let usage: ChatProviderAttemptOutcome["usage"];
             let finishReason: ChatProviderFinishReason | undefined;
+            let dispatched = false;
             try {
                 check();
-                response = await withinDeadline(() => send(input, { ...init, signal }));
+                response = await withinDeadline(() => {
+                    dispatched = true;
+                    policy.onDispatch?.();
+                    return send(input, { ...init, signal });
+                });
                 const statusClass: ChatProviderStatusClass = response.ok
                     ? "success"
                     : response.status === 429
@@ -346,6 +354,7 @@ export async function fetchWithProviderRetry(
                 };
             }
             // Settlement failure must stop the logical call rather than repeat a possibly paid send.
+            outcome.dispatched = dispatched;
             if (usageIdentity) await settle(outcome, usageIdentity);
             else await settle(outcome);
             check();

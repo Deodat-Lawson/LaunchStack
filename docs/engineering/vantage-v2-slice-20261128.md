@@ -605,3 +605,70 @@ The manual run delivered a real `vantage/task.requested` event. Inngest run `01M
 - All package suites passed on the serial rerun with 2,258 passes in 176 files and one skip. The known Scenario convergence test failed on the first two parallel runs. It passed 12/12 in isolation and passed in the full serial run. Scenario source was unchanged.
 - The final full web run passed 10,267 tests in 824 suites, with nine tests and five suites skipped. The first run caught a temporary PostgreSQL fixture missing the new migration and an unrecorded model-scope coverage entry for the existing Generation effort helper. The fixture now applies the migration, and coverage records the helper's existing workspace scope. Both suites passed in the full rerun.
 - The committed `.env.example` assertion passed directly. The test guard continued to block real environment files.
+
+
+## Brief recovery and task retry review at 148c0cb1
+
+**NO-GO.** The revision payload exceeds the allowed Judge findings contract. The full package suite also has one failing Scenario assertion.
+
+Audited `C:/Users/junku/orca/LaunchStack`, worktree `C:/Users/junku/orca/LaunchStack/test-output/vantage-topic-first-20261121/test-output/vantage-port-to-main-20261123`, branch `vantage/port-to-main-20261123`. Local and origin HEAD were `148c0cb143aa6bfcd24992827a5b07e871a43003`, three commits beyond the expected `182255bcc4fc`. The scope covers bounded brief recovery from `214540c00499`, the retained compaction path, deadline fixes and the shorter-draft task retry. The four preexisting untracked `docs/design/vantage-v2-*` artifacts were excluded. Tracked source was clean at baseline and after both rounds.
+
+### Findings
+
+| Severity | Finding | Evidence |
+| --- | --- | --- |
+| P1 | Judge findings exceed the explicit revision contract. | The strict schema requires a fourth `reason` field, sending filtered Judge prose up to 300 characters. The status enum also accepts `conflicting`, `uncertain` and `review_required` beyond the requested missing or partial statuses. The generic aggregate fallback no longer marks satisfied expectations missing. The prior candidate and frozen sources are intended revision context. Full validation and fresh Judge still apply. [Finding schema and projection, lines 541–573, 769–816 and 1173–1182](../../pipelines/src/vantage/weekly-review-v21.ts) · [Projection tests, lines 463–535](../../pipelines/src/vantage/weekly-review-recovery.test.ts) |
+| P2 | Owner guidance conflates the stage that failed with the physical attempt that ran. | Eager stage preparation sets `pending`. A later prepared-request or authority refusal can produce a logical outcome without dispatch. The UI counts these steps alongside sent calls. On an outer timeout, the service can take the earlier failure snapshot's stage instead of the currently active stage. Crash expiry now reconstructs the recovery rows from the journal. [Pipeline, lines 650–741 and 896–922](../../pipelines/src/vantage/weekly-review-v21.ts) · [Service, lines 418–450 and 759–775](../../apps/web/src/server/vantage/weekly-review-service.ts) · [Owner text, lines 72–89](../../apps/web/src/app/employer/tools/vantage/_lib/weekly-review-errors.ts) |
+| P2 | Settled responses without usable usage disappear from unresolved exposure totals. | A physical attempt is reserved before dispatch and a known reservation survives a crash. A response can settle with null `estimatedUsd` and no usage row. The unresolved spend query only counts `settled_at IS NULL`, excluding that response from the aggregate despite unknown cost. The brief failure projection can retain a null per-attempt estimate. Task execution rows remain in the provider attempt status list. [Transport, lines 275–339](../../packages/llm/src/provider-retry.ts) · [Journal, lines 725–744 and 1662–1693](../../apps/web/src/server/vantage/weekly-review-repository.ts) · [Usage writer, lines 15–29](../../apps/web/src/server/vantage/weekly-review-attempt-usage.ts) |
+| P3 | Task spends cannot be reconciled to a particular task, claim or turn. | Each physical send reserves a row and reported usage is settled atomically. The row stores review, actor, stage and the ordinal within that model invocation. Different task turns can all have ordinal 1 under the same review. The journal cannot attribute one of them to the shorter-draft retry. [Worker, lines 27–52](../../apps/web/src/server/vantage/v2/worker.ts) · [Task journal, lines 29–47](../../apps/web/src/server/vantage/v2/model-journal.ts) · [Insert, lines 1611–1643](../../apps/web/src/server/vantage/weekly-review-repository.ts) |
+| P3 | A task can lose a specific pre-send refusal reason. | An injected offline execution of the actual task runner returned `task_execution_failed` for both `provider_input_budget_exceeded` and `provider_attempt_timeout` at reservation. Each replay made zero model sends. The overall task timer separately retains `task_deadline` when it wins. [Refusal source, lines 31–40](../../apps/web/src/server/vantage/v2/model-journal.ts) · [Task handling, lines 99–118 and 226–237](../../apps/web/src/server/vantage/v2/execute.ts) |
+
+### Acceptance evidence
+
+| Check | Result at audited HEAD |
+| --- | --- |
+| 1. Brief retry limits and replay | The service permits two original generations, one revision per original, and a Judge retry only on a self-error for that draft. The database serializes reservations, rejects a new step while another is unsettled, and enforces unique stage and ordinal per candidate slot. Duplicate idempotency keys replay an accepted result or stop on a reserved or failed run. Crash uncertainty does not resume the same physical attempt. [Loop, lines 658–834](../../pipelines/src/vantage/weekly-review-v21.ts) · [Ordering, lines 393–526](../../apps/web/src/server/vantage/weekly-review-repository.ts) · [Slot constraint](../../apps/web/drizzle/20261129180432_vantage_bounded_recovery.sql) |
+| 2. Deadline | Local provider sends and body reads are bounded by the fresh per-call deadline and the absolute run cap. Context collection now races the remaining time. Acceptance checks time inside its transaction after the final writes. An exact five-minute request-response wall clock remains unverified across key lookup, reservation, final commit and readback. Upstream cancellation and hosting enforcement of `maxDuration` remain deployment questions. [Service](../../apps/web/src/server/vantage/weekly-review-service.ts) · [Transport, lines 185–209 and 237–305](../../packages/llm/src/provider-retry.ts) · [Final check, lines 2146–2174](../../apps/web/src/server/vantage/weekly-review-repository.ts) |
+| 3. Authority | The prepared transport verifies the wire payload and rechecks authority before its durable reservation. The reservation rechecks the actor and frozen dependency scope. Revision, regeneration, compaction and Judge retry use this same path. [Service](../../apps/web/src/server/vantage/weekly-review-service.ts) · [Repository](../../apps/web/src/server/vantage/weekly-review-repository.ts) |
+| 4. Judge findings | Fails the closed-field contract described in P1. |
+| 5. Journal and spend | Durable reservation and idempotent settlement are verified for reported usage. The P2 remains for settled attempts missing usage. |
+| 6. Admission after recovery | Each candidate runs deterministic schema, citation, byte and evaluation checks before a fresh Judge. A Judge self-retry evaluates the retained draft again. Revised, compacted or regenerated output goes through the same gates. Activation binds the exact last successful settled Judge stage and ordinal. [Validation](../../pipelines/src/vantage/weekly-review-v21.ts) · [Admission](../../apps/web/src/server/vantage/weekly-review-repository.ts) |
+| 7. Owner guidance | Partial. Crash reconstruction is fixed. The P2 remains for logical preparations and the active stage at timeout. |
+| 8. Task shorter-draft retry | The retry consumes the next turn of the same six-turn, ten-tool-call execution with a 180-second cap. SDK retries are zero. Transport retries permit at most three physical attempts per turn, so one claim can make at most 18 physical sends. Every send goes through the authority check in the reservation transaction and the post-reservation check. The claim token, attempt ID, current approval and live lease fence one result commit. Reported usage settles with its attempt. See P2 for unknown cost and P3 for attribution and refusal guidance. [Execution](../../apps/web/src/server/vantage/v2/execute.ts) · [Task model](../../apps/web/src/server/vantage/v2/task-model.ts) · [Submission fence, lines 78–117 and 302–323](../../apps/web/src/server/vantage/v2/execution-repository.ts) |
+
+### Verification
+
+
+| Check | Result |
+| --- | --- |
+| Workspace typecheck | Passed. |
+| Workspace lint | Passed with `NODE_OPTIONS=--max-old-space-size=10240` and the offline guard. Zero errors and 26 warnings. |
+| Full package suites | Two serial runs each had **2,257 passed, 1 failed, 1 skipped** across 18 workspaces. Both failed the Scenario competing-workers convergence assertion at line 330. The Scenario source is unchanged across this audit range. The isolated rerun passed **12/12**. [Assertion](../../pipelines/src/scenarios/v2/store.integration.test.ts) |
+| Full web suite | **10,264 passed, 0 failed, 12 skipped**. 823 suites passed and 6 suites were skipped. |
+| Opt-in Vantage context contracts | **3/3 passed** separately on the named disposable fixture. The full web environment leaves `VANTAGE_WEEKLY_SLICE_PG_URL` unset, explaining three of its skips. The other nine skips belong to gated backfill/session fixtures and provider benchmarks. [Fixture gate](../../apps/web/__tests__/server/vantage/v2/context-provider-contract.postgres.test.ts) |
+| New task refusal reproduction | Both typed refusals become `task_execution_failed` with zero model sends. Reproduced with injected ports and the actual task runner. |
+
+Checks ran offline with dedicated loopback fixtures. Test receipts are in `test-output/overnight-vantage-final/receipts/recovery-plus-review-148c0cb1` and its `-serial-rerun` sibling. The scope excludes live provider execution, actual billing after process loss and production hosting behavior.
+
+### Orca review record
+
+Review mode used Codex as owner and Auditor Claude Code as second reviewer in run `run_551155f505d4`. Orca identified the named Claude chat. The reviewer reported Opus 5.5 and low reasoning effort. The named bot interface provided no independent model or effort metadata and no per-message override. The chat remains open after both tasks completed. The earlier stopped review at `182255bcc4fc` served as context only.
+
+| Round | Task | Request | Reply | Reconciliation |
+| --- | --- | --- | --- | --- |
+| 1 | `task_2f9143812f7a` | `msg_d18963247197` | `msg_b94e34c8ef7e` | Confirmed the release-contract violation and added the extra status values. Confirmed failure and spend gaps and found the generic task refusal. |
+| 2 | `task_79c532eb8820` | `msg_f38605b8c8ad` | `msg_3742d451337e` | Agreed on restricted finding fields versus intended candidate context, the new zero-send replay, and separate brief and task attempt reporting. Both auditors retained all five findings and the deadline qualification. |
+
+No disagreements remained. The explicit input-contract P1 is a release criterion failure. Both full package runs remain red despite the isolated Scenario pass.
+
+
+## Fixes from the 148c0cb1 audit
+
+- **P1, revision input.** Only Judge findings marked partial or missed enter the revision request, as `partial` or `missing`. Each finding can carry a reason capped at 300 characters. The prompt treats reasons as untrusted, and verdict and score clauses are removed. When a coverage failure has no eligible finding, the run may use the existing bounded regeneration.
+- **P2, failure guidance.** Recovery counts start at provider transport dispatch. Refused sends retain a separate safe code. A timeout names the active stage, with English and Chinese guidance. A journal reservation alone does not establish that a request was sent.
+- **P2, spend.** When a settled send lacks usable usage, the reserved maximum contributes to unresolved spend. The provider-attempt receipt retains the reservation separately from known estimated cost. Definite refusals before dispatch have no unresolved spend.
+- **P3, task retries.** Each new physical task attempt records the task ID, claim token, attempt ID and turn. Migration `20261130154717_vantage_task_attempt_context.sql` preserves historical journal rows. The claim token stays private. Budget, deadline, authority and journal refusals now report safe reason codes.
+
+Focused offline tests cover the revision contract and bounded regeneration, pre-dispatch refusals, the active stage on timeout, localized guidance, unresolved spend and task attempt attribution. PostgreSQL regressions used disposable instances. No live model calls ran. The verification receipts are under `test-output/overnight-vantage-final/receipts/audit-fixes-acceptance`.
+
+The original disposable demo database was preserved. Its prior process-local encryption key was unavailable after shutdown. The local app was restarted with a separate Harborlight database, the same demo login and the original 12 synthetic documents. Sign-in, Context, This Week and planning settings returned successfully. The fallback has no prior briefs or plans and blocks external provider requests.

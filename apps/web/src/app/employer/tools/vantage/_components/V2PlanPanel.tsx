@@ -38,6 +38,10 @@ const SAFE_REASONS = [
     "task_read_failed",
     "task_source_unavailable",
     "task_provider_unavailable",
+    "provider_input_budget_exceeded",
+    "provider_attempt_timeout",
+    "task_journal_refused",
+    "task_journal_unavailable",
     "task_retrying_automatically",
 ] as const;
 

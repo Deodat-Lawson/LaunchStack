@@ -77,6 +77,7 @@ export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "judge_critical_expectation_missed",
     "judge_metric_grounding_below_threshold",
     "judge_metric_coverage_below_threshold",
+    "judge_revision_unavailable",
     "judge_metric_temporal_below_threshold",
     "judge_metric_relevance_below_threshold",
     "judge_metric_actionability_below_threshold",

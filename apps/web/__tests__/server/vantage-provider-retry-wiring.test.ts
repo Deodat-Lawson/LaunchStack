@@ -93,6 +93,7 @@ function fixture(
         | "recovery"
         | "recovery_revoke"
         | "recovery_deadline"
+        | "revision_deadline"
         | "deadline" = "success"
 ) {
     jest.mocked(getEngine).mockReturnValue({
@@ -189,6 +190,7 @@ function fixture(
     const simulate = async (stage: string, policy: ChatProviderRetryPolicy) => {
         for (const attempt of [1, 2]) {
             const settle = await policy.beforeAttempt({ attempt, messageBytes: 123 });
+            policy.onDispatch?.();
             (deadlines[stage] ??= []).push(policy.deadlineAt);
             await settle({
                 statusClass: attempt === 1 ? "unavailable" : "success",
@@ -233,7 +235,12 @@ function fixture(
         } as never;
     });
     jest.mocked(runWeeklyReviewV21).mockImplementation(async (_input, ports) => {
-        if (mode === "recovery" || mode === "recovery_revoke" || mode === "recovery_deadline") {
+        if (
+            mode === "recovery" ||
+            mode === "recovery_revoke" ||
+            mode === "recovery_deadline" ||
+            mode === "revision_deadline"
+        ) {
             const call = async (
                 step: Parameters<NonNullable<typeof ports.recovery>["beforeCall"]>[0],
                 codes: Parameters<NonNullable<typeof ports.recovery>["onOutcome"]>[1] = []
@@ -248,7 +255,10 @@ function fixture(
                     attempt: 1,
                     messageBytes: 321,
                 });
-                await settle({ statusClass: "success", httpStatus: 200 });
+                model.providerRetry!.onDispatch?.();
+                if (mode === "revision_deadline" && step.revision === 1)
+                    await new Promise(() => {});
+                await settle({ statusClass: "success", httpStatus: 200, dispatched: true });
                 if (step.stage === "generation") await ports.onGenerationShape?.(generationShape);
                 await ports.recovery!.onOutcome(step, codes);
             };
@@ -259,7 +269,7 @@ function fixture(
             await call({ generation: 1, revision: 0, stage: "judge", judgeAttempt: 2 }, [
                 "judge_critical_expectation_missed",
             ]);
-            if (mode === "recovery_deadline")
+            if (mode === "recovery_deadline" || mode === "revision_deadline")
                 await ports.recovery!.onFailure?.({
                     stage: "judge",
                     ruleCodes: [
@@ -285,6 +295,9 @@ function fixture(
                     Date.now() + 120000
                 );
                 await ports.authorizeDispatch("judge");
+                const policy = models[1]!.providerRetry!;
+                await policy.beforeAttempt({ attempt: 1, messageBytes: 321 });
+                policy.onDispatch?.();
                 await new Promise(() => {});
             }
             await call({ generation: 1, revision: 1, stage: "judge", judgeAttempt: 1 });
@@ -320,7 +333,8 @@ function fixture(
             await ports.authorizeCompaction!();
             const policy = models[2]!.providerRetry!;
             const settle = await policy.beforeAttempt({ attempt: 1, messageBytes: 190 });
-            await settle({ statusClass: "success", httpStatus: 200 });
+            policy.onDispatch?.();
+            await settle({ statusClass: "success", httpStatus: 200, dispatched: true });
             await expect(policy.beforeAttempt({ attempt: 2, messageBytes: 190 })).rejects.toThrow(
                 "invalid_provider_attempt"
             );
@@ -490,7 +504,34 @@ it("stops recovery after authority revocation before the revision dispatch", asy
             f.actor,
             "run",
             "source_authority_changed",
-            expect.objectContaining({ statusClass: "authority" })
+            expect.objectContaining({
+                statusClass: "authority",
+                dispatchRefusals: [
+                    {
+                        step: { generation: 1, revision: 1, stage: "generation" },
+                        code: "source_authority_changed",
+                    },
+                ],
+                recovery: expect.objectContaining({
+                    steps: [
+                        { generation: 1, revision: 0, stage: "generation", codes: [] },
+                        {
+                            generation: 1,
+                            revision: 0,
+                            stage: "judge",
+                            judgeAttempt: 1,
+                            codes: ["judge_evidence_quote_invalid"],
+                        },
+                        {
+                            generation: 1,
+                            revision: 0,
+                            stage: "judge",
+                            judgeAttempt: 2,
+                            codes: ["judge_critical_expectation_missed"],
+                        },
+                    ],
+                }),
+            })
         );
     } finally {
         f.restore();
@@ -565,7 +606,7 @@ it.each(["revoke", "creation", "late_creation"] as const)(
                     expect.anything(),
                     "run",
                     "generation-1",
-                    { statusClass: "aborted", httpStatus: null },
+                    { statusClass: "aborted", httpStatus: null, dispatched: false },
                     undefined
                 );
             expect(f.repository.fail).toHaveBeenCalledWith(
@@ -633,9 +674,12 @@ it("bounds an ignoring stage by the original run deadline", async () => {
     }
 });
 
-it("retains critical findings when the outer deadline wins after a successful revision Generation", async () => {
+it.each([
+    ["recovery_deadline", "judge"],
+    ["revision_deadline", "generation"],
+] as const)("keeps critical findings when %s names the active %s dispatch", async (mode, stage) => {
     jest.useFakeTimers();
-    const f = fixture("recovery_deadline");
+    const f = fixture(mode);
     try {
         const work = f.run();
         const rejection = expect(work).rejects.toThrow("review_deadline_exceeded");
@@ -647,7 +691,7 @@ it("retains critical findings when the outer deadline wins after a successful re
             "run",
             "review_deadline_exceeded",
             expect.objectContaining({
-                stage: "judge",
+                stage,
                 statusClass: "timeout",
                 validatorCodes: [],
                 judgeCodes: expect.arrayContaining([

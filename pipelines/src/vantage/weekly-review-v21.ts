@@ -542,18 +542,14 @@ export const WeeklyReviewRevisionFindingSchema = z
     .object({
         expectationId: z.string().min(1).max(300),
         sourceRefs: z.array(z.string().min(1).max(300)).min(1).max(6),
-        status: z.enum(["partial", "missing", "conflicting", "uncertain", "review_required"]),
+        status: z.enum(["partial", "missing"]),
         reason: z.string().trim().min(1).max(300),
     })
     .strict();
 type RevisionFinding = z.infer<typeof WeeklyReviewRevisionFindingSchema>;
 const REVISION_STATUS = {
-    met: "review_required",
     partial: "partial",
     missed: "missing",
-    violated: "conflicting",
-    uncertain: "uncertain",
-    unassessed: "review_required",
 } as const;
 const REVIEW_COVERAGE_REASON =
     "Review the material facts and qualifications in this frozen source for missing coverage.";
@@ -654,13 +650,13 @@ export async function runWeeklyReviewV21(
             checkDeadline();
             pending = { ...step };
         },
-        async onOutcome(step, codes) {
+        async onOutcome(step, codes, error) {
             const entry = { ...step, codes: [...new Set(codes)] };
+            if (pending && sameStep(pending, step)) pending = undefined;
+            if ((await recovery.onOutcome(step, entry.codes, error)) === false) return false;
             const index = record.steps.findIndex(item => sameStep(item, step));
             if (index < 0) record.steps.push(entry);
             else record.steps[index] = entry;
-            if (pending && sameStep(pending, step)) pending = undefined;
-            await recovery.onOutcome(step, entry.codes);
         },
     };
     const recoverable = new Set<WeeklyReviewRuleCode>([
@@ -725,7 +721,8 @@ export async function runWeeklyReviewV21(
                             pending,
                             snapshot?.ruleCodes ?? [
                                 weeklyReviewRuleForError(error, "generation_validation_failed"),
-                            ]
+                            ],
+                            error
                         );
                     const timedOut =
                         Date.now() >= recovery.deadlineAt ||
@@ -769,9 +766,7 @@ export async function runWeeklyReviewV21(
                             const source = expected.get(item.expectationId);
                             if (
                                 !source ||
-                                !["partial", "missed", "violated", "uncertain"].includes(
-                                    item.verdict
-                                )
+                                (item.verdict !== "partial" && item.verdict !== "missed")
                             )
                                 return [];
                             return [
@@ -785,34 +780,6 @@ export async function runWeeklyReviewV21(
                                 },
                             ];
                         });
-                        if (
-                            !findings.length &&
-                            snapshot.ruleCodes.includes("judge_metric_coverage_below_threshold")
-                        ) {
-                            const coverage = assessment.metrics.find(
-                                metric => metric.criterion === "coverage"
-                            );
-                            const cited = new Set(
-                                coverage?.evidence
-                                    .filter(item => item.kind === "source")
-                                    .map(item => item.id) ?? []
-                            );
-                            const required = evaluatedInput.scenario.expectations.filter(item =>
-                                item.evidence.some(evidence => cited.has(evidence.sourceId))
-                            );
-                            const applicable = required.length
-                                ? required
-                                : evaluatedInput.scenario.expectations;
-                            for (const item of applicable.slice(0, 16))
-                                findings.push({
-                                    expectationId: item.id,
-                                    sourceRefs: [
-                                        ...new Set(item.evidence.map(value => value.sourceId)),
-                                    ],
-                                    status: "review_required" as const,
-                                    reason: REVIEW_COVERAGE_REASON,
-                                });
-                        }
                         if (findings.length)
                             revisionRequest = {
                                 candidate: retained,
@@ -923,9 +890,10 @@ async function runWeeklyReviewV21Single(
     };
     const finish = async (
         stage: WeeklyReviewRecoveryStep["stage"],
-        codes: readonly WeeklyReviewRuleCode[]
+        codes: readonly WeeklyReviewRuleCode[],
+        error?: unknown
     ) => {
-        await ports.recovery?.onOutcome(stepFor(stage), codes);
+        await ports.recovery?.onOutcome(stepFor(stage), codes, error);
     };
     validateScopedWeeklyReviewInput(input);
     if (!topic && (input.scopedEvidence !== undefined) !== (ports.budgetProfile === "scoped-v2"))
@@ -1117,10 +1085,11 @@ async function runWeeklyReviewV21Single(
             };
             await ports.onCompaction?.(compactionRepair);
             const snapshot = weeklyReviewDiagnosticSnapshot(error);
-            await finish("format_repair", [
-                "compaction_repair_failed",
-                ...(snapshot?.ruleCodes ?? []),
-            ]);
+            await finish(
+                "format_repair",
+                ["compaction_repair_failed", ...(snapshot?.ruleCodes ?? [])],
+                error
+            );
             throw failure(["compaction_repair_failed", ...(snapshot?.ruleCodes ?? [])]);
         }
     };
@@ -1337,6 +1306,23 @@ async function runWeeklyReviewV21Single(
             for (const issue of assessed.integrityIssues)
                 if (issue.severity === "error" && issue.code !== "duplicate-task")
                     judgeRules.push(issue.code);
+            if (
+                assessed.status === "assessed" &&
+                !assessed.error &&
+                judgeRules.some(
+                    code =>
+                        code === "judge_critical_expectation_missed" ||
+                        code === "judge_metric_coverage_below_threshold"
+                ) &&
+                !assessed.expectations.some(
+                    item =>
+                        (item.verdict === "partial" || item.verdict === "missed") &&
+                        evaluation.scenario.expectations.some(
+                            expected => expected.id === item.expectationId
+                        )
+                )
+            )
+                judgeRules.push("judge_revision_unavailable");
             await finish("judge", ["judge_admission_failed", ...judgeRules]);
             throw new WeeklyReviewDiagnosticError("judge_admission_failed", {
                 stage: "judge",

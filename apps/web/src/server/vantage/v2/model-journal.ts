@@ -10,6 +10,7 @@ import {
     type WeeklyReviewQuery,
 } from "../weekly-review-types";
 import { vantageV2BriefRepository } from "./authority";
+import type { TaskExecutionAttemptContext } from "./execute";
 
 export function vantageV2RetryPolicy({
     actor,
@@ -17,12 +18,14 @@ export function vantageV2RetryPolicy({
     stage,
     deadlineAt,
     assertAuthority,
+    execution,
 }: {
     actor: WeeklyReviewActor;
     reviewId: string;
     stage: VantageV2ModelStage;
     deadlineAt: number;
     assertAuthority?: (query: WeeklyReviewQuery) => Promise<void>;
+    execution?: TaskExecutionAttemptContext;
 }): ChatProviderRetryPolicy {
     const repository = vantageV2BriefRepository(actor);
     return {
@@ -41,6 +44,7 @@ export function vantageV2RetryPolicy({
                 return repository.journalAcceptedAttempt(query, actor, reviewId, {
                     stage,
                     ...info,
+                    ...(execution ? { taskExecution: execution } : {}),
                 });
             });
             return (outcome, identity) =>

@@ -477,6 +477,13 @@
       "when": 1796011577231,
       "tag": "20261130040617_vantage_provider_attempt_reserved_maximum",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796053637488,
+      "tag": "20261130154717_vantage_task_attempt_context",
+      "breakpoints": true
     }
   ]
 }

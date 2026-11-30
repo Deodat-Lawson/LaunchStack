@@ -118,6 +118,7 @@ const manifest = {
                 "20261129065155_vantage_format_repair_attempt",
                 "20261129180432_vantage_bounded_recovery",
                 "20261130040617_vantage_provider_attempt_reserved_maximum",
+                "20261130154717_vantage_task_attempt_context",
             ]) {
                 const migration = readFileSync(resolve(`drizzle/${tag}.sql`), "utf8");
                 for (const statement of migration.split("--> statement-breakpoint"))
@@ -203,6 +204,34 @@ const manifest = {
             messageBytes: 30,
             deadlineAt,
         });
+
+    it("retains reserved USD for a settled response without usage in the real accounting query", async () => {
+        const id = await reserve();
+        const attempt = await repository.beginProviderAttempt(actor, id, {
+            stage: "digest",
+            attempt: 1,
+            messageBytes: 30,
+            reservedMaximumUsd: 0.025,
+        });
+        await repository.completeProviderAttempt(actor, id, attempt, {
+            statusClass: "success",
+            httpStatus: 200,
+            dispatched: true,
+        });
+        const status = await repository.status(actor, id);
+        expect(status.unresolvedSpend).toEqual({
+            currency: "USD",
+            attempts: 1,
+            unpricedAttempts: 0,
+            knownMaximumUsd: 0.025,
+            maximumUsd: 0.025,
+        });
+        expect(status.providerAttempts[0]?.outcome).toMatchObject({
+            estimatedUsd: null,
+            meteringIncomplete: true,
+            unresolvedMaximumUsd: 0.025,
+        });
+    });
 
     type RecoveryStep = NonNullable<
         Parameters<typeof repository.beginProviderAttempt>[2]["recoveryStep"]
@@ -306,6 +335,26 @@ const manifest = {
         ).toThrow("invalid_provider_attempt");
     });
 
+    it("allows regeneration when the valid Judge has no missing or partial expectation to revise", async () => {
+        const id = await recoveryRun();
+        const generation = { generation: 1, revision: 0, stage: "generation" } as const;
+        await recoveryFinish(id, await recoveryStart(id, generation), generation);
+        const judge = { generation: 1, revision: 0, stage: "judge", judgeAttempt: 1 } as const;
+        await recoveryFinish(id, await recoveryStart(id, judge), judge, [
+            "judge_admission_failed",
+            "judge_metric_coverage_below_threshold",
+            "judge_revision_unavailable",
+        ]);
+        await expect(
+            recoveryStart(id, { generation: 1, revision: 1, stage: "generation" })
+        ).rejects.toThrow("dispatch_already_reserved_or_invalid_order");
+        const regeneration = { generation: 2, revision: 0, stage: "generation" } as const;
+        await recoveryFinish(id, await recoveryStart(id, regeneration), regeneration);
+        await expect(recoveryStart(id, regeneration)).rejects.toThrow(
+            "dispatch_already_reserved_or_invalid_order"
+        );
+    });
+
     it.each(["report_budget_exceeded", "judge_input_budget_exceeded"])(
         "permits one regeneration after settled candidate-only %s failure",
         async code => {
@@ -345,6 +394,62 @@ const manifest = {
                     recoveryStart(id, { generation: 2, revision: 0, stage: "generation" })
                 ).rejects.toThrow("dispatch_already_reserved_or_invalid_order");
         }
+    });
+
+    it("journals exact task context and fences duplicate physical sends while preserving historical rows", async () => {
+        const id = await reserve();
+        const taskExecution = {
+            taskId: randomUUID(),
+            claimToken: randomUUID(),
+            attemptId: randomUUID(),
+            turn: 1,
+        };
+        const append = (turn: number, attempt: number) =>
+            database.transaction(query =>
+                repository.journalAcceptedAttempt(query, actor, id, {
+                    stage: "task_execution",
+                    attempt,
+                    messageBytes: 100,
+                    taskExecution: { ...taskExecution, turn },
+                })
+            );
+        const original = await append(1, 1);
+        const retry = await append(1, 2);
+        const shorter = await append(2, 1);
+        const rows = await sql.unsafe(
+            `SELECT task_id,task_claim_token,task_attempt_id,task_turn,attempt_ordinal FROM ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE id IN ($1,$2,$3) ORDER BY task_turn,attempt_ordinal`,
+            [original, retry, shorter]
+        );
+        expect(rows.map(row => [row.task_turn, row.attempt_ordinal])).toEqual([
+            [1, 1],
+            [1, 2],
+            [2, 1],
+        ]);
+        expect(
+            rows.every(
+                row =>
+                    row.task_id === taskExecution.taskId &&
+                    row.task_claim_token === taskExecution.claimToken &&
+                    row.task_attempt_id === taskExecution.attemptId
+            )
+        ).toBe(true);
+        await expect(append(1, 1)).rejects.toMatchObject({
+            code: "23505",
+            constraint_name: "vantage_review_task_execution_attempt_once",
+        });
+        await expect(
+            sql.unsafe(
+                `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,task_id) VALUES($1,$2,1,$3,'task_execution',1,$4)`,
+                [randomUUID(), id, actor.userId, randomUUID()]
+            )
+        ).rejects.toMatchObject({
+            code: "23514",
+            constraint_name: "vantage_review_task_attempt_context",
+        });
+        await sql.unsafe(
+            `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal) VALUES($1,$2,1,$3,'task_execution',1)`,
+            [randomUUID(), id, actor.userId]
+        );
     });
 
     it("checks authority before every recovery reservation and retains the previous report on expiry", async () => {

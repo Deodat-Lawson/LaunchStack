@@ -2,7 +2,7 @@ import { inngest } from "~/server/inngest/client";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 import { WeeklyReviewConflict } from "../weekly-review-types";
 import { vantageV2Enabled } from "./enabled";
-import { executeVantageTask } from "./execute";
+import { executeVantageTask, type TaskExecutionAttemptContext } from "./execute";
 import { createTaskExecutionRepository } from "./execution-repository";
 import { vantageV2RetryPolicy } from "./model-journal";
 import { createVantageTaskModel } from "./task-model";
@@ -24,13 +24,15 @@ export async function runVantageTask(taskId: string) {
     };
     try {
         const frozen = await repository.inspect(claim);
-        const policy = vantageV2RetryPolicy({
-            actor: { companyId: claim.companyId, userId: claim.ownerId },
-            reviewId: claim.reviewId,
-            stage: "task_execution",
-            deadlineAt: claim.deadlineAt,
-            assertAuthority: query => repository.assertInTransaction(query, claim),
-        });
+        const policy = (execution: TaskExecutionAttemptContext) =>
+            vantageV2RetryPolicy({
+                actor: { companyId: claim.companyId, userId: claim.ownerId },
+                reviewId: claim.reviewId,
+                stage: "task_execution",
+                deadlineAt: claim.deadlineAt,
+                assertAuthority: query => repository.assertInTransaction(query, claim),
+                execution,
+            });
         return await withWorkspaceChatModels(
             BigInt(claim.companyId),
             { feature: "vantage", userId: claim.ownerId, enforce: false },
@@ -46,7 +48,7 @@ export async function runVantageTask(taskId: string) {
                         if (!source) throw new Error("task_source_unavailable");
                         return source.text;
                     },
-                    beforeAttempt: info => policy.beforeAttempt(info),
+                    beforeAttempt: (info, execution) => policy(execution).beforeAttempt(info),
                     model: (_turn, retry) => createVantageTaskModel(claim.deadlineAt, retry),
                     commit: (current, result) => repository.commit(current, result),
                     fail: (current, reason) => repository.fail(current, reason),

@@ -90,6 +90,11 @@ export const REVIEW_FAILURE_CODES = [
     "provider_attempt_failed",
     "provider_timeout",
     "provider_attempt_timeout",
+    "provider_input_budget_exceeded",
+    "provider_request_not_dispatched",
+    "dispatch_already_reserved_or_invalid_order",
+    "invalid_provider_attempt",
+    "structured_attempt_setup_failed",
     "validation_or_provider_failure",
     "topic_exploration_failed:timeout",
     "topic_exploration_failed:model_unavailable",
@@ -139,6 +144,7 @@ export interface WeeklyReviewFailureInput {
     compactionRepair?: unknown;
     generationShape?: unknown;
     recovery?: unknown;
+    dispatchRefusals?: unknown;
     counts?: Partial<WeeklyReviewFailureCounts>;
     provider?: unknown;
     modelAttempts?: unknown;
@@ -158,6 +164,7 @@ export interface WeeklyReviewFailureRecord {
     compactionRepair?: ReturnType<typeof sanitizeWeeklyReviewCompactionRecord>;
     generationShape?: ReturnType<typeof sanitizeWeeklyReviewShape>;
     recovery?: WeeklyReviewRecoveryRecord;
+    dispatchRefusals?: { step: WeeklyReviewRecoveryStep; code: string }[];
     counts: WeeklyReviewFailureCounts;
     provider: WeeklyReviewProviderOutcome;
     modelAttempts?: WeeklyReviewModelAttempt[];
@@ -278,8 +285,27 @@ export function weeklyReviewFailureRecord(
     const compactionRepair = sanitizeWeeklyReviewCompactionRecord(value.compactionRepair);
     const generationShape = sanitizeWeeklyReviewShape(value.generationShape);
     const recovery = sanitizeWeeklyReviewRecoveryRecord(value.recovery);
+    const dispatchRefusals = (Array.isArray(value.dispatchRefusals) ? value.dispatchRefusals : [])
+        .slice(0, 16)
+        .flatMap(item => {
+            const { step: rawStep, code } = object(item);
+            const step = sanitizeWeeklyReviewRecoveryStep(rawStep);
+            if (!step) return [];
+            const safeCode = safeWeeklyReviewFailureCode(code);
+            return [
+                {
+                    step,
+                    code:
+                        safeCode === "candidate_not_admitted"
+                            ? "provider_request_not_dispatched"
+                            : safeCode,
+                },
+            ];
+        });
     const criticalExpectations =
-        value.stage === "judge" ? safeCriticalExpectations(value.criticalExpectations) : [];
+        value.stage === "judge" || value.statusClass === "timeout"
+            ? safeCriticalExpectations(value.criticalExpectations)
+            : [];
     return {
         schemaVersion: "vantage-failure/v1",
         stage: member(
@@ -306,6 +332,7 @@ export function weeklyReviewFailureRecord(
         ...(compactionRepair ? { compactionRepair } : {}),
         ...(generationShape ? { generationShape } : {}),
         ...(recovery ? { recovery } : {}),
+        ...(dispatchRefusals.length ? { dispatchRefusals } : {}),
         counts: {
             sourceUnits: safeReviewCount(count.sourceUnits),
             evidenceBytes: safeReviewCount(count.evidenceBytes),
@@ -369,9 +396,12 @@ export type WeeklyReviewProviderStatusClass = (typeof PROVIDER_STATUS_CLASSES)[n
 export interface WeeklyReviewProviderOutcome {
     statusClass: WeeklyReviewProviderStatusClass;
     httpStatus: number | null;
+    dispatched?: boolean;
     retryAfterMs: number | null;
     finishReason: ChatProviderFinishReason | null;
     estimatedUsd?: number | null;
+    meteringIncomplete?: boolean;
+    unresolvedMaximumUsd?: number | null;
     usage: {
         inputTokens: number | null;
         outputTokens: number | null;
@@ -387,9 +417,14 @@ export function safeWeeklyReviewProviderOutcome(input: unknown): WeeklyReviewPro
     return {
         statusClass: member(value.statusClass, PROVIDER_STATUS_CLASSES, "unknown"),
         httpStatus: status !== null && status >= 100 && status <= 599 ? status : null,
+        ...(typeof value.dispatched === "boolean" ? { dispatched: value.dispatched } : {}),
         retryAfterMs: safeReviewCount(value.retryAfterMs),
         finishReason: safeChatProviderFinishReason(value.finishReason) ?? null,
         ...(value.estimatedUsd !== undefined ? { estimatedUsd: safeUsd(value.estimatedUsd) } : {}),
+        ...(value.meteringIncomplete === true ? { meteringIncomplete: true } : {}),
+        ...(value.unresolvedMaximumUsd !== undefined
+            ? { unresolvedMaximumUsd: safeUsd(value.unresolvedMaximumUsd) }
+            : {}),
         usage: {
             inputTokens: safeReviewCount(usage.inputTokens),
             outputTokens: safeReviewCount(usage.outputTokens),
@@ -414,6 +449,7 @@ export interface WeeklyReviewProviderAttempt {
     attempt: number | null;
     messageBytes: number | null;
     reservedMaximumUsd?: number | null;
+    taskExecution?: { taskId: string; attemptId: string; turn: number };
     startedAt: string | null;
     settledAt: string | null;
     status: "pending" | "settled";
@@ -428,6 +464,18 @@ export interface WeeklyReviewProviderAttempt {
 /** A positive field list prevents accidental exposure after future schema additions. */
 export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProviderAttempt {
     const value = object(input);
+    const taskTurn = safeReviewCount(value.task_turn);
+    const taskExecution =
+        value.stage === "task_execution" &&
+        typeof value.task_id === "string" &&
+        /^[a-f0-9-]{36}$/i.test(value.task_id) &&
+        typeof value.task_attempt_id === "string" &&
+        /^[a-f0-9-]{36}$/i.test(value.task_attempt_id) &&
+        taskTurn !== null &&
+        taskTurn >= 1 &&
+        taskTurn <= 6
+            ? { taskId: value.task_id, attemptId: value.task_attempt_id, turn: taskTurn }
+            : undefined;
     const recoveryStep = sanitizeWeeklyReviewRecoveryStep(value.recovery_step);
     const outcomeRecovery = object(object(value.outcome).recovery);
     const outcomeStep = sanitizeWeeklyReviewRecoveryStep(outcomeRecovery.step);
@@ -467,6 +515,7 @@ export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProvide
         settledAt: date(value.settled_at),
         status: value.settled_at == null ? "pending" : "settled",
         ...(recoveryStep ? { recoveryStep } : {}),
+        ...(taskExecution ? { taskExecution } : {}),
         outcome: {
             ...safeWeeklyReviewProviderOutcome(value.outcome),
             ...(schemaIssues.length ? { schemaIssues } : {}),

@@ -37,8 +37,9 @@ export interface WeeklyReviewRecoveryPorts {
     beforeCall(step: WeeklyReviewRecoveryStep, deadlineAt: number): Promise<void>;
     onOutcome(
         step: WeeklyReviewRecoveryStep,
-        codes: readonly WeeklyReviewRuleCode[]
-    ): Promise<void>;
+        codes: readonly WeeklyReviewRuleCode[],
+        error?: unknown
+    ): Promise<void | false>;
     /** Safe last-failure details for an outer run timer that may win before this loop exits. */
     onFailure?(snapshot: WeeklyReviewDiagnosticSnapshot): Promise<void>;
 }

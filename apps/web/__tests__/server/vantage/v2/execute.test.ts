@@ -4,6 +4,7 @@ import {
     type TaskExecutionPorts,
 } from "~/server/vantage/v2/execute";
 import { fetchWithProviderRetry } from "../../../../../../packages/llm/src/provider-retry";
+import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
 
 const result = {
     summary: "Draft",
@@ -206,6 +207,83 @@ test("a repeatedly truncated response terminalizes with a specific reason within
     expect(respond).toHaveBeenCalledTimes(6);
     expect(ports.commit).not.toHaveBeenCalled();
     expect(ports.fail).toHaveBeenCalledWith(claim, "task_output_limit");
+});
+
+test.each([
+    ["provider_input_budget_exceeded", "provider_input_budget_exceeded"],
+    ["provider_attempt_timeout", "provider_attempt_timeout"],
+    ["task_unavailable", "task_authority_revoked"],
+    ["invalid_provider_attempt", "task_journal_refused"],
+    ["review_lock_unavailable", "task_journal_unavailable"],
+])(
+    "retains the distinct pre-send refusal %s without dispatch or submission",
+    async (reason, expected) => {
+        const { claim, ports } = fixture();
+        const send = jest.fn();
+        ports.beforeAttempt = jest.fn(async () => {
+            throw new WeeklyReviewConflict(reason);
+        });
+        ports.model = (_turn, retry) => ({
+            respond: async () => {
+                try {
+                    await retry.beforeAttempt({ attempt: 1, messageBytes: 2000 });
+                } catch (cause) {
+                    throw new Error("Provider adapter could not dispatch", { cause });
+                }
+                send();
+                return { text: "", toolCalls: [call("submit_result", result)] };
+            },
+        });
+        expect(await executeVantageTask(claim, ports)).toEqual({
+            status: "failed",
+            reason: expected,
+        });
+        expect(ports.beforeAttempt).toHaveBeenCalledWith(
+            { attempt: 1, messageBytes: 2000 },
+            {
+                taskId: claim.taskId,
+                claimToken: claim.claimToken,
+                attemptId: claim.attemptId,
+                turn: 1,
+            }
+        );
+        expect(send).not.toHaveBeenCalled();
+        expect(ports.commit).not.toHaveBeenCalled();
+        expect(ports.fail).toHaveBeenCalledWith(claim, expected);
+    }
+);
+
+test("each physical retry and shorter-draft turn keeps the task claim and turn identity", async () => {
+    const { claim, ports } = fixture();
+    ports.model = (turn, retry) => ({
+        respond: async () => {
+            for (const attempt of turn === 1 ? [1, 2] : [1]) {
+                const settle = await retry.beforeAttempt({ attempt, messageBytes: 2000 });
+                await settle({
+                    statusClass: attempt === 1 && turn === 1 ? "rate_limited" : "success",
+                    httpStatus: attempt === 1 && turn === 1 ? 429 : 200,
+                    finishReason: turn === 1 ? "length" : "tool_calls",
+                });
+            }
+            return { text: "", toolCalls: turn === 1 ? [] : [call("submit_result", result)] };
+        },
+    });
+    expect(await executeVantageTask(claim, ports)).toEqual({ status: "submitted", turns: 2 });
+    expect(
+        jest.mocked(ports.beforeAttempt).mock.calls.map(([info, execution]) => ({
+            attempt: info.attempt,
+            ...execution,
+        }))
+    ).toEqual(
+        [1, 1, 2].map((turn, index) => ({
+            attempt: index === 1 ? 2 : 1,
+            taskId: claim.taskId,
+            claimToken: claim.claimToken,
+            attemptId: claim.attemptId,
+            turn,
+        }))
+    );
+    expect(ports.commit).toHaveBeenCalledTimes(1);
 });
 
 test("revocation at the conditional commit records a blocked authority outcome", async () => {

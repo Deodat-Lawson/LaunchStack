@@ -202,6 +202,27 @@ function fixture() {
                     ];
                 }
                 if (sql.startsWith("SELECT count(*)")) {
+                    const unresolved = local.attempts.filter(attempt => {
+                        if (attempt.settled_at === null) return true;
+                        const outcome = attempt.outcome as {
+                            dispatched?: boolean;
+                            statusClass?: string;
+                            usage?: {
+                                inputTokens?: number | null;
+                                outputTokens?: number | null;
+                                totalTokens?: number | null;
+                            };
+                        } | null;
+                        if (
+                            outcome?.dispatched === false ||
+                            outcome?.statusClass === "connection_failed"
+                        )
+                            return false;
+                        const { inputTokens, outputTokens, totalTokens } = outcome?.usage ?? {};
+                        if (inputTokens != null && outputTokens != null) return false;
+                        const known = inputTokens ?? outputTokens;
+                        return totalTokens == null || known == null || totalTokens < known;
+                    });
                     const lastGenerationWithSchemaIssues = [...local.attempts]
                         .reverse()
                         .find(
@@ -214,23 +235,35 @@ function fixture() {
                     return [
                         {
                             attempts: local.attempts.length,
-                            pending_attempts: local.attempts.filter(a => a.settled_at === null)
-                                .length,
-                            unpriced_attempts: local.attempts.filter(
-                                a => a.settled_at === null && a.reserved_maximum_usd === null
+                            pending_attempts: unresolved.length,
+                            unpriced_attempts: unresolved.filter(
+                                a => a.reserved_maximum_usd === null
                             ).length,
-                            known_unresolved_usd: local.attempts
-                                .filter(a => a.settled_at === null)
-                                .reduce((sum, a) => sum + Number(a.reserved_maximum_usd ?? 0), 0),
-                            unresolved_maximum_usd: local.attempts.some(
-                                a => a.settled_at === null && a.reserved_maximum_usd === null
+                            known_unresolved_usd: unresolved.reduce(
+                                (sum, a) => sum + Number(a.reserved_maximum_usd ?? 0),
+                                0
+                            ),
+                            unresolved_maximum_usd: unresolved.some(
+                                a => a.reserved_maximum_usd === null
                             )
                                 ? null
-                                : local.attempts
-                                      .filter(a => a.settled_at === null)
-                                      .reduce((sum, a) => sum + Number(a.reserved_maximum_usd), 0),
+                                : unresolved.reduce(
+                                      (sum, a) => sum + Number(a.reserved_maximum_usd),
+                                      0
+                                  ),
                             recovery_steps: local.attempts
-                                .filter(a => a.recovery_step)
+                                .filter(a => {
+                                    const outcome = a.outcome as {
+                                        dispatched?: boolean;
+                                        httpStatus?: number | null;
+                                    } | null;
+                                    return (
+                                        a.recovery_step &&
+                                        (outcome?.dispatched === true ||
+                                            (outcome?.dispatched !== false &&
+                                                outcome?.httpStatus != null))
+                                    );
+                                })
                                 .map(a => ({
                                     ...(a.recovery_step as object),
                                     codes:
@@ -769,7 +802,7 @@ it("expires uncertain runs and retains pending attempts as unknown accounting", 
     });
     expect(result.providerAttempts[0]?.status).toBe("pending");
 });
-it("crash expiry retains the sent recovery step and reserved unresolved USD", async () => {
+it("crash expiry retains uncertain spend and adds recovery history only after dispatch is confirmed", async () => {
     const f = fixture();
     const attempt = await f.repository.beginProviderAttempt(actor, id, {
         stage: "generation",
@@ -784,9 +817,9 @@ it("crash expiry retains the sent recovery step and reserved unresolved USD", as
     await f.repository.expireUncertain(actor, id);
     const result = await f.repository.status(actor, id);
     expect(result.failureRecord).toMatchObject({
-        recovery: { steps: [{ ...step, codes: [] }], timedOut: true },
         unresolvedSpend: { currency: "USD", attempts: 1, maximumUsd: 0.01234568 },
     });
+    expect(result.failureRecord?.recovery?.steps ?? []).toEqual([]);
     expect(result.providerAttempts[0]).toMatchObject({
         status: "pending",
         reservedMaximumUsd: 0.01234568,
@@ -794,6 +827,7 @@ it("crash expiry retains the sent recovery step and reserved unresolved USD", as
     expect(f.state.trace).toBeNull();
     await f.repository.completeProviderAttempt(actor, id, attempt, {
         statusClass: "success",
+        dispatched: true,
         usage: { inputTokens: 1, outputTokens: 1 },
     });
     expect((await f.repository.status(actor, id)).failureRecord).toMatchObject({
@@ -822,6 +856,61 @@ it("keeps a known reservation visible when an unpriced pending legacy call also 
             unpricedAttempts: 1,
         },
     });
+});
+it("keeps a settled provider response without usage unresolved at its reserved maximum", async () => {
+    const f = fixture();
+    const attempt = await f.repository.beginProviderAttempt(actor, id, {
+        stage: "generation",
+        attempt: 1,
+        messageBytes: 120,
+        snapshotHash: "snapshot",
+        expectedActiveId: null,
+        reservedMaximumUsd: 0.025,
+    });
+    const response = { statusClass: "success", httpStatus: 200, dispatched: true };
+    await f.repository.completeProviderAttempt(actor, id, attempt, response);
+    await f.repository.completeProviderAttempt(actor, id, attempt, response);
+    const status = await f.repository.status(actor, id);
+    expect(status.providerAttempts[0]).toMatchObject({
+        status: "settled",
+        reservedMaximumUsd: 0.025,
+        outcome: {
+            estimatedUsd: null,
+            meteringIncomplete: true,
+            unresolvedMaximumUsd: 0.025,
+        },
+    });
+    expect(status.unresolvedSpend).toEqual({
+        currency: "USD",
+        attempts: 1,
+        unpricedAttempts: 0,
+        knownMaximumUsd: 0.025,
+        maximumUsd: 0.025,
+    });
+    expect(f.state.usage).toEqual([]);
+    await f.repository.fail(actor, id, "candidate_not_admitted");
+    expect((await f.repository.status(actor, id)).failureRecord).toMatchObject({
+        unresolvedSpend: { attempts: 1, maximumUsd: 0.025 },
+    });
+});
+it("does not retain spend exposure for an attempt explicitly refused before dispatch", async () => {
+    const f = fixture();
+    const attempt = await f.repository.beginProviderAttempt(actor, id, {
+        stage: "generation",
+        attempt: 1,
+        messageBytes: 120,
+        snapshotHash: "snapshot",
+        expectedActiveId: null,
+        reservedMaximumUsd: 0.025,
+    });
+    await f.repository.completeProviderAttempt(actor, id, attempt, {
+        statusClass: "aborted",
+        httpStatus: null,
+        dispatched: false,
+    });
+    const status = await f.repository.status(actor, id);
+    expect(status.providerAttempts[0]?.outcome.meteringIncomplete).toBeUndefined();
+    expect(status.unresolvedSpend).toMatchObject({ attempts: 0, maximumUsd: 0 });
 });
 it("lists legacy failures with a safe fallback and only issues SELECTs on owner reads", async () => {
     const f = fixture();
@@ -852,7 +941,7 @@ it("lists legacy failures with a safe fallback and only issues SELECTs on owner 
     });
     expect(f.state.trace).toEqual({ synthetic: true });
     const reads = f.sqlLog.filter(item => !item.sql.startsWith("SET "));
-    expect(reads).toHaveLength(7);
+    expect(reads).toHaveLength(9);
     expect(
         reads.every(item => item.sql.startsWith("SELECT ") && !item.sql.includes("FOR UPDATE"))
     ).toBe(true);

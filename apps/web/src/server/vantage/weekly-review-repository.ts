@@ -464,6 +464,7 @@ export function createWeeklyReviewRepository(
                     result.codes.some(
                         code => recoverySelfErrors.has(code) || recoveryStopCodes.has(code)
                     ) ||
+                    result.codes.includes("judge_revision_unavailable") ||
                     !result.codes.some(code => recoveryRevisionCodes.has(code))
                 )
                     conflict();
@@ -481,7 +482,8 @@ export function createWeeklyReviewRepository(
                     (last.stage === "judge" &&
                         Number(last.recovery_slot) === 1 &&
                         !lastResult.codes.some(code => recoverySelfErrors.has(code)) &&
-                        lastResult.codes.some(code => recoveryRevisionCodes.has(code)))
+                        lastResult.codes.some(code => recoveryRevisionCodes.has(code)) &&
+                        !lastResult.codes.includes("judge_revision_unavailable"))
                 )
                     conflict();
             }
@@ -722,14 +724,16 @@ export function createWeeklyReviewRepository(
                     count(*) FILTER (WHERE outcome IS NOT NULL AND outcome->>'statusClass'<>'success')::int AS failures,
                     bool_or(stage='citation_repair') AS citation_repair,
                     bool_or(stage='format_repair') AS format_repair,
-                    count(*) FILTER (WHERE settled_at IS NULL)::int AS pending_attempts,
-                    count(*) FILTER (WHERE settled_at IS NULL AND reserved_maximum_usd IS NULL)::int AS unpriced_attempts,
-                    coalesce(sum(reserved_maximum_usd) FILTER (WHERE settled_at IS NULL),0) AS known_unresolved_usd,
-                    CASE WHEN count(*) FILTER (WHERE settled_at IS NULL AND reserved_maximum_usd IS NULL)>0
+                    count(*) FILTER (WHERE spend_unresolved)::int AS pending_attempts,
+                    count(*) FILTER (WHERE spend_unresolved AND reserved_maximum_usd IS NULL)::int AS unpriced_attempts,
+                    coalesce(sum(reserved_maximum_usd) FILTER (WHERE spend_unresolved),0) AS known_unresolved_usd,
+                    CASE WHEN count(*) FILTER (WHERE spend_unresolved AND reserved_maximum_usd IS NULL)>0
                          THEN NULL ELSE coalesce(sum(reserved_maximum_usd)
-                             FILTER (WHERE settled_at IS NULL),0) END AS unresolved_maximum_usd,
+                             FILTER (WHERE spend_unresolved),0) END AS unresolved_maximum_usd,
                     jsonb_agg(recovery_step || jsonb_build_object('codes',coalesce(outcome->'recovery'->'codes','[]'::jsonb)) ORDER BY started_at,id)
-                        FILTER (WHERE recovery_step IS NOT NULL) AS recovery_steps,
+                        FILTER (WHERE recovery_step IS NOT NULL AND
+                            (outcome->'dispatched' = 'true'::jsonb OR
+                             (outcome->'dispatched' IS NULL AND jsonb_typeof(outcome->'httpStatus') = 'number'))) AS recovery_steps,
                     (jsonb_agg(outcome->'schemaIssues' ORDER BY started_at DESC,id DESC)
                         FILTER (WHERE stage='generation' AND outcome ? 'schemaIssues'))->0 AS schema_issues,
                     (jsonb_agg(outcome->'compactionRepair' ORDER BY started_at DESC,id DESC)
@@ -742,8 +746,20 @@ export function createWeeklyReviewRepository(
                         'outputTokens',outcome->'usage'->'outputTokens','estimatedUsd',outcome->'estimatedUsd'
                     ) ORDER BY started_at,id)
                         FILTER (WHERE stage IN ('generation','citation_repair','format_repair','judge')) AS model_attempts
-               FROM pdr_ai_v2_vantage_weekly_review_provider_attempts
-              WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid`,
+               FROM (
+                   SELECT *, settled_at IS NULL OR (
+                       coalesce(outcome->>'dispatched','true')<>'false'
+                       AND coalesce(outcome->>'statusClass','unknown')<>'connection_failed'
+                       AND (outcome->'usage'->>'inputTokens' IS NULL OR outcome->'usage'->>'outputTokens' IS NULL)
+                       AND NOT (outcome->'usage'->>'totalTokens' IS NOT NULL
+                           AND (outcome->'usage'->>'inputTokens' IS NOT NULL OR outcome->'usage'->>'outputTokens' IS NOT NULL)
+                           AND (outcome->'usage'->>'totalTokens')::numeric >= coalesce(
+                               (outcome->'usage'->>'inputTokens')::numeric,
+                               (outcome->'usage'->>'outputTokens')::numeric))
+                   ) AS spend_unresolved
+                   FROM pdr_ai_v2_vantage_weekly_review_provider_attempts
+                   WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid
+               ) attempts`,
             [actor.companyId, actor.userId, id]
         );
         const [latest] = await query(
@@ -1617,13 +1633,34 @@ export function createWeeklyReviewRepository(
                 attempt: number;
                 messageBytes: number | null;
                 reservedMaximumUsd?: number;
+                taskExecution?: {
+                    taskId: string;
+                    claimToken: string;
+                    attemptId: string;
+                    turn: number;
+                };
             }
         ): Promise<string> {
             if (!VANTAGE_V2_MODEL_STAGES.includes(input.stage))
                 throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            const execution = input.taskExecution;
+            if (
+                (input.stage === "task_execution") !== (execution !== undefined) ||
+                (execution &&
+                    (!Number.isSafeInteger(input.attempt) ||
+                        input.attempt < 1 ||
+                        input.attempt > 3 ||
+                        !z.string().uuid().safeParse(execution.taskId).success ||
+                        !z.string().uuid().safeParse(execution.claimToken).success ||
+                        !z.string().uuid().safeParse(execution.attemptId).success ||
+                        !Number.isSafeInteger(execution.turn) ||
+                        execution.turn < 1 ||
+                        execution.turn > 6))
+            )
+                throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
             const attemptId = randomUUID();
             await query(
-                "INSERT INTO pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,message_bytes,reserved_maximum_usd) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5,$6,$7,$8::numeric)",
+                "INSERT INTO pdr_ai_v2_vantage_weekly_review_provider_attempts(id,run_id,company_id,owner_id,stage,attempt_ordinal,message_bytes,reserved_maximum_usd,task_id,task_claim_token,task_attempt_id,task_turn) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5,$6,$7,$8::numeric,$9::uuid,$10::uuid,$11::uuid,$12)",
                 [
                     attemptId,
                     id,
@@ -1637,6 +1674,10 @@ export function createWeeklyReviewRepository(
                     input.reservedMaximumUsd >= 0
                         ? Math.ceil(input.reservedMaximumUsd * 100_000_000) / 100_000_000
                         : null,
+                    execution?.taskId ?? null,
+                    execution?.claimToken ?? null,
+                    execution?.attemptId ?? null,
+                    execution?.turn ?? null,
                 ]
             );
             return attemptId;
@@ -1654,19 +1695,31 @@ export function createWeeklyReviewRepository(
                 const row = await rowFor(query, actor, id, true);
                 const attempt = requireRow(
                     await query(
-                        "SELECT outcome,settled_at FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE id=$1::uuid AND run_id=$2::uuid AND company_id=$3::bigint AND owner_id=$4 FOR UPDATE",
+                        "SELECT outcome,settled_at,reserved_maximum_usd FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE id=$1::uuid AND run_id=$2::uuid AND company_id=$3::bigint AND owner_id=$4 FOR UPDATE",
                         [attemptId, id, actor.companyId, actor.userId]
                     )
                 );
                 const safe = safeWeeklyReviewProviderOutcome(outcome);
+                Reflect.deleteProperty(safe, "meteringIncomplete");
+                Reflect.deleteProperty(safe, "unresolvedMaximumUsd");
+                let { inputTokens, outputTokens } = safe.usage;
+                const totalTokens = safe.usage.totalTokens;
+                if (totalTokens !== null) {
+                    if (
+                        inputTokens === null &&
+                        outputTokens !== null &&
+                        totalTokens >= outputTokens
+                    )
+                        inputTokens = totalTokens - outputTokens;
+                    if (outputTokens === null && inputTokens !== null && totalTokens >= inputTokens)
+                        outputTokens = totalTokens - inputTokens;
+                }
                 const estimatedUsd =
-                    usageIdentity?.pricing &&
-                    safe.usage.inputTokens !== null &&
-                    safe.usage.outputTokens !== null
+                    usageIdentity?.pricing && inputTokens !== null && outputTokens !== null
                         ? priceUsage(
                               {
-                                  inputTokens: safe.usage.inputTokens,
-                                  outputTokens: safe.usage.outputTokens,
+                                  inputTokens,
+                                  outputTokens,
                                   ...(safe.usage.cachedInputTokens !== null
                                       ? { cachedInputTokens: safe.usage.cachedInputTokens }
                                       : {}),
@@ -1674,6 +1727,10 @@ export function createWeeklyReviewRepository(
                               usageIdentity.pricing
                           )
                         : null;
+                const meteringIncomplete =
+                    (inputTokens === null || outputTokens === null) &&
+                    safe.dispatched !== false &&
+                    safe.statusClass !== "connection_failed";
                 if (attempt.settled_at != null) {
                     const previousReceipt = safeWeeklyReviewProviderOutcome(
                         storedJson(attempt.outcome)
@@ -1681,13 +1738,32 @@ export function createWeeklyReviewRepository(
                     const incomingReceipt = { ...safe };
                     Reflect.deleteProperty(previousReceipt, "estimatedUsd");
                     Reflect.deleteProperty(incomingReceipt, "estimatedUsd");
+                    Reflect.deleteProperty(previousReceipt, "meteringIncomplete");
+                    Reflect.deleteProperty(incomingReceipt, "meteringIncomplete");
+                    Reflect.deleteProperty(previousReceipt, "unresolvedMaximumUsd");
+                    Reflect.deleteProperty(incomingReceipt, "unresolvedMaximumUsd");
                     if (hash(previousReceipt) !== hash(incomingReceipt))
                         throw new WeeklyReviewConflict("provider_attempt_already_settled");
                     return;
                 }
                 await query(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts SET outcome=$2::jsonb,settled_at=clock_timestamp() WHERE id=$1::uuid AND settled_at IS NULL",
-                    [attemptId, JSON.stringify({ ...safe, estimatedUsd })]
+                    [
+                        attemptId,
+                        JSON.stringify({
+                            ...safe,
+                            estimatedUsd,
+                            ...(meteringIncomplete
+                                ? {
+                                      meteringIncomplete: true,
+                                      unresolvedMaximumUsd:
+                                          attempt.reserved_maximum_usd == null
+                                              ? null
+                                              : Number(attempt.reserved_maximum_usd),
+                                  }
+                                : {}),
+                        }),
+                    ]
                 );
                 if (usageIdentity)
                     await recordWeeklyReviewAttemptUsage(query, actor, safe.usage, usageIdentity);
@@ -1699,6 +1775,9 @@ export function createWeeklyReviewRepository(
                         provider: accounting.provider,
                         modelAttempts: accounting.modelAttempts,
                         unresolvedSpend: accounting.unresolvedSpend,
+                        ...(previous.code === "dispatch_uncertain_expired"
+                            ? { recovery: accounting.recovery }
+                            : {}),
                         counts: {
                             ...previous.counts,
                             providerAttempts: safeReviewCount(accounting.totals?.attempts),
@@ -2194,23 +2273,25 @@ export function createWeeklyReviewRepository(
             return summaries;
         },
         async status(actor: WeeklyReviewActor, id: string) {
-            const { row, manifest, attempts } = await transact(async query => {
+            const { row, manifest, attempts, unresolvedSpend } = await transact(async query => {
                 const row = await rowFor(query, actor, id);
                 const [manifest] = await query(
                     "SELECT snapshot_commitment->'judgeDeployment' AS judge_deployment FROM pdr_ai_v2_vantage_weekly_review_run_manifests WHERE run_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3",
                     [id, actor.companyId, actor.userId]
                 );
                 const attempts = await query(
-                    "SELECT id,stage,attempt_ordinal,message_bytes,reserved_maximum_usd,started_at,settled_at,outcome,recovery_slot,recovery_step FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid ORDER BY started_at DESC,id DESC LIMIT 257",
+                    "SELECT id,stage,attempt_ordinal,message_bytes,reserved_maximum_usd,started_at,settled_at,outcome,recovery_slot,recovery_step,task_id,task_attempt_id,task_turn FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE company_id=$1::bigint AND owner_id=$2 AND run_id=$3::uuid ORDER BY started_at DESC,id DESC LIMIT 257",
                     [actor.companyId, actor.userId, id]
                 );
-                return { row, manifest, attempts };
+                const { unresolvedSpend } = await attemptAccounting(query, actor, id);
+                return { row, manifest, attempts, unresolvedSpend };
             }, "READ ONLY");
             return {
                 ...(await visibleRunSummary(actor, row)),
                 judgeDeployment: readJudgeDeploymentDiagnostics(manifest?.judge_deployment),
                 providerAttempts: attempts.slice(0, 256).map(weeklyReviewProviderAttempt),
                 providerAttemptsTruncated: attempts.length > 256,
+                unresolvedSpend,
             };
         },
         decide(

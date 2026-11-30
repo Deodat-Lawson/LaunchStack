@@ -249,10 +249,33 @@ export async function generateWeeklyReview(
     let compactionRepair: WeeklyReviewCompactionRecord | undefined;
     let generationShape: WeeklyReviewShape | undefined;
     let recoveryStep: WeeklyReviewRecoveryStep | undefined;
-    let recovery: WeeklyReviewRecoveryRecord = { steps: [] };
+    const dispatchedRecovery = new Map<string, WeeklyReviewRecoveryRecord["steps"][number]>();
+    const dispatchRefusals = new Map<
+        string,
+        NonNullable<WeeklyReviewFailureRecord["dispatchRefusals"]>[number]
+    >();
+    let activeProviderStage: WeeklyReviewProviderStage | undefined;
     const completedRecoveryAttempts = new Map<string, string>();
     const recoveryKey = (step: WeeklyReviewRecoveryStep) =>
         `${step.generation}:${step.revision}:${step.stage}:${step.judgeAttempt ?? 1}`;
+    const recordDispatchRefusal = (step: WeeklyReviewRecoveryStep, error: unknown) => {
+        const code = safeWeeklyReviewFailureCode(
+            error instanceof WeeklyReviewConflict
+                ? error.code
+                : error instanceof Error && error.name === "StructuredAttemptSetupError"
+                  ? "structured_attempt_setup_failed"
+                  : error instanceof Error
+                    ? error.message
+                    : error
+        );
+        const key = recoveryKey(step);
+        if (!dispatchRefusals.has(key)) {
+            dispatchRefusals.set(key, {
+                step,
+                code: code === "candidate_not_admitted" ? "provider_request_not_dispatched" : code,
+            });
+        }
+    };
     let lastRecoveryCodes: readonly WeeklyReviewRuleCode[] = [];
     let lastRecoveryFailureStage: WeeklyReviewRecoveryStep["stage"] | undefined;
     let lastRecoveryFailure: WeeklyReviewDiagnosticSnapshot | undefined;
@@ -291,6 +314,13 @@ export async function generateWeeklyReview(
                 ? { maxAttempts: 1 as const }
                 : {}),
             deadlineAt: Math.min(runDeadlineAt, deadlineAt),
+            onDispatch() {
+                activeProviderStage = kind;
+                if (recoveryStep?.stage === kind) {
+                    const key = recoveryKey(recoveryStep);
+                    dispatchedRecovery.set(key, { ...recoveryStep, codes: [] });
+                }
+            },
             async beforeAttempt(info) {
                 checkRun();
                 const isRepair = kind === "citation_repair" || kind === "format_repair";
@@ -325,6 +355,7 @@ export async function generateWeeklyReview(
                     outcome: ChatProviderAttemptOutcome,
                     usageIdentity?: ChatProviderAttemptUsageIdentity
                 ) => {
+                    if (activeProviderStage === kind) activeProviderStage = undefined;
                     lastOutcome = outcome;
                     if (outcome.statusClass !== "success") providerFailures++;
                     await repository.completeProviderAttempt(
@@ -336,7 +367,8 @@ export async function generateWeeklyReview(
                     );
                     if (kind === "generation" && outcome.statusClass === "success")
                         generationAttemptId = attemptId;
-                    if (step) completedRecoveryAttempts.set(recoveryKey(step), attemptId);
+                    if (step && dispatchedRecovery.has(recoveryKey(step)))
+                        completedRecoveryAttempts.set(recoveryKey(step), attemptId);
                 };
                 try {
                     checkRun();
@@ -347,6 +379,7 @@ export async function generateWeeklyReview(
                     await settle({
                         statusClass: Date.now() >= policy.deadlineAt ? "deadline" : "aborted",
                         httpStatus: null,
+                        dispatched: false,
                     });
                     throw error;
                 }
@@ -437,17 +470,23 @@ export async function generateWeeklyReview(
         },
         onOutcome: async (
             step: WeeklyReviewRecoveryStep,
-            codes: readonly WeeklyReviewRuleCode[]
+            codes: readonly WeeklyReviewRuleCode[],
+            error?: unknown
         ) => {
+            const key = recoveryKey(step);
+            if (!dispatchedRecovery.has(key)) {
+                if (error || codes.length) recordDispatchRefusal(step, error ?? codes[0]);
+                return false as const;
+            }
             const safe = sanitizeWeeklyReviewRecoveryRecord({ steps: [{ ...step, codes }] });
             if (!safe?.steps.length)
                 throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
-            recovery = { steps: [...recovery.steps, ...safe.steps] };
+            dispatchedRecovery.set(key, safe.steps[0]!);
             if (safe.steps[0]!.codes.length) {
                 lastRecoveryCodes = safe.steps[0]!.codes;
                 lastRecoveryFailureStage = step.stage;
             }
-            const attemptId = completedRecoveryAttempts.get(recoveryKey(step));
+            const attemptId = completedRecoveryAttempts.get(key);
             if (attemptId)
                 await repository.recordProviderRecoveryOutcome(current, reserved.id, attemptId, {
                     step,
@@ -766,16 +805,21 @@ export async function generateWeeklyReview(
         const finalRules = snapshot
             ? [...snapshot.ruleCodes, ...(timedOut ? ["review_deadline_exceeded" as const] : [])]
             : lastRecoveryCodes;
+        if (recoveryStep && !dispatchedRecovery.has(recoveryKey(recoveryStep)))
+            recordDispatchRefusal(recoveryStep, error);
         const diagnostic = weeklyReviewFailureRecord(code, {
-            stage: snapshot?.stage ?? failureStage,
+            stage: timedOut
+                ? (activeProviderStage ?? failureStage)
+                : (snapshot?.stage ?? failureStage),
             compactionRepair: snapshot?.compactionRepair ?? compactionRepair,
             generationShape: snapshot?.generationShape ?? generationShape,
             schemaIssues: snapshot?.schemaIssues,
             criticalExpectations: snapshot?.criticalExpectations,
-            recovery: snapshot?.recovery ?? {
-                ...recovery,
-                ...(Date.now() >= runDeadlineAt ? { timedOut: true } : {}),
+            recovery: {
+                steps: [...dispatchedRecovery.values()],
+                ...(timedOut ? { timedOut: true } : {}),
             },
+            dispatchRefusals: [...dispatchRefusals.values()],
             ...(snapshot
                 ? {
                       statusClass:

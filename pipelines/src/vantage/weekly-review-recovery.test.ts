@@ -75,7 +75,7 @@ const candidate = (): WeeklyReviewV21 => ({
         },
     ],
 });
-function judgment(request: JudgeRequest, verdict: "met" | "partial" = "met") {
+function judgment(request: JudgeRequest, verdict: "met" | "partial" | "missed" = "met") {
     const source = request.input.scenario.documents[0]!,
         output = request.outputUnits[0]!;
     const evidence = [
@@ -334,7 +334,7 @@ describe("bounded frozen-evidence recovery", () => {
         expect(f.invoke).not.toHaveBeenCalled();
         expect(f.beforeCall).not.toHaveBeenCalled();
     });
-    it("revises a valid coverage-only failure with frozen IDs even when each expectation was met", async () => {
+    it("regenerates without a revision when coverage fails but every expectation was met", async () => {
         const evaluate = evaluationModule.evaluateVantage;
         vi.spyOn(evaluationModule, "evaluateVantage").mockImplementationOnce(
             async (input, options) => {
@@ -357,23 +357,19 @@ describe("bounded frozen-evidence recovery", () => {
         );
         const f = fixture(async request => judgment(request));
         const result = await runWeeklyReviewV21(input(), f.ports);
-        expect(result.evidence.recovery?.accepted?.revision).toBe(1);
+        expect(result.evidence.recovery?.accepted).toMatchObject({ generation: 2, revision: 0 });
         expect(f.invoke).toHaveBeenCalledTimes(2);
         const messages = f.invoke.mock.calls[1] as unknown as [
             unknown,
             unknown,
             { content: unknown }[],
         ];
-        const revision = JSON.parse(String(messages[2].at(-1)!.content));
-        expect(revision.findings).toEqual([
-            {
-                expectationId: "required-0",
-                sourceRefs: [ref],
-                status: "review_required",
-                reason: "Review the material facts and qualifications in this frozen source for missing coverage.",
-            },
-        ]);
-        expect(JSON.stringify(revision.findings)).not.toContain("score");
+        const regeneration = JSON.parse(String(messages[2].at(-1)!.content));
+        expect(regeneration).not.toHaveProperty("findings");
+        expect(f.steps.some(step => step.revision === 1)).toBe(false);
+        expect(f.outcomes.find(entry => entry.step.stage === "judge")?.codes).toContain(
+            "judge_revision_unavailable"
+        );
     });
 
     it.each(["provider-error", "timeout", "cancelled"])(
@@ -396,6 +392,38 @@ describe("bounded frozen-evidence recovery", () => {
             expect(f.invoke).toHaveBeenCalledTimes(1);
             expect(weeklyReviewDiagnosticSnapshot(error)?.ruleCodes).toContain(code);
             expect(weeklyReviewDiagnosticSnapshot(error)?.recovery?.steps).toHaveLength(2);
+        }
+    );
+    it.each(["violated", "uncertain", "unassessed"] as const)(
+        "does not forward a %s expectation as missing or partial",
+        async verdict => {
+            const evaluate = evaluationModule.evaluateVantage;
+            vi.spyOn(evaluationModule, "evaluateVantage").mockImplementationOnce(
+                async (input, options) => {
+                    const result = await evaluate(input, options);
+                    options?.onDiagnostic?.({
+                        ruleCodes: ["judge_critical_expectation_missed"],
+                    });
+                    return {
+                        ...result,
+                        verdict: "fail",
+                        expectations: result.expectations.map(item => ({ ...item, verdict })),
+                    };
+                }
+            );
+            const f = fixture(async request => judgment(request));
+            const result = await runWeeklyReviewV21(input(), f.ports);
+            expect(result.evidence.recovery?.accepted).toMatchObject({
+                generation: 2,
+                revision: 0,
+            });
+            expect(f.steps.some(step => step.revision === 1)).toBe(false);
+            const messages = f.invoke.mock.calls[1] as unknown as [
+                unknown,
+                unknown,
+                { content: unknown }[],
+            ];
+            expect(JSON.parse(String(messages[2].at(-1)!.content))).not.toHaveProperty("findings");
         }
     );
     it.each(["quote", "parse"])("retries a Judge %s self-error once", async mode => {
@@ -431,34 +459,37 @@ describe("bounded frozen-evidence recovery", () => {
         expect(f.outcomes.some(entry => entry.codes.includes("invalid-judgment"))).toBe(true);
     });
 
-    it("revises from exact frozen expectations and private findings then admits", async () => {
-        let count = 0;
-        const f = fixture(async request => judgment(request, ++count === 1 ? "partial" : "met"));
-        const answer = await runWeeklyReviewV21(input(), f.ports);
-        expect(f.invoke).toHaveBeenCalledTimes(2);
-        expect(answer.evidence.recovery?.accepted).toEqual({
-            generation: 1,
-            revision: 1,
-            stage: "judge",
-            judgeAttempt: 1,
-        });
-        const messages = f.invoke.mock.calls[1] as unknown as [
-            unknown,
-            unknown,
-            { content: unknown }[],
-        ];
-        const request = JSON.parse(String(messages[2].at(-1)!.content));
-        expect(request.findings).toEqual([
-            {
-                expectationId: "required-0",
-                sourceRefs: [ref],
-                status: "partial",
-                reason: "Missing explicit approved rollback owner condition.",
-            },
-        ]);
-        expect(request).not.toHaveProperty("score");
-        expect(request).not.toHaveProperty("verdict");
-    });
+    it.each(["partial", "missed"] as const)(
+        "revises only a %s frozen expectation with its private reason then admits",
+        async verdict => {
+            let count = 0;
+            const f = fixture(async request => judgment(request, ++count === 1 ? verdict : "met"));
+            const answer = await runWeeklyReviewV21(input(), f.ports);
+            expect(f.invoke).toHaveBeenCalledTimes(2);
+            expect(answer.evidence.recovery?.accepted).toEqual({
+                generation: 1,
+                revision: 1,
+                stage: "judge",
+                judgeAttempt: 1,
+            });
+            const messages = f.invoke.mock.calls[1] as unknown as [
+                unknown,
+                unknown,
+                { content: unknown }[],
+            ];
+            const request = JSON.parse(String(messages[2].at(-1)!.content));
+            expect(request.findings).toEqual([
+                {
+                    expectationId: "required-0",
+                    sourceRefs: [ref],
+                    status: verdict === "missed" ? "missing" : "partial",
+                    reason: "Missing explicit approved rollback owner condition.",
+                },
+            ]);
+            expect(request).not.toHaveProperty("score");
+            expect(request).not.toHaveProperty("verdict");
+        }
+    );
 
     it("bounds per-expectation revision reasons and strips judgments from the Generator payload", async () => {
         let count = 0;
@@ -492,7 +523,7 @@ describe("bounded frozen-evidence recovery", () => {
         );
     });
 
-    it("keeps aggregate coverage judgment out of expectation revision reasons", async () => {
+    it("does not forward aggregate coverage judgment as a revision finding", async () => {
         const evaluate = evaluationModule.evaluateVantage;
         vi.spyOn(evaluationModule, "evaluateVantage").mockImplementationOnce(
             async (input, options) => {
@@ -521,14 +552,8 @@ describe("bounded frozen-evidence recovery", () => {
             { content: unknown }[],
         ];
         const payload = JSON.parse(String(messages[2].at(-1)!.content));
-        expect(payload.findings).toEqual([
-            {
-                expectationId: "required-0",
-                sourceRefs: [ref],
-                status: "review_required",
-                reason: "Review the material facts and qualifications in this frozen source for missing coverage.",
-            },
-        ]);
+        expect(payload).not.toHaveProperty("findings");
+        expect(f.steps.some(step => step.revision === 1)).toBe(false);
         expect(JSON.stringify(payload)).not.toContain("Overall verdict");
     });
 
@@ -540,6 +565,10 @@ describe("bounded frozen-evidence recovery", () => {
             reason: "Missing the explicit rollback condition.",
         };
         expect(WeeklyReviewRevisionFindingSchema.safeParse(finding).success).toBe(true);
+        for (const status of ["met", "conflicting", "uncertain", "review_required", "unassessed"])
+            expect(
+                WeeklyReviewRevisionFindingSchema.safeParse({ ...finding, status }).success
+            ).toBe(false);
         for (const extra of [{ verdict: "fail" }, { score: 1 }, { overallJudgment: "reject" }])
             expect(
                 WeeklyReviewRevisionFindingSchema.safeParse({ ...finding, ...extra }).success

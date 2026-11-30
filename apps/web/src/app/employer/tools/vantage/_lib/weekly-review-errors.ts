@@ -75,7 +75,9 @@ export function useWeeklyReviewFailureText() {
         const steps = failure.recovery?.steps ?? [];
         const recoverySummary = steps.length
             ? t("recoverySummary", {
-                  generations: Math.max(...steps.map(step => step.generation)),
+                  generations: steps.filter(
+                      step => step.stage === "generation" && step.revision === 0
+                  ).length,
                   revisions: new Set(
                       steps
                           .filter(step => step.revision === 1 && step.stage === "generation")
@@ -90,7 +92,7 @@ export function useWeeklyReviewFailureText() {
         const describe = () => {
             if (failure.statusClass === "authority") return t("authority");
             if (failure.statusClass === "budget") return t("budget");
-            if (failure.statusClass === "timeout") return t("timeout");
+            if (failure.statusClass === "timeout") return t("timeout", { stage: failure.stage });
             if (failure.statusClass === "provider") return t("provider");
             const validatorCodes = Array.isArray(failure.validatorCodes)
                 ? failure.validatorCodes

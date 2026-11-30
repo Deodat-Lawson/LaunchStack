@@ -90,6 +90,10 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         recoveryStep: jsonb("recovery_step"),
         messageBytes: integer("message_bytes"),
         reservedMaximumUsd: numeric("reserved_maximum_usd", { precision: 18, scale: 8 }),
+        taskId: uuid("task_id"),
+        taskClaimToken: uuid("task_claim_token"),
+        taskAttemptId: uuid("task_attempt_id"),
+        taskTurn: integer("task_turn"),
         outcome: jsonb("outcome"),
         startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
         settledAt: timestamp("settled_at", { withTimezone: true }),
@@ -137,6 +141,14 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
             "vantage_review_provider_attempt_reserved_maximum",
             sql`${t.reservedMaximumUsd} IS NULL OR (${t.reservedMaximumUsd}>=0 AND ${t.reservedMaximumUsd}<>'NaN'::numeric)`
         ),
+        taskExecutionValid: check(
+            "vantage_review_task_attempt_context",
+            sql`(${t.taskId} IS NULL AND ${t.taskClaimToken} IS NULL AND ${t.taskAttemptId} IS NULL AND ${t.taskTurn} IS NULL) OR
+                (${t.stage}='task_execution' AND ${t.taskId} IS NOT NULL AND ${t.taskClaimToken} IS NOT NULL AND ${t.taskAttemptId} IS NOT NULL AND ${t.taskTurn} IS NOT NULL AND ${t.taskTurn} BETWEEN 1 AND 6)`
+        ),
+        taskExecutionOnce: uniqueIndex("vantage_review_task_execution_attempt_once")
+            .on(t.taskId, t.taskAttemptId, t.taskTurn, t.attemptOrdinal)
+            .where(sql`${t.taskId} IS NOT NULL`),
         outcomeValid: check(
             "vantage_review_provider_attempt_settlement",
             sql`(${t.settledAt} IS NULL) = (${t.outcome} IS NULL)`

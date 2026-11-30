@@ -1,155 +1,212 @@
 "use client";
 
-import React, { type FormEvent, useState } from "react";
-import { Mail, MessageSquare } from "lucide-react";
+import { type ChangeEvent, type FormEvent, useId, useRef, useState } from "react";
 import emailjs from "@emailjs/browser";
+import { Send } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
+import { cn } from "~/lib/utils";
+
+import s from "./contact.module.css";
 
 /*
- * The contact form, as it works today: it sends through EmailJS to the
- * team's inbox (the service, template and public key are EmailJS's public
- * identifiers, meant to be in the page).
+ * The contact form. It sends as it always has: through EmailJS to the team's
+ * inbox, with the same service, template, public key (EmailJS's public
+ * identifiers, meant to be in the page) and template fields, and it reports
+ * success only once EmailJS has accepted the message.
  *
- * Its labels are still the English they were before the site had two
- * languages; they belong in the contact page's catalogue (contactPage),
- * with the page built around this form.
+ * Its words arrive as props in the page's language (contactPage). It checks
+ * the fields itself, so each problem is said in that language, next to its
+ * field, and the first field to fix takes focus.
+ *
+ * Without JavaScript nothing can send it. Its method is POST so that a
+ * submit then never puts what was typed into the address bar, the history or
+ * a server log, as a GET's query string would.
  */
 
-interface ContactForm {
-    from_name: string;
-    to_name: string;
-    from_email: string;
+export interface ContactWords {
+    /** The form's heading, for screen readers. */
+    title: string;
+    name: string;
+    email: string;
+    emailHint: string;
     subject: string;
     message: string;
+    send: string;
+    sending: string;
+    sent: string;
+    failed: string;
+    errors: {
+        name: string;
+        email: string;
+        emailInvalid: string;
+        subject: string;
+        message: string;
+    };
 }
 
-const EMPTY: ContactForm = {
-    from_name: "",
-    from_email: "",
-    to_name: "Launchstack Support",
-    subject: "",
-    message: "",
-};
+type Field = "from_name" | "from_email" | "subject" | "message";
+const FIELDS: Field[] = ["from_name", "from_email", "subject", "message"];
+type Values = Record<Field, string>;
+const EMPTY: Values = { from_name: "", from_email: "", subject: "", message: "" };
 
-function Field({
-    label,
-    name,
-    value,
-    onChange,
-    type = "text",
-}: {
-    label: string;
-    name: keyof ContactForm;
-    value: string;
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    type?: string;
-}) {
-    return (
-        <div className="flex flex-col gap-1.5">
-            <label
-                className="text-ink-3 text-xs font-semibold uppercase tracking-[0.06em]"
-                htmlFor={name}
-            >
-                {label}
-            </label>
-            <Input id={name} name={name} type={type} value={value} onChange={onChange} required />
-        </div>
+const EMAIL = /^\S+@\S+\.\S+$/;
+
+function problems(values: Values, words: ContactWords): Partial<Record<Field, string>> {
+    const found: Partial<Record<Field, string>> = {};
+    if (!values.from_name.trim()) found.from_name = words.errors.name;
+    if (!values.from_email.trim()) found.from_email = words.errors.email;
+    else if (!EMAIL.test(values.from_email.trim())) found.from_email = words.errors.emailInvalid;
+    if (!values.subject.trim()) found.subject = words.errors.subject;
+    if (!values.message.trim()) found.message = words.errors.message;
+    return found;
+}
+
+export function ContactForm({ words }: { words: ContactWords }) {
+    const id = useId();
+    const [values, setValues] = useState<Values>(EMPTY);
+    const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+    const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+    const fields = useRef<Partial<Record<Field, HTMLInputElement | HTMLTextAreaElement | null>>>(
+        {}
     );
-}
+    const sending = status === "sending";
 
-export function ContactForm() {
-    const [formData, setFormData] = useState<ContactForm>(EMPTY);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
-
-    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        setIsSubmitting(true);
+    async function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (sending) return;
+        const found = problems(values, words);
+        setErrors(found);
+        const first = FIELDS.find(field => found[field]);
+        if (first) {
+            setStatus("idle");
+            fields.current[first]?.focus();
+            return;
+        }
+        setStatus("sending");
         try {
             await emailjs.send(
                 "service_q0kr5dd",
                 "template_vaka75k",
-                formData as unknown as Record<string, unknown>,
+                { ...values, to_name: "Launchstack Support" },
                 { publicKey: "DSuoTHVw3sJe7tFVJ" }
             );
-            setSubmitStatus("success");
-            setFormData(EMPTY);
+            setStatus("sent");
+            setValues(EMPTY);
         } catch {
-            setSubmitStatus("error");
-        } finally {
-            setIsSubmitting(false);
-            setTimeout(() => setSubmitStatus("idle"), 5000);
+            setStatus("failed");
         }
-    };
+    }
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
-    };
+    function change(field: Field) {
+        return (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+            const { value } = event.target;
+            setValues(previous => ({ ...previous, [field]: value }));
+            // A problem goes away as it is fixed; a sent or failed note, once the next message starts.
+            if (errors[field]) setErrors(previous => ({ ...previous, [field]: undefined }));
+            if (status === "sent" || status === "failed") setStatus("idle");
+        };
+    }
+
+    /** What a field is described by: its problem when it has one, else its hint if it has one. */
+    function describedBy(field: Field, hint = false): string | undefined {
+        if (errors[field]) return `${id}-${field}-error`;
+        return hint ? `${id}-${field}-hint` : undefined;
+    }
+
+    function problem(field: Field) {
+        return errors[field] ? (
+            <p id={`${id}-${field}-error`} className={s.error}>
+                {errors[field]}
+            </p>
+        ) : null;
+    }
+
+    const field = (name: Field) => ({
+        id: `${id}-${name}`,
+        name,
+        value: values[name],
+        onChange: change(name),
+        "aria-invalid": errors[name] ? true : undefined,
+        ref: (element: HTMLInputElement | HTMLTextAreaElement | null) => {
+            fields.current[name] = element;
+        },
+    });
 
     return (
         <form
-            onSubmit={event => void handleSubmit(event)}
-            className="border-line bg-panel flex max-w-xl flex-col gap-4 rounded-[var(--r-lg)] border p-7"
+            className={s.form}
+            noValidate
+            method="post"
+            aria-labelledby={`${id}-title`}
+            aria-busy={sending || undefined}
+            onSubmit={event => void submit(event)}
         >
-            <h2 className="text-ink flex items-center gap-2.5 text-lg font-semibold">
-                <MessageSquare aria-hidden="true" size={18} className="text-brand" />
-                Contact us
+            <h2 id={`${id}-title`} className="sr-only">
+                {words.title}
             </h2>
-            <Field
-                label="Name"
-                name="from_name"
-                value={formData.from_name}
-                onChange={handleChange}
-            />
-            <Field
-                label="Email"
-                name="from_email"
-                type="email"
-                value={formData.from_email}
-                onChange={handleChange}
-            />
-            <Field
-                label="Subject"
-                name="subject"
-                value={formData.subject}
-                onChange={handleChange}
-            />
-            <div className="flex flex-col gap-1.5">
-                <label
-                    className="text-ink-3 text-xs font-semibold uppercase tracking-[0.06em]"
-                    htmlFor="message"
-                >
-                    Message
-                </label>
-                <Textarea
-                    id="message"
-                    name="message"
-                    value={formData.message}
-                    onChange={handleChange}
-                    rows={5}
-                    required
-                    className="min-h-[120px] resize-y"
+            <div className={s.field}>
+                <label htmlFor={`${id}-from_name`}>{words.name}</label>
+                <Input
+                    {...field("from_name")}
+                    autoComplete="name"
+                    aria-describedby={describedBy("from_name")}
+                    className="h-11"
                 />
+                {problem("from_name")}
             </div>
-            <Button type="submit" size="lg" disabled={isSubmitting} className="self-start">
-                <Mail aria-hidden="true" />
-                {isSubmitting ? "Sending…" : "Send message"}
-            </Button>
-            <p role="status" className="text-sm">
-                {submitStatus === "success" ? (
-                    <span className="text-success-ink">
-                        Message sent successfully! We&rsquo;ll get back to you soon.
-                    </span>
-                ) : submitStatus === "error" ? (
-                    <span className="text-danger-ink">
-                        Oops! Something went wrong. Please try again.
-                    </span>
-                ) : null}
-            </p>
+            <div className={s.field}>
+                <label htmlFor={`${id}-from_email`}>{words.email}</label>
+                <Input
+                    {...field("from_email")}
+                    type="email"
+                    autoComplete="email"
+                    aria-describedby={describedBy("from_email", true)}
+                    className="h-11"
+                />
+                {problem("from_email") ?? (
+                    <p id={`${id}-from_email-hint`} className={s.hint}>
+                        {words.emailHint}
+                    </p>
+                )}
+            </div>
+            <div className={cn(s.field, s.wide)}>
+                <label htmlFor={`${id}-subject`}>{words.subject}</label>
+                <Input
+                    {...field("subject")}
+                    aria-describedby={describedBy("subject")}
+                    className="h-11"
+                />
+                {problem("subject")}
+            </div>
+            <div className={cn(s.field, s.wide)}>
+                <label htmlFor={`${id}-message`}>{words.message}</label>
+                <Textarea
+                    {...field("message")}
+                    rows={6}
+                    aria-describedby={describedBy("message")}
+                    className="min-h-[148px] resize-y"
+                />
+                {problem("message")}
+            </div>
+            <div className={cn(s.wide, s.actions)}>
+                <Button type="submit" size="lg" aria-disabled={sending || undefined}>
+                    {sending ? words.sending : words.send}
+                    <Send aria-hidden="true" className="size-[15px]" />
+                </Button>
+                <p
+                    role="status"
+                    className={cn(
+                        s.status,
+                        status === "sent" && s.sent,
+                        status === "failed" && s.failed
+                    )}
+                >
+                    {status === "sent" ? words.sent : status === "failed" ? words.failed : null}
+                </p>
+            </div>
         </form>
     );
 }

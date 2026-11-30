@@ -1,43 +1,45 @@
-/* The Privacy Policy and Terms of Service: one reading column under the page
-   hero (the legal subset of the old marketing.module.css, unchanged in look). */
+/* The Privacy Policy and Terms of Service (src/site/pages/legal.tsx), in
+   prototype A's legal look: when the text took effect, its summary and its
+   contents as a numbered list, then the text in one reading column. */
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-4);
+    max-width: 760px;
+}
 .meta {
-    display: block;
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: 13px;
     color: var(--ink-3);
 }
+
+/* The text. */
 .legal {
-    max-width: 760px;
     color: var(--ink-2);
     font-size: 16px;
     line-height: 1.7;
-    padding-bottom: clamp(72px, 10vh, 120px);
+    padding-bottom: var(--s-6);
 }
-.legalSummary {
+.summary {
     border: 1px solid var(--line-2);
     background: var(--panel);
-    border-radius: 12px;
+    border-radius: var(--r-lg);
     padding: 18px 20px;
     color: var(--ink);
 }
-.legalSummary p {
+.summary p {
     margin: 0;
 }
 .legal h2 {
-    scroll-margin-top: 96px;
-    margin: 48px 0 12px;
+    scroll-margin-top: calc(var(--header-h) + var(--s-5));
+    margin: var(--s-7) 0 12px;
     font-size: 22px;
     line-height: 1.3;
-    letter-spacing: -0.01em;
-    font-weight: 600;
     color: var(--ink);
-    text-wrap: balance;
 }
 .legal h3 {
     margin: 28px 0 8px;
     font-size: 17px;
     font-weight: 600;
+    letter-spacing: 0;
     color: var(--ink);
 }
 .legal p {
@@ -53,34 +55,94 @@
 .legal a {
     color: var(--accent-ink);
     text-decoration: underline;
+    text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent);
     text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+}
+.legal a:hover {
+    text-decoration-color: currentColor;
 }
 .legal strong {
     color: var(--ink);
     font-weight: 600;
 }
-.legalTable {
+.legal code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    padding: 1px 5px;
+    border-radius: var(--r-xs);
+    background: var(--bg-sunk);
+    color: var(--ink);
+}
+
+/* A wide table scrolls inside its frame, never the page. */
+.table {
     overflow-x: auto;
     margin: 0 0 16px;
     border: 1px solid var(--line-2);
-    border-radius: 12px;
+    border-radius: var(--r-md);
     background: var(--panel);
 }
-.legalTable table {
+.table table {
     width: 100%;
+    min-width: 520px;
     border-collapse: collapse;
     font-size: 14.5px;
     line-height: 1.55;
 }
-.legalTable th,
-.legalTable td {
+.table th,
+.table td {
     text-align: left;
     vertical-align: top;
     padding: 10px 14px;
     border-top: 1px solid var(--line-2);
 }
-.legalTable thead th {
+.table thead th {
     border-top: 0;
     color: var(--ink);
     font-weight: 600;
+}
+
+/* The contents: prototype A's numbered list of the text's sections. */
+.contents {
+    margin-top: var(--s-6);
+}
+.legal .contentsLabel {
+    margin: 0 0 8px;
+    font-size: var(--fs-micro);
+    font-weight: 600;
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+}
+.contents ol {
+    counter-reset: legal;
+    display: flex;
+    flex-direction: column;
+}
+.contents li {
+    counter-increment: legal;
+    border-top: 1px solid var(--line);
+}
+.contents li:last-child {
+    border-bottom: 1px solid var(--line);
+}
+.legal .contents a {
+    display: flex;
+    gap: 16px;
+    align-items: baseline;
+    padding: 10px 0;
+    color: var(--ink);
+    font-weight: 500;
+    text-decoration: none;
+}
+.contents a::before {
+    content: counter(legal, decimal-leading-zero);
+    font-family: var(--font-mono);
+    font-size: var(--fs-small);
+    font-weight: 400;
+    color: var(--ink-3);
+}
+.legal .contents a:hover {
+    color: var(--accent-ink);
 }

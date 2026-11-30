@@ -3,8 +3,13 @@
     "title": "Team",
     "people": "People",
     "groups": "Groups",
-    "activity": "Activity",
-    "folder": "Board pack"
+    "activity": "Activity"
+  },
+  "folders": {
+    "boardPack": "Board pack",
+    "handbook": "Handbook",
+    "productSpecs": "Product specs",
+    "pricingReview": "Pricing review"
   },
   "rail": {
     "sources": "Sources",

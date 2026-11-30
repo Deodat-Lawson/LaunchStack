@@ -4,9 +4,8 @@
  * Steps match the Team and sharing journey: 0 private · 1 share · 2 public · 3 invite.
  *
  * Words come from src/messages/<locale>/samples/sharing.json through opts.t.
- * Names of people, groups and files, emails and addresses stay here; the
- * shared folder's name (a word), dates and sentences in documents are in the
- * catalogue.
+ * Names of people, groups and files, emails and addresses stay here; folder
+ * names (words), dates and sentences in documents are in the catalogue.
  */
 import { LSIcon } from "./icons";
 import { D, R, type Sample, type StepOptions } from "./runtime";
@@ -164,8 +163,8 @@ const sample: Sample = {
     steps: 4,
     mount(root, opts) {
         const t = opts.t;
-        // The shared folder's name is a word, so it comes from the catalogue; FOLDER stays its id.
-        const folder = t("app.folder");
+        // Folder names are words, so they come from the catalogue; FOLDER stays the shared one's id.
+        const folder = t("folders.boardPack");
         const named = (name: string) => (name === FOLDER ? folder : name);
         const tl = D.timeline();
         const st: {
@@ -267,13 +266,17 @@ const sample: Sample = {
             );
             railBox.appendChild(
                 section(t("rail.workspace"), [
-                    node("folder", "Handbook"),
-                    node("folder", "Product specs"),
+                    node("folder", t("folders.handbook")),
+                    node("folder", t("folders.productSpecs")),
                 ])
             );
             railBox.appendChild(
                 section(t("rail.shared"), [
-                    node("folder", "Pricing review", glyph("users", t("rail.sharedWithSpecific"))),
+                    node(
+                        "folder",
+                        t("folders.pricingReview"),
+                        glyph("users", t("rail.sharedWithSpecific"))
+                    ),
                     ...(shared ? boardPack(true) : []),
                 ])
             );

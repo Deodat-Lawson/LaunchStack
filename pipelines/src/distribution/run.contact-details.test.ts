@@ -78,6 +78,7 @@ const program = {
     constraints: null,
     knownPartnerDomains: [],
     customerDomains: [],
+    intent: "partners",
     status: "active",
     createdAt: new Date("2026-10-01T00:00:00Z"),
     updatedAt: null,

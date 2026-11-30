@@ -1,0 +1,44 @@
+{
+  "lede": "十三页内容，讲清楚如何自己运行 Launchstack：整套系统、模型、存储、账户、连接和运维。",
+  "englishNote": "指南正文为英文，与它所描述的代码和设置保持一致。",
+  "index": {
+    "kicker": "指南",
+    "title": "指南的全部内容。",
+    "lede": "按设置项的名称搜索所有页面，或直接打开一页。"
+  },
+  "first": {
+    "kicker": "第一页",
+    "title": "指南从这里开始。"
+  },
+  "nav": {
+    "label": "部署指南的章节",
+    "sheet": "全部章节",
+    "report": "报告文档问题"
+  },
+  "search": {
+    "label": "搜索部署指南",
+    "placeholder": "搜索指南",
+    "clear": "清除搜索",
+    "count": "{count, plural, =0 {没有找到章节} other {找到 # 个章节}}",
+    "empty": "没有匹配的章节",
+    "emptyHint": "试试设置项的名称，例如 S3、OAuth 或 EMBEDDING_INDEX。",
+    "reset": "清除搜索"
+  },
+  "article": {
+    "onThisPage": "本页内容",
+    "sources": "配置来源",
+    "checked": "已对照应用版本 <code>{revision}</code> 核对。部署其他版本时，请使用该版本自带的配置。",
+    "previous": "上一节",
+    "next": "下一节",
+    "pager": "指南的其他章节"
+  },
+  "code": {
+    "file": "配置",
+    "copy": "复制",
+    "copied": "已复制",
+    "done": "代码已复制到剪贴板。",
+    "failed": "无法复制。请选中代码后手动复制。",
+    "copyLabel": "复制“{title}”的代码",
+    "region": "“{title}”的代码"
+  }
+}

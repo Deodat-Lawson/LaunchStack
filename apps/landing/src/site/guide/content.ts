@@ -1,3 +1,5 @@
+import { matchesQuery, searchText } from "./search";
+
 /** Keep this reference aligned with the product checkout, not just the marketing branch. */
 export const CONFIG_REVISION = "862963ca";
 const repository = "https://github.com/Deodat-Lawson/LaunchStack";
@@ -853,23 +855,29 @@ export function resolveGuide(id?: string): Guide {
     const resolved = id && Object.hasOwn(LEGACY_GUIDE_IDS, id) ? LEGACY_GUIDE_IDS[id] : id;
     return GUIDES.find(guide => guide.id === resolved) ?? GUIDES[0]!;
 }
+
+/**
+ * What the guide's own search looks through for a section: its title,
+ * summary and keywords, and every block's title, text, code, note and rows.
+ * `extra` adds words a page shows for it, such as its title in Chinese.
+ */
+export function guideSearchText(guide: Guide, extra: string[] = []): string {
+    return searchText([
+        guide.title,
+        guide.summary,
+        guide.keywords,
+        ...guide.blocks.flatMap(block => [
+            block.title,
+            ...block.body,
+            block.code ?? "",
+            block.note ?? "",
+            ...(block.rows ?? []).flatMap(row => [row.name, row.detail]),
+        ]),
+        ...extra,
+    ]);
+}
+
+/** The sections a query finds, in the guide's order. */
 export function filterGuides(query: string): Guide[] {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return GUIDES.filter(guide => {
-        const haystack = [
-            guide.title,
-            guide.summary,
-            guide.keywords,
-            ...guide.blocks.flatMap(block => [
-                block.title,
-                ...block.body,
-                block.code ?? "",
-                block.note ?? "",
-                ...(block.rows ?? []).flatMap(row => [row.name, row.detail]),
-            ]),
-        ]
-            .join(" ")
-            .toLowerCase();
-        return terms.every(term => haystack.includes(term));
-    });
+    return GUIDES.filter(guide => matchesQuery(guideSearchText(guide), query));
 }

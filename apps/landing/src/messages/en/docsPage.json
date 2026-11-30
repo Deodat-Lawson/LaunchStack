@@ -1,0 +1,44 @@
+{
+  "lede": "Thirteen pages on running Launchstack yourself: the stack, the models, storage, accounts, connections and operations.",
+  "englishNote": "The guide’s text is in English, like the code and settings it describes.",
+  "index": {
+    "kicker": "Guide",
+    "title": "Everything in the guide.",
+    "lede": "Search every page by a setting’s name, or open one."
+  },
+  "first": {
+    "kicker": "First page",
+    "title": "Where the guide starts."
+  },
+  "nav": {
+    "label": "Sections of the deployment guide",
+    "sheet": "All sections",
+    "report": "Report a docs issue"
+  },
+  "search": {
+    "label": "Search the deployment guide",
+    "placeholder": "Search the guide",
+    "clear": "Clear the search",
+    "count": "{count, plural, =0 {No sections found} one {# section found} other {# sections found}}",
+    "empty": "No matching sections",
+    "emptyHint": "Try a setting such as S3, OAuth or EMBEDDING_INDEX.",
+    "reset": "Clear search"
+  },
+  "article": {
+    "onThisPage": "On this page",
+    "sources": "Configuration sources",
+    "checked": "Checked against app revision <code>{revision}</code>. Use the configuration shipped with your release when deploying a different version.",
+    "previous": "Previous",
+    "next": "Next",
+    "pager": "Other sections of the guide"
+  },
+  "code": {
+    "file": "Configuration",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Code copied to the clipboard.",
+    "failed": "Couldn’t copy. Select the code and copy it yourself.",
+    "copyLabel": "Copy the code for “{title}”",
+    "region": "Code for “{title}”"
+  }
+}

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -170,13 +170,13 @@ void test("the site's styles reference real shared tokens", () => {
         "utf8"
     );
     const declared = (css: string) => [...css.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]);
-    const files = [
-        "src/styles/site.css",
-        "src/styles/tailwind.css",
-        "src/styles/deploymentGuide.module.css",
-        "src/styles/legal.module.css",
-        "src/samples/kit.css",
-    ].map(file => [file, readFileSync(path.join(appRoot, file), "utf8")] as const);
+    // Every stylesheet in src, whatever it is called: the site's own, the pages'
+    // modules and the samples' kit.
+    const files = (readdirSync(path.join(appRoot, "src"), { recursive: true }) as string[])
+        .filter(file => file.endsWith(".css"))
+        .map(file => path.join("src", file))
+        .map(file => [file, readFileSync(path.join(appRoot, file), "utf8")] as const);
+    assert.ok(files.length > 5, "found the site's stylesheets");
     // Besides the tokens: what the site's own stylesheets declare (--ease and
     // --header-h on :root, a job's --job), and what components set inline (an
     // app tile's size, a sample's height).

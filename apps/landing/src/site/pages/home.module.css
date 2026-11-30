@@ -28,11 +28,6 @@
     content: ".";
     color: var(--accent);
 }
-/* Chinese breaks at spaces and punctuation where it can (see blocks.module.css). */
-.heroTitle h1:lang(zh) {
-    word-break: keep-all;
-    overflow-wrap: anywhere;
-}
 .badge {
     display: inline-flex;
     align-items: center;

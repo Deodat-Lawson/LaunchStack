@@ -43,6 +43,13 @@ h3 {
     letter-spacing: var(--ls-tight);
     line-height: var(--lh-heading);
 }
+/* A Chinese heading breaks at its punctuation and spaces where it can, not inside a
+   word (balanced lines would split one down the middle); a run too long for the line
+   still breaks, so nothing runs off the page. */
+:is(h1, h2, h3):lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
 p {
     text-wrap: pretty;
 }
@@ -485,7 +492,8 @@ main:focus {
     max-width: 1200px;
     margin-inline: auto;
     padding: var(--s-4) max(24px, env(safe-area-inset-right, 0px))
-        calc(var(--s-5) + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+        calc(var(--s-5) + env(safe-area-inset-bottom, 0px))
+        max(24px, env(safe-area-inset-left, 0px));
     border-top: 1px solid var(--line);
     color: var(--ink-3);
     font-size: var(--fs-small);

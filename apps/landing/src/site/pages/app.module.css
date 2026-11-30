@@ -34,12 +34,6 @@
     line-height: 1.04;
     letter-spacing: var(--ls-tighter);
 }
-/* Chinese headings break at punctuation and spaces where they can (see blocks.module.css). */
-.grid h1:lang(zh),
-.two h2:lang(zh) {
-    word-break: keep-all;
-    overflow-wrap: anywhere;
-}
 .copy {
     display: flex;
     flex-direction: column;

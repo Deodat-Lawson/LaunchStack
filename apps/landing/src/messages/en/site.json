@@ -9,7 +9,7 @@
     "0": "No credit card",
     "1": "Open source, self-hostable"
   },
-  "betaNote": "Beta. Turn it on in Workspace › Labs › Beta apps.",
+  "betaNote": "Beta. Someone who manages the workspace turns it on in Workspace › Labs › Beta apps.",
   "sampleNote": "Sample data from a fictional company, Acme.",
   "betaBadge": "Beta",
   "openInApp": "Open {app} in your workspace",

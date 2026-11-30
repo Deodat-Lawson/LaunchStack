@@ -156,7 +156,7 @@
       },
       "2": {
         "title": "Private until shared",
-        "text": "A new folder or loose file is visible only to the person who added it."
+        "text": "A new top-level folder or loose file is visible only to the person who added it."
       },
       "3": {
         "title": "Mail and notes stay personal",
@@ -492,7 +492,7 @@
     "from": {
       "chat": "The agents you use in Chat are the ones you seat."
     },
-    "toNone": "Minutes and the transcript stay in the meeting."
+    "toNone": "Minutes stay in the meeting. With the Slack mirror on, turns also go to a channel."
   },
   "proposals": {
     "name": "Proposals",

@@ -19,7 +19,7 @@
     },
     "4": {
       "q": "Can I keep control of my data?",
-      "a": "Yes. When you self-host, your documents live in your database and your storage, and AI requests go to the providers you configure. Files, folders and chats are private until you share them."
+      "a": "Yes. When you self-host, your documents live in your database and your storage, and AI requests go to the providers you configure. New top-level folders, loose files and chats are private to whoever made them; anything added inside a shared folder takes that folder's audience."
     },
     "5": {
       "q": "Which models does it use?",

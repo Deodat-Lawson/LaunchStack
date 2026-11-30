@@ -1,0 +1,150 @@
+<!doctype html>
+<!--
+  Development tool, not part of the site: mounts one sample on its own, in
+  either language and theme, so a sample can be worked on without the site.
+    node apps/landing/scripts/sample-harness.mjs
+    open http://localhost:3470/apps/landing/scripts/sample-harness.html?id=extract&lang=zh-CN
+  Add &short=1 for a height-limited slot and &step=N to open on a step.
+  Missing catalogue keys show as ⟦key⟧ and are logged to the console.
+  The message formatter here is a small stand-in for next-intl's (plain
+  {name}, {n, number}, {n, plural, ...} with #, {x, select, ...}).
+-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample harness</title>
+<link rel="stylesheet" href="../../../packages/design-tokens/tokens.css">
+<link rel="stylesheet" href="../src/samples/kit.css">
+<style>
+    /* The site's base: Tailwind's preflight, in short. */
+    *, *::before, *::after { box-sizing: border-box; border-width: 0; border-style: solid; }
+    button, input, textarea, select { font: inherit; color: inherit; margin: 0; }
+    button { background: none; padding: 0; cursor: pointer; }
+    img, svg { display: block; max-width: 100%; }
+    h1, h2, h3, h4, p, ul, ol, figure, blockquote { margin: 0; }
+    ul, ol { padding: 0; list-style: none; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .bar select, .bar button, .bar label { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+    .bar button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+    .note { color: var(--ink-3); font-size: 12px; }
+    #slot { width: min(680px, 100%); }
+    #slot.d-fit { max-height: 520px; display: flex; flex-direction: column; }
+    #slot.d-fit > .d-win { flex: 0 1 auto; min-height: 0; }
+    #missing { color: var(--danger, red); font-size: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="bar">
+    <select id="id" aria-label="Sample"></select>
+    <select id="lang" aria-label="Language"><option>en</option><option>zh-CN</option></select>
+    <select id="theme" aria-label="Theme"><option>dark</option><option>light</option></select>
+    <label><input type="checkbox" id="short"> short slot (520 px)</label>
+    <span id="steps"></span>
+    <span class="note" id="status"></span>
+</div>
+<div id="slot"></div>
+<p id="missing"></p>
+<script type="module">
+const IDS = ["chat", "knowledge", "mindmap", "extract", "scenarios", "meetings", "proposals", "investors", "growth", "vantage", "sharing", "models", "assistants", "selfhost"];
+const q = new URLSearchParams(location.search);
+const $ = s => document.getElementById(s);
+for (const id of IDS) $("id").append(new Option(id, id));
+$("id").value = q.get("id") || "extract";
+$("lang").value = q.get("lang") || "en";
+$("theme").value = q.get("theme") || "dark";
+$("short").checked = q.get("short") === "1";
+for (const k of ["id", "lang", "theme", "short"])
+    $(k).addEventListener("change", () => {
+        const p = new URLSearchParams({ id: $("id").value, lang: $("lang").value, theme: $("theme").value, short: $("short").checked ? "1" : "0" });
+        location.search = p.toString();
+    });
+document.documentElement.setAttribute("data-theme", $("theme").value);
+document.documentElement.lang = $("lang").value;
+
+/* A small ICU formatter: {name}, {n, number}, {n, plural, =0 {…} one {…} other {…}} with #, {x, select, …}. */
+function format(msg, values, locale) {
+    let i = 0;
+    const nf = n => new Intl.NumberFormat(locale).format(n);
+    function readUntil(chars) { let s = ""; while (i < msg.length && !chars.includes(msg[i])) s += msg[i++]; return s.trim(); }
+    function text(inBranch, hash) {
+        let out = "";
+        while (i < msg.length) {
+            const c = msg[i];
+            if (c === "}" && inBranch) return out;
+            if (c === "#" && hash !== undefined) { out += nf(hash); i++; continue; }
+            if (c === "'" && msg[i + 1] === "'") { out += "'"; i += 2; continue; }
+            if (c === "{") { i++; out += arg(hash); continue; }
+            out += c; i++;
+        }
+        return out;
+    }
+    function arg(hash) {
+        const name = readUntil(",}");
+        const v = values ? values[name] : undefined;
+        if (msg[i] === "}") { i++; return v === undefined ? "{" + name + "}" : String(v); }
+        i++;
+        const type = readUntil(",}");
+        if (msg[i] === "}") { i++; return type === "number" ? nf(v) : String(v); }
+        i++;
+        const branches = {};
+        for (;;) {
+            while (/\s/.test(msg[i] || "")) i++;
+            if (msg[i] === "}" || i >= msg.length) { i++; break; }
+            const key = readUntil("{");
+            i++;
+            branches[key] = text(true, type === "plural" ? v : hash);
+            i++;
+        }
+        if (type === "plural") {
+            if (branches["=" + v] !== undefined) return branches["=" + v];
+            const rule = new Intl.PluralRules(locale).select(v);
+            return branches[rule] ?? branches.other ?? "";
+        }
+        return branches[v] ?? branches.other ?? "";
+    }
+    return text(false);
+}
+
+const id = $("id").value, lang = $("lang").value;
+const missing = new Set();
+let messages = {};
+try {
+    messages = await fetch(`../src/messages/${lang}/samples/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+} catch (e) {
+    $("status").textContent = `No catalogue at src/messages/${lang}/samples/${id}.json yet.`;
+}
+function t(key, values) {
+    const msg = key.split(".").reduce((o, k) => (o && typeof o === "object" ? o[k] : undefined), messages);
+    if (typeof msg !== "string") { missing.add(key); $("missing").textContent = "Missing keys:\n" + [...missing].join("\n"); console.warn("missing key", key); return "⟦" + key + "⟧"; }
+    return format(msg, values, lang);
+}
+const rt = await import("../src/samples/runtime");
+rt.configure({ sampleData: lang === "zh-CN" ? "示例数据" : "Sample data" });
+const slot = $("slot");
+if ($("short").checked) slot.classList.add("d-fit");
+const mod = await import(`../src/samples/${id}`);
+const ctl = rt.mount(mod.default, id, slot, { t, locale: lang });
+const n = ctl.steps || 0;
+let at = 0;
+function go(i) {
+    at = Math.max(0, Math.min(n - 1, i));
+    ctl.setStep(at, {});
+    rt.D.fitSoon(slot);
+    for (const b of $("steps").querySelectorAll("button[data-i]")) b.setAttribute("aria-pressed", String(Number(b.dataset.i) === at));
+    history.replaceState(null, "", location.pathname + location.search.replace(/&?step=\d+/, "") + "&step=" + at);
+}
+$("steps").append(Object.assign(document.createElement("button"), { textContent: "‹", onclick: () => go(at - 1) }));
+for (let i = 0; i < n; i++) {
+    const b = Object.assign(document.createElement("button"), { textContent: String(i + 1), onclick: () => go(i) });
+    b.dataset.i = String(i);
+    $("steps").append(b);
+}
+$("steps").append(Object.assign(document.createElement("button"), { textContent: "›", onclick: () => go(at + 1) }));
+ctl.setStep(Number(q.get("step") || 0), { instant: true });
+go(Number(q.get("step") || 0));
+$("status").textContent = `${id} · ${lang} · ${n} steps`;
+</script>
+</body>
+</html>

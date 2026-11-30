@@ -1,0 +1,142 @@
+{
+    "app": {
+        "title": "Extract",
+        "tabTables": "Tables",
+        "tabNew": "New"
+    },
+    "side": {
+        "documents": "Documents",
+        "documentsNote": "The rows",
+        "fields": "Fields",
+        "fieldsNote": "The columns",
+        "startFrom": "Start from",
+        "run": "Run",
+        "runNote": "Reading starts at once. You can leave this tab; the table keeps filling."
+    },
+    "grid": {
+        "document": "Document",
+        "documents": "{count, plural, one {# document} other {# documents}}",
+        "reading": "Reading {finished} of {total}",
+        "read": "{count} read",
+        "notFound": "Not found",
+        "readFromImage": "Read from image"
+    },
+    "evidence": {
+        "page": "Page {page}",
+        "openSource": "Open source",
+        "openSourceNote": "In the app, this opens {doc} at page {page}.",
+        "hint": "Select a value to see the sentence it came from"
+    },
+    "export": {
+        "export": "Export",
+        "csv": "CSV (.csv)",
+        "xlsx": "Excel (.xlsx)",
+        "note": "In the app, this downloads the table with an Evidence sheet."
+    },
+    "actions": {
+        "ask": "Ask about these results",
+        "share": "Share with workspace"
+    },
+    "sets": {
+        "invoice": {
+            "label": "Invoice",
+            "table": "Q3 vendor invoices",
+            "fields": {
+                "vendor": "Vendor",
+                "invoiceNumber": "Invoice number",
+                "invoiceDate": "Invoice date",
+                "totalAmount": "Total amount",
+                "currency": "Currency"
+            },
+            "quotes": {
+                "vendor": "Invoice issued by {v}.",
+                "invoiceNumber": "Invoice no. {v}",
+                "invoiceDate": "Date of issue: {v}.",
+                "totalAmount": "Total due, including tax: {v}.",
+                "currency": "All amounts are stated in {v}."
+            },
+            "values": {
+                "d0date": "12 Aug 2026",
+                "d1date": "1 Aug 2026",
+                "d2date": "19 Jul 2026",
+                "d3date": "31 Aug 2026",
+                "d4date": "2 Sep 2026",
+                "d5date": "27 Aug 2026"
+            }
+        },
+        "contract": {
+            "label": "Contract",
+            "table": "Supplier contracts",
+            "fields": {
+                "parties": "Parties",
+                "effectiveDate": "Effective date",
+                "term": "Term",
+                "governingLaw": "Governing law",
+                "terminationNotice": "Termination notice"
+            },
+            "quotes": {
+                "parties": "This Agreement is made between {v}.",
+                "effectiveDate": "This Agreement takes effect on {v}.",
+                "term": "The initial term of this Agreement is {v}.",
+                "governingLaw": "This Agreement is governed by the laws of {v}.",
+                "terminationNotice": "Either party may terminate on {v} written notice."
+            },
+            "values": {
+                "d0parties": "Acme, Inc. and Northwind Logistics",
+                "d0date": "1 Mar 2026",
+                "d0term": "24 months",
+                "d0law": "Delaware",
+                "d0notice": "60 days",
+                "d1parties": "Acme, Inc. and Brightline Hosting",
+                "d1date": "15 Jan 2026",
+                "d1term": "12 months",
+                "d1law": "California",
+                "d1notice": "30 days",
+                "d2parties": "Acme, Inc. and Harbor Print Co",
+                "d2date": "1 Jun 2026",
+                "d2term": "Until completed",
+                "d2law": "New York",
+                "d3parties": "Acme, Inc. and Kestrel Analytics",
+                "d3date": "1 Apr 2026",
+                "d3term": "36 months",
+                "d3law": "England and Wales",
+                "d3notice": "90 days",
+                "d4parties": "Acme, Inc. and Mesa Courier",
+                "d4date": "10 Feb 2026",
+                "d4term": "12 months",
+                "d4law": "Texas",
+                "d4notice": "30 days"
+            }
+        },
+        "resume": {
+            "label": "Résumé",
+            "table": "Finance lead applicants",
+            "fields": {
+                "name": "Name",
+                "email": "Email",
+                "currentRole": "Current role",
+                "yearsOfExperience": "Years of experience",
+                "skills": "Skills"
+            },
+            "quotes": {
+                "name": "{v}",
+                "email": "Contact: {v}",
+                "currentRole": "Currently working as {v}.",
+                "yearsOfExperience": "{v} years of professional experience.",
+                "skills": "Core skills: {v}."
+            },
+            "values": {
+                "d0role": "Finance lead",
+                "d0skills": "FP&A, modelling, SQL",
+                "d1role": "Data analyst",
+                "d1skills": "Python, dbt, Looker",
+                "d2role": "Product manager",
+                "d2skills": "Discovery, roadmaps, pricing",
+                "d3role": "Engineering manager",
+                "d3skills": "Go, Postgres, hiring",
+                "d4role": "Account executive",
+                "d4skills": "Outbound, negotiation, CRM"
+            }
+        }
+    }
+}

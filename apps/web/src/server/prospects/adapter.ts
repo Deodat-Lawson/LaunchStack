@@ -697,6 +697,23 @@ export interface RowContext {
  * DESMI is a …"), which descriptions stored before the engine cleaned them
  * still carry.
  */
+/**
+ * Abbreviations that end in a full stop without ending the sentence: company
+ * forms ("Mitsui-Soko (Singapore) Pte. Ltd. is …") and a few others.
+ */
+const NOT_A_SENTENCE_END =
+    /(?:^|[\s(])(?:pte|ltd|co|inc|corp|llc|plc|bv|nv|gmbh|ag|sa|srl|spa|ab|as|oy|kk|bhd|sdn|pty|no|st|dr|mr|ms|vs|etc|e\.g|i\.e|u\.s|u\.k)\.$/i;
+
+/** The first sentence of a text, not stopping at "Pte." or "Co.". */
+export function firstSentence(text: string): string {
+    const ends = /[.!?](?=\s|$)/g;
+    for (let m = ends.exec(text); m; m = ends.exec(text)) {
+        const upTo = text.slice(0, m.index + 1);
+        if (!NOT_A_SENTENCE_END.test(upTo)) return upTo.trim();
+    }
+    return text.trim();
+}
+
 export function whyOf(item: PartnerListItem): string {
     return ownWhy(item) ?? "Not profiled yet";
 }
@@ -704,10 +721,7 @@ export function whyOf(item: PartnerListItem): string {
 function ownWhy(item: PartnerListItem): string | null {
     const raw = item.relationship.dossier?.summary;
     const summary = raw ? cleanCompanyText(raw, item.org.name) : "";
-    if (summary) {
-        const first = /^[^.!?]+[.!?]/.exec(summary)?.[0];
-        return (first ?? summary).trim();
-    }
+    if (summary) return firstSentence(summary);
     const description = item.org.description
         ? cleanCompanyText(item.org.description, item.org.name)
         : "";

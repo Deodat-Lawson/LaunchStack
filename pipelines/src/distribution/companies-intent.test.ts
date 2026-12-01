@@ -100,7 +100,7 @@ describe("a companies segment", () => {
         expect(out.queries[0]!.partnerKind).toBe("distributor");
     });
 
-    it("gives role points to a company that passed the match check, and none once ruled out", () => {
+    it("gives role points only to a company the match check confirmed, and none once ruled out", () => {
         const org = {
             id: "o",
             name: "Snap Inc.",
@@ -126,7 +126,10 @@ describe("a companies segment", () => {
             sellerName: "Acme",
             relevance: 0.8,
         };
-        expect(computeFit(args).roleMatch).toBe(20);
+        expect(computeFit({ ...args, matched: true }).roleMatch).toBe(20);
+        // No model, or a check that failed: nothing confirmed the match.
+        expect(computeFit(args).roleMatch).toBe(0);
+        expect(computeFit({ ...args, matched: false }).roleMatch).toBe(0);
         const ruledOut = computeFit({ ...args, rejectedBecause: "Private, revenue under $3B." });
         expect(ruledOut.total).toBe(0);
         expect(

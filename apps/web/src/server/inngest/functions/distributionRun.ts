@@ -15,10 +15,13 @@ import {
     failRun,
     fillPicturesAfterRun,
     finalizeRun,
+    isFinished,
     prepareRun,
     type EnrichCandidateResult,
     type PublishDossierInput,
 } from "@launchstack/pipelines/distribution";
+
+import { getRun } from "@launchstack/pipelines/distribution/db";
 
 import { inngest } from "../client";
 import { uploadFile } from "~/lib/storage";
@@ -45,7 +48,18 @@ export const distributionRunJob = inngest.createFunction(
     {
         id: "distribution-run",
         name: "Distribution Discovery Run",
-        retries: 1,
+        // Steps are memoised and their writes repeatable (results upsert, a
+        // company's research fails on its own), so a retry only repeats the
+        // step that hit a passing database or network error.
+        retries: 2,
+        // A person's Stop: the stop route marks the row and sends this.
+        cancelOn: [{ event: "distribution/run.cancel", match: "data.runId" }],
+        // A run nobody picked up, or one that hangs, ends instead of sitting
+        // "queued" or "enriching" for days; `failStaleRuns` then says so on
+        // the row. Keep both below its STALE_QUEUED_MS (20m) and measured
+        // silence (each company bumps the row). Worst case: 100 companies,
+        // 5 at a time, RESEARCH_TIMEOUT_MS (3m) each = 60m, plus queueing.
+        timeouts: { start: "15m", finish: "90m" },
         // Inngest counts running steps, not runs: two runs per workspace, each
         // researching ENRICH_PARALLEL companies at once. At "2" a single run
         // only ever researched two companies at a time.
@@ -134,6 +148,8 @@ export const distributionRunJob = inngest.createFunction(
         const prepared = await step.run("prepare", () =>
             inWorkspace(async () => prepareRun(ctx, await ports()))
         );
+        // Finished before it got going (stopped, ended as stale): leave the row as it is.
+        if (prepared.finished) return { status: "finished", enriched: 0, shortlisted: 0 };
 
         // Candidates are researched ENRICH_PARALLEL at a time: each is a model
         // and a few page reads (~30s), so one by one a 25-company run took
@@ -159,9 +175,14 @@ export const distributionRunJob = inngest.createFunction(
             );
         }
 
-        // A picture for every company saved, not only the ones researched.
+        // A picture for every company saved, not only the ones researched; a
+        // stopped run (a cancel that never arrived) reads no more websites.
         await step.run("pictures", () =>
-            inWorkspace(async () => fillPicturesAfterRun(ctx, await ports()))
+            inWorkspace(async () => {
+                const run = await getRun(ctx.runId, ctx.companyId);
+                if (!run || isFinished(run.status)) return { checked: 0, found: 0 };
+                return fillPicturesAfterRun(ctx, await ports());
+            })
         );
 
         const summary = await step.run("finalize", () =>

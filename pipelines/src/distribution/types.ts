@@ -110,7 +110,12 @@ export const RUN_STATUSES = [
     "reporting",
     "completed",
     "failed",
+    /** Stopped by a person; nothing after the stop changes its status. */
+    "stopped",
 ] as const;
+
+/** Statuses a run never leaves. */
+export const FINISHED_RUN_STATUSES = ["completed", "failed", "stopped"] as const;
 export const RunStatusSchema = z.enum(RUN_STATUSES);
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
@@ -133,6 +138,10 @@ export type Territory = z.infer<typeof TerritorySchema>;
 export const MAX_CUSTOMER_DOMAINS = 25;
 /** Seeds one run searches lookalikes for (each is a description plus a company search). */
 export const MAX_LOOKALIKE_SEEDS = 5;
+/** Research younger than this is reused by a run that does not ask for fresh research. */
+export const REUSE_RESEARCH_DAYS = 7;
+/** One company's research gives up after this; the run goes on without it. */
+export const RESEARCH_TIMEOUT_MS = 3 * 60 * 1000;
 
 /**
  * What a segment is for. `partners`: businesses that would buy, stock or
@@ -173,6 +182,17 @@ export const ProgramPatchSchema = ProgramInputSchema.partial().extend({
 });
 export type ProgramPatch = z.infer<typeof ProgramPatchSchema>;
 
+/** Questions asked before a run, at most; and the longest question or answer. */
+export const MAX_CLARIFICATIONS = 2;
+export const CLARIFICATION_TEXT_MAX = 300;
+
+/** A question asked before a run, and the answer it was run with. */
+export const ClarificationSchema = z.object({
+    question: z.string().trim().min(1).max(CLARIFICATION_TEXT_MAX),
+    answer: z.string().trim().min(1).max(CLARIFICATION_TEXT_MAX),
+});
+export type Clarification = z.infer<typeof ClarificationSchema>;
+
 export interface ProgramRecord {
     id: string;
     companyId: bigint;
@@ -190,6 +210,79 @@ export interface ProgramRecord {
     status: "active" | "archived";
     createdAt: Date;
     updatedAt: Date | null;
+}
+
+/**
+ * The program a run works from (`programForRun`): the segment as frozen for
+ * the run, with the answers given before it. Absent answers: none were asked.
+ */
+export type RunProgram = ProgramRecord & { clarifications?: Clarification[] };
+
+/** What a segment said when a run started: the run works from this copy. */
+export const PROGRAM_SNAPSHOT_FIELDS = [
+    "name",
+    "offering",
+    "categories",
+    "hsCodes",
+    "targetTerritories",
+    "partnerKinds",
+    "constraints",
+    "knownPartnerDomains",
+    "customerDomains",
+    "intent",
+] as const;
+export type ProgramSnapshot = Pick<ProgramRecord, (typeof PROGRAM_SNAPSHOT_FIELDS)[number]>;
+
+/**
+ * A run's input, frozen when it is created: the segment as it was and the
+ * answers to any questions asked first. Editing the segment afterwards does
+ * not change a run that has started, and a rerun can repeat it exactly.
+ */
+export interface RunInput {
+    program: ProgramSnapshot;
+    clarifications: Clarification[];
+}
+
+export function snapshotProgram(program: ProgramRecord): ProgramSnapshot {
+    return structuredClone({
+        name: program.name,
+        offering: program.offering,
+        categories: program.categories,
+        hsCodes: program.hsCodes,
+        targetTerritories: program.targetTerritories,
+        partnerKinds: program.partnerKinds,
+        constraints: program.constraints,
+        knownPartnerDomains: program.knownPartnerDomains,
+        customerDomains: program.customerDomains,
+        intent: program.intent,
+    });
+}
+
+/**
+ * What research depends on in a run's program, as a short key: who is
+ * wanted, where, and the answers given. Research done for another key (the
+ * segment was edited, or answered differently) is not reused.
+ */
+export function researchInputKey(program: RunProgram): string {
+    const meaning = JSON.stringify([
+        program.intent,
+        program.offering.trim().toLowerCase(),
+        [...program.categories].map(c => c.trim().toLowerCase()).sort(),
+        program.targetTerritories.map(t => `${t.country}|${t.region ?? ""}`).sort(),
+        program.constraints?.trim().toLowerCase() ?? "",
+        [...program.hsCodes].sort(),
+        (program.clarifications ?? []).map(
+            c => `${c.question.trim().toLowerCase()}=${c.answer.trim().toLowerCase()}`
+        ),
+    ]);
+    // FNV-1a, 64-bit: stable and dependency-free; for the handful of inputs
+    // one segment sees, a collision is vanishingly unlikely.
+    let hash = 0xcbf29ce484222325n;
+    for (const byte of new TextEncoder().encode(meaning)) {
+        hash ^= BigInt(byte);
+        hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+    }
+    return hash.toString(16).padStart(16, "0");
 }
 
 // ─── Run ─────────────────────────────────────────────────────────────────────
@@ -213,6 +306,13 @@ export const RunOptionsSchema = z.object({
      * profiler instead of a model: no API key of any kind.
      */
     mode: z.enum(["live", "fixture", "keyless"]).default("live"),
+    /**
+     * Research every company again. Off: a company researched for this
+     * segment in the last `REUSE_RESEARCH_DAYS` days reuses that research
+     * (no site reads, no model, no credits) and is only checked and scored
+     * again against this run's input.
+     */
+    freshResearch: z.boolean().optional(),
 });
 export type RunOptions = z.infer<typeof RunOptionsSchema>;
 
@@ -287,6 +387,21 @@ export interface RunRecord {
     createdAt: Date;
     startedAt: Date | null;
     completedAt: Date | null;
+    /** Null for runs created before inputs were frozen: those read the live segment. */
+    input: RunInput | null;
+}
+
+/** One company a run researched, as that run scored it. */
+export interface RunResultRecord {
+    runId: string;
+    relationshipId: string;
+    orgId: string;
+    orgName: string;
+    domain: string | null;
+    fitScore: number | null;
+    ruledOut: string | null;
+    rationale: string | null;
+    createdAt: Date;
 }
 
 /** Inngest payload — bigint serialised as string. */
@@ -433,6 +548,10 @@ export interface FitBreakdown {
 }
 
 export interface RelationshipRecord {
+    /** When research last actually ran for this company in this segment; null if never. */
+    researchedAt?: Date | null;
+    /** The `researchInputKey` that research was done for. */
+    researchedFor?: string | null;
     id: string;
     companyId: bigint;
     programId: string;

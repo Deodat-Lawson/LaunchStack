@@ -1,25 +1,29 @@
 // GET  /api/prospects/runs?segmentId=
-// POST /api/prospects/runs — { segmentId, sample?: boolean }
+// POST /api/prospects/runs — { segmentId, sample?, mode?, clarifications? }
 //
-// Same path as Distribution's runs route: a live run is queued to the worker
-// after a credits pre-check; a sample run executes inline over fixture
-// providers and comes back finished.
-import { NextResponse, after } from "next/server";
+// A live run is queued to the worker after a credits pre-check; a sample run
+// executes inline over fixture providers and comes back finished. Every run
+// freezes the segment as it is now, with any answers given first, and works
+// from that copy (`startProspectsRun`).
+
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { RunOptionsSchema } from "@launchstack/pipelines/distribution/types";
-import { createRun, getProgram, getRun } from "@launchstack/pipelines/distribution/db";
-import { hasTokens } from "~/lib/credits";
+import {
+    ClarificationSchema,
+    MAX_CLARIFICATIONS,
+    snapshotProgram,
+} from "@launchstack/pipelines/distribution/types";
+import { getProgram } from "@launchstack/pipelines/distribution/db";
 import { withRateLimit } from "~/lib/rate-limit-middleware";
-import { isMeteringEnforced } from "~/server/deployment";
-import { runFixtureDistribution } from "~/server/distribution/fixture-run";
-import { inngest } from "~/server/inngest/client";
 import { toRunDto } from "~/server/prospects/adapter";
-import { readProspectsExecutor, runKeylessProspects } from "~/server/prospects/keyless-run";
-import { pickRunMode, readRunEnvironment } from "~/server/prospects/run-mode";
+import {
+    canAffordRun,
+    insufficientCreditsResponse,
+    runModeFor,
+    startProspectsRun,
+} from "~/server/prospects/run-dispatch";
 import { listRunDtos } from "~/server/prospects/service";
-import { loadWorkspaceChatModelsScope } from "~/server/workspace-models/scope";
 
 import {
     error,
@@ -38,14 +42,9 @@ const Schema = z.object({
     sample: z.boolean().optional(),
     /** "auto" picks live when a model and a search provider are configured, else keyless. */
     mode: z.enum(["auto", "sample", "live", "keyless"]).optional(),
+    /** Answers to the questions asked before the run (`clarify`); frozen with it. */
+    clarifications: z.array(ClarificationSchema).max(MAX_CLARIFICATIONS).optional(),
 });
-const RUN_MINIMUM_CREDITS = 3_000;
-
-/** Whether the workspace's own model (Models & usage › API keys) can serve a live run. */
-async function workspaceHasOwnModel(companyId: bigint | number): Promise<boolean> {
-    const scope = await loadWorkspaceChatModelsScope(companyId);
-    return scope.source === "workspace" && Boolean(scope.config);
-}
 
 export async function GET(request: NextRequest) {
     const auth = await prospectsContext();
@@ -56,10 +55,7 @@ export async function GET(request: NextRequest) {
         return json({
             runs: await listRunDtos(auth.ctx, segmentId),
             // What "Find companies" will do next in this environment.
-            nextMode: pickRunMode(
-                "auto",
-                readRunEnvironment(process.env, await workspaceHasOwnModel(auth.ctx.companyId))
-            ),
+            nextMode: await runModeFor(auth.ctx.companyId, "auto"),
         });
     } catch (err) {
         return handleProspectsError("GET runs", err, request);
@@ -93,75 +89,21 @@ export async function POST(request: NextRequest) {
                 if (program.status !== "active") return error(t("confirmBeforeRun"), 409);
 
                 const requested = parsed.data.sample ? "sample" : (parsed.data.mode ?? "auto");
-                const mode = pickRunMode(
-                    requested,
-                    readRunEnvironment(process.env, await workspaceHasOwnModel(ctx.companyId))
-                );
-                if (mode === "live" && isMeteringEnforced()) {
-                    const sufficient = await hasTokens(ctx.companyId, RUN_MINIMUM_CREDITS);
-                    if (!sufficient)
-                        return NextResponse.json(
-                            {
-                                error: t("notEnoughCredits"),
-                                code: "insufficient_credits",
-                                required: RUN_MINIMUM_CREDITS,
-                            },
-                            { status: 402 }
-                        );
-                }
-                const options = RunOptionsSchema.parse({ mode });
-                const run = await createRun({
+                const mode = await runModeFor(ctx.companyId, requested);
+                if (!(await canAffordRun(ctx.companyId, mode)))
+                    return insufficientCreditsResponse(t("notEnoughCredits"));
+                const { run, status } = await startProspectsRun({
                     companyId: ctx.companyId,
-                    programId: program.id,
                     userId: ctx.userId,
-                    options,
-                });
-                if (mode === "fixture") {
-                    try {
-                        await runFixtureDistribution({
-                            runId: run.id,
-                            companyId: ctx.companyId,
-                            programId: program.id,
-                            userId: ctx.userId,
-                            requestUrl: request.url,
-                        });
-                    } catch (fixtureError) {
-                        console.error("[prospects] sample run failed:", fixtureError);
-                    }
-                    const finished = await getRun(run.id, ctx.companyId);
-                    return json({ run: toRunDto(finished ?? run) }, 201);
-                }
-                if (mode === "keyless" && readProspectsExecutor() === "inline") {
-                    // Public sources take tens of seconds: answer now, work after the
-                    // response, and let the UI poll the run row as the stages advance.
-                    const requestUrl = request.url;
-                    after(async () => {
-                        try {
-                            await runKeylessProspects({
-                                runId: run.id,
-                                companyId: ctx.companyId,
-                                programId: program.id,
-                                userId: ctx.userId,
-                                requestUrl,
-                            });
-                        } catch (keylessError) {
-                            console.error("[prospects] keyless run failed:", keylessError);
-                        }
-                    });
-                    return json({ run: toRunDto(run) }, 202);
-                }
-                await inngest.send({
-                    name: "distribution/run.requested",
-                    data: {
-                        runId: run.id,
-                        programId: program.id,
-                        companyId: ctx.companyId.toString(),
-                        userId: ctx.userId,
-                        requestUrl: request.url,
-                        mode,
+                    programId: program.id,
+                    mode,
+                    input: {
+                        program: snapshotProgram(program),
+                        clarifications: parsed.data.clarifications ?? [],
                     },
+                    requestUrl: request.url,
                 });
-                return json({ run: toRunDto(run) }, 202);
+                return json({ run: toRunDto(run) }, status);
             } catch (err) {
                 return handleProspectsError("POST runs", err, request);
             }

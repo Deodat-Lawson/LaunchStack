@@ -20,7 +20,7 @@ import {
     type PublishDossierInput,
     type RunSummary,
 } from "@launchstack/pipelines/distribution";
-import { getProgram } from "@launchstack/pipelines/distribution/db";
+import { getProgram, getRun } from "@launchstack/pipelines/distribution/db";
 
 import { uploadFile } from "~/lib/storage";
 import { prospectEmbedder, prospectFitJudge } from "~/server/prospects/matching";
@@ -100,10 +100,50 @@ export async function runKeylessProspects(args: KeylessRunArgs): Promise<RunSumm
     });
     // The fit check resolves the workspace's models when it runs.
     const aiUse = { feature: "prospects", userId: args.userId, enforce: false } as const;
-    return withWorkspaceChatModels(args.companyId, aiUse, () =>
-        runDistributionPipeline(
-            { runId: args.runId, companyId: args.companyId, programId: args.programId },
-            ports
-        )
-    );
+    const stop = watchForStop(args.runId, args.companyId);
+    try {
+        return await withWorkspaceChatModels(args.companyId, aiUse, () =>
+            runDistributionPipeline(
+                {
+                    runId: args.runId,
+                    companyId: args.companyId,
+                    programId: args.programId,
+                    signal: stop.signal,
+                },
+                ports
+            )
+        );
+    } finally {
+        stop.dispose();
+    }
+}
+
+/** How often an inline run checks whether someone stopped it. */
+export const STOP_POLL_MS = 3_000;
+
+/**
+ * Aborts when the run's row says "stopped". The row, not memory: the stop
+ * request may reach a different server than the one running the work.
+ */
+export function watchForStop(
+    runId: string,
+    companyId: bigint,
+    pollMs = STOP_POLL_MS
+): { signal: AbortSignal; dispose: () => void } {
+    const controller = new AbortController();
+    let checking = false;
+    const timer = setInterval(() => {
+        if (checking || controller.signal.aborted) return;
+        checking = true;
+        void getRun(runId, companyId)
+            .then(run => {
+                if (run?.status === "stopped") controller.abort(new Error("Run stopped"));
+            })
+            .catch(() => undefined)
+            .finally(() => {
+                checking = false;
+            });
+    }, pollMs);
+    timer.unref?.();
+    return { signal: controller.signal, dispose: () => clearInterval(timer) };
 }

@@ -2,14 +2,16 @@
  * The two origins.
  *
  * This app is served from SITE_URL (launchstack.app). Every CTA that needs an
- * account crosses to APP_URL (app.launchstack.app) — a different Vercel project
- * built from apps/web. Because they are separate origins, those links must be
- * plain <a> elements with absolute hrefs, not next/link.
+ * account crosses to APP_URL (app.launchstack.app) — a different origin, served
+ * by apps/web. Because they are separate origins, those links must be plain
+ * <a> elements with absolute hrefs, not next/link.
  *
  * Read as full `process.env.X` literals so the Next bundler can inline them
- * into client chunks at build time. There is deliberately no env.ts here: both
- * values have defaults, and a wrong one yields a visibly wrong link rather than
- * a runtime failure, so there is nothing worth gating a boot on.
+ * into client chunks at build time. That is also the only time they are read:
+ * the site is a static export, so every page is rendered by `next build` and
+ * nothing looks at the environment afterwards. There is deliberately no env.ts
+ * here: both values have defaults, and a wrong one yields a visibly wrong link
+ * rather than a failure, so there is nothing worth stopping a build for.
  *
  * Under `next dev` APP_URL falls back to the web app's own dev server
  * (`pnpm --filter @launchstack/web dev`, port 3000), so "Sign in" and "Start

@@ -235,22 +235,47 @@ services:
   # apps/web's `/` is the product's front door and redirects to /signin by
   # design; this serves the public site on its own hostname so a self-hosted
   # deployment does not have to send people to launchstack.app.
+  #
+  # A static export behind its own small Caddy (apps/landing/Caddyfile, port
+  # 3001): no Node process. The edge `caddy` below proxies home.${DOMAIN} to it.
   landing:
     build:
       context: .
       dockerfile: apps/landing/Dockerfile
       target: runner
-      # Build-time, because Next inlines NEXT_PUBLIC_* into the bundle; the
-      # `environment` copies below only reach server-side code.
+      # The two origins are written into the exported files at build time and
+      # nothing reads them afterwards: to change one, rebuild
+      # (`up -d --build landing`).
       args:
         NEXT_PUBLIC_SITE_URL: https://home.${DOMAIN}
         NEXT_PUBLIC_APP_URL: https://${DOMAIN}
     container_name: pdr_ai_v2-landing
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_SITE_URL: https://home.${DOMAIN}
-      NEXT_PUBLIC_APP_URL: https://${DOMAIN}
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ""
+      # Caddy sizes its compression pools by the CPUs it sees. Two is more
+      # than this site needs, and it keeps the memory limit below honest on a
+      # larger host: with 10 CPUs visible, a 64 MB limit was OOM-killed at 100
+      # concurrent requests.
+      GOMAXPROCS: "2"
+    # About 13 MB idle (plus up to 40 MB of the Caddy binary's page cache in
+    # `docker stats`). Compressing on the fly holds memory for every request
+    # in flight: under this limit 300 at once peaked near 107 MB, and 1,000
+    # at once got it OOM-killed in one run of two (under 64 MB, in every
+    # run). Docker restarts it.
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3001/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    # It writes an access log line per request, and Docker's default json-file
+    # driver never rotates.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   caddy:
     image: caddy:2

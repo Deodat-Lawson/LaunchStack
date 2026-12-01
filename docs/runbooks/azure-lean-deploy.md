@@ -977,18 +977,26 @@ enough to cover this for over a year.
 
 ## Relationship to Vercel
 
-`apps/landing` (the marketing site) is a separate application with no deploy
-pipeline in this repo, and it is deliberately **not** part of a self-hosted
-deployment. Keeping it on Vercel is the intended split:
+Nothing in this stack runs on Vercel. `apps/landing` (the marketing site) is a
+separate application built as a static export: the overlay's `landing` service
+builds it on the VM (`apps/landing/Dockerfile`) into a Caddy image that holds
+only the exported files, with no Node process, and `docker/Caddyfile.prod`
+serves it at `home.$DOMAIN`. `home.<ip>.sslip.io` resolves like the other two
+names; with your own domain it needs its own A record.
 
-- `example.com` → landing site on Vercel
-- `app.example.com` → this stack on the Azure VM
+- `home.app.example.com` → landing site, the `landing` container on this VM
+- `app.example.com` → the app on this VM
 
-Point the landing site's sign-in links at the app with `NEXT_PUBLIC_APP_URL`,
-and set `LANDING_PUBLIC_URL` on the app to the landing origin (a runtime
-variable, so the CI-built image picks it up; `NEXT_PUBLIC_SITE_URL` would
-need a rebuild). On a self-hosted instance `/` redirects to `/signin`, so the app never tries to serve
-marketing pages itself.
+The site's two origins are fixed when it is built: the overlay passes
+`NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL` as build arguments, so
+changing one means `up -d --build landing`. The app finds the site through
+`LANDING_PUBLIC_URL` (a runtime variable, so the CI-built image picks it up;
+the overlay defaults it to `https://home.$DOMAIN`). To host the site somewhere
+else instead, build it with those two variables set, serve `apps/landing/out`
+from a static host that maps `/pricing` to `pricing.html`
+(`apps/landing/Caddyfile` has the rules), and point `LANDING_PUBLIC_URL` at it.
+On a self-hosted instance `/` redirects to `/signin`, so the app never tries to
+serve marketing pages itself.
 
 Running `apps/web` **on** Vercel is a different architecture, not a config flag:
 Postgres, the S3 endpoint, and all three compute services would have to be

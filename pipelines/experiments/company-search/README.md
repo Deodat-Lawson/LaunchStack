@@ -237,6 +237,11 @@ ranking through the same code. Its README has the numbers; in short:
 - **Real fit-check verdicts.** One pool was judged in full by production's fit
   check. It agrees with the register on 96.8% of the companies, and the learner
   behaves on its verdicts as it does on the labels.
+- **A kept verdict as the answer.** A second run of a segment takes the first
+  run's verdict on a company it meets again, instead of asking the fit check
+  a second time. When the whole pool comes back that spares 67% to 84% of the
+  companies a run would be asked about (20 to 25 of 30), and 34% to 41% when
+  half the pool is new. The shortlist is the same either way.
 
 It has its own runner (`production-replay/run.ts`); `run.ts` above replays E1
 to E4 and `e1-production`. Its two recording scripts are the only paid calls in this folder;

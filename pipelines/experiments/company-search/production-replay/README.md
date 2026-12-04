@@ -91,6 +91,21 @@ Where today's ranking is poor (the local model reading Norwegian against an Engl
 
 With a poor ranking the kept verdicts make the second run's first round right from the start (+5.2 yes's in the first ten, 4.6 to 5.7). With a good ranking they give back the one or two companies in ten that a learner starting from nothing spends on looking around (+1.0 and +2.3).
 
+- **What a kept verdict saves when the same companies come back.** A run takes a kept verdict as the answer instead of asking the fit check about that company again (`known` in `fillShortlist`, `standingVerdict`). Here a second run of the segment gathers companies the first one met, and fills 25 places two ways from the same start: asking about everyone whose turn comes, as a run did before, and taking the first run's verdict where it has one. Companies the fit check is asked about, and its model calls (twenty companies a call):
+
+| Embedding model               | The second run gathers                 | Asked again | With kept answers | Spared, over seeds                 |
+| ----------------------------- | -------------------------------------- | ----------- | ----------------- | ---------------------------------- |
+| `nomic-embed-text`            | the same 711 companies (40 met before) | 30 / 3      | 10.0 / 2.05       | 20.0 companies (18.8 to 21.1), 67% |
+|                               | half of them, and as many new (19 met) | 30 / 3      | 19.8 / 3          | 10.3 companies (9.2 to 11.4), 34%  |
+| `gemini-embedding-001@768`    | the same 711 companies (30 met before) | 30 / 3      | 4.7 / 1.35        | 25.3 companies (24.1 to 26.5), 84% |
+|                               | half of them, and as many new (14 met) | 30 / 3      | 17.8 / 3          | 12.3 companies (11.3 to 13.3), 41% |
+| `text-embedding-3-large@1536` | the same 711 companies (30 met before) | 30 / 3      | 6.4 / 1.45        | 23.6 companies (22.9 to 24.4), 79% |
+|                               | half of them, and as many new (16 met) | 30 / 3      | 18.3 / 3          | 11.8 companies (10.7 to 12.8), 39% |
+
+Both ways take the same turns and end with the same list: 25 of 25 places hold the same company, on every seed and model. A kept verdict is taken at the company's turn and taught to the learner as the fit check's answer would be, so nothing changes but who is asked.
+
+Three things to read off it. A run is spared in proportion to how many of its turns land on companies it has met: a first run meets 30 to 40 of the 711, so even when the whole half comes back the second run still asks about five to ten it has never judged, and when half the pool is new it asks about eighteen to twenty. On a pool small enough for a run to meet nearly everyone, a later run asks about almost nobody. Model calls fall less than companies do, and not at all when half the pool is new: a round in which one company is new still costs a call. And this is the most a run can be spared, since every kept verdict stands in the replay; a listing that reads differently, or a verdict past its ninety days, is asked about again.
+
 ## Run it
 
 All commands from `pipelines/`. Replays are offline: recorded pools and cached vectors only.

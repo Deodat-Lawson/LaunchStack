@@ -32,6 +32,7 @@ import {
     type RelationshipEventRow,
 } from "./schema";
 import { companyText } from "./semantic";
+import { KEPT_VERDICT_DAYS } from "./shortlist";
 import {
     assertTransition,
     fitDecision,
@@ -949,7 +950,10 @@ export interface FitVerdictInput {
  * Keep what the fit check said, one row per company and segment; the newest
  * verdict replaces the one before it. What research found outranks a look at
  * the listing: a later listing verdict for the same segment leaves a research
- * verdict in place.
+ * verdict in place, for as long as that verdict still answers for the company
+ * (./shortlist's standingVerdict: a no always, a yes for KEPT_VERDICT_DAYS).
+ * A yes from research past that age is one a run asks about again, so what it
+ * then hears about the listing is kept in its place.
  */
 export async function saveFitVerdicts(args: {
     companyId: bigint;
@@ -965,6 +969,8 @@ export async function saveFitVerdicts(args: {
     if (byKey.size === 0) return;
     const db = getDb();
     const judgedAt = new Date();
+    /** A yes from research judged before this no longer answers for its company. */
+    const yesStandsFrom = new Date(judgedAt.getTime() - KEPT_VERDICT_DAYS * 24 * 60 * 60 * 1000);
     const rows = [...byKey.values()].map(v => ({
         companyId: args.companyId,
         programId: args.programId,
@@ -999,9 +1005,85 @@ export async function saveFitVerdicts(args: {
                     runId: sql`excluded.run_id`,
                     judgedAt: sql`excluded.judged_at`,
                 },
-                setWhere: sql`not (${distributionFitVerdicts.basis} = 'research' and excluded.basis = 'listing' and ${distributionFitVerdicts.segmentKey} = excluded.segment_key)`,
+                setWhere: sql`not (${distributionFitVerdicts.basis} = 'research' and excluded.basis = 'listing' and ${distributionFitVerdicts.segmentKey} = excluded.segment_key and (not ${distributionFitVerdicts.fit} or ${distributionFitVerdicts.judgedAt} >= ${yesStandsFrom.toISOString()}::timestamptz))`,
             });
     }
+}
+
+/** A verdict as it was kept, for a later run to weigh before it asks again. */
+export interface KeptFitVerdict {
+    resolveKey: string;
+    /** The listing the verdict was kept with, in the company's own words. */
+    text: string;
+    fit: boolean;
+    reason: string | null;
+    /** `listing`: given on the listing. `research`: given on what research found. */
+    basis: "listing" | "research";
+    judgedAt: Date;
+}
+
+/** Resolve keys per query: far below the driver's limit on a statement's values. */
+const KEPT_VERDICT_KEYS = 500;
+
+/**
+ * The fit check's kept verdicts on these companies for the question a run
+ * asks, at most one per company. Whether a verdict still answers for its
+ * company is not decided here (./shortlist's standingVerdict).
+ *
+ * A company a person has already decided on in this program (qualified,
+ * pursued, won or not a fit: ./stages' fitDecision) gets none. Their decision
+ * outranks the fit check's, as in listFitExamples, so the fit check's old
+ * verdict must not answer for it; such a company is asked about as it always
+ * was. A run meets few of them: one a person has pursued or turned down is
+ * not gathered again (listExclusions).
+ */
+export async function listKeptVerdicts(args: {
+    companyId: bigint;
+    programId: string;
+    /** ./shortlist's segmentKey of what the run asks: verdicts on another question are left out. */
+    segmentKey: string;
+    resolveKeys: readonly string[];
+}): Promise<KeptFitVerdict[]> {
+    const keys = [...new Set(args.resolveKeys)];
+    const db = getDb();
+    const out: KeptFitVerdict[] = [];
+    for (let i = 0; i < keys.length; i += KEPT_VERDICT_KEYS) {
+        const chunk = keys.slice(i, i + KEPT_VERDICT_KEYS);
+        const deals = await db
+            .select({ resolveKey: partnerOrgs.resolveKey, stage: partnerRelationships.stage })
+            .from(partnerRelationships)
+            .innerJoin(partnerOrgs, eq(partnerOrgs.id, partnerRelationships.orgId))
+            .where(
+                and(
+                    eq(partnerRelationships.companyId, args.companyId),
+                    eq(partnerRelationships.programId, args.programId),
+                    inArray(partnerOrgs.resolveKey, chunk)
+                )
+            );
+        const decided = new Set(
+            deals.filter(deal => fitDecision(deal.stage) !== null).map(deal => deal.resolveKey)
+        );
+        const rows = await db
+            .select({
+                resolveKey: distributionFitVerdicts.resolveKey,
+                text: distributionFitVerdicts.text,
+                fit: distributionFitVerdicts.fit,
+                reason: distributionFitVerdicts.reason,
+                basis: distributionFitVerdicts.basis,
+                judgedAt: distributionFitVerdicts.judgedAt,
+            })
+            .from(distributionFitVerdicts)
+            .where(
+                and(
+                    eq(distributionFitVerdicts.companyId, args.companyId),
+                    eq(distributionFitVerdicts.programId, args.programId),
+                    eq(distributionFitVerdicts.segmentKey, args.segmentKey),
+                    inArray(distributionFitVerdicts.resolveKey, chunk)
+                )
+            );
+        out.push(...rows.filter(row => !decided.has(row.resolveKey)));
+    }
+    return out;
 }
 
 /** A verdict a run starts from. */

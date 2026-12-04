@@ -205,5 +205,17 @@ export function verdictTable(model: string, summary: VerdictSummary): string {
     lines.push(
         `    seeded minus fresh: first 10 checks ${signed(gap.found10.mean)} (${signed(gap.found10.lo)} to ${signed(gap.found10.hi)}), first 25 ${signed(gap.found25.mean)} (${signed(gap.found25.lo)} to ${signed(gap.found25.hi)}), checks to fill 25 ${signed(gap.spent.mean)} (${signed(gap.spent.lo)} to ${signed(gap.spent.hi)})`
     );
+    lines.push(
+        "the same segment run again, 25 places to fill, every kept verdict still standing (companies the fit check is asked about / its model calls):"
+    );
+    for (const [name, label] of [
+        ["same", "the same companies gathered again"],
+        ["halfNew", "half of them, and as many new ones"],
+    ] as const) {
+        const a = later.again[name];
+        lines.push(
+            `    ${label} (${a.pool} companies, ${a.met} of them met before): asked again ${a.asksAgain.asked} / ${a.asksAgain.calls}; with kept answers ${a.keptAnswers.asked} / ${a.keptAnswers.calls} and ${a.keptAnswers.known} known; spared ${a.saved.asked.mean} companies (${a.saved.asked.lo} to ${a.saved.asked.hi}), ${Math.round(a.savedShare * 1000) / 10}%, and ${a.saved.calls.mean} calls (${a.saved.calls.lo} to ${a.saved.calls.hi}); ${a.sameList} of 25 places hold the same company either way`
+        );
+    }
     return lines.join("\n");
 }

@@ -7,6 +7,10 @@
  * small and the learner picks it: after each round it re-ranks everyone not
  * checked yet from the verdicts so far, and the highest ranked go next.
  *
+ * A company an earlier run already has a verdict on, for the same question, is
+ * not asked about again while that verdict stands (`standingVerdict`): when its
+ * turn comes the kept verdict is the answer, at no cost.
+ *
  * The model call is the `judge` port, so a run, a test and the experiment's
  * replay all go through this same loop.
  */
@@ -109,6 +113,53 @@ export function researchVerdictKey(args: {
     return within ? segmentKey(program, run) : asked;
 }
 
+/** Days a kept verdict answers for before the company is read again. */
+export const KEPT_VERDICT_DAYS = 90;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A verdict an earlier run kept on a company, under the question this run asks. */
+export interface KeptVerdict {
+    fit: boolean;
+    reason?: string | null;
+    /** `listing`: given on the company's listing. `research`: given on what research found. */
+    basis: "listing" | "research";
+    /** The listing the verdict was kept with, in the company's own words. */
+    text: string;
+    judgedAt: Date;
+}
+
+/**
+ * Whether a kept verdict still answers for a company that was gathered again,
+ * so the fit check is not asked about it a second time. The question is the
+ * caller's to match: the verdict was kept under this run's segmentKey.
+ *
+ * - Given on the listing: it answers while the listing reads as it did then,
+ *   for KEPT_VERDICT_DAYS. Other words are another question, and after that
+ *   long a company may have changed without its listing saying so.
+ * - A yes from research: for KEPT_VERDICT_DAYS, whatever the listing says now.
+ *   Research read the company's own site, not the listing.
+ * - A no from research stands. What ruled a company out (closed, another
+ *   trade, somewhere else) seldom changes, and finding it out again costs a
+ *   whole research run.
+ *
+ * Null: ask again.
+ */
+export function standingVerdict(
+    kept: KeptVerdict,
+    /** The company's listing as this run reads it (./semantic's companyText). */
+    listing: string,
+    now: Date = new Date()
+): FitVerdict | null {
+    const verdict: FitVerdict = { fit: kept.fit, reason: kept.reason ?? "" };
+    if (kept.basis === "research" && !kept.fit) return verdict;
+    const age = now.getTime() - kept.judgedAt.getTime();
+    // Also a date that cannot be read: better one more question than a verdict of unknown age.
+    if (!(age <= KEPT_VERDICT_DAYS * DAY_MS)) return null;
+    if (kept.basis === "listing" && kept.text !== listing) return null;
+    return verdict;
+}
+
 export interface FillShortlistArgs {
     /** Candidates in the fixed ranking's order, best first. */
     queue: readonly ShortlistCandidate[];
@@ -116,6 +167,18 @@ export interface FillShortlistArgs {
     wanted: number;
     /** One round of fit checks. An id it leaves out was not judged, and stays in. */
     judge: (batch: ShortlistCandidate[]) => Promise<Map<string, FitVerdict>>;
+    /**
+     * Verdicts already in hand, by id (`standingVerdict`). Such a company is
+     * never put to `judge`: its turn comes where it would have come, and its
+     * verdict is the answer, taken and taught to the learner exactly as the
+     * judge's would be. So a round is the same companies' turns either way,
+     * and when the judge would have said what the kept verdicts say, the list
+     * is the very one a run that asks about everyone makes. (With `maxChecks`
+     * the run can go further than that one: a verdict in hand is not a check.
+     * A run does not set it.) Nobody jumps the queue for being known, and a
+     * company nobody has judged yet gets its look as before.
+     */
+    known?: ReadonlyMap<string, FitVerdict> | null;
     /**
      * Re-ranks who is left from the verdicts so far, over the queue's indexes.
      * Null or absent: the fixed order.
@@ -129,17 +192,26 @@ export interface FillShortlistArgs {
     tierOf?: (index: number) => number;
     /** Companies per round with a learner. */
     roundSize?: number;
-    /** Stop after this many checks; absent, until the list is full or nobody is left. */
+    /**
+     * Stop after this many checks; absent, until the list is full or nobody is
+     * left. A company answered from a verdict in hand is not a check.
+     */
     maxChecks?: number;
 }
 
 export interface FillShortlistResult {
     /** Every company the fit check was asked about, in the order it was asked. */
     checked: string[];
-    /** The verdicts that came back, by id. */
+    /** Every company answered from a verdict in hand (`known`), in the order its turn came. */
+    known: string[];
+    /** The verdicts that came back from `judge`, by id. Those in hand are the caller's own. */
     verdicts: Map<string, FitVerdict>;
-    /** Companies with no "no": judged a fit, or asked about and not answered for. */
+    /**
+     * Companies with no "no": judged a fit, now or by a verdict in hand, or
+     * asked about and not answered for.
+     */
     kept: number;
+    /** Rounds `judge` was asked. A round of nothing but verdicts in hand is not one. */
     rounds: number;
     /** Set when a round failed: everything seen before it stands. */
     error?: unknown;
@@ -153,9 +225,16 @@ export interface FillShortlistResult {
 export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortlistResult> {
     const { queue, wanted } = args;
     const learner = args.learner ?? null;
+    const known = args.known ?? null;
     const roundSize = Math.max(1, args.roundSize ?? LEARNING_ROUND);
     const maxChecks = args.maxChecks ?? Number.POSITIVE_INFINITY;
-    const result: FillShortlistResult = { checked: [], verdicts: new Map(), kept: 0, rounds: 0 };
+    const result: FillShortlistResult = {
+        checked: [],
+        known: [],
+        verdicts: new Map(),
+        kept: 0,
+        rounds: 0,
+    };
 
     const tierOf = args.tierOf;
     const tiers =
@@ -163,14 +242,15 @@ export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortl
             ? [...new Set(queue.map((_, index) => tierOf(index)))].sort((a, b) => b - a)
             : [];
     let at = 0;
-    /** Queue indexes already asked about: the fixed order steps over them. */
-    const asked = new Uint8Array(queue.length);
+    /** Queue indexes whose turn has come: the fixed order steps over them. */
+    const taken = new Uint8Array(queue.length);
+    let turns = 0;
     const downTheQueue = (count: number): number[] => {
         const out: number[] = [];
-        for (; out.length < count && at < queue.length; at++) if (asked[at] === 0) out.push(at);
+        for (; out.length < count && at < queue.length; at++) if (taken[at] === 0) out.push(at);
         return out;
     };
-    /** The next companies to ask about, as queue indexes. */
+    /** The companies whose turn is next, as queue indexes. */
     const pick = (count: number): number[] => {
         if (!learner || result.learnerQuit) return downTheQueue(count);
         const out: number[] = [];
@@ -180,11 +260,21 @@ export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortl
                 if (out.length >= count) break;
                 out.push(...learner.next(count - out.length, index => tierOf(index) === tier));
             }
-        if (out.length > 0 || result.checked.length >= queue.length) return out;
+        if (out.length > 0 || turns >= queue.length) return out;
         // Companies are waiting and the learner offers none: it has numbers it
         // cannot rank. The fit check must not stop for that.
         result.learnerQuit = true;
         return downTheQueue(count);
+    };
+    /** What a verdict does to the list and to the learner, whoever gave it. */
+    const settle = (index: number, verdict: FitVerdict | undefined): void => {
+        if (verdict && !verdict.fit) {
+            learner?.observe(index, false);
+            return;
+        }
+        result.kept += 1;
+        if (verdict) learner?.observe(index, true);
+        else learner?.skip(index);
     };
 
     try {
@@ -198,23 +288,46 @@ export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortl
             );
             const indexes = pick(size);
             if (indexes.length === 0) break;
-            for (const index of indexes) asked[index] = 1;
-            const batch = indexes.map(index => queue[index]!);
-            const answers = await args.judge(batch);
-            result.rounds += 1;
-            for (const [position, index] of indexes.entries()) {
-                const candidate = batch[position]!;
-                result.checked.push(candidate.id);
-                const verdict = answers.get(candidate.id);
-                if (verdict) result.verdicts.set(candidate.id, verdict);
-                if (verdict && !verdict.fit) {
-                    learner?.observe(index, false);
-                    continue;
+            for (const index of indexes) taken[index] = 1;
+            turns += indexes.length;
+            // A round is the same companies' turns with or without verdicts in
+            // hand; the judge hears only of those nobody has a verdict on.
+            const batch = indexes
+                .map(index => queue[index]!)
+                .filter(candidate => !known?.has(candidate.id));
+            /**
+             * Everyone's verdict in the order of their turns, so the learner is
+             * taught as a run that asked about them all would teach it. Without
+             * answers (the call failed) only the verdicts in hand are taken.
+             */
+            const settleRound = (answers: ReadonlyMap<string, FitVerdict> | null): void => {
+                for (const index of indexes) {
+                    const candidate = queue[index]!;
+                    const inHand = known?.get(candidate.id);
+                    if (inHand) {
+                        result.known.push(candidate.id);
+                        settle(index, inHand);
+                        continue;
+                    }
+                    if (!answers) continue;
+                    result.checked.push(candidate.id);
+                    const verdict = answers.get(candidate.id);
+                    if (verdict) result.verdicts.set(candidate.id, verdict);
+                    settle(index, verdict);
                 }
-                result.kept += 1;
-                if (verdict) learner?.observe(index, true);
-                else learner?.skip(index);
+            };
+            let answers: ReadonlyMap<string, FitVerdict> = new Map();
+            if (batch.length > 0) {
+                try {
+                    answers = await args.judge(batch);
+                } catch (error) {
+                    // What was in hand stands whatever became of the call.
+                    settleRound(null);
+                    throw error;
+                }
+                result.rounds += 1;
             }
+            settleRound(answers);
         }
     } catch (error) {
         result.error = error;

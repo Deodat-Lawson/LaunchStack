@@ -177,6 +177,7 @@ describeDb("filing a company under one of a segment's areas", () => {
                 constraints: null,
                 knownPartnerDomains: [],
                 customerDomains: [],
+                intent: "partners",
             },
         });
     const newRun = (programId: string) =>

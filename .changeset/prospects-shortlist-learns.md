@@ -19,13 +19,14 @@ The Prospects fit check learns as it goes, and a run keeps what it learned.
   ranking starts from them and from the stage people moved the segment's
   deals to (`fitDecision`). The fit check's verdicts are kept under the
   question they answered (`segmentKey`: offering, categories, constraints,
-  buyer kinds and area, as the run narrowed them), so a segment that was
-  rewritten or moved starts afresh. The check after research asks about the
-  one kind of buyer and the one area a company was filed under: its yes is
-  kept under the run's key, its no under that narrower question's own key
-  (`researchVerdictKey`), so on a segment with several kinds or areas a no to
-  one of them is not taken for the segment's answer. People's decisions
-  always count.
+  buyer kinds and area, as the run narrowed them, and whether the segment asks
+  who would buy or which companies match), so a segment that was rewritten,
+  moved or switched to "companies like this" starts afresh. The check after
+  research asks about the one kind of buyer a company was filed under, across
+  the run's areas: its yes is kept under the run's key, its no under that
+  narrower question's own key (`researchVerdictKey`), so on a segment with
+  several kinds a no to one of them is not taken for the segment's answer.
+  People's decisions always count.
 - A fit check that breaks off part-way no longer leaves a shortlist of only
   the companies it got through: the places it left open go to the next
   companies down the ranking, unchecked. A company named outside the
@@ -39,6 +40,6 @@ The Prospects fit check learns as it goes, and a run keeps what it learned.
   gains optional `vectors` and `measure`.
 
 The table comes with the app's migration
-`20261129231658_distribution_fit_verdicts`. A failure to read or keep verdicts
+`20261204044511_distribution_fit_verdicts`. A failure to read or keep verdicts
 never stops a run: it learns from its own verdicts alone. When the learner
 cannot be built, or cannot rank, the fixed ranking takes over.

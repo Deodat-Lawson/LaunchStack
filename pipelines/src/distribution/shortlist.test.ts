@@ -61,6 +61,25 @@ describe("segmentKey", () => {
         expect(segmentKey(segment)).toMatch(/^[0-9a-f]{32}$/);
     });
 
+    it("keeps a segment that asks whether companies match apart from one that asks who would buy", () => {
+        // The default intent asks the buyer question, whether or not it is set.
+        expect(segmentKey({ ...segment, intent: "partners" })).toBe(segmentKey(segment));
+        const asMatch = segmentKey({ ...segment, intent: "companies" });
+        expect(asMatch).not.toBe(segmentKey(segment));
+        // And so do the keys research's verdicts go under.
+        const territories = [{ country: "NL" }];
+        expect(
+            researchVerdictKey({
+                program: { ...segment, intent: "companies" },
+                kind: "distributor",
+                territories,
+                fit: false,
+            })
+        ).not.toBe(
+            researchVerdictKey({ program: segment, kind: "distributor", territories, fit: false })
+        );
+    });
+
     it("changes when what is sold, who buys it, what rules a company out or where changes", () => {
         const keys = new Set([
             segmentKey(segment),

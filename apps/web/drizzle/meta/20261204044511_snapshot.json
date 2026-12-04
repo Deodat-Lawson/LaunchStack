@@ -1,6 +1,6 @@
 {
-  "id": "b173300f-b226-4022-8eed-54e607704a9b",
-  "prevId": "ea121813-deb7-4e92-b234-1aaa8aaffc7d",
+  "id": "7dea7650-b5e0-4610-9158-74f1007df37b",
+  "prevId": "52da5472-2327-4f75-a7ce-851e407ca022",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17953,6 +17953,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "intent": {
+          "name": "intent",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'partners'"
         }
       },
       "indexes": {
@@ -18635,6 +18642,24 @@
         },
         "updated_at": {
           "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_url": {
+          "name": "image_url",
+          "type": "varchar(2048)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "icon_url": {
+          "name": "icon_url",
+          "type": "varchar(2048)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pictures_checked_at": {
+          "name": "pictures_checked_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

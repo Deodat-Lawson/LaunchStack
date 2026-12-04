@@ -22,10 +22,16 @@ export type Guide = {
     sources: GuideLink[];
 };
 const source = (label: string, path: string): GuideLink => ({ label, href: sourceUrl(path) });
-const guideLink = (label: string, id: string): GuideLink => ({
-    label,
-    href: `/deployment?section=${id}`,
-});
+
+/**
+ * Every guide is its own static page. The first one is the guide's front page
+ * at /deployment; each of the others lives at /deployment/<id>. The older
+ * /deployment?section=<id> links are forwarded here (see legacySection.ts).
+ */
+export const GUIDE_INDEX_ID = "main";
+export const guideHref = (id: string): string =>
+    id === GUIDE_INDEX_ID ? "/deployment" : `/deployment/${id}`;
+const guideLink = (label: string, id: string): GuideLink => ({ label, href: guideHref(id) });
 
 export const GUIDES: Guide[] = [
     {
@@ -180,9 +186,9 @@ export const GUIDES: Guide[] = [
             {
                 title: "Build the public site for your origins",
                 body: [
-                    "NEXT_PUBLIC_* variables are bundled at build time. The current landing Dockerfile does not consume build arguments for its origins; runtime environment entries in the production overlay cannot rewrite account links already in the browser bundle. Add the following to its builder stage before the build command, then pass matching build.args on the landing service.",
+                    "NEXT_PUBLIC_* variables are bundled at build time. The public site is a static export: the landing image builds its pages once and serves them as files with Caddy, so no runtime environment entry can rewrite an account link afterwards. The landing Dockerfile takes both origins as build arguments in its builder stage, shown below; to change an origin, rebuild the landing service.",
                 ],
-                code: "ARG NEXT_PUBLIC_SITE_URL\nARG NEXT_PUBLIC_APP_URL\nENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL\nENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL",
+                code: 'ARG NEXT_PUBLIC_SITE_URL=""\nARG NEXT_PUBLIC_APP_URL=""\nENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL\nENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL',
                 file: "apps/landing/Dockerfile · builder stage",
                 links: [
                     guideLink("Public-site build commands", "vercel"),
@@ -195,10 +201,10 @@ export const GUIDES: Guide[] = [
             {
                 title: "Set landing build arguments",
                 body: [
-                    "Extend the same operator override with the landing service below. Use the same origins for the build and runtime settings.",
+                    "The production overlay passes both arguments, derived from DOMAIN, as shown below. To serve the public site or the product from another origin, set them on the landing service in the same operator override and rebuild it. There are no runtime settings to keep in step.",
                 ],
                 code: "  landing:\n    build:\n      args:\n        NEXT_PUBLIC_SITE_URL: https://home.${DOMAIN}\n        NEXT_PUBLIC_APP_URL: https://${DOMAIN}",
-                file: "docker-compose.operator.yml · under services",
+                file: "docker-compose.prod.yml · landing service",
             },
             {
                 title: "Start and check the merged stack",
@@ -802,9 +808,10 @@ export const GUIDES: Guide[] = [
                 title: "Deploy the public website",
                 body: [
                     "Create a separate Next.js project rooted at apps/landing. It needs public site and app origins, and does not need your database or provider secrets. Set both origins before building so sign-in links and metadata point to the correct hosts.",
+                    "The build is a static export: it writes the whole site to apps/landing/out as plain files, with no server to run. Host that directory on anything that serves /pricing from pricing.html; apps/landing/Caddyfile holds the rules the repository's own image uses. The start command serves the same files on port 3001 for a local check.",
                 ],
                 code: "NEXT_PUBLIC_SITE_URL=https://home.example.com NEXT_PUBLIC_APP_URL=https://workspace.example.com pnpm --filter @launchstack/landing build\npnpm --filter @launchstack/landing start",
-                file: "Equivalent public-site build and start commands",
+                file: "Public-site build, then a local preview",
                 note: "On Vercel, set these values in the project's environment settings and redeploy. Changing a NEXT_PUBLIC_* value at runtime does not update an existing browser bundle.",
             },
             {

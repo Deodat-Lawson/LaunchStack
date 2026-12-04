@@ -21,6 +21,8 @@ import {
  * instead of saying something is missing.
  */
 const NewSegmentSchema = z.object({
+    /** "partners" (default): buyers of what you sell; "companies": companies matching a description. */
+    intent: z.enum(["partners", "companies"]).optional(),
     name: z.string(),
     offering: z.string(),
     industries: z.array(z.string()).default([]),
@@ -50,6 +52,7 @@ export async function POST(request: NextRequest) {
         const parsed = NewSegmentSchema.safeParse(await readBody(request));
         if (!parsed.success) return error(t("newSegmentRequired"), 400);
         const input = {
+            intent: parsed.data.intent,
             // Made from the answers: cut to fit, never a reason to refuse them.
             name: fitSegmentName(parsed.data.name),
             offering: parsed.data.offering.trim(),

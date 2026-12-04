@@ -321,7 +321,8 @@ one per company and segment, and the next run of the segment starts its
 ranking from them and from your own decisions on its deals (qualified,
 pursued or won is a yes; Not a fit is a no). The fit check's verdicts answer
 one question: rewrite what the segment sells, who buys it or what rules a
-company out, or move its area, and they start afresh; your own decisions
+company out, move its area, or switch it between buyers and companies like
+a description, and they start afresh; your own decisions
 always count. A kept verdict is also the answer the next time the same
 company is gathered for the same question: the run's look at the listings
 does not ask the chat model about it again. (A company that makes the list

@@ -174,6 +174,7 @@ describeDb("fit verdicts between runs", () => {
                 constraints: null,
                 knownPartnerDomains: [],
                 customerDomains: [],
+                intent: "partners",
             },
         });
 
@@ -454,6 +455,7 @@ describeDb("fit verdicts between runs", () => {
                 constraints: null,
                 knownPartnerDomains: [],
                 customerDomains: [],
+                intent: "partners",
             },
         });
         const run = await createRun({

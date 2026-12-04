@@ -1,0 +1,79 @@
+# The public site (apps/landing), served as files on :3001.
+#
+# apps/landing/Dockerfile copies the static export (`next build` → out/) to
+# /srv and this file to /etc/caddy/Caddyfile. Nothing here reads the
+# environment: the two public origins were written into the files at build
+# time, and there is no Node process.
+#
+# URL rules. scripts/serve-static.mjs applies the same ones for `pnpm start`,
+# and scripts/smoke.test.mjs passes against either server:
+#
+#   /pricing             pricing.html (the export writes <route>.html)
+#   /deployment/storage  deployment/storage.html
+#   /pricing/            308 to /pricing (canonical URLs have no trailing slash)
+#   anything else        404.html with status 404
+{
+	# Nothing reloads or inspects this server, and it holds no certificates:
+	# TLS ends at the edge proxy (docker/Caddyfile.prod), which reaches this
+	# container over the Compose network.
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:3001 {
+	root * /srv
+
+	# Access log on stdout (`docker logs`). The container's own health probe
+	# arrives over loopback and is not traffic.
+	log {
+		output stdout
+	}
+	@probe remote_ip 127.0.0.1 ::1
+	log_skip @probe
+
+	encode zstd gzip
+
+	# Files under /_next/static carry a content hash in their name, so a name
+	# never changes meaning. Everything else is revalidated on every use: a
+	# deploy replaces the HTML and the hashed files it points at together, and
+	# a page cached from the previous build would ask for files that are gone.
+	route {
+		header Cache-Control "public, max-age=0, must-revalidate"
+		header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	# The export writes each Open Graph card without a file extension
+	# (/opengraph-image, /pricing/opengraph-image, ...), and Caddy does not
+	# guess a type from content.
+	@card {
+		path /opengraph-image */opengraph-image
+		file
+	}
+	header @card Content-Type image/png
+
+	# /pricing/ becomes /pricing. Only plain path segments are redirected, so
+	# the Location can never be read as another host (`/\example.com/`).
+	@trailingSlash path_regexp slash ^((?:/[A-Za-z0-9._~-]+)+)/$
+	redir @trailingSlash {re.slash.1}{?query} 308
+
+	# The not-found page is only ever the answer to something that is missing,
+	# never a page of its own with status 200.
+	@notFoundPage path /404 /404.html
+	error @notFoundPage 404
+
+	try_files {path} {path}.html
+	file_server
+
+	# An error is never cached as if it were the file that was asked for, and
+	# anything missing gets the exported 404 page.
+	handle_errors {
+		header Cache-Control "public, max-age=0, must-revalidate"
+		encode zstd gzip
+		@notFound `{err.status_code} == 404`
+		handle @notFound {
+			rewrite * /404.html
+			file_server
+		}
+	}
+}

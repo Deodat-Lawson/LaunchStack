@@ -33,9 +33,11 @@ unset). In that mode:
 - **The instance names itself.** Workspace URLs use the host you serve from, not
   `launchstack.app`.
 
-The public marketing site is **not** part of a self-hosted deployment. It is a
-separate app (`apps/landing`, deployed independently); Docker and Compose build
-`apps/web` only. On a self-hosted instance `/` redirects to `/signin`.
+The public marketing site is **not** part of an installer or base Compose
+deployment. It is a separate app (`apps/landing`) built as a static export;
+only the production overlay (`docker-compose.prod.yml`) builds it, into a small
+Caddy image served at `home.$DOMAIN`. On a self-hosted instance `/` redirects
+to `/signin`.
 
 **Whoever signs up owns the workspace they create**, already verified — there
 is no separate admin bootstrap step and no approval queue. That also means
@@ -150,8 +152,10 @@ Kubernetes) alongside managed PostgreSQL with pgvector:
    `INNGEST_EVENT_KEY` **and** `INNGEST_SIGNING_KEY`; with only the event key,
    jobs are accepted and never run. The Next.js app serves no Inngest endpoint.
 
-`apps/landing` is a separate app and has no deploy pipeline in this repo; it is
-not part of a self-hosted deployment.
+`apps/landing` is a separate app with no published image. It is a static
+export (`pnpm --filter @launchstack/landing build` writes `apps/landing/out`)
+that `apps/landing/Dockerfile` packs into a Caddy image for a deployment that
+wants to serve its own public site, as `docker-compose.prod.yml` does.
 
 Optional integrations:
 

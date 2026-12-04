@@ -11,10 +11,27 @@ import type { NextConfig } from "next";
 loadDotenv({ path: path.resolve(__dirname, "../../.env") });
 
 const config: NextConfig = {
-    // Deliberately NOT `output: "standalone"`. This app is never containerized —
-    // docker-compose and the GHCR images build apps/web only (see .dockerignore).
-    // outputFileTracingRoot still pins the workspace root so Next doesn't walk up
-    // looking for a lockfile and emit noisy warnings.
+    // The public site is a static export: `next build` writes plain files to
+    // out/ and nothing runs Node to serve them. apps/landing/Dockerfile copies
+    // out/ into a Caddy image (URL rules in apps/landing/Caddyfile), and
+    // `pnpm start` serves the same directory locally through
+    // scripts/serve-static.mjs. Anything that would need a server per request
+    // (searchParams read in a page, a route handler that is not force-static)
+    // now fails the build, and `redirects`, `rewrites` and `headers` set here
+    // would not apply: the URL rules live in the Caddyfile.
+    output: "export",
+
+    // Canonical URLs carry no trailing slash (/pricing, not /pricing/), so the
+    // export writes pricing.html rather than pricing/index.html and the static
+    // servers map the extensionless URL onto it.
+    trailingSlash: false,
+
+    // A static export has no image optimizer. The site only hands next/image
+    // small brand SVGs, which Next serves untouched either way.
+    images: { unoptimized: true },
+
+    // Pins the workspace root so Next doesn't walk up looking for a lockfile
+    // and emit noisy warnings.
     outputFileTracingRoot: path.join(__dirname, "../../"),
 
     // design-tokens ships its theme cookie helper as TypeScript source.

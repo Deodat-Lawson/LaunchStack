@@ -21,6 +21,8 @@ const store = vi.hoisted(() => ({
     /** Rows of the shortlisted organisations, in the shortlist's order. */
     shortlist: [] as string[],
     wonCalls: 0,
+    /** Every status the run was moved to (updateRun). */
+    statuses: [] as string[],
     /** What listFitExamples returns: verdicts known before the run. */
     examples: [] as Array<{ resolveKey: string; text: string; good: boolean; source: string }>,
     /** Every saveFitVerdicts call. */
@@ -78,7 +80,9 @@ const keptTable = vi.hoisted(() => ({
 vi.mock("./db", () => ({
     getProgram: async () => store.program,
     getRun: async () => store.run,
-    updateRun: async () => undefined,
+    updateRun: async (_id: string, _companyId: bigint, patch: { status?: string }) => {
+        if (patch.status) store.statuses.push(patch.status);
+    },
     listExclusions: async () => store.exclusions,
     listWonDomains: async () => {
         store.wonCalls += 1;
@@ -129,7 +133,12 @@ vi.mock("./db", () => ({
 }));
 
 import { createFixturePorts } from "./fixture";
-import { enrichCandidate, prepareRun, type DistributionPorts } from "./run";
+import {
+    enrichCandidate,
+    prepareRun,
+    runDistributionPipeline,
+    type DistributionPorts,
+} from "./run";
 import { fakeEmbed } from "./semantic.fixture";
 import { LEARNING_ROUND, segmentKey } from "./shortlist";
 
@@ -146,6 +155,7 @@ const program = {
     constraints: null,
     knownPartnerDomains: ["partner.example"],
     customerDomains: ["customer-one.example", "customer-two.example"],
+    intent: "partners",
     status: "active",
     createdAt: new Date("2026-10-01T00:00:00Z"),
     updatedAt: null,
@@ -253,6 +263,7 @@ beforeEach(() => {
     store.upserted = [];
     store.shortlist = [];
     store.wonCalls = 0;
+    store.statuses = [];
     store.examples = [];
     store.saved = [];
     store.filed = [];
@@ -1235,5 +1246,75 @@ describe("filing a company under one of the segment's areas", () => {
                 researchVerdict: { fit: true, keptUnder: runKey },
             },
         });
+    });
+});
+
+describe("runDistributionPipeline research", () => {
+    /** Ports over `count` companies whose research records how many ran at once. */
+    function trackingPorts(
+        count: number,
+        onProfile: (orgId: string) => void = () => undefined
+    ): { ports: DistributionPorts; seen: { peak: number; orgs: string[] } } {
+        const seen = { peak: 0, orgs: [] as string[] };
+        let running = 0;
+        const ports: DistributionPorts = {
+            ...livePorts({ described: [], searches: [] }),
+            searchCompanies: async query =>
+                query.startsWith("Companies similar to")
+                    ? []
+                    : Array.from({ length: count }, (_, i) =>
+                          hit(`firm-${i}.example`, `Fulfilment Firm ${i}`)
+                      ),
+            profile: async (_ports, input) => {
+                running += 1;
+                seen.peak = Math.max(seen.peak, running);
+                seen.orgs.push(input.org.id);
+                await new Promise(resolve => setTimeout(resolve, 1));
+                running -= 1;
+                onProfile(input.org.id);
+                return {
+                    outcome: { status: "gate_failed", dossier: null, errors: [] },
+                    evidence: [],
+                    fetchedUrls: [],
+                    turns: 0,
+                    usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                    modelId: "test",
+                    playbookHash: "test",
+                    promptVersion: "test",
+                };
+            },
+        };
+        return { ports, seen };
+    }
+
+    it("researches every candidate once, up to the ports' limit at a time", async () => {
+        const { ports, seen } = trackingPorts(12);
+        const summary = await runDistributionPipeline(ctx, { ...ports, enrichConcurrency: 3 });
+
+        expect(seen.peak).toBe(3);
+        expect(new Set(seen.orgs).size).toBe(12);
+        expect(seen.orgs).toHaveLength(12);
+        expect(summary.shortlisted).toBe(12);
+        expect(summary.gateRejections).toBe(12);
+        expect(store.statuses.at(-1)).toBe("completed");
+    });
+
+    it("stays one at a time when the ports set no limit", async () => {
+        const { ports, seen } = trackingPorts(4);
+        await runDistributionPipeline(ctx, ports);
+        expect(seen.peak).toBe(1);
+        expect(seen.orgs).toHaveLength(4);
+    });
+
+    it("marks the run failed and starts no one else when a candidate throws", async () => {
+        const { ports, seen } = trackingPorts(12, orgId => {
+            if (orgId === seen.orgs[0]) throw new Error("database went away");
+        });
+        await expect(
+            runDistributionPipeline(ctx, { ...ports, enrichConcurrency: 3 })
+        ).rejects.toThrow("database went away");
+
+        expect(seen.orgs.length).toBeLessThan(12);
+        expect(store.statuses.at(-1)).toBe("failed");
     });
 });

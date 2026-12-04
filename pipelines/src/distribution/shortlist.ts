@@ -18,8 +18,8 @@ import { createHash } from "node:crypto";
 
 import type { ShortlistLearner } from "./learn";
 import { placeLabel } from "./locate";
-import type { FitVerdict } from "./semantic";
-import type { PartnerKind, ProgramRecord, Territory } from "./types";
+import { judgeQuestionFor, type FitVerdict } from "./semantic";
+import type { PartnerKind, ProgramIntent, ProgramRecord, Territory } from "./types";
 
 export interface ShortlistCandidate {
     id: string;
@@ -44,7 +44,9 @@ const asSet = (items: readonly string[]): string[] => [...new Set(items)].sort()
 
 /**
  * The question a run puts to the fit check about a segment: what the segment
- * sells, who buys it and as what, what rules a company out, and where. The
+ * sells, who buys it and as what, what rules a company out, where, and which
+ * question it is (would it buy, or does it match a described kind of company:
+ * the segment's intent). The
  * fit check's verdicts are kept under this key, so a rewritten segment, a
  * moved area or a run over one part of the segment starts afresh instead of
  * learning from answers to a different question. Lists count as sets:
@@ -55,7 +57,7 @@ export function segmentKey(
     program: Pick<
         ProgramRecord,
         "offering" | "categories" | "constraints" | "partnerKinds" | "targetTerritories"
-    >,
+    > & { intent?: ProgramIntent },
     /** The run's own narrowing of the segment (its options), when it has one. */
     run?: {
         partnerKinds?: readonly PartnerKind[];
@@ -72,6 +74,10 @@ export function segmentKey(
                 program.constraints?.trim() ?? "",
                 asSet(kinds),
                 asSet(territories.map(placeLabel)),
+                // A segment switched to "companies like this" asks whether a
+                // company matches, not whether it would buy: its verdicts must
+                // not answer the other question.
+                judgeQuestionFor(program),
             ])
         )
         .digest("hex")

@@ -3,6 +3,9 @@
 # The marketing site, containerized so a self-hosted deployment can serve its
 # own front door instead of pointing users at launchstack.app. apps/web builds
 # from its own Dockerfile; this one exists alongside it.
+#
+# Node only builds here. `next build` writes a static export (out/), and the
+# image that ships is Caddy plus those files: no Node process, no node_modules.
 
 FROM node:20-alpine AS base
 ENV PNPM_HOME="/pnpm"
@@ -48,9 +51,10 @@ COPY tsconfig.base.json ./
 COPY packages/design-tokens ./packages/design-tokens
 COPY apps/landing ./apps/landing
 ENV NEXT_TELEMETRY_DISABLED=1
-# NEXT_PUBLIC_* values are inlined into the bundle at build time, so the
-# container's runtime environment can't change them. Without these args every
-# self-hosted build linked "Sign in" to the hosted app.launchstack.app.
+# NEXT_PUBLIC_* values are written into the exported HTML and scripts at build
+# time, and nothing reads the environment after that: changing an origin means
+# rebuilding. Without these args every self-hosted build linked "Sign in" to
+# the hosted app.launchstack.app.
 ARG NEXT_PUBLIC_SITE_URL=""
 ARG NEXT_PUBLIC_APP_URL=""
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
@@ -58,11 +62,11 @@ ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 RUN pnpm --filter @launchstack/landing build
 
 # ── Runner ───────────────────────────────────────────────────────────
-# Not a standalone bundle: next.config.ts deliberately omits it, so the
-# runtime keeps node_modules rather than a traced copy.
-FROM builder AS runner
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
+# The exported files behind Caddy on :3001 (URL rules in ./Caddyfile). The tag
+# is the one docker-compose.prod.yml's edge proxy runs, so a host that serves
+# the stack already has every layer but the site itself. The base image's own
+# command starts Caddy with /etc/caddy/Caddyfile.
+FROM caddy:2 AS runner
+COPY apps/landing/Caddyfile /etc/caddy/Caddyfile
+COPY --from=builder /app/apps/landing/out /srv
 EXPOSE 3001
-WORKDIR /app/apps/landing
-CMD ["pnpm", "start"]

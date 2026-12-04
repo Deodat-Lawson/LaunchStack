@@ -43,7 +43,7 @@ import { createShortlistLearner, type EarlierVerdict, type ShortlistLearner } fr
 import { planDiscovery, type PlanInput, type SellerProfile } from "./plan";
 import { withoutContactDetails } from "./redact";
 import { makeDossierCreationKey, makeDossierFilename, renderDossierMarkdown } from "./render";
-import { bestTerritoryFit, placeLabel } from "./locate";
+import { bestTerritoryFit, placeLabel, territoryOfListing } from "./locate";
 import { buildRationaleInput, computeFit, deriveRiskFlags, templateRationale } from "./score";
 import {
     buyerBrief,
@@ -316,7 +316,16 @@ function pickKind(org: ResolvedOrg, wanted: PartnerKind[]): PartnerKind {
     return wanted[0]!;
 }
 
+/**
+ * The area a company is filed under: the one its own listing places it in.
+ * When the listing names none of the run's areas, the first one in its
+ * country, else the first: a place to keep it, not a claim about where it is.
+ * The area gives the company its area score and is where research looks for
+ * its places; the fit check after research asks about every area of the run.
+ */
 function pickTerritory(org: ResolvedOrg, territories: Territory[]): Territory | null {
+    const placed = territoryOfListing(org, territories);
+    if (placed) return placed;
     if (org.country) {
         const match = territories.find(t => t.country === org.country);
         if (match) return match;
@@ -790,11 +799,20 @@ export async function enrichCandidate(
 ): Promise<EnrichCandidateResult> {
     const relationship = await db.getRelationship(args.relationshipId, ctx.companyId);
     if (!relationship) throw new Error("Relationship not found");
-    const [program, org] = await Promise.all([
+    const [program, org, run] = await Promise.all([
         db.getProgram(ctx.programId, ctx.companyId),
         db.getOrg(relationship.orgId, ctx.companyId),
+        db.getRun(ctx.runId, ctx.companyId),
     ]);
     if (!program || !org) throw new Error("Program or organisation not found");
+    // The areas the fit check after research is asked about, and the key its
+    // verdict is kept under names the same ones: every area of this run, as
+    // its look at the listings asked. Not the one a company is filed under:
+    // research may place it in another of them, a listing that names none is
+    // filed under the first, and a lead keeps the area an earlier run gave it.
+    const askedTerritories = run?.options.territories?.length
+        ? run.options.territories
+        : program.targetTerritories;
 
     const seedUrls = args.seedUrls ?? (org.domain ? [`https://${org.domain}/`] : []);
     const research = ports.profile ?? runDossierAgent;
@@ -908,9 +926,7 @@ export async function enrichCandidate(
         try {
             const verdicts = await ports.judgeFit({
                 brief: buyerBrief(program, [relationship.kind], args.profile),
-                where: relationship.territory
-                    ? placeLabel(relationship.territory)
-                    : program.targetTerritories.map(placeLabel).join("; "),
+                where: askedTerritories.map(placeLabel).join("; "),
                 seller: args.profile,
                 candidates: [
                     {
@@ -937,42 +953,40 @@ export async function enrichCandidate(
                 console.info(`${LOG_PREFIX} research ruled out ${org.name}: ${verdict.reason}`);
             }
             // What research found outranks the look at the listing: the next
-            // run's ranking learns from it, under the listing's own words. The
-            // question above is narrower than the run's (this one kind, in
-            // this one area), so the verdict is kept under the question it
-            // answers: a yes under the key this run's listing verdicts are
-            // kept under, a no under the narrower question's own key.
+            // run's ranking learns from it, under the listing's own words and
+            // under the question it answers. On a run for one kind of buyer
+            // that is the run's own question. On a run for several it is
+            // narrower (this one kind): a yes is kept under the key this run's
+            // listing verdicts are kept under, a no under the narrower
+            // question's own key.
             if (verdict)
                 await db
-                    .getRun(ctx.runId, ctx.companyId)
-                    .then(run =>
-                        db.saveFitVerdicts({
-                            companyId: ctx.companyId,
-                            programId: ctx.programId,
-                            runId: ctx.runId,
-                            basis: "research",
-                            segmentKey: researchVerdictKey({
-                                program,
-                                run: run?.options,
-                                kind: relationship.kind,
-                                territory: relationship.territory,
-                                fit: verdict.fit,
-                            }),
-                            verdicts: [
-                                {
-                                    resolveKey: org.resolveKey,
+                    .saveFitVerdicts({
+                        companyId: ctx.companyId,
+                        programId: ctx.programId,
+                        runId: ctx.runId,
+                        basis: "research",
+                        segmentKey: researchVerdictKey({
+                            program,
+                            run: run?.options,
+                            kind: relationship.kind,
+                            territories: askedTerritories,
+                            fit: verdict.fit,
+                        }),
+                        verdicts: [
+                            {
+                                resolveKey: org.resolveKey,
+                                name: org.name,
+                                text: companyText({
                                     name: org.name,
-                                    text: companyText({
-                                        name: org.name,
-                                        categories: org.categories,
-                                        description: org.description,
-                                    }),
-                                    fit: verdict.fit,
-                                    reason: verdict.reason,
-                                },
-                            ],
-                        })
-                    )
+                                    categories: org.categories,
+                                    description: org.description,
+                                }),
+                                fit: verdict.fit,
+                                reason: verdict.reason,
+                            },
+                        ],
+                    })
                     .catch((error: unknown) =>
                         console.warn(
                             `${LOG_PREFIX} could not keep the verdict on ${org.name}:`,

@@ -105,7 +105,7 @@ describe("researchVerdictKey", () => {
     };
     const netherlands = { country: "NL" };
     const distributor: PartnerKind = "distributor";
-    /** What research asked about: a distributor in the Netherlands. */
+    /** A check about a distributor in the Netherlands alone. */
     const narrower = segmentKey(segment, {
         partnerKinds: [distributor],
         territories: [netherlands],
@@ -113,7 +113,7 @@ describe("researchVerdictKey", () => {
 
     it("is the run's key either way when the run asks for one kind in one area", () => {
         const run = { partnerKinds: [distributor], territories: [netherlands] };
-        const asked = { program: segment, run, kind: distributor, territory: netherlands };
+        const asked = { program: segment, run, kind: distributor, territories: [netherlands] };
         expect(segmentKey(segment, run)).toBe(narrower);
         expect(researchVerdictKey({ ...asked, fit: true })).toBe(narrower);
         expect(researchVerdictKey({ ...asked, fit: false })).toBe(narrower);
@@ -121,7 +121,7 @@ describe("researchVerdictKey", () => {
 
     it("keeps a yes under the run's wider key and a no under the narrower question's", () => {
         // The run asks for both kinds in both areas.
-        const asked = { program: segment, kind: distributor, territory: netherlands };
+        const asked = { program: segment, kind: distributor, territories: [netherlands] };
         expect(narrower).not.toBe(segmentKey(segment));
         expect(researchVerdictKey({ ...asked, fit: true })).toBe(segmentKey(segment));
         expect(researchVerdictKey({ ...asked, fit: false })).toBe(narrower);
@@ -133,21 +133,33 @@ describe("researchVerdictKey", () => {
     });
 
     it("keeps a yes the run did not ask about under the narrower question's key", () => {
-        const asked = { program: segment, kind: distributor, territory: netherlands };
-        // Filed under the Netherlands by an earlier run, researched again by a run for Flanders.
+        const asked = { program: segment, kind: distributor, territories: [netherlands] };
+        // The check named an area this run does not cover.
         const elsewhere = { territories: [{ country: "BE", region: "Flanders" }] };
         expect(researchVerdictKey({ ...asked, run: elsewhere, fit: true })).toBe(narrower);
-        // Filed as a distributor, researched again by a run for retailers.
+        // The check asked about a kind this run does not ask for.
         const otherKind = { partnerKinds: ["retailer"] as PartnerKind[] };
         expect(researchVerdictKey({ ...asked, run: otherKind, fit: true })).toBe(narrower);
     });
 
-    it("takes all the segment's areas as asked when the relationship has none", () => {
-        const asked = { program: segment, kind: distributor, territory: null };
+    it("is keyed by every area of the run when the check names them all", () => {
+        // What the check after research names: every area of the run.
+        const everyArea = segment.targetTerritories;
+        const asked = { program: segment, kind: distributor, territories: everyArea };
         const allAreas = segmentKey(segment, { partnerKinds: [distributor] });
+        expect(allAreas).not.toBe(narrower);
         expect(researchVerdictKey({ ...asked, fit: false })).toBe(allAreas);
-        // A yes for "in any of the areas" answers a run over all of them, not a run over one.
+        // The areas named are a set, as in the run's own key.
+        const reversed = [...everyArea].reverse();
+        expect(researchVerdictKey({ ...asked, territories: reversed, fit: false })).toBe(allAreas);
+        // A yes for "in any of the areas" answers a run over all of them,
         expect(researchVerdictKey({ ...asked, fit: true })).toBe(segmentKey(segment));
+        // and a run for that one kind was asked the very same question: one key both ways.
+        const oneKind = { partnerKinds: [distributor] };
+        expect(segmentKey(segment, oneKind)).toBe(allAreas);
+        expect(researchVerdictKey({ ...asked, run: oneKind, fit: true })).toBe(allAreas);
+        expect(researchVerdictKey({ ...asked, run: oneKind, fit: false })).toBe(allAreas);
+        // A run over one of the areas is not answered by a yes for "any of them".
         const oneArea = { territories: [netherlands] };
         expect(researchVerdictKey({ ...asked, run: oneArea, fit: true })).toBe(allAreas);
     });

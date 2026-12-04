@@ -735,3 +735,26 @@ The separate authority timing used 50 offered documents and one required source.
 | Recovery | 3.49 / 3.80 / 3.80 | 19.80 / 20.83 / 21.56 |
 
 Focused current-design tests passed 20 with one PostgreSQL contention test skipped. The isolated prototype passed 18 tests and web TypeScript. Matrix receipts `be44cdd09bbd4d40` and `203cd4a5712a4262` contain all arms. An additional timing step bundled after the prototype matrix initially used epoch 0 for a newly seeded company. The authority required the initialized epoch 1. The separate checks reran with the database's epoch initialization and the normal guards. Successful step receipts are `05f10f4fce2245d1` and `0ec68674137a4b9e`. No provider calls ran in this phase.
+
+## December 4 unattended run · Phase 4 · Northstar V2 admission
+
+The separate Northstar workspace contains all **150 documents and 212 versions**. The historical Northstar V2 fixture database supplied bytes for all 212 locked version files. Each imported canonical body matched the corpus lock's byte length and SHA-256. The isolated demo has a distinct owner and uses the dataset's latest week, October 19, 2026, with an October 26 cutoff. Three public benchmark questions became planning topics. The normal context API accepted the two original fixed scopes on D139 and D140, 275 and 274 characters, under the target version IDs. Whole-document selection for those long required sources first hit the existing 6,000-character bound. The scope selection uses the product's supported path and the original corpus bytes.
+
+Ten sequential reviews used the live demo's current product defaults and metered Luna profile. The documented post-tracking hold after trial 2 allowed one upstream call to settle before trial 3. Its tokens and cost are attributed to trial 2 below. Prompts, recovery bounds, admission rules and inputs remained fixed throughout.
+
+| Run | Outcome | Stage and code | Recovery dispatched | Seconds | Relay tokens, input / output | Relay estimate | Unresolved product attempts / maximum |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Failed | Digest · `topic_digest_failed:provider` | None | 61.6 | 24,318 / 7,377 | $0.00612030 | 3 · $0.01839591 |
+| 2 | Failed | Digest · `topic_digest_failed:provider` | None | 119.8 | 42,680 / 16,379 | $0.01191147 | 3 · $0.01846100 |
+| 3 | Failed | Digest · `topic_digest_failed:provider` | None | 115.2 | 42,815 / 15,324 | $0.01140566 | 3 · $0.01839330 |
+| 4 | Failed | Digest · `topic_digest_failed:provider` | None | 63.3 | 18,250 / 8,650 | $0.00559974 | 1 · $0.00612550 |
+| 5 | Failed | Digest · `topic_digest_failed:provider` | None | 77.4 | 24,277 / 9,439 | $0.00659694 | 4 · $0.02453320 |
+| 6 | Failed | Digest · `topic_digest_failed:provider` | None | 63.9 | 18,409 / 7,394 | $0.00498377 | 2 · $0.01228900 |
+| 7 | Failed | Digest · `topic_digest_failed:provider` | None | 102.9 | 36,617 / 12,703 | $0.00946591 | 3 · $0.01840332 |
+| 8 | Failed | Digest · `topic_digest_failed:provider` | None | 64.6 | 18,369 / 7,346 | $0.00496126 | 1 · $0.00611671 |
+| 9 | Failed | Digest · `topic_digest_failed:provider` | None | 86.6 | 30,344 / 10,489 | $0.00773512 | 3 · $0.01836120 |
+| 10 | Failed | Digest · `topic_digest_failed:provider` | None | 126.2 | 42,967 / 16,531 | $0.01200996 | 3 · $0.01842400 |
+
+**Admission was 0/10.** All ten returned 409 from digest preparation before Generation or Judge. The journal shows deadline and abort outcomes with incomplete usage. The relay handles one upstream call at a time and drops requests whose clients have disconnected while queued. This setup can contribute to deadlines, and these runs do not isolate the effect of relay queueing from provider time. They provide no measured Northstar brief quality.
+
+Northstar relay estimates settled at **$0.08079013**. Combined with the heartbeat, the relay reports **$0.08226447** with zero unresolved or in-flight requests. The application still reports up to **$0.15950314** across 26 incomplete digest settlements. Adding those reservations gives a conservative **$0.24176761** exposure, potentially counting some overlapping relay usage twice. The focused digest and authority suites passed 16 tests, and the recovery suite passed 31. The source import and run receipts are under the isolated checkout's `test-output/dec04-live`.

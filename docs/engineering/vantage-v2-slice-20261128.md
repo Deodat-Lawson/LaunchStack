@@ -758,3 +758,26 @@ Ten sequential reviews used the live demo's current product defaults and metered
 **Admission was 0/10.** All ten returned 409 from digest preparation before Generation or Judge. The journal shows deadline and abort outcomes with incomplete usage. The relay handles one upstream call at a time and drops requests whose clients have disconnected while queued. This setup can contribute to deadlines, and these runs do not isolate the effect of relay queueing from provider time. They provide no measured Northstar brief quality.
 
 Northstar relay estimates settled at **$0.08079013**. Combined with the heartbeat, the relay reports **$0.08226447** with zero unresolved or in-flight requests. The application still reports up to **$0.15950314** across 26 incomplete digest settlements. Adding those reservations gives a conservative **$0.24176761** exposure, potentially counting some overlapping relay usage twice. The focused digest and authority suites passed 16 tests, and the recovery suite passed 31. The source import and run receipts are under the isolated checkout's `test-output/dec04-live`.
+
+## December 4 unattended run · Phase 5 · Offline brief quality
+
+The [offline scorer](../../scripts/dev/vantage-brief-score.mjs) reads an admitted brief together with expected findings. Run `node scripts/dev/vantage-brief-score.mjs <input.json>` with a JSON object containing `brief` and `expectedFindings`. Every supported claim returns an exact excerpt from one of its cited frozen sources. The scorer validates declared hashes, checks numbers and negation, and screens for lexical overlap. It scores cited figures, facts, conflicts and recommendation rationales. Top-level display prose and advice are outside the cited-claim count. Coverage scores present as 1, partial as 0.5 and missed as 0.
+
+The [Harborlight rubric](../../fixtures/vantage-benchmarks/brief-quality/harborlight.json) uses 14 findings from six fixture-author check cases. Each quote was verified against its named source version. The authorized local archive returned the November 23 and 30 baseline briefs and the December 7 verification brief. The separate Northstar workspace produced zero admitted briefs in Phase 4.
+
+| Harborlight week | Automated claim support | Manual claim support | Automated coverage and counts | Manual coverage | Exact agreement, claims / findings |
+| --- | ---: | ---: | --- | ---: | --- |
+| Nov 23 | 1/14 (7.1%) | 13/14 (92.9%) | 71.4% · 8 present, 4 partial, 2 missed | 9/14 (64.3%) | 2/14 / 10/14 |
+| Nov 30 | 1/13 (7.7%) | 13/13 (100%) | 71.4% · 8 present, 4 partial, 2 missed | 9/14 (64.3%) | 1/13 / 10/14 |
+| Dec 7 | 1/13 (7.7%) | 13/13 (100%) | 67.9% · 7 present, 5 partial, 2 missed | 9/14 (64.3%) | 1/13 / 9/14 |
+| **Aggregate** | **3/40 (7.5%)** | **39/40 (97.5%)** | **70.2% · 23 present, 13 partial, 6 missed** | **27/42 (64.3%)** | **4/40 (10.0%) / 29/42 (69.0%)** |
+
+Independent manual source reads were blind to the automatic labels. All supporting manual excerpts matched their cited frozen sources exactly. The lexical check left 35 supported or uncertain paraphrases for review and flagged two additional claims that manual review could support. The November 23 dashboard claim needed interpretation. The cited label says “Weekly active pilot rate: 75% (6/8),” and the sources establish a population mismatch. The label itself leaves the unit unspecified. Phrase matching also credited partial coverage where a brief mentioned a nearby concept without stating the expected distinction.
+
+The three most consequential omissions recurred across all three briefs.
+
+- The old expansion proposal referred to “all eight contracted pilot organizations.” The briefs gave the current scope but omitted that superseded proposal.
+- “A complete QA summary is optional for this review.” This distinction matters when deciding what must be collected before reviewing the rollout.
+- Routine backups “do not demonstrate an Atlas image rollback.” The briefs omitted the distinction between database snapshot maintenance and rehearsed application rollback.
+
+Seven scorer tests passed. The local `harborlight-quality-inputs` directory contains the authorized input snapshots, automatic results and separate manual judgments. No provider requests were made for scoring.

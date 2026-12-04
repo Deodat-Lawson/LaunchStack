@@ -1,0 +1,142 @@
+{
+  "app": {
+    "title": "提取",
+    "tabTables": "表格",
+    "tabNew": "新建"
+  },
+  "side": {
+    "documents": "文档",
+    "documentsNote": "表格的行",
+    "fields": "字段",
+    "fieldsNote": "表格的列",
+    "startFrom": "从模板开始",
+    "run": "运行",
+    "runNote": "读取会立即开始。你可以离开这个标签页，表格会继续填充。"
+  },
+  "grid": {
+    "document": "文档",
+    "documents": "{count, plural, other {# 份文档}}",
+    "reading": "正在读取 {finished}/{total}",
+    "read": "已读取 {count} 份",
+    "notFound": "未找到",
+    "readFromImage": "读取自图像"
+  },
+  "evidence": {
+    "page": "第 {page} 页",
+    "openSource": "打开来源",
+    "openSourceNote": "在应用中，这会打开 {doc} 的第 {page} 页。",
+    "hint": "选择一个值，查看它出自哪句话"
+  },
+  "export": {
+    "export": "导出",
+    "csv": "CSV（.csv）",
+    "xlsx": "Excel（.xlsx）",
+    "note": "在应用中，这会下载表格，并附带一张证据表。"
+  },
+  "actions": {
+    "ask": "就这些结果提问",
+    "share": "共享给工作区"
+  },
+  "sets": {
+    "invoice": {
+      "label": "发票",
+      "table": "第三季度供应商发票",
+      "fields": {
+        "vendor": "供应商",
+        "invoiceNumber": "发票号码",
+        "invoiceDate": "开票日期",
+        "totalAmount": "总金额",
+        "currency": "币种"
+      },
+      "quotes": {
+        "vendor": "开票方：{v}。",
+        "invoiceNumber": "发票号码：{v}",
+        "invoiceDate": "开票日期：{v}。",
+        "totalAmount": "含税应付总额：{v}。",
+        "currency": "所有金额均以 {v} 计价。"
+      },
+      "values": {
+        "d0date": "2026年8月12日",
+        "d1date": "2026年8月1日",
+        "d2date": "2026年7月19日",
+        "d3date": "2026年8月31日",
+        "d4date": "2026年9月2日",
+        "d5date": "2026年8月27日"
+      }
+    },
+    "contract": {
+      "label": "合同",
+      "table": "供应商合同",
+      "fields": {
+        "parties": "签约方",
+        "effectiveDate": "生效日期",
+        "term": "期限",
+        "governingLaw": "适用法律",
+        "terminationNotice": "终止通知期"
+      },
+      "quotes": {
+        "parties": "本协议由 {v} 签订。",
+        "effectiveDate": "本协议自 {v} 起生效。",
+        "term": "本协议的初始期限为 {v}。",
+        "governingLaw": "本协议受{v}法律管辖。",
+        "terminationNotice": "任何一方均可提前 {v} 书面通知终止本协议。"
+      },
+      "values": {
+        "d0parties": "Acme, Inc. 与 Northwind Logistics",
+        "d0date": "2026年3月1日",
+        "d0term": "24 个月",
+        "d0law": "特拉华州",
+        "d0notice": "60 天",
+        "d1parties": "Acme, Inc. 与 Brightline Hosting",
+        "d1date": "2026年1月15日",
+        "d1term": "12 个月",
+        "d1law": "加利福尼亚州",
+        "d1notice": "30 天",
+        "d2parties": "Acme, Inc. 与 Harbor Print Co",
+        "d2date": "2026年6月1日",
+        "d2term": "至完成为止",
+        "d2law": "纽约州",
+        "d3parties": "Acme, Inc. 与 Kestrel Analytics",
+        "d3date": "2026年4月1日",
+        "d3term": "36 个月",
+        "d3law": "英格兰和威尔士",
+        "d3notice": "90 天",
+        "d4parties": "Acme, Inc. 与 Mesa Courier",
+        "d4date": "2026年2月10日",
+        "d4term": "12 个月",
+        "d4law": "得克萨斯州",
+        "d4notice": "30 天"
+      }
+    },
+    "resume": {
+      "label": "简历",
+      "table": "财务负责人应聘者",
+      "fields": {
+        "name": "姓名",
+        "email": "电子邮箱",
+        "currentRole": "当前职位",
+        "yearsOfExperience": "工作年限",
+        "skills": "技能"
+      },
+      "quotes": {
+        "name": "{v}",
+        "email": "联系方式：{v}",
+        "currentRole": "目前担任{v}。",
+        "yearsOfExperience": "{v} 年工作经验。",
+        "skills": "核心技能：{v}。"
+      },
+      "values": {
+        "d0role": "财务负责人",
+        "d0skills": "财务规划与分析、建模、SQL",
+        "d1role": "数据分析师",
+        "d1skills": "Python、dbt、Looker",
+        "d2role": "产品经理",
+        "d2skills": "用户调研、路线图、定价",
+        "d3role": "工程经理",
+        "d3skills": "Go、Postgres、招聘",
+        "d4role": "客户经理",
+        "d4skills": "主动拓客、谈判、CRM"
+      }
+    }
+  }
+}

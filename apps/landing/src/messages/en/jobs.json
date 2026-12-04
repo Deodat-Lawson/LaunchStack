@@ -1,0 +1,103 @@
+{
+  "answer": {
+    "name": "Get an answer you can check",
+    "outcome": "A cited answer, saved as a source or shared with your team.",
+    "stops": {
+      "0": {
+        "note": "Start with a few files you already have."
+      },
+      "2": {
+        "handoff": "Everything you can open is what Chat asks over."
+      }
+    }
+  },
+  "contracts": {
+    "name": "Read a pile of contracts",
+    "outcome": "One table of terms, each value with its sentence and page, in Excel.",
+    "stops": {
+      "0": {
+        "note": "Put the contracts in one folder."
+      },
+      "1": {
+        "handoff": "Select the files, then Extract fields."
+      },
+      "5": {
+        "handoff": "Ask about these results opens Chat on the table."
+      }
+    }
+  },
+  "raise": {
+    "name": "Raise a round",
+    "outcome": "A list of funds raising now, an intro for each, and a first one-pager.",
+    "stops": {
+      "3": {
+        "handoff": "Draft intro opens a chat grounded in the filing and your sources."
+      }
+    }
+  },
+  "grant": {
+    "name": "Win a grant",
+    "outcome": "A reviewed proposal whose answers cite your own documents.",
+    "stops": {
+      "0": {
+        "note": "Add what describes the organisation: reports, budgets, plans."
+      },
+      "1": {
+        "handoff": "The profile is built from your sources."
+      }
+    }
+  },
+  "decide": {
+    "name": "Test a decision before you make it",
+    "outcome": "A report on who moved and why, and minutes with the decisions and who does what.",
+    "stops": {
+      "0": {
+        "note": "Scenarios builds its people from your files, so start with a few."
+      },
+      "1": {
+        "handoff": "People are built from your files and company profile."
+      },
+      "5": {
+        "note": "Then put the same decision to your agents. Pre-mortem is a good format for it."
+      }
+    }
+  },
+  "map": {
+    "name": "Map how the work gets done",
+    "outcome": "A flowchart your team can present and your answers can cite.",
+    "stops": {
+      "4": {
+        "handoff": "A published diagram is cited like any other source."
+      },
+      "5": {
+        "handoff": "An assistant can read and edit the same diagram."
+      }
+    }
+  },
+  "buyers": {
+    "name": "Find your first buyers",
+    "outcome": "A list of companies that fit, a deals board, and a post that went out."
+  },
+  "week": {
+    "name": "Run the week",
+    "outcome": "An agenda with sources, a decision with an owner, and a check next week."
+  },
+  "assistant": {
+    "name": "Bring the assistant you already use",
+    "outcome": "Claude, ChatGPT or Codex answering from your workspace and saving back to it.",
+    "stops": {
+      "4": {
+        "handoff": "Saved conversations and added documents land in your sources."
+      }
+    }
+  },
+  "own": {
+    "name": "Run it on your own server",
+    "outcome": "Your own instance, on your models, with your team invited.",
+    "stops": {
+      "3": {
+        "handoff": "Setup asks for a chat key and an embeddings key; add more here."
+      }
+    }
+  }
+}

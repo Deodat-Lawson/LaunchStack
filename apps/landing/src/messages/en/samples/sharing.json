@@ -1,0 +1,127 @@
+{
+  "app": {
+    "title": "Team",
+    "people": "People",
+    "groups": "Groups",
+    "activity": "Activity"
+  },
+  "folders": {
+    "boardPack": "Board pack",
+    "handbook": "Handbook",
+    "productSpecs": "Product specs",
+    "pricingReview": "Pricing review"
+  },
+  "rail": {
+    "sources": "Sources",
+    "workspace": "Workspace",
+    "shared": "Shared",
+    "private": "Private",
+    "onlyYou": "Only you",
+    "sharedWith": "Shared with {count}",
+    "sharedWithSpecific": "Shared with specific people",
+    "publicLinkOn": "Public link on",
+    "sameAs": "Same as {folder}"
+  },
+  "people": {
+    "title": "People",
+    "sub": "{count, plural, one {# person} other {# people}} in the workspace. Open someone to see what you share with each other.",
+    "you": " (you)"
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "member": "Member",
+    "viewer": "Viewer",
+    "guest": "Guest"
+  },
+  "levels": {
+    "view": "Can view",
+    "edit": "Can edit",
+    "manage": "Can manage"
+  },
+  "share": {
+    "title": "Share “{name}”",
+    "folderNote": "Everything inside follows the folder unless it has its own sharing.",
+    "addPlaceholder": "Add people, groups, or roles…",
+    "addLabel": "Add a person, group, or role",
+    "addNote": "In the app, this looks up people, groups and roles in the workspace to add.",
+    "withAccess": "People with access",
+    "owner": "Owner",
+    "nameYou": "{name} (you)",
+    "levelFor": "Access level for {name}",
+    "group": "Group · {count, plural, one {# person} other {# people}} · Added by {name}",
+    "youAnd": "You and {who} can open it.",
+    "saved": "Sharing for “{name}” updated"
+  },
+  "publicLink": {
+    "fileNote": "Whoever can open {folder} can open this.",
+    "title": "Public link",
+    "explainer": "Anyone with the link can view this file, without signing in. AI agents can read it too.",
+    "appliesNow": "Changes to the link apply at once.",
+    "address": "Public link address",
+    "copy": "Copy link",
+    "copyForAi": "Copy for AI",
+    "copyForAiHint": "Copies the plain-text (Markdown) version of the link, for AI agents.",
+    "copyNote": "In the app, this copies the link.",
+    "copyForAiNote": "In the app, this copies the link to the plain-text (Markdown) version, for AI agents.",
+    "previewPage": "A page for people",
+    "previewMarkdown": "Markdown for AI agents",
+    "download": "Download",
+    "markdown": "Markdown for AI",
+    "sharedFrom": "Shared from {workspace} · updated {date}",
+    "agentSharedFrom": "Shared from {workspace} with a LaunchStack public link. Last updated {updated}.",
+    "updated": "24 Nov 2026",
+    "docLine": "Revenue is up 18% on Q2, and the runway is 19 months.",
+    "expires": "Expires",
+    "expiry": {
+      "never": "Never",
+      "7": "In 7 days",
+      "30": "In 30 days"
+    },
+    "expiresOn": {
+      "7": "1 Dec 2026",
+      "30": "24 Dec 2026"
+    },
+    "expiryUpdated": "The link now expires on {date}",
+    "expiryRemoved": "The link no longer expires",
+    "allowDownload": "Allow download",
+    "downloadOn": "People with the link can download “{name}”",
+    "downloadOff": "People with the link can no longer download “{name}”",
+    "turnOff": "Turn off link",
+    "create": "Create public link",
+    "created": "Public link to “{name}” created",
+    "turnedOff": "Public link to “{name}” turned off"
+  },
+  "invite": {
+    "title": "Invite link",
+    "where": "Workspace › People and access",
+    "copy": "Copy link",
+    "copyNote": "In the app, this copies the invite link for you to send.",
+    "role": "Role the link hands out",
+    "expiresInDays": "Expires in (days)",
+    "never": "Never",
+    "maxUses": "Max uses",
+    "unlimited": "Unlimited",
+    "requireApproval": "Require approval",
+    "approvalNote": "People who open it wait on the Pending list until an admin approves them.",
+    "openNote": "Anyone with this link can create an account and land straight in the workspace as {role}.",
+    "usesOf": "{used} of {max} uses",
+    "uses": "{count, plural, one {# use} other {# uses}}",
+    "neverExpires": "never expires",
+    "expiresIn": "expires in {count, plural, one {# day} other {# days}}",
+    "terms": "{uses} · {expiry}."
+  },
+  "activity": {
+    "title": "Activity",
+    "sub": "Only what you can open shows here.",
+    "publicLinkOn": "{actor} made a public link to {name}",
+    "sharedWith": "{actor} shared {name} with {names}",
+    "added": "{actor} added {name}",
+    "createdFolder": "{actor} created the folder {name}",
+    "pair": "{first} and {last}",
+    "ago": {
+      "minutes": "{count}m",
+      "hours": "{count}h"
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "app": {
+    "title": "知识库",
+    "heading": "此工作区可用于推理的全部内容",
+    "addKnowledge": "添加知识"
+  },
+  "queue": {
+    "title": "处理中",
+    "running": "正在处理",
+    "waiting": "排队中",
+    "attention": "需要处理",
+    "stopped": "读取时停止"
+  },
+  "folders": {
+    "customers": "客户",
+    "interviews": "访谈",
+    "product": "产品",
+    "launchPlan": "发布计划",
+    "finance": "财务",
+    "boardUpdates": "董事会更新",
+    "designPartners": "设计合作伙伴",
+    "drafts": "草稿"
+  },
+  "sections": {
+    "workspace": "工作区",
+    "shared": "共享",
+    "private": "私有"
+  },
+  "types": {
+    "doc": "文件",
+    "audio": "音频",
+    "video": "视频",
+    "web": "网站",
+    "youtube": "YouTube",
+    "mindmap": "思维导图",
+    "gmail": "Gmail",
+    "notion": "Notion"
+  },
+  "when": {
+    "today": "今天",
+    "yesterday": "昨天",
+    "days2": "2 天前",
+    "days3": "3 天前",
+    "days4": "4 天前",
+    "monday": "周一",
+    "lastWeek": "上周",
+    "weeks3": "3 周前"
+  },
+  "list": {
+    "type": "类型",
+    "allTypes": "全部类型",
+    "count": "{where} · {count, plural, other {# 个文件}}",
+    "empty": "没有符合筛选条件的内容",
+    "select": "选择 {name}",
+    "deselect": "取消选择 {name}",
+    "actionsFor": "“{title}”的操作",
+    "selected": "已选择 {count} 个",
+    "ask": "就这些提问",
+    "askNote": "在应用中，这会打开对话，就你选中的文件提问。",
+    "extract": "提取字段",
+    "extractNote": "在应用中，这会新建一张提取表格，以{count, plural, other {这 # 份文档}}作为表格的行。",
+    "clear": "清除"
+  },
+  "menu": {
+    "open": "打开",
+    "reembed": "重新嵌入",
+    "share": "共享…",
+    "shareNote": "在应用中，这会打开文件的共享设置：成员、群组和公开链接。"
+  },
+  "notes": {
+    "doc": "可以搜索了",
+    "audio": "由录音转录而来",
+    "video": "由录像转录而来",
+    "web": "从链接抓取的网页文字",
+    "youtube": "从视频提取的转录文本",
+    "mindmap": "可以引用的图表",
+    "gmail": "来自 Gmail，只读",
+    "notion": "来自 Notion。在你共享之前仅你可见"
+  },
+  "docs": {
+    "report": {
+      "toc1": "1. 摘要",
+      "toc2": "2. 访谈对象",
+      "toc3": "3. 他们的反馈",
+      "toc4": "4. 定价方案",
+      "toc5": "5. 下一步",
+      "p4a": "三档套餐让通话中的客户很困惑，大多数团队都问自己用的是哪一档。",
+      "p4b": "方案 B：为小团队提供一个套餐，按工作区计价，不设功能限制。",
+      "p4c": "规模更大的团队可以找我们商谈批量价格。"
+    },
+    "board": {
+      "toc1": "摘要",
+      "toc2": "详情",
+      "toc3": "下一步"
+    }
+  },
+  "viewer": {
+    "close": "关闭“{name}”",
+    "find": "在文档中查找",
+    "findCount": "第 {current} 个，共 {total} 个",
+    "findNone": "无匹配项",
+    "contents": "目录",
+    "outline": "大纲",
+    "thumbs": "缩略图",
+    "pageTitle": "第 {label} 页",
+    "pageNumber": "页码",
+    "ofPages": "共 {count} 页",
+    "previous": "上一页",
+    "next": "下一页",
+    "highlight": "高亮",
+    "highlightIn": "用{color}高亮",
+    "colors": {
+      "yellow": "黄色",
+      "green": "绿色",
+      "blue": "蓝色",
+      "pink": "粉色"
+    }
+  },
+  "conn": {
+    "title": "已连接",
+    "drive": "Google Drive",
+    "synced": "{count, plural, other {# 分钟前已同步}}",
+    "note": "每个连接每 15 分钟重新同步一次"
+  },
+  "add": {
+    "title": "添加来源",
+    "close": "关闭",
+    "groups": {
+      "create": "创建",
+      "upload": "上传",
+      "connect": "连接"
+    },
+    "items": {
+      "mindmap": { "label": "思维导图", "desc": "先画出来，再引用它" },
+      "file": { "label": "文件", "desc": "在这里或在 Google 文档中撰写" },
+      "paste": { "label": "粘贴文本", "desc": "放入笔记或摘录" },
+      "files": { "label": "文件", "desc": "PDF、DOCX、XLSX、图片" },
+      "folder": { "label": "文件夹", "desc": "批量上传，保留结构" },
+      "audio": { "label": "音频", "desc": "MP3、M4A、WAV 等，自动转录" },
+      "video": { "label": "视频", "desc": "MP4，自动转录" },
+      "url": { "label": "网址", "desc": "抓取网页内容" },
+      "youtube": { "label": "YouTube", "desc": "提取转录文本" },
+      "artifact": { "label": "Claude 工件", "desc": "在 Claude 中构建的页面、图表或组件" },
+      "microsoft365": { "label": "OneDrive 和 SharePoint", "desc": "文件和文件夹保持同步" },
+      "gmail": { "label": "Gmail", "desc": "你的邮箱，仅你可见" },
+      "outlook": { "label": "Outlook", "desc": "你的邮箱，仅你可见" },
+      "notion": { "label": "Notion", "desc": "选择页面或数据库" },
+      "obsidian": { "label": "Obsidian", "desc": "导入仓库，重新导入即可更新" },
+      "slack": { "label": "Slack", "desc": "将智能体会议同步到频道" },
+      "sessions": { "label": "编程会话", "desc": "Claude Code 和 Codex 的转录文本" }
+    },
+    "notes": {
+      "open": "在应用中，这里会打开“{item}”，并由你选择它存放的文件夹。",
+      "connect": "在应用中，这会连接 {item}，前提是实例的运维人员已添加相应的密钥。",
+      "obsidian": "在应用中，这会把 Obsidian 仓库导入到仅你可见的文件夹。",
+      "sessions": "在应用中，这会读取托管工作区的服务器上的 Claude Code 和 Codex 会话，前提是运维人员已开启此功能。"
+    }
+  }
+}

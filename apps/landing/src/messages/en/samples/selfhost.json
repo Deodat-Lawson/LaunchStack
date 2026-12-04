@@ -1,0 +1,54 @@
+{
+  "app": {
+    "title": "Your server",
+    "tag": "Illustrative output"
+  },
+  "terminal": {
+    "label": "Terminal",
+    "copy": "Copy",
+    "copyLabel": "Copy the install command",
+    "copied": "Copied the install command.",
+    "copyFailed": "Couldn't copy. Select the command in the terminal and copy it."
+  },
+  "ops": {
+    "label": "Day-to-day commands",
+    "hint": "Choose a command to see what it does.",
+    "status": "Which services are up and healthy.",
+    "logs": "Follow logs, for everything or one service.",
+    "update": "Back up, move to a newer release, migrate, restart.",
+    "backup": "One archive with the database, uploaded files and settings.",
+    "restore": "Put a backup back.",
+    "config": "Current settings, with secrets hidden."
+  },
+  "runs": {
+    "label": "What runs",
+    "running": "{count} running",
+    "notStarted": "Not started yet",
+    "optional": "Optional",
+    "services": {
+      "app": "App",
+      "worker": "Worker",
+      "db": "Postgres with pgvector",
+      "storage": "Object storage",
+      "converter": "Document converter",
+      "editing": "Document editing",
+      "pdf": "PDF rendering",
+      "jobs": "Job runner",
+      "redis": "Redis",
+      "https": "HTTPS (Caddy)"
+    },
+    "extras": {
+      "docling": {
+        "note": "local OCR"
+      },
+      "transcription": {
+        "name": "Transcription",
+        "note": "on this machine"
+      },
+      "searxng": {
+        "note": "keyless web search"
+      }
+    },
+    "requirements": "x86-64 Linux · Docker Compose 2.24+ · 4 GB RAM"
+  }
+}

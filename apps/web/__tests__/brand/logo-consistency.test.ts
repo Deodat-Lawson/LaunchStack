@@ -11,7 +11,7 @@
  * of them.
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const REPO_ROOT = join(__dirname, "../../../..");
@@ -104,10 +104,16 @@ describe("Launchstack logo", () => {
 
     it("is the only mark the apps render — no hand-rolled CSS tiles", () => {
         // The diamond tile these files used to draw is what the mark replaced.
+        // Every stylesheet of the public site, whatever it is called now, and
+        // the workspace picker's.
+        const landingCss = (
+            readdirSync(join(REPO_ROOT, "apps/landing/src"), { recursive: true }) as string[]
+        )
+            .filter(file => file.endsWith(".css"))
+            .map(file => join("apps/landing/src", file));
+        expect(landingCss.length).toBeGreaterThan(0);
         const cssThatDrewItsOwnMark = [
-            "apps/landing/src/styles/marketing.module.css",
-            "apps/landing/src/styles/deploymentGuide.module.css",
-            "apps/landing/src/styles/startup.module.css",
+            ...landingCss,
             "apps/web/src/app/workspaces/workspace-select.module.css",
         ];
 

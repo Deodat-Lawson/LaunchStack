@@ -139,6 +139,14 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                   }
                 : {}),
             ...(t.reason ? { reason: z.string().parse(t.reason) } : {}),
+            ...(t.status === "waiting_input" && t.question_ciphertext
+                ? {
+                      question: decryptSecret(
+                          z.string().parse(t.question_ciphertext),
+                          taskAAD(a, String(t.id)) + ":question"
+                      ),
+                  }
+                : {}),
             ...(t.result_ciphertext
                 ? resultProjection(
                       z.string().parse(t.result_ciphertext),
@@ -307,7 +315,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 p.approvedVersion = null;
                 p.approvedHash = null;
                 for (const active of p.tasks)
-                    if (["todo", "queued", "running"].includes(active.status)) {
+                    if (["todo", "queued", "running", "waiting_input"].includes(active.status)) {
                         active.status = "proposed";
                         active.version++;
                         delete active.result;
@@ -317,7 +325,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                         await saveTask(q, a, p, active);
                     }
                 await q(
-                    "UPDATE pdr_ai_v2_vantage_v2_tasks SET claim_token=NULL,lease_until=NULL,attempt_id=NULL,result_ciphertext=NULL,reason=NULL WHERE plan_id=$1::uuid AND status='proposed'",
+                    "UPDATE pdr_ai_v2_vantage_v2_tasks SET claim_token=NULL,lease_until=NULL,attempt_id=NULL,result_ciphertext=NULL,reason=NULL,question_ciphertext=NULL,answer_ciphertext=NULL,question_assignee_id=NULL WHERE plan_id=$1::uuid AND status='proposed'",
                     [p.id]
                 );
                 await savePlan(q, a, p);
@@ -465,10 +473,11 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 return { plan: p };
             });
         },
-        patch(a: WeeklyReviewActor, id: string, input: unknown) {
+        async patch(a: WeeklyReviewActor, id: string, input: unknown) {
             const { expectedVersion, ...patch } = TaskPatch.parse(input);
             if (patch.assigneeType === "owner") patch.assigneeId = a.userId;
-            return mutate(a, id, expectedVersion, async (q, p, t) => {
+            let reassignedPersonaId: string | undefined;
+            const result = await mutate(a, id, expectedVersion, async (q, p, t) => {
                 const assignmentChanged =
                     (patch.assigneeType !== undefined && patch.assigneeType !== t.assigneeType) ||
                     (patch.assigneeId !== undefined && patch.assigneeId !== t.assigneeId);
@@ -482,6 +491,8 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 )
                     throw new WeeklyReviewConflict("task_read_only_work_required", 400);
                 Object.assign(t, patch);
+                if (assignmentChanged && t.assigneeType === "persona")
+                    reassignedPersonaId = t.assigneeId;
                 t.status = "proposed";
                 delete t.result;
                 delete t.structuredResult;
@@ -492,6 +503,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 await saveTask(q, a, p, t);
                 return true;
             });
+            return { ...result, reassignedPersonaId };
         },
         remove(a: WeeklyReviewActor, id: string, expected: number) {
             return mutate(a, id, expected, async (q, p, t) => {
@@ -547,7 +559,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                         `UPDATE pdr_ai_v2_vantage_v2_tasks
                          SET plan_id=$2::uuid,origin_review_id=COALESCE(origin_review_id,$3::uuid),
                              claim_token=NULL,attempt_id=NULL,lease_until=NULL,result_ciphertext=NULL,
-                             reason=NULL,status=$4,version=$5,ciphertext=$6,
+                             reason=NULL,status=$4,version=$5,ciphertext=$6,question_ciphertext=NULL,answer_ciphertext=NULL,question_assignee_id=NULL,
                              automatic_dispatches=0,next_dispatch_at=clock_timestamp()
                          WHERE id=$1::uuid AND plan_id=$7::uuid AND version=$8
                            AND status NOT IN ('completed','cancelled') RETURNING id`,
@@ -606,6 +618,38 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 p.approvedVersion = p.version;
                 p.approvedHash = p.hash;
                 return { plan: p };
+            });
+        },
+        answer(a: WeeklyReviewActor, id: string, input: unknown) {
+            const answer = z
+                .object({
+                    expectedVersion: z.number().int().positive(),
+                    answer: z.string().trim().min(1).max(2000),
+                })
+                .strict()
+                .parse(input);
+            return mutate(a, id, answer.expectedVersion, async (q, p, t) => {
+                if (
+                    !isPlanApproved(p) ||
+                    t.status !== "waiting_input" ||
+                    t.assigneeType !== "persona"
+                )
+                    throw new WeeklyReviewConflict("task_transition_invalid");
+                await selected(q, a, [t]);
+                const ciphertext = encryptSecret(
+                    answer.answer,
+                    taskAAD(a, id) + ":answer"
+                ).ciphertext;
+                const updated = await q(
+                    `UPDATE pdr_ai_v2_vantage_v2_tasks SET answer_ciphertext=$3,status='queued',question_ciphertext=NULL,claim_token=NULL,attempt_id=NULL,lease_until=NULL,next_dispatch_at=clock_timestamp(),automatic_dispatches=0,version=version+1
+                     WHERE id=$1::uuid AND version=$2 AND status='waiting_input' AND question_assignee_id=assignee_id RETURNING id`,
+                    [id, answer.expectedVersion, ciphertext]
+                );
+                if (!updated.length) throw new WeeklyReviewConflict("task_version_conflict");
+                t.status = "queued";
+                t.version++;
+                delete t.question;
+                return false;
             });
         },
         action(a: WeeklyReviewActor, id: string, input: unknown) {

@@ -202,13 +202,26 @@ export function createTaskExecutionRepository(
             const row = await locked(query, claim.taskId);
             await authorize(query, row, claim);
         },
-        async claim(taskId: string): Promise<TaskExecutionClaim | null> {
+        async claim(
+            taskId: string,
+            expected?: { companyId: string; ownerId: string; personaId: string }
+        ): Promise<TaskExecutionClaim | null> {
             let observed: Record<string, unknown> | undefined;
             try {
                 return await database.transaction(async query => {
                     observed = (await query(select, [taskId]))[0];
                     if (!observed) return null;
+                    const matches = (candidate: Record<string, unknown>) =>
+                        !expected ||
+                        (String(candidate.company_id) === expected.companyId &&
+                            String(candidate.owner_id) === expected.ownerId &&
+                            String(candidate.assignee_id) === expected.personaId);
+                    if (!matches(observed)) return null;
                     const row = await locked(query, taskId, observed);
+                    if (!matches(row)) {
+                        observed = undefined;
+                        return null;
+                    }
                     // Expired attempts re-enter this path only after a guarded manual or sweep wake.
                     if (row.status !== "queued") return null;
                     const { persona } = await authorize(query, row);
@@ -246,6 +259,15 @@ export function createTaskExecutionRepository(
                         deadlineAt: new Date(String(updated[0].lease_until)).getTime(),
                         instructions: JSON.stringify(task),
                         personaRole: String(persona.role),
+                        ...(Number(row.question_count) > 0 ? { ownerQuestionUsed: true } : {}),
+                        ...(row.answer_ciphertext
+                            ? {
+                                  ownerAnswer: decryptSecret(
+                                      z.string().parse(row.answer_ciphertext),
+                                      `vantage-v2-task:${String(row.company_id)}:${String(row.owner_id)}:${taskId}:answer`
+                                  ),
+                              }
+                            : {}),
                     };
                 });
             } catch (error) {
@@ -288,6 +310,23 @@ export function createTaskExecutionRepository(
                 );
                 return null;
             }
+        },
+        async pauseForInput(claim: TaskExecutionClaim, question: string) {
+            const parsed = z.string().trim().min(1).max(500).parse(question);
+            await database.transaction(async query => {
+                const row = await locked(query, claim.taskId);
+                await authorize(query, row, claim);
+                const ciphertext = encryptSecret(
+                    parsed,
+                    `vantage-v2-task:${claim.companyId}:${claim.ownerId}:${claim.taskId}:question`
+                ).ciphertext;
+                const updated = await query(
+                    `UPDATE pdr_ai_v2_vantage_v2_tasks SET status='waiting_input',question_ciphertext=$3,question_count=question_count+1,question_assignee_id=assignee_id,answer_ciphertext=NULL,claim_token=NULL,lease_until=NULL,version=version+1
+                     WHERE id=$1::uuid AND claim_token=$2::uuid AND attempt_id=$4::uuid AND lease_until>clock_timestamp() AND question_count<1 RETURNING id`,
+                    [claim.taskId, claim.claimToken, ciphertext, claim.attemptId]
+                );
+                if (!updated.length) throw unavailable();
+            });
         },
         async inspect(claim: TaskExecutionClaim) {
             return database.transaction(async query => {

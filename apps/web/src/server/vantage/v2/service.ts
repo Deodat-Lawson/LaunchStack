@@ -1,6 +1,6 @@
 import { HumanMessage } from "@langchain/core/messages";
 import { weeklyReviewDatabase, weeklyReviewServices } from "../weekly-review-service";
-import type { VantageTask, VantagePlan } from "./contracts";
+import type { VantagePlan } from "./contracts";
 import type { WeeklyReviewActor } from "../weekly-review-types";
 import { retryVantageContention } from "../weekly-review-contention";
 import { createVantageV2Repository } from "./repository";
@@ -49,24 +49,50 @@ export async function approveVantageV2Plan(
     hash: string
 ) {
     const result = await vantageV2Repository.approve(actor, id, version, hash);
-    await wakeQueued(result.plan.tasks);
+    await wakeAssignments(
+        actor,
+        result.plan.tasks
+            .filter(task => task.assigneeType === "persona" && task.status === "queued")
+            .map(task => task.assigneeId)
+    );
     return result;
 }
+
+export async function patchVantageV2Task(actor: WeeklyReviewActor, id: string, input: unknown) {
+    const { plan, reassignedPersonaId } = await vantageV2Repository.patch(actor, id, input);
+    if (reassignedPersonaId) await wakeAssignments(actor, [reassignedPersonaId]);
+    return { plan };
+}
+
 export async function actVantageV2Task(actor: WeeklyReviewActor, id: string, input: unknown) {
     const result = await retryVantageContention("act_task", () =>
         vantageV2Repository.action(actor, id, input)
     );
-    await wakeQueued(result.plan.tasks.filter(t => t.id === id));
-    return result;
-}
-async function wakeQueued(tasks: VantageTask[]) {
-    const ids = tasks.filter(t => t.status === "queued").map(t => t.id);
-    if (ids.length) {
+    if (result.plan.tasks.some(task => task.id === id && task.status === "queued")) {
         try {
             const { wakeVantageTasks } = await import("./worker");
-            await wakeVantageTasks(ids);
+            await wakeVantageTasks([id]);
         } catch {
             console.warn("[vantage] task wake unavailable; owner can invoke queued task again");
+        }
+    }
+    return result;
+}
+
+async function wakeAssignments(actor: WeeklyReviewActor, personaIds: readonly string[]) {
+    if (personaIds.length) {
+        try {
+            const { wakeVantageAgents } = await import("./worker");
+            await wakeVantageAgents(
+                [...new Set(personaIds)].map(personaId => ({
+                    companyId: actor.companyId,
+                    ownerId: actor.userId,
+                    personaId,
+                })),
+                "assignment"
+            );
+        } catch {
+            console.warn("[vantage] assignment wake unavailable; queued tasks remain eligible");
         }
     }
 }

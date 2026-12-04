@@ -443,6 +443,9 @@ export function V2PlanPanel({
                                             settings={settings}
                                             review={review}
                                             overlapHint={overlapHint(task.id)}
+                                            onAnswer={answer =>
+                                                void mutate(() => v2Api.answer(task, answer))
+                                            }
                                             approved={approved}
                                             disabled={!canEdit || busy || refreshRequired}
                                             onInspect={onInspect}
@@ -494,6 +497,7 @@ function V2TaskEditor({
     settings,
     review,
     overlapHint,
+    onAnswer,
     approved,
     disabled,
     onInspect,
@@ -506,6 +510,7 @@ function V2TaskEditor({
     settings: V2Settings | null;
     review: WeeklyReviewDto;
     overlapHint: string | null;
+    onAnswer: (answer: string) => void;
     approved: boolean;
     disabled: boolean;
     onInspect: (ref: string) => void;
@@ -529,6 +534,7 @@ function V2TaskEditor({
         task.assigneeType === "owner" ? "owner" : task.assigneeId
     );
     const [notes, setNotes] = useState("");
+    const [answer, setAnswer] = useState("");
     const completionNote = notes.trim();
     const [changed, setChanged] = useState(false);
     function change() {
@@ -557,6 +563,22 @@ function V2TaskEditor({
                 <CarryoverDetails reviewId={task.originReviewId} taskId={task.id} />
             ) : null}
             {overlapHint ? <p className="text-warn-ink text-sm">{overlapHint}</p> : null}
+            {task.status === "waiting_input" && task.question ? (
+                <fieldset disabled={disabled || changed} className="space-y-2">
+                    <p className="whitespace-pre-wrap text-sm">{task.question}</p>
+                    <Field label={t("ownerAnswer")} htmlFor={`${task.id}-answer`}>
+                        <Textarea
+                            id={`${task.id}-answer`}
+                            value={answer}
+                            maxLength={2000}
+                            onChange={event => setAnswer(event.target.value)}
+                        />
+                    </Field>
+                    <Button disabled={!answer.trim()} onClick={() => onAnswer(answer.trim())}>
+                        {t("answerAndResume")}
+                    </Button>
+                </fieldset>
+            ) : null}
             <StatusWord
                 tone={
                     task.status === "failed"

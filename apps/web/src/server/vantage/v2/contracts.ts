@@ -42,6 +42,7 @@ export type TaskStatus =
     | "todo"
     | "queued"
     | "running"
+    | "waiting_input"
     | "submitted"
     | "completed"
     | "cancelled"
@@ -62,6 +63,7 @@ export type VantageTask = Omit<TaskSpec, "workType"> & {
     result?: string;
     structuredResult?: VantageTaskResult;
     reason?: string;
+    question?: string;
     latestAttempt?: {
         id: string;
         number: number;

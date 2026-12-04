@@ -1,4 +1,4 @@
-import { vantageV2Repository } from "~/server/vantage/v2/service";
+import { patchVantageV2Task, vantageV2Repository } from "~/server/vantage/v2/service";
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import { vantageV2Actor, vantageV2Error } from "~/server/vantage/v2/access";
@@ -7,7 +7,7 @@ export async function PATCH(r: Request, { params }: { params: Promise<{ id: stri
     if (!a.ok) return a.response;
     try {
         return NextResponse.json(
-            await vantageV2Repository.patch(
+            await patchVantageV2Task(
                 a.actor,
                 z
                     .string()

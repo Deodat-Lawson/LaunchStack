@@ -24,6 +24,7 @@ export type V2Task = {
     originReviewId?: string;
     originPlanId?: string;
     originWeek?: string;
+    question?: string;
     result?: string;
     structuredResult?: {
         summary: string;
@@ -97,6 +98,11 @@ async function request<T>(path: string, method = "GET", payload?: unknown): Prom
 }
 const planPath = (id: string) => `/reviews/${encodeURIComponent(id)}/plan`;
 export const v2Api = {
+    answer: (task: V2Task, answer: string) =>
+        request(`/tasks/${encodeURIComponent(task.id)}/question`, "POST", {
+            expectedVersion: task.version,
+            answer,
+        }),
     settings: () => request<V2Settings>("/settings"),
     saveSettings: (settings: Pick<V2Settings, "goals" | "personaIds">) =>
         request<V2Settings>("/settings", "PUT", settings),

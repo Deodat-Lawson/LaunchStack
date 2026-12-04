@@ -7,6 +7,7 @@ jest.mock("~/server/vantage/v2/repository", () => ({
         get: jest.fn(),
         create: jest.fn(),
         approve: jest.fn(),
+        patch: jest.fn(),
     })),
 }));
 jest.mock("~/server/vantage/v2/settings", () => ({
@@ -15,7 +16,7 @@ jest.mock("~/server/vantage/v2/settings", () => ({
 jest.mock("~/server/vantage/v2/model-journal", () => ({
     generateVantageV2Tasks: jest.fn(),
 }));
-jest.mock("~/server/vantage/v2/worker", () => ({ wakeVantageTasks: jest.fn() }));
+jest.mock("~/server/vantage/v2/worker", () => ({ wakeVantageAgents: jest.fn() }));
 
 import { weeklyReviewServices } from "~/server/vantage/weekly-review-service";
 import { getVantageV2Settings } from "~/server/vantage/v2/settings";
@@ -23,9 +24,10 @@ import { generateVantageV2Tasks } from "~/server/vantage/v2/model-journal";
 import {
     approveVantageV2Plan,
     createVantageV2Plan,
+    patchVantageV2Task,
     vantageV2Repository,
 } from "~/server/vantage/v2/service";
-import { wakeVantageTasks } from "~/server/vantage/v2/worker";
+import { wakeVantageAgents } from "~/server/vantage/v2/worker";
 import type { VantageTask } from "~/server/vantage/v2/contracts";
 
 test("decomposition receives only selected active company personas with their roles", async () => {
@@ -122,6 +124,33 @@ test("approval wakes the queued persona while todo stays with the owner", async 
         },
     });
     await approveVantageV2Plan({ companyId: "1", userId: "owner" }, "review", 1, "hash");
-    expect(wakeVantageTasks).toHaveBeenCalledTimes(1);
-    expect(wakeVantageTasks).toHaveBeenCalledWith(["persona-task"]);
+    expect(wakeVantageAgents).toHaveBeenCalledTimes(1);
+    expect(wakeVantageAgents).toHaveBeenCalledWith(
+        [{ companyId: "1", ownerId: "owner", personaId: "analyst" }],
+        "assignment"
+    );
+});
+
+test("reassignment wakes the new persona while the edited plan awaits approval", async () => {
+    jest.mocked(wakeVantageAgents).mockClear();
+    const plan = {
+        id: "plan",
+        reviewId: "review",
+        version: 2,
+        hash: "changed",
+        approvedVersion: null,
+        approvedHash: null,
+        tasks: [],
+        discarded: [],
+    };
+    jest.mocked(vantageV2Repository.patch).mockResolvedValue({
+        plan,
+        reassignedPersonaId: "writer",
+    });
+    const result = await patchVantageV2Task({ companyId: "1", userId: "owner" }, "task", {});
+    expect(result).toEqual({ plan });
+    expect(wakeVantageAgents).toHaveBeenCalledWith(
+        [{ companyId: "1", ownerId: "owner", personaId: "writer" }],
+        "assignment"
+    );
 });

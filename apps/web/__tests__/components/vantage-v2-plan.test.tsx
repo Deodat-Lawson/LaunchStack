@@ -19,6 +19,7 @@ jest.mock("~/app/employer/tools/vantage/v2-api", () => ({
         action: jest.fn(),
         saveSettings: jest.fn(),
         includeCarryover: jest.fn(),
+        answer: jest.fn(),
     },
 }));
 const review: any = {
@@ -75,6 +76,32 @@ test("top-level proposals appear as editable tasks under the accepted decision t
     expect(screen.getByRole("button", { name: "Remove task" })).toBeEnabled();
     expect(screen.queryByRole("textbox", { name: "Your long-term goals" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save goals and agents" })).not.toBeInTheDocument();
+});
+
+test("the owner answers a waiting task through the versioned question endpoint", async () => {
+    plan.tasks[0] = {
+        ...plan.tasks[0]!,
+        status: "waiting_input",
+        assigneeType: "persona",
+        question: "Which period?",
+    };
+    plan.approvedVersion = plan.version;
+    plan.approvedHash = plan.hash;
+    jest.mocked(v2Api.answer).mockResolvedValue({});
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
+    expect(await screen.findByText("Which period?")).toBeVisible();
+    const send = screen.getByRole("button", { name: "Answer and resume" });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Your answer" }), {
+        target: { value: "This week" },
+    });
+    fireEvent.click(send);
+    await waitFor(() =>
+        expect(v2Api.answer).toHaveBeenCalledWith(
+            expect.objectContaining({ id: "task", version: 2 }),
+            "This week"
+        )
+    );
 });
 
 test("prior-week tasks stay read-only while the owner includes and removes the same task ID", async () => {

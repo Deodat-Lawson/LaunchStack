@@ -10,6 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/component
 import { Textarea } from "~/components/ui/textarea";
 import { v2Api, type V2Settings } from "../v2-api";
 import { Field, FormError } from "./Primitives";
+import { V2AgentStatus } from "./V2AgentStatus";
 
 export function V2SettingsPanel({ canEdit }: { canEdit: boolean }) {
     const t = useTranslations("vantage.v2");
@@ -171,6 +172,14 @@ export function V2SettingsPanel({ canEdit }: { canEdit: boolean }) {
                             {t("settingsSaved")}
                         </p>
                     ) : null}
+                    {settings?.personas
+                        .filter(persona => settings.personaIds.includes(persona.id))
+                        .map(persona => (
+                            <div key={persona.id} className="space-y-2">
+                                <h3 className="font-medium">{persona.name}</h3>
+                                <V2AgentStatus personaId={persona.id} canEdit={canEdit} />
+                            </div>
+                        ))}
                 </CollapsibleContent>
             </Collapsible>
         </Card>

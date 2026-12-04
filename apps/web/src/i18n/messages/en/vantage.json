@@ -816,6 +816,14 @@
     }
   },
   "v2": {
+    "invokeAgent": "Invoke agent",
+    "agentStatusFailed": "Agent status is unavailable. Try again.",
+    "agentLastHeartbeat": "Last heartbeat {date}",
+    "agentNever": "Never",
+    "agentCurrentTask": "Current task {task}",
+    "agentIdle": "Idle",
+    "agentQueue": "{count} tasks in queue",
+    "agentRecentOutcomes": "Recent outcomes",
     "carryoverTitle": "Unfinished work from previous weeks",
     "carryoverHint": "These tasks are read-only here. Include a task, then approve this plan to move the same task and stop its old attempt.",
     "carryoverFrom": "From week of {week}",
@@ -922,7 +930,10 @@
       "completed": "Completed",
       "cancelled": "Cancelled",
       "failed": "Failed",
-      "blocked": "Blocked"
-    }
+      "blocked": "Blocked",
+      "waiting_input": "Waiting for input"
+    },
+    "ownerAnswer": "Your answer",
+    "answerAndResume": "Answer and resume"
   }
 }

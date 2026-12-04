@@ -7,17 +7,20 @@ import { createTaskExecutionRepository } from "./execution-repository";
 import { vantageV2RetryPolicy } from "./model-journal";
 import { createVantageTaskModel } from "./task-model";
 import { defaultVantageTaskSweepPorts, sweepVantageTasks } from "./sweep";
+import { createHeartbeatRepository, type VantageAgentIdentity } from "./heartbeat-repository";
+import { runVantageHeartbeat, vantageHeartbeatKey, type VantageHeartbeatReason } from "./heartbeat";
 
 export const VANTAGE_TASK_EVENT = "vantage/task.requested" as const;
+export const VANTAGE_HEARTBEAT_EVENT = "vantage/agent.heartbeat" as const;
 
 export async function reconcileVantageTasks() {
     return sweepVantageTasks(defaultVantageTaskSweepPorts(wakeVantageTasks));
 }
 
-export async function runVantageTask(taskId: string) {
+export async function runVantageTask(taskId: string, expected?: VantageAgentIdentity) {
     if (!vantageV2Enabled()) return { status: "disabled" };
     const repository = createTaskExecutionRepository();
-    const claim = await repository.claim(taskId);
+    const claim = await repository.claim(taskId, expected);
     if (!claim) return { status: "skipped" };
     const authorize = async () => {
         await repository.inspect(claim);
@@ -50,6 +53,7 @@ export async function runVantageTask(taskId: string) {
                     },
                     beforeAttempt: (info, execution) => policy(execution).beforeAttempt(info),
                     model: (_turn, retry) => createVantageTaskModel(claim.deadlineAt, retry),
+                    askOwner: (current, question) => repository.pauseForInput(current, question),
                     commit: (current, result) => repository.commit(current, result),
                     fail: (current, reason) => repository.fail(current, reason),
                 })
@@ -68,6 +72,24 @@ export async function runVantageTask(taskId: string) {
 export async function wakeVantageTasks(taskIds: readonly string[]) {
     if (!vantageV2Enabled() || !taskIds.length) return;
     await inngest.send(taskIds.map(taskId => ({ name: VANTAGE_TASK_EVENT, data: { taskId } })));
+}
+
+export async function wakeVantageAgents(
+    identities: readonly VantageAgentIdentity[],
+    reason: VantageHeartbeatReason
+) {
+    if (!vantageV2Enabled() || !identities.length) return;
+    const unique = new Map(identities.map(identity => [vantageHeartbeatKey(identity), identity]));
+    await inngest.send(
+        [...unique].map(([key, identity]) => ({
+            name: VANTAGE_HEARTBEAT_EVENT,
+            data: { ...identity, key, reason },
+        }))
+    );
+}
+
+export function wakeVantageAgent(identity: VantageAgentIdentity, reason: VantageHeartbeatReason) {
+    return wakeVantageAgents([identity], reason);
 }
 
 export const vantageTaskJob = inngest.createFunction(
@@ -90,4 +112,48 @@ export const vantageTaskSweepJob = inngest.createFunction(
     },
     { cron: "*/5 * * * *" },
     async ({ step }) => step.run("redispatch-due-tasks", reconcileVantageTasks)
+);
+
+export const vantageHeartbeatJob = inngest.createFunction(
+    {
+        id: "vantage-agent-heartbeat",
+        name: "Vantage agent heartbeat",
+        retries: 0,
+        concurrency: [{ key: "event.data.key", limit: 1 }, { limit: 4 }],
+    },
+    { event: VANTAGE_HEARTBEAT_EVENT },
+    async ({ event, step }) => {
+        const { companyId, ownerId, personaId } = event.data;
+        const identity = { companyId, ownerId, personaId };
+        const repository = createHeartbeatRepository();
+        return runVantageHeartbeat({
+            begin: () =>
+                step.run("verify-identity", async () => {
+                    if (!vantageV2Enabled() || !(await repository.verifyIdentity(identity)))
+                        return false;
+                    await repository.recordHeartbeat(identity);
+                    return true;
+                }),
+            ready: () => step.run("list-ready-tasks", () => repository.readyTaskIds(identity)),
+            execute: taskId => step.run(`task-${taskId}`, () => runVantageTask(taskId, identity)),
+        });
+    }
+);
+
+export async function scheduleVantageHeartbeats() {
+    if (!vantageV2Enabled()) return { agents: 0 };
+    const ready = await createHeartbeatRepository().readyAgents();
+    await wakeVantageAgents(ready, "schedule");
+    return { agents: ready.length };
+}
+
+export const vantageHeartbeatScheduleJob = inngest.createFunction(
+    {
+        id: "vantage-agent-heartbeat-schedule",
+        name: "Vantage scheduled heartbeats",
+        retries: 0,
+        concurrency: [{ limit: 1 }],
+    },
+    { cron: "1-59/5 * * * *" },
+    async ({ step }) => step.run("wake-ready-agents", scheduleVantageHeartbeats)
 );

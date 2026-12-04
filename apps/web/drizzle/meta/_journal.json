@@ -484,6 +484,13 @@
       "when": 1796053637488,
       "tag": "20261130154717_vantage_task_attempt_context",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796346000000,
+      "tag": "20261204010000_vantage_agent_heartbeat_questions",
+      "breakpoints": true
     }
   ]
 }

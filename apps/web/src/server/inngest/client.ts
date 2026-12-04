@@ -10,6 +10,8 @@ import type {
 } from "@launchstack/pipelines/repo-workspace";
 import type { DocumentEdit, ReviewAction } from "@launchstack/editing";
 import type { AssistantClient } from "~/server/db/schema/mcp";
+import type { VantageHeartbeatReason } from "../vantage/v2/heartbeat";
+import type { VantageAgentIdentity } from "../vantage/v2/heartbeat-repository";
 
 // Retired event types (ADR-003): document/process.requested,
 // company-metadata/extract.requested and notes-anchors/rehydrate.requested
@@ -234,6 +236,13 @@ export type AssistantConversationFollowUpEvent = {
 
 export type Events =
     | { name: "vantage/task.requested"; data: { taskId: string } }
+    | {
+          name: "vantage/agent.heartbeat";
+          data: VantageAgentIdentity & {
+              key: string;
+              reason: VantageHeartbeatReason;
+          };
+      }
     | TrendSearchEvent
     | ClientProspectorEvent
     | PredictiveAnalysisEvent

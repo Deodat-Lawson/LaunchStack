@@ -93,6 +93,26 @@ function fixture() {
     const query: WeeklyReviewQuery = async (sql, args = []) => {
         calls.push({ sql, args });
         if (sql.startsWith("SET ")) return [];
+        if (sql.startsWith("SELECT p.review_id FROM"))
+            return args[0] === taskRow.id && args[1] === actor.companyId && args[2] === actor.userId
+                ? [{ review_id: ids.oldReview }]
+                : [];
+        if (sql.includes("SET answer_ciphertext=$3")) {
+            if (
+                taskRow.id !== args[0] ||
+                taskRow.version !== args[1] ||
+                taskRow.status !== "waiting_input" ||
+                taskRow.question_assignee_id !== taskRow.assignee_id
+            )
+                return [];
+            Object.assign(taskRow, {
+                status: "queued",
+                answer_ciphertext: args[2],
+                question_ciphertext: null,
+                version: Number(taskRow.version) + 1,
+            });
+            return [{ id: taskRow.id }];
+        }
         if (sql.includes("AS origin_week")) {
             if (args[1] !== actor.companyId || args[2] !== actor.userId) return [];
             return [{ id: ids.oldReview, origin_week: "2026-11-23" }];
@@ -148,6 +168,41 @@ function fixture() {
 beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(assertVantageV2Authority).mockResolvedValue({} as never);
+});
+
+test("an owner answer resumes exactly the displayed waiting version and preserves approval", async () => {
+    const f = fixture();
+    Object.assign(f.taskRow, {
+        status: "waiting_input",
+        question_assignee_id: "agent",
+        question_count: 1,
+    });
+    const before = f.plans.get(ids.oldReview)!;
+    const hash = before.hash;
+    const output = await f.repo.answer(actor, ids.task, {
+        expectedVersion: 7,
+        answer: "This week",
+    });
+    expect(output.plan.tasks[0]).toMatchObject({ status: "queued", version: 8 });
+    expect(output.plan.hash).toBe(hash);
+    expect(output.plan.approvedHash).toBe(hash);
+    expect(f.taskRow.answer_ciphertext).toBeTruthy();
+    await expect(
+        f.repo.answer(actor, ids.task, { expectedVersion: 7, answer: "Again" })
+    ).rejects.toThrow("task_version_conflict");
+});
+
+test("a changed assignee or revoked source refuses an owner answer", async () => {
+    const f = fixture();
+    Object.assign(f.taskRow, { status: "waiting_input", question_assignee_id: "old-agent" });
+    await expect(
+        f.repo.answer(actor, ids.task, { expectedVersion: 7, answer: "This week" })
+    ).rejects.toThrow("task_version_conflict");
+    expect(f.taskRow.status).toBe("waiting_input");
+    jest.mocked(assertVantageV2Authority).mockRejectedValue(new Error("revoked"));
+    await expect(
+        f.repo.answer(actor, ids.task, { expectedVersion: 7, answer: "This week" })
+    ).rejects.toThrow("revoked");
 });
 
 test("unfinished owner tasks are read-only candidates and inclusion keeps their stable IDs", async () => {

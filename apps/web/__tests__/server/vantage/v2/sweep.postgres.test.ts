@@ -204,10 +204,17 @@ import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
         expect(row).toEqual({ status: "running", attempt: 2 });
     });
 
-    test("concurrent sweep and manual deliveries still claim a single live attempt", async () => {
-        await Promise.all([repository.reserveAutomaticDispatch(taskId), repository.claim(taskId)]);
-        const claims = await Promise.all([repository.claim(taskId), repository.claim(taskId)]);
-        expect(claims.filter(Boolean).length).toBeLessThanOrEqual(1);
+    test("concurrent persona wakes and sweep deliveries claim a single live attempt", async () => {
+        const identity = { companyId: "1", ownerId: "owner", personaId: "persona" };
+        const claims = await Promise.all([
+            repository.claim(taskId, identity),
+            repository.claim(taskId, identity),
+            (async () =>
+                (await repository.reserveAutomaticDispatch(taskId))
+                    ? repository.claim(taskId)
+                    : null)(),
+        ]);
+        expect(claims.filter(Boolean)).toHaveLength(1);
         const [row] = await sql`SELECT status,attempt FROM ${sql(schema)}.pdr_ai_v2_vantage_v2_tasks
             WHERE id=${taskId}`;
         expect(row).toEqual({ status: "running", attempt: 1 });

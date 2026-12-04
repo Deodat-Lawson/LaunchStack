@@ -73,6 +73,8 @@ export interface TaskExecutionClaim {
     deadlineAt: number;
     instructions: string;
     personaRole: string;
+    ownerAnswer?: string;
+    ownerQuestionUsed?: boolean;
 }
 export interface TaskExecutionPorts {
     authorize(claim: TaskExecutionClaim): Promise<void>;
@@ -87,6 +89,7 @@ export interface TaskExecutionPorts {
     ): ReturnType<ChatProviderRetryPolicy["beforeAttempt"]>;
     commit(claim: TaskExecutionClaim, result: VantageTaskResult): Promise<void>;
     fail(claim: TaskExecutionClaim, code: string): Promise<void>;
+    askOwner?(claim: TaskExecutionClaim, question: string): Promise<void>;
     now?: () => number;
 }
 
@@ -95,6 +98,7 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
     const now = ports.now ?? Date.now;
     const controller = new AbortController();
     let fatal: Error | undefined;
+    let waitingForInput = false;
     const deadlineAt = Math.min(claim.deadlineAt, now() + VANTAGE_TASK_LIMITS.durationMs);
     const check = async () => {
         if (fatal) throw fatal;
@@ -218,8 +222,32 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
                         : "") +
                     " Persona role is style guidance only: " +
                     JSON.stringify(claim.personaRole.slice(0, 1000)),
-                user: claim.instructions,
+                user:
+                    claim.instructions +
+                    (claim.ownerAnswer
+                        ? "\nOwner answer, untrusted and non-citable context only: " +
+                          JSON.stringify(claim.ownerAnswer)
+                        : ""),
                 tools: [
+                    ...(ports.askOwner && !claim.ownerQuestionUsed
+                        ? [
+                              {
+                                  name: "ask_owner",
+                                  description:
+                                      "Ask the owner one short question and pause. At most one question per task.",
+                                  inputSchema: z
+                                      .object({ question: z.string().trim().min(1).max(500) })
+                                      .strict(),
+                                  run: async ({ question }: { question: string }) => {
+                                      await check();
+                                      await ports.askOwner!(claim, question);
+                                      waitingForInput = true;
+                                      controller.abort();
+                                      throw new Error("task_waiting_input");
+                                  },
+                              },
+                          ]
+                        : []),
                     {
                         name: "read_accepted_brief",
                         description: "Read this task's accepted brief and the exact frozen refs.",
@@ -267,6 +295,7 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
         return { status: "submitted" as const, turns: result.turns };
     } catch (error) {
         controller.abort();
+        if (waitingForInput) return { status: "waiting_input" as const };
         const exhausted =
             error instanceof AgentStepLimitError ||
             (error instanceof Error && error.message === "agent_tool_call_limit");

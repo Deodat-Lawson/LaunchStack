@@ -70,6 +70,7 @@ function fixture(patch: Record<string, unknown> = {}) {
         assignee_id: "persona",
         claim_token: "token",
         attempt_id: "attempt",
+        question_count: 0,
         lease_until: "future",
         ciphertext: JSON.stringify({ title: "task", description: "work" }),
         ...patch,
@@ -86,6 +87,16 @@ function fixture(patch: Record<string, unknown> = {}) {
             }
             if (sql.startsWith("UPDATE") && sql.includes("result_ciphertext=$3"))
                 return [{ id: row.id }];
+            if (sql.startsWith("UPDATE") && sql.includes("question_count=question_count+1")) {
+                if (row.status !== "running" || Number(row.question_count ?? 0) >= 1) return [];
+                Object.assign(row, {
+                    status: "waiting_input",
+                    question_count: 1,
+                    claim_token: null,
+                    lease_until: null,
+                });
+                return [{ id: row.id }];
+            }
             return [];
         }
     );
@@ -99,6 +110,28 @@ test("an existing live attempt cannot be claimed by a duplicate delivery", async
     const { repository, query } = fixture();
     expect(await repository.claim("task")).toBeNull();
     expect(query.mock.calls.some(([sql]) => sql.startsWith("UPDATE"))).toBe(false);
+});
+
+test("a heartbeat cannot claim a different persona's task", async () => {
+    const { repository, query } = fixture({ status: "queued" });
+    expect(
+        await repository.claim("task", { companyId: "1", ownerId: "owner", personaId: "other" })
+    ).toBeNull();
+    expect(query.mock.calls.some(([sql]) => sql.startsWith("UPDATE"))).toBe(false);
+});
+
+test("a question pauses exactly one live claim and consumes the per-task cap", async () => {
+    const { repository, row } = fixture();
+    await repository.pauseForInput(claim, "Which period?");
+    expect(row.status).toBe("waiting_input");
+    expect(row.claim_token).toBeNull();
+    await expect(repository.pauseForInput(claim, "Another question?")).rejects.toThrow(
+        "task_unavailable"
+    );
+    const capped = fixture({ question_count: 1 });
+    await expect(capped.repository.pauseForInput(claim, "Another question?")).rejects.toThrow(
+        "task_unavailable"
+    );
 });
 test("a claim is locked and receives an expiring distinct attempt and fence", async () => {
     const { repository, query } = fixture({ status: "queued" });
@@ -127,6 +160,19 @@ test.each([
     ).rejects.toThrow("task_unavailable");
     expect(query.mock.calls.some(([sql]) => sql.includes("result_ciphertext="))).toBe(false);
 });
+
+test.each([{ claim_token: "newer" }, { lease_until: "expired" }, { approved_hash: "changed" }])(
+    "a question cannot release a stale or revoked lease %j",
+    async patch => {
+        const { repository, query } = fixture(patch);
+        await expect(repository.pauseForInput(claim, "Which period?")).rejects.toThrow(
+            "task_unavailable"
+        );
+        expect(
+            query.mock.calls.some(([sql]) => sql.includes("question_count=question_count+1"))
+        ).toBe(false);
+    }
+);
 
 test("carried execution reads original frozen evidence and rechecks both reviews", async () => {
     const origin = "d9f132e1-0b80-4b7f-85c0-a9797659c4d7";

@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import React from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { renderWithLocale } from "~/i18n/testing/render";
 import { V2PlanPanel } from "~/app/employer/tools/vantage/_components/V2PlanPanel";
@@ -105,6 +105,11 @@ test("prior-week tasks stay read-only while the owner includes and removes the s
     });
     renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
     expect(await screen.findByText("Previous comparison")).toBeVisible();
+    expect(screen.getByText("From week of Nov 23, 2026")).toBeVisible();
+    const details = screen.getByText("Carryover details").closest("details");
+    expect(details).not.toHaveAttribute("open");
+    expect(details).toContainElement(screen.getByText("Brief ID previous-review"));
+    expect(details).toContainElement(screen.getByText("Task ID previous-task"));
     expect(screen.getAllByRole("textbox", { name: "Task title" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Include in this plan" }));
     await screen.findByRole("button", { name: "Remove from this plan" });
@@ -123,6 +128,57 @@ test("prior-week tasks stay read-only while the owner includes and removes the s
     );
 });
 
+test("same-topic overlaps prompt on both tasks and only the owner chooses which to remove", async () => {
+    const current = {
+        ...review,
+        report: { ...review.report, topics: [{ id: "topic-1", title: "Choose an option" }] },
+    };
+    plan.tasks[0]!.topicId = "topic-1";
+    const previous = {
+        ...plan.tasks[0]!,
+        id: "previous-task",
+        topicId: "topic-0",
+        title: "Compare both options",
+        status: "failed" as const,
+    };
+    const item = {
+        task: previous,
+        sourcePlanId: "previous-plan",
+        sourceReviewId: "previous-review",
+        sourceWeek: "2026-11-23",
+        topicTitle: "Choose an option",
+        included: true,
+    };
+    plan.includedCarryover = [{ ...item, taskId: previous.id, taskVersion: previous.version }];
+    jest.mocked(v2Api.plan).mockImplementation(async () => ({
+        plan,
+        carryover: [
+            item,
+            {
+                ...item,
+                topicTitle: "Another decision",
+                task: { ...previous, id: "unrelated", topicId: "topic-1" },
+            },
+        ],
+    }));
+    jest.mocked(v2Api.remove).mockImplementation(async () => {
+        plan = { ...plan, tasks: [] };
+        return {};
+    });
+    renderWithLocale(<V2PlanPanel review={current} canEdit onInspect={jest.fn()} />, "en");
+    const candidate = await screen.findByText(/May overlap with Compare options/);
+    const proposal = screen.getByRole("article", { name: "Compare options" });
+    expect(within(proposal).getByText(/May overlap with Compare both options/)).toBeVisible();
+    expect(candidate).toBeVisible();
+    expect(screen.getAllByText(/May overlap with/)).toHaveLength(2);
+    expect(v2Api.includeCarryover).not.toHaveBeenCalled();
+    expect(v2Api.remove).not.toHaveBeenCalled();
+    fireEvent.click(within(proposal).getByRole("button", { name: "Remove task" }));
+    await waitFor(() => expect(screen.queryByText(/May overlap with/)).not.toBeInTheDocument());
+    expect(v2Api.remove).toHaveBeenCalledWith(expect.objectContaining({ id: "task" }));
+    expect(v2Api.includeCarryover).not.toHaveBeenCalled();
+});
+
 test("carried source refs do not open the current brief's source inspector", async () => {
     plan = {
         ...plan,
@@ -130,6 +186,7 @@ test("carried source refs do not open the current brief's source inspector", asy
             {
                 ...plan.tasks[0]!,
                 originReviewId: "previous-review",
+                originWeek: "2026-11-23",
                 refs: ["source:old"],
                 provenance: "grounded",
             },
@@ -138,9 +195,8 @@ test("carried source refs do not open the current brief's source inspector", asy
     const inspect = jest.fn();
     renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={inspect} />, "en");
     expect(await screen.findByText("Carried-over tasks")).toBeVisible();
-    expect(
-        screen.getByText("Supporting evidence belongs to original brief previous-review.")
-    ).toBeVisible();
+    expect(screen.getByText("Supporting evidence belongs to the original brief.")).toBeVisible();
+    expect(screen.getByText("From week of Nov 23, 2026")).toBeVisible();
     expect(screen.queryByRole("button", { name: /source:old/ })).not.toBeInTheDocument();
     expect(inspect).not.toHaveBeenCalled();
 });

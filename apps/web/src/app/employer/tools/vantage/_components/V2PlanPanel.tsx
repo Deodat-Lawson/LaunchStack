@@ -45,6 +45,33 @@ const SAFE_REASONS = [
     "task_retrying_automatically",
 ] as const;
 
+function textSignature(text: string) {
+    const normalized = text.normalize("NFKC").toLowerCase();
+    return {
+        exact: normalized.replace(/[^\p{L}\p{N}]/gu, ""),
+        words: new Set(normalized.match(/\p{Script=Han}|[\p{L}\p{N}]+/gu) ?? []),
+    };
+}
+
+function similarText(left: string, right: string) {
+    const a = textSignature(left);
+    const b = textSignature(right);
+    if (a.exact && a.exact === b.exact) return true;
+    const shared = [...a.words].filter(word => b.words.has(word)).length;
+    return shared >= 2 && (2 * shared) / (a.words.size + b.words.size) >= 0.72;
+}
+
+function CarryoverDetails({ reviewId, taskId }: { reviewId: string; taskId: string }) {
+    const t = useTranslations("vantage.v2");
+    return (
+        <details className="text-ink-3 text-sm">
+            <summary className="cursor-pointer">{t("carryoverDetails")}</summary>
+            <p className="break-all">{t("carryoverBriefId", { id: reviewId })}</p>
+            <p className="break-all">{t("carryoverTaskId", { id: taskId })}</p>
+        </details>
+    );
+}
+
 /** Mounted only after the server confirms V2 visibility; no client-side env gate. */
 export function V2PlanPanel({
     review,
@@ -56,6 +83,7 @@ export function V2PlanPanel({
     onInspect: (ref: string) => void;
 }) {
     const t = useTranslations("vantage.v2");
+    const fmt = useVantageFormat();
     const [settings, setSettings] = useState<V2Settings | null>(null);
     const [plan, setPlan] = useState<V2Plan | null>(null);
     const [carryover, setCarryover] = useState<V2Carryover[]>([]);
@@ -207,6 +235,38 @@ export function V2PlanPanel({
                 sourceWeek: item.sourceWeek,
                 included: true,
             });
+    const overlaps = new Map<string, Set<string>>();
+    function addOverlap(task: V2Task, other: V2Task) {
+        const titles = overlaps.get(task.id) ?? new Set<string>();
+        titles.add(other.title);
+        overlaps.set(task.id, titles);
+    }
+    if (!approved) {
+        for (const item of availableCarryover) {
+            const sourceTitle = item.topicTitle && textSignature(item.topicTitle).exact;
+            // Generated report topic IDs are positions within that week's brief.
+            const sameTopics = sourceTitle
+                ? (review?.report.topics
+                      .filter(topic => textSignature(topic.title).exact === sourceTitle)
+                      .map(topic => topic.id) ?? [])
+                : /^topic-\d+$/.test(item.task.topicId)
+                  ? []
+                  : [item.task.topicId];
+            for (const task of sameTopics.flatMap(topicId => tasksByTopic.get(topicId) ?? [])) {
+                if (
+                    similarText(task.title, item.task.title) ||
+                    similarText(task.description, item.task.description)
+                ) {
+                    addOverlap(task, item.task);
+                    addOverlap(item.task, task);
+                }
+            }
+        }
+    }
+    function overlapHint(taskId: string) {
+        const titles = overlaps.get(taskId);
+        return titles ? t("carryoverOverlap", { tasks: fmt.list([...titles]) }) : null;
+    }
     return (
         <Card className="space-y-5 p-5" aria-busy={loading || busy}>
             <header className="space-y-1">
@@ -312,13 +372,18 @@ export function V2PlanPanel({
                                             </p>
                                             <p className="text-ink-3 text-sm">
                                                 {t("carryoverFrom", {
-                                                    week: item.sourceWeek,
-                                                    review: item.sourceReviewId,
+                                                    week: fmt.dateLong(item.sourceWeek),
                                                 })}
                                             </p>
-                                            <p className="text-ink-3 text-sm">
-                                                {t("carryoverTaskId", { id: item.task.id })}
-                                            </p>
+                                            <CarryoverDetails
+                                                reviewId={item.sourceReviewId}
+                                                taskId={item.task.id}
+                                            />
+                                            {overlaps.has(item.task.id) ? (
+                                                <p className="text-warn-ink text-sm">
+                                                    {overlapHint(item.task.id)}
+                                                </p>
+                                            ) : null}
                                             <p className="text-ink-2 text-sm">
                                                 {t(`status.${item.task.status}`)}
                                             </p>
@@ -377,6 +442,7 @@ export function V2PlanPanel({
                                             task={task}
                                             settings={settings}
                                             review={review}
+                                            overlapHint={overlapHint(task.id)}
                                             approved={approved}
                                             disabled={!canEdit || busy || refreshRequired}
                                             onInspect={onInspect}
@@ -427,6 +493,7 @@ function V2TaskEditor({
     task,
     settings,
     review,
+    overlapHint,
     approved,
     disabled,
     onInspect,
@@ -438,6 +505,7 @@ function V2TaskEditor({
     task: V2Task;
     settings: V2Settings | null;
     review: WeeklyReviewDto;
+    overlapHint: string | null;
     approved: boolean;
     disabled: boolean;
     onInspect: (ref: string) => void;
@@ -480,6 +548,15 @@ function V2TaskEditor({
     return (
         <article className="border-line space-y-3 rounded-lg border p-4" aria-label={task.title}>
             {topic ? <p className="text-ink-3 text-sm">{topic.title}</p> : null}
+            {task.originWeek ? (
+                <p className="text-ink-3 text-sm">
+                    {t("carryoverFrom", { week: fmt.dateLong(task.originWeek) })}
+                </p>
+            ) : null}
+            {task.originReviewId ? (
+                <CarryoverDetails reviewId={task.originReviewId} taskId={task.id} />
+            ) : null}
+            {overlapHint ? <p className="text-warn-ink text-sm">{overlapHint}</p> : null}
             <StatusWord
                 tone={
                     task.status === "failed"
@@ -650,9 +727,7 @@ function V2TaskEditor({
             </fieldset>
             {task.provenance === "grounded" && task.refs.length ? (
                 task.originReviewId ? (
-                    <p className="text-ink-3 text-sm">
-                        {t("carriedEvidence", { review: task.originReviewId })}
-                    </p>
+                    <p className="text-ink-3 text-sm">{t("carriedEvidence")}</p>
                 ) : (
                     <ReviewCitationChips
                         refs={task.refs}
@@ -674,9 +749,7 @@ function V2TaskEditor({
                                 <div key={index} className="space-y-1">
                                     <p className="whitespace-pre-wrap text-sm">{claim.text}</p>
                                     {task.originReviewId ? (
-                                        <p className="text-ink-3 text-sm">
-                                            {t("carriedEvidence", { review: task.originReviewId })}
-                                        </p>
+                                        <p className="text-ink-3 text-sm">{t("carriedEvidence")}</p>
                                     ) : (
                                         <ReviewCitationChips
                                             refs={claim.refs}

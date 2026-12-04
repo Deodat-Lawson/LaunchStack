@@ -88,7 +88,8 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         a: WeeklyReviewActor,
         reviewId: string,
         lock = false,
-        authorizeSelections = true
+        authorizeSelections = true,
+        authorizedReviews?: Map<string, Awaited<ReturnType<typeof assertVantageV2Authority>>>
     ): Promise<VantagePlan | null> {
         const rows = await q(
             "SELECT * FROM pdr_ai_v2_vantage_v2_plans WHERE review_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3" +
@@ -145,8 +146,12 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                   )
                 : {}),
         }));
-        for (const origin of new Set(p.tasks.map(task => task.originReviewId).filter(Boolean)))
-            if (origin !== reviewId) await assertVantageV2Authority(q, a, origin!, "read");
+        for (const origin of new Set(p.tasks.map(task => task.originReviewId).filter(Boolean))) {
+            if (origin !== reviewId) {
+                const review = await assertVantageV2Authority(q, a, origin!, "read");
+                authorizedReviews?.set(origin!, review);
+            }
+        }
         if (authorizeSelections)
             for (const item of p.includedCarryover ?? [])
                 await authorizeCarryoverSelection(q, a, item);
@@ -207,7 +212,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         a: WeeklyReviewActor,
         reviewId: string,
         included: VantageCarryoverSelection[] = []
-    ): Promise<VantageCarryover[]> {
+    ): Promise<(VantageCarryover & { topicTitle?: string })[]> {
         const rows = await q(
             `SELECT p.review_id,r.week_start::text AS source_week
              FROM pdr_ai_v2_vantage_v2_plans p
@@ -221,18 +226,23 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
              ORDER BY r.week_start DESC,p.id LIMIT 24`,
             [reviewId, a.companyId, a.userId]
         );
-        const items: VantageCarryover[] = [];
+        const items: (VantageCarryover & { topicTitle?: string })[] = [];
         for (const row of rows) {
             const sourceReviewId = String(row.review_id);
+            const authorizedReviews = new Map<
+                string,
+                Awaited<ReturnType<typeof assertVantageV2Authority>>
+            >();
             try {
-                await assertVantageV2Authority(q, a, sourceReviewId, "read");
+                const review = await assertVantageV2Authority(q, a, sourceReviewId, "read");
+                authorizedReviews.set(sourceReviewId, review);
             } catch (error) {
                 if (error instanceof WeeklyReviewConflict) continue;
                 throw error;
             }
             let source: VantagePlan | null;
             try {
-                source = await planFor(q, a, sourceReviewId);
+                source = await planFor(q, a, sourceReviewId, false, true, authorizedReviews);
             } catch (error) {
                 if (error instanceof WeeklyReviewConflict) continue;
                 throw error;
@@ -240,11 +250,16 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
             if (!source) continue;
             for (const task of source.tasks) {
                 if (["completed", "cancelled"].includes(task.status)) continue;
+                const review = authorizedReviews.get(task.originReviewId ?? sourceReviewId);
+                const title = review?.report?.topics?.find(
+                    topic => topic.id === task.topicId
+                )?.title;
                 items.push({
                     task,
                     sourcePlanId: source.id,
                     sourceReviewId,
                     sourceWeek: String(row.source_week),
+                    ...(typeof title === "string" ? { topicTitle: title } : {}),
                     included: included.some(item => item.taskId === task.id),
                 });
                 if (items.length >= 40) return items;
@@ -329,8 +344,36 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                     }
                     plan.includedCarryover = visible;
                 }
+                const origins = [
+                    ...new Set(
+                        plan?.tasks.flatMap(task =>
+                            task.originReviewId ? [task.originReviewId] : []
+                        ) ?? []
+                    ),
+                ];
+                let projectedPlan = plan;
+                if (plan && origins.length) {
+                    const weeks = await q(
+                        `SELECT id, week_start::text AS origin_week
+                         FROM pdr_ai_v2_vantage_weekly_review_runs
+                         WHERE id=ANY($1::uuid[]) AND company_id=$2::bigint AND owner_id=$3`,
+                        [origins, a.companyId, a.userId]
+                    );
+                    const byId = new Map(
+                        weeks.map(row => [String(row.id), String(row.origin_week)])
+                    );
+                    projectedPlan = {
+                        ...plan,
+                        tasks: plan.tasks.map(task => ({
+                            ...task,
+                            ...(task.originReviewId && byId.has(task.originReviewId)
+                                ? { originWeek: byId.get(task.originReviewId) }
+                                : {}),
+                        })),
+                    };
+                }
                 return {
-                    plan,
+                    plan: projectedPlan,
                     carryover: await carryoverFor(q, a, id, plan?.includedCarryover),
                     unavailableCarryoverCount,
                 };

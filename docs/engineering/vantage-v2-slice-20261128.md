@@ -672,3 +672,13 @@ No disagreements remained. The explicit input-contract P1 is a release criterion
 Focused offline tests cover the revision contract and bounded regeneration, pre-dispatch refusals, the active stage on timeout, localized guidance, unresolved spend and task attempt attribution. PostgreSQL regressions used disposable instances. No live model calls ran. The verification receipts are under `test-output/overnight-vantage-final/receipts/audit-fixes-acceptance`.
 
 The original disposable demo database was preserved. Its prior process-local encryption key was unavailable after shutdown. The local app was restarted with a separate Harborlight database, the same demo login and the original 12 synthetic documents. Sign-in, Context, This Week and planning settings returned successfully. The fallback has no prior briefs or plans and blocks external provider requests.
+
+## December 4 unattended run · Phase 1 · Plan polish
+
+`git ls-remote --symref origin HEAD refs/heads/vantage/port-to-main-20261123` confirmed the branch at `60b34659ed964ca7e1976e62ca68fd42f3eba2a6` and the repository default `main` at `2cc2169d17a2e89cc84462b9417347b9f811cd80`. The run uses the named branch tip as its base. The existing checkout has untracked design inputs, so implementation and package installation use an isolated clone of that exact revision.
+
+Prior-week candidates and carried tasks show the source week in the interface language. A details toggle contains the brief and task IDs. The draft highlights both tasks when the authorized topic titles match and either their titles or descriptions closely overlap. Generated topic IDs are positions in each brief, so they cannot identify a recurring topic on their own. The comparison is deterministic and conservative. The owner can leave a prior task out, remove a selected carryover, or remove the new proposal. Chinese wording was revised for carryover, required documents, personal stars and task states. The broader Chinese catalogue and related labels received a partial wording review.
+
+Focused Jest passed 74 tests in seven suites, including carryover, the plan component, locale catalogues and route messages. Web TypeScript and `git diff --check` passed. Chromium exercised the updated plan component with synthetic API data in both languages, including both removal choices and the details toggle. [English plan](assets/vantage-v2-slice-20261128/phase-1-en.png) · [Chinese plan](assets/vantage-v2-slice-20261128/phase-1-zh.png)
+
+No provider requests were made in this phase. The run's settled spend is $0.00.

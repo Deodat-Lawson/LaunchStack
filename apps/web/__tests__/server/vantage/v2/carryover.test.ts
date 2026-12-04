@@ -93,6 +93,10 @@ function fixture() {
     const query: WeeklyReviewQuery = async (sql, args = []) => {
         calls.push({ sql, args });
         if (sql.startsWith("SET ")) return [];
+        if (sql.includes("AS origin_week")) {
+            if (args[1] !== actor.companyId || args[2] !== actor.userId) return [];
+            return [{ id: ids.oldReview, origin_week: "2026-11-23" }];
+        }
         if (sql.includes("AS source_week")) {
             if (args[1] !== actor.companyId || args[2] !== actor.userId) return [];
             return [{ review_id: ids.oldReview, source_week: "2026-11-23" }];
@@ -148,11 +152,18 @@ beforeEach(() => {
 
 test("unfinished owner tasks are read-only candidates and inclusion keeps their stable IDs", async () => {
     const f = fixture();
+    jest.mocked(assertVantageV2Authority).mockImplementation(
+        async (_q, _a, id) =>
+            (id === ids.oldReview
+                ? { report: { topics: [{ id: "old-topic", title: "Customer retention" }] } }
+                : {}) as never
+    );
     const before = await f.repo.get(actor, ids.newReview);
     expect(before.carryover).toEqual([
         expect.objectContaining({
             task: expect.objectContaining({ id: ids.task, status: "running" }),
             sourceReviewId: ids.oldReview,
+            topicTitle: "Customer retention",
             included: false,
         }),
     ]);
@@ -193,7 +204,10 @@ test("a carried task moves only on exact approval and clears the old attempt fen
     });
     expect(f.plans.get(ids.oldReview)).toEqual(sourceApproval);
     expect((await f.repo.get(actor, ids.oldReview)).plan?.tasks).toHaveLength(0);
-    expect((await f.repo.get(actor, ids.newReview)).carryover).toHaveLength(0);
+    const after = await f.repo.get(actor, ids.newReview);
+    expect(after.carryover).toHaveLength(0);
+    expect(after.plan?.tasks[0]).toMatchObject({ originWeek: "2026-11-23" });
+    expect(JSON.parse(String(f.taskRow.ciphertext))[1]).not.toContain("originWeek");
     expect(f.calls.filter(call => call.sql.startsWith("INSERT INTO"))).toHaveLength(0);
     const repeated = await f.repo.approve(actor, ids.newReview, plan.version, plan.hash);
     expect(repeated.plan.tasks).toHaveLength(1);

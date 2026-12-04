@@ -23,6 +23,7 @@ export type V2Task = {
     provenance: "proposal" | "grounded";
     originReviewId?: string;
     originPlanId?: string;
+    originWeek?: string;
     result?: string;
     structuredResult?: {
         summary: string;
@@ -41,6 +42,7 @@ export type V2Task = {
 };
 export type V2Carryover = {
     task: V2Task;
+    topicTitle?: string;
     sourcePlanId: string;
     sourceReviewId: string;
     sourceWeek: string;

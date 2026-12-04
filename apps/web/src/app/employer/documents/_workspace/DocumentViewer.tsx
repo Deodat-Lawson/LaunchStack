@@ -151,8 +151,13 @@ export interface DocumentViewerProps {
      * re-run processing; a mindmap re-embeds by publishing again.
      */
     onReembed?: (source: WorkspaceSource) => Promise<void>;
-    /** Mindmaps only: leave the preview for the editor. */
+    /** Mindmaps only: turn this tab into the map's editor. */
     onEdit?: (source: WorkspaceSource) => void;
+    /**
+     * Mindmaps only: bumped when the map's editor saves while this preview is
+     * on screen (the editor parked behind it), so it reads the row again.
+     */
+    mindmapReload?: number;
     /**
      * Open straight into the file editor — a file just made to be written
      * here. Read once: `onEditRequestHandled` lets the shell forget it.
@@ -330,6 +335,7 @@ export function DocumentViewer({
     onVersionChanged,
     onReembed,
     onEdit,
+    mindmapReload = 0,
     onPublished,
     editRequested = false,
     onEditRequestHandled,
@@ -592,14 +598,19 @@ export function DocumentViewer({
         };
     }, [isMindmap, source.documentId, source.pending, userId, previewNonce]);
 
-    // The map itself, plus its snapshot history for the sidebar.
+    // The map itself, plus its snapshot history for the sidebar. A reload of
+    // the same map keeps what is on screen until the newer copy arrives.
+    const loadedMindmapId = useRef<number | null>(null);
     useEffect(() => {
         if (!isMindmap || !source.mindmapId) return;
         const mindmapId = source.mindmapId;
         let cancelled = false;
-        setMindmapDoc(null);
-        setMindmapError(null);
-        setRevisions([]);
+        if (loadedMindmapId.current !== mindmapId) {
+            loadedMindmapId.current = mindmapId;
+            setMindmapDoc(null);
+            setMindmapError(null);
+            setRevisions([]);
+        }
         void (async () => {
             try {
                 const detail = await getMindmap(mindmapId);
@@ -623,7 +634,7 @@ export function DocumentViewer({
         return () => {
             cancelled = true;
         };
-    }, [isMindmap, source.mindmapId]);
+    }, [isMindmap, source.mindmapId, mindmapReload]);
 
     const publishMindmap = useCallback(async () => {
         if (!source.mindmapId) return;

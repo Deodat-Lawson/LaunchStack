@@ -694,3 +694,44 @@ An agent can ask one question over a task's lifetime. The worker fences and encr
 Focused verification passed 191 tests in 25 suites, with three separately configured PostgreSQL context-provider tests skipped. The tested PostgreSQL sweep raced two persona-scoped claims and a sweep and recorded exactly one successful claim. Web and worker TypeScript and scoped ESLint passed. The additive heartbeat migration applied to the restored Harborlight fixture. The restored database's historical migration checksum used CRLF bytes. The disposable launcher used the original matching bytes for that startup and the checkout was then returned to the Git version. The checksum guard stayed enabled.
 
 The isolated Harborlight clone submitted a live draft after two attempts, with `running → waiting_input → queued → running → submitted` and a recorded persona heartbeat. Two manual invokes competed with the assignment wake. The owner answered through the authenticated question endpoint and the resumed worker produced a structured result. Six Azure calls settled with 17,480 input tokens and 852 output tokens. Local estimated spend was **$0.00147434**, with zero unresolved calls. The relay loads the authorized environment at startup and stops accepting new sends at the $10 settled cap or on unresolved usage. The presentation database was not used for this run.
+
+## December 4 unattended run · Phase 3 · Authority contention
+
+The company epoch covers permission changes independent of document writes. Membership insertion and deletion, role and status changes, custom role permissions, groups, and document and folder ACLs advance it. The authority check takes a shared lock on the epoch and reloads membership, capability and scope. For dispatch, activation and exploration it also checks the pinned epoch. The Beta setting lives in `settings_values`, outside those triggers. Both actor loaders read it directly. [Permission and source triggers](../../apps/web/drizzle/20261123171354_vantage_topic_first.sql) · [Authority checks](../../apps/web/src/server/vantage/weekly-review-authority.ts) · [V2 actor loader](../../apps/web/src/server/vantage/v2/authority.ts)
+
+The isolated Option C prototype at `812dfb68` replaced the four document, version and context-chunk epoch triggers with document-scoped exclusive advisory locks. The check takes shared locks for exact documents before the permission epoch, compares captured audience when present, and directly locks the enabled Beta setting row inside real transactions. Tests passed for frozen content edits and revoked membership, and the PostgreSQL digest-parity test verified canonical text ordering. The contention fixture uses synthetic actor grants and exercises the actual source and epoch checks.
+
+**Keep the current triggers.** Query-boundary replays against the actual prototype expose three gaps. A normal personal-star dependency can lose its captured audience during projection. A document moved into a restricted category with the owner still allowed can pass. A new head can also pass when the prior pinned version and hash remain intact. Finally, the repository's digest-preparation checkpoint passes an empty dependency list and can advance after an offered parent changes. The current source epoch rejected all three cases. Mixed source and ACL lock ordering also remains unproven. The prototype stays in an isolated local checkout.
+
+The current and candidate runs each completed 48 matrix arms on fresh PostgreSQL 17 using the existing writer and reader counts, 50 context chunks and 100 retrieval-child rows per chunk batch, and the same sample and warm-up counts. The table pools the two trigger-enabled repetitions per workload. Every latency cell uses p50, p95 and p99 in milliseconds. Checks in the mixed arms read four frozen documents.
+
+| Workload | Current writers | Option C writers | Current checks | Option C checks | Observed waits, current → C |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chunk, different company, 4 | 9.22 / 14.66 / 21.20 | 9.85 / 14.43 / 23.83 | — | — | 1 → 0 |
+| Chunk, different company, 8 | 11.26 / 18.14 / 21.61 | 11.96 / 20.55 / 23.28 | — | — | 2 → 0 |
+| Chunk, same company, 4 | 11.52 / 21.92 / 28.92 | 10.01 / 13.81 / 25.04 | — | — | 93 → 0 |
+| Chunk, same company, 8 | 11.56 / 107.46 / 155.69 | 12.51 / 19.14 / 25.20 | — | — | 770 → 1 |
+| Document, different company, 4 | 6.65 / 7.82 / 9.62 | 6.55 / 7.99 / 8.12 | — | — | 0 → 0 |
+| Document, different company, 8 | 6.95 / 8.59 / 9.11 | 7.01 / 8.73 / 10.82 | — | — | 0 → 0 |
+| Document, same company, 4 | 7.22 / 15.43 / 21.71 | 6.69 / 7.81 / 7.89 | — | — | 54 → 0 |
+| Document, same company, 8 | 8.46 / 64.49 / 105.79 | 6.96 / 8.58 / 11.96 | — | — | 499 → 0 |
+| Mixed, different company, 4 | 8.58 / 11.31 / 19.97 | 8.43 / 12.12 / 23.50 | 19.83 / 23.91 / 26.90 | 24.00 / 27.41 / 30.49 | 0 → 0 |
+| Mixed, different company, 8 | 11.11 / 16.90 / 18.96 | 10.43 / 17.39 / 25.78 | 22.52 / 40.76 / 47.88 | 26.61 / 31.25 / 34.85 | 0 → 2 |
+| Mixed, same company, 4 | 27.19 / 52.79 / 60.87 | 9.81 / 12.92 / 14.80 | 20.26 / 36.26 / 60.45 | 24.94 / 29.18 / 36.90 | 372 → 1 |
+| Mixed, same company, 8 | 47.08 / 132.81 / 209.70 | 10.76 / 15.56 / 19.44 | 29.88 / 59.43 / 75.94 | 27.02 / 34.33 / 40.35 | 1736 → 1 |
+
+The separate authority timing used 50 offered documents and one required source. The digest, retained-tool and exploration-provider checks verified the offers and required source. The remaining entry points received 16 selected dependencies. Recovery in the current design checks actor and permissions. Each step ran 30 measured transactions after four warm-ups. Values are again p50, p95 and p99 milliseconds.
+
+| Authority step | Current | Option C |
+| --- | ---: | ---: |
+| Digest | 200.57 / 215.73 / 229.76 | 243.34 / 258.26 / 258.32 |
+| Retained tool | 199.21 / 207.57 / 218.94 | 242.79 / 257.67 / 268.75 |
+| Exploration provider | 197.80 / 207.21 / 213.03 | 239.38 / 253.36 / 265.66 |
+| Prepare | 60.59 / 62.63 / 62.96 | 76.81 / 81.43 / 82.64 |
+| Dispatch | 58.95 / 71.51 / 71.82 | 76.25 / 79.66 / 87.99 |
+| Activation | 63.25 / 71.30 / 75.48 | 77.59 / 80.38 / 83.37 |
+| Read | 64.58 / 69.53 / 71.21 | 72.38 / 78.46 / 78.97 |
+| Decision | 64.12 / 67.56 / 68.32 | 77.50 / 82.49 / 83.28 |
+| Recovery | 3.49 / 3.80 / 3.80 | 19.80 / 20.83 / 21.56 |
+
+Focused current-design tests passed 20 with one PostgreSQL contention test skipped. The isolated prototype passed 18 tests and web TypeScript. Matrix receipts `be44cdd09bbd4d40` and `203cd4a5712a4262` contain all arms. An additional timing step bundled after the prototype matrix initially used epoch 0 for a newly seeded company. The authority required the initialized epoch 1. The separate checks reran with the database's epoch initialization and the normal guards. Successful step receipts are `05f10f4fce2245d1` and `0ec68674137a4b9e`. No provider calls ran in this phase.

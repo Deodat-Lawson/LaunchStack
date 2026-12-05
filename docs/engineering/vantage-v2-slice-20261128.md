@@ -787,3 +787,29 @@ Seven scorer tests passed. The local `harborlight-quality-inputs` directory cont
 The English and Chinese guides cover goals, agents, topics, required and starred sources, briefs and citations, plan changes and approval, heartbeats and questions, accepting results, carrying work forward, and failed runs. Each guide includes six screenshots. The four new Chromium captures show the actual agent status and waiting-question components in a local fixture with synthetic planning data. The earlier Context, brief, plan and result captures illustrate the surrounding workflow. [English guide](../guides/vantage-v2-user-guide.md) · [简体中文指南](../guides/vantage-v2-user-guide.zh-CN.md)
 
 Two reading passes across the catalogue completed the broader Phase 1 wording review. They covered all 813 decoded Vantage messages and related workspace, settings and tool labels. Follow-up edits clarify carryover, task attempts, source access and citation wording. The English queue label now handles the singular. Focused UI and localization checks passed 67 tests in six suites. All 12 guide image links point to valid PNG files, and the four added images were inspected in both languages.
+
+## December 4 unattended run · Final verification and presentation reset
+
+Verification ran against code HEAD `6fd72d0d0c1718f4fe0d29d7f005ccebf90084a9` on local disposable fixtures. The final commit adds this report entry.
+
+| Check | Result |
+| --- | --- |
+| Workspace typecheck | Passed in all 21 workspace projects with a typecheck script |
+| Full ESLint with `NODE_OPTIONS=--max-old-space-size=10240` | Passed · 0 errors, 26 warnings |
+| Full package tests | Passed · 18 workspace commands, 2,261 tests passed, 2 skipped |
+| Full web Jest | Passed · 834 suites and 10,313 tests passed, 2 suites and 4 tests skipped |
+
+The first package run exposed a Git line-ending mismatch in a repository fixture and a blocked synthetic-host test whose pinned address is loopback. Both passed focused reruns after correcting the local harness. A subsequent run hit an intermittent Scenario V2 completion assertion in unchanged code. The final full package pass used at most two Vitest workers to limit contention on the shared test database. The first full web run exposed two harness restrictions. The cross-process collaboration fixture needs the host's own IPv4 address on its test ports, and the configuration fixture reads the tracked `.env.example`. Both suites passed focused reruns and the full rerun after these allowances. The web rerun used Jest's `--forceExit` after assertions because the first run reported an open handle. Check logs and receipts are in the isolated checkout's `test-output/dec04-final`.
+
+The presentation reset verified the saved snapshot checksum and source pin `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`, restored a fresh local database, and restarted the presentation at `http://localhost:3393`. The authenticated verification at 03:28 UTC on December 5 found both active briefs, the November 23 approved plan with two accepted agent results, and the November 30 draft plan with six prior tasks in its ledger. The presentation meter had zero pending calls after verification.
+
+## Morning summary
+
+- **Plan UI.** Both languages show the originating week and keep IDs in expandable details. Potentially overlapping tasks carry a hint, and the owner can remove either draft entry. Chromium captured the plan in both languages.
+- **Heartbeat.** All four wake types use the worker's claim and lease. One live Harborlight heartbeat paused for a question, resumed after the owner answered, and submitted a result on its second attempt. The status view shows the heartbeat, current task, queue and recent outcomes.
+- **Authority.** Option C reduced same-company mixed-write p95 from 132.81 ms to 15.56 ms with eight writers. The 50-candidate digest check p95 rose from 215.73 ms to 258.26 ms. The current triggers stay in place because the prototype missed audience, new-head and digest-checkpoint changes.
+- **Northstar.** The separate workspace ingested all 150 documents and 212 versions. Digest provider failures stopped all ten reviews before generation, for **0/10 admitted**.
+- **Quality.** Three Harborlight briefs had **97.5% manually supported claims** and **64.3% manual coverage**. Automatic scoring gave **7.5% supported claims** and **70.2% coverage**. Label agreement was 10.0% for claims and 69.0% for findings. No Northstar brief was eligible to score.
+- **Guides.** Both languages cover configuration through result acceptance and run recovery, with six screenshots each.
+- **Open items.** Option C still needs complete source checks at the uncovered steps and verified mixed lock ordering. The Northstar digest failure still needs isolation from relay queueing. The scorer's paraphrase decisions need manual review.
+- **Spend and HEAD.** The relay settled **$0.08226447** for the run. Including incomplete application reservations gives a conservative **$0.24176761** exposure against the $10 cap. The branch started at `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`. The verified code HEAD is `6fd72d0d0c1718f4fe0d29d7f005ccebf90084a9`, immediately before this report-only commit.

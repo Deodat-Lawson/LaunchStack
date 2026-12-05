@@ -79,7 +79,7 @@ pg("real PostgreSQL Vantage context contracts", () => {
                 CREATE TEMP TABLE pdr_ai_v2_folder_settings (category_id bigint,company_id bigint, visibility text) ON COMMIT DROP;
                 CREATE TEMP TABLE pdr_ai_v2_category (id bigint,name text) ON COMMIT DROP;
                 CREATE TEMP TABLE pdr_ai_v2_document_context_chunks (id bigint,content text,page_number int,line_start int,version_id bigint,document_id bigint) ON COMMIT DROP;
-                CREATE TEMP TABLE pdr_ai_v2_document_version_digests (version_id bigint,document_id bigint,company_id bigint,content_hash text,format_version text,headline text,items jsonb) ON COMMIT DROP;
+                CREATE TEMP TABLE pdr_ai_v2_document_version_digests (version_id bigint,document_id bigint,company_id bigint,content_hash text,format_version text,headline text,items jsonb,input_title_hash text) ON COMMIT DROP;
                 CREATE TEMP TABLE pdr_ai_v2_document_digest_sources (version_id bigint,revision bigint,content_hash text) ON COMMIT DROP;
                 CREATE TEMP TABLE pdr_ai_v2_vantage_personal_topics (id uuid,title text,guidance jsonb,status text,revision int,company_id bigint,owner_id text,created_at timestamptz) ON COMMIT DROP;
                 CREATE TEMP TABLE pdr_ai_v2_vantage_personal_topic_watches (topic_id uuid,document_id bigint,company_id bigint,owner_id text) ON COMMIT DROP;

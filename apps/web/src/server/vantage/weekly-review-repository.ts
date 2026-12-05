@@ -15,6 +15,7 @@ import {
     sanitizeVantageWeeklyReviewSchemaIssues,
     sanitizeWeeklyReviewCompactionRecord,
     sanitizeWeeklyReviewShape,
+    sanitizeWeeklyReviewFitRecord,
     sanitizeWeeklyReviewRecoveryRecord,
     weeklyReviewEvaluation,
     weeklyReviewAdmissionBytes,
@@ -761,6 +762,8 @@ export function createWeeklyReviewRepository(
                         FILTER (WHERE stage='generation' AND outcome ? 'schemaIssues'))->0 AS schema_issues,
                     (jsonb_agg(outcome->'compactionRepair' ORDER BY started_at DESC,id DESC)
                         FILTER (WHERE stage='generation' AND outcome ? 'compactionRepair'))->0 AS compaction_repair,
+                    (jsonb_agg(outcome->'deterministicFit' ORDER BY started_at DESC,id DESC)
+                        FILTER (WHERE stage='generation' AND outcome ? 'deterministicFit'))->0 AS deterministic_fit,
                     (jsonb_agg(outcome->'generationShape' ORDER BY started_at DESC,id DESC)
                         FILTER (WHERE stage='generation' AND outcome ? 'generationShape'))->0 AS generation_shape,
                     jsonb_agg(jsonb_build_object(
@@ -800,6 +803,7 @@ export function createWeeklyReviewRepository(
                 storedJson(totals?.compaction_repair)
             ),
             generationShape: sanitizeWeeklyReviewShape(storedJson(totals?.generation_shape)),
+            deterministicFit: sanitizeWeeklyReviewFitRecord(storedJson(totals?.deterministic_fit)),
             provider: safeWeeklyReviewProviderOutcome(storedJson(latest?.outcome)),
             modelAttempts: storedJson(totals?.model_attempts),
             stage: PROVIDER_ATTEMPT_STAGES.find(stage => stage === latest?.stage),
@@ -1221,6 +1225,7 @@ export function createWeeklyReviewRepository(
                     schemaIssues: accounting.schemaIssues,
                     compactionRepair: accounting.compactionRepair,
                     generationShape: accounting.generationShape,
+                    deterministicFit: accounting.deterministicFit,
                     recovery: accounting.recovery,
                     unresolvedSpend: accounting.unresolvedSpend,
                 });
@@ -1586,6 +1591,30 @@ export function createWeeklyReviewRepository(
                     throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
             });
         },
+        recordDeterministicFit(
+            actor: WeeklyReviewActor,
+            id: string,
+            attemptId: string,
+            record: unknown
+        ): Promise<void> {
+            const safe = sanitizeWeeklyReviewFitRecord(record);
+            if (!safe) throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            return runTransaction(actor, id, async query => {
+                const row = await rowFor(query, actor, id, true);
+                await assertGenerationAnnotation(query, actor, id, row, attemptId);
+                const recorded = await query(
+                    `UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts
+                        SET outcome=jsonb_set(outcome,'{deterministicFit}',$5::jsonb)
+                      WHERE id=$1::uuid AND run_id=$2::uuid AND company_id=$3::bigint AND owner_id=$4
+                        AND stage='generation' AND settled_at IS NOT NULL AND outcome->>'statusClass'='success'
+                        AND (outcome->'deterministicFit' IS NULL OR outcome->'deterministicFit'=$5::jsonb)
+                     RETURNING id`,
+                    [attemptId, id, actor.companyId, actor.userId, JSON.stringify(safe)]
+                );
+                if (!recorded.length)
+                    throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+            });
+        },
         recordCompactionRepair(
             actor: WeeklyReviewActor,
             id: string,
@@ -1855,6 +1884,7 @@ export function createWeeklyReviewRepository(
                         : diagnostic?.schemaIssues,
                     compactionRepair: accounting.compactionRepair ?? diagnostic?.compactionRepair,
                     generationShape: accounting.generationShape ?? diagnostic?.generationShape,
+                    deterministicFit: accounting.deterministicFit ?? diagnostic?.deterministicFit,
                     counts: {
                         ...diagnostic?.counts,
                         messageBytes: diagnostic?.counts?.messageBytes ?? accounting.messageBytes,

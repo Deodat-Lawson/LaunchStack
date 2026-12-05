@@ -62,6 +62,14 @@ import {
 } from "./validation/contracts";
 import type { PreparedScopedEvidence } from "./scoped-evidence";
 import { weeklyReviewCitationCounts } from "./weekly-review-citation-repair";
+import {
+    fitWeeklyReview,
+    type WeeklyReviewFitRecord,
+    type WeeklyReviewFitResult,
+} from "./weekly-review-fit";
+import { weeklyReviewSourceContainsNumber } from "./weekly-review-source-numbers";
+export type { WeeklyReviewFitRecord } from "./weekly-review-fit";
+export { sanitizeWeeklyReviewFitRecord } from "./weekly-review-fit-record";
 import { WEEKLY_REVIEW_SCHEMA_DIAGNOSTIC_FIELDS } from "./weekly-review-format-repair";
 export { sanitizeVantageWeeklyReviewSchemaIssues } from "./weekly-review-format-repair";
 import {
@@ -216,12 +224,7 @@ function validateWeeklyReviewCandidate(
                 // A frozen source mismatch is repairable. Still check known source values,
                 // derivation membership and arithmetic before permitting a model send.
                 if (!source && checkingRepairEligibility) return item.value;
-                if (
-                    !source ||
-                    !(source.text.match(/[-+]?\d[\d,]*(?:\.\d+)?/g) ?? []).some(
-                        token => Number(token.replace(/,/g, "")) === item.value
-                    )
-                )
+                if (!source || !weeklyReviewSourceContainsNumber(source.text, item.value))
                     throw Error("unsupported_derivation_input");
                 return item.value;
             });
@@ -806,6 +809,7 @@ async function runWeeklyReviewV21Single(
         authorizeCompaction?: () => Promise<void>;
         compactionTimeoutMs?: number;
         onGenerationShape?: (shape: WeeklyReviewShape) => Promise<void>;
+        onDeterministicFit?: (record: WeeklyReviewFitRecord) => Promise<void>;
         onCompaction?: (record: WeeklyReviewCompactionRecord) => Promise<void>;
         /** Explicit testing override; the default requires separate deployments. */
         allowSharedJudgeDeployment?: boolean;
@@ -828,7 +832,7 @@ async function runWeeklyReviewV21Single(
         };
         candidateDiagnostics?: Pick<
             NonNullable<ReturnType<typeof weeklyReviewDiagnosticSnapshot>>,
-            "compactionRepair" | "generationShape" | "schemaIssues"
+            "compactionRepair" | "generationShape" | "schemaIssues" | "deterministicFit"
         >;
         revisionRequest?: { candidate: WeeklyReviewV21; findings: RevisionFinding[] };
         onPreparedCandidate?: (candidate: WeeklyReviewV21) => void;
@@ -952,10 +956,13 @@ async function runWeeklyReviewV21Single(
         ports.candidateDiagnostics?.generationShape;
     let schemaIssues: readonly StructuredSchemaIssue[] | undefined =
         ports.candidateDiagnostics?.schemaIssues;
+    let deterministicFit: WeeklyReviewFitRecord | undefined =
+        ports.candidateDiagnostics?.deterministicFit;
     const repairDiagnostics = () => ({
         ...(schemaIssues?.length ? { schemaIssues } : {}),
         ...(generationShape ? { generationShape } : {}),
         ...(compactionRepair ? { compactionRepair } : {}),
+        ...(deterministicFit ? { deterministicFit } : {}),
     });
     const diagnostic = (
         error: unknown,
@@ -1021,7 +1028,8 @@ async function runWeeklyReviewV21Single(
     const compactCandidate = async (
         candidate: unknown,
         originalRules: WeeklyReviewRuleCode[],
-        stage: WeeklyReviewDiagnosticStage
+        stage: WeeklyReviewDiagnosticStage,
+        fields: readonly string[]
     ) => {
         await rememberGenerationShape(candidate);
         const inspection = inspectWeeklyReviewCompaction(
@@ -1036,7 +1044,18 @@ async function runWeeklyReviewV21Single(
                 counts: diagnosticCounts,
                 ...repairDiagnostics(),
             });
-        if (!inspection.eligible || !ports.compactionGeneration || !ports.authorizeCompaction)
+        if (
+            !inspection.eligible ||
+            !fields.length ||
+            inspection.violations.some(
+                violation =>
+                    !fields.some(
+                        field => violation.path === field || violation.path.startsWith(field + "[")
+                    )
+            ) ||
+            !ports.compactionGeneration ||
+            !ports.authorizeCompaction
+        )
             throw failure(
                 inspection.excludedCodes.map(code =>
                     weeklyReviewRuleForError(Error(code), "generation_validation_failed")
@@ -1058,6 +1077,7 @@ async function runWeeklyReviewV21Single(
                 sources: input.sources,
                 inspection,
                 model: ports.compactionGeneration,
+                fields,
                 invoke,
                 limits: {
                     timeoutMs: remainingMs(
@@ -1105,6 +1125,37 @@ async function runWeeklyReviewV21Single(
         if (generationRecorded || ports.candidateOverride) return;
         generationRecorded = true;
         await finish("generation", codes);
+    };
+    let fitted: WeeklyReviewFitResult | undefined;
+    let rawCandidate: unknown;
+    const fitCandidate = (value: unknown) => {
+        rawCandidate = value;
+        const retrieval = input.retrievalContext;
+        fitted = fitWeeklyReview(value, {
+            sources: input.sources,
+            priorityRefs:
+                retrieval && "seedReasons" in retrieval
+                    ? retrieval.seedReasons
+                          .filter(item => item.reason === "watch")
+                          .map(item => item.ref)
+                    : [],
+        });
+        return fitted.result;
+    };
+    const recordFit = async () => {
+        if (!fitted || deterministicFit) return;
+        if (topic) await rememberGenerationShape(rawCandidate);
+        deterministicFit = fitted.record;
+        await ports.onDeterministicFit?.(deterministicFit);
+        if (fitted.emptyTopics) {
+            await finishGeneration(["deterministic_fit_no_topics"]);
+            throw new WeeklyReviewDiagnosticError("deterministic_fit_no_topics", {
+                stage: "generation_validation",
+                ruleCodes: ["deterministic_fit_no_topics"],
+                counts: diagnosticCounts,
+                ...repairDiagnostics(),
+            });
+        }
     };
     const answer =
         ports.candidateOverride ??
@@ -1158,6 +1209,7 @@ async function runWeeklyReviewV21Single(
                     signal,
                     timeoutMs: remainingMs(timeoutMs),
                     maxOutputTokens: WEEKLY_REVIEW_GENERATION_MAX_OUTPUT_TOKENS,
+                    beforeSchemaValidation: fitCandidate,
                     ...(topic
                         ? {
                               maxInputBytes: limits.generationInputBytes,
@@ -1195,44 +1247,62 @@ async function runWeeklyReviewV21Single(
                         ...repairDiagnostics(),
                     });
                 const schemaFailure = getStructuredSchemaFailure(error);
+                // A custom generation port can hand back a legacy schema failure
+                // without running beforeSchemaValidation.
+                if (schemaFailure && !fitted) {
+                    const parsed = WeeklyReviewV21Schema.safeParse(
+                        fitCandidate(schemaFailure.candidate)
+                    );
+                    if (parsed.success) return { result: parsed.data, usage: undefined };
+                }
+                await recordFit();
                 await finishGeneration([code]);
                 if (reason !== "schema_invalid" || !schemaFailure?.issues.length)
                     throw generationFailure();
                 schemaIssues = schemaFailure.issues;
                 await ports.onGenerationSchemaIssues?.(schemaIssues);
-                if (ports.compactionGeneration)
-                    return compactCandidate(schemaFailure.candidate, [code], "generation");
+                if (ports.compactionGeneration && fitted?.requiredFields.length)
+                    return compactCandidate(
+                        fitted.repairCandidate ?? fitted.result,
+                        [code],
+                        "generation",
+                        fitted.requiredFields
+                    );
                 throw generationFailure();
             }));
     if (ports.candidateOverride && timer) clearTimeout(timer);
-    if (topic && !ports.candidateOverride) await rememberGenerationShape(answer.result);
+    let candidateResult: unknown = answer.result;
+    if (!ports.candidateOverride && !compactionRepair)
+        candidateResult = fitted ? fitted.result : fitCandidate(answer.result);
+    await recordFit();
     try {
         ports.onGenerationComplete?.();
     } catch {
         // Progress observers cannot affect validation or model calls.
     }
-    const candidate = topic ? WeeklyReviewV21Schema.safeParse(answer.result) : undefined;
+    const candidate = topic ? WeeklyReviewV21Schema.safeParse(candidateResult) : undefined;
     if (candidate?.success)
         Object.assign(diagnosticCounts, weeklyReviewCitationCounts(candidate.data, input.sources));
     let prepared;
     if (topic && ports.compactionGeneration) {
         try {
-            prepared = prepareCandidate(answer.result);
+            prepared = prepareCandidate(candidateResult);
         } catch (error) {
             if (authorizationFailure) throw authorizationFailure;
             // A schema repair already used the one repair slot for this run.
-            if (compactionRepair) throw error;
+            if (compactionRepair || !fitted?.requiredFields.length) throw error;
             const snapshot = weeklyReviewDiagnosticSnapshot(error);
             await finishGeneration(snapshot?.ruleCodes ?? ["generation_validation_failed"]);
             const repaired = await compactCandidate(
-                answer.result,
+                fitted.repairCandidate ?? fitted.result,
                 snapshot?.ruleCodes ?? ["generation_validation_failed"],
-                snapshot?.stage ?? "generation_validation"
+                snapshot?.stage ?? "generation_validation",
+                fitted.requiredFields
             );
             prepared = prepareCandidate(repaired.result);
         }
     } else {
-        prepared = prepareCandidate(answer.result);
+        prepared = prepareCandidate(candidateResult);
     }
     const { report, evaluation, evaluationInputBytes, judgeInputBytes } = prepared;
     await finishGeneration([]);

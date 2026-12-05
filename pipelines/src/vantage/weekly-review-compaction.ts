@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { WEEKLY_REVIEW_SCHEMA_DIAGNOSTIC_FIELDS } from "./weekly-review-format-repair";
 import type { WeeklyReviewInput, WeeklyReviewV21 } from "./weekly-review-v21";
+import { weeklyReviewSourceContainsNumber } from "./weekly-review-source-numbers";
 
 export type WeeklyReviewCompactionClass = "schema_size" | "citation" | "derivation";
 const count = z.number().int().min(0).max(100_000_000);
@@ -222,11 +223,6 @@ function arithmetic(figure: WeeklyReviewV21["keyFigures"][number]) {
         Number.isFinite(result) && Number.isFinite(rendered) && Math.abs(rendered - result) <= 1e-6
     );
 }
-function sourceNumbers(text: string) {
-    return (text.match(/[-+]?\d[\d,]*(?:\.\d+)?/g) ?? []).map(token =>
-        Number(token.replace(/,/g, ""))
-    );
-}
 /** Inspection never replaces the real schema or deterministic validators. */
 export function inspectWeeklyReviewCompaction(
     candidate: unknown,
@@ -288,7 +284,7 @@ export function inspectWeeklyReviewCompaction(
                 if (!figure.refs.includes(item.ref))
                     excludedCodes.push("derivation_reference_mismatch");
                 const source = registry.get(item.ref);
-                if (source && !sourceNumbers(source.text).includes(item.value)) {
+                if (source && !weeklyReviewSourceContainsNumber(source.text, item.value)) {
                     unsupportedInput = true;
                     violations.push({
                         class: "derivation",
@@ -439,12 +435,15 @@ export function assertWeeklyReviewCompaction(
                 figure.derivation.inputs.forEach((item, i) => {
                     const prior = original.derivation!.inputs[i]!;
                     const source = sources.find(source => source.ref === item.ref);
-                    assert(Boolean(source && sourceNumbers(source.text).includes(item.value)));
+                    assert(
+                        Boolean(source && weeklyReviewSourceContainsNumber(source.text, item.value))
+                    );
                     assert(allowed.has(prior.ref) ? item.ref === prior.ref : allowed.has(item.ref));
                     if (
-                        sourceNumbers(
-                            sources.find(source => source.ref === prior.ref)?.text ?? ""
-                        ).includes(prior.value)
+                        weeklyReviewSourceContainsNumber(
+                            sources.find(source => source.ref === prior.ref)?.text ?? "",
+                            prior.value
+                        )
                     )
                         assert(item.value === prior.value);
                 });
@@ -467,6 +466,29 @@ const COMPACTION_PROMPT =
     "All retained claims need exact frozen refs. For an invalid ref use an allowed frozen ref that supports the same claim, or drop the unsupported claim. " +
     "For unsupported derivation inputs use the exact numeric values in the referenced frozen text and recompute that same operation, or remove the entire derived figure. Keep currency and units. " +
     "Do not change any other number or supported valid ref. The full deterministic validators and Judge will run again. Return only the complete corrected report.";
+
+/** Project only the requested repairs back into the fitted draft. */
+function applyFieldRepairs(
+    candidate: unknown,
+    corrected: WeeklyReviewV21,
+    fields: readonly string[]
+) {
+    const updated: unknown = structuredClone(candidate);
+    for (const field of fields) {
+        const path = field
+            .slice(2)
+            .split(/\.|\[|\]/)
+            .filter(Boolean)
+            .map(part => (/^\d+$/.test(part) ? Number(part) : part));
+        const key = path.at(-1);
+        const parent = object(atPath(updated, path.slice(0, -1)));
+        const value = atPath(corrected, path);
+        if (typeof key !== "string" || !Object.hasOwn(parent, key) || value === undefined)
+            throw Error("compaction_repair_failed");
+        parent[key] = value;
+    }
+    return updated;
+}
 export async function repairWeeklyReviewCompaction({
     schema,
     candidate,
@@ -476,6 +498,7 @@ export async function repairWeeklyReviewCompaction({
     invoke,
     limits,
     authorize,
+    fields,
 }: {
     schema: z.ZodType<WeeklyReviewV21>;
     candidate: unknown;
@@ -485,6 +508,7 @@ export async function repairWeeklyReviewCompaction({
     invoke: typeof invokeStructuredAttempt;
     limits: { timeoutMs: number; maxInputBytes: number; maxOutputTokens: number };
     authorize?: () => Promise<void>;
+    fields?: readonly string[];
 }) {
     if (!inspection.eligible) throw Error("compaction_repair_failed");
     try {
@@ -492,12 +516,18 @@ export async function repairWeeklyReviewCompaction({
             model,
             schema,
             [
-                new SystemMessage(COMPACTION_PROMPT),
+                new SystemMessage(
+                    COMPACTION_PROMPT +
+                        (fields
+                            ? " Repair only the fields listed in repairFields. Keep every topic and item in place and preserve unrelated fields and references exactly."
+                            : "")
+                ),
                 new HumanMessage(
                     JSON.stringify({
                         candidate,
                         violations: inspection.violations,
                         frozenSources: sources,
+                        ...(fields ? { repairFields: fields } : {}),
                     })
                 ),
             ],
@@ -508,14 +538,18 @@ export async function repairWeeklyReviewCompaction({
                 ...(authorize ? { beforeDispatch: authorize } : {}),
             }
         );
-        const after = weeklyReviewShape(result.result);
+        const repaired = fields
+            ? applyFieldRepairs(candidate, result.result, fields)
+            : result.result;
+        const after = weeklyReviewShape(repaired);
         try {
-            assertWeeklyReviewCompaction(candidate as WeeklyReviewV21, result.result, sources);
+            const parsed = schema.parse(repaired);
+            assertWeeklyReviewCompaction(candidate as WeeklyReviewV21, parsed, sources);
+            return { ...result, result: parsed };
         } catch (error) {
             if (error && typeof error === "object") afterFailures.set(error, after);
             throw error;
         }
-        return result;
     } catch (error) {
         const schemaFailure = getStructuredSchemaFailure(error);
         if (schemaFailure && error && typeof error === "object")

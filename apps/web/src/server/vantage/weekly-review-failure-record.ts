@@ -5,6 +5,7 @@ import {
     sanitizeVantageWeeklyReviewSchemaIssues,
     sanitizeWeeklyReviewCompactionRecord,
     sanitizeWeeklyReviewShape,
+    sanitizeWeeklyReviewFitRecord,
     sanitizeWeeklyReviewRecoveryRecord,
     sanitizeWeeklyReviewRecoveryStep,
     type WeeklyReviewRecoveryRecord,
@@ -144,6 +145,7 @@ export interface WeeklyReviewFailureInput {
     schemaIssues?: unknown;
     compactionRepair?: unknown;
     generationShape?: unknown;
+    deterministicFit?: unknown;
     recovery?: unknown;
     dispatchRefusals?: unknown;
     counts?: Partial<WeeklyReviewFailureCounts>;
@@ -164,6 +166,7 @@ export interface WeeklyReviewFailureRecord {
     schemaIssues?: ReturnType<typeof sanitizeVantageWeeklyReviewSchemaIssues>;
     compactionRepair?: ReturnType<typeof sanitizeWeeklyReviewCompactionRecord>;
     generationShape?: ReturnType<typeof sanitizeWeeklyReviewShape>;
+    deterministicFit?: ReturnType<typeof sanitizeWeeklyReviewFitRecord>;
     recovery?: WeeklyReviewRecoveryRecord;
     dispatchRefusals?: { step: WeeklyReviewRecoveryStep; code: string }[];
     counts: WeeklyReviewFailureCounts;
@@ -288,6 +291,7 @@ export function weeklyReviewFailureRecord(
     const schemaIssues = sanitizeVantageWeeklyReviewSchemaIssues(value.schemaIssues);
     const compactionRepair = sanitizeWeeklyReviewCompactionRecord(value.compactionRepair);
     const generationShape = sanitizeWeeklyReviewShape(value.generationShape);
+    const deterministicFit = sanitizeWeeklyReviewFitRecord(value.deterministicFit);
     const recovery = sanitizeWeeklyReviewRecoveryRecord(value.recovery);
     const dispatchRefusals = (Array.isArray(value.dispatchRefusals) ? value.dispatchRefusals : [])
         .slice(0, 16)
@@ -335,6 +339,7 @@ export function weeklyReviewFailureRecord(
         ...(schemaIssues.length ? { schemaIssues } : {}),
         ...(compactionRepair ? { compactionRepair } : {}),
         ...(generationShape ? { generationShape } : {}),
+        ...(deterministicFit ? { deterministicFit } : {}),
         ...(recovery ? { recovery } : {}),
         ...(dispatchRefusals.length ? { dispatchRefusals } : {}),
         counts: {
@@ -462,6 +467,7 @@ export interface WeeklyReviewProviderAttempt {
         schemaIssues?: ReturnType<typeof sanitizeVantageWeeklyReviewSchemaIssues>;
         compactionRepair?: ReturnType<typeof sanitizeWeeklyReviewCompactionRecord>;
         generationShape?: ReturnType<typeof sanitizeWeeklyReviewShape>;
+        deterministicFit?: ReturnType<typeof sanitizeWeeklyReviewFitRecord>;
         recovery?: { step: WeeklyReviewRecoveryStep; codes: string[] };
     };
 }
@@ -486,6 +492,10 @@ export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProvide
     const generationShape =
         value.stage === "generation"
             ? sanitizeWeeklyReviewShape(object(value.outcome).generationShape)
+            : undefined;
+    const deterministicFit =
+        value.stage === "generation"
+            ? sanitizeWeeklyReviewFitRecord(object(value.outcome).deterministicFit)
             : undefined;
     const compactionRepair =
         value.stage === "generation" || value.stage === "format_repair"
@@ -525,6 +535,7 @@ export function weeklyReviewProviderAttempt(input: unknown): WeeklyReviewProvide
             ...(schemaIssues.length ? { schemaIssues } : {}),
             ...(compactionRepair ? { compactionRepair } : {}),
             ...(generationShape ? { generationShape } : {}),
+            ...(deterministicFit ? { deterministicFit } : {}),
             ...(outcomeStep
                 ? {
                       recovery: {

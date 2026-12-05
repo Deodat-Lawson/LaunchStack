@@ -48,7 +48,7 @@ const input = (): WeeklyReviewInput => ({
 });
 const candidate = (): WeeklyReviewV21 => ({
     schemaVersion: "vantage-weekly-review/v2.1",
-    headline: "Release decision",
+    headline: "Release decision.",
     brief: "Confirm release prerequisites.",
     summary: "The release needs an explicit approved rollback owner before launch.",
     keyFigures: [],
@@ -162,11 +162,11 @@ describe("bounded frozen-evidence recovery", () => {
                 events.push(`send:${sends}`);
                 const report = candidate();
                 if (sends === 1) {
-                    report.topics[0]!.facts[0]!.refs = ["outside-frozen-set"];
+                    report.headline = "Release decision." + " Long remainder.".repeat(12);
                     now = start + 54000;
                 } else if (sends === 2) now = start + 76000;
                 else if (sends === 3 && repairRevision) {
-                    report.topics[0]!.facts[0]!.refs = ["outside-frozen-set"];
+                    report.headline = "Release decision." + " Long remainder.".repeat(12);
                     now = start + 115000;
                 }
                 return new Response(
@@ -705,7 +705,7 @@ describe("bounded frozen-evidence recovery", () => {
         let calls = 0;
         const f = fixture(async request => judgment(request, ++calls < 3 ? "partial" : "met"));
         const invalid = candidate();
-        invalid.topics[0]!.facts[0]!.refs = ["doc:unfrozen@1"];
+        invalid.headline = "Release decision." + " Long remainder.".repeat(12);
         f.invoke
             .mockResolvedValueOnce({
                 result: invalid,
@@ -744,7 +744,7 @@ describe("bounded frozen-evidence recovery", () => {
         let calls = 0;
         const f = fixture(async request => (++calls === 1 ? { judgment: {} } : judgment(request)));
         const invalid = candidate();
-        invalid.topics[0]!.facts[0]!.refs = ["doc:unfrozen@1"];
+        invalid.headline = "Release decision." + " Long remainder.".repeat(12);
         f.invoke.mockResolvedValueOnce({
             result: invalid,
             usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },

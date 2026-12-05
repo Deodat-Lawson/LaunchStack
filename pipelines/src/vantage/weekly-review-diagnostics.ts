@@ -10,6 +10,8 @@ import {
     type WeeklyReviewCompactionRecord,
     type WeeklyReviewShape,
 } from "./weekly-review-compaction";
+import { sanitizeWeeklyReviewFitRecord } from "./weekly-review-fit-record";
+import type { WeeklyReviewFitRecord } from "./weekly-review-fit";
 
 /** Content-free, closed vocabulary. Never derive a code from provider or source text. */
 export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
@@ -21,6 +23,7 @@ export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "generation_output_too_large",
     "report_schema_invalid",
     "generation_validation_failed",
+    "deterministic_fit_no_topics",
     "evaluation_input_invalid",
     "evaluation_input_budget_exceeded",
     "evaluation_input_schema_invalid",
@@ -118,6 +121,7 @@ export interface WeeklyReviewDiagnosticSnapshot {
     schemaIssues?: readonly StructuredSchemaIssue[];
     compactionRepair?: WeeklyReviewCompactionRecord;
     generationShape?: WeeklyReviewShape;
+    deterministicFit?: WeeklyReviewFitRecord;
     criticalExpectations?: WeeklyReviewCriticalExpectation[];
 }
 export interface WeeklyReviewCriticalExpectation {
@@ -143,6 +147,7 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
     const schemaIssues = sanitizeVantageWeeklyReviewSchemaIssues(snapshot.schemaIssues);
     const compactionRepair = sanitizeWeeklyReviewCompactionRecord(snapshot.compactionRepair);
     const generationShape = sanitizeWeeklyReviewShape(snapshot.generationShape);
+    const deterministicFit = sanitizeWeeklyReviewFitRecord(snapshot.deterministicFit);
     const recovery = sanitizeWeeklyReviewRecoveryRecord(snapshot.recovery);
     return {
         stage: ["generation", "generation_validation", "evaluation_input", "judge"].includes(
@@ -162,6 +167,7 @@ function sanitize(snapshot: WeeklyReviewDiagnosticSnapshot): WeeklyReviewDiagnos
         ...(schemaIssues.length ? { schemaIssues } : {}),
         ...(compactionRepair ? { compactionRepair } : {}),
         ...(generationShape ? { generationShape } : {}),
+        ...(deterministicFit ? { deterministicFit } : {}),
         ...(snapshot.criticalExpectations?.length
             ? {
                   criticalExpectations: snapshot.criticalExpectations.map(

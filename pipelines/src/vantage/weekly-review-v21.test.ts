@@ -43,7 +43,7 @@ const input = (): WeeklyReviewInput => ({
 });
 const report = (): WeeklyReviewV21 => ({
     schemaVersion: "vantage-weekly-review/v2.1",
-    headline: "Revenue review",
+    headline: "Revenue review.",
     brief: "Reconcile recorded amounts",
     summary: "Revenue is 12000.",
     keyFigures: [
@@ -361,7 +361,7 @@ describe("canonical V2.1 contract and admission", () => {
             result: bad,
             usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
         });
-        await expect(run(p)).rejects.toThrow("invalid_source_citation");
+        await expect(run(p)).rejects.toThrow("deterministic_fit_no_topics");
         expect(p.authorizeDispatch.mock.calls.map(c => c[0])).toEqual(["generation"]);
     });
     it("incomplete required context is refused before any provider dispatch", async () => {
@@ -586,61 +586,63 @@ describe("content-free topic-first failure diagnostics", () => {
         });
 
         it.each(["size", "citation", "derivation", "combined"] as const)(
-            "runs one compaction for %s and all admission checks on the resulting report",
+            "fits %s before validation and Judge without a repair send",
             async kind => {
                 const draft = report();
-                const corrected = report();
-                if (kind === "size" || kind === "combined") {
+                if (kind === "size" || kind === "combined")
                     draft.topics[0]!.facts = Array.from({ length: 7 }, () => ({
                         text: "Revenue is 12000.",
                         refs: [ref],
                     }));
-                    draft.topics[0]!.whyItMatters = "Understand margin. ".repeat(50);
-                    corrected.topics[0]!.whyItMatters = "Understand margin.";
-                }
                 if (kind === "citation" || kind === "combined")
-                    draft.topics[0]!.facts[0]!.refs = ["doc:unfrozen@v1"];
-                if (kind === "derivation" || kind === "combined") {
+                    draft.topics[0]!.facts[0]!.refs = [ref, "doc:unfrozen@v1"];
+                if (kind === "derivation" || kind === "combined")
                     draft.keyFigures[0]!.derivation!.inputs[0]!.value = 12001;
-                    draft.keyFigures[0]!.value = "9001";
-                    corrected.keyFigures = [];
-                }
-                const p = compactionPorts(draft, corrected);
+                const p = compactionPorts(draft, report());
                 const judge = vi.spyOn(p.validationJudge, "evaluate");
                 const result = await runWeeklyReviewV21(topicInput(), p);
-                expect(result.report).toEqual({
-                    ...corrected,
-                    topics: [{ ...corrected.topics[0], id: "topic-0" }],
-                });
-                expect(result.evidence.compactionRepair).toMatchObject({ outcome: "succeeded" });
-                expect(p.onCompaction).toHaveBeenCalledTimes(2);
-                expect(p.onCompaction.mock.calls.map(call => call[0])).toEqual([
-                    expect.objectContaining({ outcome: "attempted" }),
-                    expect.objectContaining({ outcome: "succeeded" }),
-                ]);
-                expect(p.onCompaction.mock.invocationCallOrder[0]!).toBeLessThan(
-                    p.authorizeCompaction.mock.invocationCallOrder[0]!
-                );
-                expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
-                expect(p.fetch).toHaveBeenCalledTimes(2);
+                expect(result.report.topics[0]!.facts.length).toBeLessThanOrEqual(6);
+                expect(result.report.topics[0]!.facts[0]!.refs).toEqual([ref]);
+                if (kind === "derivation" || kind === "combined")
+                    expect(result.report.keyFigures).toEqual([]);
+                expect(result.evidence.compactionRepair).toBeUndefined();
+                expect(p.authorizeCompaction).not.toHaveBeenCalled();
+                expect(p.fetch).toHaveBeenCalledTimes(1);
                 expect(judge).toHaveBeenCalledTimes(1);
-                expect(p.onGenerationShape).toHaveBeenCalledTimes(1);
-                expect(result.evidence.generationShape).toBeDefined();
             }
         );
 
-        it.each(["still oversized", "new claim", "unfrozen ref"] as const)(
+        it("drops an unsupported topic before Judge and reports the explicit fit code", async () => {
+            const draft = report();
+            draft.topics[0]!.facts[0]!.refs = ["doc:unfrozen@1"];
+            const p = compactionPorts(draft, report());
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            await expect(runWeeklyReviewV21(topicInput(), p)).rejects.toThrow(
+                "deterministic_fit_no_topics"
+            );
+            expect(judge).not.toHaveBeenCalled();
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+        });
+
+        it("projects a required-field repair onto only its requested field", async () => {
+            const draft = report();
+            draft.headline = "Revenue review." + " Long remainder.".repeat(12);
+            const corrected = report();
+            corrected.headline = "Revenue review.";
+            corrected.topics[0]!.facts[0]!.text = "Unrequested replacement";
+            const p = compactionPorts(draft, corrected);
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.headline).toBe("Revenue review.");
+            expect(result.report.topics[0]!.facts).toEqual(draft.topics[0]!.facts);
+            expect(result.evidence.compactionRepair?.outcome).toBe("succeeded");
+        });
+
+        it.each(["still oversized"] as const)(
             "refuses a compaction result with %s without a second repair or Judge",
             async failure => {
                 const draft = report();
-                draft.topics[0]!.facts = Array.from({ length: 7 }, () => ({
-                    text: "Revenue is 12000.",
-                    refs: [ref],
-                }));
+                draft.headline = "Revenue review." + " Long remainder.".repeat(12);
                 const corrected = failure === "still oversized" ? draft : report();
-                if (failure === "new claim")
-                    corrected.topics[0]!.facts[0]!.text = "Revenue is verified at 50000.";
-                if (failure === "unfrozen ref") corrected.topics[0]!.facts[0]!.refs = ["doc:new@1"];
                 const p = compactionPorts(draft, corrected);
                 const judge = vi.spyOn(p.validationJudge, "evaluate");
                 const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
@@ -665,10 +667,7 @@ describe("content-free topic-first failure diagnostics", () => {
             "never repairs a size violation mixed with %s",
             async other => {
                 const draft = report();
-                draft.topics[0]!.facts = Array.from({ length: 7 }, () => ({
-                    text: "Revenue is 12000.",
-                    refs: [ref],
-                }));
+                draft.headline = "Revenue review." + " Long remainder.".repeat(12);
                 if (other === "unsupported owner")
                     draft.topics[0]!.proposedOwner = "Unfrozen owner";
                 if (other === "arithmetic") draft.keyFigures[0]!.value = "9001";
@@ -685,7 +684,7 @@ describe("content-free topic-first failure diagnostics", () => {
 
         it("rechecks compaction authority and never sends on revocation", async () => {
             const draft = report();
-            draft.topics[0]!.facts[0]!.refs = ["doc:unfrozen@1"];
+            draft.headline = "Revenue review." + " Long remainder.".repeat(12);
             const p = compactionPorts(draft, report());
             p.authorizeCompaction.mockRejectedValueOnce(Error("authority_revoked"));
             const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
@@ -697,7 +696,7 @@ describe("content-free topic-first failure diagnostics", () => {
 
         it("retains successful compaction metrics when Judge rejects it", async () => {
             const draft = report();
-            draft.topics[0]!.facts[0]!.refs = ["doc:unfrozen@1"];
+            draft.headline = "Revenue review." + " Long remainder.".repeat(12);
             const p = compactionPorts(draft, report());
             const passing = p.validationJudge.evaluate.bind(p.validationJudge);
             vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {
@@ -790,7 +789,7 @@ describe("content-free topic-first failure diagnostics", () => {
             },
         ],
         [
-            "invalid_source_citation",
+            "deterministic_fit_no_topics",
             (r: WeeklyReviewV21) => {
                 r.topics[0]!.facts[0]!.refs = ["PRIVATE_CANARY"];
             },
@@ -799,18 +798,6 @@ describe("content-free topic-first failure diagnostics", () => {
             "unsupported_proposal_detail",
             (r: WeeklyReviewV21) => {
                 r.topics[0]!.proposedOwner = "PRIVATE_CANARY";
-            },
-        ],
-        [
-            "derivation_reference_mismatch",
-            (r: WeeklyReviewV21) => {
-                r.keyFigures[0]!.derivation!.inputs[0]!.ref = "PRIVATE_CANARY";
-            },
-        ],
-        [
-            "unsupported_derivation_input",
-            (r: WeeklyReviewV21) => {
-                r.keyFigures[0]!.derivation!.inputs[0]!.value = 123456789;
             },
         ],
         [

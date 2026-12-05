@@ -74,6 +74,23 @@ const completion = (content = '{"ok":true}', finishReason = "stop") =>
     );
 
 describe("final prepared structured input", () => {
+    it("normalizes parsed JSON before applying the original response schema", async () => {
+        const fetch = vi.fn(async () => completion('{"facts":[1,2]}'));
+        vi.stubGlobal("fetch", fetch);
+        const limited = z.object({ facts: z.array(z.number()).max(1) }).strict();
+        const outcome = await invokeStructuredAttempt(injectedModel(), limited, [], {
+            signal: new AbortController().signal,
+            timeoutMs: 1000,
+            maxOutputTokens: 256,
+            beforeSchemaValidation: candidate => {
+                expect(candidate).toEqual({ facts: [1, 2] });
+                return { facts: [1] };
+            },
+        });
+        expect(outcome.result).toEqual({ facts: [1] });
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
     it("keeps a parsed schema failure private and reports only allowed paths and rules", async () => {
         const candidate = {
             topics: [{ detail: "PRIVATE_REPORT_TEXT", metadata: { PrivateCustomer: 100 } }],

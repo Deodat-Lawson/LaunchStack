@@ -21,6 +21,7 @@ import {
     type WeeklyReviewRuleCode,
     type WeeklyReviewCompactionRecord,
     type WeeklyReviewShape,
+    type WeeklyReviewFitRecord,
     type WeeklyReviewInput,
 } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import { getEngine } from "~/server/engine";
@@ -261,6 +262,7 @@ export async function generateWeeklyReview(
     let generationAttemptId: string | undefined;
     let compactionRepair: WeeklyReviewCompactionRecord | undefined;
     let generationShape: WeeklyReviewShape | undefined;
+    let deterministicFit: WeeklyReviewFitRecord | undefined;
     let recoveryStep: WeeklyReviewRecoveryStep | undefined;
     const dispatchedRecovery = new Map<string, WeeklyReviewRecoveryRecord["steps"][number]>();
     const dispatchRefusals = new Map<
@@ -476,6 +478,7 @@ export async function generateWeeklyReview(
             if (step.stage === "generation") {
                 generationAttemptId = undefined;
                 generationShape = undefined;
+                deterministicFit = undefined;
                 compactionRepair = undefined;
                 stage(
                     step.revision === 1
@@ -786,6 +789,17 @@ export async function generateWeeklyReview(
                                 shape
                             );
                         },
+                        onDeterministicFit: async record => {
+                            deterministicFit = record;
+                            if (!generationAttemptId)
+                                throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+                            await repository.recordDeterministicFit(
+                                current,
+                                reserved.id,
+                                generationAttemptId,
+                                record
+                            );
+                        },
                         onCompaction: async record => {
                             compactionRepair = record;
                             if (!generationAttemptId)
@@ -855,6 +869,7 @@ export async function generateWeeklyReview(
                 : (snapshot?.stage ?? failureStage),
             compactionRepair: snapshot?.compactionRepair ?? compactionRepair,
             generationShape: snapshot?.generationShape ?? generationShape,
+            deterministicFit,
             schemaIssues: snapshot?.schemaIssues,
             criticalExpectations: snapshot?.criticalExpectations,
             recovery: {

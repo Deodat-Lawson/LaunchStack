@@ -142,11 +142,13 @@ function fixture() {
                                 a.settled_at != null
                         );
                         const outcome = a?.outcome as Record<string, unknown> | undefined;
-                        const key = sql.includes("'{compactionRepair}'")
-                            ? "compactionRepair"
-                            : sql.includes("'{generationShape}'")
-                              ? "generationShape"
-                              : "schemaIssues";
+                        const key = sql.includes("'{deterministicFit}'")
+                            ? "deterministicFit"
+                            : sql.includes("'{compactionRepair}'")
+                              ? "compactionRepair"
+                              : sql.includes("'{generationShape}'")
+                                ? "generationShape"
+                                : "schemaIssues";
                         const existing = outcome?.[key] as Record<string, unknown> | undefined;
                         const next = JSON.parse(String(args[4])) as Record<string, unknown>;
                         const validTransition =
@@ -279,6 +281,15 @@ function fixture() {
                                     | { schemaIssues?: unknown[] }
                                     | undefined
                             )?.schemaIssues,
+                            deterministic_fit: (
+                                [...local.attempts]
+                                    .reverse()
+                                    .find(
+                                        a =>
+                                            (a.outcome as Record<string, unknown> | null)
+                                                ?.deterministicFit
+                                    )?.outcome as Record<string, unknown> | undefined
+                            )?.deterministicFit,
                             generation_shape: (
                                 local.attempts.find(a => a.stage === "generation")?.outcome as
                                     | Record<string, unknown>
@@ -1052,4 +1063,35 @@ it("rejects unreserved stages, expired deadlines and cross-owner settlements", a
         })
     ).rejects.toThrow("review_not_found");
     expect(f.state.attempts[0]?.outcome).toBeNull();
+});
+
+it("journals fit drops on the settled generation attempt and refuses later replacement", async () => {
+    const f = fixture();
+    const attempt = await start(f);
+    const record = {
+        dropped: [{ path: "topics[0].facts[5]", reason: "array_limit", count: 1 }],
+        counts: { array_limit: 1 },
+        totalDropped: 1,
+        truncated: false,
+    };
+    await expect(f.repository.recordDeterministicFit(actor, id, attempt, record)).rejects.toThrow(
+        "invalid_provider_attempt"
+    );
+    await f.repository.completeProviderAttempt(actor, id, attempt, { statusClass: "success" });
+    await f.repository.recordDeterministicFit(actor, id, attempt, record);
+    await f.repository.recordDeterministicFit(actor, id, attempt, record);
+    await expect(
+        f.repository.recordDeterministicFit(actor, id, attempt, {
+            ...record,
+            totalDropped: 2,
+        })
+    ).rejects.toThrow("invalid_provider_attempt");
+    expect(JSON.stringify(f.state)).toContain("deterministicFit");
+    const failure = await f.repository.fail(actor, id, "deterministic_fit_no_topics", {
+        stage: "generation_validation",
+    });
+    expect(failure).toMatchObject({
+        code: "deterministic_fit_no_topics",
+        deterministicFit: record,
+    });
 });

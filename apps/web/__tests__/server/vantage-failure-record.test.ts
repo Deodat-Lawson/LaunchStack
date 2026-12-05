@@ -201,3 +201,31 @@ it("positively selects fields when decoding owner-visible attempt rows", () => {
     });
     expect(JSON.stringify(result)).not.toContain(secret);
 });
+
+it("retains bounded fit structure on failure and generation receipts without provider text", () => {
+    const deterministicFit = {
+        dropped: [
+            { path: "topics[0].facts[2]", reason: "array_limit", count: 1, text: secret },
+            { path: secret, reason: "array_limit", count: 1 },
+            { path: "topics[0]", reason: secret, count: 1 },
+        ],
+        counts: { array_limit: 1, [secret]: 2 },
+        totalDropped: 1,
+        truncated: false,
+        text: secret,
+    };
+    const safe = {
+        dropped: [{ path: "topics[0].facts[2]", reason: "array_limit", count: 1 }],
+        counts: { array_limit: 1 },
+        totalDropped: 1,
+        truncated: false,
+    };
+    const failure = weeklyReviewFailureRecord("candidate_not_admitted", { deterministicFit });
+    expect(failure.deterministicFit).toEqual(safe);
+    const attempt = weeklyReviewProviderAttempt({
+        stage: "generation",
+        outcome: { statusClass: "success", deterministicFit },
+    });
+    expect(attempt.outcome.deterministicFit).toEqual(safe);
+    expect(JSON.stringify({ failure, attempt })).not.toContain(secret);
+});

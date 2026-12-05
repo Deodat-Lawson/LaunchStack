@@ -146,6 +146,9 @@ export async function invokeStructuredAttempt<T>(
         /** Opt in to schema diagnostics and private access to the rejected parsed candidate.
          * Pass only schema-declared fields, never field names extracted from model output. */
         schemaDiagnosticFields?: readonly string[];
+        /** Optional deterministic normalization after JSON parsing. The original schema
+         * still specifies the model response and validates the normalized candidate. */
+        beforeSchemaValidation?: (candidate: unknown) => unknown;
     }
 ) {
     const exactPreparedLimit = options.maxInputBytes !== undefined;
@@ -221,6 +224,7 @@ export async function invokeStructuredAttempt<T>(
     }
     let parsed: ReturnType<typeof schema.safeParse>;
     try {
+        if (options.beforeSchemaValidation) payload = options.beforeSchemaValidation(payload);
         parsed = schema.safeParse(payload);
     } catch {
         throw new InvalidStructuredAttemptError("schema_invalid");

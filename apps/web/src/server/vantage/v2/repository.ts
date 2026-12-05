@@ -139,6 +139,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                   }
                 : {}),
             ...(t.reason ? { reason: z.string().parse(t.reason) } : {}),
+            question: undefined,
             ...(t.status === "waiting_input" && t.question_ciphertext
                 ? {
                       question: decryptSecret(
@@ -176,6 +177,20 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         ]))
             await assertVantageV2Authority(q, a, reviewId, "read");
     }
+    async function partitionSelections(q: WeeklyReviewQuery, a: WeeklyReviewActor, p: VantagePlan) {
+        const visible: VantageCarryoverSelection[] = [];
+        const hidden: VantageCarryoverSelection[] = [];
+        for (const item of p.includedCarryover ?? []) {
+            try {
+                await authorizeCarryoverSelection(q, a, item);
+                visible.push(item);
+            } catch (error) {
+                if (!(error instanceof WeeklyReviewConflict) || error.status >= 500) throw error;
+                hidden.push(item);
+            }
+        }
+        return { visible, hidden };
+    }
     async function saveTask(
         q: WeeklyReviewQuery,
         a: WeeklyReviewActor,
@@ -193,7 +208,8 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 t.assigneeId,
                 t.status,
                 t.version,
-                encryptSecret(JSON.stringify(t), taskAAD(a, t.id)).ciphertext,
+                encryptSecret(JSON.stringify({ ...t, question: undefined }), taskAAD(a, t.id))
+                    .ciphertext,
             ]
         );
     }
@@ -292,7 +308,8 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         a: WeeklyReviewActor,
         id: string,
         expected: number,
-        work: (q: WeeklyReviewQuery, p: VantagePlan, t: VantageTask) => Promise<boolean>
+        work: (q: WeeklyReviewQuery, p: VantagePlan, t: VantageTask) => Promise<boolean>,
+        preserveUnavailableSelections = false
     ) {
         return db.transaction(async q => {
             await q("SET LOCAL lock_timeout='1000ms'");
@@ -304,7 +321,11 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
             if (!rows[0]) throw new WeeklyReviewConflict("task_unavailable", 404);
             const reviewId = String(rows[0].review_id);
             await assertVantageV2Authority(q, a, reviewId);
-            const p = await planFor(q, a, reviewId, true);
+            const p = await planFor(q, a, reviewId, true, !preserveUnavailableSelections);
+            const selections =
+                p && preserveUnavailableSelections ? await partitionSelections(q, a, p) : null;
+            if (p && isPlanApproved(p) && selections?.hidden.length)
+                throw new WeeklyReviewConflict("task_unavailable", 403);
             const t = p?.tasks.find(t => t.id === id);
             if (!p || !t) throw new WeeklyReviewConflict("task_unavailable", 404);
             if (t.version !== expected) throw new WeeklyReviewConflict("task_version_conflict");
@@ -318,6 +339,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                     if (["todo", "queued", "running", "waiting_input"].includes(active.status)) {
                         active.status = "proposed";
                         active.version++;
+                        delete active.question;
                         delete active.result;
                         delete active.structuredResult;
                         delete active.reason;
@@ -330,7 +352,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 );
                 await savePlan(q, a, p);
             }
-            return { plan: p };
+            return { plan: selections ? { ...p, includedCarryover: selections.visible } : p };
         });
     }
     return {
@@ -340,16 +362,8 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 const plan = await planFor(q, a, id, false, false);
                 let unavailableCarryoverCount = 0;
                 if (plan?.includedCarryover) {
-                    const visible: VantageCarryoverSelection[] = [];
-                    for (const item of plan.includedCarryover) {
-                        try {
-                            await authorizeCarryoverSelection(q, a, item);
-                            visible.push(item);
-                        } catch (error) {
-                            if (!(error instanceof WeeklyReviewConflict)) throw error;
-                            unavailableCarryoverCount++;
-                        }
-                    }
+                    const { visible, hidden } = await partitionSelections(q, a, plan);
+                    unavailableCarryoverCount = hidden.length;
                     plan.includedCarryover = visible;
                 }
                 const origins = [
@@ -388,22 +402,26 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
             });
         },
         includeCarryover(a: WeeklyReviewActor, reviewId: string, input: unknown) {
-            const { expectedVersion, taskIds } = CarryoverInput.parse(input);
-            if (new Set(taskIds).size !== taskIds.length)
+            const change = CarryoverInput.parse(input);
+            if ("taskIds" in change && new Set(change.taskIds).size !== change.taskIds.length)
                 throw new WeeklyReviewConflict("task_duplicate", 400);
             return db.transaction(async q => {
                 await assertVantageV2Authority(q, a, reviewId);
-                // Replacing the draft selection can remove revoked snapshots.
-                // Only the new selected items are retained and authorized below.
                 const p = await planFor(q, a, reviewId, true, false);
                 if (!p) throw new WeeklyReviewConflict("plan_unavailable", 404);
-                if (p.version !== expectedVersion)
+                if (p.version !== change.expectedVersion)
                     throw new WeeklyReviewConflict("plan_version_conflict");
                 if (isPlanApproved(p)) throw new WeeklyReviewConflict("plan_already_approved");
                 const available = await carryoverFor(q, a, reviewId);
-                const included: VantageCarryoverSelection[] = taskIds.map(taskId => {
+                const { visible, hidden } = await partitionSelections(q, a, p);
+                const selected = new Map(visible.map(item => [item.taskId, item]));
+                const include = (taskId: string): VantageCarryoverSelection => {
                     const item = available.find(candidate => candidate.task.id === taskId);
-                    if (!item || p.tasks.some(task => task.id === taskId))
+                    if (
+                        !item ||
+                        hidden.some(selection => selection.taskId === taskId) ||
+                        p.tasks.some(task => task.id === taskId)
+                    )
                         throw new WeeklyReviewConflict("task_unavailable", 404);
                     return {
                         taskId,
@@ -417,7 +435,23 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                             originPlanId: item.task.originPlanId ?? item.sourcePlanId,
                         },
                     };
-                });
+                };
+                if ("taskId" in change) {
+                    if (change.included) {
+                        if (!selected.has(change.taskId))
+                            selected.set(change.taskId, include(change.taskId));
+                    } else if (!selected.delete(change.taskId)) {
+                        throw new WeeklyReviewConflict("task_unavailable", 404);
+                    }
+                } else if ("taskIds" in change) {
+                    // Older clients submit the complete visible selection.
+                    for (const id of selected.keys())
+                        if (!change.taskIds.includes(id)) selected.delete(id);
+                    for (const id of change.taskIds)
+                        if (!selected.has(id)) selected.set(id, include(id));
+                }
+                const retainedHidden = "clearUnavailable" in change ? [] : hidden;
+                const included = [...selected.values(), ...retainedHidden];
                 const topicCount = new Set(p.tasks.map(task => task.topicId)).size;
                 if (p.tasks.length + included.length + topicCount + 1 > 15)
                     throw new WeeklyReviewConflict("task_limit", 400);
@@ -426,10 +460,11 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                 p.hash = planHash(p.tasks, included);
                 await savePlan(q, a, p);
                 return {
-                    plan: p,
+                    plan: { ...p, includedCarryover: [...selected.values()] },
+                    unavailableCarryoverCount: retainedHidden.length,
                     carryover: available.map(item => ({
                         ...item,
-                        included: taskIds.includes(item.task.id),
+                        included: selected.has(item.task.id),
                     })),
                 };
             });
@@ -490,6 +525,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                     !patch.workType
                 )
                     throw new WeeklyReviewConflict("task_read_only_work_required", 400);
+                delete t.question;
                 Object.assign(t, patch);
                 if (assignmentChanged && t.assigneeType === "persona")
                     reassignedPersonaId = t.assigneeId;
@@ -506,11 +542,17 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
             return { ...result, reassignedPersonaId };
         },
         remove(a: WeeklyReviewActor, id: string, expected: number) {
-            return mutate(a, id, expected, async (q, p, t) => {
-                await q("DELETE FROM pdr_ai_v2_vantage_v2_tasks WHERE id=$1::uuid", [t.id]);
-                p.tasks = p.tasks.filter(x => x.id !== id);
-                return true;
-            });
+            return mutate(
+                a,
+                id,
+                expected,
+                async (q, p, t) => {
+                    await q("DELETE FROM pdr_ai_v2_vantage_v2_tasks WHERE id=$1::uuid", [t.id]);
+                    p.tasks = p.tasks.filter(x => x.id !== id);
+                    return true;
+                },
+                true
+            );
         },
         approve(a: WeeklyReviewActor, id: string, version: number, hash: string) {
             return db.transaction(async q => {
@@ -551,6 +593,7 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                         throw new WeeklyReviewConflict("carryover_task_changed");
                     carried.status = carried.assigneeType === "persona" ? "queued" : "todo";
                     carried.version++;
+                    delete carried.question;
                     delete carried.latestAttempt;
                     delete carried.result;
                     delete carried.structuredResult;
@@ -640,9 +683,10 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                     answer.answer,
                     taskAAD(a, id) + ":answer"
                 ).ciphertext;
+                // next_dispatch_at is the durable wake. The cron can deliver it even if the immediate event is lost.
                 const updated = await q(
-                    `UPDATE pdr_ai_v2_vantage_v2_tasks SET answer_ciphertext=$3,status='queued',question_ciphertext=NULL,claim_token=NULL,attempt_id=NULL,lease_until=NULL,next_dispatch_at=clock_timestamp(),automatic_dispatches=0,version=version+1
-                     WHERE id=$1::uuid AND version=$2 AND status='waiting_input' AND question_assignee_id=assignee_id RETURNING id`,
+                    `UPDATE pdr_ai_v2_vantage_v2_tasks SET answer_ciphertext=$3,status='queued',reason=NULL,claim_token=NULL,attempt_id=NULL,lease_until=NULL,next_dispatch_at=clock_timestamp(),automatic_dispatches=0,version=version+1
+                     WHERE id=$1::uuid AND version=$2 AND status='waiting_input' AND question_ciphertext IS NOT NULL AND question_count=1 AND question_assignee_id=assignee_id RETURNING id`,
                     [id, answer.expectedVersion, ciphertext]
                 );
                 if (!updated.length) throw new WeeklyReviewConflict("task_version_conflict");

@@ -343,12 +343,9 @@ export function V2PlanPanel({
                                             }
                                             onClick={() =>
                                                 void mutate(() =>
-                                                    v2Api.includeCarryover(
-                                                        plan,
-                                                        plan.includedCarryover?.map(
-                                                            item => item.taskId
-                                                        ) ?? []
-                                                    )
+                                                    v2Api.includeCarryover(plan, {
+                                                        clearUnavailable: true,
+                                                    })
                                                 )
                                             }
                                         >
@@ -397,19 +394,11 @@ export function V2PlanPanel({
                                                     dirty.size > 0
                                                 }
                                                 onClick={() => {
-                                                    const ids =
-                                                        plan.includedCarryover?.map(
-                                                            selected => selected.taskId
-                                                        ) ?? [];
                                                     void mutate(() =>
-                                                        v2Api.includeCarryover(
-                                                            plan,
-                                                            included
-                                                                ? ids.filter(
-                                                                      id => id !== item.task.id
-                                                                  )
-                                                                : [...ids, item.task.id]
-                                                        )
+                                                        v2Api.includeCarryover(plan, {
+                                                            taskId: item.task.id,
+                                                            included: !included,
+                                                        })
                                                     );
                                                 }}
                                             >

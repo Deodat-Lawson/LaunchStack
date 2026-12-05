@@ -1,3 +1,4 @@
+import { assertDisposableAttemptFixture } from "../helpers/vantage-postgres";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -52,15 +53,7 @@ const manifest = {
     let serializationFailures = 0;
 
     beforeAll(async () => {
-        const url = new URL(fixtureUrl!);
-        if (
-            url.protocol !== "postgres:" ||
-            url.hostname !== "127.0.0.1" ||
-            url.port !== "55439" ||
-            url.pathname !== "/vantage_followup_concurrency" ||
-            url.search !== ""
-        )
-            throw new Error("attempt_database_must_be_dedicated_local_fixture");
+        assertDisposableAttemptFixture(fixtureUrl!);
         schema = `journal_fixture_${randomUUID().replaceAll("-", "")}`;
         sql = postgres(fixtureUrl!, { max: concurrency + 2, onnotice: () => {} });
         await sql.unsafe(`CREATE SCHEMA ${schema}`);

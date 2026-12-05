@@ -39,12 +39,15 @@ test("task actions bind the expected version and manual completion notes", async
 test("carryover selection sends the current version and existing task IDs", async () => {
     const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
     global.fetch = fetchMock;
-    await v2Api.includeCarryover({ reviewId: "new-review", version: 4 } as V2Plan, ["old-task"]);
+    await v2Api.includeCarryover({ reviewId: "new-review", version: 4 } as V2Plan, {
+        taskId: "old-task",
+        included: true,
+    });
     expect(fetchMock).toHaveBeenCalledWith(
         "/api/vantage/planning/reviews/new-review/plan/carryover",
         expect.objectContaining({
             method: "PUT",
-            body: JSON.stringify({ expectedVersion: 4, taskIds: ["old-task"] }),
+            body: JSON.stringify({ expectedVersion: 4, taskId: "old-task", included: true }),
         })
     );
 });

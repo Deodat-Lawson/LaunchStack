@@ -95,8 +95,13 @@ function fixture() {
         if (sql.startsWith("SET ")) return [];
         if (sql.startsWith("SELECT p.review_id FROM"))
             return args[0] === taskRow.id && args[1] === actor.companyId && args[2] === actor.userId
-                ? [{ review_id: ids.oldReview }]
+                ? [{ review_id: taskRow.plan_id === ids.newPlan ? ids.newReview : ids.oldReview }]
                 : [];
+        if (sql.startsWith("DELETE FROM pdr_ai_v2_vantage_v2_tasks WHERE id=")) {
+            if (taskRow.id === args[0]) taskRow.plan_id = null;
+            return [];
+        }
+        if (sql.includes("SET claim_token=NULL") && sql.includes("status='proposed'")) return [];
         if (sql.includes("SET answer_ciphertext=$3")) {
             if (
                 taskRow.id !== args[0] ||
@@ -108,7 +113,8 @@ function fixture() {
             Object.assign(taskRow, {
                 status: "queued",
                 answer_ciphertext: args[2],
-                question_ciphertext: null,
+                next_dispatch_at: new Date(),
+                automatic_dispatches: 0,
                 version: Number(taskRow.version) + 1,
             });
             return [{ id: taskRow.id }];
@@ -176,6 +182,8 @@ test("an owner answer resumes exactly the displayed waiting version and preserve
         status: "waiting_input",
         question_assignee_id: "agent",
         question_count: 1,
+        question_ciphertext: encryptSecret("Which week?", taskAAD(actor, ids.task) + ":question")
+            .ciphertext,
     });
     const before = f.plans.get(ids.oldReview)!;
     const hash = before.hash;
@@ -369,8 +377,68 @@ test("a revoked selected snapshot is withheld on reload and the owner can clear 
     );
     const cleared = await f.repo.includeCarryover(actor, ids.newReview, {
         expectedVersion: plan.version,
-        taskIds: [],
+        clearUnavailable: true,
     });
     expect(cleared.plan.includedCarryover).toEqual([]);
     expect((await f.repo.get(actor, ids.newReview)).unavailableCarryoverCount).toBe(0);
 });
+
+test.each(["remove carryover", "legacy selection", "remove proposal"])(
+    "%s keeps the hidden selection without returning its identity",
+    async action => {
+        const f = fixture();
+        const { plan } = await f.repo.includeCarryover(actor, ids.newReview, {
+            expectedVersion: 1,
+            taskId: ids.task,
+            included: true,
+        });
+        const row = f.plans.get(ids.newReview)!;
+        const original = plan.includedCarryover[0];
+        if (!original) throw new Error("Expected one selected task");
+        const hidden = {
+            ...original,
+            taskId: "10000000-0000-4000-8000-000000000099",
+            sourceReviewId: "revoked",
+        };
+        hidden.task = { ...hidden.task, id: hidden.taskId, title: "Hidden title" };
+        const selections = [...plan.includedCarryover, hidden];
+        const hash = planHash(plan.tasks, selections);
+        row.hash = hash;
+        row.ciphertext = encryptSecret(
+            JSON.stringify({ ...plan, hash, includedCarryover: selections }),
+            planAAD(actor, plan.id)
+        ).ciphertext;
+        const { WeeklyReviewConflict } = await import("~/server/vantage/weekly-review-types");
+        jest.mocked(assertVantageV2Authority).mockImplementation(async (_q, _a, id) => {
+            if (id === hidden.sourceReviewId)
+                throw new WeeklyReviewConflict("review_access_denied", 403);
+            return {} as never;
+        });
+        if (action === "remove proposal") {
+            // Put the visible proposal in the draft, with a distinct selected carryover snapshot.
+            const snapshot = { ...plan, hash, includedCarryover: [hidden] };
+            row.ciphertext = encryptSecret(
+                JSON.stringify(snapshot),
+                planAAD(actor, plan.id)
+            ).ciphertext;
+            f.taskRow.plan_id = ids.newPlan;
+            f.taskRow.status = "proposed";
+        }
+        const result =
+            action === "remove proposal"
+                ? await f.repo.remove(actor, ids.task, Number(f.taskRow.version))
+                : await f.repo.includeCarryover(
+                      actor,
+                      ids.newReview,
+                      action === "legacy selection"
+                          ? { expectedVersion: plan.version, taskIds: [] }
+                          : { expectedVersion: plan.version, taskId: ids.task, included: false }
+                  );
+        expect(result.plan.includedCarryover).toEqual([]);
+        expect((await f.repo.get(actor, ids.newReview)).unavailableCarryoverCount).toBe(1);
+        expect(JSON.stringify(result)).not.toContain("Hidden title");
+        expect(JSON.stringify(result)).not.toContain(hidden.taskId);
+        jest.mocked(assertVantageV2Authority).mockResolvedValue({} as never);
+        expect((await f.repo.get(actor, ids.newReview)).plan?.includedCarryover).toEqual([hidden]);
+    }
+);

@@ -1,3 +1,4 @@
+import { assertDisposableAttemptFixture } from "../helpers/vantage-postgres";
 import { retryVantageContention } from "~/server/vantage/weekly-review-contention";
 import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
 import postgres from "postgres";
@@ -36,15 +37,7 @@ test.each([
 
 const fixture = process.env.VANTAGE_ATTEMPT_PG_URL;
 (fixture ? test : test.skip)("retries an aborted statement in disposable PostgreSQL", async () => {
-    const { protocol, hostname, port, pathname, search } = new URL(fixture!);
-    if (
-        protocol !== "postgres:" ||
-        hostname !== "127.0.0.1" ||
-        port !== "55439" ||
-        pathname !== "/vantage_followup_concurrency" ||
-        search !== ""
-    )
-        throw new Error("Expected the dedicated disposable Vantage fixture");
+    assertDisposableAttemptFixture(fixture!);
     const sql = postgres(fixture!, { max: 1 });
     try {
         const attempt = jest

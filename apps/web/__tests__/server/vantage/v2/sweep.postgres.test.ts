@@ -1,9 +1,11 @@
+import { assertDisposableAttemptFixture } from "../../../helpers/vantage-postgres";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import {
     createTaskExecutionRepository,
     VANTAGE_TASK_SWEEP_LIMITS,
 } from "~/server/vantage/v2/execution-repository";
+import { createVantageV2Repository } from "~/server/vantage/v2/repository";
 import { sweepVantageTasks } from "~/server/vantage/v2/sweep";
 import type { WeeklyReviewDatabase, WeeklyReviewQuery } from "~/server/vantage/weekly-review-types";
 
@@ -17,6 +19,7 @@ jest.mock("~/server/vantage/v2/authority", () => ({
 jest.mock("~/server/vantage/v2/enabled", () => ({ vantageV2Enabled: () => true }));
 jest.mock("~/server/vantage/v2/settings", () => ({
     loadSettings: async () => ({ personaIds: ["persona"] }),
+    eligiblePersonas: async () => [{ id: "persona" }],
 }));
 jest.mock("@launchstack/store/crypto", () => ({
     decryptSecret: (text: string) => text,
@@ -28,23 +31,16 @@ import { assertVantageV2Authority } from "~/server/vantage/v2/authority";
 import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
 (fixtureUrl ? describe : describe.skip)("PostgreSQL Vantage task sweep", () => {
     let sql: ReturnType<typeof postgres>;
+    let database: WeeklyReviewDatabase;
     let repository: ReturnType<typeof createTaskExecutionRepository>;
     const schema = "task_sweep_" + randomUUID().replaceAll("-", "");
     const planId = randomUUID();
     const taskId = randomUUID();
     beforeAll(async () => {
-        const url = new URL(fixtureUrl!);
-        if (
-            url.protocol !== "postgres:" ||
-            url.hostname !== "127.0.0.1" ||
-            url.port !== "55439" ||
-            url.pathname !== "/vantage_followup_concurrency" ||
-            url.search !== ""
-        )
-            throw new Error("sweep_database_must_be_dedicated_local_fixture");
+        assertDisposableAttemptFixture(fixtureUrl!);
         sql = postgres(fixtureUrl!, { max: 4, idle_timeout: 0 });
         await sql`CREATE SCHEMA ${sql(schema)}`;
-        const database: WeeklyReviewDatabase = {
+        database = {
             async transaction<T>(work: (query: WeeklyReviewQuery) => Promise<T>): Promise<T> {
                 return (await sql.begin(async tx => {
                     await tx.unsafe('SET LOCAL search_path TO "' + schema + '"');
@@ -57,12 +53,13 @@ import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
         await database.transaction(async q => {
             await q(`CREATE TABLE pdr_ai_v2_vantage_v2_plans(
                 id uuid PRIMARY KEY, review_id uuid, company_id bigint, owner_id text,
-                version int,hash text,approved_version int,approved_hash text)`);
+                version int,hash text,approved_version int,approved_hash text,ciphertext text)`);
             await q(`CREATE TABLE pdr_ai_v2_vantage_v2_tasks(
                 id uuid PRIMARY KEY,plan_id uuid,origin_review_id uuid,status text,
                 assignee_type text,assignee_id text,version int,reason text,
                 attempt int DEFAULT 0,attempt_id uuid,claim_token uuid,lease_until timestamptz,
-                ciphertext text,result_ciphertext text,
+                ciphertext text,result_ciphertext text,question_ciphertext text,answer_ciphertext text,
+                question_count int DEFAULT 0,question_assignee_id text,
                 next_dispatch_at timestamptz NOT NULL DEFAULT now(),
                 automatic_dispatches int NOT NULL DEFAULT 0)`);
             await q(
@@ -121,6 +118,47 @@ import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
             automatic_dispatches: 1,
             reason: null,
         });
+    });
+
+    test("the sweep delivers a committed owner answer when its immediate wake is lost", async () => {
+        const plan = { id: planId, tasks: [], discarded: [] };
+        const task = {
+            id: taskId,
+            title: "Compare quarters",
+            description: "Compare the reports",
+            workType: "comparison",
+            assigneeType: "persona",
+            assigneeId: "persona",
+        };
+        await sql`UPDATE ${sql(schema)}.pdr_ai_v2_vantage_v2_plans SET ciphertext=${JSON.stringify(plan)} WHERE id=${planId}`;
+        await sql`UPDATE ${sql(schema)}.pdr_ai_v2_vantage_v2_tasks SET status='waiting_input', ciphertext=${JSON.stringify(task)},
+          question_ciphertext='Which quarter, Q1 or Q2?', question_count=1, question_assignee_id='persona',
+          automatic_dispatches=5, next_dispatch_at=now()+interval '1 day' WHERE id=${taskId}`;
+        const plans = createVantageV2Repository(database);
+        expect(await repository.dueAutomaticDispatches()).toEqual([]);
+        await plans.answer({ companyId: "1", userId: "owner" }, taskId, {
+            expectedVersion: 1,
+            answer: "The second one.",
+        });
+        // No immediate event is sent. The committed due time alone drives recovery.
+        const dispatch = jest.fn(async (ids: readonly string[]) => {
+            expect(ids).toEqual([taskId]);
+            const claim = await repository.claim(taskId);
+            expect(claim?.ownerInput).toEqual({
+                question: "Which quarter, Q1 or Q2?",
+                answer: "The second one.",
+            });
+            expect(claim?.ownerQuestionUsed).toBe(true);
+        });
+        const ports = {
+            enabled: () => true,
+            due: () => repository.dueAutomaticDispatches(),
+            reserve: (id: string) => repository.reserveAutomaticDispatch(id),
+            dispatch,
+        };
+        expect(await sweepVantageTasks(ports)).toEqual({ examined: 1, dispatched: 1 });
+        expect(await sweepVantageTasks(ports)).toEqual({ examined: 0, dispatched: 0 });
+        expect(dispatch).toHaveBeenCalledTimes(1);
     });
 
     test("denied candidates receive cooldown so later authorized tasks can run", async () => {

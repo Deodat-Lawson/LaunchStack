@@ -118,10 +118,13 @@ export const v2Api = {
             version: plan.version,
             hash: plan.hash,
         }),
-    includeCarryover: (plan: V2Plan, taskIds: string[]) =>
+    includeCarryover: (
+        plan: V2Plan,
+        change: { taskId: string; included: boolean } | { clearUnavailable: true }
+    ) =>
         request(planPath(plan.reviewId) + "/carryover", "PUT", {
             expectedVersion: plan.version,
-            taskIds,
+            ...change,
         }),
     edit: (task: V2Task, patch: V2TaskPatch) =>
         request(`/tasks/${encodeURIComponent(task.id)}`, "PATCH", {

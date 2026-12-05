@@ -81,6 +81,10 @@ function fixture(patch: Record<string, unknown> = {}) {
             if (sql.includes("collab_agent_persona")) return [{ role: "analyst" }];
             if (sql.startsWith("SELECT 1"))
                 return parameters[0] === "expired" ? [] : [{ "?column?": 1 }];
+            if (sql.includes("INSERT INTO pdr_ai_v2_vantage_v2_task_claim_refusals")) {
+                if (parameters[2] !== row.version || parameters[4] !== row.plan_version) return [];
+                return [{ attempt_id: parameters[1] }];
+            }
             if (sql.startsWith("UPDATE") && sql.includes("RETURNING lease_until")) {
                 row.status = "running";
                 return [{ lease_until: new Date(Date.now() + 180_000).toISOString() }];
@@ -133,6 +137,20 @@ test("a question pauses exactly one live claim and consumes the per-task cap", a
         "task_unavailable"
     );
 });
+test("already-queued answers from before question retention keep an explicit missing question", async () => {
+    const { repository } = fixture({
+        status: "queued",
+        question_count: 1,
+        question_assignee_id: "persona",
+        question_ciphertext: null,
+        answer_ciphertext: "Use the second option",
+    });
+    expect(await repository.claim("task")).toMatchObject({
+        ownerQuestionUsed: true,
+        ownerInput: { question: null, answer: "Use the second option" },
+    });
+});
+
 test("a claim is locked and receives an expiring distinct attempt and fence", async () => {
     const { repository, query } = fixture({ status: "queued" });
     const first = await repository.claim("task");
@@ -250,10 +268,12 @@ test("revoked authority before claim records a blocked attempt without model dis
     jest.mocked(assertVantageV2Authority).mockRejectedValueOnce(
         new WeeklyReviewConflict("review_access_denied", 403)
     );
-    expect(await repository.claim("task")).toBeNull();
+    await expect(repository.claim("task")).rejects.toMatchObject({
+        reason: "review_access_denied",
+    });
     expect(query).toHaveBeenCalledWith(
         expect.stringContaining("status='blocked',reason='task_authority_revoked'"),
-        ["task", expect.any(String), 3, "plan", 1, "hash", 1, "hash"]
+        ["task", expect.any(String), 3, "plan", 1, "hash", 1, "hash", "review_access_denied"]
     );
     expect(query.mock.calls.some(([sql]) => sql.includes("status='running'"))).toBe(false);
 });
@@ -273,6 +293,6 @@ test("a refusal keeps the approval observed before the authority check", async (
     expect(await repository.claim("task")).toBeNull();
     expect(query).toHaveBeenCalledWith(
         expect.stringContaining("status='blocked',reason='task_authority_revoked'"),
-        ["task", expect.any(String), 3, "plan", 1, "hash", 1, "hash"]
+        ["task", expect.any(String), 3, "plan", 1, "hash", 1, "hash", "review_access_denied"]
     );
 });

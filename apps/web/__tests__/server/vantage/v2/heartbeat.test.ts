@@ -41,6 +41,20 @@ test("an empty queue cannot reach the task or its model", async () => {
     expect(execute).not.toHaveBeenCalled();
 });
 
+test.each([
+    ["refused", "refused", "refused"],
+    ["refused", "submitted", "refused"],
+])("refusals and acquisitions share the three-attempt budget (%s, %s, %s)", async (...statuses) => {
+    const execute = jest.fn(async (id: string) => ({ status: statuses[Number(id)]! }));
+    const result = await runVantageHeartbeat({
+        begin: async () => true,
+        ready: async () => ["0", "1", "2", "3"],
+        execute,
+    });
+    expect(result.processed).toBe(3);
+    expect(execute.mock.calls.flat()).toEqual(["0", "1", "2"]);
+});
+
 test("a revoked identity cannot list work or reach the task", async () => {
     const ready = jest.fn();
     const execute = jest.fn();

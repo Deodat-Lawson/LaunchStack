@@ -1,3 +1,4 @@
+import { assertDisposableAttemptFixture } from "../helpers/vantage-postgres";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -52,15 +53,7 @@ const fixture = process.env.VANTAGE_ATTEMPT_PG_URL;
         transact(async tx => Promise.all(companies.map(company => epoch(tx, company))));
 
     beforeAll(async () => {
-        const { protocol, hostname, port, pathname, search } = new URL(fixture!);
-        if (
-            protocol !== "postgres:" ||
-            hostname !== "127.0.0.1" ||
-            port !== "55439" ||
-            pathname !== "/vantage_followup_concurrency" ||
-            search !== ""
-        )
-            throw new Error("The Vantage authority batching test requires disposable PostgreSQL");
+        assertDisposableAttemptFixture(fixture!);
         db = postgres(fixture!, { max: 4 });
         await db.unsafe("CREATE SCHEMA " + schema);
         schemaCreated = true;

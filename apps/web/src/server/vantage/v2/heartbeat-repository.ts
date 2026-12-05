@@ -20,9 +20,13 @@ export interface VantageAgentIdentity {
 export interface VantageAgentStatus {
     lastHeartbeat: string | null;
     currentTask: { id: string; title: string; status: string } | null;
+    currentTasks: { id: string; title: string; status: string }[];
     queue: { id: string; title: string; status: string }[];
     recentOutcomes: { id: string; title: string; status: string }[];
 }
+
+const readyTask =
+    "t.status='queued' AND t.reason IS NULL AND t.next_dispatch_at<=clock_timestamp()";
 
 export function createHeartbeatRepository(database: WeeklyReviewDatabase = weeklyReviewDatabase) {
     async function verify(query: WeeklyReviewQuery, identity: VantageAgentIdentity) {
@@ -44,30 +48,42 @@ export function createHeartbeatRepository(database: WeeklyReviewDatabase = weekl
             )
         );
     }
-    async function tasks(query: WeeklyReviewQuery, identity: VantageAgentIdentity, ready: boolean) {
-        if (!(await verify(query, identity)))
+    async function tasks(
+        query: WeeklyReviewQuery,
+        identity: VantageAgentIdentity,
+        purpose: "schedule" | "execute" | "status"
+    ) {
+        if (!(await verify(query, identity))) {
+            if (purpose === "schedule") return [];
             throw new WeeklyReviewConflict("task_assignee_invalid", 403);
+        }
         const rows = await query(
             `SELECT t.id,t.status,t.ciphertext,t.origin_review_id,t.lease_until,p.review_id,
-                    r.week_start::text AS task_age
+                    r.week_start::text AS task_age,EXTRACT(EPOCH FROM t.outcome_at) AS outcome_epoch,
+                    (${readyTask}) AS ready
              FROM pdr_ai_v2_vantage_v2_tasks t
              JOIN pdr_ai_v2_vantage_v2_plans p ON p.id=t.plan_id
              JOIN pdr_ai_v2_vantage_weekly_review_runs r ON r.id=p.review_id
              WHERE p.company_id=$1::bigint AND p.owner_id=$2 AND t.assignee_id=$3 AND t.assignee_type='persona'
                AND p.approved_version=p.version AND p.approved_hash=p.hash
-               ${ready ? "AND t.status='queued' AND t.reason IS NULL" : ""}
+               ${purpose === "status" ? "" : `AND ${readyTask}`}
              ORDER BY r.week_start DESC,t.id`,
             [identity.companyId, identity.ownerId, identity.personaId]
         );
         const visible = [];
         const actor = { companyId: identity.companyId, userId: identity.ownerId };
         const reviewGrants = new Map<string, boolean>();
-        async function canReadReview(reviewId: string) {
+        async function canAccessReview(reviewId: string) {
             const cached = reviewGrants.get(reviewId);
             if (cached !== undefined) return cached;
             let allowed = true;
             try {
-                await assertVantageV2Authority(query, actor, reviewId, "read");
+                await assertVantageV2Authority(
+                    query,
+                    actor,
+                    reviewId,
+                    purpose === "status" ? "read" : "decision"
+                );
             } catch (error) {
                 if (!(error instanceof WeeklyReviewConflict)) throw error;
                 allowed = false;
@@ -76,11 +92,11 @@ export function createHeartbeatRepository(database: WeeklyReviewDatabase = weekl
             return allowed;
         }
         for (const row of rows) {
-            if (!(await canReadReview(String(row.review_id)))) continue;
+            if (!(await canAccessReview(String(row.review_id)))) continue;
             if (
                 row.origin_review_id != null &&
                 (typeof row.origin_review_id !== "string" ||
-                    !(await canReadReview(row.origin_review_id)))
+                    !(await canAccessReview(row.origin_review_id)))
             )
                 continue;
             const payload = JSON.parse(
@@ -97,6 +113,8 @@ export function createHeartbeatRepository(database: WeeklyReviewDatabase = weekl
                 status: String(row.status),
                 priority: String(payload.priority),
                 age: String(row.task_age),
+                outcomeAt: row.outcome_epoch == null ? -Infinity : Number(row.outcome_epoch),
+                ready: row.ready === true,
                 live:
                     (row.lease_until instanceof Date
                         ? row.lease_until.getTime()
@@ -104,6 +122,7 @@ export function createHeartbeatRepository(database: WeeklyReviewDatabase = weekl
                           ? Date.parse(row.lease_until)
                           : 0) > Date.now(),
             });
+            if (purpose === "schedule") break;
         }
         const priorities: Record<string, number> = { high: 0, medium: 1, low: 2 };
         return visible.sort(
@@ -118,16 +137,16 @@ export function createHeartbeatRepository(database: WeeklyReviewDatabase = weekl
             database.transaction(query => verify(query, identity)),
         readyTaskIds: (identity: VantageAgentIdentity) =>
             database.transaction(async query =>
-                (await tasks(query, identity, true)).map(task => task.id)
+                (await tasks(query, identity, "execute")).map(task => task.id)
             ),
         async readyAgents(): Promise<VantageAgentIdentity[]> {
             if (!vantageV2Enabled()) return [];
-            return database.transaction(async query =>
+            const candidates = await database.transaction(async query =>
                 (
                     await query(
                         `SELECT DISTINCT p.company_id,p.owner_id,t.assignee_id FROM pdr_ai_v2_vantage_v2_tasks t
                  JOIN pdr_ai_v2_vantage_v2_plans p ON p.id=t.plan_id
-                 WHERE t.status='queued' AND t.reason IS NULL AND t.assignee_type='persona'
+                 WHERE ${readyTask} AND t.assignee_type='persona'
                    AND p.approved_version=p.version AND p.approved_hash=p.hash`
                     )
                 ).map(row => ({
@@ -136,6 +155,16 @@ export function createHeartbeatRepository(database: WeeklyReviewDatabase = weekl
                     personaId: String(row.assignee_id),
                 }))
             );
+            const eligible = [];
+            for (const identity of candidates) {
+                if (
+                    await database.transaction(
+                        async q => (await tasks(q, identity, "schedule")).length > 0
+                    )
+                )
+                    eligible.push(identity);
+            }
+            return eligible;
         },
         recordHeartbeat: (identity: VantageAgentIdentity) =>
             database.transaction(async query => {
@@ -148,7 +177,7 @@ export function createHeartbeatRepository(database: WeeklyReviewDatabase = weekl
             }),
         status: (identity: VantageAgentIdentity): Promise<VantageAgentStatus> =>
             database.transaction(async query => {
-                const visible = await tasks(query, identity, false);
+                const visible = await tasks(query, identity, "status");
                 const row = (
                     await query(
                         `SELECT last_heartbeat FROM pdr_ai_v2_vantage_v2_heartbeats WHERE company_id=$1::bigint AND owner_id=$2 AND persona_id=$3`,
@@ -160,17 +189,21 @@ export function createHeartbeatRepository(database: WeeklyReviewDatabase = weekl
                     title,
                     status,
                 });
-                const running = visible.find(task => task.status === "running" && task.live);
+                const running = visible
+                    .filter(task => task.status === "running" && task.live)
+                    .map(project);
                 return {
                     lastHeartbeat: row ? new Date(String(row.last_heartbeat)).toISOString() : null,
-                    currentTask: running ? project(running) : null,
-                    queue: visible.filter(task => task.status === "queued").map(project),
+                    currentTask: running[0] ?? null,
+                    currentTasks: running,
+                    queue: visible.filter(task => task.ready).map(project),
                     recentOutcomes: [...visible]
-                        .sort((a, b) => b.age.localeCompare(a.age) || b.id.localeCompare(a.id))
+                        .sort((a, b) => b.outcomeAt - a.outcomeAt || a.id.localeCompare(b.id))
                         .filter(task =>
                             [
                                 "submitted",
                                 "completed",
+                                "cancelled",
                                 "failed",
                                 "blocked",
                                 "waiting_input",

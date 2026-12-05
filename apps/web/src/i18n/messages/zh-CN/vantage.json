@@ -821,6 +821,7 @@
     "agentStatusFailed": "暂时无法获取智能体状态，请重试。",
     "agentLastHeartbeat": "上次心跳 {date}",
     "agentNever": "尚无记录",
+    "agentCurrentTasks": "当前任务",
     "agentCurrentTask": "当前任务 {task}",
     "agentIdle": "空闲",
     "agentQueue": "队列中有 {count} 项任务",

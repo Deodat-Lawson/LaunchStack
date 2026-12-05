@@ -80,6 +80,7 @@ export const REVIEW_FAILURE_CODES = [
     "source_access_denied",
     "source_context_unavailable",
     "source_authority_changed",
+    "source_snapshot_regeneration_required",
     "topic_authority_revoked",
     "weekly_review_disabled",
     "active_review_changed",
@@ -243,7 +244,10 @@ export function safeWeeklyReviewFailureCode(value: unknown): string {
     return member(value, REVIEW_FAILURE_CODES, "candidate_not_admitted");
 }
 function failureClass(code: string): WeeklyReviewFailureClass {
-    if (/access_denied|authority|mutation_denied|configuration_denied|disabled/.test(code))
+    if (
+        code === "source_snapshot_regeneration_required" ||
+        /access_denied|authority|mutation_denied|configuration_denied|disabled/.test(code)
+    )
         return "authority";
     if (/expired|timeout|deadline/.test(code)) return "timeout";
     if (/budget|byte_limit|catalogue_limit|trace_limit|call_limit/.test(code)) return "budget";

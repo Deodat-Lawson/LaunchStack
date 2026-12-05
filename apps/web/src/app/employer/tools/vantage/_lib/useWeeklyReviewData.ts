@@ -135,12 +135,17 @@ export function useWeeklyReviewData(
             } catch (error) {
                 if (current()) {
                     failedReport.current = id;
+                    const loadError =
+                        error instanceof VantageApiError && error.status === 503
+                            ? "review_temporarily_unavailable"
+                            : weeklyReviewErrorCode(error);
                     setReportState(previous => ({
                         ...previous,
-                        loadError:
-                            error instanceof VantageApiError && error.status === 503
-                                ? "review_temporarily_unavailable"
-                                : weeklyReviewErrorCode(error),
+                        // Keep the pointer for the generation compare-and-swap.
+                        ...(loadError === "source_snapshot_regeneration_required"
+                            ? { review: null }
+                            : {}),
+                        loadError,
                     }));
                 }
             } finally {

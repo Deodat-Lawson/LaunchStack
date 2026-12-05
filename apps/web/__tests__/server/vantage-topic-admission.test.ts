@@ -267,6 +267,7 @@ function fixture(
                 {
                     id,
                     retrieval_mode: "topic_first",
+                    exploration_deadline_at: new Date(Date.now() + 150_000),
                     authority_epoch: "1",
                     input_hash: topicInputHash(manifest),
                     snapshot_hash: fingerprint(input),

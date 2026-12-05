@@ -88,7 +88,8 @@ it("claims once under pinned E0 before provider dispatch", async () => {
         f.query,
         { ...f.actor, authorityEpoch: "7" },
         [],
-        "exploration"
+        "exploration",
+        f.manifest.cutoff
     );
     await expect(f.repository.claimExploration(f.actor, "run")).rejects.toThrow(
         "dispatch_already_reserved_or_invalid_order"
@@ -106,6 +107,44 @@ it("honors fresh mutation authority at claim", async () => {
     const f = fixture();
     f.authority.mockRejectedValueOnce(new Error("edit_denied"));
     await expect(f.repository.claimExploration(f.actor, "run")).rejects.toThrow("edit_denied");
+    expect(f.row.exploration_dispatched).toBe(false);
+});
+it("rechecks offered parents and fixed sources atomically when claiming after preparation", async () => {
+    const f = fixture();
+    const offered = {
+        ref: "doc:2@4",
+        id: "2",
+        version: "4",
+        versionDate: f.manifest.cutoff,
+        hash: "a".repeat(64),
+        headVersion: "4:4",
+        purpose: "retrieved",
+        audience: "company",
+        reason: "watch",
+    } as const;
+    const fixed = {
+        kind: "document",
+        id: "1",
+        version: "3",
+        hash: "b".repeat(64),
+        headVersion: "3:3",
+        purpose: "personal-star",
+        audience: "actor",
+    } as const;
+    f.manifest.offered.push(offered);
+    f.manifest.fixedDependencies.push(fixed);
+    f.row.input_hash = topicInputHash(f.manifest);
+    f.authority.mockRejectedValueOnce(new Error("topic_authority_revoked"));
+    await expect(f.repository.claimExploration(f.actor, "run")).rejects.toThrow(
+        "topic_authority_revoked"
+    );
+    expect(f.authority).toHaveBeenCalledWith(
+        f.query,
+        { ...f.actor, authorityEpoch: "7" },
+        [fixed, expect.objectContaining({ kind: "document", id: "2", headVersion: "4:4" })],
+        "exploration",
+        f.manifest.cutoff
+    );
     expect(f.row.exploration_dispatched).toBe(false);
 });
 it("rejects generation before freeze", async () => {

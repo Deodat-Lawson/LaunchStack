@@ -219,6 +219,13 @@ export const vantageWeeklyReviewDecisions = pgTable(
         }),
     })
 );
+/** Retained across document deletion so old MVCC snapshots conflict on source edits. */
+export const vantageSourceFences = pgTable("vantage_source_fences", {
+    documentId: bigint("document_id", { mode: "bigint" }).primaryKey(),
+    version: bigint("version", { mode: "bigint" })
+        .notNull()
+        .default(sql`1`),
+});
 export const vantageWeeklyReviewEpochs = pgTable("vantage_weekly_review_epochs", {
     companyId: bigint("company_id", { mode: "bigint" }).primaryKey(),
     version: bigint("version", { mode: "bigint" })

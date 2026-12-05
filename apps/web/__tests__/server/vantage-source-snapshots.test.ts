@@ -14,7 +14,7 @@ const source = {
     version: "24",
     hash: sourceHash("original"),
     audience: "company",
-    headVersion: "25",
+    headVersion: "25:25",
 };
 function queryWith(changes: Record<string, unknown> = {}) {
     return jest.fn(async (_text: string, _parameters?: unknown[]) => [
@@ -23,7 +23,7 @@ function queryWith(changes: Record<string, unknown> = {}) {
             version: "24",
             category: "",
             content_hash: source.hash,
-            head_version: "25",
+            head_version: "25:25",
             company_readable: true,
             ...changes,
         },
@@ -37,7 +37,7 @@ test("a historical selection retains its frozen current head and uses one query"
 });
 test.each([
     ["frozen audience change", { company_readable: false }],
-    ["new document head after freeze", { head_version: "26" }],
+    ["new document head after freeze", { head_version: "26:26" }],
     ["source edit after digest checkpoint", { content_hash: sourceHash("edited") }],
 ])("blocks %s", async (_label, change) => {
     await expect(
@@ -53,17 +53,47 @@ test("an edit between digest checkpoint and provider checkpoint is rechecked", a
     });
 });
 
-test("legacy snapshots cannot independently detect head or personal-source audience changes", async () => {
+test("legacy snapshots fail closed and require regeneration", async () => {
     const legacy = { id: source.id, version: source.version, hash: source.hash };
     await expect(
         assertBatchedSourceSnapshots(
             queryWith({
-                head_version: "26",
+                head_version: "26:26",
                 company_readable: false,
             }),
             actor,
             [legacy]
         )
-    ).resolves.toBeUndefined();
-    // Legacy dispatches therefore retain the company epoch guard and its triggers.
+    ).rejects.toMatchObject({ code: "source_snapshot_regeneration_required", status: 409 });
 });
+
+test.each(["read", "decision", "dispatch", "activation", "recovery"] as const)(
+    "legacy %s operations reject before acquiring permission or source data",
+    async phase => {
+        const { createWeeklyReviewAuthority } = await import(
+            "~/server/vantage/weekly-review-authority"
+        );
+        const query: WeeklyReviewQuery = jest.fn(async () => []);
+        const authority = createWeeklyReviewAuthority(
+            { transaction: async work => work(query) },
+            async () => actor
+        );
+        await expect(
+            authority.assertCurrentWeeklyReviewAuthority(
+                query,
+                actor,
+                [
+                    {
+                        kind: "document",
+                        id: "12",
+                        version: "24",
+                        hash: source.hash,
+                        purpose: "personal-star",
+                    },
+                ],
+                phase
+            )
+        ).rejects.toMatchObject({ code: "source_snapshot_regeneration_required" });
+        expect(query).not.toHaveBeenCalled();
+    }
+);

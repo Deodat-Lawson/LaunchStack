@@ -445,6 +445,10 @@ export function createRelayJudge({
         timeoutMs > 180_000
     )
         throw Error("invalid_judge_relay");
+    const generationOptions =
+        model === "gpt-6-luna"
+            ? { max_completion_tokens: 6000, reasoning_effort: "low" }
+            : { temperature: 0, max_tokens: 6000 };
     return async ({ system, ...request }) => {
         const response = await send(endpoint, {
             method: "POST",
@@ -452,8 +456,7 @@ export function createRelayJudge({
             body: JSON.stringify({
                 model,
                 stream: false,
-                temperature: 0,
-                max_tokens: 6000,
+                ...generationOptions,
                 response_format: { type: "json_object" },
                 messages: [
                     { role: "system", content: system },

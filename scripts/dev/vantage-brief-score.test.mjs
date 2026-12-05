@@ -299,6 +299,10 @@ test("relay calls once, retains usage and refuses a truncated response", async (
             const body = JSON.parse(init.body);
             assert.equal(body.response_format.type, "json_object");
             assert.equal(body.messages[0].role, "system");
+            assert.equal(body.temperature, 0);
+            assert.equal(body.max_tokens, 6000);
+            assert.equal(Object.hasOwn(body, "max_completion_tokens"), false);
+            assert.equal(Object.hasOwn(body, "reasoning_effort"), false);
             return Response.json({
                 id: "request-1",
                 model: "fixture-model",
@@ -316,4 +320,33 @@ test("relay calls once, retains usage and refuses a truncated response", async (
         /judge_response_incomplete/
     );
     assert.equal(calls, 2);
+});
+
+test("Azure Luna uses its supported completion cap and low reasoning effort", async () => {
+    let calls = 0;
+    const judge = createRelayJudge({
+        url: "http://127.0.0.1:8080/v1/chat/completions",
+        model: "gpt-6-luna",
+        apiKey: "synthetic",
+        fetch: async (_url, init) => {
+            calls++;
+            const body = JSON.parse(init.body);
+            assert.equal(body.model, "gpt-6-luna");
+            assert.equal(body.max_completion_tokens, 6000);
+            assert.equal(body.reasoning_effort, "low");
+            assert.equal(Object.hasOwn(body, "temperature"), false);
+            assert.equal(Object.hasOwn(body, "max_tokens"), false);
+            assert.equal(body.stream, false);
+            assert.deepEqual(body.response_format, { type: "json_object" });
+            return Response.json({
+                id: "request-azure-1",
+                model: "gpt-6-luna",
+                usage: { prompt_tokens: 10, completion_tokens: 3 },
+                choices: [{ finish_reason: "stop", message: { content: '{"verdicts":[]}' } }],
+            });
+        },
+    });
+    const result = await judge({ system: "synthetic", kind: "claims", items: [] });
+    assert.equal(result.requestId, "request-azure-1");
+    assert.equal(calls, 1);
 });

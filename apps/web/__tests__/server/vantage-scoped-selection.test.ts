@@ -43,6 +43,20 @@ function setup(text = "Relevant evidence. " + "x".repeat(30000)) {
     const query: WeeklyReviewQuery = async (sql, params = []) => {
         calls.push(sql);
         parameters.push(params);
+        if (sql.includes("FROM pdr_ai_v2_vantage_source_fences"))
+            return [...new Set(params[0] as string[])].map(document_id => ({ document_id }));
+        if (sql.includes("pg_advisory_xact_lock_shared")) return [];
+        if (sql.startsWith("WITH wanted AS"))
+            return [
+                {
+                    id: "1",
+                    version: "10",
+                    category: "Shared",
+                    head_version: "10:10",
+                    company_readable: !state.restricted,
+                    content_hash: sourceHash(state.text),
+                },
+            ];
         if (sql.includes("current_setting('statement_timeout')"))
             return [{ statement_timeout: state.statementTimeout, lock_timeout: state.lockTimeout }];
         if (sql.includes("set_config")) {
@@ -191,7 +205,7 @@ describe("scoped authority timeout lifetime", () => {
         );
         f.calls.length = 0;
         f.parameters.length = 0;
-        return { ...f, dependency };
+        return { ...f, dependency: { ...dependency, headVersion: "10:10" } };
     }
 
     it.each(["read", "decision"] as const)(
@@ -254,28 +268,28 @@ describe("scoped authority timeout lifetime", () => {
         f.state.denied = true;
         await expect(
             f.authority().assertCurrentWeeklyReviewAuthority(f.query, f.actor, [f.dependency])
-        ).rejects.toThrow("source_access_denied");
+        ).rejects.toThrow("topic_authority_revoked");
         expect(f.calls.some(sql => sql.includes("set_config('lock_timeout',$2,true)"))).toBe(false);
     });
 
     it("leaves an unbounded historical check's settings and query path unchanged", async () => {
         const f = setup("Historical evidence.");
-        await f
-            .authority()
-            .assertCurrentWeeklyReviewAuthority(
-                f.query,
-                f.actor,
-                [
-                    {
-                        kind: "document",
-                        id: "1",
-                        version: "10",
-                        hash: sourceHash(f.state.text),
-                        purpose: "company-architecture",
-                    },
-                ],
-                "read"
-            );
+        await f.authority().assertCurrentWeeklyReviewAuthority(
+            f.query,
+            f.actor,
+            [
+                {
+                    kind: "document",
+                    id: "1",
+                    version: "10",
+                    hash: sourceHash(f.state.text),
+                    purpose: "company-architecture",
+                    audience: "company",
+                    headVersion: "10:10",
+                },
+            ],
+            "read"
+        );
         expect(
             f.calls.some(sql => sql.includes("current_setting") || sql.includes("set_config"))
         ).toBe(false);

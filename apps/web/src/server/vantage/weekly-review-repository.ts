@@ -23,6 +23,8 @@ import {
     type WeeklyReviewInput,
 } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import {
+    REVIEW_RUN_LIMIT_MS,
+    SOURCE_SNAPSHOT_REGENERATION_REQUIRED,
     WeeklyReviewConflict,
     type AssertWeeklyReviewAuthority,
     type FrozenDependency,
@@ -332,10 +334,23 @@ function reportReadEvidence(value: unknown, topicRun: boolean): unknown {
         },
     };
 }
-const dependenciesOf = (row: Record<string, unknown>) =>
-    (typeof row.dependencies === "string"
-        ? JSON.parse(row.dependencies)
-        : row.dependencies) as FrozenDependency[];
+function dependenciesOf(row: Record<string, unknown>): FrozenDependency[] {
+    const dependencies = storedJson(row.dependencies);
+    if (
+        !Array.isArray(dependencies) ||
+        dependencies.some(source => !source || typeof source !== "object")
+    )
+        throw new WeeklyReviewConflict(SOURCE_SNAPSHOT_REGENERATION_REQUIRED);
+    return dependencies as FrozenDependency[];
+}
+
+function reviewRunDeadline(row: Record<string, unknown>): number {
+    const topic = row.retrieval_mode === "topic_first";
+    // The exploration claim is recorded after preparation, using the database clock.
+    const anchor = topic ? row.exploration_deadline_at : row.created_at;
+    const time = anchor instanceof Date ? anchor.getTime() : Date.parse(String(anchor));
+    return time + REVIEW_RUN_LIMIT_MS - (topic ? TOPIC_FIRST_LIMITS.explorationMs : 0);
+}
 const requireRow = (rows: Record<string, unknown>[]) => {
     if (!rows[0]) throw new WeeklyReviewConflict("review_not_found", 404);
     return rows[0];
@@ -400,11 +415,10 @@ export function createWeeklyReviewRepository(
         actor: WeeklyReviewActor,
         id: string,
         step: RecoveryStep,
-        createdAt: unknown
+        row: Record<string, unknown>
     ) {
-        const started =
-            createdAt instanceof Date ? createdAt.getTime() : Date.parse(String(createdAt));
-        if (!Number.isFinite(started) || Date.now() >= started + 300_000)
+        const deadline = reviewRunDeadline(row);
+        if (!Number.isFinite(deadline) || Date.now() >= deadline)
             throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
         const rows = await query(
             "SELECT id,stage,attempt_ordinal,recovery_slot,recovery_step,settled_at,outcome FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE run_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3 ORDER BY started_at,id",
@@ -681,17 +695,6 @@ export function createWeeklyReviewRepository(
             ),
         };
     }
-    const topicAuthority = (
-        query: WeeklyReviewQuery,
-        actor: WeeklyReviewActor,
-        row: Record<string, unknown>
-    ) =>
-        authority(
-            query,
-            { ...actor, authorityEpoch: String(row.authority_epoch) },
-            [],
-            "exploration"
-        );
     const parseManifest = async (query: WeeklyReviewQuery, id: string) => {
         const record = requireRow(
             await query(
@@ -714,6 +717,34 @@ export function createWeeklyReviewRepository(
             throw new WeeklyReviewConflict("candidate_admission_invalid");
         return result;
     };
+    async function topicAuthority(
+        query: WeeklyReviewQuery,
+        actor: WeeklyReviewActor,
+        id: string,
+        row: Record<string, unknown>
+    ) {
+        const result = await checkedManifest(query, id, row);
+        const { manifest } = result;
+        const offered = manifest.offered.map(
+            ({ id, version, hash, purpose, audience, headVersion }): FrozenDependency => ({
+                kind: "document",
+                id,
+                version,
+                hash,
+                purpose,
+                audience,
+                headVersion,
+            })
+        );
+        await authority(
+            query,
+            { ...actor, authorityEpoch: String(row.authority_epoch) },
+            [...manifest.fixedDependencies, ...offered],
+            "exploration",
+            manifest.cutoff
+        );
+        return result;
+    }
     const attemptAccounting = async (
         query: WeeklyReviewQuery,
         actor: WeeklyReviewActor,
@@ -903,8 +934,7 @@ export function createWeeklyReviewRepository(
                     row.exploration_dispatched
                 )
                     throw new WeeklyReviewConflict("review_not_reserved");
-                await topicAuthority(query, actor, row);
-                await checkedManifest(query, id, row);
+                await topicAuthority(query, actor, id, row);
                 await query(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET last_dispatch_at=clock_timestamp() WHERE id=$1::uuid",
                     [id]
@@ -963,8 +993,7 @@ export function createWeeklyReviewRepository(
                     row.exploration_dispatched
                 )
                     throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
-                await topicAuthority(query, actor, row);
-                const { manifest } = await checkedManifest(query, id, row);
+                const { manifest } = await topicAuthority(query, actor, id, row);
                 const [active] = await query(
                     "SELECT run_id FROM pdr_ai_v2_vantage_weekly_review_active WHERE company_id=$1::bigint AND owner_id=$2 AND week_start=$3::date",
                     [actor.companyId, actor.userId, manifest.week]
@@ -1000,8 +1029,7 @@ export function createWeeklyReviewRepository(
                     throw new WeeklyReviewConflict("dispatch_already_reserved_or_invalid_order");
                 if (Date.now() >= Date.parse(scalarText(row.exploration_deadline_at)))
                     throw new WeeklyReviewConflict("topic_exploration_failed:timeout");
-                await topicAuthority(query, actor, row);
-                const { manifest } = await checkedManifest(query, id, row);
+                const { manifest } = await topicAuthority(query, actor, id, row);
                 await authority(query, actor, manifest.fixedDependencies, "dispatch");
                 const frozen = await build(query);
                 const snapshotHash = fingerprint(frozen.input);
@@ -1169,11 +1197,21 @@ export function createWeeklyReviewRepository(
                 if (row.status !== "reserved")
                     return { id, status: String(row.status), expired: false };
                 const changed = await query(
-                    "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET status='failed',failure_code='dispatch_uncertain_expired',failure_record=$3::jsonb,ciphertext=NULL,key_version=NULL WHERE id=$1::uuid AND status='reserved' AND retrieval_mode='topic_first' AND coalesce(last_dispatch_at,created_at)<=now()-($2::int*interval '1 second') AND (exploration_dispatched OR NOT EXISTS (SELECT 1 FROM pdr_ai_v2_vantage_weekly_review_run_manifests m WHERE m.run_id=$1::uuid AND (m.trace->'stages'->>'digestDeadlineAt')::timestamptz>clock_timestamp())) RETURNING id",
+                    `UPDATE pdr_ai_v2_vantage_weekly_review_runs SET status='failed',failure_code='dispatch_uncertain_expired',failure_record=$3::jsonb,ciphertext=NULL,key_version=NULL
+                     WHERE id=$1::uuid AND status='reserved' AND retrieval_mode='topic_first'
+                       AND coalesce(last_dispatch_at,created_at)<=now()-($2::int*interval '1 second')
+                       AND CASE WHEN exploration_dispatched THEN
+                           coalesce(exploration_deadline_at+($4::int*interval '1 millisecond'),'-infinity'::timestamptz)<=clock_timestamp()
+                         ELSE NOT EXISTS (
+                           SELECT 1 FROM pdr_ai_v2_vantage_weekly_review_run_manifests m
+                           WHERE m.run_id=$1::uuid AND (m.trace->'stages'->>'digestDeadlineAt')::timestamptz>clock_timestamp()
+                         ) END
+                     RETURNING id`,
                     [
                         id,
                         TOPIC_FIRST_LIMITS.expirySeconds,
                         JSON.stringify(weeklyReviewFailureRecord("dispatch_uncertain_expired")),
+                        REVIEW_RUN_LIMIT_MS - TOPIC_FIRST_LIMITS.explorationMs,
                     ]
                 );
                 if (!changed.length)
@@ -1374,7 +1412,7 @@ export function createWeeklyReviewRepository(
                     snapshotHash,
                     Boolean(recovery)
                 );
-                if (recovery) await assertRecoveryOrder(query, actor, id, recovery, row.created_at);
+                if (recovery) await assertRecoveryOrder(query, actor, id, recovery, row);
             });
         },
         beginProviderAttempt(
@@ -1431,7 +1469,7 @@ export function createWeeklyReviewRepository(
                         Boolean(recovery)
                     );
                     if (recovery) {
-                        await assertRecoveryOrder(query, actor, id, recovery, row.created_at);
+                        await assertRecoveryOrder(query, actor, id, recovery, row);
                     } else if (isRepair) {
                         if (
                             row.retrieval_mode !== "topic_first" ||
@@ -1476,8 +1514,7 @@ export function createWeeklyReviewRepository(
                         Date.now() >= Date.parse(scalarText(row.exploration_deadline_at))
                     )
                         throw new WeeklyReviewConflict("topic_exploration_failed:timeout");
-                    await topicAuthority(query, actor, row);
-                    const { manifest } = await checkedManifest(query, id, row);
+                    const { manifest } = await topicAuthority(query, actor, id, row);
                     await authority(query, actor, manifest.fixedDependencies, "dispatch");
                 }
                 if (deadline !== undefined && Date.now() >= deadline)
@@ -1853,14 +1890,10 @@ export function createWeeklyReviewRepository(
         ) {
             return runTransaction(actor, id, async query => {
                 const row = await rowFor(query, actor, id, true);
-                const started =
-                    row.created_at instanceof Date
-                        ? row.created_at.getTime()
-                        : Date.parse(String(row.created_at));
                 const deadlineAt =
-                    input.deadlineAt === undefined
+                    input.deadlineAt === undefined && row.retrieval_mode !== "topic_first"
                         ? undefined
-                        : Math.min(input.deadlineAt, started + 300_000);
+                        : Math.min(input.deadlineAt ?? Infinity, reviewRunDeadline(row));
                 if (row.status !== "reserved")
                     throw new WeeklyReviewConflict("review_not_reserved");
                 if (

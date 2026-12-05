@@ -141,7 +141,7 @@ it("minimizes untrusted historical trace payloads and is idempotent", () => {
     }
 });
 
-it.each(["beta", "actor", "capability", "epoch", "scope", "restriction", "hash"])(
+it.each(["valid", "beta", "actor", "capability", "epoch", "scope", "restriction", "hash"])(
     "renews %s authority for retained offered parents",
     async revoked => {
         const actor = {
@@ -153,6 +153,7 @@ it.each(["beta", "actor", "capability", "epoch", "scope", "restriction", "hash"]
             documentScope: { kind: "everything" as const },
         };
         const query = jest.fn(async (sql: string) => {
+            if (sql.includes("FROM pdr_ai_v2_vantage_source_fences")) return [{ document_id: "1" }];
             if (sql.startsWith("WITH wanted AS"))
                 return [
                     {
@@ -160,19 +161,21 @@ it.each(["beta", "actor", "capability", "epoch", "scope", "restriction", "hash"]
                         version: "2",
                         category: "General",
                         company_readable: revoked !== "restriction",
-                        head_version: "2",
+                        head_version: "2:2",
                         content_hash: revoked === "hash" ? "changed" : canonicalTextHash(secret),
                     },
                 ];
             if (sql.startsWith("SELECT version"))
                 return [{ version: revoked === "epoch" ? "8" : "7" }];
-            if (sql.startsWith("SELECT d.id")) return [{ id: 1, category: "General" }];
+            if (sql.startsWith("SELECT d.id"))
+                return [{ id: 1, version_id: "2", title: "Fixture", category: "General" }];
             if (sql.startsWith("SELECT 1 FROM"))
                 return revoked === "restriction" ? [{ restricted: 1 }] : [];
             if (sql.startsWith("SELECT encode"))
                 return [
                     { content_hash: revoked === "hash" ? "changed" : canonicalTextHash(secret) },
                 ];
+            if (sql.startsWith("SELECT content")) return [{ content: secret }];
             return [];
         });
         const authority = createWeeklyReviewAuthority(
@@ -187,15 +190,50 @@ it.each(["beta", "actor", "capability", "epoch", "scope", "restriction", "hash"]
                 };
             }
         );
-        await expect(
-            authority.assertTopicOffers(query, { ...actor, authorityEpoch: "7" }, {
+        const check = authority.assertTopicStep(
+            query,
+            { ...actor, authorityEpoch: "7" },
+            {
+                week: "2026-11-09",
+                asOf: new Date().toISOString(),
+                expectedActiveId: null,
+                configuration: { provider: "seeds", scoped: false },
+                revisions: { policy: 1, preference: 1, role: null },
+                topics: [],
+                fixed: [],
+                lane: [],
+                carryover: "unavailable",
+                fixedDependencies: [
+                    {
+                        kind: "document",
+                        id: "1",
+                        version: "2",
+                        hash: canonicalTextHash(secret),
+                        audience: "company",
+                        headVersion: "2:2",
+                        purpose: "personal-star",
+                    },
+                ],
                 epoch: "7",
                 cutoff: new Date().toISOString(),
                 offered: [
-                    { id: "1", version: "2", hash: canonicalTextHash(secret), audience: "company" },
+                    {
+                        id: "1",
+                        version: "2",
+                        hash: canonicalTextHash(secret),
+                        audience: "company",
+                        headVersion: "2:2",
+                        ref: "doc:1@2",
+                        versionDate: new Date().toISOString(),
+                        purpose: "retrieved",
+                        reason: "recency",
+                    },
                 ],
-            } as TopicManifest)
-        ).rejects.toThrow();
+            } as TopicManifest,
+            "retained-tool"
+        );
+        if (revoked === "valid") await expect(check).resolves.toBeUndefined();
+        else await expect(check).rejects.toMatchObject({ code: "topic_authority_revoked" });
     }
 );
 

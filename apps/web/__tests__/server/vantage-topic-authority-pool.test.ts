@@ -52,7 +52,13 @@ const manifest = {
     epoch: actor.authorityEpoch,
     cutoff: "2026-11-16T00:00:00.000Z",
     configuration: { provider: "scripted" },
-    offered: versions.map(version => ({ id: version, version, hash })),
+    offered: versions.map(version => ({
+        id: version,
+        version,
+        hash,
+        audience: "company",
+        headVersion: version + ":" + version,
+    })),
     fixedDependencies: [
         {
             kind: "document",
@@ -60,6 +66,8 @@ const manifest = {
             version: "101",
             hash,
             purpose: "company-architecture",
+            audience: "company",
+            headVersion: "101:101",
         },
     ],
 };
@@ -134,6 +142,16 @@ function installPool(max: number) {
             }),
             async execute(sql: SQL) {
                 const { sql: statement, params } = dialect.sqlToQuery(sql);
+                if (statement.includes("FROM pdr_ai_v2_vantage_source_fences"))
+                    return [...new Set(params[0] as string[])].map(document_id => ({
+                        document_id,
+                    }));
+                if (
+                    statement.includes("FROM pdr_ai_v2_settings_values") &&
+                    statement.includes("FOR SHARE")
+                )
+                    return [{ value: fixture.betaEnabled }];
+                if (statement.includes("pg_advisory_xact_lock_shared")) return [];
                 if (statement.includes("FOR SHARE")) {
                     if (!transaction!.locked) {
                         transaction!.locked = true;
@@ -155,7 +173,7 @@ function installPool(max: number) {
                     ).map(source => ({
                         ...source,
                         category: "Shared",
-                        head_version: source.version,
+                        head_version: source.version + ":" + source.version,
                         company_readable: true,
                         content_hash:
                             source.id === "100" ? canonicalTextHash(fixture.fixedContent) : hash,

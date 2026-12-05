@@ -231,6 +231,7 @@ const manifest = {
     >;
     async function recoveryRun() {
         const id = await reserve();
+        await repository.claimExploration(actor, id);
         await sql.unsafe(
             `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs SET generation_dispatched=true,judge_dispatched=true,snapshot_hash='recovery-snapshot' WHERE id=$1`,
             [id]
@@ -471,7 +472,8 @@ const manifest = {
         );
         expect(saved).toMatchObject({ status: "reserved", ciphertext: null });
         await sql.unsafe(
-            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs SET created_at=clock_timestamp()-interval '301 seconds' WHERE id=$1`,
+            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs
+             SET exploration_deadline_at=clock_timestamp()-interval '151 seconds' WHERE id=$1`,
             [id]
         );
         await expect(recoveryStart(id, step)).rejects.toThrow("review_deadline_exceeded");
@@ -827,6 +829,11 @@ const manifest = {
         };
         const id = randomUUID();
         await repository.reserveTopic(actor, randomUUID(), id, runManifest);
+        await sql.unsafe(
+            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs
+             SET created_at=clock_timestamp()-interval '301 seconds' WHERE id=$1`,
+            [id]
+        );
         const [, digest] = await Promise.all([
             repository.beginDigestPreparation(actor, id),
             start(id, undefined, otherRequest),
@@ -967,7 +974,12 @@ const manifest = {
         ).rejects.toThrow("review_deadline_exceeded");
         expect(await repository.active(actor, runManifest.week)).toBeNull();
         const [accepted, expired, restored, version] = await Promise.all([
-            repository.accept(actor, id, { report, evidence, expectedActiveId: null }),
+            repository.accept(actor, id, {
+                report,
+                evidence,
+                expectedActiveId: null,
+                deadlineAt: Date.now() + 30_000,
+            }),
             otherRequest.expireUncertain(actor, id.toUpperCase()),
             repository.restore(actor, id, { expectedActiveId: id, key: randomUUID() }),
             otherRequest.decide(actor, id, {
@@ -999,6 +1011,30 @@ const manifest = {
         ]);
         expect(status.providerAttempts.every(attempt => attempt.status === "settled")).toBe(true);
         expect(serializationFailures - before).toBe(0);
+    });
+
+    it("protects an idle review through its full run window before allowing recovery", async () => {
+        const id = await reserve();
+        await repository.claimExploration(actor, id);
+        await sql.unsafe(
+            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs
+             SET last_dispatch_at=clock_timestamp()-interval '211 seconds',
+                 exploration_deadline_at=clock_timestamp()-interval '61 seconds'
+             WHERE id=$1`,
+            [id]
+        );
+        await expect(repository.expireUncertain(actor, id)).rejects.toThrow(
+            "review_reservation_not_expired"
+        );
+        await sql.unsafe(
+            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs
+             SET exploration_deadline_at=clock_timestamp()-interval '151 seconds' WHERE id=$1`,
+            [id]
+        );
+        await expect(repository.expireUncertain(actor, id)).resolves.toMatchObject({
+            status: "failed",
+            expired: true,
+        });
     });
 
     it("clears only the expired run and preserves late settlement plus read-only historical status", async () => {

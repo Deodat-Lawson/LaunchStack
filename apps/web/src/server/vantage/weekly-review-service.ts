@@ -36,6 +36,7 @@ import {
 } from "./weekly-review-authority";
 import { createWeeklyReviewRepository } from "./weekly-review-repository";
 import {
+    REVIEW_RUN_LIMIT_MS,
     WeeklyReviewConflict,
     type WeeklyReviewDatabase,
     type WeeklyReviewActor,
@@ -73,7 +74,6 @@ export function weeklyReviewEnabled() {
 }
 const COMPACTION_REPAIR_TIMEOUT_MS = 60_000;
 const GATHER_CONTEXT_LIMIT_MS = 30_000;
-const REVIEW_RUN_LIMIT_MS = 300_000;
 export const REVIEW_DIGEST_PREPARATION_LIMIT_MS = 600_000;
 export const weeklyReviewDatabase: WeeklyReviewDatabase = {
     async transaction(work) {
@@ -127,8 +127,14 @@ export function weeklyReviewServices() {
         authority,
         repository: createWeeklyReviewRepository(
             weeklyReviewDatabase,
-            (query, actor, dependencies, phase) =>
-                authority.assertCurrentWeeklyReviewAuthority(query, actor, dependencies, phase)
+            (query, actor, dependencies, phase, cutoff) =>
+                authority.assertCurrentWeeklyReviewAuthority(
+                    query,
+                    actor,
+                    dependencies,
+                    phase,
+                    cutoff
+                )
         ),
     };
 }

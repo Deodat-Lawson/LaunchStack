@@ -767,6 +767,7 @@
       "requiredContext": "生成回顾前，请在上下文中选择公司必需的文档。",
       "sourceAccess": "你已无法查看这份简报的某个来源。请向文档所有者申请访问权限。",
       "sourceChanged": "来源或你的访问权限已发生变化。请刷新后重试。",
+      "sourceSnapshotRegenerate": "此简报使用旧版来源快照。请重新生成简报后继续。",
       "sourceVersion": "所选文档版本已不可用。请在上下文中更新选择。",
       "companyAudience": "某个公司必需的文档无法供整个工作区访问。请管理员检查。",
       "notAdmitted": "新报告未通过质量检查，因此仍显示此前的报告。",

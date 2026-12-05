@@ -8,6 +8,10 @@ import type { WeeklyReviewRetrievalContext } from "@launchstack/pipelines/vantag
 import type { WeeklyReviewInput } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import type { ChatUsageEvent } from "@launchstack/llm";
 import type { Tx } from "~/server/workspace/db-types";
+
+export const REVIEW_RUN_LIMIT_MS = 300_000;
+export const SOURCE_SNAPSHOT_REGENERATION_REQUIRED = "source_snapshot_regeneration_required";
+
 export type {
     WeeklyReviewFailureInput,
     WeeklyReviewFailureRecord,
@@ -53,7 +57,15 @@ export type AssertWeeklyReviewAuthority = (
     query: WeeklyReviewQuery,
     actor: WeeklyReviewActor,
     dependencies: FrozenDependency[],
-    phase?: "prepare" | "dispatch" | "activation" | "read" | "decision" | "recovery" | "exploration"
+    phase?:
+        | "prepare"
+        | "dispatch"
+        | "activation"
+        | "read"
+        | "decision"
+        | "recovery"
+        | "exploration",
+    cutoff?: string
 ) => Promise<void>;
 export class WeeklyReviewConflict extends Error {
     constructor(

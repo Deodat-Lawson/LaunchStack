@@ -83,6 +83,7 @@ export function V2PlanPanel({
     onInspect: (ref: string) => void;
 }) {
     const t = useTranslations("vantage.v2");
+    const reviewErrors = useTranslations("vantage.weeklyReview.errors");
     const fmt = useVantageFormat();
     const [settings, setSettings] = useState<V2Settings | null>(null);
     const [plan, setPlan] = useState<V2Plan | null>(null);
@@ -98,6 +99,21 @@ export function V2PlanPanel({
     const alive = useRef(false);
     const pending = useRef(false);
     const reviewId = review?.id;
+    const requireRegeneration = useCallback(
+        (cause: unknown) => {
+            if (
+                !(cause instanceof VantageApiError) ||
+                cause.status !== 409 ||
+                cause.message !== "source_snapshot_regeneration_required"
+            )
+                return false;
+            setPlan(null);
+            setCarryover([]);
+            setError(reviewErrors("sourceSnapshotRegenerate"));
+            return true;
+        },
+        [reviewErrors]
+    );
     const refresh = useCallback(
         async (discardDrafts = false) => {
             const response = reviewId ? await v2Api.plan(reviewId) : null;
@@ -144,8 +160,8 @@ export function V2PlanPanel({
                     response?.plan?.tasks.map(task => [task.id, task.version]) ?? []
                 );
             })
-            .catch(() => {
-                if (!cancelled) setError(t("unavailable"));
+            .catch(cause => {
+                if (!cancelled && !requireRegeneration(cause)) setError(t("unavailable"));
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);
@@ -154,7 +170,7 @@ export function V2PlanPanel({
             cancelled = true;
             alive.current = false;
         };
-    }, [reviewId, t]);
+    }, [reviewId, t, requireRegeneration]);
 
     async function mutate(operation: () => Promise<unknown>) {
         if (!canEdit || pending.current || refreshRequired) return;
@@ -166,13 +182,14 @@ export function V2PlanPanel({
             await refresh();
         } catch (cause) {
             if (!alive.current) return;
+            if (requireRegeneration(cause)) return;
             if (cause instanceof VantageApiError && cause.status === 409) {
                 // Approval is never replayed automatically against a newly fetched version.
                 setError(t("stale"));
                 try {
                     await refresh(true);
-                } catch {
-                    setError(t("refreshFailed"));
+                } catch (refreshCause) {
+                    if (!requireRegeneration(refreshCause)) setError(t("refreshFailed"));
                 }
             } else if (cause instanceof VantageApiError && cause.status === 503 && plan) {
                 setRefreshRequired(true);
@@ -192,8 +209,8 @@ export function V2PlanPanel({
             if (!alive.current) return;
             setError(null);
             setRefreshRequired(false);
-        } catch {
-            if (alive.current)
+        } catch (cause) {
+            if (alive.current && !requireRegeneration(cause))
                 setError(t(refreshRequired ? "temporarilyUnavailable" : "unavailable"));
         } finally {
             pending.current = false;
@@ -207,10 +224,12 @@ export function V2PlanPanel({
     useEffect(() => {
         if (!active || busy || refreshRequired || dirty.size > 0) return;
         const timer = setInterval(() => {
-            void refresh().catch(() => setError(t("unavailable")));
+            void refresh().catch(cause => {
+                if (alive.current && !requireRegeneration(cause)) setError(t("unavailable"));
+            });
         }, 5000);
         return () => clearInterval(timer);
-    }, [active, busy, refreshRequired, dirty.size, refresh, t]);
+    }, [active, busy, refreshRequired, dirty.size, refresh, t, requireRegeneration]);
     const retrieval = review?.evidence.topicRetrieval;
     const degradation =
         retrieval && typeof retrieval === "object" && "degradation" in retrieval

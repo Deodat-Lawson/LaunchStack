@@ -1,7 +1,9 @@
 /** @jest-environment jsdom */
 import React from "react";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
+import { NextIntlClientProvider } from "next-intl";
+import { englishMessages } from "~/i18n/messages";
 import { renderWithLocale } from "~/i18n/testing/render";
 import { V2PlanPanel } from "~/app/employer/tools/vantage/_components/V2PlanPanel";
 import { V2SettingsPanel } from "~/app/employer/tools/vantage/_components/V2SettingsPanel";
@@ -267,6 +269,51 @@ test("approval binds exact displayed version/hash and stale approval refreshes w
     );
     expect(v2Api.plan).toHaveBeenCalledTimes(2);
 });
+
+test.each(["initial load", "approval", "manual refresh", "stale-plan refresh"])(
+    "%s explains that an incomplete source snapshot requires regeneration",
+    async path => {
+        const guidance = "This brief uses an older source snapshot. Regenerate the brief to continue.";
+        const regeneration = new VantageApiError("source_snapshot_regeneration_required", 409, null);
+        if (path === "initial load") jest.mocked(v2Api.plan).mockRejectedValueOnce(regeneration);
+        if (path === "approval") jest.mocked(v2Api.approve).mockRejectedValueOnce(regeneration);
+        if (path === "stale-plan refresh")
+            jest.mocked(v2Api.approve).mockRejectedValueOnce(new VantageApiError("stale_plan", 409, null));
+        render(
+            <NextIntlClientProvider
+                locale="en"
+                messages={{
+                    ...englishMessages,
+                    vantage: {
+                        ...englishMessages.vantage,
+                        weeklyReview: {
+                            ...englishMessages.vantage.weeklyReview,
+                            errors: {
+                                ...englishMessages.vantage.weeklyReview.errors,
+                                sourceSnapshotRegenerate: guidance,
+                            },
+                        },
+                    },
+                }}
+            >
+                <V2PlanPanel review={review} canEdit onInspect={jest.fn()} />
+            </NextIntlClientProvider>
+        );
+        if (path !== "initial load") {
+            const approve = await screen.findByRole("button", { name: "Approve whole plan" });
+            if (path !== "approval") jest.mocked(v2Api.plan).mockRejectedValueOnce(regeneration);
+            fireEvent.click(
+                path === "manual refresh"
+                    ? screen.getByRole("button", { name: "Refresh plan" })
+                    : approve
+            );
+        }
+        expect(await screen.findByText(guidance)).toBeVisible();
+        expect(screen.queryByRole("textbox", { name: "Task title" })).not.toBeInTheDocument();
+        expect(v2Api.approve).toHaveBeenCalledTimes(path === "approval" || path === "stale-plan refresh" ? 1 : 0);
+        expect(v2Api.plan).toHaveBeenCalledTimes(path === "initial load" || path === "approval" ? 1 : 2);
+    }
+);
 
 test("unsaved edits block approval and uncited action has no citation chip", async () => {
     renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");

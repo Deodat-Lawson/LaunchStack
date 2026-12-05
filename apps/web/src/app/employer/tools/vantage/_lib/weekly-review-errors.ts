@@ -7,6 +7,7 @@ const messages = {
     required_context_incomplete: "requiredContext",
     source_access_denied: "sourceAccess",
     source_authority_changed: "sourceChanged",
+    source_snapshot_regeneration_required: "sourceSnapshotRegenerate",
     source_version_unavailable: "sourceVersion",
     required_context_audience: "companyAudience",
     candidate_not_admitted: "notAdmitted",
@@ -71,6 +72,7 @@ export function useWeeklyReviewErrorText() {
 
 export function useWeeklyReviewFailureText() {
     const t = useTranslations("vantage.weeklyReview.failure");
+    const weeklyReviewErrorText = useWeeklyReviewErrorText();
     return (failure: WeeklyReviewFailureSummary) => {
         const steps = failure.recovery?.steps ?? [];
         const recoverySummary = steps.length
@@ -90,6 +92,8 @@ export function useWeeklyReviewFailureText() {
               })
             : "";
         const describe = () => {
+            if (failure.code === "source_snapshot_regeneration_required")
+                return weeklyReviewErrorText(failure.code);
             if (failure.statusClass === "authority") return t("authority");
             if (failure.statusClass === "budget") return t("budget");
             if (failure.statusClass === "timeout") return t("timeout", { stage: failure.stage });

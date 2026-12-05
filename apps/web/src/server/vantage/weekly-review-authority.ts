@@ -14,6 +14,7 @@ import {
     type ReviewInputIdentity,
 } from "./weekly-review-internal-selection";
 import {
+    SOURCE_SNAPSHOT_REGENERATION_REQUIRED,
     WeeklyReviewConflict,
     type FrozenDependency,
     type SourcePurpose,
@@ -40,19 +41,48 @@ export type WeeklyReviewAuthorityActor = WeeklyReviewActor & {
 };
 export type TopicAuthorityCheckpoint = "digest" | "retained-tool" | "provider";
 
+type SourceSnapshotIdentity = {
+    id: string;
+    version: string;
+    hash: string;
+    audience?: string;
+    headVersion?: string;
+};
+
+/** Old snapshots have no reliable audience/head baseline and require regeneration. */
+function assertCompleteSourceSnapshots(sources: readonly SourceSnapshotIdentity[]): void {
+    if (
+        sources.some(
+            source =>
+                !/^[0-9]+$/.test(source.id) ||
+                !/^[0-9]+$/.test(source.version) ||
+                !/^[a-f0-9]{64}$/.test(source.hash) ||
+                !["company", "actor"].includes(source.audience ?? "") ||
+                !/^[0-9]*:[0-9]+$/.test(source.headVersion ?? "")
+        )
+    )
+        throw new WeeklyReviewConflict(SOURCE_SNAPSHOT_REGENERATION_REQUIRED);
+}
+
+async function fenceSources(query: WeeklyReviewQuery, sources: readonly SourceSnapshotIdentity[]) {
+    assertCompleteSourceSnapshots(sources);
+    if (!sources.length) return;
+    const rows = await query(
+        "SELECT document_id FROM pdr_ai_v2_vantage_source_fences WHERE document_id=ANY($1::bigint[]) ORDER BY document_id FOR SHARE",
+        [sources.map(source => source.id)]
+    );
+    if (rows.length !== new Set(sources.map(source => source.id)).size)
+        throw new WeeklyReviewConflict("source_authority_changed", 403);
+}
+
 /** One statement checks source identity, current audience, head and canonical bytes. */
 export async function assertBatchedSourceSnapshots(
     query: WeeklyReviewQuery,
     actor: WeeklyReviewAuthorityActor,
-    sources: readonly {
-        id: string;
-        version: string;
-        hash: string;
-        audience?: string;
-        headVersion?: string;
-    }[],
+    sources: readonly SourceSnapshotIdentity[],
     cutoff?: string
 ) {
+    assertCompleteSourceSnapshots(sources);
     if (!sources.length) return;
     const rows = await query(
         `WITH wanted AS (SELECT * FROM jsonb_to_recordset($2::text::jsonb) AS x(id bigint,version bigint))
@@ -114,6 +144,13 @@ export function createWeeklyReviewAuthority(
                 (configurationWrite ? "FOR UPDATE" : "FOR SHARE"),
             [expected.companyId]
         );
+        if (query.executor) {
+            const [beta] = await query(
+                "SELECT value FROM pdr_ai_v2_settings_values WHERE company_id=$1::bigint AND scope_type='workspace' AND scope_id='' AND key='labs.betaApps' FOR SHARE",
+                [expected.companyId]
+            );
+            if (beta?.value !== true) throw new WeeklyReviewConflict("review_access_denied", 403);
+        }
         let actorTimer: ReturnType<typeof setTimeout> | undefined;
         const remaining = actorDeadline === undefined ? undefined : actorDeadline - Date.now();
         if (remaining !== undefined && remaining <= 0)
@@ -229,35 +266,24 @@ export function createWeeklyReviewAuthority(
             _checkpoint: TopicAuthorityCheckpoint
         ): Promise<void> {
             try {
-                await this.assertTopicOffers(query, expected, manifest);
+                if (expected.authorityEpoch !== manifest.epoch)
+                    throw new WeeklyReviewConflict("topic_authority_revoked", 403);
                 await this.assertCurrentWeeklyReviewAuthority(
                     query,
                     expected,
                     manifest.fixedDependencies,
-                    "dispatch"
+                    "dispatch",
+                    manifest.cutoff,
+                    manifest.offered
                 );
-            } catch {
+            } catch (error) {
+                if (
+                    error instanceof WeeklyReviewConflict &&
+                    error.code === SOURCE_SNAPSHOT_REGENERATION_REQUIRED
+                )
+                    throw error;
                 throw new WeeklyReviewConflict("topic_authority_revoked", 403);
             }
-        },
-        /** Check every retained offered parent, including exact content and company audience. */
-        async assertTopicOffers(
-            query: WeeklyReviewQuery,
-            expected: WeeklyReviewActor,
-            manifest: TopicManifest
-        ) {
-            const { actor, epoch } = await fresh(query, expected);
-            if (!actor.canMutate || epoch !== manifest.epoch || expected.authorityEpoch !== epoch)
-                throw new WeeklyReviewConflict("topic_authority_revoked", 403);
-            await assertBatchedSourceSnapshots(
-                query,
-                actor,
-                [
-                    ...manifest.offered,
-                    ...manifest.fixedDependencies.filter(source => source.kind !== "company"),
-                ],
-                manifest.cutoff
-            );
         },
         async validateCompanySources(
             query: WeeklyReviewQuery,
@@ -383,10 +409,17 @@ export function createWeeklyReviewAuthority(
                 | "read"
                 | "decision"
                 | "recovery"
-                | "exploration" = "read"
+                | "exploration" = "read",
+            cutoff?: string,
+            offers: readonly SourceSnapshotIdentity[] = []
         ) {
             // New acquisition limits govern new candidates. Historical reads and
             // decisions retain the established exact-frozen-dependency reader.
+            if (
+                !dependencies.length &&
+                ["read", "decision", "activation", "dispatch"].includes(phase)
+            )
+                throw new WeeklyReviewConflict(SOURCE_SNAPSHOT_REGENERATION_REQUIRED);
             const outerQuery = query;
             const boundedCheck =
                 dependencies.some(dependency => dependency.kind === "scoped-document") ||
@@ -416,6 +449,9 @@ export function createWeeklyReviewAuthority(
                     );
             };
             if (bounded) query = bounded.query;
+            const documentDependencies = dependencies.filter(source => source.kind !== "company");
+            const snapshots = [...documentDependencies, ...offers];
+            await fenceSources(query, snapshots);
             const { actor, epoch } = await fresh(query, expected, false, bounded?.deadlineAt);
             if (
                 (phase === "dispatch" || phase === "activation" || phase === "exploration") &&
@@ -424,17 +460,11 @@ export function createWeeklyReviewAuthority(
                 throw new WeeklyReviewConflict("source_authority_changed");
             if (phase !== "read" && !actor.canMutate)
                 throw new WeeklyReviewConflict("review_mutation_denied", 403);
+            await assertBatchedSourceSnapshots(query, actor, snapshots, cutoff);
             if (phase === "recovery" || phase === "exploration") {
                 await restoreOuterTimeouts();
                 return;
             }
-            await assertBatchedSourceSnapshots(
-                query,
-                actor,
-                dependencies.filter(
-                    source => source.kind !== "company" && source.headVersion !== undefined
-                )
-            );
             const current: FrozenDependency[] = [];
             const read = bounded
                 ? createInternalSourceReader(query, actor, bounded.acquisition, assertSourcePurpose)

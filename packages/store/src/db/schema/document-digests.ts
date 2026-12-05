@@ -29,6 +29,7 @@ export const documentVersionDigests = pgTable(
         headline: text("headline").notNull(),
         items: jsonb("items").$type<DigestItem[]>().notNull(),
         createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+        inputTitleHash: text("input_title_hash").notNull().default(""),
     },
     table => ({
         key: uniqueIndex("document_version_digests_key").on(

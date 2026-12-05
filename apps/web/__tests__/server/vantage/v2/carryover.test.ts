@@ -267,9 +267,28 @@ test("a carried task moves only on exact approval and clears the old attempt fen
     });
     expect(f.plans.get(ids.oldReview)).toEqual(sourceApproval);
     expect((await f.repo.get(actor, ids.oldReview)).plan?.tasks).toHaveLength(0);
+    jest.mocked(assertVantageV2Authority).mockImplementation(
+        async (_q, _a, reviewId) =>
+            ({
+                report: {
+                    topics: [
+                        {
+                            id: "old-topic",
+                            title:
+                                reviewId === ids.oldReview
+                                    ? "Prior customer renewal"
+                                    : "Unrelated current topic",
+                        },
+                    ],
+                },
+            }) as never
+    );
     const after = await f.repo.get(actor, ids.newReview);
     expect(after.carryover).toHaveLength(0);
-    expect(after.plan?.tasks[0]).toMatchObject({ originWeek: "2026-11-23" });
+    expect(after.plan?.tasks[0]).toMatchObject({
+        originWeek: "2026-11-23",
+        originTopicTitle: "Prior customer renewal",
+    });
     expect(JSON.parse(String(f.taskRow.ciphertext))[1]).not.toContain("originWeek");
     expect(f.calls.filter(call => call.sql.startsWith("INSERT INTO"))).toHaveLength(0);
     const repeated = await f.repo.approve(actor, ids.newReview, plan.version, plan.hash);

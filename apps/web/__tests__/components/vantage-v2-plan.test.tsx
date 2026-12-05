@@ -80,6 +80,19 @@ test("top-level proposals appear as editable tasks under the accepted decision t
     expect(screen.queryByRole("button", { name: "Save goals and agents" })).not.toBeInTheDocument();
 });
 
+test("a carried task uses its originating topic when week-local topic IDs repeat", async () => {
+    plan.tasks[0] = {
+        ...plan.tasks[0]!,
+        originReviewId: "prior-review",
+        originWeek: "2026-11-23",
+        originTopicTitle: "Prior customer renewal",
+    };
+    renderWithLocale(<V2PlanPanel review={review} canEdit onInspect={jest.fn()} />, "en");
+    const card = await screen.findByRole("article", { name: "Compare options" });
+    expect(within(card).getByText("Prior customer renewal")).toBeVisible();
+    expect(within(card).queryByText("Choose an option")).not.toBeInTheDocument();
+});
+
 test("the owner answers a waiting task through the versioned question endpoint", async () => {
     plan.tasks[0] = {
         ...plan.tasks[0]!,
@@ -273,12 +286,19 @@ test("approval binds exact displayed version/hash and stale approval refreshes w
 test.each(["initial load", "approval", "manual refresh", "stale-plan refresh"])(
     "%s explains that an incomplete source snapshot requires regeneration",
     async path => {
-        const guidance = "This brief uses an older source snapshot. Regenerate the brief to continue.";
-        const regeneration = new VantageApiError("source_snapshot_regeneration_required", 409, null);
+        const guidance =
+            "This brief uses an older source snapshot. Regenerate the brief to continue.";
+        const regeneration = new VantageApiError(
+            "source_snapshot_regeneration_required",
+            409,
+            null
+        );
         if (path === "initial load") jest.mocked(v2Api.plan).mockRejectedValueOnce(regeneration);
         if (path === "approval") jest.mocked(v2Api.approve).mockRejectedValueOnce(regeneration);
         if (path === "stale-plan refresh")
-            jest.mocked(v2Api.approve).mockRejectedValueOnce(new VantageApiError("stale_plan", 409, null));
+            jest.mocked(v2Api.approve).mockRejectedValueOnce(
+                new VantageApiError("stale_plan", 409, null)
+            );
         render(
             <NextIntlClientProvider
                 locale="en"
@@ -310,8 +330,12 @@ test.each(["initial load", "approval", "manual refresh", "stale-plan refresh"])(
         }
         expect(await screen.findByText(guidance)).toBeVisible();
         expect(screen.queryByRole("textbox", { name: "Task title" })).not.toBeInTheDocument();
-        expect(v2Api.approve).toHaveBeenCalledTimes(path === "approval" || path === "stale-plan refresh" ? 1 : 0);
-        expect(v2Api.plan).toHaveBeenCalledTimes(path === "initial load" || path === "approval" ? 1 : 2);
+        expect(v2Api.approve).toHaveBeenCalledTimes(
+            path === "approval" || path === "stale-plan refresh" ? 1 : 0
+        );
+        expect(v2Api.plan).toHaveBeenCalledTimes(
+            path === "initial load" || path === "approval" ? 1 : 2
+        );
     }
 );
 

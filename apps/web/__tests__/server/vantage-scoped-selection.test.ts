@@ -53,6 +53,8 @@ function setup(text = "Relevant evidence. " + "x".repeat(30000)) {
                     version: "10",
                     category: "Shared",
                     head_version: "10:10",
+                    metadata_hash: "a".repeat(64),
+                    cutoff_version: "10",
                     company_readable: !state.restricted,
                     content_hash: sourceHash(state.text),
                 },
@@ -205,7 +207,16 @@ describe("scoped authority timeout lifetime", () => {
         );
         f.calls.length = 0;
         f.parameters.length = 0;
-        return { ...f, dependency: { ...dependency, headVersion: "10:10" } };
+        return {
+            ...f,
+            dependency: {
+                ...dependency,
+                headVersion: "10:10",
+                metadataHash: "a".repeat(64),
+                selectionCutoff: "2026-11-23T00:00:00.000Z",
+                cutoffVersion: "10",
+            },
+        };
     }
 
     it.each(["read", "decision"] as const)(
@@ -286,6 +297,9 @@ describe("scoped authority timeout lifetime", () => {
                     purpose: "company-architecture",
                     audience: "company",
                     headVersion: "10:10",
+                    metadataHash: "a".repeat(64),
+                    selectionCutoff: "2026-11-23T00:00:00.000Z",
+                    cutoffVersion: "10",
                 },
             ],
             "read"

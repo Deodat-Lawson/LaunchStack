@@ -142,7 +142,8 @@ export function useWeeklyReviewData(
                     setReportState(previous => ({
                         ...previous,
                         // Keep the pointer for the generation compare-and-swap.
-                        ...(loadError === "source_snapshot_regeneration_required"
+                        ...(loadError === "source_snapshot_regeneration_required" ||
+                        (error instanceof VantageApiError && [401, 403, 404].includes(error.status))
                             ? { review: null }
                             : {}),
                         loadError,

@@ -3,7 +3,12 @@ import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 import { WeeklyReviewConflict } from "../weekly-review-types";
 import { vantageV2Enabled } from "./enabled";
 import { executeVantageTask, type TaskExecutionAttemptContext } from "./execute";
-import { createTaskExecutionRepository, TaskClaimRefused } from "./execution-repository";
+import {
+    createTaskExecutionRepository,
+    TaskClaimDeferred,
+    TaskClaimRefused,
+} from "./execution-repository";
+import { taskAuthorityFailure } from "./authority-failure";
 import { vantageV2RetryPolicy } from "./model-journal";
 import { createVantageTaskModel } from "./task-model";
 import { defaultVantageTaskSweepPorts, sweepVantageTasks } from "./sweep";
@@ -25,14 +30,18 @@ export async function runVantageTask(taskId: string, expected?: VantageAgentIden
         claim = await repository.claim(taskId, expected);
     } catch (error) {
         if (error instanceof TaskClaimRefused) return { status: "refused", reason: error.reason };
+        if (error instanceof TaskClaimDeferred)
+            return { status: "deferred", reason: error.message };
         throw error;
     }
     if (!claim) return { status: "skipped" };
     const authorize = async () => {
         await repository.inspect(claim);
     };
+    let inspecting = true;
     try {
         const frozen = await repository.inspect(claim);
+        inspecting = false;
         const policy = (execution: TaskExecutionAttemptContext) =>
             vantageV2RetryPolicy({
                 actor: { companyId: claim.companyId, userId: claim.ownerId },
@@ -67,8 +76,8 @@ export async function runVantageTask(taskId: string, expected?: VantageAgentIden
     } catch (error) {
         await repository.fail(
             claim,
-            error instanceof WeeklyReviewConflict
-                ? "task_authority_revoked"
+            inspecting || error instanceof WeeklyReviewConflict
+                ? taskAuthorityFailure(error)
                 : "task_provider_unavailable"
         );
         return { status: "failed" };

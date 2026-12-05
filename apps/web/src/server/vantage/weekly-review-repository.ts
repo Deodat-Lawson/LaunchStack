@@ -726,15 +726,7 @@ export function createWeeklyReviewRepository(
         const result = await checkedManifest(query, id, row);
         const { manifest } = result;
         const offered = manifest.offered.map(
-            ({ id, version, hash, purpose, audience, headVersion }): FrozenDependency => ({
-                kind: "document",
-                id,
-                version,
-                hash,
-                purpose,
-                audience,
-                headVersion,
-            })
+            (offer): FrozenDependency => ({ ...offer, kind: "document" })
         );
         await authority(
             query,

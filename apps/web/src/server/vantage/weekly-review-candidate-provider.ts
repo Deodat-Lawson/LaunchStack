@@ -37,6 +37,7 @@ async function readyCandidateDigests(
          ) summaries
          WHERE cached.company_id=$1::bigint AND cached.version_id=ANY($2::bigint[])
            AND cached.format_version='doc-digest/1'
+           AND cached.input_title_hash=encode(sha256(convert_to(d.title,'UTF8')),'hex')
            AND NOT EXISTS (
                SELECT 1 FROM pdr_ai_v2_document_settings s WHERE s.document_id=d.id AND s.restricted
            )

@@ -15,6 +15,9 @@ const source = {
     hash: sourceHash("original"),
     audience: "company",
     headVersion: "25:25",
+    metadataHash: sourceHash("title and folder"),
+    selectionCutoff: "2026-11-30T00:00:00.000Z",
+    cutoffVersion: "24",
 };
 function queryWith(changes: Record<string, unknown> = {}) {
     return jest.fn(async (_text: string, _parameters?: unknown[]) => [
@@ -24,6 +27,8 @@ function queryWith(changes: Record<string, unknown> = {}) {
             category: "",
             content_hash: source.hash,
             head_version: "25:25",
+            metadata_hash: source.metadataHash,
+            cutoff_version: source.cutoffVersion,
             company_readable: true,
             ...changes,
         },
@@ -39,6 +44,8 @@ test.each([
     ["frozen audience change", { company_readable: false }],
     ["new document head after freeze", { head_version: "26:26" }],
     ["source edit after digest checkpoint", { content_hash: sourceHash("edited") }],
+    ["title or category change", { metadata_hash: sourceHash("updated title or folder") }],
+    ["new historical cutoff winner", { cutoff_version: "23" }],
 ])("blocks %s", async (_label, change) => {
     await expect(
         assertBatchedSourceSnapshots(queryWith(change), actor, [source])

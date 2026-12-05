@@ -186,6 +186,23 @@ it("offers a retry for a 503 and reloads the same historical report", async () =
     expect(historyRequests).toBe(2);
 });
 
+it.each(["topic_authority_revoked", "source_access_denied", "source_authority_changed"])(
+    "clears the visible brief when a same-week read refuses %s",
+    async code => {
+        let refused = false;
+        mockFetch.mockImplementation(async (url, options) =>
+            refused && url.endsWith("/A")
+                ? response({ error: code }, false, 403)
+                : defaultFetch(url, options)
+        );
+        renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
+        await screen.findByText("Report A");
+        refused = true;
+        history("A");
+        await waitFor(() => expect(screen.queryByText("Report A")).not.toBeInTheDocument());
+    }
+);
+
 it("preserves both newer same-topic edits and other-topic edits while a save waits", async () => {
     const saving = deferred<ReturnType<typeof response>>();
     mockFetch.mockImplementation(async (url, options) =>

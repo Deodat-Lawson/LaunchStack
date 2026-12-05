@@ -59,7 +59,9 @@ function scoreClaim(claim, sources) {
         cited.some(
             source =>
                 typeof source.text !== "string" ||
-                (source.hash && hash(source.text) !== source.hash)
+                typeof source.hash !== "string" ||
+                !/^[a-f0-9]{64}$/.test(source.hash) ||
+                hash(source.text) !== source.hash
         )
     ) {
         return { ...claim, status: "unsupported", reason: "source_hash_mismatch", evidence: [] };

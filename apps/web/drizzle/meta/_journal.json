@@ -512,6 +512,13 @@
       "when": 1796457600000,
       "tag": "20261205080000_vantage_document_authority_fence",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796506096268,
+      "tag": "20261205212816_digest_scan_cursor",
+      "breakpoints": true
     }
   ]
 }

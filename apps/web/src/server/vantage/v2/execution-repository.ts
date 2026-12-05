@@ -9,6 +9,7 @@ import {
     type WeeklyReviewQuery,
 } from "../weekly-review-types";
 import { assertVantageV2Authority } from "./authority";
+import { isTransientTaskAuthorityFailure, TASK_AUTHORITY_UNAVAILABLE } from "./authority-failure";
 import { vantageV2Enabled } from "./enabled";
 import { TaskResultSchema, type TaskExecutionClaim, type VantageTaskResult } from "./execute";
 import { loadSettings } from "./settings";
@@ -26,6 +27,11 @@ const unavailable = () => new WeeklyReviewConflict("task_unavailable", 409);
 export class TaskClaimRefused extends Error {
     constructor(readonly reason: string) {
         super(reason);
+    }
+}
+export class TaskClaimDeferred extends Error {
+    constructor() {
+        super(TASK_AUTHORITY_UNAVAILABLE);
     }
 }
 const identity = (row: Record<string, unknown>) => ({
@@ -297,6 +303,19 @@ export function createTaskExecutionRepository(
                     };
                 });
             } catch (error) {
+                if (isTransientTaskAuthorityFailure(error)) {
+                    if (observed?.status === "queued" && observed.assignee_type === "persona") {
+                        await database.transaction(query =>
+                            query(
+                                `UPDATE pdr_ai_v2_vantage_v2_tasks
+                                 SET next_dispatch_at=GREATEST(next_dispatch_at,clock_timestamp()+interval '1 minute')
+                                 WHERE id=$1::uuid AND version=$2 AND status='queued'`,
+                                [taskId, observed!.version]
+                            )
+                        );
+                    }
+                    throw new TaskClaimDeferred();
+                }
                 if (!(error instanceof WeeklyReviewConflict)) throw error;
                 if (observed?.status !== "queued" || observed.assignee_type !== "persona")
                     return null;
@@ -395,6 +414,27 @@ export function createTaskExecutionRepository(
             });
         },
         async fail(claim: TaskExecutionClaim, reason: string) {
+            if (reason === TASK_AUTHORITY_UNAVAILABLE) {
+                await database.transaction(query =>
+                    query(
+                        `UPDATE pdr_ai_v2_vantage_v2_tasks
+                         SET status=CASE WHEN automatic_dispatches<$4 THEN 'queued' ELSE 'failed' END,
+                             reason=CASE WHEN automatic_dispatches<$4 THEN NULL ELSE $5 END,
+                             claim_token=NULL,lease_until=NULL,version=version+1,
+                             next_dispatch_at=clock_timestamp()+interval '1 minute',
+                             automatic_dispatches=LEAST(automatic_dispatches+1,$4::int)
+                         WHERE id=$1::uuid AND claim_token=$2::uuid AND attempt_id=$3::uuid`,
+                        [
+                            claim.taskId,
+                            claim.claimToken,
+                            claim.attemptId,
+                            VANTAGE_TASK_SWEEP_LIMITS.automaticDispatches,
+                            reason,
+                        ]
+                    )
+                );
+                return;
+            }
             await database.transaction(query =>
                 query(
                     "UPDATE pdr_ai_v2_vantage_v2_tasks SET status=$5,reason=$3,claim_token=NULL,lease_until=NULL,version=version+1 WHERE id=$1::uuid AND claim_token=$2::uuid AND attempt_id=$4::uuid",

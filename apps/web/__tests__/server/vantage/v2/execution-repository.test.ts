@@ -278,6 +278,28 @@ test("revoked authority before claim records a blocked attempt without model dis
     expect(query.mock.calls.some(([sql]) => sql.includes("status='running'"))).toBe(false);
 });
 
+test("a transient authority timeout defers the queued claim without a refusal", async () => {
+    const { repository, query } = fixture({ status: "queued" });
+    jest.mocked(assertVantageV2Authority).mockRejectedValueOnce(
+        new WeeklyReviewConflict("retrieval_acquisition_timeout", 503)
+    );
+    await expect(repository.claim("task")).rejects.toThrow("task_authority_unavailable");
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("SET next_dispatch_at=GREATEST"), [
+        "task",
+        3,
+    ]);
+    expect(query.mock.calls.some(([sql]) => sql.includes("status='blocked'"))).toBe(false);
+});
+
+test("a running transient authority failure schedules a bounded retry for the same claim", async () => {
+    const { repository, query } = fixture();
+    await repository.fail(claim, "task_authority_unavailable");
+    expect(query).toHaveBeenCalledWith(
+        expect.stringContaining("WHEN automatic_dispatches<$4 THEN 'queued' ELSE 'failed'"),
+        ["task", "token", "attempt", 5, "task_authority_unavailable"]
+    );
+});
+
 test("a refusal keeps the approval observed before the authority check", async () => {
     const { repository, query, row } = fixture({ status: "queued" });
     jest.mocked(assertVantageV2Authority).mockImplementationOnce(async () => {

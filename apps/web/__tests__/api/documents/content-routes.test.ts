@@ -14,13 +14,14 @@ import { makeWorkspaceContext } from "../../helpers/workspace-context";
 
 const mockRequireWorkspaceContext = jest.fn();
 
-jest.mock("~/lib/require-workspace-context", () =>
-    jest
+jest.mock("~/lib/require-workspace-context", () => ({
+    ...jest
         .requireActual<
             typeof MockRequireWorkspaceContext
         >("../../helpers/mock-require-workspace-context")
-        .workspaceContextModuleMock(() => mockRequireWorkspaceContext())
-);
+        .workspaceContextModuleMock(() => mockRequireWorkspaceContext()),
+    resolveMemberContext: async () => (await mockRequireWorkspaceContext()).data,
+}));
 
 // The scope predicate has its own tests; here it only feeds the fake `where`.
 jest.mock("~/lib/authz/scope", () => ({
@@ -32,6 +33,11 @@ const mockDbSelect = jest.fn();
 jest.mock("~/server/db", () => ({
     db: {
         select: (...args: unknown[]) => mockDbSelect(...args) as unknown,
+        transaction: async (work: (tx: unknown) => Promise<unknown>) =>
+            work({
+                execute: jest.fn().mockResolvedValue([]),
+                select: (...args: unknown[]) => mockDbSelect(...args),
+            }),
     },
 }));
 

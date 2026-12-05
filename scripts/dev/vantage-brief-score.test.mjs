@@ -131,6 +131,7 @@ test("several cited excerpts can jointly support a multi-clause paraphrase", asy
     input.brief.evidence.inputSnapshot.sources.push({
         ref: "s2",
         text: "Permission to expand is pending.",
+        hash: createHash("sha256").update("Permission to expand is pending.").digest("hex"),
     });
     input.brief.report.topics[0].facts[0].refs.push("s2");
     const score = await scoreBriefWithJudge(input, {
@@ -481,6 +482,7 @@ test("excerpt labels resolve canonical refs from the claim's supplied allowlist"
     input.brief.evidence.inputSnapshot.sources.push({
         ref: "canonical-second",
         text: "The evaluation has begun.",
+        hash: createHash("sha256").update("The evaluation has begun.").digest("hex"),
     });
     input.brief.report.topics[0].facts[0].refs.push("canonical-second");
     const score = await scoreBriefWithJudge(input, {
@@ -501,6 +503,30 @@ test("excerpt labels resolve canonical refs from the claim's supplied allowlist"
     assert.deepEqual(score.claims[0].evidence, [
         { ref: "canonical-second", excerptId: "s1-e0", quote: "The evaluation has begun." },
     ]);
+});
+
+test("missing, empty and malformed source hashes cannot earn support or reach the judge", async () => {
+    for (const sourceHash of [undefined, "", "not-a-hash"]) {
+        const input = fixture();
+        input.brief.evidence.inputSnapshot.sources[0].hash = sourceHash;
+        assert.equal(scoreBrief(input).claims[0].status, "unsupported");
+        let claimCalls = 0;
+        const result = await scoreBriefWithJudge(input, {
+            judge: async request => {
+                if (request.kind === "claims") claimCalls++;
+                return {
+                    verdicts: request.items.map(item => ({
+                        id: item.id,
+                        status: "missed",
+                        reason: "No finding.",
+                        evidence: [],
+                    })),
+                };
+            },
+        });
+        assert.equal(result.claims[0].reason, "source_hash_mismatch");
+        assert.equal(claimCalls, 0);
+    }
 });
 
 test("labeled quotes retain numeric and direct-negation checks", async () => {

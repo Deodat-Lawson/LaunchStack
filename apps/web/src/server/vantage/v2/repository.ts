@@ -359,7 +359,11 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
         get(a: WeeklyReviewActor, id: string) {
             return db.transaction(async q => {
                 await assertVantageV2Authority(q, a, id, "read");
-                const plan = await planFor(q, a, id, false, false);
+                const authorizedReviews = new Map<
+                    string,
+                    Awaited<ReturnType<typeof assertVantageV2Authority>>
+                >();
+                const plan = await planFor(q, a, id, false, false, authorizedReviews);
                 let unavailableCarryoverCount = 0;
                 if (plan?.includedCarryover) {
                     const { visible, hidden } = await partitionSelections(q, a, plan);
@@ -390,6 +394,14 @@ export function createVantageV2Repository(db: WeeklyReviewDatabase) {
                             ...task,
                             ...(task.originReviewId && byId.has(task.originReviewId)
                                 ? { originWeek: byId.get(task.originReviewId) }
+                                : {}),
+                            ...(task.originReviewId
+                                ? {
+                                      originTopicTitle: authorizedReviews
+                                          .get(task.originReviewId)
+                                          ?.report?.topics?.find(topic => topic.id === task.topicId)
+                                          ?.title,
+                                  }
                                 : {}),
                         })),
                     };

@@ -7,6 +7,7 @@ import type { WeeklyReviewInput } from "@launchstack/pipelines/vantage/weekly-re
 import { scopeAllowsDocument } from "~/lib/authz/scope-types";
 import { assertSourcePurpose, type WeeklyReviewAuthorityActor } from "./weekly-review-authority";
 import { boundedInternalQuery } from "./weekly-review-internal-selection";
+import { lockVantageSourceFences } from "./weekly-review-source-fence";
 import { WeeklyReviewSourceScopeSchema } from "./weekly-review-scoped-selection";
 import {
     WeeklyReviewConflict,
@@ -146,6 +147,10 @@ export async function inspectContextSource(
 ) {
     return database.transaction(async raw => {
         const { query, deadlineAt } = boundedInternalQuery(raw);
+        // Document writes no longer advance the company epoch. Hold the document
+        // fence through fresh membership/scope resolution and every preview/history
+        // read. The epoch lock below still serializes folder ACL and role changes.
+        await lockVantageSourceFences(query, [input.documentId], expected.companyId);
         await query(
             "INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs(company_id) VALUES($1::bigint) ON CONFLICT DO NOTHING",
             [expected.companyId]

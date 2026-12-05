@@ -208,7 +208,10 @@ export async function fitTopicEvidence(
         Object.assign(lane, nextLane);
         dependencies.push({
             ...next.dependency,
-            ...(document.headVersion ? { headVersion: document.headVersion } : {}),
+            headVersion: document.headVersion,
+            metadataHash: document.metadataHash,
+            selectionCutoff: document.selectionCutoff,
+            cutoffVersion: document.cutoffVersion,
         });
         seedReasons.push(...reasons);
         return true;
@@ -303,6 +306,10 @@ export function matchesOffer(offer: TopicOffer, dependency: FrozenDependency) {
         dependency.id === offer.id &&
         dependency.version === offer.version &&
         dependency.hash === offer.hash &&
+        dependency.headVersion === offer.headVersion &&
+        dependency.metadataHash === offer.metadataHash &&
+        dependency.selectionCutoff === offer.selectionCutoff &&
+        dependency.cutoffVersion === offer.cutoffVersion &&
         dependency.purpose === offer.purpose &&
         dependency.scope?.dependency.audience === offer.audience &&
         dependency.scope?.dependency.versionDate === offer.versionDate

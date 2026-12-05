@@ -52,7 +52,9 @@ describe("canonical document text and digests", () => {
                 documentScope: () => scenario !== "denied",
                 query: async sql => {
                     queries.push(sql);
-                    return scenario === "missing" ? [] : [{ id: "1", category: "a", title: "t" }];
+                    return scenario === "missing" || scenario === "restricted"
+                        ? []
+                        : [{ id: "1", category: "a", title: "t" }];
                 },
                 provider: async () => {
                     calls++;
@@ -74,6 +76,16 @@ describe("canonical document text and digests", () => {
             documentScope: () => true,
             authorizeDocument: async () => ++checks === 1,
             query: async sql => {
+                if (sql.startsWith("SELECT d.id"))
+                    return [
+                        {
+                            id: "7",
+                            category: "Shared",
+                            title: "Source",
+                            head_version: "8:8",
+                            content_hash: "hash",
+                        },
+                    ];
                 if (sql.includes("document_settings")) return [];
                 if (sql.includes("AS content_hash")) return [{ content_hash: "hash" }];
                 if (sql.includes("FROM pdr_ai_v2_document_version_digests"))
@@ -111,6 +123,16 @@ describe("canonical document text and digests", () => {
             },
             query: async (sql, parameters) => {
                 calls.push(sql);
+                if (sql.startsWith("SELECT d.id"))
+                    return [
+                        {
+                            id: "7",
+                            category: "Shared",
+                            title: "Source",
+                            head_version: "8:8",
+                            content_hash: "hash",
+                        },
+                    ];
                 if (sql.includes("document_settings")) return [];
                 if (sql.includes("AS content_hash")) return [{ content_hash: "hash" }];
                 if (sql.includes("FROM pdr_ai_v2_document_version_digests"))
@@ -138,6 +160,16 @@ describe("canonical document text and digests", () => {
                 throw Error("cached_digest_must_be_reused");
             },
             query: async sql => {
+                if (sql.startsWith("SELECT d.id"))
+                    return [
+                        {
+                            id: "7",
+                            category: "Shared",
+                            title: "Source",
+                            head_version: "8:8",
+                            content_hash: "hash",
+                        },
+                    ];
                 if (sql.includes("document_settings")) return [];
                 if (sql.includes("AS content_hash")) return [{ content_hash: "hash" }];
                 if (sql.includes("FROM pdr_ai_v2_document_version_digests"))
@@ -158,6 +190,16 @@ describe("canonical document text and digests", () => {
             query: async sql => {
                 if (sql.includes("register_digest_source") || sql.startsWith("INSERT"))
                     throw Error("read_only_transaction");
+                if (sql.startsWith("SELECT d.id"))
+                    return [
+                        {
+                            id: "7",
+                            category: "Shared",
+                            title: "Source",
+                            head_version: "8:8",
+                            content_hash: "hash",
+                        },
+                    ];
                 if (sql.includes("document_settings")) return [];
                 if (sql.includes("AS content_hash")) return [{ content_hash: "hash" }];
                 if (sql.includes("FROM pdr_ai_v2_document_version_digests"))
@@ -187,7 +229,25 @@ describe("canonical document text and digests", () => {
                 queries.push(sql);
                 if (sql.includes("document_version_digests")) throw Error("shared_cache_touched");
                 if (sql.includes("JOIN pdr_ai_v2_document d"))
-                    return [{ id: "7", category: "Shared", title: "Release" }];
+                    return [
+                        {
+                            id: "7",
+                            category: "Shared",
+                            title: "Release",
+                            head_version: "8:8",
+                            content_hash: canonicalTextHash(text),
+                        },
+                    ];
+                if (sql.startsWith("SELECT d.id"))
+                    return [
+                        {
+                            id: "7",
+                            category: "Shared",
+                            title: "Source",
+                            head_version: "8:8",
+                            content_hash: "hash",
+                        },
+                    ];
                 if (sql.includes("document_settings")) return [];
                 if (sql.includes("AS content_hash"))
                     return [{ content_hash: canonicalTextHash(text) }];
@@ -220,7 +280,15 @@ describe("canonical document text and digests", () => {
                 query: async sql => {
                     if (sql.startsWith("INSERT")) writes.push(sql);
                     if (sql.includes("JOIN pdr_ai_v2_document d"))
-                        return [{ id: "7", category: "Shared", title: "Release" }];
+                        return [
+                            {
+                                id: "7",
+                                category: "Shared",
+                                title: "Release",
+                                head_version: "8:8",
+                                content_hash: canonicalTextHash(text),
+                            },
+                        ];
                     if (
                         sql.includes("document_settings") ||
                         sql.includes("document_version_digests")
@@ -239,5 +307,145 @@ describe("canonical document text and digests", () => {
             })
         ).rejects.toThrow();
         expect(writes).toHaveLength(0);
+    });
+    it.each([
+        "restriction",
+        "folder move",
+        "version edit",
+        "head change",
+        "title change",
+        "Beta disabled",
+    ])("refuses %s before provider dispatch", async change => {
+        const text = "The pilot contains 12 customer accounts this week.";
+        let authorizations = 0;
+        let sends = 0;
+        const result = await getDigestsForVersions({
+            companyId: "1",
+            versionIds: ["8"],
+            documentScope: () => true,
+            requireWorkspaceBeta: true,
+            query: async (sql, parameters) => {
+                if (sql.startsWith("SELECT d.id")) {
+                    expect(parameters?.[2]).toBe(true);
+                    expect(sql).toContain("settings.key='labs.betaApps'");
+                    authorizations++;
+                    if (
+                        authorizations > 1 &&
+                        (change === "restriction" || change === "Beta disabled")
+                    )
+                        return [];
+                    return [
+                        {
+                            id: "7",
+                            category:
+                                authorizations > 1 && change === "folder move"
+                                    ? "Private"
+                                    : "Shared",
+                            title:
+                                authorizations > 1 && change === "title change"
+                                    ? "Renamed"
+                                    : "Source",
+                            head_version:
+                                authorizations > 1 && change === "head change" ? "9:9" : "8:8",
+                            content_hash:
+                                authorizations > 1 && change === "version edit"
+                                    ? "changed"
+                                    : canonicalTextHash(text),
+                        },
+                    ];
+                }
+                if (sql.includes("AS content_hash"))
+                    return [{ content_hash: canonicalTextHash(text) }];
+                if (sql.includes("AS chunk_count"))
+                    return [{ chunk_count: 1, text_bytes: Buffer.byteLength(text) }];
+                if (sql.includes("FROM pdr_ai_v2_document_context_chunks"))
+                    return [{ id: "1", page_number: 1, line_start: 1, content: text }];
+                return [];
+            },
+            provider: async () => {
+                sends++;
+                return { headline: "h", items: [] };
+            },
+        });
+        expect(sends).toBe(0);
+        expect(result.size).toBe(0);
+    });
+    it.each([
+        "restriction",
+        "folder move",
+        "version edit",
+        "head change",
+        "title change",
+        "Beta disabled",
+    ])("refuses %s before digest persistence", async change => {
+        const text = "The pilot contains 12 customer accounts this week.";
+        let authorizations = 0;
+        let sends = 0;
+        const result = await getDigestsForVersions({
+            companyId: "1",
+            versionIds: ["8"],
+            documentScope: () => true,
+            requireWorkspaceBeta: true,
+            query: async (sql, parameters) => {
+                if (sql.startsWith("SELECT d.id")) {
+                    expect(parameters?.[2]).toBe(true);
+                    expect(sql).toContain("settings.key='labs.betaApps'");
+                    authorizations++;
+                    if (
+                        authorizations > 2 &&
+                        (change === "restriction" || change === "Beta disabled")
+                    )
+                        return [];
+                    return [
+                        {
+                            id: "7",
+                            category:
+                                authorizations > 2 && change === "folder move"
+                                    ? "Private"
+                                    : "Shared",
+                            title:
+                                authorizations > 2 && change === "title change"
+                                    ? "Renamed"
+                                    : "Source",
+                            head_version:
+                                authorizations > 2 && change === "head change" ? "9:9" : "8:8",
+                            content_hash:
+                                authorizations > 2 && change === "version edit"
+                                    ? "changed"
+                                    : canonicalTextHash(text),
+                        },
+                    ];
+                }
+                if (sql.includes("AS content_hash"))
+                    return [{ content_hash: canonicalTextHash(text) }];
+                if (sql.includes("AS chunk_count"))
+                    return [{ chunk_count: 1, text_bytes: Buffer.byteLength(text) }];
+                if (sql.includes("FROM pdr_ai_v2_document_context_chunks"))
+                    return [{ id: "1", page_number: 1, line_start: 1, content: text }];
+                return [];
+            },
+            provider: async () => {
+                sends++;
+                return { headline: "h", items: [] };
+            },
+        });
+        expect(sends).toBe(1);
+        expect(result.size).toBe(0);
+    });
+    it("refuses a scheduled folder identity that has already changed", async () => {
+        let sends = 0;
+        const result = await getDigestsForVersions({
+            companyId: "1",
+            versionIds: ["8"],
+            expectedCategory: "Shared",
+            documentScope: () => true,
+            query: async () => [{ id: "7", category: "Moved", title: "Source" }],
+            provider: async () => {
+                sends++;
+                return { headline: "h", items: [] };
+            },
+        });
+        expect(sends).toBe(0);
+        expect(result.size).toBe(0);
     });
 });

@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postgres from "postgres";
-import { createWeeklyReviewAuthority, sourceHash } from "~/server/vantage/weekly-review-authority";
+import {
+    assertBatchedSourceSnapshots,
+    createWeeklyReviewAuthority,
+    sourceHash,
+} from "~/server/vantage/weekly-review-authority";
 import type { WeeklyReviewQuery } from "~/server/vantage/weekly-review-types";
 import { assertDisposableAttemptFixture } from "../helpers/vantage-postgres";
 
@@ -15,6 +19,26 @@ const fixture = attemptFixture ?? process.env.VANTAGE_OPTION_C_PG_URL;
     let reader: ReturnType<typeof postgres>;
     let writer: ReturnType<typeof postgres>;
     let created = false;
+    const actor = {
+        companyId: "1",
+        userId: "owner",
+        role: "OWNER",
+        canRead: true,
+        canMutate: true,
+        documentScope: { kind: "everything" as const },
+    };
+    const snapshot = {
+        kind: "document" as const,
+        id: "1",
+        version: "2",
+        hash: sourceHash("original"),
+        purpose: "personal-star" as const,
+        audience: "company" as const,
+        headVersion: "4:4",
+        metadataHash: sourceHash('["Source", "Shared"]'),
+        selectionCutoff: "2026-11-30T00:00:00.000Z",
+        cutoffVersion: "2",
+    };
     beforeAll(async () => {
         const url = new URL(fixture!);
         if (attemptFixture) assertDisposableAttemptFixture(attemptFixture);
@@ -47,8 +71,8 @@ const fixture = attemptFixture ?? process.env.VANTAGE_OPTION_C_PG_URL;
                 CREATE TRIGGER vantage_authority_change AFTER INSERT OR UPDATE OR DELETE ON pdr_ai_v2_document_versions FOR EACH ROW EXECUTE FUNCTION pdr_ai_v2_vantage_bump_authority();
                 CREATE TRIGGER vantage_authority_change AFTER UPDATE OR DELETE ON pdr_ai_v2_document_context_chunks FOR EACH ROW EXECUTE FUNCTION pdr_ai_v2_vantage_bump_authority();
                 CREATE TRIGGER vantage_authority_chunk_insert AFTER INSERT ON pdr_ai_v2_document_context_chunks FOR EACH STATEMENT EXECUTE FUNCTION pdr_ai_v2_vantage_bump_authority();
-                INSERT INTO pdr_ai_v2_document VALUES(1,1,'Source','Shared',2);
-                INSERT INTO pdr_ai_v2_document_versions VALUES(2,1,now());
+                INSERT INTO pdr_ai_v2_document VALUES(1,1,'Source','Shared',4);
+                INSERT INTO pdr_ai_v2_document_versions VALUES(2,1,'2026-11-23'),(4,1,'2026-12-01');
                 INSERT INTO pdr_ai_v2_document_context_chunks VALUES(3,1,2,1,1,'original');
                 INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs VALUES(1,1);
             `);
@@ -74,14 +98,6 @@ const fixture = attemptFixture ?? process.env.VANTAGE_OPTION_C_PG_URL;
     test.each(["serializable", "repeatable read"] as const)(
         "%s rejects an edit committed after the transaction snapshot and before the source lock",
         async isolation => {
-            const actor = {
-                companyId: "1",
-                userId: "owner",
-                role: "OWNER",
-                canRead: true,
-                canMutate: true,
-                documentScope: { kind: "everything" as const },
-            };
             const authority = createWeeklyReviewAuthority(
                 {
                     transaction: async () => {
@@ -107,21 +123,43 @@ const fixture = attemptFixture ?? process.env.VANTAGE_OPTION_C_PG_URL;
                     await authority.assertCurrentWeeklyReviewAuthority(
                         query,
                         actor,
-                        [
-                            {
-                                kind: "document",
-                                id: "1",
-                                version: "2",
-                                hash: sourceHash("original"),
-                                purpose: "personal-star",
-                                audience: "company",
-                                headVersion: "2:2",
-                            },
-                        ],
+                        [snapshot],
                         "read"
                     );
                 })
             ).rejects.toMatchObject({ code: "40001" });
         }
     );
+    test.each([
+        ["title changes", "UPDATE pdr_ai_v2_document SET title='Renamed' WHERE id=1"],
+        ["category changes", "UPDATE pdr_ai_v2_document SET category='Moved' WHERE id=1"],
+        [
+            "a new historical cutoff winner",
+            "INSERT INTO pdr_ai_v2_document_versions VALUES(5,1,'2026-11-29')",
+        ],
+        [
+            "a corrected version timestamp past the cutoff",
+            "UPDATE pdr_ai_v2_document_versions SET created_at='2026-12-01' WHERE id=2",
+        ],
+    ])("checks %s on a historical read without a caller cutoff", async (_case, change) => {
+        const rollback = new Error("end disposable transaction");
+        await expect(
+            reader.begin(async tx => {
+                await tx.unsafe(
+                    "UPDATE pdr_ai_v2_document_context_chunks SET content='original' WHERE id=3"
+                );
+                const query: WeeklyReviewQuery = async (text, args = []) => [
+                    ...(await tx.unsafe(text, args as never[])),
+                ];
+                await assertBatchedSourceSnapshots(query, actor, [snapshot]);
+                await tx.unsafe(change);
+                await expect(
+                    assertBatchedSourceSnapshots(query, actor, [snapshot])
+                ).rejects.toMatchObject({
+                    code: "topic_authority_revoked",
+                });
+                throw rollback;
+            })
+        ).rejects.toBe(rollback);
+    });
 });

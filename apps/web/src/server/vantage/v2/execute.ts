@@ -7,6 +7,7 @@ import {
 } from "@launchstack/llm";
 import { z } from "zod";
 import { WeeklyReviewConflict } from "../weekly-review-types";
+import { isTransientTaskAuthorityFailure, taskAuthorityFailure } from "./authority-failure";
 
 export const VANTAGE_TASK_LIMITS = Object.freeze({
     turns: 6,
@@ -109,8 +110,8 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
         }
         try {
             await ports.authorize(claim);
-        } catch {
-            fatal = new Error("task_authority_revoked");
+        } catch (error) {
+            fatal = new Error(taskAuthorityFailure(error));
             controller.abort();
             throw fatal;
         }
@@ -148,6 +149,8 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
                     Object.hasOwn(TASK_PRE_SEND_REFUSALS, error.code)
                 )
                     refusalReason = TASK_PRE_SEND_REFUSALS[error.code];
+                else if (isTransientTaskAuthorityFailure(error))
+                    refusalReason = taskAuthorityFailure(error);
                 throw error;
             }
             // Journal reservation may itself race a revocation. Never send after it.

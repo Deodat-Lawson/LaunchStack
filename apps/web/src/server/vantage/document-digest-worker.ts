@@ -15,10 +15,17 @@ const BATCH_SIZE = 24;
 const query = (statement: string, args?: unknown[]) =>
     weeklyReviewDatabase.transaction(async execute => {
         await execute("SET LOCAL statement_timeout='10000ms'");
+        await execute("SET LOCAL lock_timeout='1000ms'");
         return execute(statement, args);
     });
 
-type DigestCandidate = { companyId: string; versionId: string; contentHash: string };
+type DigestCandidate = {
+    companyId: string;
+    versionId: string;
+    contentHash: string;
+    category: string;
+    headVersion: string;
+};
 
 function backgroundDigestsEnabled() {
     return weeklyReviewEnabled() && topicFirstProvider() === "configured";
@@ -30,9 +37,33 @@ export async function findBackgroundDigestCandidates({
     documentId,
 }: { companyId?: string; documentId?: string } = {}): Promise<DigestCandidate[]> {
     if (!backgroundDigestsEnabled()) return [];
-    const rows = await query(
-        `SELECT d.company_id,v.id,body.content_hash
-           FROM pdr_ai_v2_document_versions v
+    const rows = await weeklyReviewDatabase.transaction(async execute => {
+        await execute("SET LOCAL statement_timeout='10000ms'");
+        await execute("SET LOCAL lock_timeout='1000ms'");
+        const scope = JSON.stringify([companyId ?? null, documentId ?? null]);
+        await execute(
+            "INSERT INTO pdr_ai_v2_vantage_digest_scan_cursors(scope,last_version_id) VALUES($1,0) ON CONFLICT DO NOTHING",
+            [scope]
+        );
+        const [cursor] = await execute(
+            "SELECT last_version_id::text AS last_version_id FROM pdr_ai_v2_vantage_digest_scan_cursors WHERE scope=$1 FOR UPDATE",
+            [scope]
+        );
+        const after = typeof cursor?.last_version_id === "string" ? cursor.last_version_id : "0";
+        const page = await execute(
+            "SELECT v.id FROM pdr_ai_v2_document_versions v JOIN pdr_ai_v2_document d ON d.id=v.document_id WHERE v.id>$1::bigint AND ($2::bigint IS NULL OR d.company_id=$2::bigint) AND ($3::bigint IS NULL OR d.id=$3::bigint) ORDER BY v.id LIMIT $4",
+            [after, companyId ?? null, documentId ?? null, BATCH_SIZE]
+        );
+        const candidates = await execute(
+            `WITH page AS MATERIALIZED (
+             SELECT v.id,v.document_id FROM pdr_ai_v2_document_versions v
+             JOIN pdr_ai_v2_document d ON d.id=v.document_id
+             WHERE v.id>$4::bigint AND ($1::bigint IS NULL OR d.company_id=$1)
+               AND ($2::bigint IS NULL OR d.id=$2)
+             ORDER BY v.id LIMIT $3
+           ) SELECT d.company_id,v.id,d.category,body.content_hash,
+             COALESCE(d.current_version_id::text,'')||':'||(SELECT id::text FROM pdr_ai_v2_document_versions WHERE document_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) AS head_version
+           FROM page v
            JOIN pdr_ai_v2_document d ON d.id=v.document_id
            JOIN pdr_ai_v2_settings_values settings ON settings.company_id=d.company_id
                 AND settings.scope_type='workspace' AND settings.scope_id=''
@@ -62,6 +93,7 @@ export async function findBackgroundDigestCandidates({
                  SELECT 1 FROM pdr_ai_v2_document_version_digests ready
                  WHERE ready.version_id=v.id AND ready.content_hash=body.content_hash
                    AND ready.format_version='doc-digest/1'
+                   AND ready.input_title_hash=encode(sha256(convert_to(d.title,'UTF8')),'hex')
              )
              AND NOT EXISTS (
                  SELECT 1 FROM pdr_ai_v2_vantage_digest_work work
@@ -70,12 +102,20 @@ export async function findBackgroundDigestCandidates({
              )
            ORDER BY v.id
            LIMIT $3`,
-        [companyId ?? null, documentId ?? null, BATCH_SIZE]
-    );
+            [companyId ?? null, documentId ?? null, BATCH_SIZE, after]
+        );
+        await execute(
+            "UPDATE pdr_ai_v2_vantage_digest_scan_cursors SET last_version_id=$2::bigint WHERE scope=$1",
+            [scope, page.length === BATCH_SIZE ? String(page[page.length - 1]!.id) : "0"]
+        );
+        return candidates;
+    });
     return rows.map(row => ({
         companyId: String(row.company_id),
         versionId: String(row.id),
         contentHash: String(row.content_hash),
+        category: String(row.category),
+        headVersion: String(row.head_version),
     }));
 }
 
@@ -93,9 +133,12 @@ export async function generateBackgroundDigest(candidate: DigestCandidate) {
                 companyId,
                 versionIds: [versionId],
                 expectedContentHash: contentHash,
+                expectedCategory: candidate.category,
+                expectedHeadVersion: candidate.headVersion,
                 query,
                 documentScope: () => true,
-                authorizeDocument: async () => Boolean(await authorized()),
+                requireWorkspaceBeta: true,
+                authorizeDocument: async () => backgroundDigestsEnabled(),
                 provider: resolveDocumentDigestProvider(),
                 signal,
             })

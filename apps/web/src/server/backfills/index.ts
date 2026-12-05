@@ -1,3 +1,4 @@
+import { sourceFencesBackfill, digestSourceMarkersBackfill } from "./source-fences";
 import { type Backfill } from "@launchstack/store/backfills";
 import { getTableName, sql } from "drizzle-orm";
 // Product tables: notes live on the application side of the boundary.
@@ -268,6 +269,8 @@ const websiteSourceMarkersBackfill: Backfill = {
 };
 
 export const BACKFILLS: Backfill[] = [
+    sourceFencesBackfill,
+    digestSourceMarkersBackfill,
     noteEmbeddings,
     documentVersionsBackfill,
     fileUploadsCompanyId,

@@ -50,15 +50,32 @@ export async function collectTopicSeed(
             ].map(source => source.id)
         ),
     ];
-    const heads = await query(
-        "SELECT DISTINCT ON (v.document_id) v.document_id,COALESCE(d.current_version_id::text,'')||':'||v.id::text AS head_version FROM pdr_ai_v2_document_versions v JOIN pdr_ai_v2_document d ON d.id=v.document_id WHERE v.document_id=ANY($1::bigint[]) AND d.company_id=$2::bigint ORDER BY v.document_id,v.created_at DESC,v.id DESC",
-        [sourceIds, actor.companyId]
+    const identities = await query(
+        `SELECT d.id::text AS document_id,
+           COALESCE(d.current_version_id::text,'')||':'||head.id::text AS head_version,
+           encode(sha256(convert_to(jsonb_build_array(d.title,d.category)::text,'UTF8')),'hex') AS metadata_hash,
+           selected.id::text AS cutoff_version
+         FROM pdr_ai_v2_document d
+         JOIN LATERAL (SELECT id FROM pdr_ai_v2_document_versions
+            WHERE document_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) head ON true
+         JOIN LATERAL (SELECT id FROM pdr_ai_v2_document_versions
+            WHERE document_id=d.id AND created_at<=$3::timestamptz
+            ORDER BY created_at DESC,id DESC LIMIT 1) selected ON true
+         WHERE d.id=ANY($1::bigint[]) AND d.company_id=$2::bigint`,
+        [sourceIds, actor.companyId, input.cutoff]
     );
-    const headById = new Map(heads.map(row => [String(row.document_id), String(row.head_version)]));
-    const captureHead = <T extends { id: string }>(source: T) => ({
-        ...source,
-        ...(headById.has(source.id) ? { headVersion: headById.get(source.id)! } : {}),
-    });
+    const byDocument = new Map(identities.map(row => [String(row.document_id), row]));
+    const captureIdentity = <T extends { id: string }>(source: T) => {
+        const identity = byDocument.get(source.id);
+        if (!identity) return source;
+        return {
+            ...source,
+            headVersion: String(identity.head_version),
+            metadataHash: String(identity.metadata_hash),
+            selectionCutoff: input.cutoff,
+            cutoffVersion: String(identity.cutoff_version),
+        };
+    };
     const manifest: TopicManifest = {
         week: context.week,
         cutoff: input.cutoff,
@@ -85,9 +102,9 @@ export async function collectTopicSeed(
             purpose,
             audience,
         })),
-        fixedDependencies: (context.dependencies ?? []).map(captureHead),
+        fixedDependencies: (context.dependencies ?? []).map(captureIdentity),
         offered: documents.map(({ text: _text, title: _title, category: _category, ...offer }) =>
-            captureHead(offer)
+            captureIdentity(offer)
         ),
         lane,
         carryover: input.carryover,
@@ -96,7 +113,7 @@ export async function collectTopicSeed(
     return {
         context,
         manifest,
-        documents: documents.map(captureHead),
+        documents: documents.map(captureIdentity),
         ...(input.goals?.length ? { goals: input.goals } : {}),
     };
 }

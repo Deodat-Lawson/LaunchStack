@@ -174,7 +174,7 @@ test("authority failure during a read is fatal, never another model turn", async
     const { claim, ports } = fixture();
     let revoked = false;
     ports.authorize = async () => {
-        if (revoked) throw new Error("private diagnostic");
+        if (revoked) throw new WeeklyReviewConflict("source_access_denied", 403);
     };
     ports.readBrief = async () => {
         revoked = true;
@@ -336,7 +336,7 @@ test("revocation at the conditional commit records a blocked authority outcome",
     const { claim, ports } = fixture();
     let revoked = false;
     ports.authorize = async () => {
-        if (revoked) throw new Error("revoked");
+        if (revoked) throw new WeeklyReviewConflict("source_access_denied", 403);
     };
     ports.commit = async () => {
         revoked = true;
@@ -347,6 +347,21 @@ test("revocation at the conditional commit records a blocked authority outcome",
         reason: "task_authority_revoked",
     });
     expect(ports.fail).toHaveBeenCalledWith(claim, "task_authority_revoked");
+});
+
+test("a transient access check stops before sending and records a retryable reason", async () => {
+    const { claim, ports } = fixture();
+    ports.authorize = async () => {
+        throw new WeeklyReviewConflict("retrieval_acquisition_timeout", 503);
+    };
+    const respond = jest.fn();
+    ports.model = () => ({ respond });
+    expect(await executeVantageTask(claim, ports)).toEqual({
+        status: "failed",
+        reason: "task_authority_unavailable",
+    });
+    expect(respond).not.toHaveBeenCalled();
+    expect(ports.fail).toHaveBeenCalledWith(claim, "task_authority_unavailable");
 });
 
 test("timeout from claim blocks provider and result commit", async () => {
@@ -366,7 +381,7 @@ test("physical retries journal each send and stop at live revocation", async () 
     ports.beforeAttempt = jest.fn(async () => settle);
     let revoked = false;
     ports.authorize = async () => {
-        if (revoked) throw new Error("revoked");
+        if (revoked) throw new WeeklyReviewConflict("source_access_denied", 403);
     };
     const send = jest.fn(async () => {
         revoked = true;

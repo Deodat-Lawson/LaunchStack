@@ -151,6 +151,17 @@ describe("authorized frozen evidence inspection (offline)", () => {
         expect(response.status).toBe(404);
         expect(await response.json()).toEqual({ error: "evidence_not_found" });
     });
+    it.each(["folder move", "folder permission change"])(
+        "refuses frozen evidence when the repository's live authority rejects a %s",
+        async () => {
+            get.mockRejectedValue(new WeeklyReviewConflict("topic_authority_revoked", 403));
+            const response = await evidenceGET(evidenceRequest(), {
+                params: Promise.resolve({ id }),
+            });
+            expect(response.status).toBe(403);
+            expect(await response.json()).toEqual({ error: "topic_authority_revoked" });
+        }
+    );
     it("rejects malformed requests before repository access", async () => {
         const response = await evidenceGET(evidenceRequest(), {
             params: Promise.resolve({ id: "invalid" }),
@@ -185,17 +196,27 @@ function databaseFixture(
         changed?: boolean;
         noPin?: boolean;
         raceOversized?: boolean;
+        category?: string;
+        missingFence?: boolean;
     } = {}
 ) {
     const calls: { sql: string; params: unknown[] }[] = [];
     const query: WeeklyReviewQuery = jest.fn(async (sql, params = []) => {
         calls.push({ sql, params });
         if (sql.includes("set_config") || sql.startsWith("INSERT")) return [];
+        if (sql.includes("vantage_source_fences"))
+            return options.missingFence ? [] : [{ document_id: "7" }];
         if (sql.includes("FOR SHARE")) return [{ version: 1 }];
         if (sql.includes("FROM pdr_ai_v2_document WHERE"))
             return options.document === false
                 ? []
-                : [{ id: "7", title: "Current readable title", category: "Finance" }];
+                : [
+                      {
+                          id: "7",
+                          title: "Current readable title",
+                          category: options.category ?? "Finance",
+                      },
+                  ];
         if (sql.includes("document_settings")) return options.restricted ? [{ restricted: 1 }] : [];
         if (sql.includes("weekly_review_preferences"))
             return [
@@ -260,6 +281,51 @@ describe("exact source pin inspection (offline)", () => {
     beforeEach(() => {
         jest.clearAllMocks();
         auth();
+    });
+    it("locks the document before resolving live membership and folder grants", async () => {
+        const f = databaseFixture();
+        const load = jest.fn(async () => {
+            expect(
+                f.calls.some(
+                    call => call.sql.includes("source_fences") && call.sql.includes("FOR SHARE")
+                )
+            ).toBe(true);
+            return actor;
+        });
+        await inspectContextSource(weeklyReviewDatabase, actor, load, {
+            documentId: "7",
+            purpose: "personal-star",
+            version: "11",
+        });
+        expect(load).toHaveBeenCalledTimes(1);
+    });
+    it.each(["folder move", "folder permission change"])(
+        "refuses both preview and version history after %s removes access",
+        async () => {
+            const f = databaseFixture({ category: "Private" });
+            const current = {
+                ...actor,
+                documentScope: {
+                    kind: "only" as const,
+                    allowedCategories: ["Finance"],
+                    deniedDocumentIds: [],
+                    allowedDocumentIds: [],
+                },
+            };
+            await expect(inspect(current, "11")).rejects.toMatchObject({
+                code: "source_access_denied",
+                status: 403,
+            });
+            expect(
+                f.calls.some(call => call.sql.includes("FROM pdr_ai_v2_document_versions"))
+            ).toBe(false);
+            expect(f.calls.some(call => call.sql.includes("context_chunks"))).toBe(false);
+        }
+    );
+    it("fails closed when the document has no fence or live row", async () => {
+        const f = databaseFixture({ missingFence: true });
+        await expect(inspect()).rejects.toMatchObject({ code: "source_access_denied" });
+        expect(f.calls.some(call => call.sql.includes("document_versions"))).toBe(false);
     });
     it("keeps deleted pin visible and permits explicit new-version preview", async () => {
         const f = databaseFixture({ missingPin: true });

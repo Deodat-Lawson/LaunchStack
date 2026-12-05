@@ -903,6 +903,7 @@
     "reasons": {
       "task_retrying_automatically": "Retrying automatically",
       "task_authority_revoked": "Access or execution consent changed. Review the assignment before trying again.",
+      "task_authority_unavailable": "The access check could not finish. Try running the task again.",
       "task_deadline": "The task reached its time limit.",
       "task_execution_failed": "The agent could not finish this attempt.",
       "task_output_limit": "The agent reached the output limit before submitting a result.",

@@ -52,29 +52,29 @@ export const vantageV2Tasks = pgTable(
         planId: uuid("plan_id")
             .notNull()
             .references(() => vantageV2Plans.id, { onDelete: "cascade" }),
-        originReviewId: uuid("origin_review_id").references(() => vantageWeeklyReviewRuns.id),
         topicId: text("topic_id").notNull(),
         parentId: uuid("parent_id"),
         assigneeType: text("assignee_type").notNull(),
         assigneeId: text("assignee_id").notNull(),
         status: text("status").notNull().default("proposed"),
-        outcomeAt: timestamp("outcome_at", { withTimezone: true }),
         version: integer("version").notNull().default(1),
         ciphertext: text("ciphertext").notNull(),
         claimToken: uuid("claim_token"),
         attemptId: uuid("attempt_id"),
         leaseUntil: timestamp("lease_until", { withTimezone: true }),
         attempt: integer("attempt").notNull().default(0),
+        reason: text("reason"),
+        resultCiphertext: text("result_ciphertext"),
+        originReviewId: uuid("origin_review_id").references(() => vantageWeeklyReviewRuns.id),
         nextDispatchAt: timestamp("next_dispatch_at", { withTimezone: true })
             .notNull()
             .defaultNow(),
         automaticDispatches: integer("automatic_dispatches").notNull().default(0),
-        reason: text("reason"),
         questionCiphertext: text("question_ciphertext"),
         answerCiphertext: text("answer_ciphertext"),
         questionAssigneeId: text("question_assignee_id"),
         questionCount: integer("question_count").notNull().default(0),
-        resultCiphertext: text("result_ciphertext"),
+        outcomeAt: timestamp("outcome_at", { withTimezone: true }),
     },
     t => ({
         queue: index("vantage_v2_task_queue").on(t.status, t.leaseUntil),

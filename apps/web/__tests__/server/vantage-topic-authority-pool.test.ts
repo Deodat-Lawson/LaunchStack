@@ -58,6 +58,9 @@ const manifest = {
         hash,
         audience: "company",
         headVersion: version + ":" + version,
+        metadataHash: hash,
+        selectionCutoff: "2026-11-16T00:00:00.000Z",
+        cutoffVersion: version,
     })),
     fixedDependencies: [
         {
@@ -68,6 +71,9 @@ const manifest = {
             purpose: "company-architecture",
             audience: "company",
             headVersion: "101:101",
+            metadataHash: hash,
+            selectionCutoff: "2026-11-16T00:00:00.000Z",
+            cutoffVersion: "101",
         },
     ],
 };
@@ -162,7 +168,7 @@ function installPool(max: number) {
                 if (statement.includes("FROM pdr_ai_v2_document_version_digests")) {
                     // The source-marker EXISTS repeats version/hash placeholders
                     // before the WHERE clause. Drizzle expands each occurrence.
-                    const version = String(params.at(-2));
+                    const version = String(params.at(-3));
                     expect(versions).toContain(version);
                     return [
                         { id: version, headline: content, items: [], source_hash_verified: true },
@@ -181,10 +187,22 @@ function installPool(max: number) {
                         ...source,
                         category: "Shared",
                         head_version: source.version + ":" + source.version,
+                        metadata_hash: hash,
+                        cutoff_version: source.version,
                         company_readable: true,
                         content_hash:
                             source.id === "100" ? canonicalTextHash(fixture.fixedContent) : hash,
                     }));
+                if (statement.startsWith("SELECT d.id,d.category,d.title"))
+                    return [
+                        {
+                            id: params[0],
+                            title: content,
+                            category: "Shared",
+                        head_version: String(params[0]) + ":" + String(params[0]),
+                            content_hash: hash,
+                        },
+                    ];
                 if (statement.includes("AS content_hash")) return [{ content_hash: hash }];
                 if (statement.includes("LEFT JOIN LATERAL"))
                     return [

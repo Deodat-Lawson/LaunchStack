@@ -3,8 +3,6 @@ LOCK TABLE pdr_ai_v2_document,pdr_ai_v2_document_versions,pdr_ai_v2_document_con
 --> statement-breakpoint
 CREATE TABLE pdr_ai_v2_vantage_source_fences (document_id bigint PRIMARY KEY,version bigint NOT NULL DEFAULT 1);
 --> statement-breakpoint
-INSERT INTO pdr_ai_v2_vantage_source_fences(document_id) SELECT id FROM pdr_ai_v2_document;
---> statement-breakpoint
 CREATE FUNCTION pdr_ai_v2_vantage_fence_source_write() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE

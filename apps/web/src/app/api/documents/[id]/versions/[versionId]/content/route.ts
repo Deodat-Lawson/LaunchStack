@@ -16,13 +16,12 @@ import { localeOfRequest } from "~/i18n/server";
 import { translatorFor } from "~/i18n/translate";
 import { and, eq } from "drizzle-orm";
 
-import { db } from "~/server/db";
-import { document, documentVersions } from "@launchstack/store/schema";
+import { withDocumentRead } from "~/server/workspace/document-read";
+import { documentVersions } from "@launchstack/store/schema";
 import { isInternalFileUrl } from "@launchstack/store/crypto";
 import { isPrivateBlobUrl } from "~/server/storage/vercel-blob";
 import { fetchFile, isLocalStorage } from "~/lib/storage";
 import { requireWorkspaceContext } from "~/lib/require-workspace-context";
-import { scopedDocumentWhere } from "~/lib/authz/scope";
 import { storedFileHeaders } from "~/server/security/stored-file-headers";
 import { forwardRangeInit, relayedRangeResponse } from "~/server/storage/byte-range";
 import { mediaMimeFromName } from "~/lib/media-document";
@@ -76,38 +75,28 @@ export async function GET(
             return NextResponse.json({ error: t("invalidVersionId") }, { status: 400 });
         }
 
-        // Scoped in SQL: the document must be in the caller's workspace and
-        // read scope. Mirrors the check used in every other document route.
-        const [doc] = await db
-            .select({ companyId: document.companyId, title: document.title })
-            .from(document)
-            .where(
-                and(
-                    eq(document.id, documentId),
-                    scopedDocumentWhere(ctx.data.companyId, await ctx.data.documentScope())
-                )
-            );
-
-        if (!doc) {
+        const snapshot = await withDocumentRead(ctx.data, documentId, async (tx, doc) => {
+            const [version] = await tx
+                .select({
+                    url: documentVersions.url,
+                    mimeType: documentVersions.mimeType,
+                    versionNumber: documentVersions.versionNumber,
+                })
+                .from(documentVersions)
+                .where(
+                    and(
+                        eq(documentVersions.id, versionId),
+                        eq(documentVersions.documentId, BigInt(documentId))
+                    )
+                );
+            return { doc, version };
+        });
+        if (!snapshot)
             return NextResponse.json(
                 { error: translatorFor(locale, "errors.api")("documentNotFound") },
                 { status: 404 }
             );
-        }
-
-        const [version] = await db
-            .select({
-                url: documentVersions.url,
-                mimeType: documentVersions.mimeType,
-                versionNumber: documentVersions.versionNumber,
-            })
-            .from(documentVersions)
-            .where(
-                and(
-                    eq(documentVersions.id, versionId),
-                    eq(documentVersions.documentId, BigInt(documentId))
-                )
-            );
+        const { doc, version } = snapshot;
 
         if (!version) {
             return NextResponse.json({ error: t("versionNotFound") }, { status: 404 });

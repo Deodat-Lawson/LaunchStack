@@ -85,16 +85,3 @@ END $$;
 CREATE TRIGGER pdr_ai_v2_publish_digest_source
 AFTER INSERT OR UPDATE OF company_id,document_id,version_id,content_hash,format_version,headline,items
 ON pdr_ai_v2_document_version_digests FOR EACH ROW EXECUTE FUNCTION pdr_ai_v2_publish_digest_source();
---> statement-breakpoint
--- Existing digests are admitted only after a one-time exact canonical check.
-INSERT INTO pdr_ai_v2_document_digest_sources(version_id,revision,content_hash)
-        SELECT DISTINCT cached.version_id,1,cached.content_hash
-        FROM pdr_ai_v2_document_version_digests cached
-        JOIN pdr_ai_v2_document_versions v ON v.id=cached.version_id AND v.document_id=cached.document_id
-        JOIN pdr_ai_v2_document d ON d.id=v.document_id AND d.company_id=cached.company_id
-        CROSS JOIN LATERAL (
-            SELECT encode(sha256(convert_to(string_agg(content,E'\n' ORDER BY page_number,line_start,id),'UTF8')),'hex') AS hash
-            FROM pdr_ai_v2_document_context_chunks WHERE version_id=v.id AND document_id=d.id
-            HAVING count(*) BETWEEN 1 AND 1024 AND sum(octet_length(content))+count(*)-1<=140000
-        ) body
-        WHERE cached.content_hash=body.hash AND cached.format_version='doc-digest/1';

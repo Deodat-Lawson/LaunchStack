@@ -39,6 +39,9 @@ export interface FrozenDependency {
     purpose: SourcePurpose;
     audience?: "company" | "actor";
     headVersion?: string;
+    metadataHash?: string;
+    selectionCutoff?: string;
+    cutoffVersion?: string;
 }
 export interface WeeklyReviewQuery {
     (text: string, parameters?: unknown[]): Promise<Record<string, unknown>[]>;

@@ -43,10 +43,10 @@ export const vantageWeeklyReviewRuns = pgTable(
         generationDispatched: boolean("generation_dispatched").notNull().default(false),
         judgeDispatched: boolean("judge_dispatched").notNull().default(false),
         failureCode: text("failure_code"),
-        failureRecord: jsonb("failure_record"),
         reviewVersion: integer("review_version").notNull().default(1),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+        failureRecord: jsonb("failure_record"),
     },
     t => ({
         operation: unique("pdr_ai_v2_vantage_weekly_revi_company_id_owner_id_idempoten_key").on(
@@ -86,17 +86,17 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         ownerId: text("owner_id").notNull(),
         stage: text("stage").notNull(),
         attemptOrdinal: integer("attempt_ordinal").notNull(),
+        messageBytes: integer("message_bytes"),
+        outcome: jsonb("outcome"),
+        startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+        settledAt: timestamp("settled_at", { withTimezone: true }),
         recoverySlot: integer("recovery_slot"),
         recoveryStep: jsonb("recovery_step"),
-        messageBytes: integer("message_bytes"),
         reservedMaximumUsd: numeric("reserved_maximum_usd", { precision: 18, scale: 8 }),
         taskId: uuid("task_id"),
         taskClaimToken: uuid("task_claim_token"),
         taskAttemptId: uuid("task_attempt_id"),
         taskTurn: integer("task_turn"),
-        outcome: jsonb("outcome"),
-        startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
-        settledAt: timestamp("settled_at", { withTimezone: true }),
     },
     t => ({
         history: index("vantage_review_provider_attempt_run").on(
@@ -302,3 +302,10 @@ export const vantageWeeklyReviewActivationEvents = pgTable(
         ),
     })
 );
+
+export const vantageDigestScanCursors = pgTable("vantage_digest_scan_cursors", {
+    scope: text("scope").primaryKey(),
+    lastVersionId: bigint("last_version_id", { mode: "bigint" })
+        .notNull()
+        .default(sql`0`),
+});

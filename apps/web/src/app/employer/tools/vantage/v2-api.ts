@@ -24,6 +24,7 @@ export type V2Task = {
     originReviewId?: string;
     originPlanId?: string;
     originWeek?: string;
+    originTopicTitle?: string;
     question?: string;
     result?: string;
     structuredResult?: {

@@ -5,6 +5,7 @@ import {
 import { createHash } from "node:crypto";
 
 import type { TopicManifest } from "./weekly-review-topic-types";
+import { lockVantageSourceFences } from "./weekly-review-source-fence";
 import { scopeAllowsDocument, type DocumentScope } from "~/lib/authz/scope-types";
 import {
     boundedInternalQuery,
@@ -47,9 +48,12 @@ type SourceSnapshotIdentity = {
     hash: string;
     audience?: string;
     headVersion?: string;
+    metadataHash?: string;
+    selectionCutoff?: string;
+    cutoffVersion?: string;
 };
 
-/** Old snapshots have no reliable audience/head baseline and require regeneration. */
+/** The current facts cannot establish what an older snapshot actually used. */
 function assertCompleteSourceSnapshots(sources: readonly SourceSnapshotIdentity[]): void {
     if (
         sources.some(
@@ -58,21 +62,26 @@ function assertCompleteSourceSnapshots(sources: readonly SourceSnapshotIdentity[
                 !/^[0-9]+$/.test(source.version) ||
                 !/^[a-f0-9]{64}$/.test(source.hash) ||
                 !["company", "actor"].includes(source.audience ?? "") ||
-                !/^[0-9]*:[0-9]+$/.test(source.headVersion ?? "")
+                !/^[0-9]*:[0-9]+$/.test(source.headVersion ?? "") ||
+                !/^[a-f0-9]{64}$/.test(source.metadataHash ?? "") ||
+                !Number.isFinite(Date.parse(source.selectionCutoff ?? "")) ||
+                !/^[0-9]+$/.test(source.cutoffVersion ?? "")
         )
     )
         throw new WeeklyReviewConflict(SOURCE_SNAPSHOT_REGENERATION_REQUIRED);
 }
 
-async function fenceSources(query: WeeklyReviewQuery, sources: readonly SourceSnapshotIdentity[]) {
+async function fenceSources(
+    query: WeeklyReviewQuery,
+    companyId: string,
+    sources: readonly SourceSnapshotIdentity[]
+) {
     assertCompleteSourceSnapshots(sources);
-    if (!sources.length) return;
-    const rows = await query(
-        "SELECT document_id FROM pdr_ai_v2_vantage_source_fences WHERE document_id=ANY($1::bigint[]) ORDER BY document_id FOR SHARE",
-        [sources.map(source => source.id)]
+    await lockVantageSourceFences(
+        query,
+        sources.map(source => source.id),
+        companyId
     );
-    if (rows.length !== new Set(sources.map(source => source.id)).size)
-        throw new WeeklyReviewConflict("source_authority_changed", 403);
 }
 
 /** One statement checks source identity, current audience, head and canonical bytes. */
@@ -85,9 +94,12 @@ export async function assertBatchedSourceSnapshots(
     assertCompleteSourceSnapshots(sources);
     if (!sources.length) return;
     const rows = await query(
-        `WITH wanted AS (SELECT * FROM jsonb_to_recordset($2::text::jsonb) AS x(id bigint,version bigint))
+        `WITH wanted AS (SELECT * FROM jsonb_to_recordset($2::text::jsonb)
+            AS x(id bigint,version bigint,cutoff timestamptz))
          SELECT d.id::text,v.id::text AS version,d.category,
            COALESCE(d.current_version_id::text,'')||':'||(SELECT id::text FROM pdr_ai_v2_document_versions WHERE document_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) AS head_version,
+           encode(sha256(convert_to(jsonb_build_array(d.title,d.category)::text,'UTF8')),'hex') AS metadata_hash,
+           (SELECT id::text FROM pdr_ai_v2_document_versions WHERE document_id=d.id AND created_at<=w.cutoff ORDER BY created_at DESC,id DESC LIMIT 1) AS cutoff_version,
            NOT (EXISTS(SELECT 1 FROM pdr_ai_v2_document_settings WHERE document_id=d.id AND restricted=true)
              OR EXISTS(SELECT 1 FROM pdr_ai_v2_folder_settings f JOIN pdr_ai_v2_category c ON c.id=f.category_id
                        WHERE f.company_id=d.company_id AND f.visibility='restricted'
@@ -96,11 +108,16 @@ export async function assertBatchedSourceSnapshots(
             FROM pdr_ai_v2_document_context_chunks WHERE document_id=d.id AND version_id=v.id) AS content_hash
          FROM wanted w JOIN pdr_ai_v2_document d ON d.id=w.id AND d.company_id=$1::bigint
          JOIN pdr_ai_v2_document_versions v ON v.document_id=d.id AND v.id=w.version
-         WHERE ($3::timestamptz IS NULL OR v.created_at<=$3::timestamptz)`,
+         WHERE v.created_at<=w.cutoff`,
         [
             actor.companyId,
-            JSON.stringify(sources.map(({ id, version }) => ({ id, version }))),
-            cutoff ?? null,
+            JSON.stringify(
+                sources.map(({ id, version, selectionCutoff }) => ({
+                    id,
+                    version,
+                    cutoff: selectionCutoff,
+                }))
+            ),
         ]
     );
     const byVersion = new Map(rows.map(row => [String(row.id) + "@" + String(row.version), row]));
@@ -113,9 +130,11 @@ export async function assertBatchedSourceSnapshots(
                 category: String(row.category),
             }) ||
             row.content_hash !== source.hash ||
-            (source.headVersion !== undefined && row.head_version !== source.headVersion) ||
-            (source.audience !== undefined &&
-                source.audience !== (row.company_readable ? "company" : "actor"))
+            row.head_version !== source.headVersion ||
+            row.metadata_hash !== source.metadataHash ||
+            row.cutoff_version !== source.cutoffVersion ||
+            (cutoff !== undefined && Date.parse(cutoff) !== Date.parse(source.selectionCutoff!)) ||
+            source.audience !== (row.company_readable ? "company" : "actor")
         )
             throw new WeeklyReviewConflict("topic_authority_revoked", 403);
     }
@@ -235,8 +254,10 @@ export function createWeeklyReviewAuthority(
             actor: WeeklyReviewAuthorityActor
         ) => Promise<T>
     ): Promise<T> {
-        return database.transaction(async query => {
-            const { actor } = await fresh(query, expected);
+        return database.transaction(async raw => {
+            await raw("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+            const { query, deadlineAt } = boundedInternalQuery(raw);
+            const { actor } = await fresh(query, expected, false, deadlineAt);
             const rows = await query(
                 "SELECT id,title,category FROM pdr_ai_v2_document WHERE company_id=$1::bigint ORDER BY id DESC LIMIT 500",
                 [actor.companyId]
@@ -279,7 +300,7 @@ export function createWeeklyReviewAuthority(
             } catch (error) {
                 if (
                     error instanceof WeeklyReviewConflict &&
-                    error.code === SOURCE_SNAPSHOT_REGENERATION_REQUIRED
+                    (error.code === SOURCE_SNAPSHOT_REGENERATION_REQUIRED || error.status >= 500)
                 )
                     throw error;
                 throw new WeeklyReviewConflict("topic_authority_revoked", 403);
@@ -292,6 +313,13 @@ export function createWeeklyReviewAuthority(
             requiredIds: string[],
             scopes: WeeklyReviewSourceScopes = {}
         ) {
+            const bounded = boundedInternalQuery(query);
+            await lockVantageSourceFences(
+                bounded.query,
+                [architectureId, ...requiredIds],
+                expected.companyId
+            );
+            query = bounded.query;
             if (
                 Object.keys(scopes).length &&
                 !(options.internalRetrievalV1 && options.scopedEvidenceV2)
@@ -327,6 +355,9 @@ export function createWeeklyReviewAuthority(
             starIds: string[],
             scopes: WeeklyReviewSourceScopes = {}
         ) {
+            const bounded = boundedInternalQuery(query);
+            await lockVantageSourceFences(bounded.query, starIds, expected.companyId);
+            query = bounded.query;
             if (
                 Object.keys(scopes).length &&
                 !(options.internalRetrievalV1 && options.scopedEvidenceV2)
@@ -451,7 +482,7 @@ export function createWeeklyReviewAuthority(
             if (bounded) query = bounded.query;
             const documentDependencies = dependencies.filter(source => source.kind !== "company");
             const snapshots = [...documentDependencies, ...offers];
-            await fenceSources(query, snapshots);
+            await fenceSources(query, expected.companyId, snapshots);
             const { actor, epoch } = await fresh(query, expected, false, bounded?.deadlineAt);
             if (
                 (phase === "dispatch" || phase === "activation" || phase === "exploration") &&

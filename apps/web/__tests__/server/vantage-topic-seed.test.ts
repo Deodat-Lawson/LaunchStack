@@ -16,8 +16,15 @@ it("offers an old explicit watch before the denied recent pool and pins its vers
         metrics: [],
     };
     const query: WeeklyReviewQuery = jest.fn(async (sql, args = []) => {
-        if (sql.startsWith("SELECT DISTINCT ON (v.document_id)"))
-            return [{ document_id: "7", head_version: "71:71" }];
+        if (sql.includes("AS cutoff_version"))
+            return [
+                {
+                    document_id: "7",
+                    head_version: "71:71",
+                    metadata_hash: "a".repeat(64),
+                    cutoff_version: "70",
+                },
+            ];
         if (sql.includes("SELECT DISTINCT document_id")) return [{ id: "7" }];
         if (sql.startsWith("SELECT id,title,guidance"))
             return [{ id: "topic", title: "Readiness", guidance, status: "active", revision: 3 }];
@@ -37,7 +44,7 @@ it("offers an old explicit watch before the denied recent pool and pins its vers
         if (sql.includes("ORDER BY v.created_at")) return [];
         if (sql.includes("SELECT v.id::text AS version, body.text"))
             return [{ version: "70", text: "Old watched source ".repeat(20) }];
-        if (sql.startsWith("SELECT DISTINCT ON (v.document_id)")) return [];
+        if (sql.includes("AS cutoff_version")) return [];
         throw Error(sql);
     });
     const context: WeeklyReviewContext = {
@@ -64,9 +71,16 @@ it("offers an old explicit watch before the denied recent pool and pins its vers
     expect(seed.manifest.topics[0]?.revision).toBe(3);
     expect(seed.manifest.offered[0]).not.toHaveProperty("text");
     expect(seed.manifest.offered[0]?.headVersion).toBe("71:71");
+    expect(seed.manifest.offered[0]).toMatchObject({
+        selectionCutoff: "2026-11-15T00:00:00.000Z",
+        cutoffVersion: "70",
+        metadataHash: "a".repeat(64),
+    });
     expect(seed.documents[0]?.headVersion).toBe("71:71");
-    const candidateCalls = (query as jest.Mock).mock.calls.filter(call =>
-        String(call[0]).includes("FROM pdr_ai_v2_document d")
+    const candidateCalls = (query as jest.Mock).mock.calls.filter(
+        call =>
+            String(call[0]).includes("FROM pdr_ai_v2_document d") &&
+            !String(call[0]).includes("AS cutoff_version")
     );
     expect(
         candidateCalls.every(
@@ -153,7 +167,7 @@ async function lexicalFixture(
                 return [{ version, text }];
             });
         }
-        if (sql.startsWith("SELECT DISTINCT ON (v.document_id)")) return [];
+        if (sql.includes("AS cutoff_version")) return [];
         throw Error(sql);
     });
     const current = {

@@ -371,10 +371,8 @@ jobs:
           for f in $changed; do
             [ -f "$f" ] || continue
             scan="$f"
-            if [ "$f" = "apps/web/drizzle/20261123171354_vantage_topic_first.sql" ]; then
-              scan=$(mktemp)
-              node scripts/ci/vantage-guard-ddl.mjs --ddl-remainder "$f" > "$scan" || exit 1
-            fi
+            scan=$(mktemp)
+            node scripts/ci/vantage-guard-ddl.mjs --ddl-remainder "$f" > "$scan" || exit 1
             if ! grep -q 'launchstack:allow-dml' "$f" \
                && grep -qEi '^[[:space:]]*(UPDATE|INSERT INTO|DELETE FROM|DO \$\$)' "$scan"; then
               echo "::error file=$f::Migration contains DML. Move it to a backfill."

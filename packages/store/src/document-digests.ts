@@ -110,6 +110,10 @@ export async function getDigestsForVersions(input: {
     cachePolicy?: "shared" | "ephemeral";
     /** A queued job can only generate the content it actually claimed. */
     expectedContentHash?: string;
+    expectedCategory?: string;
+    expectedHeadVersion?: string;
+    /** Background jobs require the live workspace Beta gate in the source statement. */
+    requireWorkspaceBeta?: boolean;
     signal?: AbortSignal;
     /** Refresh the actor's current ACL when independent short transactions are used. */
     authorizeDocument?: (document: { id: number; category: string }) => Promise<boolean>;
@@ -119,8 +123,15 @@ export async function getDigestsForVersions(input: {
         input.signal?.throwIfAborted();
         const authorize = async () => {
             const [document] = await input.query(
-                "SELECT d.id,d.category,d.title FROM pdr_ai_v2_document_versions v JOIN pdr_ai_v2_document d ON d.id=v.document_id WHERE v.id=$1::bigint AND d.company_id=$2::bigint",
-                [versionId, input.companyId]
+                `SELECT d.id,d.category,d.title,
+                  COALESCE(d.current_version_id::text,'')||':'||(SELECT id::text FROM pdr_ai_v2_document_versions WHERE document_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) AS head_version,
+                  (SELECT encode(sha256(convert_to(COALESCE(string_agg(content,E'\\n' ORDER BY page_number,line_start,id),''),'UTF8')),'hex') FROM pdr_ai_v2_document_context_chunks WHERE document_id=d.id AND version_id=v.id) AS content_hash
+                 FROM pdr_ai_v2_document_versions v JOIN pdr_ai_v2_document d ON d.id=v.document_id
+                 WHERE v.id=$1::bigint AND d.company_id=$2::bigint
+                  AND (NOT $3::boolean OR EXISTS(SELECT 1 FROM pdr_ai_v2_settings_values settings WHERE settings.company_id=d.company_id AND settings.scope_type='workspace' AND settings.scope_id='' AND settings.key='labs.betaApps' AND settings.value='true'::jsonb))
+                  AND NOT EXISTS(SELECT 1 FROM pdr_ai_v2_document_settings WHERE document_id=d.id AND restricted=true)
+                  AND NOT EXISTS(SELECT 1 FROM pdr_ai_v2_folder_settings f JOIN pdr_ai_v2_category c ON c.id=f.category_id WHERE f.company_id=d.company_id AND f.visibility='restricted' AND (d.category=c.name OR left(d.category,length(c.name)+1)=c.name||'/'))`,
+                [versionId, input.companyId, input.requireWorkspaceBeta ?? false]
             );
             if (!document) return undefined;
             const identity = { id: Number(document.id), category: String(document.category) };
@@ -129,20 +140,34 @@ export async function getDigestsForVersions(input: {
                 (input.authorizeDocument && !(await input.authorizeDocument(identity)))
             )
                 return undefined;
-            const restricted = await input.query(
-                "SELECT 1 FROM pdr_ai_v2_document_settings WHERE document_id=$1::bigint AND restricted=true UNION ALL SELECT 1 FROM pdr_ai_v2_folder_settings f JOIN pdr_ai_v2_category c ON c.id=f.category_id WHERE f.company_id=$2::bigint AND f.visibility='restricted' AND ($3=c.name OR left($3,length(c.name)+1)=c.name||'/')",
-                [document.id, input.companyId, document.category]
-            );
-            return restricted.length ? undefined : document;
+            return document;
         };
         const document = await authorize();
-        if (!document) continue;
+        if (
+            !document ||
+            (input.expectedCategory !== undefined &&
+                document.category !== input.expectedCategory) ||
+            (input.expectedHeadVersion !== undefined &&
+                document.head_version !== input.expectedHeadVersion)
+        )
+            continue;
         const contentHash = await canonicalVersionHash(input.query, versionId);
         if (input.expectedContentHash && input.expectedContentHash !== contentHash) continue;
+        const titleHash = canonicalTextHash(String(document.title));
+        const sameSource = async () => {
+            const current = await authorize();
+            return (
+                current !== undefined &&
+                current.category === document.category &&
+                current.title === document.title &&
+                current.head_version === document.head_version &&
+                current.content_hash === contentHash
+            );
+        };
         const read = () =>
             input.query(
-                "SELECT id,headline,items,EXISTS(SELECT 1 FROM pdr_ai_v2_document_digest_sources verified WHERE verified.version_id=$3::bigint AND verified.content_hash=$4) AS source_hash_verified FROM pdr_ai_v2_document_version_digests WHERE company_id=$1::bigint AND document_id=$2::bigint AND version_id=$3::bigint AND content_hash=$4 AND format_version='doc-digest/1'",
-                [input.companyId, document.id, versionId, contentHash]
+                "SELECT id,headline,items,EXISTS(SELECT 1 FROM pdr_ai_v2_document_digest_sources verified WHERE verified.version_id=$3::bigint AND verified.content_hash=$4) AS source_hash_verified FROM pdr_ai_v2_document_version_digests WHERE company_id=$1::bigint AND document_id=$2::bigint AND version_id=$3::bigint AND content_hash=$4 AND format_version='doc-digest/1' AND input_title_hash=$5",
+                [input.companyId, document.id, versionId, contentHash, titleHash]
             );
         let [cached] = input.cachePolicy === "ephemeral" ? [] : await read();
         if (!cached && input.provider) {
@@ -167,7 +192,7 @@ export async function getDigestsForVersions(input: {
                 Buffer.byteLength(text) > 140000 ||
                 text.length > 120000 ||
                 canonicalTextHash(text) !== contentHash ||
-                !(await authorize())
+                !(await sameSource())
             )
                 continue;
             input.signal?.throwIfAborted();
@@ -177,7 +202,7 @@ export async function getDigestsForVersions(input: {
             );
             input.signal?.throwIfAborted();
             if (
-                !(await authorize()) ||
+                !(await sameSource()) ||
                 (await canonicalVersionHash(input.query, versionId)) !== contentHash
             )
                 continue;
@@ -192,7 +217,17 @@ export async function getDigestsForVersions(input: {
                 continue;
             }
             await input.query(
-                "INSERT INTO pdr_ai_v2_document_version_digests (company_id,document_id,version_id,content_hash,format_version,headline,items) VALUES ($1::bigint,$2::bigint,$3::bigint,$4,'doc-digest/1',$5,$6::jsonb) ON CONFLICT (version_id,content_hash,format_version) DO NOTHING",
+                `INSERT INTO pdr_ai_v2_document_version_digests (company_id,document_id,version_id,content_hash,format_version,headline,items,input_title_hash)
+                 SELECT $1::bigint,$2::bigint,$3::bigint,$4,'doc-digest/1',$5,$6::jsonb,$7
+                 FROM pdr_ai_v2_document d JOIN pdr_ai_v2_document_versions v ON v.document_id=d.id AND v.id=$3::bigint
+                 WHERE d.company_id=$1::bigint AND d.id=$2::bigint AND d.category=$8
+                   AND (NOT $10::boolean OR EXISTS(SELECT 1 FROM pdr_ai_v2_settings_values settings WHERE settings.company_id=d.company_id AND settings.scope_type='workspace' AND settings.scope_id='' AND settings.key='labs.betaApps' AND settings.value='true'::jsonb))
+                   AND encode(sha256(convert_to(d.title,'UTF8')),'hex')=$7
+                   AND COALESCE(d.current_version_id::text,'')||':'||(SELECT id::text FROM pdr_ai_v2_document_versions WHERE document_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1)=$9
+                   AND NOT EXISTS(SELECT 1 FROM pdr_ai_v2_document_settings WHERE document_id=d.id AND restricted=true)
+                   AND NOT EXISTS(SELECT 1 FROM pdr_ai_v2_folder_settings f JOIN pdr_ai_v2_category c ON c.id=f.category_id WHERE f.company_id=d.company_id AND f.visibility='restricted' AND (d.category=c.name OR left(d.category,length(c.name)+1)=c.name||'/'))
+                   AND (SELECT encode(sha256(convert_to(COALESCE(string_agg(content,E'\\n' ORDER BY page_number,line_start,id),''),'UTF8')),'hex') FROM pdr_ai_v2_document_context_chunks WHERE document_id=d.id AND version_id=v.id)=$4
+                 ON CONFLICT (version_id,content_hash,format_version) DO UPDATE SET headline=excluded.headline,items=excluded.items,input_title_hash=excluded.input_title_hash`,
                 [
                     input.companyId,
                     document.id,
@@ -200,13 +235,17 @@ export async function getDigestsForVersions(input: {
                     contentHash,
                     digest.headline,
                     JSON.stringify(digest.items),
+                    titleHash,
+                    document.category,
+                    document.head_version,
+                    input.requireWorkspaceBeta ?? false,
                 ]
             );
             [cached] = await read();
         }
         if (
             cached &&
-            (await authorize()) &&
+            (await sameSource()) &&
             (await canonicalVersionHash(input.query, versionId)) === contentHash
         ) {
             // Provider-free lookups also run in read-only transactions. Only

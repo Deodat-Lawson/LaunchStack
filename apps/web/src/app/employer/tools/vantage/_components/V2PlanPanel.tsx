@@ -30,6 +30,7 @@ import { useVantageFormat } from "../_lib/format";
 
 const SAFE_REASONS = [
     "task_authority_revoked",
+    "task_authority_unavailable",
     "task_deadline",
     "task_execution_failed",
     "task_output_limit",
@@ -559,9 +560,10 @@ function V2TaskEditor({
     const selectedPersonas =
         settings?.personas.filter(persona => settings.personaIds.includes(persona.id)) ?? [];
     const topic = review.report.topics.find(item => item.id === task.topicId);
+    const topicTitle = task.originReviewId ? task.originTopicTitle : topic?.title;
     return (
         <article className="border-line space-y-3 rounded-lg border p-4" aria-label={task.title}>
-            {topic ? <p className="text-ink-3 text-sm">{topic.title}</p> : null}
+            {topicTitle ? <p className="text-ink-3 text-sm">{topicTitle}</p> : null}
             {task.originWeek ? (
                 <p className="text-ink-3 text-sm">
                     {t("carryoverFrom", { week: fmt.dateLong(task.originWeek) })}

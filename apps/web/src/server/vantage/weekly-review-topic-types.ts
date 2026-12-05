@@ -23,6 +23,9 @@ export type TopicProvider = "seeds" | "scripted" | "configured";
 export type TopicSeedReason = "watch" | "carryover" | "question" | "change" | "lane" | "recency";
 export type TopicOffer = {
     headVersion?: string;
+    metadataHash?: string;
+    selectionCutoff?: string;
+    cutoffVersion?: string;
     ref: string;
     id: string;
     version: string;

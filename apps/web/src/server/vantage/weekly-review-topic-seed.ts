@@ -23,8 +23,10 @@ export async function collectTopicSeed(
         configuration: { provider: TopicProvider; scoped: boolean };
         carryover: TopicManifest["carryover"];
         goals?: readonly string[];
+        requireReadyDigests?: boolean;
     }
 ): Promise<TopicSeed> {
+    if (!actor.canMutate) throw new WeeklyReviewConflict("review_mutation_denied", 403);
     const { topics, explicit, carryoverIds } = await resolveTopicCandidateInputs(
         query,
         actor,
@@ -41,6 +43,8 @@ export async function collectTopicSeed(
         explicit,
         carryoverIds,
         fixedIds,
+        requireReadyDigests:
+            input.configuration.provider === "configured" && input.requireReadyDigests,
     });
     const sourceIds = [
         ...new Set(
@@ -109,7 +113,6 @@ export async function collectTopicSeed(
         lane,
         carryover: input.carryover,
     };
-    if (!actor.canMutate) throw new WeeklyReviewConflict("review_mutation_denied", 403);
     return {
         context,
         manifest,

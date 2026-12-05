@@ -1,4 +1,7 @@
-import { canonicalTextHash } from "@launchstack/store/document-digests";
+import {
+    canonicalTextHash,
+    DOCUMENT_DIGEST_FORMAT_VERSION,
+} from "@launchstack/store/document-digests";
 import { rankQuestion } from "@launchstack/pipelines/vantage/question-lexical-ranking";
 import { scopeAllowsDocument } from "~/lib/authz/scope-types";
 import type { WeeklyReviewAuthorityActor } from "./weekly-review-authority";
@@ -12,6 +15,16 @@ import {
 import { WeeklyReviewConflict, type WeeklyReviewQuery } from "./weekly-review-types";
 
 const TOPIC_LEXICAL_CANDIDATE_LIMIT = 256;
+const ASTRAL_CODE_POINT = "[\u{10000}-\u{10ffff}]";
+const ECMASCRIPT_TRIM_CHARACTERS =
+    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+
+export class TopicRankingDigestsPending extends Error {
+    constructor(readonly versionIds: readonly string[]) {
+        super("topic_ranking_digests_pending");
+        this.name = "TopicRankingDigestsPending";
+    }
+}
 
 /** Read cached summaries only after the caller has filtered document authority. */
 async function readyCandidateDigests(
@@ -36,7 +49,7 @@ async function readyCandidateDigests(
              WHERE ordinal<=24
          ) summaries
          WHERE cached.company_id=$1::bigint AND cached.version_id=ANY($2::bigint[])
-           AND cached.format_version='doc-digest/1'
+           AND cached.format_version=$3
            AND cached.input_title_hash=encode(sha256(convert_to(d.title,'UTF8')),'hex')
            AND NOT EXISTS (
                SELECT 1 FROM pdr_ai_v2_document_settings s WHERE s.document_id=d.id AND s.restricted
@@ -46,7 +59,7 @@ async function readyCandidateDigests(
                WHERE f.company_id=d.company_id AND f.visibility='restricted'
                  AND (d.category=c.name OR left(d.category,length(c.name)+1)=c.name||'/')
            )`,
-        [actor.companyId, rows.map(row => String(row.version))]
+        [actor.companyId, rows.map(row => String(row.version)), DOCUMENT_DIGEST_FORMAT_VERSION]
     );
     return new Map(
         digests.map(digest => [
@@ -58,6 +71,39 @@ async function readyCandidateDigests(
         ])
     );
 }
+
+/**
+ * A candidate without a usable parent cannot be offered even with a digest.
+ * Only inspect the already-authorized, unprotected misses from this snapshot.
+ */
+async function missingRankingDigestVersions(
+    query: WeeklyReviewQuery,
+    versionIds: readonly string[]
+): Promise<string[]> {
+    if (!versionIds.length) return [];
+    const rows = await query(
+        `SELECT candidate.version_id::text AS pending_digest_version
+         FROM unnest($1::bigint[]) WITH ORDINALITY AS candidate(version_id,position)
+         JOIN pdr_ai_v2_document_versions v ON v.id=candidate.version_id
+         CROSS JOIN LATERAL (
+             SELECT count(*) AS chunks, sum(octet_length(content))+count(*)-1 AS bytes,
+                    sum(length(content) + CASE WHEN length(content)<200
+                        THEN regexp_count(content COLLATE "C",$3) ELSE 0 END)+count(*)-1 AS code_units,
+                    bool_or(btrim(content,$4)<>'') AS has_text
+             FROM (
+                 SELECT content FROM pdr_ai_v2_document_context_chunks
+                 WHERE version_id=v.id AND document_id=v.document_id
+                 LIMIT 1025
+             ) bounded
+         ) stats
+         WHERE stats.chunks BETWEEN 1 AND 1024 AND stats.bytes<=$2
+           AND stats.code_units>=200 AND stats.has_text
+         ORDER BY candidate.position`,
+        [versionIds, TOPIC_FIRST_LIMITS.parentBytes, ASTRAL_CODE_POINT, ECMASCRIPT_TRIM_CHARACTERS]
+    );
+    return rows.map(row => String(row.pending_digest_version));
+}
+
 const access = (actor: WeeklyReviewAuthorityActor, row: Record<string, unknown>) =>
     scopeAllowsDocument(actor.documentScope, {
         id: Number(row.id),
@@ -125,6 +171,7 @@ export interface TopicCandidateRequest {
     explicit: readonly Record<string, unknown>[];
     carryoverIds: readonly string[];
     fixedIds: ReadonlySet<string>;
+    requireReadyDigests?: boolean;
 }
 
 export interface TopicCandidateProvider {
@@ -201,6 +248,13 @@ export const lexicalTopicCandidateProvider: TopicCandidateProvider = {
         ]);
         const remainingOrder = originalOrder.filter(row => !protectedIds.has(String(row.id)));
         const digests = await readyCandidateDigests(query, actor, remainingOrder);
+        if (input.requireReadyDigests) {
+            const missing = await missingRankingDigestVersions(
+                query,
+                remainingOrder.map(row => String(row.version)).filter(id => !digests.has(id))
+            );
+            if (missing.length) throw new TopicRankingDigestsPending(missing);
+        }
         const relevanceGuidance = [...topics.map(topic => topic.title), guidance].join("\n");
         const cachedCandidates = remainingOrder.flatMap((row, fallbackPosition) => {
             const digest = digests.get(String(row.version));

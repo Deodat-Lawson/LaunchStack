@@ -1,8 +1,13 @@
-import { getDigestsForVersions } from "@launchstack/store/document-digests";
+import {
+    DOCUMENT_DIGEST_FORMAT_VERSION,
+    DOCUMENT_DIGEST_WORK_KEY_SQL,
+    getDigestsForVersions,
+} from "@launchstack/store/document-digests";
 import { betaAppsOn } from "~/server/beta-apps";
 import { inngest } from "~/server/inngest/client";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 import { resolveDocumentDigestProvider } from "./document-digest-provider";
+import { DIGEST_SOURCE_INDEXED_EVENT } from "./document-digest-queue";
 import {
     claimDocumentDigest,
     DIGEST_WORK_ATTEMPT_MS,
@@ -19,7 +24,7 @@ const query = (statement: string, args?: unknown[]) =>
         return execute(statement, args);
     });
 
-type DigestCandidate = {
+export type DigestCandidate = {
     companyId: string;
     versionId: string;
     contentHash: string;
@@ -35,30 +40,39 @@ function backgroundDigestsEnabled() {
 export async function findBackgroundDigestCandidates({
     companyId,
     documentId,
-}: { companyId?: string; documentId?: string } = {}): Promise<DigestCandidate[]> {
+    versionIds,
+}: { companyId?: string; documentId?: string; versionIds?: readonly string[] } = {}): Promise<
+    DigestCandidate[]
+> {
     if (!backgroundDigestsEnabled()) return [];
     const rows = await weeklyReviewDatabase.transaction(async execute => {
         await execute("SET LOCAL statement_timeout='10000ms'");
         await execute("SET LOCAL lock_timeout='1000ms'");
         const scope = JSON.stringify([companyId ?? null, documentId ?? null]);
-        await execute(
-            "INSERT INTO pdr_ai_v2_vantage_digest_scan_cursors(scope,last_version_id) VALUES($1,0) ON CONFLICT DO NOTHING",
-            [scope]
-        );
-        const [cursor] = await execute(
-            "SELECT last_version_id::text AS last_version_id FROM pdr_ai_v2_vantage_digest_scan_cursors WHERE scope=$1 FOR UPDATE",
-            [scope]
-        );
-        const after = typeof cursor?.last_version_id === "string" ? cursor.last_version_id : "0";
-        const page = await execute(
-            "SELECT v.id FROM pdr_ai_v2_document_versions v JOIN pdr_ai_v2_document d ON d.id=v.document_id WHERE v.id>$1::bigint AND ($2::bigint IS NULL OR d.company_id=$2::bigint) AND ($3::bigint IS NULL OR d.id=$3::bigint) ORDER BY v.id LIMIT $4",
-            [after, companyId ?? null, documentId ?? null, BATCH_SIZE]
-        );
+        const targeted = versionIds !== undefined;
+        let after = "0";
+        let next: string | undefined;
+        if (!targeted) {
+            await execute(
+                "INSERT INTO pdr_ai_v2_vantage_digest_scan_cursors(scope,last_version_id) VALUES($1,0) ON CONFLICT DO NOTHING",
+                [scope]
+            );
+            const [cursor] = await execute(
+                "SELECT last_version_id::text AS last_version_id FROM pdr_ai_v2_vantage_digest_scan_cursors WHERE scope=$1 FOR UPDATE",
+                [scope]
+            );
+            if (typeof cursor?.last_version_id === "string") after = cursor.last_version_id;
+            const page = await execute(
+                "SELECT v.id FROM pdr_ai_v2_document_versions v JOIN pdr_ai_v2_document d ON d.id=v.document_id WHERE v.id>$1::bigint AND ($2::bigint IS NULL OR d.company_id=$2::bigint) AND ($3::bigint IS NULL OR d.id=$3::bigint) ORDER BY v.id LIMIT $4",
+                [after, companyId ?? null, documentId ?? null, BATCH_SIZE]
+            );
+            next = page.length === BATCH_SIZE ? String(page[page.length - 1]!.id) : "0";
+        }
         const candidates = await execute(
             `WITH page AS MATERIALIZED (
              SELECT v.id,v.document_id FROM pdr_ai_v2_document_versions v
              JOIN pdr_ai_v2_document d ON d.id=v.document_id
-             WHERE v.id>$4::bigint AND ($1::bigint IS NULL OR d.company_id=$1)
+             WHERE v.id>$4::bigint AND ($5::bigint[] IS NULL OR v.id=ANY($5::bigint[])) AND ($1::bigint IS NULL OR d.company_id=$1)
                AND ($2::bigint IS NULL OR d.id=$2)
              ORDER BY v.id LIMIT $3
            ) SELECT d.company_id,v.id,d.category,body.content_hash,
@@ -92,22 +106,30 @@ export async function findBackgroundDigestCandidates({
              AND NOT EXISTS (
                  SELECT 1 FROM pdr_ai_v2_document_version_digests ready
                  WHERE ready.version_id=v.id AND ready.content_hash=body.content_hash
-                   AND ready.format_version='doc-digest/1'
+                   AND ready.format_version='${DOCUMENT_DIGEST_FORMAT_VERSION}'
+                   AND EXISTS(SELECT 1 FROM pdr_ai_v2_document_digest_sources verified WHERE verified.version_id=v.id AND verified.content_hash=body.content_hash)
                    AND ready.input_title_hash=encode(sha256(convert_to(d.title,'UTF8')),'hex')
              )
              AND NOT EXISTS (
                  SELECT 1 FROM pdr_ai_v2_vantage_digest_work work
-                 WHERE work.version_id=v.id AND work.content_hash=body.content_hash
+                 WHERE work.version_id=v.id AND work.content_hash=${DOCUMENT_DIGEST_WORK_KEY_SQL.replace("$2::text", "body.content_hash::text")}
                    AND (work.attempts>=3 OR work.next_attempt_at>clock_timestamp())
              )
            ORDER BY v.id
            LIMIT $3`,
-            [companyId ?? null, documentId ?? null, BATCH_SIZE, after]
+            [
+                companyId ?? null,
+                documentId ?? null,
+                BATCH_SIZE,
+                after,
+                versionIds ?? null,
+            ]
         );
-        await execute(
-            "UPDATE pdr_ai_v2_vantage_digest_scan_cursors SET last_version_id=$2::bigint WHERE scope=$1",
-            [scope, page.length === BATCH_SIZE ? String(page[page.length - 1]!.id) : "0"]
-        );
+        if (next !== undefined)
+            await execute(
+                "UPDATE pdr_ai_v2_vantage_digest_scan_cursors SET last_version_id=$2::bigint WHERE scope=$1",
+                [scope, next]
+            );
         return candidates;
     });
     return rows.map(row => ({
@@ -148,13 +170,6 @@ export async function generateBackgroundDigest(candidate: DigestCandidate) {
     } finally {
         await settleDocumentDigest(query, versionId, contentHash, token, ready);
     }
-}
-
-const DIGEST_SOURCE_INDEXED_EVENT = "vantage/document-digest.source-indexed" as const;
-
-export async function wakeDocumentDigest(companyId: string, documentId: string) {
-    if (!backgroundDigestsEnabled()) return;
-    await inngest.send({ name: DIGEST_SOURCE_INDEXED_EVENT, data: { companyId, documentId } });
 }
 
 export const vantageDocumentDigestBackfillJob = inngest.createFunction(

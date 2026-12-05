@@ -58,6 +58,8 @@ import {
 } from "./weekly-review-topic-types";
 import { weeklyReviewTestPorts } from "./weekly-review-test-provider";
 import { weeklyReviewGenerationReasoningControl } from "./weekly-review-generation-effort";
+import { prepareTopicRankingContext } from "./weekly-review-ranking-preparation";
+import { enqueueRankingDocumentDigests } from "./document-digest-queue";
 import {
     allowSharedJudgeDeployment,
     judgeDeploymentDiagnostics,
@@ -209,22 +211,35 @@ export async function generateWeeklyReview(
     const v2 = vantageV2Enabled();
     const identity = { candidateId: randomUUID(), asOf: new Date().toISOString() };
     stage("gathering");
-    let contextTimer: ReturnType<typeof setTimeout> | undefined;
-    const context = await Promise.race([
-        authority.collectWeeklyReviewContext(actor, args.weekStart, identity, {
-            provider: topicProvider,
-            ...(v2 ? { v2 } : {}),
-            expectedActiveId: args.expectedActiveId,
-            carryover: query => repository.topicCarryover(query, actor, args.weekStart),
-        }),
-        new Promise<never>((_, reject) => {
-            contextTimer = setTimeout(
-                () => reject(new WeeklyReviewConflict("review_deadline_exceeded", 503)),
-                Math.max(0, gatheringDeadlineAt - Date.now())
+    const { context, preparationDeadlineAt: rankingDeadlineAt } = await prepareTopicRankingContext(
+        async rankingDeadline => {
+            let contextTimer: ReturnType<typeof setTimeout> | undefined;
+            const deadline = rankingDeadline === undefined
+                ? gatheringDeadlineAt
+                : Math.min(rankingDeadline, Date.now() + GATHER_CONTEXT_LIMIT_MS);
+            const timeout = () => new WeeklyReviewConflict(
+                deadline === rankingDeadline ? "topic_digest_failed:timeout" : "review_deadline_exceeded",
+                503
             );
-        }),
-    ]).finally(() => clearTimeout(contextTimer));
-    checkGatheringDeadline();
+            const collected = await Promise.race([
+                authority.collectWeeklyReviewContext(actor, args.weekStart, identity, {
+                    provider: topicProvider,
+                    requireReadyDigests: topicProvider === "configured",
+                    ...(v2 ? { v2 } : {}),
+                    expectedActiveId: args.expectedActiveId,
+                    carryover: query => repository.topicCarryover(query, actor, args.weekStart),
+                }),
+                new Promise<never>((_, reject) => {
+                    contextTimer = setTimeout(() => reject(timeout()), Math.max(0, deadline - Date.now()));
+                }),
+            ]).finally(() => clearTimeout(contextTimer));
+            if (Date.now() >= deadline) throw timeout();
+            return collected;
+        },
+        ids => enqueueRankingDocumentDigests(actor.companyId, ids),
+        count => stage("preparing", count),
+        REVIEW_DIGEST_PREPARATION_LIMIT_MS
+    );
     const seed = context.topicSeed;
     if (!seed) throw new WeeklyReviewConflict("topic_seed_required");
     seed.manifest.configuration = {
@@ -250,7 +265,7 @@ export async function generateWeeklyReview(
     );
     if (!reserved.created) return replay(reserved);
     input.candidateId = reserved.id;
-    const preparationDeadlineAt = Date.now() + REVIEW_DIGEST_PREPARATION_LIMIT_MS;
+    const preparationDeadlineAt = rankingDeadlineAt ?? Date.now() + REVIEW_DIGEST_PREPARATION_LIMIT_MS;
     // Only exploration, generation, Judge, and admission spend this clock.
     let runDeadlineAt = Number.POSITIVE_INFINITY;
     let failureStage: WeeklyReviewFailureStage = "prepare";

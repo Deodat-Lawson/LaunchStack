@@ -237,7 +237,7 @@ export type AssistantConversationFollowUpEvent = {
 export type Events =
     | {
           name: "vantage/document-digest.source-indexed";
-          data: { companyId: string; documentId: string };
+          data: { companyId: string; documentId?: string; versionIds?: string[] };
       }
     | { name: "vantage/task.requested"; data: { taskId: string } }
     | {

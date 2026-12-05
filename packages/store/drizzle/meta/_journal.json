@@ -71,6 +71,13 @@
       "when": 1796506095298,
       "tag": "20261205212815_digest_input_title",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796513534179,
+      "tag": "20261205233214_document_digest_managed_formats",
+      "breakpoints": true
     }
   ]
 }

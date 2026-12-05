@@ -34,8 +34,28 @@ test.each([24, 7, 0])(
                 ?.args
         ).toEqual([JSON.stringify(["1", null]), count === 24 ? "124" : "0"]);
         const scan = calls.find(call => call.sql.includes("WITH page AS MATERIALIZED"))!;
-        expect(scan.args).toEqual(["1", null, 24, "100"]);
+        expect(scan.args).toEqual(["1", null, 24, "100", null]);
         expect(scan.sql.indexOf("LIMIT $3")).toBeLessThan(scan.sql.indexOf("CROSS JOIN LATERAL"));
         expect(scan.sql).toContain("ready.input_title_hash");
     }
 );
+
+test("an explicit ranking batch is scanned without advancing the scheduled cursor", async () => {
+    const execute = jest.fn(async (_sql: string, _args?: unknown[]) => []);
+    jest.mocked(weeklyReviewDatabase.transaction).mockImplementation(async work =>
+        work(execute as WeeklyReviewQuery)
+    );
+    await findBackgroundDigestCandidates({ companyId: "1", versionIds: ["13", "14"] });
+    expect(execute).toHaveBeenCalledWith(expect.stringContaining("WITH page AS MATERIALIZED"), [
+        "1",
+        null,
+        24,
+        "0",
+        ["13", "14"],
+    ]);
+    expect(
+        execute.mock.calls.some(call =>
+            String(call[0]).includes("pdr_ai_v2_vantage_digest_scan_cursors")
+        )
+    ).toBe(false);
+});

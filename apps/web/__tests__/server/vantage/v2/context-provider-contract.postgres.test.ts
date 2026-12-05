@@ -1,6 +1,10 @@
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import {
+    canonicalTextHash,
+    DOCUMENT_DIGEST_FORMAT_VERSION,
+} from "@launchstack/store/document-digests";
+import {
     lexicalTopicCandidateProvider,
     resolveTopicCandidateInputs,
 } from "~/server/vantage/weekly-review-candidate-provider";
@@ -101,18 +105,66 @@ pg("real PostgreSQL Vantage context contracts", () => {
             );
             const baseline = await resolveTopicCandidateInputs(query, actor, asOf, "unavailable");
             expect(baseline.topics).toHaveLength(1);
-            const result = await lexicalTopicCandidateProvider.retrieve(query, {
+            const request = {
                 ...baseline,
                 actor,
                 week,
                 cutoff: asOf,
                 goals: ["Rollback evidence"],
-                fixedIds: new Set(),
-            });
+                fixedIds: new Set<string>(),
+            };
+            const result = await lexicalTopicCandidateProvider.retrieve(query, request);
             expect(result.documents.map(({ id, reason }) => ({ id, reason }))).toEqual([
                 { id: "1", reason: "question" },
                 { id: "2", reason: "recency" },
             ]);
+
+            const rankReady = { ...request, requireReadyDigests: true };
+            const setSecondBody = (body: string) =>
+                query(
+                    "UPDATE pdr_ai_v2_document_context_chunks SET content=$1 WHERE version_id=22",
+                    [body]
+                );
+            const expectPending = async (versionIds: string[]) => {
+                const withoutBodyAcquisition: WeeklyReviewQuery = (statement, parameters) => {
+                    expect(statement).not.toContain("SELECT v.id::text AS version, body.text");
+                    return query(statement, parameters);
+                };
+                await expect(
+                    lexicalTopicCandidateProvider.retrieve(withoutBodyAcquisition, rankReady)
+                ).rejects.toMatchObject({ name: "TopicRankingDigestsPending", versionIds });
+            };
+
+            await setSecondBody("🧭".repeat(100));
+            await expectPending(["22", "21"]);
+            await setSecondBody("🧭".repeat(99));
+            await expectPending(["21"]);
+            await setSecondBody("\u00a0\u3000".repeat(120));
+            await expectPending(["21"]);
+
+            const hash = canonicalTextHash("Rollback gate and evidence. ".repeat(20));
+            await query(
+                `INSERT INTO pdr_ai_v2_document_version_digests VALUES
+                 (21,1,101,$1,'doc-digest/0','Rollback gate','[]','')`,
+                [hash]
+            );
+            await query("INSERT INTO pdr_ai_v2_document_digest_sources VALUES(21,0,$1)", [hash]);
+            await expectPending(["21"]);
+            await query("UPDATE pdr_ai_v2_document_version_digests SET format_version=$1", [
+                DOCUMENT_DIGEST_FORMAT_VERSION,
+            ]);
+            await expectPending(["21"]);
+            await query("UPDATE pdr_ai_v2_document_version_digests SET input_title_hash=$1", [
+                canonicalTextHash("Rollback gate"),
+            ]);
+            await query("UPDATE pdr_ai_v2_document_digest_sources SET content_hash=NULL");
+            await expectPending(["21"]);
+            await query("UPDATE pdr_ai_v2_document_digest_sources SET content_hash=$1", [hash]);
+            expect(
+                (await lexicalTopicCandidateProvider.retrieve(query, rankReady)).documents.map(
+                    document => document.id
+                )
+            ).toEqual(["1"]);
         }));
 
     it("isolates previous tasks to the owner and orders unresolved work before completed work", () =>

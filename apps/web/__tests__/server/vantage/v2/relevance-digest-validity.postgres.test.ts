@@ -42,16 +42,18 @@ const fixtureUrl = process.env.VANTAGE_WEEKLY_SLICE_PG_URL;
                 content_hash varchar(64),format_version text,headline text,items jsonb,
                 UNIQUE(version_id,content_hash,format_version));
         `);
-        const migration = readFileSync(
-            join(
-                process.cwd(),
-                "../../packages/store/drizzle/20261205203949_document_digest_sources.sql"
-            ),
-            "utf8"
-        ).replaceAll('"public".', `"${schema}".`);
         await reader.begin(async tx => {
-            for (const statement of migration.split("--> statement-breakpoint"))
-                if (statement.trim()) await tx.unsafe(statement);
+            for (const filename of [
+                "20261205203949_document_digest_sources.sql",
+                "20261205233214_document_digest_managed_formats.sql",
+            ]) {
+                const migration = readFileSync(
+                    join(process.cwd(), "../../packages/store/drizzle", filename),
+                    "utf8"
+                ).replaceAll('"public".', `"${schema}".`);
+                for (const statement of migration.split("--> statement-breakpoint"))
+                    if (statement.trim()) await tx.unsafe(statement);
+            }
         });
     });
 
@@ -80,14 +82,19 @@ const fixtureUrl = process.env.VANTAGE_WEEKLY_SLICE_PG_URL;
         expect(await sourceHash("11")).toBe(canonicalTextHash(initialText));
     });
 
-    async function cacheDigest(sql: ReturnType<typeof postgres>, version: string, hash: string) {
+    async function cacheDigest(
+        sql: ReturnType<typeof postgres>,
+        version: string,
+        hash: string,
+        format = "doc-digest/1"
+    ) {
         await sql.unsafe(
             `INSERT INTO pdr_ai_v2_document_version_digests
                 (company_id,document_id,version_id,content_hash,format_version,headline,items)
-             SELECT 101,document_id,id,$2,'doc-digest/1','Cached headline','[]'::jsonb
+             SELECT 101,document_id,id,$2,$3,'Cached headline','[]'::jsonb
              FROM pdr_ai_v2_document_versions WHERE id=$1::bigint
              ON CONFLICT(version_id,content_hash,format_version) DO UPDATE SET headline=excluded.headline`,
-            [version, hash]
+            [version, hash, format]
         );
     }
 
@@ -185,6 +192,19 @@ const fixtureUrl = process.env.VANTAGE_WEEKLY_SLICE_PG_URL;
         expect(await register(reader, "101", "1", "999", hash)).toBe(false);
         expect(await register(reader, "101", "1", "11", hash)).toBe(true);
         expect(await sourceHash("11")).toBe(hash);
+    });
+
+    it("registers a successor digest format against the same exact canonical source", async () => {
+        await writer.unsafe(
+            "UPDATE pdr_ai_v2_document_context_chunks SET content='Replacement passage.' WHERE id=111"
+        );
+        const current = await canonicalHash("11");
+        await cacheDigest(reader, "11", canonicalTextHash(initialText), "doc-digest/2");
+        expect(await sourceHash("11")).toBeNull();
+        await cacheDigest(reader, "11", current, "unrelated/2");
+        expect(await sourceHash("11")).toBeNull();
+        await cacheDigest(reader, "11", current, "doc-digest/2");
+        expect(await sourceHash("11")).toBe(current);
     });
 
     it("keeps a valid marker when an unrelated stale digest is registered", async () => {

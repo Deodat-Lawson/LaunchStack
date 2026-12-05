@@ -38,5 +38,7 @@ test("reconstruction applies source fences, task outcomes and obsolete function 
     assert.equal((guards.match(/CREATE TRIGGER vantage_source_fence/g) ?? []).length, 3);
     assert.match(guards, /CREATE TRIGGER vantage_v2_task_outcome_time/);
     assert.match(guards, /CREATE FUNCTION pdr_ai_v2_register_digest_source/);
+    assert.match(guards, /CREATE OR REPLACE FUNCTION pdr_ai_v2_register_digest_source/);
+    assert.match(guards, /CREATE OR REPLACE FUNCTION pdr_ai_v2_publish_digest_source/);
     assert.match(guards, /DROP FUNCTION pdr_ai_v2_vantage_bump_context_chunk_inserts\(\);/);
 });

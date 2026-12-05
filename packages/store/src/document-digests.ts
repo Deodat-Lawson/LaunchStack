@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
 
+/** Bump whenever the digest format, provider contract, or required input fields change. */
+export const DOCUMENT_DIGEST_FORMAT_VERSION = "doc-digest/1";
+export const DOCUMENT_DIGEST_WORK_KEY_SQL = `encode(sha256(convert_to(jsonb_build_array(
+    $2::text,'${DOCUMENT_DIGEST_FORMAT_VERSION}',d.title,d.category,
+    COALESCE(d.current_version_id::text,''),
+    (SELECT id::text FROM pdr_ai_v2_document_versions WHERE document_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1)
+)::text,'UTF8')),'hex')`;
+
 export type DocumentQuery = (
     sql: string,
     parameters?: unknown[]
@@ -45,7 +53,7 @@ export type DocumentDigest = {
     id: string;
     versionId: string;
     contentHash: string;
-    formatVersion: "doc-digest/1";
+    formatVersion: typeof DOCUMENT_DIGEST_FORMAT_VERSION;
     headline: string;
     items: DigestItem[];
 };
@@ -166,7 +174,7 @@ export async function getDigestsForVersions(input: {
         };
         const read = () =>
             input.query(
-                "SELECT id,headline,items,EXISTS(SELECT 1 FROM pdr_ai_v2_document_digest_sources verified WHERE verified.version_id=$3::bigint AND verified.content_hash=$4) AS source_hash_verified FROM pdr_ai_v2_document_version_digests WHERE company_id=$1::bigint AND document_id=$2::bigint AND version_id=$3::bigint AND content_hash=$4 AND format_version='doc-digest/1' AND input_title_hash=$5",
+                `SELECT id,headline,items,EXISTS(SELECT 1 FROM pdr_ai_v2_document_digest_sources verified WHERE verified.version_id=$3::bigint AND verified.content_hash=$4) AS source_hash_verified FROM pdr_ai_v2_document_version_digests WHERE company_id=$1::bigint AND document_id=$2::bigint AND version_id=$3::bigint AND content_hash=$4 AND format_version='${DOCUMENT_DIGEST_FORMAT_VERSION}' AND input_title_hash=$5`,
                 [input.companyId, document.id, versionId, contentHash, titleHash]
             );
         let [cached] = input.cachePolicy === "ephemeral" ? [] : await read();
@@ -211,14 +219,14 @@ export async function getDigestsForVersions(input: {
                     id: "ephemeral:" + versionId + ":" + contentHash,
                     versionId,
                     contentHash,
-                    formatVersion: "doc-digest/1",
+                    formatVersion: DOCUMENT_DIGEST_FORMAT_VERSION,
                     ...digest,
                 });
                 continue;
             }
             await input.query(
                 `INSERT INTO pdr_ai_v2_document_version_digests (company_id,document_id,version_id,content_hash,format_version,headline,items,input_title_hash)
-                 SELECT $1::bigint,$2::bigint,$3::bigint,$4,'doc-digest/1',$5,$6::jsonb,$7
+                 SELECT $1::bigint,$2::bigint,$3::bigint,$4,'${DOCUMENT_DIGEST_FORMAT_VERSION}',$5,$6::jsonb,$7
                  FROM pdr_ai_v2_document d JOIN pdr_ai_v2_document_versions v ON v.document_id=d.id AND v.id=$3::bigint
                  WHERE d.company_id=$1::bigint AND d.id=$2::bigint AND d.category=$8
                    AND (NOT $10::boolean OR EXISTS(SELECT 1 FROM pdr_ai_v2_settings_values settings WHERE settings.company_id=d.company_id AND settings.scope_type='workspace' AND settings.scope_id='' AND settings.key='labs.betaApps' AND settings.value='true'::jsonb))
@@ -261,7 +269,7 @@ export async function getDigestsForVersions(input: {
                 id: String(cached.id),
                 versionId,
                 contentHash,
-                formatVersion: "doc-digest/1",
+                formatVersion: DOCUMENT_DIGEST_FORMAT_VERSION,
                 headline: String(cached.headline),
                 items: cached.items as DigestItem[],
             });

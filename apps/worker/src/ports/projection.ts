@@ -15,7 +15,7 @@ import { countFacts, refreshForDocument } from "@launchstack/pipelines/company-m
 import { generateStructured } from "~/lib/llm";
 import { uploaderOfDocument, uploaderOrNull } from "~/server/ai-usage/uploader";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
-import { wakeDocumentDigest } from "~/server/vantage/document-digest-worker";
+import { wakeDocumentDigest } from "~/server/vantage/document-digest-queue";
 
 export function createCompanyProjectionPort(logger: LoggerPort): CompanyProjectionPort {
     return {

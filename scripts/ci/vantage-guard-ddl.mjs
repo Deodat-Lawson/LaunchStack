@@ -20,6 +20,8 @@ export function extractReviewedGuardDDL(body, path = MIGRATION) {
 export const REVIEWED_MIGRATIONS = {
     "packages/store/drizzle/20261205203949_document_digest_sources.sql":
         "0e0fd42566eba354fc3637eb3a9a72ebfaf69784efee7c86d5e0f171e3489329",
+    "packages/store/drizzle/20261205233214_document_digest_managed_formats.sql":
+        "852e4c9ca002fe8aeec54b72982b77d3b6934eb15577ee27bf306d15a27ea379",
     "apps/web/drizzle/20261123171354_vantage_topic_first.sql":
         "43bcbca5b25a24e1cc611a2cc616fea4c39b2ae68c0d49225c0b241d33c754af",
     "apps/web/drizzle/20261129075212_vantage_authority_batch_context_inserts.sql":
@@ -38,7 +40,7 @@ export function extractGuardMigration(body, path) {
     if (path === MIGRATION) return extractReviewedGuardDDL(normalized, path);
     const statements = normalized.split("--> statement-breakpoint");
     const isGuard = statement =>
-        /^(?:--[^\n]*\n|\s)*(?:CREATE (?:FUNCTION|TRIGGER)|DROP (?:FUNCTION|TRIGGER))\b/.test(
+        /^(?:--[^\n]*\n|\s)*(?:CREATE (?:OR REPLACE )?(?:FUNCTION|TRIGGER)|DROP (?:FUNCTION|TRIGGER))\b/.test(
             statement
         );
     return {

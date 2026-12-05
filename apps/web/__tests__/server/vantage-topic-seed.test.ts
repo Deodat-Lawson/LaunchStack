@@ -1,5 +1,6 @@
 ﻿import { collectTopicSeed } from "~/server/vantage/weekly-review-topic-seed";
 import type { WeeklyReviewAuthorityActor } from "~/server/vantage/weekly-review-authority";
+import type { TopicProvider } from "~/server/vantage/weekly-review-topic-types";
 import type { WeeklyReviewContext, WeeklyReviewQuery } from "~/server/vantage/weekly-review-types";
 const actor = {
     companyId: "1",
@@ -102,6 +103,10 @@ async function lexicalFixture(
         fixed?: string;
         digests?: Record<string, { headline: string; summary?: string }>;
         texts?: Record<string, string>;
+        provider?: TopicProvider;
+        requireReadyDigests?: boolean;
+        inspected?: string[];
+        requested?: string[];
     } = {}
 ) {
     const rows = Array.from({ length: options.count ?? 71 }, (_, index) => ({
@@ -123,7 +128,7 @@ async function lexicalFixture(
             ).padEnd(options.textBytes ?? 500, "x"),
         ])
     );
-    const requested: string[] = [];
+    const requested = options.requested ?? [];
     let loadedBytes = 0;
     const query: WeeklyReviewQuery = jest.fn(async (sql, args = []) => {
         if (sql.includes("SELECT DISTINCT document_id"))
@@ -156,6 +161,20 @@ async function lexicalFixture(
             return Object.entries(options.digests ?? {})
                 .filter(([version]) => (args[1] as string[]).includes(version))
                 .map(([version, digest]) => ({ version, ...digest }));
+        }
+        if (sql.includes("AS pending_digest_version")) {
+            const versions = args[0] as string[];
+            options.inspected?.push(...versions);
+            return versions
+                .filter(version => {
+                    const text = texts.get(version)!;
+                    return (
+                        text.trim() &&
+                        text.length >= 200 &&
+                        Buffer.byteLength(text) <= Number(args[1])
+                    );
+                })
+                .map(version => ({ pending_digest_version: version }));
         }
         if (sql.includes("SELECT v.id::text AS version, body.text")) {
             const versions = args[0] as string[];
@@ -210,7 +229,8 @@ async function lexicalFixture(
         policyRevision: 1,
         roleRevision: null,
         expectedActiveId: null,
-        configuration: { provider: "seeds", scoped: false },
+        configuration: { provider: options.provider ?? "seeds", scoped: false },
+        requireReadyDigests: options.requireReadyDigests,
         goals: options.goals,
         carryover: options.carryover
             ? { priorRunId: "prior", reviewVersion: 1, seedIds: options.carryover }
@@ -372,6 +392,45 @@ it("keeps cache misses in their fallback acquisition positions", async () => {
     expect(next.requested.slice(1, 49)).toEqual(old.requested.slice(1, 49));
     expect(next.seed.documents.some(document => document.id === "11")).toBe(true);
 });
+
+it("waits for only authorized and usable ranking misses before acquiring candidate bodies", async () => {
+    const inspected: string[] = [];
+    const requested: string[] = [];
+    await expect(
+        lexicalFixture({
+            count: 9,
+            provider: "configured",
+            requireReadyDigests: true,
+            inspected,
+            requested,
+            watched: ["8"],
+            carryover: ["7"],
+            changed: ["9"],
+            fixed: "6",
+            denied: [5],
+            digests: { "4": { headline: "Ready document" } },
+            textBytes: 0,
+            texts: { "1": "x".repeat(500), "3": "x".repeat(40001) },
+        })
+    ).rejects.toMatchObject({ name: "TopicRankingDigestsPending", versionIds: ["1"] });
+    expect(inspected).toEqual(["3", "2", "1"]);
+    expect(requested).toEqual([]);
+});
+
+it.each(["seeds", "scripted"] as const)(
+    "does not require cached ranking digests in %s mode",
+    async provider => {
+        const inspected: string[] = [];
+        const { seed } = await lexicalFixture({
+            provider,
+            requireReadyDigests: true,
+            inspected,
+            count: 5,
+        });
+        expect(inspected).toEqual([]);
+        expect(seed.documents).toHaveLength(5);
+    }
+);
 
 it("uses goal relevance for a complete warm shortlist without oversampling lower ranked bodies", async () => {
     const { seed, requested } = await lexicalFixture({

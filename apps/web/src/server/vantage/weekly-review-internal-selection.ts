@@ -251,6 +251,7 @@ export async function collectInternalWeeklyReviewContext(
     scopedEnabled = false,
     topic?: {
         provider: TopicProvider;
+        requireReadyDigests?: boolean;
         expectedActiveId: string | null;
         v2?: boolean;
         carryover(query: WeeklyReviewQuery): Promise<TopicManifest["carryover"]>;
@@ -366,6 +367,7 @@ export async function collectInternalWeeklyReviewContext(
                     null,
                 expectedActiveId: topic.expectedActiveId,
                 configuration: { provider: topic.provider, scoped: scopedEnabled },
+                requireReadyDigests: topic.requireReadyDigests,
                 carryover: await topic.carryover(query),
                 ...(settings?.goals.length ? { goals: settings.goals } : {}),
             });

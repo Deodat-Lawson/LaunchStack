@@ -1090,3 +1090,7 @@ The two-week baseline was restored from the checksum-verified seed at `60b34659e
 - **Scorer.** Azure agreed on 32/40 Harborlight claim labels. Northstar scored 45.6% support and 28.75% weighted coverage of the historical rubric.
 - **Final verification.** Typecheck, lint and both full suites passed. Jest exited naturally, one question round trip submitted on attempt two, and the presentation baseline was restored.
 - **Verified code HEAD.** `eadab00f683f83760e9c37496f7c1a695088751f`. This report adds only verification results to that commit.
+
+## Relevance-first candidate loading · December 5 follow-up
+
+The exact-version digest ranking in `757ff1938d92139e7b545804aed846c21c495d94` offered all five historical sources in all ten Northstar reviews. Four briefs were admitted, with 92.31% automated claim support and 70% historical coverage. The prior run admitted eight with 81.6% support and 28.75% coverage. Manual coverage on the first and last admissions was 40% and 70%. Harborlight admitted four of five against its earlier ten of ten. Incremental review and scoring spend settled at $0.19617350, with zero unresolved requests. [Full retrieval, admission and quality results](vantage-retrieval-funnel-20261205.md#relevance-first-loading-and-live-comparison)

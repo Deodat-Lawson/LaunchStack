@@ -18,22 +18,28 @@ and opened, renamed, moved and deleted through the same controls.
 Everything a map opens is a tab of the workspace's centre, like any other
 source or Studio app.
 
-| Surface | Where                                                  | What it is                                                                                                  |
-| ------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Preview | A tab named after the map                              | The workspace viewer showing the live canvas read-only (`ui/MindmapPreview`), with **Edit**                 |
-| Editor  | The **Mindmap** tab, `?source=m<id>&edit=1` while open | `MindmapEditor` in the workspace's centre; the rail stays. One map at a time; never restored on reload      |
-| Create  | Sidebar → **Add knowledge → Mindmap**                  | Picks a template, creates the row, opens the editor in place                                                |
-| Create  | Studio → **Mindmap**                                   | Opens the Mindmap tab on its "New mindmap" page                                                             |
-| Link    | `/employer/documents?source=m<id>`                     | A way in, not an address: opens the preview tab and drops the param. `&present=1` opens it in the presenter |
+| Surface | Where                                                         | What it is                                                                                                  |
+| ------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Preview | A tab named after the map                                     | The workspace viewer showing the live canvas read-only (`ui/MindmapPreview`), with **Edit**                 |
+| Editor  | The same tab, in place of the preview; `?source=m<id>&edit=1` | `MindmapEditor` in the workspace's centre; the rail stays. One map at a time; never restored on reload      |
+| Create  | Sidebar → **Add knowledge → Mindmap**                         | Picks a template, creates the row, opens the map's tab in its editor                                        |
+| Create  | Studio → **Mindmap**                                          | Opens the Mindmap tab on its "New mindmap" page                                                             |
+| Link    | `/employer/documents?source=m<id>`                            | A way in, not an address: opens the preview tab and drops the param. `&present=1` opens it in the presenter |
 
-How you leave the editor decides what stays open. Its **Back** button saves,
-lets go of the map and brings the preview tab forward. The browser's back
-button also brings the preview forward but keeps the editor open in its tab
-behind, undo history and all, so a stray swipe costs nothing; closing the
-preview then shows the editor again, and closing the Mindmap tab lets go.
-With the Mindmap tab in front, ⌘K is the editor's palette, except while the
-focus is in the tab strip (where closing or picking a tab leaves it): the strip
-is the workspace's, so there ⌘K opens "Jump to anything".
+**Edit** turns the map's tab into its editor; it never opens another tab.
+How you leave the editor decides what stays mounted. Its **Back** button
+saves, lets go of the map and shows the preview in the same tab, read afresh.
+The browser's back button also shows the preview but parks the editor behind
+it, mounted and hidden, undo history and all, so a stray swipe costs nothing:
+**Edit** brings it back as it was, and the preview reads the map again when
+the parked editor's last save lands. Closing the tab lets go of both. With the
+editor in front, ⌘K is the editor's palette, except while the focus is in the
+tab strip (where closing or picking a tab leaves it): the strip is the
+workspace's, so there ⌘K opens "Jump to anything".
+
+`?source=` and `&edit=1` are written with `history.pushState`/`replaceState`,
+never `router.push`: a router navigation asks the server for the page again,
+through the auth middleware, and Edit and Back sat dead until it answered.
 
 `/employer/mindmap/[id]` survives only as a redirect for links shared before
 the move. The glue on the workspace side is `_workspace/useWorkspaceData`

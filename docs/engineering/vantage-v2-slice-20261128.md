@@ -781,3 +781,9 @@ The three most consequential omissions recurred across all three briefs.
 - Routine backups “do not demonstrate an Atlas image rollback.” The briefs omitted the distinction between database snapshot maintenance and rehearsed application rollback.
 
 Seven scorer tests passed. The local `harborlight-quality-inputs` directory contains the authorized input snapshots, automatic results and separate manual judgments. No provider requests were made for scoring.
+
+## December 4 unattended run · Phase 6 · User guides
+
+The English and Chinese guides cover goals, agents, topics, required and starred sources, briefs and citations, plan changes and approval, heartbeats and questions, accepting results, carrying work forward, and failed runs. Each guide includes six screenshots. The four new Chromium captures show the actual agent status and waiting-question components in a local fixture with synthetic planning data. The earlier Context, brief, plan and result captures illustrate the surrounding workflow. [English guide](../guides/vantage-v2-user-guide.md) · [简体中文指南](../guides/vantage-v2-user-guide.zh-CN.md)
+
+Two reading passes across the catalogue completed the broader Phase 1 wording review. They covered all 813 decoded Vantage messages and related workspace, settings and tool labels. Follow-up edits clarify carryover, task attempts, source access and citation wording. The English queue label now handles the singular. Focused UI and localization checks passed 67 tests in six suites. All 12 guide image links point to valid PNG files, and the four added images were inspected in both languages.

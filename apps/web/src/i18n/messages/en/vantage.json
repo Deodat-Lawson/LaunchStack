@@ -822,7 +822,7 @@
     "agentNever": "Never",
     "agentCurrentTask": "Current task {task}",
     "agentIdle": "Idle",
-    "agentQueue": "{count} tasks in queue",
+    "agentQueue": "{count, plural, one {# task in queue} other {# tasks in queue}}",
     "agentRecentOutcomes": "Recent outcomes",
     "carryoverTitle": "Unfinished work from previous weeks",
     "carryoverHint": "These tasks are read-only here. Include a task, then approve this plan to move the same task and stop its old attempt.",

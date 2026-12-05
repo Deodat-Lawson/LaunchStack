@@ -138,7 +138,7 @@
     "placeholder": {
       "done": "结果如何，用一两句话说明",
       "missed": "为什么没完成，它是否仍然重要",
-      "dropped": "为什么它不再是该做的事"
+      "dropped": "为什么不再需要做这件事"
     },
     "save": "保存跟进"
   },
@@ -210,7 +210,7 @@
     "conflicting": "相互矛盾的证据",
     "whyDiscuss": "为什么值得讨论",
     "decision": "要做的决定",
-    "noDecision": "还没有表述决定——请编辑这个议题。",
+    "noDecision": "还没有写明要做的决定，请编辑这个议题。",
     "proposedNextStep": "建议的下一步",
     "owner": "负责人：{owner}",
     "ownerUnassigned": "负责人：<em>未指定</em>",
@@ -632,7 +632,7 @@
       "judgeExpectationMissed": "遗漏要求 {expectationId}（来源 {sourceRef}）。",
       "judgeMetrics": "报告对必读证据的覆盖不足。请核对公司架构文档和本周的其他必读文档，然后重新生成。",
       "judge": "报告未通过证据检查。请核对「上下文」中的来源，然后重新生成。",
-      "authority": "生成报告所需的来源或权限已无法访问。请检查工作区权限和「上下文」中的来源后重试。",
+      "authority": "生成简报所需的来源已不可访问，或你的权限已变更。请核对工作区权限和「上下文」中的来源，再重试。",
       "budget": "所选证据超出了周报限制。请检查「上下文」中的来源是否有重复或内容过多，然后重试。",
       "timeout": "{stage, select, generation {撰写周报草稿时超时。} judge {检查周报证据时超时。} format_repair {压缩修复周报时超时。} citation_repair {修复周报引用时超时。} digest {整理来源摘要时超时。} exploration {查看周报证据时超时。} other {生成周报超时。}}请重新生成。",
       "recoverySummary": "恢复过程共进行了 {generations} 次生成、{revisions} 次修订、{judgeRetries} 次评审重试和 {compactions} 次压缩修复。",
@@ -680,7 +680,7 @@
       "whyNow": "为何是现在",
       "rationale": "理由",
       "cautionCount": "{conflicts, plural, =0 {} other {# 处冲突}}{conflicts, plural, =0 {} other {{unknowns, plural, =0 {} other { · }}}}{unknowns, plural, =0 {} other {# 项待确认}}",
-      "topicExcerptQualification": "来自该确切索引版本的选定摘录。",
+      "topicExcerptQualification": "来自该索引版本的选定摘录。",
       "excerptOffsets": "使用的摘录，字符 {start}–{end}",
       "sourcesUsed": "使用的来源",
       "otherReadable": "可读取但未选入此报告",
@@ -764,7 +764,7 @@
     "companyReadOnly": "公司文档由工作区管理员管理。",
     "errors": {
       "requiredContext": "生成回顾前，请在上下文中选择公司必需的文档。",
-      "sourceAccess": "你已无法打开此报告的某个来源。请向文档所有者申请访问权限。",
+      "sourceAccess": "你已无法查看这份简报的某个来源。请向文档所有者申请访问权限。",
       "sourceChanged": "来源或你的访问权限已发生变化。请刷新后重试。",
       "sourceVersion": "所选文档版本已不可用。请在上下文中更新选择。",
       "companyAudience": "某个公司必需的文档无法供整个工作区访问。请管理员检查。",
@@ -825,7 +825,7 @@
     "agentQueue": "队列中有 {count} 项任务",
     "agentRecentOutcomes": "近期结果",
     "carryoverTitle": "前几周未完成的任务",
-    "carryoverHint": "这些任务在此处只读。纳入任务并批准本计划后，将移动同一任务并停止其旧尝试。",
+    "carryoverHint": "你可在这里查看这些任务。纳入并批准计划后，任务会移入本计划，之前的执行尝试会结束。",
     "carryoverFrom": "来自 {week} 那一周",
     "carryoverDetails": "延续任务详情",
     "carryoverBriefId": "简报 ID {id}",
@@ -870,9 +870,9 @@
       "analysis": "分析",
       "comparison": "比较",
       "draft": "起草",
-      "human_action": "人工操作（仅限所有者）"
+      "human_action": "人工操作（仅限负责人）"
     },
-    "latestAttempt": "最近第 {number} 次尝试：{status}",
+    "latestAttempt": "最近一次尝试（第 {number} 次）：{status}",
     "attemptLease": "尝试租约截止：{date}",
     "hash": "计划哈希值：{hash}",
     "discarded": "有 {count} 条建议未通过验证，未予显示。",
@@ -890,7 +890,7 @@
     "owner": "我",
     "saveTask": "保存任务",
     "deleteTask": "移除任务",
-    "uncited": "建议行动 · 无支持引用",
+    "uncited": "建议行动 · 暂无引用来源",
     "reason": "最新原因：{reason}",
     "result": "最新结果",
     "findings": "研究发现",
@@ -907,7 +907,7 @@
       "provider_attempt_timeout": "智能体请求在发送前已超过截止时间，请重试此任务。",
       "task_journal_refused": "无法安全记录此任务尝试，因此请求尚未发送。",
       "task_journal_unavailable": "任务日志暂时繁忙，请重试此任务。",
-      "task_result_refs_invalid": "结果包含不受支持的来源引用。",
+      "task_result_refs_invalid": "结果包含无法核实的来源引用。",
       "task_result_size": "结果超过了允许的大小。",
       "task_read_failed": "无法读取必需的来源。",
       "task_source_unavailable": "冻结的来源不可用。",

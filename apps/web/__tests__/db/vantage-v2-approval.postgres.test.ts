@@ -1,3 +1,4 @@
+import { assertDisposableAttemptFixture } from "../helpers/vantage-postgres";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,15 +18,7 @@ const fixture = process.env.VANTAGE_ATTEMPT_PG_URL;
 (fixture ? describe : describe.skip)("V2 plan approval migration", () => {
     let db: ReturnType<typeof postgres>;
     beforeAll(async () => {
-        const { protocol, hostname, port, pathname, search } = new URL(fixture!);
-        if (
-            protocol !== "postgres:" ||
-            hostname !== "127.0.0.1" ||
-            port !== "55439" ||
-            pathname !== "/vantage_followup_concurrency" ||
-            search !== ""
-        )
-            throw new Error("The approval migration test requires the disposable Vantage database");
+        assertDisposableAttemptFixture(fixture!);
         db = postgres(fixture!, { max: 1, idle_timeout: 0 });
         // Both migrations use unqualified names. Restrict the connection to its temp schema.
         await db`SET search_path = pg_temp`;

@@ -96,11 +96,22 @@ class Process {
         );
     }
 
+    async listeningUrl(host: string): Promise<string> {
+        const line = await this.waitForLine(/\[collab-hub\] listening http:\/\/[^\s]+/, 30_000);
+        const { port } = new URL(line.split(" ")[2]!);
+        return `http://${host}:${port}`;
+    }
+
     async stop(): Promise<void> {
-        if (this.child.exitCode !== null) return;
-        this.child.kill("SIGTERM");
-        const exited = new Promise<void>(r => this.child.once("exit", () => r()));
-        await Promise.race([exited, sleep(4_000).then(() => this.child.kill("SIGKILL"))]);
+        if (this.child.exitCode !== null || this.child.signalCode !== null) return;
+        const exited = new Promise<void>(resolve => this.child.once("exit", () => resolve()));
+        const timeout = setTimeout(() => this.child.kill("SIGKILL"), 4_000);
+        try {
+            this.child.kill("SIGTERM");
+            await exited;
+        } finally {
+            clearTimeout(timeout);
+        }
     }
 }
 
@@ -133,11 +144,9 @@ describe("meeting across separate machines", () => {
     });
 
     it("runs one meeting with each agent hosted by a different process", async () => {
-        const port = 4200 + (process.pid % 500);
-
         const hub = spawnNode("hub", "collab-hub.ts", {
             COLLAB_SECRET: SECRET,
-            COLLAB_PORT: String(port),
+            COLLAB_PORT: "0",
             COLLAB_HOST: "0.0.0.0",
             COLLAB_HUB_ID: "machine-a",
             COLLAB_TURN_TIMEOUT_MS: "20000",
@@ -155,9 +164,7 @@ describe("meeting across separate machines", () => {
         const { meetingId, channelId } = JSON.parse(
             meetingLine.slice(meetingLine.indexOf("{"))
         ) as { meetingId: string; channelId: string };
-        await hub.waitForLine(/\[collab-hub\] listening/, 30_000);
-
-        const hubUrl = `http://${host}:${port}`;
+        const hubUrl = await hub.listeningUrl(host);
 
         // Sanity: the hub answers on its routable address before workers dial it.
         const health = await fetch(`${hubUrl}/collab/v1/health`);
@@ -238,11 +245,9 @@ describe("meeting across separate machines", () => {
     });
 
     it("lets a human on a third machine take over mid-meeting", async () => {
-        const port = 4700 + (process.pid % 200);
-
         const hub = spawnNode("hub", "collab-hub.ts", {
             COLLAB_SECRET: SECRET,
-            COLLAB_PORT: String(port),
+            COLLAB_PORT: "0",
             COLLAB_HOST: "0.0.0.0",
             COLLAB_HUB_ID: "machine-a",
             COLLAB_MEETING: JSON.stringify({
@@ -261,9 +266,7 @@ describe("meeting across separate machines", () => {
             meetingId: string;
             channelId: string;
         };
-        await hub.waitForLine(/\[collab-hub\] listening/, 30_000);
-
-        const hubUrl = `http://${host}:${port}`;
+        const hubUrl = await hub.listeningUrl(host);
         const worker = spawnNode("worker-b", "collab-worker.ts", {
             COLLAB_HUB_URL: hubUrl,
             COLLAB_NODE_ID: "machine-b",

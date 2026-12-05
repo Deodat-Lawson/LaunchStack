@@ -491,6 +491,13 @@
       "when": 1796346000000,
       "tag": "20261204010000_vantage_agent_heartbeat_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796444072510,
+      "tag": "20261205041432_vantage_task_outcomes_and_claim_refusals",
+      "breakpoints": true
     }
   ]
 }

@@ -820,6 +820,7 @@
     "agentStatusFailed": "Agent status is unavailable. Try again.",
     "agentLastHeartbeat": "Last heartbeat {date}",
     "agentNever": "Never",
+    "agentCurrentTasks": "Current tasks",
     "agentCurrentTask": "Current task {task}",
     "agentIdle": "Idle",
     "agentQueue": "{count, plural, one {# task in queue} other {# tasks in queue}}",

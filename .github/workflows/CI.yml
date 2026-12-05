@@ -24,7 +24,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: launchstack_test
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 10s
@@ -35,19 +35,16 @@ jobs:
         image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: vantage_port_disposable
-          POSTGRES_DB: vantage_port
+          POSTGRES_DB: vantage_action_integrity_fixture
         ports:
-          - 55439:5432
+          - 5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d vantage_port"
+          --health-cmd "pg_isready -U postgres -d vantage_action_integrity_fixture"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/launchstack_test
-      VANTAGE_PRODUCTION_PG_URL: postgres://postgres:vantage_port_disposable@127.0.0.1:55439/vantage_port
-      VANTAGE_TOPIC_FIRST_PARITY_DATABASE_URL: postgres://postgres:vantage_port_disposable@127.0.0.1:55439/vantage_port
       SKIP_ENV_VALIDATION: "1"
       # CI never calls the endpoint; these only satisfy env.ts's chat check.
       # Set explicitly rather than relying on the deprecated OPENAI_API_KEY
@@ -63,6 +60,23 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Use the published PostgreSQL fixture ports
+        env:
+          APP_PORT: ${{ job.services.postgres.ports['5432'] }}
+          VANTAGE_PORT: ${{ job.services.vantage-fixture.ports['5432'] }}
+        run: |
+          app="postgresql://postgres:postgres@127.0.0.1:$APP_PORT/launchstack_test"
+          vantage="postgres://postgres:vantage_port_disposable@127.0.0.1:$VANTAGE_PORT"
+          {
+            echo "DATABASE_URL=$app"
+            echo "TEST_DATABASE_URL=$app"
+            echo "VANTAGE_TEST_PG_PORT=$VANTAGE_PORT"
+            echo "VANTAGE_PRODUCTION_PG_URL=$vantage/vantage_action_integrity_fixture"
+            echo "VANTAGE_TOPIC_FIRST_PARITY_DATABASE_URL=$vantage/vantage_topic_fixture"
+            echo "VANTAGE_ATTEMPT_PG_URL=$vantage/vantage_followup_concurrency"
+            echo "VANTAGE_WEEKLY_SLICE_PG_URL=$vantage/vantage_weekly_slice_contract"
+          } >> "$GITHUB_ENV"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -101,9 +115,15 @@ jobs:
         run: pnpm --filter @launchstack/web db:migrate
 
       - name: Apply migrations to disposable Vantage fixture
-        run: node scripts/dev/vantage-production-acceptance.mjs migrate
         env:
-          DATABASE_URL: postgres://postgres:vantage_port_disposable@127.0.0.1:55439/vantage_port
+          FIXTURE_CONTAINER: ${{ job.services.vantage-fixture.id }}
+        run: |
+          export MIGRATE_DATABASE_URL="$VANTAGE_PRODUCTION_PG_URL"
+          node packages/store/scripts/migrate.mjs --set=engine --no-env-file
+          node packages/store/scripts/migrate.mjs --set=product --no-env-file
+          for database in vantage_topic_fixture vantage_followup_concurrency vantage_weekly_slice_contract; do
+            docker exec "$FIXTURE_CONTAINER" createdb -U postgres -T vantage_action_integrity_fixture "$database"
+          done
 
       # Blocking (ADR-006). The legacy `continue-on-error` here hid a fully
       # red lint state on main for months.
@@ -147,8 +167,6 @@ jobs:
       # migrated database above (replay, retry/backoff, dead-letter,
       # supersession, stale-claim reclaim).
       - name: Orchestration + indexing tests (integration, real Postgres)
-        env:
-          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/launchstack_test
         run: >-
           pnpm --filter @launchstack/orchestration
           --filter @launchstack/indexing test
@@ -156,7 +174,7 @@ jobs:
       # Blocking and complete (ADR-006): the nine formerly-excluded legacy
       # suites are fixed and run with everything else.
       - name: Web tests
-        run: pnpm --filter @launchstack/web exec jest --runInBand --forceExit
+        run: pnpm --filter @launchstack/web exec jest --runInBand
 
   python-services:
     runs-on: ubuntu-latest

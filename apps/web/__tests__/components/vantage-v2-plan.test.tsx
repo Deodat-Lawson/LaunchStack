@@ -119,14 +119,15 @@ test("prior-week tasks stay read-only while the owner includes and removes the s
         included: false,
     };
     jest.mocked(v2Api.plan).mockImplementation(async () => ({ plan, carryover: [item] }));
-    jest.mocked(v2Api.includeCarryover).mockImplementation(async (_plan, taskIds) => {
+    jest.mocked(v2Api.includeCarryover).mockImplementation(async (_plan, change) => {
         plan = {
             ...plan,
             version: plan.version + 1,
             hash: "changed-hash",
-            includedCarryover: taskIds.length
-                ? [{ ...item, taskId: task.id, taskVersion: task.version }]
-                : [],
+            includedCarryover:
+                "included" in change && change.included
+                    ? [{ ...item, taskId: task.id, taskVersion: task.version }]
+                    : [],
         };
         return {};
     });
@@ -143,7 +144,7 @@ test("prior-week tasks stay read-only while the owner includes and removes the s
     expect(v2Api.includeCarryover).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({ version: 3 }),
-        ["previous-task"]
+        { taskId: "previous-task", included: true }
     );
     expect(screen.getAllByRole("textbox", { name: "Task title" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Remove from this plan" }));
@@ -151,7 +152,7 @@ test("prior-week tasks stay read-only while the owner includes and removes the s
     expect(v2Api.includeCarryover).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({ version: 4 }),
-        []
+        { taskId: "previous-task", included: false }
     );
 });
 
@@ -241,7 +242,7 @@ test("an inaccessible selection must be cleared before approval", async () => {
     expect(approve).toBeDisabled();
     fireEvent.click(clear);
     await waitFor(() => expect(approve).toBeEnabled());
-    expect(v2Api.includeCarryover).toHaveBeenCalledWith(plan, []);
+    expect(v2Api.includeCarryover).toHaveBeenCalledWith(plan, { clearUnavailable: true });
 });
 
 test("queued sweep retries show localized automatic recovery status", async () => {

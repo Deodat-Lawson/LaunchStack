@@ -65,11 +65,22 @@ export function V2AgentStatus({ personaId, canEdit }: { personaId: string; canEd
                                 : t("agentNever"),
                         })}
                     </p>
-                    <p>
-                        {t("agentCurrentTask", {
-                            task: status.currentTask?.title ?? t("agentIdle"),
-                        })}
-                    </p>
+                    {(status.currentTasks?.length ?? 0) > 1 ? (
+                        <>
+                            <p>{t("agentCurrentTasks")}</p>
+                            <ul>
+                                {status.currentTasks.map(task => (
+                                    <li key={task.id}>{task.title}</li>
+                                ))}
+                            </ul>
+                        </>
+                    ) : (
+                        <p>
+                            {t("agentCurrentTask", {
+                                task: status.currentTask?.title ?? t("agentIdle"),
+                            })}
+                        </p>
+                    )}
                     <p>{t("agentQueue", { count: status.queue.length })}</p>
                     <ul>
                         {status.queue.map(task => (

@@ -58,6 +58,7 @@ export const vantageV2Tasks = pgTable(
         assigneeType: text("assignee_type").notNull(),
         assigneeId: text("assignee_id").notNull(),
         status: text("status").notNull().default("proposed"),
+        outcomeAt: timestamp("outcome_at", { withTimezone: true }),
         version: integer("version").notNull().default(1),
         ciphertext: text("ciphertext").notNull(),
         claimToken: uuid("claim_token"),
@@ -97,3 +98,12 @@ export const vantageV2Heartbeats = pgTable(
     },
     t => ({ identity: primaryKey({ columns: [t.companyId, t.ownerId, t.personaId] }) })
 );
+
+export const vantageV2TaskClaimRefusals = pgTable("vantage_v2_task_claim_refusals", {
+    attemptId: uuid("attempt_id").primaryKey(),
+    taskId: uuid("task_id")
+        .notNull()
+        .references(() => vantageV2Tasks.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    refusedAt: timestamp("refused_at", { withTimezone: true }).notNull().defaultNow(),
+});

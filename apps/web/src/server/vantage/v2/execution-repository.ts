@@ -23,12 +23,43 @@ const SourcesSchema = z
     })
     .passthrough();
 const unavailable = () => new WeeklyReviewConflict("task_unavailable", 409);
+export class TaskClaimRefused extends Error {
+    constructor(readonly reason: string) {
+        super(reason);
+    }
+}
 const identity = (row: Record<string, unknown>) => ({
     companyId: String(row.company_id),
     userId: String(row.owner_id),
 });
 const evidenceReviewId = (row: Record<string, unknown>) =>
     typeof row.origin_review_id === "string" ? row.origin_review_id : String(row.review_id);
+function ownerInput(row: Record<string, unknown>): TaskExecutionClaim["ownerInput"] {
+    if (row.answer_ciphertext == null) return undefined;
+    if (row.question_assignee_id !== row.assignee_id || Number(row.question_count) !== 1)
+        throw unavailable();
+    const aad = `vantage-v2-task:${String(row.company_id)}:${String(row.owner_id)}:${String(row.id)}`;
+    // Older answered tasks cleared the encrypted question when they were queued.
+    const question =
+        row.question_ciphertext == null
+            ? null
+            : z
+                  .string()
+                  .trim()
+                  .min(1)
+                  .max(500)
+                  .parse(
+                      decryptSecret(z.string().parse(row.question_ciphertext), aad + ":question")
+                  );
+    const answer = z
+        .string()
+        .trim()
+        .min(1)
+        .max(2000)
+        .parse(decryptSecret(z.string().parse(row.answer_ciphertext), aad + ":answer"));
+    return { question, answer };
+}
+
 async function assertTaskEvidenceAuthority(query: WeeklyReviewQuery, row: Record<string, unknown>) {
     const actor = identity(row);
     const current = await assertVantageV2Authority(query, actor, String(row.review_id));
@@ -88,14 +119,15 @@ export function createTaskExecutionRepository(
             throw unavailable();
         if (row.assignee_type !== "persona") throw unavailable();
         const settings = await loadSettings(query, identity(row));
-        if (!settings.personaIds.includes(String(row.assignee_id))) throw unavailable();
+        if (!settings.personaIds.includes(String(row.assignee_id)))
+            throw new WeeklyReviewConflict("task_assignee_invalid", 403);
         const persona = (
             await query(
                 "SELECT role FROM pdr_ai_v2_collab_agent_persona WHERE id=$1 AND company_id=$2::bigint AND archived=false",
                 [row.assignee_id, row.company_id]
             )
         )[0];
-        if (!persona) throw unavailable();
+        if (!persona) throw new WeeklyReviewConflict("task_assignee_invalid", 403);
         if (claim) {
             if (
                 row.status !== "running" ||
@@ -236,6 +268,7 @@ export function createTaskExecutionRepository(
                                 )
                             )
                         );
+                    delete task.question;
                     const claimToken = randomUUID();
                     const attemptId = randomUUID();
                     const updated = await query(
@@ -260,14 +293,7 @@ export function createTaskExecutionRepository(
                         instructions: JSON.stringify(task),
                         personaRole: String(persona.role),
                         ...(Number(row.question_count) > 0 ? { ownerQuestionUsed: true } : {}),
-                        ...(row.answer_ciphertext
-                            ? {
-                                  ownerAnswer: decryptSecret(
-                                      z.string().parse(row.answer_ciphertext),
-                                      `vantage-v2-task:${String(row.company_id)}:${String(row.owner_id)}:${taskId}:answer`
-                                  ),
-                              }
-                            : {}),
+                        ownerInput: ownerInput(row),
                     };
                 });
             } catch (error) {
@@ -283,9 +309,10 @@ export function createTaskExecutionRepository(
                     version,
                 } = observed;
                 // Lock the observed approval before the task update, in owner-edit order.
-                await database.transaction(query =>
+                const receipt = await database.transaction(query =>
                     query(
-                        `UPDATE pdr_ai_v2_vantage_v2_tasks
+                        `WITH refused AS (
+                         UPDATE pdr_ai_v2_vantage_v2_tasks
                          SET status='blocked',reason='task_authority_revoked',attempt=attempt+1,
                              attempt_id=$2::uuid,claim_token=NULL,lease_until=NULL,version=version+1
                          WHERE id=$1::uuid AND version=$3 AND status='queued' AND assignee_type='persona'
@@ -295,7 +322,11 @@ export function createTaskExecutionRepository(
                                  AND approved_version IS NOT DISTINCT FROM $7::int
                                  AND approved_hash IS NOT DISTINCT FROM $8::text
                                FOR UPDATE
-                           )`,
+                           )
+                         RETURNING id,attempt_id
+                         )
+                         INSERT INTO pdr_ai_v2_vantage_v2_task_claim_refusals(task_id,attempt_id,reason)
+                         SELECT id,attempt_id,$9 FROM refused RETURNING attempt_id`,
                         [
                             taskId,
                             randomUUID(),
@@ -305,9 +336,11 @@ export function createTaskExecutionRepository(
                             plan_hash,
                             approved_version,
                             approved_hash,
+                            error.code,
                         ]
-                    ).then(() => undefined)
+                    )
                 );
+                if (receipt.length) throw new TaskClaimRefused(error.code);
                 return null;
             }
         },

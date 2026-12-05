@@ -31,12 +31,12 @@ export const ActionInput = z
         result: z.string().max(12000).optional(),
     })
     .strict();
-export const CarryoverInput = z
-    .object({
-        expectedVersion: z.number().int().positive(),
-        taskIds: z.array(z.string().uuid()).max(15),
-    })
-    .strict();
+const carryoverVersion = z.object({ expectedVersion: z.number().int().positive() });
+export const CarryoverInput = z.union([
+    carryoverVersion.extend({ taskId: z.string().uuid(), included: z.boolean() }).strict(),
+    carryoverVersion.extend({ clearUnavailable: z.literal(true) }).strict(),
+    carryoverVersion.extend({ taskIds: z.array(z.string().uuid()).max(15) }).strict(),
+]);
 export type TaskStatus =
     | "proposed"
     | "todo"

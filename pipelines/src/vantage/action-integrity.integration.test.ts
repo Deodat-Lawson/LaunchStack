@@ -12,7 +12,12 @@ import {
     undoDecision,
 } from "./db";
 const url = process.env.VANTAGE_PRODUCTION_PG_URL;
-const allowed = "postgres://postgres:vantage_port_disposable@127.0.0.1:55439/vantage_port";
+const fixturePort = process.env.VANTAGE_TEST_PG_PORT;
+if (fixturePort !== undefined && !/^[1-9]\d{0,4}$/.test(fixturePort))
+    throw new Error("Invalid disposable fixture port");
+const allowed = fixturePort
+    ? `postgres://postgres:vantage_port_disposable@127.0.0.1:${fixturePort}/vantage_action_integrity_fixture`
+    : "postgres://postgres:vantage_port_disposable@127.0.0.1:55439/vantage_port";
 if (url && url !== allowed) throw new Error("Refusing a non-owned acceptance database");
 const suite = url ? describe : describe.skip;
 suite("native action integrity against isolated PostgreSQL", () => {

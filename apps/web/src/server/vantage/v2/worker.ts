@@ -3,7 +3,7 @@ import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 import { WeeklyReviewConflict } from "../weekly-review-types";
 import { vantageV2Enabled } from "./enabled";
 import { executeVantageTask, type TaskExecutionAttemptContext } from "./execute";
-import { createTaskExecutionRepository } from "./execution-repository";
+import { createTaskExecutionRepository, TaskClaimRefused } from "./execution-repository";
 import { vantageV2RetryPolicy } from "./model-journal";
 import { createVantageTaskModel } from "./task-model";
 import { defaultVantageTaskSweepPorts, sweepVantageTasks } from "./sweep";
@@ -20,7 +20,13 @@ export async function reconcileVantageTasks() {
 export async function runVantageTask(taskId: string, expected?: VantageAgentIdentity) {
     if (!vantageV2Enabled()) return { status: "disabled" };
     const repository = createTaskExecutionRepository();
-    const claim = await repository.claim(taskId, expected);
+    let claim;
+    try {
+        claim = await repository.claim(taskId, expected);
+    } catch (error) {
+        if (error instanceof TaskClaimRefused) return { status: "refused", reason: error.reason };
+        throw error;
+    }
     if (!claim) return { status: "skipped" };
     const authorize = async () => {
         await repository.inspect(claim);

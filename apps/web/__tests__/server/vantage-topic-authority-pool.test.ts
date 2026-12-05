@@ -159,8 +159,15 @@ function installPool(max: number) {
                     }
                     return [{ version: fixture.epoch }];
                 }
-                if (statement.includes("FROM pdr_ai_v2_document_version_digests"))
-                    return [{ id: params[2], headline: content, items: [] }];
+                if (statement.includes("FROM pdr_ai_v2_document_version_digests")) {
+                    // The source-marker EXISTS repeats version/hash placeholders
+                    // before the WHERE clause. Drizzle expands each occurrence.
+                    const version = String(params.at(-2));
+                    expect(versions).toContain(version);
+                    return [
+                        { id: version, headline: content, items: [], source_hash_verified: true },
+                    ];
+                }
                 if (statement.startsWith("WITH wanted AS"))
                     return (
                         JSON.parse(

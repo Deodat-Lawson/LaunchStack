@@ -351,7 +351,7 @@ test("Azure Luna uses its supported completion cap and low reasoning effort", as
     assert.equal(calls, 1);
 });
 
-test("indexed selections materialize separate exact fragments with intervening context available", async () => {
+test("labeled selections materialize separate exact fragments with intervening context available", async () => {
     const text =
         "Mira owns the release. Recruiting is scheduled separately. Jonah must obtain rollback approval.";
     const input = semanticFixture(
@@ -363,9 +363,9 @@ test("indexed selections materialize separate exact fragments with intervening c
             const source = request.items[0].sources[0];
             assert.equal(source.text, text);
             assert.deepEqual(source.excerpts, [
-                "Mira owns the release.",
-                "Recruiting is scheduled separately.",
-                "Jonah must obtain rollback approval.",
+                { excerptId: "s0-e0", quote: "Mira owns the release." },
+                { excerptId: "s0-e1", quote: "Recruiting is scheduled separately." },
+                { excerptId: "s0-e2", quote: "Jonah must obtain rollback approval." },
             ]);
             return {
                 verdicts: [
@@ -373,23 +373,20 @@ test("indexed selections materialize separate exact fragments with intervening c
                         id: request.items[0].id,
                         status: "supported",
                         reason: "Both selected clauses are explicit.",
-                        evidence: [
-                            { ref: "s1", excerptIndex: 0 },
-                            { ref: "s1", excerptIndex: 2 },
-                        ],
+                        evidence: [{ excerptId: "s0-e0" }, { excerptId: "s0-e2" }],
                     },
                 ],
             };
         },
     });
     assert.deepEqual(score.claims[0].evidence, [
-        { ref: "s1", excerptIndex: 0, quote: "Mira owns the release." },
-        { ref: "s1", excerptIndex: 2, quote: "Jonah must obtain rollback approval." },
+        { ref: "s1", excerptId: "s0-e0", quote: "Mira owns the release." },
+        { ref: "s1", excerptId: "s0-e2", quote: "Jonah must obtain rollback approval." },
     ]);
     assert.equal(score.claims[0].status, "supported");
 });
 
-test("report coverage uses indexed exact passages and source refs stay claim-scoped", async () => {
+test("report coverage uses labeled exact passages and source refs stay claim-scoped", async () => {
     const input = fixture();
     input.brief.evidence.inputSnapshot.sources.push({
         ref: "unrelated",
@@ -397,17 +394,18 @@ test("report coverage uses indexed exact passages and source refs stay claim-sco
     });
     const score = await scoreBriefWithJudge(input, {
         judge: async request => {
-            const ref = request.kind === "claims" ? "s1" : "topics.0";
             const source =
                 request.kind === "claims" ? request.items[0].sources[0] : request.passages[0];
-            const index = source.excerpts.indexOf("The pilot includes 12 accounts.");
-            assert(index >= 0);
+            const excerpt = source.excerpts.find(
+                item => item.quote === "The pilot includes 12 accounts."
+            );
+            assert(excerpt);
             return {
                 verdicts: request.items.map(item => ({
                     id: item.id,
                     status: request.kind === "claims" ? "supported" : "present",
                     reason: "Explicit excerpt.",
-                    evidence: [{ ref, excerptIndex: index }],
+                    evidence: [{ excerptId: excerpt.excerptId }],
                 })),
             };
         },
@@ -423,21 +421,21 @@ test("report coverage uses indexed exact passages and source refs stay claim-sco
                         id: request.items[0].id,
                         status: "supported",
                         reason: "Unrelated source.",
-                        evidence: [{ ref: "unrelated", excerptIndex: 0 }],
+                        evidence: [{ excerptId: "s1-e0" }],
                     },
                 ],
             }),
         }),
-        /judge_evidence_not_exact_or_not_cited/
+        /judge_evidence_invalid_excerpt_id/
     );
 });
 
-test("invalid indices and mixed or unknown proof fields are rejected", async () => {
+test("invented labels and mixed or unknown proof fields are rejected", async () => {
     const input = semanticFixture(
         "The pilot includes 12 accounts.",
         "The pilot includes 12 accounts."
     );
-    for (const excerptIndex of [-1, 0.5, "0", 1, null]) {
+    for (const excerptId of ["s0-e20", "S0-e0", "s1-e0", "p0-e0", "", 0, null]) {
         await assert.rejects(
             scoreBriefWithJudge(input, {
                 judge: async request => ({
@@ -446,16 +444,18 @@ test("invalid indices and mixed or unknown proof fields are rejected", async () 
                             id: request.items[0].id,
                             status: "supported",
                             reason: "Invalid selection.",
-                            evidence: [{ ref: "s1", excerptIndex }],
+                            evidence: [{ excerptId }],
                         },
                     ],
                 }),
             }),
-            /judge_evidence_invalid_excerpt_index/
+            /judge_evidence_invalid_excerpt_id/
         );
     }
     for (const proof of [
-        { ref: "s1", excerptIndex: 0, quote: "The pilot includes 99 accounts." },
+        { excerptId: "s0-e0", quote: "The pilot includes 99 accounts." },
+        { excerptId: "s0-e0", ref: "foreign" },
+        { ref: "s1", excerptIndex: 0 },
         { ref: "s1", index: 0 },
     ]) {
         await assert.rejects(
@@ -476,14 +476,41 @@ test("invalid indices and mixed or unknown proof fields are rejected", async () 
     }
 });
 
-test("indexed quotes retain numeric and direct-negation checks", async () => {
+test("excerpt labels resolve canonical refs from the claim's supplied allowlist", async () => {
+    const input = semanticFixture("The trial is underway.", "The evaluation has begun.");
+    input.brief.evidence.inputSnapshot.sources.push({
+        ref: "canonical-second",
+        text: "The evaluation has begun.",
+    });
+    input.brief.report.topics[0].facts[0].refs.push("canonical-second");
+    const score = await scoreBriefWithJudge(input, {
+        judge: async request => {
+            assert.equal(request.items[0].sources[1].excerpts[0].excerptId, "s1-e0");
+            return {
+                verdicts: [
+                    {
+                        id: request.items[0].id,
+                        status: "supported",
+                        reason: "Explicit evidence.",
+                        evidence: [{ excerptId: "s1-e0" }],
+                    },
+                ],
+            };
+        },
+    });
+    assert.deepEqual(score.claims[0].evidence, [
+        { ref: "canonical-second", excerptId: "s1-e0", quote: "The evaluation has begun." },
+    ]);
+});
+
+test("labeled quotes retain numeric and direct-negation checks", async () => {
     const judge = async request => ({
         verdicts: [
             {
                 id: request.items[0].id,
                 status: "supported",
                 reason: "Selected source sentence.",
-                evidence: [{ ref: "s1", excerptIndex: 0 }],
+                evidence: [{ excerptId: "s0-e0" }],
             },
         ],
     });

@@ -546,3 +546,160 @@ test("legacy adapters retain exact quote validation and inserted ellipses are re
         /judge_evidence_not_exact_or_not_cited/
     );
 });
+
+const equivalentQuantities = [
+    ["all-13 facilities", "all 13 facilities"],
+    ["1,780", "1780"],
+    ["2 000", "2000"],
+    ["2\u00a0240", "2240"],
+    ["22\u202f000", "22000"],
+    ["2,000.50", "2000.5"],
+    ["+2.50", "2.5"],
+    ["\u22122.50", "-2.5"],
+    [".5", "0.50"],
+    ["$22,000", "22000-dollar"],
+    ["USD 22000", "22000 dollars"],
+    ["$1.2 million", "$1,200,000"],
+    ["1.5 seconds", "1500 ms"],
+    ["2 minutes", "120 seconds"],
+    ["2.5%", "250 basis points"],
+    ["2.50 percent", "2.5%"],
+    ["twelve", "12"],
+    ["1 kg", "1000 grams"],
+    ["1.5 kilometers", "150000 cm"],
+    ["$1.2m", "$1,200,000"],
+    ["GBP 10", "\u00a310"],
+    ["Q4", "Q4"],
+    ["ISO-27001:2022", "ISO-27001:2022"],
+];
+for (const [claimValue, sourceValue] of equivalentQuantities) {
+    test(`numeric equivalents: ${claimValue} = ${sourceValue}`, async () => {
+        const text = `The verified total is ${sourceValue}.`;
+        const input = semanticFixture(text, `The verified total is ${claimValue}.`);
+        assert.equal(
+            (await scoreBriefWithJudge(input, { judge: supportedJudge(text) })).claims[0].status,
+            "supported"
+        );
+        assert.equal(scoreBrief(input).claims[0].status, "supported");
+    });
+}
+for (const [claimValue, sourceValue] of [
+    ["all-13 facilities", "all 12 facilities"],
+    ["1,780", "1 and 780"],
+    ["2,000", "200"],
+    ["1,78", "178"],
+    ["2.5", "25"],
+    ["-2.5", "2.5"],
+    ["2.5", "-2.5"],
+    ["2.5%", "2.5"],
+    ["2.5%", "2.5 basis points"],
+    ["2.5%", "2.5 percentage points"],
+    ["$22,000", "22000 euros"],
+    ["$1.2 million", "$1,200"],
+    ["2 seconds", "2 ms"],
+    ["2 kg", "2 grams"],
+    ["2 km", "2 kg"],
+    ["2m", "2000000"],
+    ["Q4", "Q1"],
+    ["Q4", "4"],
+    ["ISO27001", "ISO27002"],
+    ["ISO-27001:2022", "ISO-27001:2013"],
+    ["GBP 10", "10 pounds of cargo"],
+    ["$10", "10 pounds of cargo"],
+    ["10 pounds of cargo", "GBP 10"],
+]) {
+    test(`numeric mismatch: ${claimValue} != ${sourceValue}`, async () => {
+        const text = `The verified total is ${sourceValue}.`;
+        const input = semanticFixture(text, `The verified total is ${claimValue}.`);
+        const result = await scoreBriefWithJudge(input, { judge: supportedJudge(text) });
+        assert.equal(result.claims[0].status, "unsupported");
+        assert.equal(result.claims[0].reason, "numeric_value_missing_from_supporting_evidence");
+        assert.notEqual(scoreBrief(input).claims[0].status, "supported");
+    });
+}
+test("Elm corpus counts, dated requirement and dollar format survive exact evidence validation", async () => {
+    const text =
+        "On 2026-10-22, controller Sera Holt verified 1780 qualifying completed Elm loads against the 2000-load requirement for the 22000-dollar rebate.";
+    const input = semanticFixture(
+        text,
+        "On 2026-10-22, the controller verified 1,780 qualifying completed loads against the 2,000-load requirement for the $22,000 rebate."
+    );
+    const score = await scoreBriefWithJudge(input, { judge: supportedJudge(text) });
+    assert.equal(score.claims[0].status, "supported");
+    assert.equal(score.claims[0].evidence[0].quote, text);
+    input.brief.report.topics[0].facts[0].text = "Elm qualifying loads 1,780 / 2,000";
+    assert.equal(
+        (await scoreBriefWithJudge(input, { judge: supportedJudge(text) })).claims[0].status,
+        "supported"
+    );
+    input.brief.report.topics[0].facts[0].text =
+        'The controller verified "1,780 qualifying completed Elm loads".';
+    assert.equal(
+        (await scoreBriefWithJudge(input, { judge: supportedJudge(text) })).claims[0].reason,
+        "quote_missing_from_cited_source"
+    );
+});
+
+for (const [claim, source] of [
+    ["The interest rate is 2.5%.", "The interest rate is 250 basis points."],
+    [
+        "The interest rate increased by 2.5 percentage points.",
+        "The interest rate increased by 250 basis points.",
+    ],
+    [
+        "The interest rate increased by 250 basis points.",
+        "The interest rate increased by 2.5 percentage points.",
+    ],
+]) {
+    test(`basis-point rate or absolute-change equivalent: ${claim}`, async () => {
+        const input = semanticFixture(source, claim);
+        assert.equal(
+            (await scoreBriefWithJudge(input, { judge: supportedJudge(source) })).claims[0].status,
+            "supported"
+        );
+        assert.equal(scoreBrief(input).claims[0].status, "supported");
+    });
+}
+test("relative percent changes do not become percentage-point changes", async () => {
+    const source = "The interest rate increased by 2.5%.";
+    const input = semanticFixture(source, "The interest rate increased by 2.5 percentage points.");
+    assert.equal(
+        (await scoreBriefWithJudge(input, { judge: supportedJudge(source) })).claims[0].reason,
+        "numeric_value_missing_from_supporting_evidence"
+    );
+});
+
+for (const [claim, source] of [
+    ["The interest rate increased by 2.5%.", "The interest rate increased by 250 basis points."],
+    ["The interest rate increased by 250 basis points.", "The interest rate increased by 2.5%."],
+    [
+        "The interest rate had a 2.5% increase.",
+        "The interest rate had a 250 basis points increase.",
+    ],
+]) {
+    test(`relative percent change is not an absolute basis-point change: ${claim}`, async () => {
+        const input = semanticFixture(source, claim);
+        assert.equal(
+            (await scoreBriefWithJudge(input, { judge: supportedJudge(source) })).claims[0].reason,
+            "numeric_value_missing_from_supporting_evidence"
+        );
+        assert.notEqual(scoreBrief(input).claims[0].status, "supported");
+    });
+}
+
+test("counts from separate selected excerpts cannot become a grouped number", async () => {
+    const input = semanticFixture("1\n780", "The verified total is 1,780.");
+    const score = await scoreBriefWithJudge(input, {
+        judge: async request => ({
+            verdicts: [
+                {
+                    id: request.items[0].id,
+                    status: "supported",
+                    reason: "Two selected counts.",
+                    evidence: [{ excerptId: "s0-e0" }, { excerptId: "s0-e1" }],
+                },
+            ],
+        }),
+    });
+    assert.equal(score.claims[0].reason, "numeric_value_missing_from_supporting_evidence");
+});

@@ -1,6 +1,15 @@
 import circus from "jest-circus/runner";
 
+/** @typedef {{end(options: {timeout: number}): Promise<void>}} PostgresPool */
+
+/**
+ * @param {unknown} globalConfig
+ * @param {unknown} config
+ * @param {{global: {trackTestPostgresPool?: (pool: PostgresPool) => void}}} environment
+ * @param {...unknown} args
+ */
 export default async function runWithPostgresTeardown(globalConfig, config, environment, ...args) {
+    /** @type {Set<PostgresPool>} */
     const pools = new Set();
     environment.global.trackTestPostgresPool = pool => pools.add(pool);
     try {

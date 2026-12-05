@@ -100,6 +100,75 @@ describe("canonical document text and digests", () => {
         expect(digest.items.map(item => item.quote)).toEqual([anchor]);
         expect(digest.items[0]?.location.start).toBe(text.indexOf(anchor));
     });
+    it("revalidates an exact cached digest after canonical writes invalidate its source marker", async () => {
+        const calls: string[] = [];
+        const result = await getDigestsForVersions({
+            companyId: "1",
+            versionIds: ["8"],
+            documentScope: () => true,
+            provider: async () => {
+                throw Error("cached_digest_must_be_reused");
+            },
+            query: async (sql, parameters) => {
+                calls.push(sql);
+                if (sql.includes("document_settings")) return [];
+                if (sql.includes("AS content_hash")) return [{ content_hash: "hash" }];
+                if (sql.includes("FROM pdr_ai_v2_document_version_digests"))
+                    return [
+                        { id: "2", headline: "Cached", items: [], source_hash_verified: false },
+                    ];
+                if (sql.includes("pdr_ai_v2_register_digest_source")) {
+                    expect(parameters).toEqual(["1", "7", "8", "hash"]);
+                    return [{ ready: true }];
+                }
+                return [{ id: "7", category: "Shared", title: "Source" }];
+            },
+        });
+        expect(result.get("8")?.headline).toBe("Cached");
+        expect(calls.filter(sql => sql.includes("pdr_ai_v2_register_digest_source"))).toHaveLength(
+            1
+        );
+    });
+    it("withholds the cached digest if its source changes during re-registration", async () => {
+        const result = await getDigestsForVersions({
+            companyId: "1",
+            versionIds: ["8"],
+            documentScope: () => true,
+            provider: async () => {
+                throw Error("cached_digest_must_be_reused");
+            },
+            query: async sql => {
+                if (sql.includes("document_settings")) return [];
+                if (sql.includes("AS content_hash")) return [{ content_hash: "hash" }];
+                if (sql.includes("FROM pdr_ai_v2_document_version_digests"))
+                    return [
+                        { id: "2", headline: "Cached", items: [], source_hash_verified: false },
+                    ];
+                if (sql.includes("pdr_ai_v2_register_digest_source")) return [{ ready: false }];
+                return [{ id: "7", category: "Shared", title: "Source" }];
+            },
+        });
+        expect(result.size).toBe(0);
+    });
+    it("serves a canonically verified cache hit without writes in provider-free read-only mode", async () => {
+        const result = await getDigestsForVersions({
+            companyId: "1",
+            versionIds: ["8"],
+            documentScope: () => true,
+            query: async sql => {
+                if (sql.includes("register_digest_source") || sql.startsWith("INSERT"))
+                    throw Error("read_only_transaction");
+                if (sql.includes("document_settings")) return [];
+                if (sql.includes("AS content_hash")) return [{ content_hash: "hash" }];
+                if (sql.includes("FROM pdr_ai_v2_document_version_digests"))
+                    return [
+                        { id: "2", headline: "Cached", items: [], source_hash_verified: false },
+                    ];
+                return [{ id: "7", category: "Shared", title: "Source" }];
+            },
+        });
+        expect(result.get("8")?.headline).toBe("Cached");
+    });
     it("fixture provider depends only on supplied document text", async () => {
         const text = "Customer decision includes 29 active paid accounts this week.";
         const digest = await deterministicDigestProvider({ title: "Fixture", text });

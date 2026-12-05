@@ -38,3 +38,12 @@ export const documentVersionDigests = pgTable(
         ),
     })
 );
+
+/** Canonical chunk writes invalidate this exact-version digest freshness marker. */
+export const documentDigestSources = pgTable("document_digest_sources", {
+    versionId: bigint("version_id", { mode: "number" })
+        .primaryKey()
+        .references(() => documentVersions.id, { onDelete: "cascade" }),
+    revision: bigint("revision", { mode: "number" }).notNull().default(0),
+    contentHash: varchar("content_hash", { length: 64 }),
+});

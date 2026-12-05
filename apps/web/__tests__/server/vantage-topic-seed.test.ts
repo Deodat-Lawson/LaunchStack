@@ -86,6 +86,8 @@ async function lexicalFixture(
         denied?: number[];
         count?: number;
         fixed?: string;
+        digests?: Record<string, { headline: string; summary?: string }>;
+        texts?: Record<string, string>;
     } = {}
 ) {
     const rows = Array.from({ length: options.count ?? 71 }, (_, index) => ({
@@ -101,10 +103,10 @@ async function lexicalFixture(
     const texts = new Map(
         rows.map(row => [
             row.version,
-            (row.id === "11" ? "Gearbox spindle release. " : "Office scheduling. ").padEnd(
-                options.textBytes ?? 500,
-                "x"
-            ),
+            (
+                options.texts?.[row.id] ??
+                (row.id === "11" ? "Gearbox spindle release. " : "Office scheduling. ")
+            ).padEnd(options.textBytes ?? 500, "x"),
         ])
     );
     const requested: string[] = [];
@@ -133,6 +135,14 @@ async function lexicalFixture(
         if (sql.includes("AND d.id=ANY"))
             return rows.filter(row => (args[2] as string[]).includes(row.id));
         if (sql.includes("ORDER BY v.created_at")) return rows;
+        if (sql.includes("SELECT cached.version_id::text AS version")) {
+            expect(args[0]).toBe(current.companyId);
+            for (const denied of options.denied ?? [])
+                expect(args[1]).not.toContain(String(denied));
+            return Object.entries(options.digests ?? {})
+                .filter(([version]) => (args[1] as string[]).includes(version))
+                .map(([version, digest]) => ({ version, ...digest }));
+        }
         if (sql.includes("SELECT v.id::text AS version, body.text")) {
             const versions = args[0] as string[];
             requested.push(...versions);
@@ -192,7 +202,7 @@ async function lexicalFixture(
             ? { priorRunId: "prior", reviewVersion: 1, seedIds: options.carryover }
             : "unavailable",
     });
-    return { seed, requested, loadedBytes };
+    return { seed, requested, loadedBytes, query };
 }
 
 it("offers the question match at recency rank 61 while retaining watches, carryover and lane", async () => {
@@ -263,4 +273,143 @@ it("uses only the original fifty recency bodies when topic guidance is empty", a
     expect(requested).toHaveLength(50);
     expect(seed.documents.every(document => document.reason === "recency")).toBe(true);
     expect(seed.documents.some(document => document.id === "11")).toBe(false);
+});
+
+it("loads the five old Northstar historical source versions before the body budget fills", async () => {
+    const historical = {
+        "13": "Aster recovery exercise restored the departure ledger in all 24 interruptions and requires a qualified responder every night.",
+        "14": "Aster roster assigned a certified responder and checked the pager for all three scheduled nights.",
+        "18": "Harbor Gate technical acceptance verified both independent alarm paths and requires separate commercial permission.",
+        "19": "Harbor Gate commercial permission authorizes high value arrivals without escort during the rider window.",
+        "23": "Elm corridor signed amendment replaces the before lunch customer collection promise with 14:30.",
+    };
+    const common = {
+        count: 142,
+        textBytes: 30000,
+        question:
+            "Can Aster remove the night dispatcher with qualified responders, can Harbor Gate receive high value arrivals without escort, and what is Elm corridor's customer collection promise?",
+        changed: ["142", "141", "140"],
+        texts: historical,
+    };
+    const old = await lexicalFixture(common);
+    expect(old.seed.documents.filter(document => document.id in historical)).toHaveLength(0);
+    const next = await lexicalFixture({
+        ...common,
+        digests: Object.fromEntries(
+            Array.from({ length: 142 }, (_, index) => {
+                const id = String(index + 1);
+                return [
+                    id,
+                    {
+                        headline: "Internal working record",
+                        summary:
+                            historical[id as keyof typeof historical] ??
+                            "Office scheduling and procurement.",
+                    },
+                ];
+            })
+        ),
+    });
+    expect(next.seed.documents.filter(document => document.id in historical)).toHaveLength(5);
+    expect(next.seed.documents).toHaveLength(50);
+    expect(next.loadedBytes).toBeLessThanOrEqual(2000000);
+    expect(next.requested.slice(0, 3)).toEqual(["142", "141", "140"]);
+    expect(next.seed.manifest.lane).toEqual(old.seed.manifest.lane);
+    expect(next.requested).toHaveLength(50);
+    expect(next.loadedBytes).toBe(1500000);
+});
+
+it("reserves acquisition and offers for watched documents and the changed lane ahead of relevance", async () => {
+    const { seed, requested, loadedBytes } = await lexicalFixture({
+        question: "Gearbox spindle release",
+        count: 100,
+        textBytes: 40000,
+        watched: ["1", "2"],
+        changed: ["100", "99", "98"],
+        fixed: "3",
+        digests: Object.fromEntries(
+            Array.from({ length: 100 }, (_, i) => [
+                String(i + 1),
+                { headline: "Gearbox spindle release" },
+            ])
+        ),
+    });
+    expect(requested.slice(0, 5)).toEqual(["100", "99", "98", "1", "2"]);
+    expect(
+        seed.documents.filter(document => document.reason === "watch").map(document => document.id)
+    ).toEqual(["1", "2"]);
+    expect(seed.manifest.lane).toEqual(["doc:100@100", "doc:99@99", "doc:98@98"]);
+    expect(seed.manifest.fixed.map(source => source.id)).toEqual(["3"]);
+    expect(requested).not.toContain("3");
+    expect(loadedBytes).toBe(2000000);
+});
+
+it("keeps cache misses in their fallback acquisition positions", async () => {
+    const options = { question: "Gearbox spindle release", count: 100, textBytes: 40000 };
+    const old = await lexicalFixture(options);
+    const next = await lexicalFixture({
+        ...options,
+        digests: {
+            "100": { headline: "General notes" },
+            "11": { headline: "Gearbox spindle release" },
+        },
+    });
+    expect(next.requested[0]).toBe("11");
+    expect(next.requested.slice(1, 49)).toEqual(old.requested.slice(1, 49));
+    expect(next.seed.documents.some(document => document.id === "11")).toBe(true);
+});
+
+it("uses goal relevance for a complete warm shortlist without oversampling lower ranked bodies", async () => {
+    const { seed, requested } = await lexicalFixture({
+        goals: ["Gearbox spindle release"],
+        count: 100,
+        digests: Object.fromEntries(
+            Array.from({ length: 100 }, (_, index) => [
+                String(index + 1),
+                { headline: index === 10 ? "Gearbox spindle release" : "Office scheduling" },
+            ])
+        ),
+    });
+    expect(requested).toHaveLength(50);
+    expect(requested[0]).toBe("11");
+    expect(seed.documents).toHaveLength(50);
+    expect(seed.documents[0]).toMatchObject({ id: "11", reason: "question" });
+});
+
+it("keeps the original order and body limit when ready digests have no relevance signal", async () => {
+    const old = await lexicalFixture();
+    const next = await lexicalFixture({
+        digests: Object.fromEntries(
+            Array.from({ length: 71 }, (_, index) => [
+                String(index + 1),
+                { headline: "Procurement notebook", summary: "Office scheduling" },
+            ])
+        ),
+    });
+    expect(next.requested).toEqual(old.requested);
+    expect(next.loadedBytes).toBe(old.loadedBytes);
+    expect(next.seed.manifest.offered).toEqual(old.seed.manifest.offered);
+});
+
+it("reports a watched source that cannot fit a canonical parent instead of silently omitting it", async () => {
+    await expect(lexicalFixture({ watched: ["1"], textBytes: 40001 })).rejects.toThrow(
+        "watched_candidate_unavailable"
+    );
+});
+
+it("reports protected offer overflow and does not count an already-fixed watch twice", async () => {
+    const watched = Array.from({ length: 48 }, (_, index) => String(index + 1));
+    await expect(lexicalFixture({ watched, changed: ["71", "70", "69"] })).rejects.toThrow(
+        "watched_candidate_capacity"
+    );
+    const result = await lexicalFixture({
+        watched,
+        fixed: "1",
+        changed: ["71", "70", "69"],
+        textBytes: 40000,
+    });
+    expect(result.seed.documents.filter(document => document.reason === "watch")).toHaveLength(47);
+    expect(result.seed.manifest.fixed.map(source => source.id)).toEqual(["1"]);
+    expect(result.seed.manifest.lane).toHaveLength(3);
+    expect(result.loadedBytes).toBe(2000000);
 });

@@ -141,7 +141,7 @@ export async function getDigestsForVersions(input: {
         if (input.expectedContentHash && input.expectedContentHash !== contentHash) continue;
         const read = () =>
             input.query(
-                "SELECT id,headline,items FROM pdr_ai_v2_document_version_digests WHERE company_id=$1::bigint AND document_id=$2::bigint AND version_id=$3::bigint AND content_hash=$4 AND format_version='doc-digest/1'",
+                "SELECT id,headline,items,EXISTS(SELECT 1 FROM pdr_ai_v2_document_digest_sources verified WHERE verified.version_id=$3::bigint AND verified.content_hash=$4) AS source_hash_verified FROM pdr_ai_v2_document_version_digests WHERE company_id=$1::bigint AND document_id=$2::bigint AND version_id=$3::bigint AND content_hash=$4 AND format_version='doc-digest/1'",
                 [input.companyId, document.id, versionId, contentHash]
             );
         let [cached] = input.cachePolicy === "ephemeral" ? [] : await read();
@@ -208,7 +208,16 @@ export async function getDigestsForVersions(input: {
             cached &&
             (await authorize()) &&
             (await canonicalVersionHash(input.query, versionId)) === contentHash
-        )
+        ) {
+            // Provider-free lookups also run in read-only transactions. Only
+            // the existing writable cache-generation mode refreshes markers.
+            if (cached.source_hash_verified === false && input.provider) {
+                const [registered] = await input.query(
+                    "SELECT pdr_ai_v2_register_digest_source($1::bigint,$2::bigint,$3::bigint,$4) AS ready",
+                    [input.companyId, document.id, versionId, contentHash]
+                );
+                if (registered?.ready !== true) continue;
+            }
             result.set(versionId, {
                 id: String(cached.id),
                 versionId,
@@ -217,6 +226,7 @@ export async function getDigestsForVersions(input: {
                 headline: String(cached.headline),
                 items: cached.items as DigestItem[],
             });
+        }
     }
     return result;
 }

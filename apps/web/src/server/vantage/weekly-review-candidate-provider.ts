@@ -12,6 +12,51 @@ import {
 import { WeeklyReviewConflict, type WeeklyReviewQuery } from "./weekly-review-types";
 
 const TOPIC_LEXICAL_CANDIDATE_LIMIT = 256;
+
+/** Read cached summaries only after the caller has filtered document authority. */
+async function readyCandidateDigests(
+    query: WeeklyReviewQuery,
+    actor: WeeklyReviewAuthorityActor,
+    rows: readonly Record<string, unknown>[]
+) {
+    if (!rows.length) return new Map<string, { headline: string; summary: string }>();
+    const digests = await query(
+        `SELECT cached.version_id::text AS version,left(cached.headline,200) AS headline,
+                summaries.text AS summary
+         FROM pdr_ai_v2_document_version_digests cached
+         JOIN pdr_ai_v2_document_versions v ON v.id=cached.version_id
+              AND v.document_id=cached.document_id
+         JOIN pdr_ai_v2_document d ON d.id=v.document_id AND d.company_id=cached.company_id
+         JOIN pdr_ai_v2_document_digest_sources verified ON verified.version_id=v.id
+              AND verified.content_hash=cached.content_hash
+         CROSS JOIN LATERAL (
+             SELECT string_agg(left(item->>'text',400),E'\\n' ORDER BY ordinal) AS text
+             FROM jsonb_array_elements(CASE WHEN jsonb_typeof(cached.items)='array'
+                  THEN cached.items ELSE '[]'::jsonb END) WITH ORDINALITY AS entries(item,ordinal)
+             WHERE ordinal<=24
+         ) summaries
+         WHERE cached.company_id=$1::bigint AND cached.version_id=ANY($2::bigint[])
+           AND cached.format_version='doc-digest/1'
+           AND NOT EXISTS (
+               SELECT 1 FROM pdr_ai_v2_document_settings s WHERE s.document_id=d.id AND s.restricted
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM pdr_ai_v2_folder_settings f JOIN pdr_ai_v2_category c ON c.id=f.category_id
+               WHERE f.company_id=d.company_id AND f.visibility='restricted'
+                 AND (d.category=c.name OR left(d.category,length(c.name)+1)=c.name||'/')
+           )`,
+        [actor.companyId, rows.map(row => String(row.version))]
+    );
+    return new Map(
+        digests.map(digest => [
+            String(digest.version),
+            {
+                headline: typeof digest.headline === "string" ? digest.headline : "",
+                summary: typeof digest.summary === "string" ? digest.summary : "",
+            },
+        ])
+    );
+}
 const access = (actor: WeeklyReviewAuthorityActor, row: Record<string, unknown>) =>
     scopeAllowsDocument(actor.documentScope, {
         id: Number(row.id),
@@ -139,19 +184,81 @@ export const lexicalTopicCandidateProvider: TopicCandidateProvider = {
         ].join("\n");
         const lexicalEnabled = guidance.trim().length > 0;
         const initialEntries = [...ranked.values()];
-        const acquisitionOrder = [
+        const originalOrder = [
             ...laneCandidates,
             ...initialEntries.map(entry => entry.row).filter(row => !laneIds.has(String(row.id))),
         ].slice(0, TOPIC_LEXICAL_CANDIDATE_LIMIT);
+        const watchedRows = initialEntries
+            .filter(entry => watches.includes(String(entry.row.id)))
+            .map(entry => entry.row);
+        if (watchedRows.length + laneCandidates.length > TOPIC_FIRST_LIMITS.offered)
+            throw new WeeklyReviewConflict("watched_candidate_capacity");
+        const protectedIds = new Set([
+            ...laneIds,
+            ...watchedRows.map(row => String(row.id)),
+            ...carryoverIds,
+        ]);
+        const remainingOrder = originalOrder.filter(row => !protectedIds.has(String(row.id)));
+        const digests = await readyCandidateDigests(query, actor, remainingOrder);
+        const relevanceGuidance = [...topics.map(topic => topic.title), guidance].join("\n");
+        const cachedCandidates = remainingOrder.flatMap((row, fallbackPosition) => {
+            const digest = digests.get(String(row.version));
+            return digest === undefined
+                ? []
+                : [
+                      {
+                          row,
+                          fallbackPosition,
+                          ...digest,
+                          filename: String(row.title),
+                          sourcePath: String(row.lexical_key ?? row.title),
+                      },
+                  ];
+        });
+        // Concise headlines decide relevance first. Item summaries break ties
+        // so incidental detail cannot overwhelm a decision's headline.
+        const summaryScores = new Map(
+            rankQuestion(
+                relevanceGuidance,
+                cachedCandidates.map(candidate => ({ ...candidate, text: candidate.summary }))
+            ).map(candidate => [String(candidate.row.version), candidate.lexicalScore])
+        );
+        const relevant = rankQuestion(
+            relevanceGuidance,
+            cachedCandidates.map(candidate => ({ ...candidate, text: candidate.headline }))
+        ).sort(
+            (a, b) =>
+                b.lexicalScore - a.lexicalScore ||
+                (summaryScores.get(String(b.row.version)) ?? 0) -
+                    (summaryScores.get(String(a.row.version)) ?? 0) ||
+                a.fallbackPosition - b.fallbackPosition
+        );
+        const digestSignal = relevant.some(
+            candidate =>
+                candidate.lexicalScore > 0 ||
+                (summaryScores.get(String(candidate.row.version)) ?? 0) > 0
+        );
+        const fullyRanked =
+            digests.size > 0 && digests.size === remainingOrder.length && digestSignal;
+        const oversample = !fullyRanked && (lexicalEnabled || digestSignal);
+        let digestIndex = 0;
+        const acquisitionOrder = [
+            ...originalOrder.filter(row => protectedIds.has(String(row.id))),
+            // Cache misses keep their original fallback positions. Ranking only
+            // replaces cached positions and cannot displace an uncached source.
+            ...remainingOrder.map(row =>
+                digests.has(String(row.version)) ? relevant[digestIndex++]!.row : row
+            ),
+        ];
         const bodies = new Map<string, string>();
         let loadedBytes = 0;
-        // Probe the original lane/watch/carryover/recency order first, preserving
-        // the prior fifty readable parents. Exploration still sees at most fifty.
+        // Protected parents load before relevance. Their original per-parent cap
+        // reserves enough of the same 2 MB budget for every offerable watch/lane.
         for (
             let offset = 0;
             offset < acquisitionOrder.length &&
             loadedBytes < TOPIC_FIRST_LIMITS.loadedParentBytes &&
-            (lexicalEnabled || bodies.size < TOPIC_FIRST_LIMITS.offered);
+            (oversample || bodies.size < TOPIC_FIRST_LIMITS.offered);
 
         ) {
             const remaining = TOPIC_FIRST_LIMITS.loadedParentBytes - loadedBytes;
@@ -159,7 +266,7 @@ export const lexicalTopicCandidateProvider: TopicCandidateProvider = {
             const count = Math.min(
                 12,
                 Math.max(1, Math.floor(remaining / parentLimit)),
-                lexicalEnabled
+                oversample
                     ? TOPIC_LEXICAL_CANDIDATE_LIMIT
                     : TOPIC_FIRST_LIMITS.offered - bodies.size
             );
@@ -193,6 +300,8 @@ export const lexicalTopicCandidateProvider: TopicCandidateProvider = {
                     bodies.set(String(row.version), row.text);
             }
         }
+        if (watchedRows.some(row => !bodies.has(String(row.version))))
+            throw new WeeklyReviewConflict("watched_candidate_unavailable");
         const lexical = rankQuestion(
             guidance,
             initialEntries.flatMap(({ row }) => {

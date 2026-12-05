@@ -129,10 +129,37 @@ const run = (over: Partial<RunRecord>): RunRecord => ({
     ...over,
 });
 
+/** A completed run whose shortlist went through the fit check. */
+const fitChecked = (
+    startedFrom: number,
+    over: { checked?: number; known?: number; rejected?: number; incomplete?: boolean } = {}
+): RunRecord =>
+    run({
+        summary: {
+            ...run({}).summary!,
+            fitCheck: {
+                checked: 34,
+                rounds: 4,
+                rejected: 9,
+                learning: true,
+                startedFrom,
+                ...over,
+            },
+        },
+    });
+
 describe("adapter copies say their English field exactly", () => {
     it("for a run's steps, figures and caps", () => {
         for (const dto of [
             toRunDto(run({})),
+            toRunDto(fitChecked(0)),
+            toRunDto(fitChecked(35)),
+            toRunDto(fitChecked(1)),
+            toRunDto(fitChecked(0, { checked: 10, incomplete: true })),
+            toRunDto(fitChecked(2, { checked: 0, incomplete: true })),
+            toRunDto(fitChecked(18, { checked: 5, known: 12, rejected: 1 })),
+            toRunDto(fitChecked(18, { checked: 0, known: 17, rejected: 2 })),
+            toRunDto(fitChecked(18, { checked: 0, known: 12, incomplete: true })),
             toRunDto(run({ status: "enriching", summary: null }), {
                 profiled: 1,
                 shortlisted: 3,
@@ -297,6 +324,62 @@ describe("in Chinese", () => {
             "将随联系人查找功能推出"
         );
         expect(sourceDetailCopy("Exa returned 500")).toBeNull();
+    });
+
+    it("words the fit check under the shortlist", () => {
+        const row = (startedFrom: number) =>
+            toRunDto(fitChecked(startedFrom)).steps.find(s => s.id === "shortlist")!.children![0]!;
+        expect(zh(row(0).labelCopy)).toBe("匹配度检查");
+        expect(zh(row(0).detailCopy)).toBe("已读 34 家，排除 9 家");
+        expect(row(0).rightCopy).toBeNull();
+        expect(zh(row(35).rightCopy)).toBe("此前 35 条判断");
+        // English counts one verdict as one.
+        expect(en(row(35).rightCopy)).toBe("35 earlier verdicts");
+        expect(en(row(1).rightCopy)).toBe("1 earlier verdict");
+        expect(zh(row(1).rightCopy)).toBe("此前 1 条判断");
+    });
+
+    it("words a fit check that did not have to ask about every company", () => {
+        const row = (over: Parameters<typeof fitChecked>[1]) =>
+            toRunDto(fitChecked(18, over)).steps.find(s => s.id === "shortlist")!.children![0]!;
+        const again = row({ checked: 5, known: 12, rejected: 1 });
+        expect(en(again.detailCopy)).toBe("5 read, 12 known, 1 turned away");
+        expect(zh(again.detailCopy)).toBe("已读 5 家，已知 12 家，排除 1 家");
+        // No room on the row for the count of earlier verdicts as well.
+        expect(again.rightCopy).toBeNull();
+        const all = row({ checked: 0, known: 17, rejected: 2 });
+        expect(en(all.detailCopy)).toBe("0 read, 17 known, 2 turned away");
+        expect(zh(all.detailCopy)).toBe("已读 0 家，已知 17 家，排除 2 家");
+        // It broke off after kept verdicts had already answered for some.
+        const stopped = row({ checked: 0, known: 12, incomplete: true });
+        expect(en(stopped.detailCopy)).toBe("stopped after 0 read, 12 known");
+        expect(zh(stopped.detailCopy)).toBe("已读 0 家、已知 12 家后中断");
+        const later = row({ checked: 10, known: 3, incomplete: true });
+        expect(en(later.detailCopy)).toBe("stopped after 10 read, 3 known");
+        expect(zh(later.detailCopy)).toBe("已读 10 家、已知 3 家后中断");
+    });
+
+    it("words a fit check that broke off", () => {
+        const row = (checked: number) =>
+            toRunDto(
+                run({
+                    summary: {
+                        ...run({}).summary!,
+                        fitCheck: {
+                            checked,
+                            rounds: checked > 0 ? 1 : 0,
+                            rejected: 0,
+                            learning: true,
+                            startedFrom: 0,
+                            incomplete: true,
+                        },
+                    },
+                })
+            ).steps.find(s => s.id === "shortlist")!.children![0]!;
+        expect(en(row(10).detailCopy)).toBe("stopped after 10 read");
+        expect(zh(row(10).detailCopy)).toBe("已读 10 家后中断");
+        expect(en(row(0).detailCopy)).toBe("could not run");
+        expect(zh(row(0).detailCopy)).toBe("未能运行");
     });
 
     it("words the lookalike source and its details", () => {

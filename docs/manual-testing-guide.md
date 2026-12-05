@@ -314,14 +314,53 @@ the brief ("retailers that would buy, stock or resell …") and each company's
 own words are embedded, and a company must read more like that buyer than
 like business in general. With a chat model configured, the closest
 companies are then checked ("would this business buy this?") and a no takes
-them off the shortlist. The run's warnings say how many were left out for
-area, for meaning and by the fit check. Without an embedding model the run
-matches by shared words and says so.
+them off the shortlist. The check goes in rounds of ten: after each round the
+ranking of everyone not checked yet is redone from the verdicts so far, and
+the highest ranked go next, until the shortlist is full. Verdicts are kept,
+one per company and segment, and the next run of the segment starts its
+ranking from them and from your own decisions on its deals (qualified,
+pursued or won is a yes; Not a fit is a no). The fit check's verdicts answer
+one question: rewrite what the segment sells, who buys it or what rules a
+company out, move its area, or switch it between buyers and companies like
+a description, and they start afresh; your own decisions
+always count. A kept verdict is also the answer the next time the same
+company is gathered for the same question: the run's look at the listings
+does not ask the chat model about it again. (A company that makes the list
+is still researched, and checked again on what research found.) A verdict
+given on a listing answers for 90 days, as long as the listing reads exactly
+as it did; a yes from research answers for 90 days whatever the listing
+says; a no from research stands, so that company is neither read nor
+researched again. Research may ask a narrower question than the run (on a
+segment with several kinds of buyer or areas, about one of them), and then
+its no does not answer a run of the whole segment. A company you have
+already decided on, for example one you qualified, is read again as before:
+your decision outranks the fit check's. To see it, run a segment twice: the
+second run reads only companies it has no standing verdict on (new ones,
+listings that read differently, verdicts past their 90 days, and companies
+you have decided on). The run
+sheet's Shortlist step has a Fit check row: how many companies were read,
+how many were known (answered by a kept verdict, said only when there were
+any: "5 read, 12 known, 1 turned away") and how many were turned away. On a
+later run where none were known, the right of the row says how many earlier
+verdicts the ranking started from. If the fit check fails
+part-way the row says where it stopped, and the places it left open go to the
+next companies by meaning, unchecked (a company named outside the area that
+was never read stays out); the run's warnings say so. They also say how many
+companies were left out for area, for meaning and by the fit check. Without an embedding model the run matches by shared words, checks in
+the fixed order, and says so.
 
 The run's `caps` line and the Sources yield labels say which mode produced
 it ("OpenStreetMap" for keyless; "Sample …" for fixtures). There is no
 startup directory any more: it answered every segment with software
 companies, whatever the segment sold.
+
+**Areas.** On a segment with several areas, a company is filed under the area
+its own listing names: the city or region the search returned for it, else a
+city of the segment's that its name or description names. A listing that names
+none of them is kept under the first area in its country. That area gives the
+company its area score and is where research looks for its places. The fit
+check after research asks about every area of the run, as the look at the
+listings does. A lead an earlier run filed keeps the area it was filed under.
 
 1. Open Prospects with no program: the rail says "No segment"; New segment
    (segment switcher → New segment) asks for a name, what you sell,

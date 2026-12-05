@@ -33,6 +33,7 @@ import {
     type RelationshipRecord,
     type RelationshipStage,
     type RunRecord,
+    type RunSummary,
     type SourceCount,
 } from "@launchstack/pipelines/distribution/types";
 import { normalizeDomain } from "@launchstack/tools/org-resolver";
@@ -1195,6 +1196,63 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
     const sourcesOk = summary?.sources.filter(s => s.status === "ok").length ?? 0;
     const sourcesRun = summary?.sources.filter(s => s.status !== "skipped").length ?? 0;
     const profileTotal = run.candidateOrgIds?.length ?? run.options.maxCandidates;
+    // What filling the shortlist cost: the companies the fit check read, the
+    // companies it did not have to read because an earlier run's verdict still
+    // answered for them ("known"), and the verdicts the ranking already knew
+    // when it started. "Known" is said only when there were any, so a first
+    // run reads as it always did. A check that broke off says so instead of
+    // showing a tick. Every text stays short: the run sheet is 460px wide and
+    // a row is one line. With "known" in it the row has no room left for the
+    // note on the right (measured in the sheet: "5 read, 12 known, 1 turned
+    // away" is cut off beside "18 earlier verdicts"), so that note is left out
+    // then: "known" already says earlier verdicts were used.
+    const fitCheckStep = (fit: NonNullable<RunSummary["fitCheck"]>): RunStep => {
+        const stopped = fit.incomplete === true;
+        const known = fit.known ?? 0;
+        const startedFrom = known > 0 ? 0 : fit.startedFrom;
+        return {
+            id: "fit-check",
+            label: "Fit check",
+            detail: !stopped
+                ? known > 0
+                    ? `${fit.checked} read, ${known} known, ${fit.rejected} turned away`
+                    : `${fit.checked} read, ${fit.rejected} turned away`
+                : known > 0
+                  ? `stopped after ${fit.checked} read, ${known} known`
+                  : fit.checked > 0
+                    ? `stopped after ${fit.checked} read`
+                    : "could not run",
+            status: stopped ? "failed" : "done",
+            right:
+                startedFrom > 0
+                    ? `${startedFrom} earlier verdict${startedFrom === 1 ? "" : "s"}`
+                    : null,
+            labelCopy: stepLabel("fitCheck"),
+            detailCopy: !stopped
+                ? known > 0
+                    ? copy("growth.server.runs.fitReadKnown", {
+                          checked: n(fit.checked),
+                          known: n(known),
+                          rejected: n(fit.rejected),
+                      })
+                    : copy("growth.server.runs.fitRead", {
+                          checked: n(fit.checked),
+                          rejected: n(fit.rejected),
+                      })
+                : known > 0
+                  ? copy("growth.server.runs.fitStoppedKnown", {
+                        checked: n(fit.checked),
+                        known: n(known),
+                    })
+                  : fit.checked > 0
+                    ? copy("growth.server.runs.fitStopped", { checked: n(fit.checked) })
+                    : copy("growth.server.runs.fitNotRun"),
+            rightCopy:
+                startedFrom > 0
+                    ? copy("growth.server.runs.fitStartedFrom", { count: startedFrom })
+                    : null,
+        };
+    };
     const steps: RunStep[] = [
         {
             id: "segment",
@@ -1238,6 +1296,7 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
             rightCopy: summary?.excluded
                 ? copy("growth.server.runs.excluded", { count: n(summary.excluded) })
                 : null,
+            ...(summary?.fitCheck ? { children: [fitCheckStep(summary.fitCheck)] } : {}),
         },
         {
             id: "profiles",

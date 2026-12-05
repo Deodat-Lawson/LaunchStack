@@ -966,3 +966,127 @@ The full web run used ordinary Jest teardown and exited without an open-handle w
 - **Scorer.** Blinded offline calibration reached 97.5% claim-label agreement with exact evidence. Azure calibration and Northstar scoring remain held.
 - **Jest.** Test-owned PostgreSQL connections now close, and the full web suite exits naturally.
 - **HEAD.** `vantage/port-to-main-20261123` remains at verified origin pin `e93b2ad7d9e68fb82acef189bd1c7e854654f1f2`. The tested implementation and this report are local working-tree changes.
+
+## December 5 integration and final verification
+
+### Integration
+
+The follow-up branch first published `4478da5aadd69726569a20e02235ce6432d71c32` on top of the pinned `e93b2ad7d9e68fb82acef189bd1c7e854654f1f2`. The shared branch advanced to `4e4f58b664cb7b41dcfe1359737007d085186efe`. The merge at `c0321d37f1e6b1b6a6393ec4d3c5c9dea9af0bf6` preserved both report sections and both original SQL migrations. The Drizzle journal orders digest work before task outcomes and claim refusals, with the corresponding snapshot ancestry. Typecheck passed in 21 projects, affected web passed 29 suites and 224 tests, and pipeline action integrity passed its one test. Both branch refs were verified at the merge after the shared fast-forward push.
+
+### Spending rule and historical digest failures
+
+Each unresolved physical provider request stays charged at its reserved maximum. The relay records a reservation durably before transport and admits a request only when settled plus reserved plus the proposed reservation is at most $10. Product journal uncertainty remains separate from physical relay accounting. The earlier digest request `357ee6ef-eb5a-45dc-b94a-3a6bbc17e8e3` ended after 180 seconds without usage. Its $0.10315360 reserve and $0.01581890 in settled calls gave $0.11897250 opening exposure. The unknown request did not hold the resumed run.
+
+All ten original reviews failed during digest preparation. The journal recorded 14 deadlines and 12 aborts. Those attempts clustered at 59.0 to 59.6 seconds, consistent with the 60-second request ceiling. Successful relay responses took a median 19.183 seconds upstream. The old application offered up to six calls concurrently to a one-at-a-time relay. Queueing and provider time together best explain the deadline pattern. Historical receipts lack the timestamps and shared attempt IDs to allocate delay between those layers. The prior five-minute timer did include digest preparation. All ten failures occurred before it expired.
+
+The index-completion event wakes background preparation, and a scheduled scan handles existing versions and changed canonical content. Cache entries and leases use the version and canonical content hash. Background batches run at most two generations in parallel, with up to three attempts for an eligible hash. A review displays how many documents it is preparing and gives missing digests their own ten-minute limit after bounded context gathering. The durable five-minute review window is anchored to the exploration claim after preparation. The repository uses that same window for recovery and admission. A PostgreSQL regression ages reservation time by 301 seconds, then verifies that recovery and admission can succeed within a newly started review window. [Background digest worker](../../apps/web/src/server/vantage/document-digest-worker.ts)
+
+### Northstar backfill and admission
+
+The resumed serial backfill used the simulated 150-document, 212-version corpus at `c0321d37`. The cache grew from 48 to 206 verified eligible versions in 51 minutes 36 seconds. Six restricted versions were excluded. One failed attempt recovered within the retry limit, leaving zero exhausted versions. The relay measured all 159 sends and $0.28147778 in settled usage. Upstream p50 was 19.149 seconds and the longest observed relay wait was 1 ms.
+
+Eight of ten reviews were admitted, compared with zero of ten before the backfill. All ten started with ready digests, made zero digest provider calls, and recorded no preparation progress events. The only terminal failures were in generation. Eighty physical sends settled $0.12152495, with no new unresolved usage. The median review took 79.948 seconds and the full batch took 849.053 seconds.
+
+| Trial | Result | Duration, s | Sends | Estimated cost, USD |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Admitted | 76.099 | 7 | 0.01220955 |
+| 2 | Admitted | 61.690 | 7 | 0.00860929 |
+| 3 | Admitted after citation compaction | 83.409 | 7 | 0.01354623 |
+| 4 | Generation truncated | 121.163 | 6 | 0.01313736 |
+| 5 | Generation schema invalid | 94.206 | 7 | 0.01216109 |
+| 6 | Admitted | 76.486 | 10 | 0.01252029 |
+| 7 | Admitted after Judge feedback | 96.715 | 10 | 0.01602141 |
+| 8 | Admitted | 64.147 | 8 | 0.01168860 |
+| 9 | Admitted | 60.603 | 6 | 0.00959417 |
+| 10 | Admitted after numeric-derivation repair | 97.812 | 12 | 0.01203696 |
+
+Trial 4 reached the 8,000-token generation limit twice. Trial 5 exceeded schema field limits and both compaction attempts failed. Neither reached Judge. In the admitted trials, recovery also repaired an invalid citation, a missing critical expectation and metric coverage, and an invalid numeric derivation. Run receipts, hashes and settled usage are in `test-output/dec05/live`. At the end of Northstar, the meter held $0.41882163 settled plus the earlier $0.10315360 unresolved maximum, for $0.52197523 in exposure.
+
+### Option C
+
+The additive migration removes the four company-epoch triggers for document, version and context-chunk mutations. It seeds a revision row per document and updates that row in the source write transaction. Permission, membership and configuration fencing stays active. The first advisory-lock candidate could admit a document read after a writer committed because a transaction had already taken its snapshot. The versioned row lock raises `40001` in that case under both SERIALIZABLE and REPEATABLE READ. Current-source checks lock source rows in document order and batch audience, head, cutoff and canonical hashes. Exploration rechecks the pinned offers and fixed dependencies when it claims the run after digest preparation. [Migration](../../apps/web/drizzle/20261205080000_vantage_document_authority_fence.sql) · [PostgreSQL regression](../../apps/web/__tests__/server/vantage-source-fence-snapshot.postgres.test.ts)
+
+A snapshot that lacks the required per-source identity cannot be activated or returned as current. The brief and plan show regeneration guidance. The prior pointer remains usable as the expected active ID when generating a replacement. Older snapshots become non-activatable for the merge discussion.
+
+Both contention runs completed 48 arms. With eight writers and four readers in the same-company mixed workload, writer p95 fell from 123.03 ms to 17.24 ms and reader p95 fell from 58.89 ms to 29.85 ms. The baseline sampled 1,671 lock waits. The final run saw one 0.215 ms sample with no surviving blocker identity. The earlier Option C candidate saw zero. The ten PostgreSQL application-schema checks passed, including the audience change, new head and post-digest edit, permission revocation and stale-snapshot cases. The application-schema harness uses a synthetic actor with the production Beta-row guard and makes zero model calls.
+
+| Authority step | Company epoch p95, ms | Option C p95, ms |
+| --- | ---: | ---: |
+| Digest | 12.660 | 11.285 |
+| Retained tool | 13.046 | 11.305 |
+| Exploration provider | 14.304 | 11.226 |
+| Prepare | 69.255 | 69.550 |
+| Dispatch | 67.669 | 72.954 |
+| Activation | 67.820 | 70.601 |
+| Read | 67.876 | 70.850 |
+| Decision | 72.675 | 71.994 |
+| Recovery | 3.737 | 7.014 |
+
+The step comparison used 50 offered documents, 30 measured transactions and four warm-ups. Raw baseline receipts are in `test-output/dec05-authority/0dcdd4d0c60642cf` and `c2a32f952ef44984`. The final runs at `eadab00` are in `test-output/dec05-authority-final/d8301a687cc04163` and `2030445d2b9a46ac`.
+
+### Azure scorer calibration and Northstar quality
+
+The scorer judges each claim against its own cited excerpts, allowing paraphrase. It resolves the judge's selected labels to the canonical refs and exact quotes in the score. The first Azure run produced an ellipsized quote. The second returned indices outside their source's excerpt list. Both failed validation and remain in the receipts, with $0.00257180 settled across them. The final prompt shows explicit labels next to each excerpt. Exact proof validation and numeric and negation checks remain enforced. All 23 scorer tests passed. [Scorer](../../scripts/dev/vantage-brief-score.mjs)
+
+The labeled Azure calibration reached **32/40 (80%)** claim-label agreement with the three hand-checked Harborlight briefs. Finding-label agreement was **34/42 (80.95%)**. Eighteen requests settled $0.01173400. Coverage weights a complete finding as one and a partial finding as one half.
+
+| Harborlight brief | Claim labels agreed | Supported claims | Present / partial / missed | Weighted coverage |
+| --- | ---: | ---: | ---: | ---: |
+| November 23 | 10/14 | 11/14 (78.57%) | 9 / 1 / 4 | 67.86% |
+| November 30 | 10/13 | 10/13 (76.92%) | 9 / 3 / 2 | 75.00% |
+| December 7 | 12/13 | 12/13 (92.31%) | 8 / 4 / 2 | 71.43% |
+
+The eight admitted Northstar briefs were scored with the same prompt, scorer and model fingerprints. All 37 requests completed with usage, for $0.02344590. Replaying the saved responses reproduced the scores and validated 272 cited claim spans.
+
+| Northstar brief | Supported claims | Present / partial / missed | Weighted coverage |
+| --- | ---: | ---: | ---: |
+| 1 | 8/16 (50.00%) | 0 / 2 / 3 | 20% |
+| 2 | 7/14 (50.00%) | 0 / 2 / 3 | 20% |
+| 3 | 8/17 (47.06%) | 0 / 3 / 2 | 30% |
+| 6 | 7/16 (43.75%) | 0 / 3 / 2 | 30% |
+| 7 | 3/15 (20.00%) | 0 / 4 / 1 | 40% |
+| 8 | 8/15 (53.33%) | 0 / 5 / 0 | 50% |
+| 9 | 7/16 (43.75%) | 0 / 1 / 4 | 10% |
+| 10 | 9/16 (56.25%) | 0 / 3 / 2 | 30% |
+
+Overall support was **57/125 (45.6%)**, with 17 claims needing review. Missing numeric values in selected proof excerpts accounted for 47 of the 51 unsupported verdicts. Weighted coverage was **28.75%**, with 23 partial and 17 missed findings out of 40 opportunities. The most frequent misses were timing and roster scope (5), the effective customer promise and its scope or timing (4), recovery and independent operational prerequisites (4), technical acceptance versus commercial permission (3), and permit window, value scope or dependency (1).
+
+The coverage rubric preserves five findings from the original October 5 cases. The admitted reviews were for October 19. The earlier roster and permit windows had expired by then, so this comparison measures recovery of pinned historical facts. Score files, exact quotes, failed attempts and the rubric stay under `test-output/dec05/live`.
+
+### Final live heartbeat and spend
+
+The isolated Harborlight clone generated a fresh brief on `eadab00` and approved a draft with one persona assignment. The real worker recorded `queued → running → waiting_input → queued → running → submitted`. The authenticated owner answered through the question endpoint. Attempt two submitted a structured result, and the agent status showed a heartbeat with an empty queue. All three resumed sends carried the exact question and answer in the untrusted, non-citable context. The question tool was available on the initial attempt and absent from the resumed sends.
+
+The heartbeat and its setup used 21 provider calls and settled $0.02277040, including five task-execution calls at $0.00158034. The round trip created no new unresolved requests. The experiment app, worker, relay and retained simulated database were stopped after the meter drained. The receipt is in `test-output/dec05/heartbeat/result.json`.
+
+The final durable ledger reconciled **$0.47934373 settled** and **$0.10315360 reserved** for the one earlier unknown digest request, for **$0.58249733 total exposure** against the $10 cap. It recorded zero budget refusals and no ledger fault. These amounts use locally tracked token usage and reservation bounds.
+
+The ledger contains 328 physical sends, with usage receipts for 327.
+
+### Final verification
+
+All suites ran against the clean code commit `eadab00f683f83760e9c37496f7c1a695088751f`. The presentation demo returned HTTP 200 in all 56 before, during and after probes.
+
+| Check | Result |
+| --- | --- |
+| Typecheck | 21 projects passed |
+| Full lint with `NODE_OPTIONS=--max-old-space-size=10240` | 0 errors, 26 warnings |
+| Full package suites | 18 commands passed, 2,262 tests passed, 1 skipped |
+| Full web suites | 837 suites and 10,357 tests passed, 2 suites and 4 tests skipped |
+| Scorer tests | 23 passed |
+
+The web suite exited with code 0 after 623.397 seconds without forced exit or an open-handle warning. The original leak was 30 referenced PostgreSQL connections and the 30 `postgres.js` connection-lifetime timers they owned. Explicit fixture teardown and the Jest runner close the remaining test-owned pools. The final offline fixtures were stopped after verification. Receipts are in `test-output/dec05/final-eadab00*`.
+
+### Presentation reset
+
+The two-week baseline was restored from the checksum-verified seed at `60b34659ed964ca7e1976e62ca68fd42f3eba2a6` using `vantage_demo_reset_20261205194813`. The authenticated check at `2026-12-05T19:49:03.033Z` found the November 23 approved plan with two accepted results and the November 30 draft with six prior tasks. The demo is running at `http://localhost:3393` and its meter had zero pending requests.
+
+### Step summary
+
+- **Integration.** Both lines of work merged and the shared branch initially fast-forwarded to `c0321d37` after the affected checks passed.
+- **Spend.** $0.47934373 settled and $0.10315360 reserved, for $0.58249733 total exposure.
+- **Digests and Northstar.** The backfill reached 206 ready eligible versions. Eight of ten reviews were admitted and all ten used cached digests.
+- **Option C.** The direct batched checks passed the PostgreSQL gates and the source-write company-epoch triggers were removed. Older incomplete snapshots require regeneration.
+- **Scorer.** Azure agreed on 32/40 Harborlight claim labels. Northstar scored 45.6% support and 28.75% weighted coverage of the historical rubric.
+- **Final verification.** Typecheck, lint and both full suites passed. Jest exited naturally, one question round trip submitted on attempt two, and the presentation baseline was restored.
+- **Verified code HEAD.** `eadab00f683f83760e9c37496f7c1a695088751f`. This report adds only verification results to that commit.

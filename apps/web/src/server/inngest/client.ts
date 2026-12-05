@@ -235,6 +235,10 @@ export type AssistantConversationFollowUpEvent = {
 };
 
 export type Events =
+    | {
+          name: "vantage/document-digest.source-indexed";
+          data: { companyId: string; documentId: string };
+      }
     | { name: "vantage/task.requested"; data: { taskId: string } }
     | {
           name: "vantage/agent.heartbeat";

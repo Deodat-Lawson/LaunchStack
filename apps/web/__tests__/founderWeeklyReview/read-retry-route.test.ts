@@ -5,6 +5,7 @@ jest.mock("~/server/founder-weekly-review/actor-resolver", () => ({
 jest.mock("~/server/founder-weekly-review/dispatch-service", () => ({
     retryRunWithDispatch: jest.fn(),
 }));
+import { closeTestEngine } from "../helpers/close-test-engine";
 import { getServerSession } from "~/server/auth";
 import { createFounderWeeklyReviewGetHandler } from "~/app/api/founder-weekly-reviews/[runId]/get-handler";
 import { createFounderWeeklyReviewRetryPostHandler } from "~/app/api/founder-weekly-reviews/[runId]/retry/retry-handler";
@@ -230,3 +231,6 @@ describe("Founder Weekly Review read and retry route handlers", () => {
         }
     );
 });
+
+// Register after the suite's fixture cleanup so its database remains available.
+afterAll(closeTestEngine);

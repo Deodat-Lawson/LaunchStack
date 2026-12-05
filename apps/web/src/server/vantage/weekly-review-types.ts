@@ -33,6 +33,8 @@ export interface FrozenDependency {
     version: string;
     hash: string;
     purpose: SourcePurpose;
+    audience?: "company" | "actor";
+    headVersion?: string;
 }
 export interface WeeklyReviewQuery {
     (text: string, parameters?: unknown[]): Promise<Record<string, unknown>[]>;

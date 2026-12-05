@@ -1,0 +1,149 @@
+import { getDigestsForVersions } from "@launchstack/store/document-digests";
+import { betaAppsOn } from "~/server/beta-apps";
+import { inngest } from "~/server/inngest/client";
+import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
+import { resolveDocumentDigestProvider } from "./document-digest-provider";
+import {
+    claimDocumentDigest,
+    DIGEST_WORK_ATTEMPT_MS,
+    settleDocumentDigest,
+} from "./document-digest-work";
+import { weeklyReviewDatabase, weeklyReviewEnabled } from "./weekly-review-service";
+import { topicFirstProvider } from "./weekly-review-topic-types";
+
+const BATCH_SIZE = 24;
+const query = (statement: string, args?: unknown[]) =>
+    weeklyReviewDatabase.transaction(async execute => {
+        await execute("SET LOCAL statement_timeout='10000ms'");
+        return execute(statement, args);
+    });
+
+type DigestCandidate = { companyId: string; versionId: string; contentHash: string };
+
+function backgroundDigestsEnabled() {
+    return weeklyReviewEnabled() && topicFirstProvider() === "configured";
+}
+
+/** The scheduled scan also picks up in-place changes to canonical chunks. */
+export async function findBackgroundDigestCandidates({
+    companyId,
+    documentId,
+}: { companyId?: string; documentId?: string } = {}): Promise<DigestCandidate[]> {
+    if (!backgroundDigestsEnabled()) return [];
+    const rows = await query(
+        `SELECT d.company_id,v.id,body.content_hash
+           FROM pdr_ai_v2_document_versions v
+           JOIN pdr_ai_v2_document d ON d.id=v.document_id
+           JOIN pdr_ai_v2_settings_values settings ON settings.company_id=d.company_id
+                AND settings.scope_type='workspace' AND settings.scope_id=''
+                AND settings.key='labs.betaApps' AND settings.value='true'::jsonb
+           CROSS JOIN LATERAL (
+               SELECT encode(sha256(convert_to(string_agg(c.content,E'\\n'
+                       ORDER BY c.page_number,c.line_start,c.id),'UTF8')),'hex') AS content_hash
+               FROM pdr_ai_v2_document_context_chunks c
+               WHERE c.version_id=v.id AND c.document_id=d.id
+               HAVING count(*) BETWEEN 1 AND 1024
+                  AND sum(octet_length(c.content))+count(*)-1<=140000
+                  AND sum(length(c.content))+count(*)-1<=120000
+           ) body
+           WHERE ($1::bigint IS NULL OR d.company_id=$1)
+             AND ($2::bigint IS NULL OR d.id=$2)
+             AND NOT EXISTS (
+                 SELECT 1 FROM pdr_ai_v2_document_settings s
+                 WHERE s.document_id=d.id AND s.restricted
+             )
+             AND NOT EXISTS (
+                 SELECT 1 FROM pdr_ai_v2_folder_settings s
+                 JOIN pdr_ai_v2_category c ON c.id=s.category_id
+                 WHERE s.company_id=d.company_id AND s.visibility='restricted'
+                   AND (d.category=c.name OR left(d.category,length(c.name)+1)=c.name||'/')
+             )
+             AND NOT EXISTS (
+                 SELECT 1 FROM pdr_ai_v2_document_version_digests ready
+                 WHERE ready.version_id=v.id AND ready.content_hash=body.content_hash
+                   AND ready.format_version='doc-digest/1'
+             )
+             AND NOT EXISTS (
+                 SELECT 1 FROM pdr_ai_v2_vantage_digest_work work
+                 WHERE work.version_id=v.id AND work.content_hash=body.content_hash
+                   AND (work.attempts>=3 OR work.next_attempt_at>clock_timestamp())
+             )
+           ORDER BY v.id
+           LIMIT $3`,
+        [companyId ?? null, documentId ?? null, BATCH_SIZE]
+    );
+    return rows.map(row => ({
+        companyId: String(row.company_id),
+        versionId: String(row.id),
+        contentHash: String(row.content_hash),
+    }));
+}
+
+export async function generateBackgroundDigest(candidate: DigestCandidate) {
+    const { companyId, versionId, contentHash } = candidate;
+    const authorized = () => backgroundDigestsEnabled() && betaAppsOn(BigInt(companyId));
+    if (!(await authorized())) return "skipped";
+    const token = await claimDocumentDigest(query, versionId, contentHash);
+    if (!token) return "skipped";
+    const signal = AbortSignal.timeout(DIGEST_WORK_ATTEMPT_MS);
+    let ready = false;
+    try {
+        const digests = await withWorkspaceChatModels(companyId, "vantage", () =>
+            getDigestsForVersions({
+                companyId,
+                versionIds: [versionId],
+                expectedContentHash: contentHash,
+                query,
+                documentScope: () => true,
+                authorizeDocument: async () => Boolean(await authorized()),
+                provider: resolveDocumentDigestProvider(),
+                signal,
+            })
+        );
+        ready = digests.has(versionId);
+        return ready ? "ready" : "skipped";
+    } finally {
+        await settleDocumentDigest(query, versionId, contentHash, token, ready);
+    }
+}
+
+const DIGEST_SOURCE_INDEXED_EVENT = "vantage/document-digest.source-indexed" as const;
+
+export async function wakeDocumentDigest(companyId: string, documentId: string) {
+    if (!backgroundDigestsEnabled()) return;
+    await inngest.send({ name: DIGEST_SOURCE_INDEXED_EVENT, data: { companyId, documentId } });
+}
+
+export const vantageDocumentDigestBackfillJob = inngest.createFunction(
+    {
+        id: "vantage-document-digests",
+        name: "Vantage document digest preparation",
+        retries: 0,
+        concurrency: [{ limit: 1 }],
+    },
+    [{ cron: "3-59/5 * * * *" }, { event: DIGEST_SOURCE_INDEXED_EVENT }],
+    async ({ event, step }) => {
+        const filter = "companyId" in event.data ? event.data : {};
+        const candidates = await step.run("find-missing-digests", () =>
+            findBackgroundDigestCandidates(filter)
+        );
+        let ready = 0;
+        for (let index = 0; index < candidates.length; index += 2) {
+            const batch = candidates.slice(index, index + 2);
+            const results = await Promise.all(
+                batch.map(candidate =>
+                    step.run(`digest-${candidate.versionId}`, async () => {
+                        try {
+                            return await generateBackgroundDigest(candidate);
+                        } catch {
+                            // The exact version/hash's next attempt is scheduled by the lease row.
+                            return "failed";
+                        }
+                    })
+                )
+            );
+            ready += results.filter(result => result === "ready").length;
+        }
+        return { scanned: candidates.length, ready };
+    }
+);

@@ -108,6 +108,8 @@ export async function getDigestsForVersions(input: {
     provider?: DigestProvider;
     /** Ephemeral benchmark digests retain ACL/grounding and never touch the shared digest table. */
     cachePolicy?: "shared" | "ephemeral";
+    /** A queued job can only generate the content it actually claimed. */
+    expectedContentHash?: string;
     signal?: AbortSignal;
     /** Refresh the actor's current ACL when independent short transactions are used. */
     authorizeDocument?: (document: { id: number; category: string }) => Promise<boolean>;
@@ -136,6 +138,7 @@ export async function getDigestsForVersions(input: {
         const document = await authorize();
         if (!document) continue;
         const contentHash = await canonicalVersionHash(input.query, versionId);
+        if (input.expectedContentHash && input.expectedContentHash !== contentHash) continue;
         const read = () =>
             input.query(
                 "SELECT id,headline,items FROM pdr_ai_v2_document_version_digests WHERE company_id=$1::bigint AND document_id=$2::bigint AND version_id=$3::bigint AND content_hash=$4 AND format_version='doc-digest/1'",
@@ -167,6 +170,7 @@ export async function getDigestsForVersions(input: {
                 !(await authorize())
             )
                 continue;
+            input.signal?.throwIfAborted();
             const digest = groundDigest(
                 await input.provider({ title: String(document.title), text, signal: input.signal }),
                 text

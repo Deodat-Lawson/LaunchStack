@@ -341,14 +341,17 @@ export async function collectInternalWeeklyReviewContext(
                 preferenceVersion: Number(pref?.version ?? 0),
                 authorityEpoch: epoch,
                 mandatoryCoverage: { required: mandatoryCount, included: mandatoryCount },
-                dependencies: dependencies.map(({ kind, id, version, hash, purpose, scope }) => ({
-                    kind,
-                    id,
-                    version,
-                    hash,
-                    purpose,
-                    ...(scope ? { scope } : {}),
-                })),
+                dependencies: dependencies.map(
+                    ({ kind, id, version, hash, purpose, scope, audience }) => ({
+                        kind,
+                        id,
+                        version,
+                        hash,
+                        purpose,
+                        ...(audience ? { audience } : {}),
+                        ...(scope ? { scope } : {}),
+                    })
+                ),
                 inputIdentity: identity,
                 ...(companyContext ? { companyBackground: companyContext.fields } : {}),
                 ...(taskLedger ? { taskLedger } : {}),

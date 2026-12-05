@@ -156,7 +156,7 @@ jobs:
       # Blocking and complete (ADR-006): the nine formerly-excluded legacy
       # suites are fixed and run with everything else.
       - name: Web tests
-        run: pnpm --filter @launchstack/web exec jest --runInBand --forceExit
+        run: pnpm --filter @launchstack/web exec jest --runInBand
 
   python-services:
     runs-on: ubuntu-latest

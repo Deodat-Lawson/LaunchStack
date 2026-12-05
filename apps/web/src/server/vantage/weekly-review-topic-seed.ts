@@ -42,6 +42,23 @@ export async function collectTopicSeed(
         carryoverIds,
         fixedIds,
     });
+    const sourceIds = [
+        ...new Set(
+            [
+                ...documents,
+                ...(context.dependencies ?? []).filter(source => source.kind !== "company"),
+            ].map(source => source.id)
+        ),
+    ];
+    const heads = await query(
+        "SELECT DISTINCT ON (v.document_id) v.document_id,COALESCE(d.current_version_id::text,'')||':'||v.id::text AS head_version FROM pdr_ai_v2_document_versions v JOIN pdr_ai_v2_document d ON d.id=v.document_id WHERE v.document_id=ANY($1::bigint[]) AND d.company_id=$2::bigint ORDER BY v.document_id,v.created_at DESC,v.id DESC",
+        [sourceIds, actor.companyId]
+    );
+    const headById = new Map(heads.map(row => [String(row.document_id), String(row.head_version)]));
+    const captureHead = <T extends { id: string }>(source: T) => ({
+        ...source,
+        ...(headById.has(source.id) ? { headVersion: headById.get(source.id)! } : {}),
+    });
     const manifest: TopicManifest = {
         week: context.week,
         cutoff: input.cutoff,
@@ -68,13 +85,18 @@ export async function collectTopicSeed(
             purpose,
             audience,
         })),
-        fixedDependencies: context.dependencies ?? [],
-        offered: documents.map(
-            ({ text: _text, title: _title, category: _category, ...offer }) => offer
+        fixedDependencies: (context.dependencies ?? []).map(captureHead),
+        offered: documents.map(({ text: _text, title: _title, category: _category, ...offer }) =>
+            captureHead(offer)
         ),
         lane,
         carryover: input.carryover,
     };
     if (!actor.canMutate) throw new WeeklyReviewConflict("review_mutation_denied", 403);
-    return { context, manifest, documents, ...(input.goals?.length ? { goals: input.goals } : {}) };
+    return {
+        context,
+        manifest,
+        documents: documents.map(captureHead),
+        ...(input.goals?.length ? { goals: input.goals } : {}),
+    };
 }

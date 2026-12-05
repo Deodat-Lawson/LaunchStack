@@ -153,6 +153,17 @@ it.each(["beta", "actor", "capability", "epoch", "scope", "restriction", "hash"]
             documentScope: { kind: "everything" as const },
         };
         const query = jest.fn(async (sql: string) => {
+            if (sql.startsWith("WITH wanted AS"))
+                return [
+                    {
+                        id: "1",
+                        version: "2",
+                        category: "General",
+                        company_readable: revoked !== "restriction",
+                        head_version: "2",
+                        content_hash: revoked === "hash" ? "changed" : canonicalTextHash(secret),
+                    },
+                ];
             if (sql.startsWith("SELECT version"))
                 return [{ version: revoked === "epoch" ? "8" : "7" }];
             if (sql.startsWith("SELECT d.id")) return [{ id: 1, category: "General" }];
@@ -180,7 +191,9 @@ it.each(["beta", "actor", "capability", "epoch", "scope", "restriction", "hash"]
             authority.assertTopicOffers(query, { ...actor, authorityEpoch: "7" }, {
                 epoch: "7",
                 cutoff: new Date().toISOString(),
-                offered: [{ id: "1", version: "2", hash: canonicalTextHash(secret) }],
+                offered: [
+                    { id: "1", version: "2", hash: canonicalTextHash(secret), audience: "company" },
+                ],
             } as TopicManifest)
         ).rejects.toThrow();
     }

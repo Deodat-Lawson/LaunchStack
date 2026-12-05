@@ -21,6 +21,7 @@ export type ReviewGeneration = {
     startedAt: number | null;
     complete: boolean;
     visitedStages: WeeklyReviewStage[];
+    preparationCount?: number;
 };
 
 const idleGeneration = (): ReviewGeneration => ({
@@ -198,12 +199,13 @@ export function useWeeklyReviewData(
         try {
             const saved = await weeklyReviewApi.generate(
                 { weekStart: week, expectedActiveId: reportState.activeId },
-                stage => {
+                (stage, count) => {
                     if (!current()) return;
                     observed = stage;
                     setGeneration(previous => ({
                         ...previous,
                         stage,
+                        ...(count === undefined ? {} : { preparationCount: count }),
                         visitedStages: previous.visitedStages.includes(stage)
                             ? previous.visitedStages
                             : [...previous.visitedStages, stage],

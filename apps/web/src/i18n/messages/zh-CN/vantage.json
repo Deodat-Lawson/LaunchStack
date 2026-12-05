@@ -699,6 +699,7 @@
         "starting": "开始回顾",
         "exploring": "探索主题",
         "gathering": "正在收集来源",
+        "preparing": "正在准备 {count} 份文档",
         "writing": "正在撰写报告",
         "checking": "正在检查报告",
         "revising": "根据证据反馈修订周报",

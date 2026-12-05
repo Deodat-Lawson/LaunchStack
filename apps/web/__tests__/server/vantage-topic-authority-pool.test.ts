@@ -143,6 +143,23 @@ function installPool(max: number) {
                 }
                 if (statement.includes("FROM pdr_ai_v2_document_version_digests"))
                     return [{ id: params[2], headline: content, items: [] }];
+                if (statement.startsWith("WITH wanted AS"))
+                    return (
+                        JSON.parse(
+                            String(
+                                params.find(
+                                    value => typeof value === "string" && value.startsWith("[{")
+                                )
+                            )
+                        ) as { id: string; version: string }[]
+                    ).map(source => ({
+                        ...source,
+                        category: "Shared",
+                        head_version: source.version,
+                        company_readable: true,
+                        content_hash:
+                            source.id === "100" ? canonicalTextHash(fixture.fixedContent) : hash,
+                    }));
                 if (statement.includes("AS content_hash")) return [{ content_hash: hash }];
                 if (statement.includes("LEFT JOIN LATERAL"))
                     return [

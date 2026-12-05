@@ -22,6 +22,13 @@ jest.mock("~/server/auth", () => ({
     getSessionFromHeaders: () => mockGetSession(),
 }));
 
+// Exercise the unavailable-database path even when the full suite has a fixture URL.
+jest.mock("postgres", () =>
+    jest.fn(() => {
+        throw new Error("test database unavailable");
+    })
+);
+
 import middleware from "~/middleware";
 
 function run(pathname: string, userId: string | null) {

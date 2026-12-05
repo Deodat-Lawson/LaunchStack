@@ -11,6 +11,7 @@ import {
     type DigestProvider,
 } from "@launchstack/store/document-digests";
 import { scopeAllowsDocument } from "~/lib/authz/scope-types";
+import { prepareSharedDocumentDigest } from "./document-digest-work";
 import type {
     WeeklyReviewAuthorityActor,
     TopicAuthorityCheckpoint,
@@ -100,6 +101,8 @@ export async function prewarmTopicDigests(options: {
     cachePolicy?: "shared" | "ephemeral";
     timeoutMs?: number;
     poolSize?: () => number;
+    onMissing?: (count: number) => void;
+    expectedHashes?: ReadonlyMap<string, string>;
 }) {
     const { actor, query } = options;
     if (!actor.canRead || !actor.canMutate)
@@ -126,25 +129,52 @@ export async function prewarmTopicDigests(options: {
             (async () => {
                 const collected = new Map<string, DocumentDigest>();
                 const versions = [...new Set(options.versionIds)];
-                for (let index = 0; index < versions.length; index += concurrency) {
-                    const results = await Promise.all(
-                        versions.slice(index, index + concurrency).map(version =>
-                            getDigestsForVersions({
-                                companyId: actor.companyId,
-                                versionIds: [version],
-                                query,
-                                provider: options.provider,
-                                cachePolicy: options.cachePolicy,
-                                signal: controller.signal,
-                                documentScope: candidate =>
-                                    scopeAllowsDocument(actor.documentScope, candidate),
-                                authorizeDocument: options.authorizeDocument,
+                const collect = async (ids: string[], batch: number, provider?: DigestProvider) => {
+                    for (let index = 0; index < ids.length; index += batch) {
+                        const results = await Promise.all(
+                            ids.slice(index, index + batch).map(version => {
+                                const expectedContentHash = options.expectedHashes?.get(version);
+                                const load = (
+                                    provider?: DigestProvider,
+                                    signal = controller.signal
+                                ) =>
+                                    getDigestsForVersions({
+                                        companyId: actor.companyId,
+                                        versionIds: [version],
+                                        query,
+                                        provider,
+                                        expectedContentHash,
+                                        cachePolicy: options.cachePolicy,
+                                        signal,
+                                        documentScope: candidate =>
+                                            scopeAllowsDocument(actor.documentScope, candidate),
+                                        authorizeDocument: options.authorizeDocument,
+                                    });
+                                return provider &&
+                                    expectedContentHash &&
+                                    options.cachePolicy !== "ephemeral"
+                                    ? prepareSharedDocumentDigest(
+                                          query,
+                                          version,
+                                          expectedContentHash,
+                                          controller.signal,
+                                          load,
+                                          signal => load(provider, signal)
+                                      )
+                                    : load(provider);
                             })
-                        )
-                    );
-                    controller.signal.throwIfAborted();
-                    for (const result of results)
-                        for (const [version, digest] of result) collected.set(version, digest);
+                        );
+                        controller.signal.throwIfAborted();
+                        for (const result of results)
+                            for (const [version, digest] of result) collected.set(version, digest);
+                    }
+                };
+                if (options.cachePolicy !== "ephemeral") await collect(versions, concurrency);
+                const missing = versions.filter(version => !collected.has(version));
+                if (missing.length) {
+                    options.onMissing?.(missing.length);
+                    // Keep provider fanout independent of the short-transaction pool.
+                    await collect(missing, Math.min(2, concurrency), options.provider);
                 }
                 return collected;
             })(),

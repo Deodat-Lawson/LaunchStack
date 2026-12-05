@@ -441,16 +441,17 @@ it("records schema issues on the successful physical Generation before reserving
     }
 });
 
-it("wires all four stages with journaled physical attempts and unchanged retry deadlines", async () => {
+it("journals all four stages and gives digest preparation its own deadline", async () => {
     const f = fixture();
     const started = Date.now();
     try {
         await expect(f.run()).resolves.toEqual({ id: "run" });
         expect(f.repository.beginProviderAttempt).toHaveBeenCalledTimes(8);
         expect(f.repository.completeProviderAttempt).toHaveBeenCalledTimes(8);
-        expect(f.authority.assertTopicStep).toHaveBeenCalledTimes(4);
+        expect(f.authority.assertTopicStep).toHaveBeenCalledTimes(5);
         for (const values of Object.values(f.deadlines)) expect(values[0]).toBe(values[1]);
-        expect(f.deadlines.digest![0]).toBeLessThanOrEqual(started + 180100);
+        expect(f.deadlines.digest![0]).toBeGreaterThan(started + 300000);
+        expect(f.deadlines.digest![0]).toBeLessThanOrEqual(started + 600100);
         expect(f.deadlines.exploration![0]).toBeLessThanOrEqual(started + 145100);
         expect(f.deadlines.generation![0]).toBeLessThanOrEqual(started + 90100);
         expect(f.deadlines.judge![0]).toBeLessThanOrEqual(started + 120100);
@@ -465,6 +466,29 @@ it("wires all four stages with journaled physical attempts and unchanged retry d
             })
         );
     } finally {
+        f.restore();
+    }
+});
+it("starts the five-minute review clock after digest preparation has completed", async () => {
+    const f = fixture();
+    const started = Date.now();
+    let now = started;
+    const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
+    const originalPrewarm = jest.mocked(prewarmTopicDigests).getMockImplementation()!;
+    jest.mocked(prewarmTopicDigests).mockImplementation(async options => {
+        const result = await originalPrewarm(options);
+        now += 320000;
+        return result;
+    });
+    try {
+        await expect(f.run()).resolves.toEqual({ id: "run" });
+        expect(f.repository.accept).toHaveBeenCalledWith(
+            expect.anything(),
+            "run",
+            expect.objectContaining({ deadlineAt: started + 320000 + 300000 })
+        );
+    } finally {
+        clock.mockRestore();
         f.restore();
     }
 });

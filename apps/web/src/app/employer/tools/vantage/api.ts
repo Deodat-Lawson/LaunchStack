@@ -297,7 +297,7 @@ export class WeeklyReviewStreamError extends VantageApiError {
 /** Decode records across arbitrary byte/chunk boundaries, including split UTF-8 characters. */
 export async function readWeeklyReviewStream(
     response: Response,
-    onStage?: (stage: WeeklyReviewStage) => void
+    onStage?: (stage: WeeklyReviewStage, count?: number) => void
 ): Promise<WeeklyReviewDto> {
     if (!response.body) throw new VantageApiError("review_unavailable", 503, null);
     const reader = response.body.getReader();
@@ -318,6 +318,7 @@ export async function readWeeklyReviewStream(
             if (
                 ![
                     "gathering",
+                    "preparing",
                     "exploring",
                     "writing",
                     "checking",
@@ -327,8 +328,17 @@ export async function readWeeklyReviewStream(
                 ].includes(event.stage)
             )
                 throw new VantageApiError("review_unavailable", 503, event);
+            if (
+                event.stage === "preparing" &&
+                (!Number.isSafeInteger(event.count) || (event.count ?? 0) < 1)
+            )
+                throw new VantageApiError("review_unavailable", 503, event);
             try {
-                onStage?.(event.stage);
+                if (event.stage === "preparing") {
+                    onStage?.(event.stage, event.count);
+                } else {
+                    onStage?.(event.stage);
+                }
             } catch {
                 /* Observation cannot cancel a completed request. */
             }
@@ -393,7 +403,7 @@ export const weeklyReviewApi = {
         }),
     generate: async (
         input: WeeklyReviewGenerateInput,
-        onStage?: (stage: WeeklyReviewStage) => void,
+        onStage?: (stage: WeeklyReviewStage, count?: number) => void,
         key?: string
     ): Promise<WeeklyReviewDto> => {
         const response = await fetch(reviewRoot, {

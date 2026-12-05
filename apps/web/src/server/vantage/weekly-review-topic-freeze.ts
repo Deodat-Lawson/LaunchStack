@@ -206,7 +206,10 @@ export async function fitTopicEvidence(
         sources = nextSources;
         proofs = nextProofs;
         Object.assign(lane, nextLane);
-        dependencies.push(next.dependency);
+        dependencies.push({
+            ...next.dependency,
+            ...(document.headVersion ? { headVersion: document.headVersion } : {}),
+        });
         seedReasons.push(...reasons);
         return true;
     };

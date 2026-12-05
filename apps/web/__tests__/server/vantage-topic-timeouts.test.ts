@@ -1,8 +1,9 @@
 import { runWeeklyReviewV21 } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import { requireWorkspaceContext } from "~/lib/require-workspace-context";
+import { getEngine } from "~/server/engine";
 import { createWeeklyReviewAuthority } from "~/server/vantage/weekly-review-authority";
 import { createWeeklyReviewRepository } from "~/server/vantage/weekly-review-repository";
-import { generateWeeklyReview } from "~/server/vantage/weekly-review-service";
+import { generateWeeklyReview, weeklyReviewDatabase } from "~/server/vantage/weekly-review-service";
 import {
     prepareTopicSelection,
     prewarmTopicDigests,
@@ -46,6 +47,7 @@ jest.mock("~/server/vantage/weekly-review-topic-run", () => ({
     prepareTopicSelection: jest.fn(),
     prewarmTopicDigests: jest.fn(),
     resolveTopicSelectionProviders: jest.fn(),
+    topicDigestConcurrency: () => 3,
 }));
 jest.mock("~/server/vantage/weekly-review-test-provider", () => ({
     weeklyReviewTestPorts: () => ({
@@ -63,7 +65,7 @@ jest.mock("@launchstack/pipelines/vantage/weekly-review-v21", () => ({
 }));
 
 const timingFailures = ["digest-timing", "authority-timing"];
-it("context collection consumes the five-minute run deadline before any reservation or provider call", async () => {
+it("bounds context collection separately before any reservation or provider call", async () => {
     jest.clearAllMocks();
     let now = Date.now();
     const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
@@ -82,7 +84,7 @@ it("context collection consumes the five-minute run deadline before any reservat
         } as never);
         jest.mocked(createWeeklyReviewAuthority).mockReturnValue({
             collectWeeklyReviewContext: async () => {
-                now += 300_000;
+                now += 30_000;
                 return { topicSeed: { manifest: { configuration: { provider: "seeds" } } } };
             },
         } as never);
@@ -115,6 +117,9 @@ it.each(["digest", "exploring", "writing", "checking", "authority", ...timingFai
             VANTAGE_TOPIC_FIRST_PROVIDER: segment === "seeds" ? "seeds" : "scripted",
             VANTAGE_WEEKLY_REVIEW_TEST_PROVIDER: "true",
         });
+        const transaction = jest
+            .spyOn(weeklyReviewDatabase, "transaction")
+            .mockImplementation(work => work(async () => []));
         try {
             const actor = { companyId: "1", userId: "owner" };
             const input = {
@@ -147,6 +152,10 @@ it.each(["digest", "exploring", "writing", "checking", "authority", ...timingFai
             } as never);
             jest.mocked(createWeeklyReviewAuthority).mockReturnValue({
                 collectWeeklyReviewContext: async () => context,
+                assertTopicStep: jest.fn(),
+            } as never);
+            jest.mocked(getEngine).mockReturnValue({
+                dbHandle: { client: { options: { max: 4 } } },
             } as never);
             const state = { active: "previous" };
             const repository = {
@@ -279,6 +288,7 @@ it.each(["digest", "exploring", "writing", "checking", "authority", ...timingFai
             expect(repository.accept).not.toHaveBeenCalled();
             expect(state.active).toBe("previous");
         } finally {
+            transaction.mockRestore();
             env.restore();
         }
     }

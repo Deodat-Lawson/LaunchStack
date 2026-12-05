@@ -18,6 +18,7 @@ import type {
 export type { WeeklyReviewSourceScope };
 export type WeeklyReviewStage =
     | "gathering"
+    | "preparing"
     | "exploring"
     | "writing"
     | "checking"
@@ -113,6 +114,6 @@ export type WeeklyReviewFailureSummary = Pick<
     | "recovery"
 >;
 export type WeeklyReviewEvent =
-    | { type: "stage"; stage: WeeklyReviewStage }
+    | { type: "stage"; stage: WeeklyReviewStage; count?: number }
     | { type: "result"; result: WeeklyReviewDto }
     | { type: "error"; error: string; status: number; failure?: WeeklyReviewFailureSummary };

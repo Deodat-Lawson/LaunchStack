@@ -699,6 +699,7 @@
         "starting": "Starting review",
         "exploring": "Exploring topics",
         "gathering": "Gathering sources",
+        "preparing": "{count, plural, one {Preparing # document} other {Preparing # documents}}",
         "writing": "Writing the report",
         "checking": "Checking the report",
         "revising": "Revising from evidence feedback",

@@ -15,7 +15,7 @@ export function resolveDocumentDigestProvider(
     return async ({ title, text, signal }) => {
         const resolver = resolveModel ?? (await import("~/lib/models")).resolveConfiguredChatModel;
         const retry = options.providerRetry?.();
-        // Each digest call keeps its existing 60s segment inside the shared digest/run envelope.
+        // Each digest call keeps its 60s segment inside the preparation deadline.
         if (retry) retry.deadlineAt = Math.min(retry.deadlineAt, Date.now() + 60000);
         const providerRetry = retry;
         const model = resolver({

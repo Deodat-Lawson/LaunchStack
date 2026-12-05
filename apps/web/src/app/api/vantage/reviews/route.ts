@@ -9,7 +9,7 @@ import {
 import { reviewActor, reviewError, requestKey } from "./_http";
 import type { WeeklyReviewFailureSummary } from "~/server/vantage/weekly-review-client-types";
 import { weeklyReviewFailureRecord } from "~/server/vantage/weekly-review-failure-record";
-export const maxDuration = 300;
+export const maxDuration = 960;
 export async function GET(request: Request) {
     const auth = await reviewActor();
     if (!auth.ok) return auth.response;
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
                     void generateWeeklyReview(
                         auth.actor,
                         args,
-                        stage => send({ type: "stage", stage }),
+                        (stage, count) => send({ type: "stage", stage, count }),
                         record => {
                             const {
                                 code,

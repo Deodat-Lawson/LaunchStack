@@ -65,6 +65,37 @@ it("bounds prewarm concurrency and returns independent digest timestamps", async
     );
     expect(result.timing.digestDurationMs).toBeGreaterThanOrEqual(0);
 });
+it("counts the cache misses and never sends a ready digest to the provider again", async () => {
+    const providerVersions: string[] = [];
+    const onMissing = jest.fn();
+    jest.mocked(getDigestsForVersions).mockImplementation(async input => {
+        const version = input.versionIds[0]!;
+        if (input.provider) providerVersions.push(version);
+        if (version !== "1" && !input.provider) return new Map();
+        return new Map([
+            [
+                version,
+                {
+                    id: version,
+                    versionId: version,
+                    contentHash: "hash",
+                    formatVersion: "doc-digest/1",
+                    headline: "",
+                    items: [],
+                },
+            ],
+        ]);
+    });
+    const result = await prewarmTopicDigests({
+        ...options(),
+        versionIds: ["1", "2", "3", "3"],
+        onMissing,
+    });
+    expect(onMissing).toHaveBeenCalledTimes(1);
+    expect(onMissing).toHaveBeenCalledWith(2);
+    expect(providerVersions).toEqual(["2", "3"]);
+    expect(result.digestIds).toEqual(["1", "2", "3"]);
+});
 it("times out a digest segment and aborts an ignoring provider without claiming exploration", async () => {
     jest.useFakeTimers();
     let signal: AbortSignal | undefined;

@@ -36,3 +36,4 @@ export * from "./vantage-weekly-review";
 export * from "./vantage-personal-topics";
 
 export * from "./vantage-v2";
+export * from "./vantage-digest-work";

@@ -134,6 +134,8 @@ export function createScopedSourceReader(
             [documentId, actor.companyId, row.category]
         );
         const companyReadable = restrictions.length === 0;
+        if (frozen && frozen.dependency.audience !== (companyReadable ? "company" : "actor"))
+            throw new WeeklyReviewConflict("source_authority_changed", 403);
         assertPurpose({ purpose, readable: true, companyReadable });
         const [stats] = await query(
             "SELECT count(*) AS chunk_count,COALESCE(sum(octet_length(content)),0)+GREATEST(count(*)-1,0) AS text_bytes FROM (SELECT content FROM pdr_ai_v2_document_context_chunks WHERE document_id=$1::bigint AND version_id=$2::bigint ORDER BY page_number,line_start,id LIMIT 1025) bounded_scoped_chunks",
@@ -205,6 +207,7 @@ export function createScopedSourceReader(
             throw new WeeklyReviewConflict("source_authority_changed", 409);
         }
         const dependency: FrozenDependency = {
+            audience: companyReadable ? "company" : "actor",
             kind: "scoped-document",
             id: documentId,
             version: scope.version,

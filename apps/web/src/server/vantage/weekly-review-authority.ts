@@ -3,7 +3,7 @@ import {
     type WeeklyReviewSourceScopes,
 } from "./weekly-review-scoped-selection";
 import { createHash } from "node:crypto";
-import { canonicalVersionHash } from "@launchstack/store/document-digests";
+
 import type { TopicManifest } from "./weekly-review-topic-types";
 import { scopeAllowsDocument, type DocumentScope } from "~/lib/authz/scope-types";
 import {
@@ -39,6 +39,57 @@ export type WeeklyReviewAuthorityActor = WeeklyReviewActor & {
     documentScope: DocumentScope;
 };
 export type TopicAuthorityCheckpoint = "digest" | "retained-tool" | "provider";
+
+/** One statement checks source identity, current audience, head and canonical bytes. */
+export async function assertBatchedSourceSnapshots(
+    query: WeeklyReviewQuery,
+    actor: WeeklyReviewAuthorityActor,
+    sources: readonly {
+        id: string;
+        version: string;
+        hash: string;
+        audience?: string;
+        headVersion?: string;
+    }[],
+    cutoff?: string
+) {
+    if (!sources.length) return;
+    const rows = await query(
+        `WITH wanted AS (SELECT * FROM jsonb_to_recordset($2::text::jsonb) AS x(id bigint,version bigint))
+         SELECT d.id::text,v.id::text AS version,d.category,
+           COALESCE(d.current_version_id::text,'')||':'||(SELECT id::text FROM pdr_ai_v2_document_versions WHERE document_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) AS head_version,
+           NOT (EXISTS(SELECT 1 FROM pdr_ai_v2_document_settings WHERE document_id=d.id AND restricted=true)
+             OR EXISTS(SELECT 1 FROM pdr_ai_v2_folder_settings f JOIN pdr_ai_v2_category c ON c.id=f.category_id
+                       WHERE f.company_id=d.company_id AND f.visibility='restricted'
+                         AND (d.category=c.name OR left(d.category,length(c.name)+1)=c.name||'/'))) AS company_readable,
+           (SELECT encode(sha256(convert_to(COALESCE(string_agg(content,E'\\n' ORDER BY page_number,line_start,id),''),'UTF8')),'hex')
+            FROM pdr_ai_v2_document_context_chunks WHERE document_id=d.id AND version_id=v.id) AS content_hash
+         FROM wanted w JOIN pdr_ai_v2_document d ON d.id=w.id AND d.company_id=$1::bigint
+         JOIN pdr_ai_v2_document_versions v ON v.document_id=d.id AND v.id=w.version
+         WHERE ($3::timestamptz IS NULL OR v.created_at<=$3::timestamptz)`,
+        [
+            actor.companyId,
+            JSON.stringify(sources.map(({ id, version }) => ({ id, version }))),
+            cutoff ?? null,
+        ]
+    );
+    const byVersion = new Map(rows.map(row => [String(row.id) + "@" + String(row.version), row]));
+    for (const source of sources) {
+        const row = byVersion.get(source.id + "@" + source.version);
+        if (
+            !row ||
+            !scopeAllowsDocument(actor.documentScope, {
+                id: Number(row.id),
+                category: String(row.category),
+            }) ||
+            row.content_hash !== source.hash ||
+            (source.headVersion !== undefined && row.head_version !== source.headVersion) ||
+            (source.audience !== undefined &&
+                source.audience !== (row.company_readable ? "company" : "actor"))
+        )
+            throw new WeeklyReviewConflict("topic_authority_revoked", 403);
+    }
+}
 
 export function createWeeklyReviewAuthority(
     database: WeeklyReviewDatabase,
@@ -198,29 +249,15 @@ export function createWeeklyReviewAuthority(
             const { actor, epoch } = await fresh(query, expected);
             if (!actor.canMutate || epoch !== manifest.epoch || expected.authorityEpoch !== epoch)
                 throw new WeeklyReviewConflict("topic_authority_revoked", 403);
-            for (const offer of manifest.offered) {
-                const [document] = await query(
-                    "SELECT d.id,d.category FROM pdr_ai_v2_document d JOIN pdr_ai_v2_document_versions v ON v.document_id=d.id WHERE d.company_id=$1::bigint AND d.id=$2::bigint AND v.id=$3::bigint AND v.created_at<=$4::timestamptz",
-                    [actor.companyId, offer.id, offer.version, manifest.cutoff]
-                );
-                if (
-                    !document ||
-                    !scopeAllowsDocument(actor.documentScope, {
-                        id: Number(document.id),
-                        category: String(document.category),
-                    })
-                )
-                    throw new WeeklyReviewConflict("topic_authority_revoked", 403);
-                const restrictions = await query(
-                    "SELECT 1 FROM pdr_ai_v2_document_settings WHERE document_id=$1::bigint AND restricted=true UNION ALL SELECT 1 FROM pdr_ai_v2_folder_settings f JOIN pdr_ai_v2_category c ON c.id=f.category_id WHERE f.company_id=$2::bigint AND f.visibility='restricted' AND ($3=c.name OR left($3,length(c.name)+1)=c.name||'/')",
-                    [offer.id, actor.companyId, document.category]
-                );
-                if (
-                    restrictions.length ||
-                    (await canonicalVersionHash(query, offer.version)) !== offer.hash
-                )
-                    throw new WeeklyReviewConflict("topic_authority_revoked", 403);
-            }
+            await assertBatchedSourceSnapshots(
+                query,
+                actor,
+                [
+                    ...manifest.offered,
+                    ...manifest.fixedDependencies.filter(source => source.kind !== "company"),
+                ],
+                manifest.cutoff
+            );
         },
         async validateCompanySources(
             query: WeeklyReviewQuery,
@@ -391,6 +428,13 @@ export function createWeeklyReviewAuthority(
                 await restoreOuterTimeouts();
                 return;
             }
+            await assertBatchedSourceSnapshots(
+                query,
+                actor,
+                dependencies.filter(
+                    source => source.kind !== "company" && source.headVersion !== undefined
+                )
+            );
             const current: FrozenDependency[] = [];
             const read = bounded
                 ? createInternalSourceReader(query, actor, bounded.acquisition, assertSourcePurpose)
@@ -482,7 +526,11 @@ export function assertFrozenSources(
     );
     for (const source of expected) {
         const found = map.get(source.kind + ":" + source.id + "@" + source.version);
-        if (!found || found.hash !== source.hash)
+        if (
+            !found ||
+            found.hash !== source.hash ||
+            (source.audience !== undefined && source.audience !== found.audience)
+        )
             throw new WeeklyReviewConflict("source_authority_changed", 403);
     }
 }

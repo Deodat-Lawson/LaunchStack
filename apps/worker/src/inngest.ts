@@ -56,6 +56,8 @@ import {
     vantageTaskSweepJob,
 } from "~/server/vantage/v2/worker";
 
+import { vantageDocumentDigestBackfillJob } from "~/server/vantage/document-digest-worker";
+
 export function createInngestHandler() {
     return serve({
         client: inngest,
@@ -64,6 +66,7 @@ export function createInngestHandler() {
             vantageTaskSweepJob,
             vantageHeartbeatJob,
             vantageHeartbeatScheduleJob,
+            vantageDocumentDigestBackfillJob,
             trendSearchJob,
             clientProspectorJob,
             predictiveAnalysisJob,

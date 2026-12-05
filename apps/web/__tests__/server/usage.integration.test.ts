@@ -9,10 +9,11 @@ import { eq, inArray } from "drizzle-orm";
 jest.mock("~/server/engine", () => {
     const databaseUrl = process.env.DATABASE_URL;
     const coreDb = jest.requireActual<{ createDb: typeof createDb }>("@launchstack/store/client");
-    const engineDb = databaseUrl
-        ? coreDb.createDb({ url: databaseUrl, maxConnections: 5 }).db
+    const engineHandle = databaseUrl
+        ? coreDb.createDb({ url: databaseUrl, maxConnections: 5 })
         : undefined;
-    return { getEngine: jest.fn(() => ({ db: engineDb })) };
+    const engineDb = engineHandle?.db;
+    return { getEngine: jest.fn(() => ({ db: engineDb, close: () => engineHandle?.close() })) };
 });
 
 import type { createDb } from "@launchstack/store/client";
@@ -21,6 +22,7 @@ import { company, document } from "@launchstack/store/schema";
 import { isoDay, parseUsageWindow } from "~/lib/usage/range";
 import type { UsageCounts, UsageWindow } from "~/lib/usage/types";
 import { db } from "~/server/db";
+import { getEngine } from "~/server/engine";
 import {
     aiUsageDaily,
     documentViews,
@@ -598,4 +600,9 @@ describeDb("Usage tab", () => {
         const wire = JSON.stringify(me);
         for (const other of [alice, bob, dave]) expect(wire).not.toContain(other);
     });
+});
+
+// Each test module owns the pool created by its Engine fixture.
+afterAll(async () => {
+    await getEngine().close();
 });

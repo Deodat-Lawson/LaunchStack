@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { scoreBrief } from "./vantage-brief-score.mjs";
+import { createRelayJudge, scoreBrief, scoreBriefWithJudge } from "./vantage-brief-score.mjs";
 
 function fixture(text = "The pilot includes 12 accounts. Expansion is not approved.") {
     return {
@@ -94,4 +94,226 @@ test("unrelated cited prose requires review and empty evidence has null score", 
     assert.equal(scoreBrief(input).claims[0].status, "needs_review");
     input.brief.report.topics = [];
     assert.equal(scoreBrief(input).aggregate.faithfulness, null);
+});
+
+function semanticFixture(text, claim) {
+    const input = fixture(text);
+    input.brief.report.topics[0].facts[0].text = claim;
+    input.expectedFindings = [];
+    return input;
+}
+
+function supportedJudge(quote, ref = "s1") {
+    return async request => ({
+        verdicts: request.items.map(item => ({
+            id: item.id,
+            status: "supported",
+            reason: "The cited excerpt entails the claim.",
+            evidence: [{ ref, quote }],
+        })),
+    });
+}
+
+test("semantic judging accepts paraphrase and returns the actual supporting excerpt", async () => {
+    const text = "A dozen accounts joined the evaluation. Twelve accounts remain enabled.";
+    const input = semanticFixture(text, "The evaluation currently includes 12 enabled accounts.");
+    const score = await scoreBriefWithJudge(input, { judge: supportedJudge(text) });
+    assert.equal(score.claims[0].status, "supported");
+    assert.equal(score.claims[0].evidence[0].quote, text);
+    assert.equal(score.schemaVersion, "vantage-semantic-brief-score/v2");
+});
+
+test("several cited excerpts can jointly support a multi-clause paraphrase", async () => {
+    const input = semanticFixture(
+        "The trial includes six accounts.",
+        "Six accounts participate and expansion awaits approval."
+    );
+    input.brief.evidence.inputSnapshot.sources.push({
+        ref: "s2",
+        text: "Permission to expand is pending.",
+    });
+    input.brief.report.topics[0].facts[0].refs.push("s2");
+    const score = await scoreBriefWithJudge(input, {
+        judge: async request => ({
+            verdicts: [
+                {
+                    id: request.items[0].id,
+                    status: "supported",
+                    reason: "Both clauses follow from the cited sources.",
+                    evidence: [
+                        { ref: "s1", quote: "The trial includes six accounts." },
+                        { ref: "s2", quote: "Permission to expand is pending." },
+                    ],
+                },
+            ],
+        }),
+    });
+    assert.equal(score.claims[0].status, "supported");
+    assert.equal(score.claims[0].evidence.length, 2);
+});
+
+test("a judge's numeric mistake and direct negation mistake are refused", async () => {
+    let input = semanticFixture(
+        "The pilot includes 12 accounts.",
+        "The pilot includes 13 accounts."
+    );
+    let score = await scoreBriefWithJudge(input, {
+        judge: supportedJudge("The pilot includes 12 accounts."),
+    });
+    assert.equal(score.claims[0].status, "unsupported");
+    assert.equal(score.claims[0].reason, "numeric_value_missing_from_supporting_evidence");
+    input = semanticFixture("Expansion is not approved.", "Expansion is approved.");
+    score = await scoreBriefWithJudge(input, {
+        judge: supportedJudge("Expansion is not approved."),
+    });
+    assert.equal(score.claims[0].reason, "direct_negation_contradiction");
+});
+
+test("claim requests contain only cited sources and exclude manual coverage material", async () => {
+    const input = semanticFixture("A trial is underway.", "An evaluation has begun.");
+    input.brief.evidence.inputSnapshot.sources.push({ ref: "private", text: "UNRELATED SECRET" });
+    input.expectedFindings = fixture().expectedFindings;
+    const requests = [];
+    await scoreBriefWithJudge(input, {
+        judge: async request => {
+            requests.push(request);
+            return {
+                verdicts: request.items.map(item => ({
+                    id: item.id,
+                    status: request.kind === "claims" ? "supported" : "missed",
+                    reason: "Evidence comparison.",
+                    evidence:
+                        request.kind === "claims"
+                            ? [{ ref: "s1", quote: "A trial is underway." }]
+                            : [],
+                })),
+            };
+        },
+    });
+    assert.equal(requests[0].kind, "claims");
+    assert.equal(requests[0].items[0].sources.length, 1);
+    assert(!JSON.stringify(requests[0]).includes("UNRELATED SECRET"));
+    assert(!JSON.stringify(requests[0]).includes(input.expectedFindings[0].statement));
+});
+
+test("fabricated, uncited, and absent supporting quotes fail validation", async () => {
+    const input = semanticFixture("A trial is underway.", "An evaluation has begun.");
+    await assert.rejects(
+        scoreBriefWithJudge(input, { judge: supportedJudge("The trial is finished.") }),
+        /judge_evidence_not_exact/
+    );
+    await assert.rejects(
+        scoreBriefWithJudge(input, { judge: supportedJudge("A trial is underway.", "unrelated") }),
+        /judge_evidence_not_exact/
+    );
+    await assert.rejects(
+        scoreBriefWithJudge(input, {
+            judge: async request => ({
+                verdicts: [
+                    {
+                        id: request.items[0].id,
+                        status: "supported",
+                        reason: "Trust me.",
+                        evidence: [],
+                    },
+                ],
+            }),
+        }),
+        /judge_support_requires_evidence/
+    );
+});
+
+test("invalid registry claims and invented direct quotations never reach a judge", async () => {
+    const input = semanticFixture("A trial is underway.", 'The trial is "universally approved".');
+    let calls = 0;
+    const judge = async () => {
+        calls++;
+        throw Error("unexpected_call");
+    };
+    const score = await scoreBriefWithJudge(input, { judge });
+    assert.equal(calls, 0);
+    assert.equal(score.claims[0].reason, "quote_missing_from_cited_source");
+    input.brief.report.topics[0].facts[0].text = "A trial is underway.";
+    input.brief.evidence.inputSnapshot.sources[0].hash = "corrupted";
+    const invalid = await scoreBriefWithJudge(input, { judge });
+    assert.equal(calls, 0);
+    assert.equal(invalid.claims[0].reason, "source_hash_mismatch");
+});
+
+test("duplicate verdicts and omitted verdicts fail without producing a partial score", async () => {
+    const input = semanticFixture("A trial is underway.", "An evaluation has begun.");
+    await assert.rejects(
+        scoreBriefWithJudge(input, { judge: async () => ({ verdicts: [] }) }),
+        /invalid_judge_verdict_count/
+    );
+    input.brief.report.topics[0].facts.push({ text: "A trial is underway.", refs: ["s1"] });
+    await assert.rejects(
+        scoreBriefWithJudge(input, {
+            judge: async request => ({
+                verdicts: [
+                    ...Array.from({ length: 2 }, () => ({
+                        id: request.items[0].id,
+                        status: "needs_review",
+                        reason: "Ambiguous.",
+                        evidence: [],
+                    })),
+                ],
+            }),
+        }),
+        /invalid_judge_verdict/
+    );
+});
+
+test("semantic coverage quotes the report and preserves partial and missed findings", async () => {
+    const input = fixture();
+    const score = await scoreBriefWithJudge(input, {
+        judge: async request => ({
+            verdicts: request.items.map(item => ({
+                id: item.id,
+                status: request.kind === "claims" ? "supported" : "present",
+                reason: "Equivalent meaning.",
+                evidence: [
+                    {
+                        ref: request.kind === "claims" ? "s1" : "topics.0",
+                        quote: "The pilot includes 12 accounts.",
+                    },
+                ],
+            })),
+        }),
+    });
+    assert.equal(score.findings[0].status, "present");
+    assert.equal(score.aggregate.coverage, 1);
+    assert.equal(score.provenance.calls.length, 2);
+    assert.match(score.provenance.inputHash, /^[a-f0-9]{64}$/);
+});
+
+test("relay calls once, retains usage and refuses a truncated response", async () => {
+    let calls = 0;
+    let finish = "stop";
+    const judge = createRelayJudge({
+        url: "http://127.0.0.1:8080/v1/chat/completions",
+        model: "fixture-model",
+        apiKey: "synthetic",
+        fetch: async (_url, init) => {
+            calls++;
+            const body = JSON.parse(init.body);
+            assert.equal(body.response_format.type, "json_object");
+            assert.equal(body.messages[0].role, "system");
+            return Response.json({
+                id: "request-1",
+                model: "fixture-model",
+                usage: { prompt_tokens: 10, completion_tokens: 3 },
+                choices: [{ finish_reason: finish, message: { content: '{"verdicts":[]}' } }],
+            });
+        },
+    });
+    const result = await judge({ system: "synthetic", kind: "claims", items: [] });
+    assert.equal(result.requestId, "request-1");
+    assert.equal(result.usage.prompt_tokens, 10);
+    finish = "length";
+    await assert.rejects(
+        judge({ system: "synthetic", kind: "claims", items: [] }),
+        /judge_response_incomplete/
+    );
+    assert.equal(calls, 2);
 });

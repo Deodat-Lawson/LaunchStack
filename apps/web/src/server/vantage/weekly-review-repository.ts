@@ -894,7 +894,7 @@ export function createWeeklyReviewRepository(
                 return { id: String(row.id), status: String(row.status), created: false };
             });
         },
-        beginDigestPreparation(actor: WeeklyReviewActor, id: string) {
+        beginDigestPreparation(actor: WeeklyReviewActor, id: string, deadlineAt?: number) {
             return runTransaction(actor, id, async query => {
                 const row = await rowFor(query, actor, id, true);
                 if (
@@ -911,7 +911,15 @@ export function createWeeklyReviewRepository(
                 );
                 await query(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_run_manifests SET trace=COALESCE(trace,'{}'::jsonb)||jsonb_build_object('stages',COALESCE(trace->'stages','{}'::jsonb)||$2::jsonb) WHERE run_id=$1::uuid",
-                    [id, JSON.stringify({ digestStartedAt: new Date().toISOString() })]
+                    [
+                        id,
+                        JSON.stringify({
+                            digestStartedAt: new Date().toISOString(),
+                            ...(deadlineAt === undefined
+                                ? {}
+                                : { digestDeadlineAt: new Date(deadlineAt).toISOString() }),
+                        }),
+                    ]
                 );
             });
         },
@@ -1161,7 +1169,7 @@ export function createWeeklyReviewRepository(
                 if (row.status !== "reserved")
                     return { id, status: String(row.status), expired: false };
                 const changed = await query(
-                    "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET status='failed',failure_code='dispatch_uncertain_expired',failure_record=$3::jsonb,ciphertext=NULL,key_version=NULL WHERE id=$1::uuid AND status='reserved' AND retrieval_mode='topic_first' AND coalesce(last_dispatch_at,created_at)<=now()-($2::int*interval '1 second') RETURNING id",
+                    "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET status='failed',failure_code='dispatch_uncertain_expired',failure_record=$3::jsonb,ciphertext=NULL,key_version=NULL WHERE id=$1::uuid AND status='reserved' AND retrieval_mode='topic_first' AND coalesce(last_dispatch_at,created_at)<=now()-($2::int*interval '1 second') AND (exploration_dispatched OR NOT EXISTS (SELECT 1 FROM pdr_ai_v2_vantage_weekly_review_run_manifests m WHERE m.run_id=$1::uuid AND (m.trace->'stages'->>'digestDeadlineAt')::timestamptz>clock_timestamp())) RETURNING id",
                     [
                         id,
                         TOPIC_FIRST_LIMITS.expirySeconds,

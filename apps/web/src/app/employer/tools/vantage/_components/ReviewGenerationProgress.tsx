@@ -10,6 +10,7 @@ import s from "./review-layout.module.css";
 
 const stages: WeeklyReviewStage[] = [
     "gathering",
+    "preparing",
     "exploring",
     "writing",
     "checking",
@@ -30,11 +31,17 @@ export function ReviewGenerationProgress({ generation }: { generation: ReviewGen
         return () => window.clearInterval(timer);
     }, [running, startedAt]);
     if (!running && !complete && !error) return null;
+    const stageLabel = (value: WeeklyReviewStage) =>
+        value === "preparing"
+            ? t("founder.generation.preparing", { count: generation.preparationCount ?? 0 })
+            : t(`founder.generation.${value}`);
     const status = running
-        ? t(`founder.generation.${stage ?? "starting"}`)
+        ? stage
+            ? stageLabel(stage)
+            : t("founder.generation.starting")
         : error
           ? failedStage
-              ? t("founder.generation.failed", { stage: t(`founder.generation.${failedStage}`) })
+              ? t("founder.generation.failed", { stage: stageLabel(failedStage) })
               : t("founder.generation.failedBeforeStart")
           : t("founder.generation.complete");
     return (
@@ -62,7 +69,9 @@ export function ReviewGenerationProgress({ generation }: { generation: ReviewGen
                     {stages
                         .filter(
                             item =>
-                                !["exploring", "revising", "regenerating"].includes(item) ||
+                                !["preparing", "exploring", "revising", "regenerating"].includes(
+                                    item
+                                ) ||
                                 stage === item ||
                                 visitedStages.includes(item)
                         )
@@ -106,7 +115,7 @@ export function ReviewGenerationProgress({ generation }: { generation: ReviewGen
                                             active && "motion-reduce:animate-none"
                                         )}
                                     />
-                                    <span>{t(`founder.generation.${item}`)}</span>
+                                    <span>{stageLabel(item)}</span>
                                     <span className="sr-only">
                                         {t(`founder.generation.${state}`)}
                                     </span>

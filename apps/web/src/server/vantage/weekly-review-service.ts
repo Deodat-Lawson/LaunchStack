@@ -72,6 +72,9 @@ export function weeklyReviewEnabled() {
     return process.env.VANTAGE_WEEKLY_REVIEW_ENABLED === "true";
 }
 const COMPACTION_REPAIR_TIMEOUT_MS = 60_000;
+const GATHER_CONTEXT_LIMIT_MS = 30_000;
+const REVIEW_RUN_LIMIT_MS = 300_000;
+export const REVIEW_DIGEST_PREPARATION_LIMIT_MS = 600_000;
 export const weeklyReviewDatabase: WeeklyReviewDatabase = {
     async transaction(work) {
         return getEngine().db.transaction(async tx => {
@@ -167,18 +170,19 @@ export function assertWeeklyReviewWeek(week: string) {
 export async function generateWeeklyReview(
     actor: WeeklyReviewActor,
     args: { weekStart: string; key: string; expectedActiveId: string | null },
-    onStage?: (stage: WeeklyReviewStage) => void,
+    onStage?: (stage: WeeklyReviewStage, count?: number) => void,
     onFailure?: (failure: WeeklyReviewFailureRecord) => void
 ) {
-    const runDeadlineAt = Date.now() + 300_000;
-    const checkDeadline = () => {
-        if (Date.now() >= runDeadlineAt)
+    const gatheringDeadlineAt = Date.now() + GATHER_CONTEXT_LIMIT_MS;
+    const checkGatheringDeadline = () => {
+        if (Date.now() >= gatheringDeadlineAt)
             throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
     };
     assertWeeklyReviewWeek(args.weekStart);
-    const stage = (value: WeeklyReviewStage) => {
+    const stage = (value: WeeklyReviewStage, count?: number) => {
         try {
-            onStage?.(value);
+            if (count === undefined) onStage?.(value);
+            else onStage?.(value, count);
         } catch {
             /* An observer cannot change the run. */
         }
@@ -192,7 +196,7 @@ export async function generateWeeklyReview(
         );
     };
     const prior = await repository.findByKey(actor, args.weekStart, args.key);
-    checkDeadline();
+    checkGatheringDeadline();
     if (prior) return replay(prior);
     const topicProvider = topicFirstProvider();
     const v2 = vantageV2Enabled();
@@ -209,11 +213,11 @@ export async function generateWeeklyReview(
         new Promise<never>((_, reject) => {
             contextTimer = setTimeout(
                 () => reject(new WeeklyReviewConflict("review_deadline_exceeded", 503)),
-                Math.max(0, runDeadlineAt - Date.now())
+                Math.max(0, gatheringDeadlineAt - Date.now())
             );
         }),
     ]).finally(() => clearTimeout(contextTimer));
-    checkDeadline();
+    checkGatheringDeadline();
     const seed = context.topicSeed;
     if (!seed) throw new WeeklyReviewConflict("topic_seed_required");
     seed.manifest.configuration = {
@@ -239,6 +243,9 @@ export async function generateWeeklyReview(
     );
     if (!reserved.created) return replay(reserved);
     input.candidateId = reserved.id;
+    const preparationDeadlineAt = Date.now() + REVIEW_DIGEST_PREPARATION_LIMIT_MS;
+    // Only exploration, generation, Judge, and admission spend this clock.
+    let runDeadlineAt = Number.POSITIVE_INFINITY;
     let failureStage: WeeklyReviewFailureStage = "prepare";
     let terminal = false;
     let providerAttempts = 0,
@@ -282,6 +289,8 @@ export async function generateWeeklyReview(
     const checkRun = () => {
         if (terminal || Date.now() >= runDeadlineAt)
             throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
+        if (!Number.isFinite(runDeadlineAt) && Date.now() >= preparationDeadlineAt)
+            throw new WeeklyReviewConflict("topic_digest_failed:timeout");
     };
     const stageDeadlines: Partial<Record<WeeklyReviewProviderStage, number>> = {};
     const withDigestTransaction = <T>(work: () => Promise<T>) =>
@@ -313,7 +322,8 @@ export async function generateWeeklyReview(
             ...(kind === "generation" || kind === "format_repair" || kind === "judge"
                 ? { maxAttempts: 1 as const }
                 : {}),
-            deadlineAt: Math.min(runDeadlineAt, deadlineAt),
+            deadlineAt:
+                kind === "digest" ? Math.min(preparationDeadlineAt, deadlineAt) : deadlineAt,
             onDispatch() {
                 activeProviderStage = kind;
                 if (recoveryStep?.stage === kind) {
@@ -447,7 +457,9 @@ export async function generateWeeklyReview(
         if (policy) policy.deadlineAt = deadlineAt;
     };
     const recoveryPorts = {
-        deadlineAt: runDeadlineAt,
+        get deadlineAt() {
+            return runDeadlineAt;
+        },
         beforeCall: async (step: WeeklyReviewRecoveryStep, deadlineAt: number) => {
             checkRun();
             failureStage = step.stage;
@@ -498,7 +510,15 @@ export async function generateWeeklyReview(
         },
     };
     let runTimer: ReturnType<typeof setTimeout> | undefined;
+    let rejectDeadline: (error: WeeklyReviewConflict) => void = () => undefined;
+    const phaseTimeout = new Promise<never>((_, reject) => {
+        rejectDeadline = reject;
+    });
     try {
+        runTimer = setTimeout(
+            () => rejectDeadline(new WeeklyReviewConflict("topic_digest_failed:timeout")),
+            Math.max(0, preparationDeadlineAt - Date.now())
+        );
         const result = await Promise.race([
             withWorkspaceChatModels(
                 BigInt(actor.companyId),
@@ -516,12 +536,13 @@ export async function generateWeeklyReview(
                         const needsDigests = seed.manifest.configuration.provider !== "seeds";
                         checkRun();
                         failureStage = "digest";
-                        stageDeadlines.digest = Math.min(
-                            runDeadlineAt,
-                            Date.now() + TOPIC_FIRST_LIMITS.digestMs
-                        );
+                        stageDeadlines.digest = preparationDeadlineAt;
                         if (needsDigests)
-                            await repository.beginDigestPreparation(current, reserved.id);
+                            await repository.beginDigestPreparation(
+                                current,
+                                reserved.id,
+                                preparationDeadlineAt
+                            );
                         const digestStarted = Date.now();
                         let providers:
                             | Awaited<ReturnType<typeof resolveTopicSelectionProviders>>
@@ -555,12 +576,23 @@ export async function generateWeeklyReview(
                                         withDigestTransaction(() => query(statement, parameters)),
                                     poolSize: digestPoolSize,
                                     provider: providers.digest,
+                                    expectedHashes:
+                                        seed.manifest.configuration.provider === "configured"
+                                            ? new Map(
+                                                  seed.documents.map(document => [
+                                                      document.version,
+                                                      document.hash,
+                                                  ])
+                                              )
+                                            : undefined,
                                     timeoutMs: Math.max(1, stageDeadlines.digest - Date.now()),
+                                    onMissing: count => stage("preparing", count),
                                     authorizeDocument: async () => {
                                         await authorizeStep("digest");
                                         return true;
                                     },
                                 });
+                                await authorizeStep("digest");
                                 await repository.recordDigestPreparation(current, reserved.id, {
                                     digestIds: prepared.digestIds,
                                     timing: { ...prepared.timing, digestOutcome: "ready" },
@@ -580,6 +612,15 @@ export async function generateWeeklyReview(
                             throw error;
                         }
                         checkRun();
+                        runDeadlineAt = Date.now() + REVIEW_RUN_LIMIT_MS;
+                        clearTimeout(runTimer);
+                        runTimer = setTimeout(
+                            () =>
+                                rejectDeadline(
+                                    new WeeklyReviewConflict("review_deadline_exceeded", 503)
+                                ),
+                            REVIEW_RUN_LIMIT_MS
+                        );
                         failureStage = "exploration";
                         const deadlineAt = Math.min(
                             runDeadlineAt,
@@ -756,12 +797,7 @@ export async function generateWeeklyReview(
                     });
                 }
             ),
-            new Promise<never>((_, reject) => {
-                runTimer = setTimeout(
-                    () => reject(new WeeklyReviewConflict("review_deadline_exceeded", 503)),
-                    Math.max(0, runDeadlineAt - Date.now())
-                );
-            }),
+            phaseTimeout,
         ]);
         checkRun();
         const report = {

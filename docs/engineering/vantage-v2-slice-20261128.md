@@ -813,3 +813,71 @@ The presentation reset verified the saved snapshot checksum and source pin `60b3
 - **Guides.** Both languages cover configuration through result acceptance and run recovery, with six screenshots each.
 - **Open items.** Option C still needs complete source checks at the uncovered steps and verified mixed lock ordering. The Northstar digest failure still needs isolation from relay queueing. The scorer's paraphrase decisions need manual review.
 - **Spend and HEAD.** The relay settled **$0.08226447** for the run. Including incomplete application reservations gives a conservative **$0.24176761** exposure against the $10 cap. The branch started at `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`. The verified code HEAD is `6fd72d0d0c1718f4fe0d29d7f005ccebf90084a9`, immediately before this report-only commit.
+
+## December 5 follow-up
+
+The follow-up began on `vantage/port-to-main-20261123` at `e93b2ad7d9e68fb82acef189bd1c7e854654f1f2`. The remote branch tip matched that SHA. The follow-up checkout is `C:/Users/junku/orca/LaunchStack/test-output/vantage-dec05-followup`.
+
+### Digest failure diagnosis
+
+All ten saved Northstar runs returned HTTP 409 with `topic_digest_failed:provider` after 61.578 to 126.167 seconds. The application journal has 65 digest attempts, including 39 successes, 14 deadline outcomes, and 12 aborted outcomes. The 26 non-successful attempts elapsed approximately 59.0 to 59.6 seconds, consistent with the 60-second request ceiling. The relay recorded 49 upstream HTTP 200 settlements, with a send-to-body-complete latency of 6.489 to 28.432 seconds and a median of 19.183 seconds. The prewarm could submit six requests concurrently while the relay sent one at a time. Queue wait plus provider response time best explains the pattern. The historical relay lacks enqueue timestamps and a cross-layer attempt ID, so exact per-attempt queue delay cannot be recovered.
+
+The previous five-minute clock started at API entry and the digest deadline was clipped to it. Preparation therefore counted against the five minutes. These ten runs ended before both the 180-second digest-stage limit and the 300-second run limit.
+
+The follow-up checks the existing version-and-content-hash cache first. It reports the count of cache misses to the owner and gives digest preparation a separate ten-minute limit after a 30-second context collection limit. Exploration starts the five-minute review clock. The indexed-document wake and scheduled backfill use the same cache and database leases as on-demand preparation. Digest generation uses at most two concurrent attempts per batch. Each exact version and hash gets at most three background attempts. A later explicit review can start another bounded cycle after a cooldown.
+
+The isolated Northstar clone matched all 212 source hashes and byte lengths across 150 documents. It started with 39 cached digests and six restricted versions excluded. The backfill added **nine** ready digests and held after **232.912 seconds**, leaving **158 eligible versions** outstanding. Nine measured requests used 55,699 input and 20,498 output tokens and settled an estimated **$0.01581890**. A tenth request spent 24.972 seconds in the relay queue and hit its 180-second upstream timeout without an HTTP status or usage receipt. The meter retained that request as unresolved and held further paid admissions under the run's $10 post-tracking rules. The isolated app and relay stopped after the queue and in-flight counts reached zero. The ledger remains available under `test-output/dec05/live`.
+
+The ten planned Northstar reviews launched **0/10**. Their admission rate, durations, costs, and quality scores are therefore unavailable. The previous run's 0/10 admission rate remains the historical baseline. The separate PostgreSQL lease smoke passed six checks, including concurrent first claim, retry cap, expired-token fencing, and reopening on an explicit review after cooldown.
+
+### Option C
+
+New frozen snapshots retain audience and head identity separately from the cited version. Batched authority checks compare the document, canonical hash, audience, current head and latest version. Focused checks also reject edits after the digest checkpoint. All 52 tests in the five focused suites passed.
+
+Both PostgreSQL contention matrices completed all 48 arms. On the same-company mixed workload with eight writers, candidate writer p95 was **25.15 ms**, compared with **189.74 ms** with the company epoch triggers. Observed waits fell from **1,777 to 0** and reader p95 fell from **129.74 ms to 48.93 ms**. For the 50-candidate step benchmark, p95 changed from 20.82 to 17.07 ms for digest, from 15.59 to 17.09 ms for retained tools, and from 15.76 to 16.14 ms for provider checks. Full matrices and checks are in `test-output/dec05/phase2-benchmark-summary.md`.
+
+The company epoch triggers stay installed. A regression showed that old snapshots lack enough captured head and audience state to detect those changes after trigger removal. The candidate's write measurements do not restore that guarantee for already-frozen reviews.
+
+### Semantic scorer
+
+The scorer assesses all factual clauses against the claim's own hash-verified cited excerpts. It accepts supported paraphrases and verifies each returned quote verbatim against its cited excerpt. Coverage compares expected findings with report passages and credits partial coverage at one-half.
+
+Three blinded Codex reviewers supplied semantic judgments through the scorer's offline adapter. The scorer validated and locked the verdicts before comparison with the prior hand-checked labels. Claim agreement was **39/40 (97.5%)**, above the 80% calibration threshold. Finding-label agreement was **38/42 (90.5%)**. This measures the blinded offline reviewer path. The configured Azure judge calibration remains held with the other paid work.
+
+| Harborlight brief | Supported claims | Present / partial / missed findings | Weighted coverage |
+| --- | ---: | ---: | ---: |
+| November 23 | 13/14 (92.9%) | 8 / 2 / 4 | 64.3% |
+| November 30 | 12/13 (92.3%) | 8 / 1 / 5 | 60.7% |
+| December 7 | 13/13 (100%) | 8 / 1 / 5 | 60.7% |
+
+The recurring omissions were negative evidence about routine backups, recruiting records and customer reports, the superseded expansion scope, and the optional QA packet. The briefs described the outstanding security approval while omitting the SEC-88 reference. The disagreement on November 30 concerned whether the cited Finance rule governed publication of raw counts or computation of a comparable account rate. The exact-quote verdicts and frozen-input hashes are in `test-output/quality-semantics/calibration.json`.
+
+### Jest teardown
+
+Ten seconds after the diagnostic run finished its assertions, it still had 30 referenced PostgreSQL sockets and 30 `postgres.js` connection-lifetime timers. Several suites discarded the close method while retaining the connection pool. A middleware unit test also opened a raw PostgreSQL pool when the disposable database environment was present. The affected fixtures now close the pools they own. The middleware test explicitly simulates the unavailable database it exercises. A focused rerun of the 11 attributed suites passed 88 tests and exited naturally with zero resources retained.
+
+### Presentation reset
+
+The presentation reset used the verified two-week snapshot and pinned presentation source `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`. The restored demo is at `http://localhost:3393`. The authenticated verification found the November 23 approved plan with two accepted agent results and the November 30 draft with six prior tasks. The presentation meter showed zero pending calls.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Workspace typecheck | Passed in 21 projects |
+| Full ESLint with `NODE_OPTIONS=--max-old-space-size=10240` | Passed, 0 errors and 26 warnings |
+| Full package tests | 18 workspace commands, 2,261 passed and 2 skipped |
+| Full web Jest | 835 suites and 10,321 tests passed, 2 suites and 4 tests skipped. Exit code 0 after 682.566 seconds |
+| Standalone scorer tests | 16 passed |
+
+An earlier two-worker package run hit the unchanged Scenario V2 competing-workers assertion in `store.integration.test.ts:330`. The final single-worker run passed all 18 workspace commands. Test and migration receipts are under `test-output/dec05`.
+
+The full web run used ordinary Jest teardown and exited without an open-handle warning. CI now runs the web suites without `--forceExit`. The disposable test and experiment databases were stopped with their data and receipts retained. The presentation demo remained available.
+
+### Phase summary
+
+- **Digests.** Indexed versions can prewarm the digest cache. Review-time preparation has its own progress and deadline. The unknown tenth provider request held paid work with 158 eligible versions outstanding, so the 10 planned Northstar reviews remain unrun.
+- **Option C.** Batched authority checks and the three source guards passed. The benchmark removed the observed mixed-write waits, and legacy snapshot coverage requires retaining the company epoch triggers.
+- **Scorer.** Blinded offline calibration reached 97.5% claim-label agreement with exact evidence. Azure calibration and Northstar scoring remain held.
+- **Jest.** Test-owned PostgreSQL connections now close, and the full web suite exits naturally.
+- **HEAD.** `vantage/port-to-main-20261123` remains at verified origin pin `e93b2ad7d9e68fb82acef189bd1c7e854654f1f2`. The tested implementation and this report are local working-tree changes.

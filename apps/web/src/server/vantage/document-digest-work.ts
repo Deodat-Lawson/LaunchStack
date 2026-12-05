@@ -1,0 +1,103 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { DocumentDigest } from "@launchstack/store/document-digests";
+import { WeeklyReviewConflict, type WeeklyReviewQuery } from "./weekly-review-types";
+
+export const DIGEST_WORK_ATTEMPT_MS = 65_000;
+
+/** A worker crash leaves only an expiring lease for this exact piece of content. */
+export async function claimDocumentDigest(
+    query: WeeklyReviewQuery,
+    versionId: string,
+    contentHash: string,
+    restartExhausted = false
+) {
+    const token = randomUUID();
+    const [row] = await query(
+        `INSERT INTO pdr_ai_v2_vantage_digest_work
+             (version_id,content_hash,lease_token,next_attempt_at,attempts)
+         VALUES ($1::bigint,$2,$3::uuid,clock_timestamp()+interval '90 seconds',1)
+         ON CONFLICT (version_id,content_hash) DO UPDATE
+             SET lease_token=excluded.lease_token,next_attempt_at=excluded.next_attempt_at,
+                 attempts=CASE WHEN pdr_ai_v2_vantage_digest_work.attempts>=3 THEN 1
+                               ELSE pdr_ai_v2_vantage_digest_work.attempts+1 END
+         WHERE (pdr_ai_v2_vantage_digest_work.attempts<3 OR
+                ($4::boolean AND (pdr_ai_v2_vantage_digest_work.lease_token IS NULL OR
+                     pdr_ai_v2_vantage_digest_work.next_attempt_at<=clock_timestamp()-interval '15 minutes')))
+           AND pdr_ai_v2_vantage_digest_work.next_attempt_at<=clock_timestamp()
+         RETURNING lease_token`,
+        [versionId, contentHash, token, restartExhausted]
+    );
+    return row ? token : null;
+}
+
+export async function settleDocumentDigest(
+    query: WeeklyReviewQuery,
+    versionId: string,
+    contentHash: string,
+    token: string,
+    ready: boolean
+) {
+    await query(
+        ready
+            ? `DELETE FROM pdr_ai_v2_vantage_digest_work
+               WHERE version_id=$1::bigint AND content_hash=$2 AND lease_token=$3::uuid`
+            : `UPDATE pdr_ai_v2_vantage_digest_work
+               SET lease_token=NULL,next_attempt_at=clock_timestamp()+
+                    CASE WHEN attempts>=3 THEN interval '15 minutes'
+                         ELSE attempts*interval '15 seconds' END
+               WHERE version_id=$1::bigint AND content_hash=$2 AND lease_token=$3::uuid`,
+        [versionId, contentHash, token]
+    );
+}
+
+const sharedDigestWorkStatus = async (
+    query: WeeklyReviewQuery,
+    versionId: string,
+    contentHash: string
+) => {
+    const [row] = await query(
+        `SELECT attempts,lease_token,next_attempt_at>clock_timestamp() AS cooling_down
+           FROM pdr_ai_v2_vantage_digest_work WHERE version_id=$1::bigint AND content_hash=$2`,
+        [versionId, contentHash]
+    );
+    return {
+        exhausted:
+            row !== undefined &&
+            Number(row.attempts) >= 3 &&
+            (row.lease_token === null || !row.cooling_down),
+    };
+};
+
+export async function prepareSharedDocumentDigest(
+    query: WeeklyReviewQuery,
+    versionId: string,
+    hash: string,
+    signal: AbortSignal,
+    read: () => Promise<Map<string, DocumentDigest>>,
+    generate: (signal: AbortSignal) => Promise<Map<string, DocumentDigest>>
+) {
+    for (;;) {
+        signal.throwIfAborted();
+        const cached = await read();
+        if (cached.has(versionId)) return cached;
+        const token = await claimDocumentDigest(query, versionId, hash, true);
+        if (token) {
+            let ready = false;
+            try {
+                const attemptSignal = AbortSignal.any([
+                    signal,
+                    AbortSignal.timeout(DIGEST_WORK_ATTEMPT_MS),
+                ]);
+                const result = await generate(attemptSignal);
+                ready = result.has(versionId);
+                return result;
+            } finally {
+                await settleDocumentDigest(query, versionId, hash, token, ready);
+            }
+        }
+        if ((await sharedDigestWorkStatus(query, versionId, hash)).exhausted)
+            throw new WeeklyReviewConflict("topic_digest_failed:provider");
+        await sleep(1000, undefined, { signal });
+    }
+}

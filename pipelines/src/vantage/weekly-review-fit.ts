@@ -214,7 +214,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
     }
     let repairCandidate: unknown;
     if (Array.isArray(result.topics)) {
-        const repairTopics = result.topics.map((value, index) => {
+        const repairTopics = result.topics.map((value: unknown, index) => {
             const topic = object(value);
             if (!topic) return value;
             const path = "topics[" + index + "]";

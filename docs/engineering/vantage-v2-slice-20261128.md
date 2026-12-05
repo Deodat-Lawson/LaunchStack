@@ -1203,3 +1203,95 @@ Background digests are still keyed by version and canonical text, with a separat
 - The presentation demo was reset from the checksum-verified two-week snapshot and restarted on `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`. Authenticated verification at 21:47:38 UTC confirmed the November 23 approved plan with two accepted agent results and the November 30 draft with six prior tasks. The presentation meter reported zero pending requests. The demo is available at `http://localhost:3393`.
 
 The live checks used simulated workspace data. The brief failure is an observed validation outcome. Heartbeat completion verifies the question round trip against the restored test fixture.
+
+
+## Deterministic brief fitting and live admission
+
+Started from `d3e4e2efd102137073a3073a5665650121c04499` on `origin/vantage/port-to-main-20261123`. The live code was pinned at `e3b060f8ac93ec259920e0e60294b75672e741d7`. Generation supplies the existing response schema to the provider and fits the parsed JSON before applying that schema and the deterministic admission validators. Judge uses the original admission and revision thresholds.
+
+The fit ranks over-limit arrays by required or watched citations, distinct frozen refs and input order. Retained items keep their order and content except for deletion of invalid refs. Oversized fact, conflict and unknown items are discarded, along with claims left unsupported and derived figures whose inputs fail the existing exact source-token check. Topics left without facts are discarded. An empty result fails with `deterministic_fit_no_topics`. The existing compaction call can apply changes only to flagged required text fields or a recommendation that lost all refs. The journal records bounded paths, reason codes and counts at each fitted Generation attempt. Terminal failure records carry the latest fitted attempt. [Fit rules](../../pipelines/src/vantage/weekly-review-fit.ts) · [Admission pipeline](../../pipelines/src/vantage/weekly-review-v21.ts) · [Journal](../../apps/web/src/server/vantage/weekly-review-repository.ts)
+
+### Live comparison
+
+The 10 Northstar requests used the October 19 simulated review and its five historical findings. The 10 Harborlight requests used the November 23 simulated review and its 14 historical findings. Both used the prior seeded corpus in a separate disposable clone. The seed SHA-256 was `0587068007fa52a902f16c6e0aced5fe0702a7c2481baa1b1ac8163f9dd6a26e`. Existing cached digests lacked the current title fingerprint, so the comparison includes cold preparation inside the first requests. The retained Azure scoring responses replayed exactly against the current scorer for three calibration briefs, with 32/40 claim-label agreement. Scoring used exact source hashes, the locked rubrics and the same automated judge configuration. Baseline Northstar support is computed from the published per-brief counts. [Previous admissions and scores](vantage-retrieval-funnel-20261205.md#relevance-first-loading-and-live-comparison)
+
+| Cohort | Admitted | Mean support on admissions | Mean support over all 10 | Claim-weighted support on admissions | Coverage on admissions | Coverage over all 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Northstar earlier loading | 8/10 | 81.37% | 65.09% | 81.60% | 28.75% | 23.00% |
+| Northstar relevance-first | 4/10 | 92.73% | 37.09% | 92.31% | 70.00% | 28.00% |
+| Northstar deterministic fit | 8/10 | 82.00% | 65.60% | 81.03% | 25.00% | 20.00% |
+| Harborlight deterministic fit | 10/10 | 84.40% | 84.40% | 84.33% | 73.93% | 73.93% |
+
+Mean support gives each brief equal weight. Claim-weighted support pools claims on admitted briefs. Coverage awards one point for present and half for partial. All-request means count each failed brief as zero. Durations are end-to-end review request times, including document preparation. Costs use metered token estimates.
+
+- Northstar ended with `topic_digest_failed:timeout` ×1, `generation_output_schema_invalid` ×1. Median request time was 89.35s, with a range of 49.07–600.55s.
+- Harborlight ended with zero failures. Median request time was 69.61s, with a range of 40.49–124.87s.
+
+The five historical Northstar source documents were absent from the frozen Generation inputs in all eight new admissions. Each earlier relevance-first admission had at least two of the five. The comparison checks both whole-document refs and scoped parents in the saved evidence snapshots. The source freeze precedes fit, and title-aware cache eligibility affected retrieval between runs. The admission and coverage results therefore measure the end-to-end path under those conditions.
+
+### Northstar requests
+
+| Request | Result | Fit drops by reason | Recovery calls | Seconds | Estimated USD | Support | Coverage |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 · `a07cfcb0` | `topic_digest_failed:timeout` | No fitted draft | — | 600.55 | $0.05981870 | 0% | 0% |
+| 2 · `4da40212` | Admitted | 0 | revision G1/R1, Judge retry G1/R1 | 486.30 | $0.04954737 | 78.57% | 50.00% |
+| 3 · `d5ad33b9` | Admitted | `invalid_citation_ref` ×4, `unsupported_item` ×1 | — | 63.34 | $0.01016087 | 68.75% | 30.00% |
+| 4 · `9ba3918a` | Admitted | `invalid_citation_ref` ×1, `unsupported_item` ×1 | Judge retry G1/R0, revision G1/R1, compaction G1/R1, regeneration G2/R0 | 151.66 | $0.02080629 | 93.33% | 50.00% |
+| 5 · `5df7d6e1` | Admitted | 0 | — | 51.79 | $0.00903588 | 100.00% | 20.00% |
+| 6 · `050ca0d9` | Admitted | `invalid_citation_ref` ×11, `unsupported_item` ×5 | regeneration G2/R0 | 79.76 | $0.01348056 | 71.43% | 30.00% |
+| 7 · `a0adc987` | Admitted | 0 | — | 49.07 | $0.00931702 | 86.67% | 0.00% |
+| 8 · `c88ff931` | Admitted | 0 | — | 49.65 | $0.00838977 | 86.67% | 0.00% |
+| 9 · `50afc02a` | Admitted | `invalid_citation_ref` ×5, `unsupported_item` ×1 | compaction G1/R0, regeneration G2/R0, Judge retry G2/R0 | 102.89 | $0.01558076 | 70.59% | 20.00% |
+| 10 · `5a62ef70` | `generation_output_schema_invalid`, `compaction_repair_failed` | `invalid_citation_ref` ×2, `unsupported_item` ×1 | compaction G1/R0, regeneration G2/R0, compaction G2/R0 | 98.93 | $0.01335635 | 0% | 0% |
+
+<details>
+<summary>Northstar drop paths and reasons</summary>
+
+Paths refer to the original draft positions. Ref removals and their enclosing dropped items are separate records.
+
+- Request 3 · fit 1 · `topics[2].facts[0].refs` invalid_citation_ref ×1, `topics[2].facts[0]` unsupported_item ×1, `topics[2].facts[2].refs` invalid_citation_ref ×1, `topics[2].conflicts[0].refs` invalid_citation_ref ×1, `topics[2].recommendation.refs` invalid_citation_ref ×1
+- Request 4 · fit 3 · `topics[1].facts[1].refs` invalid_citation_ref ×1, `topics[1].facts[1]` unsupported_item ×1
+- Request 6 · fit 1 · `keyFigures[2].refs` invalid_citation_ref ×1, `keyFigures[2]` unsupported_item ×1, `topics[1].facts[0].refs` invalid_citation_ref ×1, `topics[2].facts[0].refs` invalid_citation_ref ×1, `topics[2].facts[0]` unsupported_item ×1, `topics[2].conflicts[0].refs` invalid_citation_ref ×2, `topics[2].conflicts[0]` unsupported_item ×1, `topics[2].recommendation.refs` invalid_citation_ref ×1 · fit 2 · `keyFigures[1].refs` invalid_citation_ref ×1, `keyFigures[1]` unsupported_item ×1, `topics[2].facts[0].refs` invalid_citation_ref ×1, `topics[2].facts[0]` unsupported_item ×1, `topics[2].facts[1].refs` invalid_citation_ref ×1, `topics[2].conflicts[0].refs` invalid_citation_ref ×1, `topics[2].recommendation.refs` invalid_citation_ref ×1
+- Request 9 · fit 1 · `topics[2].facts[1].refs` invalid_citation_ref ×1, `topics[2].facts[1]` unsupported_item ×1, `topics[2].facts[2].refs` invalid_citation_ref ×1, `topics[2].conflicts[0].refs` invalid_citation_ref ×1, `topics[2].recommendation.refs` invalid_citation_ref ×1 · fit 2 · `topics[2].recommendation.refs` invalid_citation_ref ×1
+- Request 10 · fit 1 · `topics[1].facts[1].refs` invalid_citation_ref ×1, `topics[1].facts[1]` unsupported_item ×1, `topics[2].recommendation.refs` invalid_citation_ref ×1
+
+</details>
+
+### Harborlight requests
+
+| Request | Result | Fit drops by reason | Recovery calls | Seconds | Estimated USD | Support | Coverage |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 · `070804cd` | Admitted | 0 | Judge retry G1/R0 | 122.17 | $0.01101845 | 91.67% | 78.57% |
+| 2 · `682a471d` | Admitted | 0 | — | 40.49 | $0.00560047 | 76.92% | 71.43% |
+| 3 · `c73ee607` | Admitted | `invalid_citation_ref` ×3 | compaction G1/R0, regeneration G2/R0, revision G2/R1 | 102.21 | $0.01282644 | 71.43% | 78.57% |
+| 4 · `c5e6193d` | Admitted | `invalid_citation_ref` ×3 | revision G1/R1, Judge retry G1/R1, regeneration G2/R0 | 124.87 | $0.01468115 | 84.62% | 71.43% |
+| 5 · `a26b1b81` | Admitted | `invalid_citation_ref` ×1 | — | 46.40 | $0.00607677 | 84.62% | 67.86% |
+| 6 · `f7c0bba5` | Admitted | 0 | Judge retry G1/R0, revision G1/R1, Judge retry G1/R1 | 101.11 | $0.01167399 | 93.33% | 78.57% |
+| 7 · `618602be` | Admitted | 0 | — | 47.73 | $0.00560133 | 71.43% | 75.00% |
+| 8 · `6897fdaa` | Admitted | 0 | — | 48.48 | $0.00597201 | 93.33% | 75.00% |
+| 9 · `ebb4939d` | Admitted | `invalid_citation_ref` ×1 | revision G1/R1, compaction G1/R1 | 90.75 | $0.01219450 | 85.71% | 75.00% |
+| 10 · `39d268e5` | Admitted | 0 | — | 47.70 | $0.00603225 | 90.91% | 67.86% |
+
+<details>
+<summary>Harborlight drop paths and reasons</summary>
+
+Paths refer to the original draft positions. Ref removals and their enclosing dropped items are separate records.
+
+- Request 3 · fit 1 · `topics[0].facts[3].refs` invalid_citation_ref ×1 · fit 2 · `topics[0].facts[2].refs` invalid_citation_ref ×1 · fit 3 · `topics[0].facts[4].refs` invalid_citation_ref ×1
+- Request 4 · fit 1 · `topics[1].facts[1].refs` invalid_citation_ref ×1 · fit 2 · `topics[0].facts[2].refs` invalid_citation_ref ×1, `topics[1].facts[1].refs` invalid_citation_ref ×1
+- Request 5 · fit 1 · `topics[0].facts[3].refs` invalid_citation_ref ×1
+- Request 9 · fit 1 · `topics[1].recommendation.refs` invalid_citation_ref ×1
+
+</details>
+
+The application receipts were captured when each request ended. Northstar 1 recorded 1 unresolved attempt(s) in its application receipt with up to $0.00614550 reserved. The final relay ledger reconciles provider settlement separately.
+
+### Verification and spend
+
+- Typecheck passed across 21 projects. Lint used `NODE_OPTIONS=--max-old-space-size=10240` and reported 0 errors and 26 warnings.
+- Full package, pipeline and worker tests passed 2,288, with 1 skipped across 18 commands. Full web Jest passed 842 suites and 10,412 tests, with 5 tests skipped. Jest exited normally in 591.124 seconds.
+- Focused tests cover priority, immutable retained items, idempotence, required text and citation repair, explicit empty topics, validator and Judge calls, revision, and redacted journal writes. After a type-only lint correction and an added citation repair regression, both fit suites passed 92 focused tests.
+- Review spend was $0.20949357 for Northstar and $0.09167736 for Harborlight. Scoring settled at $0.05777976, including one scoring retry each for Harborlight briefs 3 and 7 after the judge returned invalid excerpt IDs. Total settled spend was $0.35895069 with $0.00000000 reserved and 0 unresolved. The relay capped settled plus reserved exposure at $5.
+- The presentation demo was reset from the checksum-verified two-week baseline. Archived code pin `60b34659ed964ca7e1976e62ca68fd42f3eba2a6` served the November 23 approved plan with two accepted agent results and the November 30 draft with six prior tasks. Authenticated verification ran at `2026-12-05T23:15:02.078Z`.
+
+Local receipts are under `test-output/deterministic-fit/live` and `test-output/fit-checks` in the isolated worktree.

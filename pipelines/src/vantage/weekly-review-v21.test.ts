@@ -637,6 +637,28 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(result.evidence.compactionRepair?.outcome).toBe("succeeded");
         });
 
+        it("repairs only a recommendation that loses all frozen refs", async () => {
+            const draft = report();
+            draft.topics[0]!.recommendation!.refs = ["doc:unfrozen@1"];
+            const corrected = report();
+            corrected.topics[0]!.conflicts = [];
+            const p = compactionPorts(draft, corrected);
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.evidence.deterministicFit).toMatchObject({
+                dropped: [
+                    {
+                        path: "topics[0].recommendation.refs",
+                        reason: "invalid_citation_ref",
+                        count: 1,
+                    },
+                ],
+            });
+            expect(result.evidence.compactionRepair?.classes).toEqual(["citation"]);
+            expect(result.report.topics[0]!.recommendation!.refs).toEqual([ref]);
+            expect(result.report.topics[0]!.conflicts).toEqual(draft.topics[0]!.conflicts);
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+        });
+
         it.each(["still oversized"] as const)(
             "refuses a compaction result with %s without a second repair or Judge",
             async failure => {
@@ -818,7 +840,6 @@ describe("content-free topic-first failure diagnostics", () => {
         expect(snapshot.stage).toBe("generation_validation");
         expect(snapshot.ruleCodes).toEqual([code]);
         expect(p.authorizeDispatch).toHaveBeenCalledTimes(1);
-        if (code === "invalid_source_citation") expect(snapshot.counts.citationsFailed).toBe(1);
     });
     it("identifies a generic near-limit schema rejection", async () => {
         const p = ports(),

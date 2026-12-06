@@ -16,11 +16,15 @@ const mockDraft = jest.fn();
 const mockCheck = jest.fn();
 const mockCreateMany = jest.fn();
 const mockSuggestion = jest.fn();
+const mockCreateOne = jest.fn();
 jest.mock("~/app/employer/tools/growth/prospects/api", () => ({
+    ProspectsApiError: jest.requireActual("~/app/employer/tools/growth/prospects/api")
+        .ProspectsApiError,
     prospectsApi: {
         draftSegments: (...a: unknown[]) => mockDraft(...a),
         checkPlaces: (...a: unknown[]) => mockCheck(...a),
         createSegments: (...a: unknown[]) => mockCreateMany(...a),
+        createSegment: (...a: unknown[]) => mockCreateOne(...a),
         segmentSuggestion: () => mockSuggestion(),
         recentChatAnswers: () => Promise.resolve({ answers: [] }),
     },
@@ -28,8 +32,10 @@ jest.mock("~/app/employer/tools/growth/prospects/api", () => ({
 const mockStartRun = jest.fn();
 const mockReload = jest.fn();
 const mockSetSegment = jest.fn();
+let mockSegments: Array<{ id: string; name: string }> = [];
 jest.mock("~/app/employer/tools/growth/prospects/_lib/context", () => ({
     useProspects: () => ({
+        segments: mockSegments,
         startRun: (...a: unknown[]) => mockStartRun(...a),
         reloadSegments: () => mockReload(),
         setSegmentId: (...a: unknown[]) => mockSetSegment(...a),
@@ -49,6 +55,9 @@ jest.mock("~/components/tool-app/nav", () => ({
 }));
 jest.mock("sonner", () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
 
+import { toast } from "sonner";
+
+import { ProspectsApiError } from "~/app/employer/tools/growth/prospects/api";
 import { NewSegmentsScreen } from "~/app/employer/tools/growth/prospects/_screens/NewSegmentsScreen";
 import { putHandoff, type SegmentDraftHandoff } from "~/lib/tool-app/handoff";
 
@@ -94,6 +103,12 @@ function openWith(handoff: SegmentDraftHandoff = ANSWER) {
 
 const createButton = () => screen.getByRole("button", { name: /^Create/ });
 
+/** "Fill in the fields yourself", then wait for the form's draft from the company profile. */
+async function openFields() {
+    fireEvent.click(screen.getByRole("button", { name: "Fill in the fields yourself" }));
+    await waitFor(() => expect(screen.getByLabelText("What you sell")).toHaveValue("x"));
+}
+
 async function addPlaces(text: string) {
     fireEvent.change(screen.getByLabelText("Where"), { target: { value: text } });
     await act(async () => {
@@ -104,6 +119,7 @@ async function addPlaces(text: string) {
 beforeEach(() => {
     jest.clearAllMocks();
     mockSearch = new URLSearchParams();
+    mockSegments = [];
     mockDraft.mockResolvedValue({ draft: draft() });
     mockCheck.mockImplementation(({ places }: { places: string[] }) =>
         Promise.resolve({
@@ -241,7 +257,7 @@ it("needs a kind on every ticked row, and at least one row", async () => {
     expect(createButton()).toBeDisabled();
 });
 
-it("keeps who uses it when nothing says what you sell, but waits for what you sell", async () => {
+it("leaves What you sell empty when the text only says who uses it, and waits for it", async () => {
     mockDraft.mockResolvedValue({
         draft: draft({ offering: null, offeringSource: null, usedBy: "warehouse managers" }),
     });
@@ -249,10 +265,11 @@ it("keeps who uses it when nothing says what you sell, but waits for what you se
     await screen.findByRole("heading", { name: /3 segments drafted/ });
     await addPlaces("Netherlands");
     const sell = screen.getByLabelText("What you sell");
-    expect(sell).toHaveValue("Used by warehouse managers.");
+    // Who uses it is not what you sell: the box starts empty and the note names them.
+    expect(sell).toHaveValue("");
     expect(
         screen.getByText(
-            "Neither the text nor your company profile says what you sell. Write a sentence or two."
+            "The text says it is used by warehouse managers, but not what you sell. Write a sentence or two."
         )
     ).toBeInTheDocument();
     expect(screen.getByText("Say what you sell.")).toBeInTheDocument();
@@ -288,14 +305,17 @@ it("creates the ticked segments together with what was edited, then offers Find 
         territories: [{ country: "NL" }, { country: "LR", region: "Tchien" }],
         segments: [
             { name: "Third-party logistics", kinds: ["third-party logistics providers"] },
-            { name: "Returns", kinds: ["returns processors", "reverse logistics"] },
+            // As typed: no lower-casing ("3PL" stays "3PL").
+            { name: "Returns", kinds: ["returns processors", "Reverse Logistics"] },
         ],
     });
     expect(mockReload).toHaveBeenCalled();
     expect(mockSetSegment).toHaveBeenCalledWith("seg-1");
     expect(screen.getByRole("heading", { name: "2 segments ready" })).toBeInTheDocument();
-    // Each row reads with the kinds just chosen, not the segment's generic partner kinds.
-    expect(screen.getByText("NL, LR · returns processors, reverse logistics")).toBeInTheDocument();
+    // Each row reads with the places and kinds just chosen, not the segment's generic partner kinds.
+    expect(
+        screen.getByText("Netherlands; Tchien, Liberia · returns processors, Reverse Logistics")
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Distributors, Retailers, Wholesalers/)).not.toBeInTheDocument();
 
     const finds = screen.getAllByRole("button", { name: "Find companies" });
@@ -318,8 +338,10 @@ it("says the text names no buyers, and lets you paste something else", async () 
 
 it("says what failed and reads again on Retry", async () => {
     mockDraft.mockRejectedValueOnce(
-        new Error(
-            "The model couldn't read that text into segments. Try again, or fill in the fields yourself."
+        new ProspectsApiError(
+            "The model couldn't read that text into segments. Try again, or fill in the fields yourself.",
+            502,
+            { code: "model_failed" }
         )
     );
     openWith();
@@ -338,7 +360,9 @@ it("says what failed and reads again on Retry", async () => {
 it("asks for the text again when the handed answer is gone (the page was reloaded)", () => {
     mockSearch = new URLSearchParams({ h: "no-longer-here" });
     render(<NewSegmentsScreen />);
-    expect(screen.getByText(/no longer here, because the page was reloaded/)).toBeInTheDocument();
+    expect(
+        screen.getByText(/The text sent here is gone, because the page was reloaded/)
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Who you sell to")).toBeInTheDocument();
     expect(mockDraft).not.toHaveBeenCalled();
 });
@@ -351,4 +375,112 @@ it("sends pasted text through the same handoff, so only a key goes in the locati
     fireEvent.click(screen.getByRole("button", { name: "Read it" }));
     expect(mockReplace).toHaveBeenCalledWith(expect.stringMatching(/^\/prospects\/new\?h=[^&]+$/));
     expect(mockReplace.mock.calls[0]![0]).not.toContain("vets");
+});
+
+it("offers no Retry where asking again can't help, and opens the fields instead", async () => {
+    const said =
+        "No AI model is set up, so the text can't be read. Ask an admin to add one in Models & usage, or fill in the fields yourself.";
+    mockDraft.mockRejectedValueOnce(new ProspectsApiError(said, 503, { code: "no_model" }));
+    openWith();
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+
+    // The message says "fill in the fields yourself", and the screen has the way to.
+    await openFields();
+    expect(screen.getByRole("heading", { name: "New segment" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Who buys from you")).toBeInTheDocument();
+
+    // And back, with the text still there to edit.
+    fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
+    expect(screen.getByLabelText("Who you sell to")).toHaveValue(ANSWER.text);
+});
+
+it.each([
+    ["an AI allowance used up", 429, { code: "ai_allowance_reached" }],
+    ["a text too long", 400, { field: "text" }],
+])("offers no Retry for %s", async (_what, status, body) => {
+    mockDraft.mockRejectedValueOnce(new ProspectsApiError("Not this time.", status, body));
+    openWith();
+    expect(await screen.findByText("Not this time.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fill in the fields yourself" })).toBeInTheDocument();
+});
+
+it("offers the fields when the text names no buyers", async () => {
+    mockDraft.mockResolvedValue({ draft: draft({ segments: [] }) });
+    openWith();
+    expect(await screen.findByText("This text names no kinds of buyer")).toBeInTheDocument();
+    await openFields();
+    expect(screen.getByRole("heading", { name: "New segment" })).toBeInTheDocument();
+});
+
+it("creates one typed segment from the fields and opens it on Home", async () => {
+    mockCreateOne.mockResolvedValue({ segment: { id: "seg-9", name: "Vets in Rotterdam" } });
+    render(<NewSegmentsScreen />);
+    await openFields();
+    fireEvent.change(screen.getByLabelText("Who buys from you"), {
+        target: { value: "veterinary clinics" },
+    });
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Create segment" }));
+    });
+    expect(mockCreateOne).toHaveBeenCalledWith(
+        expect.objectContaining({ industries: ["veterinary clinics"] })
+    );
+    expect(mockSetSegment).toHaveBeenCalledWith("seg-9");
+    expect(mockPush).toHaveBeenCalledWith("/prospects");
+});
+
+it("says why Find companies didn't start, in the server's words", async () => {
+    mockStartRun.mockRejectedValueOnce(
+        new ProspectsApiError("The AI provider's account is out of credit.", 503, {})
+    );
+    openWith();
+    await screen.findByRole("heading", { name: /3 segments drafted/ });
+    await addPlaces("Netherlands");
+    await act(async () => {
+        fireEvent.click(createButton());
+    });
+    await act(async () => {
+        fireEvent.click(screen.getAllByRole("button", { name: "Find companies" })[0]!);
+    });
+    expect(toast.error).toHaveBeenCalledWith("The AI provider's account is out of credit.");
+    // Ready to try again.
+    expect(screen.getAllByRole("button", { name: "Find companies" })[0]).toBeEnabled();
+});
+
+it("leaves a segment the workspace already has unticked, and says so", async () => {
+    mockSegments = [{ id: "seg-old", name: "third-party logistics" }];
+    openWith();
+    await screen.findByRole("heading", { name: /3 segments drafted/ });
+    expect(
+        screen.getByRole("checkbox", { name: "Create Third-party logistics" })
+    ).not.toBeChecked();
+    expect(
+        screen.getByText("You already have a segment with this name. Tick it to make another.")
+    ).toBeInTheDocument();
+    await addPlaces("Netherlands");
+    expect(createButton()).toHaveTextContent("Create 2 segments");
+});
+
+it("keeps keyboard focus on the places field through Check, Remove and Change", async () => {
+    openWith();
+    await screen.findByRole("heading", { name: /3 segments drafted/ });
+    const where = screen.getByLabelText("Where");
+    expect(where).toHaveAccessibleDescription(
+        "Separate places with “;”. A comma stays inside one place, as in “Baltimore, MD, USA”."
+    );
+    where.focus();
+    fireEvent.change(where, { target: { value: "Netherlands; fda" } });
+    await act(async () => {
+        fireEvent.keyDown(where, { key: "Enter" });
+    });
+    // The box gave way to chips: focus goes to the first flagged place.
+    expect(screen.getByRole("button", { name: "Remove fda" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove fda" }));
+    expect(screen.getByRole("button", { name: "Change" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    expect(screen.getByLabelText("Where")).toHaveFocus();
 });

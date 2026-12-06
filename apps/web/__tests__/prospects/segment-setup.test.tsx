@@ -268,11 +268,14 @@ describe("the paste box it opens on", () => {
         ).toBeInTheDocument();
     });
 
-    it("goes back to the paste box from the form", () => {
+    it("goes back to the paste box from the form, with the text still in it", () => {
         render(<SegmentSetup />);
+        fireEvent.change(screen.getByLabelText("Who you sell to"), {
+            target: { value: "We sell to vets." },
+        });
         openForm();
         expect(screen.getByLabelText("Who buys from you")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
-        expect(screen.getByLabelText("Who you sell to")).toBeInTheDocument();
+        expect(screen.getByLabelText("Who you sell to")).toHaveValue("We sell to vets.");
     });
 });

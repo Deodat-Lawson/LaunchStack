@@ -30,6 +30,8 @@ export function SegmentSetup() {
     const errorText = useErrorText();
     const [busy, setBusy] = useState(false);
     const [mode, setMode] = useState<"paste" | "form">("paste");
+    // What was in the box when the reader chose the fields, for "Paste text instead".
+    const [kept, setKept] = useState("");
 
     const createAndFind = async (input: NewSegmentInput) => {
         setBusy(true);
@@ -53,7 +55,11 @@ export function SegmentSetup() {
                     <p className="text-ink-3 mb-4 mt-1 text-[13px]">{tp("pasteSub")}</p>
                     <PasteBox
                         onRead={handoff => router.push(newSegmentsHref(handoff))}
-                        onFillYourself={() => setMode("form")}
+                        initialText={kept}
+                        onFillYourself={text => {
+                            setKept(text);
+                            setMode("form");
+                        }}
                     />
                 </>
             ) : (

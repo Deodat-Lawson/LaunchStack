@@ -83,3 +83,20 @@ it("keeps today's form one click away, and opens on the paste box again next tim
     rerender(<NewSegmentDialog open onOpenChange={jest.fn()} />);
     expect(screen.getByLabelText("Who you sell to")).toBeInTheDocument();
 });
+
+it("keeps what was in the box through the form and back, and starts empty next time", async () => {
+    const { rerender } = render(<NewSegmentDialog open onOpenChange={jest.fn()} />);
+    fireEvent.change(screen.getByLabelText("Who you sell to"), {
+        target: { value: "We sell to vets in Rotterdam." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Fill in the fields yourself" }));
+    await waitFor(() =>
+        expect(screen.getByLabelText("What you sell")).toHaveValue("Picking robots")
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
+    expect(screen.getByLabelText("Who you sell to")).toHaveValue("We sell to vets in Rotterdam.");
+
+    rerender(<NewSegmentDialog open={false} onOpenChange={jest.fn()} />);
+    rerender(<NewSegmentDialog open onOpenChange={jest.fn()} />);
+    expect(screen.getByLabelText("Who you sell to")).toHaveValue("");
+});

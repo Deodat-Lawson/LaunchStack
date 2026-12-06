@@ -43,10 +43,15 @@ export function NewSegmentDialog({
     const { reloadSegments, setSegmentId } = useProspects();
     const [busy, setBusy] = useState(false);
     const [mode, setMode] = useState<"paste" | "form">("paste");
+    // What was in the box when the reader chose the fields, for "Paste text instead".
+    const [kept, setKept] = useState("");
 
-    // Every opening starts on the paste box.
+    // Every opening starts on an empty paste box. Reset on closing: the box
+    // isn't rendered while closed, so it mounts empty when the dialog opens.
     useEffect(() => {
-        if (open) setMode("paste");
+        if (open) return;
+        setMode("paste");
+        setKept("");
     }, [open]);
 
     const submit = async (input: NewSegmentInput) => {
@@ -83,7 +88,11 @@ export function NewSegmentDialog({
                                 router.push(newSegmentsHref(handoff));
                                 onOpenChange(false);
                             }}
-                            onFillYourself={() => setMode("form")}
+                            initialText={kept}
+                            onFillYourself={text => {
+                                setKept(text);
+                                setMode("form");
+                            }}
                         />
                     ) : (
                         <div className="grid gap-3">

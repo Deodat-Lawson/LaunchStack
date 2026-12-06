@@ -2,7 +2,7 @@
 
 import { CircleAlert, Pencil, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState, InlineError } from "~/components/tools/EmptyState";
@@ -25,8 +25,16 @@ import { useErrorText } from "~/lib/tools/errorText";
 import { useResource } from "~/lib/tools/useResource";
 import { cn } from "~/lib/utils";
 
-import { prospectsApi, type CheckedPlace, type SegmentDraft, type SegmentDto } from "../api";
+import {
+    ProspectsApiError,
+    prospectsApi,
+    type CheckedPlace,
+    type NewSegmentInput,
+    type SegmentDraft,
+    type SegmentDto,
+} from "../api";
 import { PasteBox } from "../_components/PasteBox";
+import { SegmentForm } from "../_components/SegmentForm";
 import { useProspects } from "../_lib/context";
 import { newSegmentsHref } from "../_lib/newSegments";
 
@@ -44,17 +52,20 @@ interface DraftRow {
 }
 
 type Stage =
-    | { at: "paste"; gone: boolean }
+    | { at: "paste"; gone: boolean; text?: string }
+    /** One segment typed by hand; `text` goes back into the box on "Paste text instead". */
+    | { at: "form"; text: string }
     | { at: "reading"; source: SegmentDraftHandoff }
-    | { at: "failed"; source: SegmentDraftHandoff; message: string }
+    | { at: "failed"; source: SegmentDraftHandoff; message: string; retry: boolean }
     | { at: "noBuyers"; source: SegmentDraftHandoff }
     | { at: "review"; source: SegmentDraftHandoff; draft: SegmentDraft }
     | { at: "created"; made: Made[] };
 
-/** A segment just created, with the kinds of buyer the reader settled on for it. */
+/** A segment just created, with the kinds of buyer and the places the reader settled on. */
 interface Made {
     segment: SegmentDto;
     kinds: string[];
+    places: string[];
 }
 
 /**
@@ -97,7 +108,12 @@ export function NewSegmentsScreen() {
             })
             .catch((e: unknown) => {
                 if (!live) return;
-                setStage({ at: "failed", source, message: errorText(e, t("draftFailed")) });
+                setStage({
+                    at: "failed",
+                    source,
+                    message: errorText(e, t("draftFailed")),
+                    retry: canRetry(e),
+                });
             });
         return () => {
             live = false;
@@ -109,10 +125,12 @@ export function NewSegmentsScreen() {
     // Text pasted here goes through the same handoff as Chat's, so the
     // review survives leaving the tab and coming back.
     const read = (handoff: SegmentDraftHandoff) => router.replace(newSegmentsHref(handoff));
-    const pasteAgain = () => {
-        setStage({ at: "paste", gone: false });
+    const pasteAgain = (text?: string) => {
+        setStage({ at: "paste", gone: false, text });
         if (key) router.replace("/prospects/new");
     };
+    // Every way out of a read that went nowhere includes typing the segment.
+    const fillYourself = (text: string) => setStage({ at: "form", text });
 
     switch (stage.at) {
         case "paste":
@@ -125,10 +143,17 @@ export function NewSegmentsScreen() {
                         </p>
                     )}
                     <section className="border-line bg-panel max-w-[720px] rounded-lg border p-5">
-                        <PasteBox onRead={read} autoFocus />
+                        <PasteBox
+                            onRead={read}
+                            onFillYourself={fillYourself}
+                            initialText={stage.text}
+                            autoFocus
+                        />
                     </section>
                 </div>
             );
+        case "form":
+            return <HandForm onPaste={() => pasteAgain(stage.text)} />;
         case "reading":
             return (
                 <div className="flex flex-col gap-6" aria-busy="true">
@@ -145,14 +170,19 @@ export function NewSegmentsScreen() {
                     <PageHeader title={t("title")} sub={<SourceLine source={stage.source} />} />
                     <InlineError
                         message={stage.message}
-                        // A failed read is not cached, so this asks the model again.
-                        onRetry={() => setStage({ at: "reading", source: stage.source })}
+                        // A failed read is not cached, so this asks the model again. Not
+                        // offered where asking again can't help (no model, no allowance left,
+                        // a text too long).
+                        onRetry={
+                            stage.retry
+                                ? () => setStage({ at: "reading", source: stage.source })
+                                : undefined
+                        }
                     />
-                    <div>
-                        <Button type="button" variant="outline" size="sm" onClick={pasteAgain}>
-                            {t("pasteDifferent")}
-                        </Button>
-                    </div>
+                    <FailedWays
+                        onPaste={() => pasteAgain()}
+                        onFillYourself={() => fillYourself(stage.source.text)}
+                    />
                 </div>
             );
         case "noBuyers":
@@ -163,9 +193,11 @@ export function NewSegmentsScreen() {
                         title={t("noBuyersTitle")}
                         body={t("noBuyersBody")}
                         action={
-                            <Button type="button" size="sm" onClick={pasteAgain}>
-                                {t("pasteDifferent")}
-                            </Button>
+                            <FailedWays
+                                primary
+                                onPaste={() => pasteAgain()}
+                                onFillYourself={() => fillYourself(stage.source.text)}
+                            />
                         }
                     />
                 </div>
@@ -184,6 +216,98 @@ export function NewSegmentsScreen() {
         case "created":
             return <CreatedList made={stage.made} />;
     }
+}
+
+/** The two ways on from a read that made no segments: other text, or typing one. */
+function FailedWays({
+    onPaste,
+    onFillYourself,
+    primary = false,
+}: {
+    onPaste: () => void;
+    onFillYourself: () => void;
+    primary?: boolean;
+}) {
+    const t = useTranslations("growth.prospects.newSegments");
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            <Button
+                type="button"
+                variant={primary ? "default" : "outline"}
+                size="sm"
+                onClick={onPaste}
+            >
+                {t("pasteDifferent")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={onFillYourself}>
+                {t("fillYourself")}
+            </Button>
+        </div>
+    );
+}
+
+/**
+ * Whether asking the model again could go differently: a network failure, a
+ * model that failed or was busy, a rate limit that will lapse. Not a text too
+ * long (400), no model set up, or an AI allowance used up.
+ */
+function canRetry(error: unknown): boolean {
+    if (!(error instanceof ProspectsApiError)) return true;
+    const code = (error.body as { code?: unknown } | null)?.code;
+    if (code === "no_model" || code === "ai_allowance_reached") return false;
+    return error.status >= 500 || error.status === 429 || error.status === 408;
+}
+
+/**
+ * One segment typed by hand: the three questions Home asks for a first
+ * segment, drafted from the company profile. Creating it opens it on Home.
+ */
+function HandForm({ onPaste }: { onPaste: () => void }) {
+    const t = useTranslations("growth.prospects.newSegment");
+    const tp = useTranslations("growth.prospects.newSegments");
+    const errorText = useErrorText();
+    const router = useToolRouter();
+    const { reloadSegments, setSegmentId } = useProspects();
+    const [busy, setBusy] = useState(false);
+
+    const submit = async (input: NewSegmentInput) => {
+        setBusy(true);
+        try {
+            const { segment } = await prospectsApi.createSegment(input);
+            await reloadSegments();
+            setSegmentId(segment.id);
+            toast.success(t("created", { name: segment.name }));
+            router.push("/prospects");
+        } catch (e) {
+            toast.error(errorText(e, t("createFailed")));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="flex flex-col gap-6">
+            <PageHeader title={t("title")} sub={t("description")} />
+            <section className="border-line bg-panel grid max-w-[560px] gap-3 rounded-lg border p-5">
+                <SegmentForm
+                    idPrefix="new-segments"
+                    submitLabel={t("create")}
+                    busy={busy}
+                    onSubmit={input => void submit(input)}
+                    autoFocus
+                />
+                <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="text-brand-ink h-auto justify-self-start px-0 text-[13px] font-normal"
+                    onClick={onPaste}
+                >
+                    {tp("pasteInstead")}
+                </Button>
+            </section>
+        </div>
+    );
 }
 
 /**
@@ -249,33 +373,38 @@ function DraftReview({
 }) {
     const t = useTranslations("growth.prospects.newSegments");
     const errorText = useErrorText();
-    const { reloadSegments, setSegmentId } = useProspects();
+    const { reloadSegments, setSegmentId, segments } = useProspects();
     const router = useToolRouter();
     const id = useId();
+    // Names already taken in this workspace: a second "Third-party logistics" is
+    // allowed, but only when the reader ticks it.
+    const taken = useMemo(() => new Set(segments.map(s => sameName(s.name))), [segments]);
 
     const [rows, setRows] = useState<DraftRow[]>(() =>
         draft.segments.map((segment, i) => ({
             id: `row-${i}`,
             name: segment.name,
             kinds: segment.kinds,
-            on: true,
+            on: !taken.has(sameName(segment.name)),
         }))
     );
     const [editing, setEditing] = useState<string | null>(null);
-    const usedBy = draft.usedBy ? t("usedBy", { who: draft.usedBy }) : "";
+    // Who uses it goes with what you sell, never in its place: alone, the box
+    // starts empty and the note says who the text named.
     const [offering, setOffering] = useState(() => {
         const said = draft.offering?.trim() ?? "";
-        return said && usedBy ? joinSentences(said, usedBy) : said || usedBy;
+        if (!said) return "";
+        return draft.usedBy ? joinSentences(said, t("usedBy", { who: draft.usedBy })) : said;
     });
+    const offeringBox = useFitHeight(offering);
     const [notFit, setNotFit] = useState(draft.notFit ?? "");
+    const notFitBox = useFitHeight(notFit);
     const places = usePlaces(draft.places);
     const [busy, setBusy] = useState(false);
 
     const ticked = rows.filter(r => r.on);
     const emptyRow = ticked.some(r => r.kinds.length === 0 || !r.name.trim());
     const offeringTrimmed = offering.trim();
-    // Nothing said what you sell: who uses it is kept, but is not by itself an offering.
-    const onlyUsedBy = !draft.offering?.trim() && offeringTrimmed === usedBy.trim();
     const blocker = !places.typed
         ? t("hintPlaces")
         : !places.checked
@@ -290,7 +419,7 @@ function DraftReview({
                   ? t("hintTooMany", { max: MAX_BATCH })
                   : emptyRow
                     ? t("hintKinds")
-                    : !offeringTrimmed || onlyUsedBy
+                    : !offeringTrimmed
                       ? t("hintOffering")
                       : offeringTrimmed.length > SEGMENT_LIMITS.offering
                         ? t("hintOfferingLong", { max: SEGMENT_LIMITS.offering })
@@ -315,6 +444,7 @@ function DraftReview({
                 segments.map((segment, i) => ({
                     segment,
                     kinds: segments.length === asked.length ? asked[i]!.kinds : [],
+                    places: places.labels,
                 }))
             );
         } catch (e) {
@@ -331,7 +461,9 @@ function DraftReview({
               ? t("offeringFromContext")
               : draft.offeringSource === "profile"
                 ? t("offeringFromProfile")
-                : t("offeringMissing");
+                : draft.usedBy
+                  ? t("offeringUsedByOnly", { who: draft.usedBy })
+                  : t("offeringMissing");
 
     return (
         <div className="flex flex-col gap-6">
@@ -375,6 +507,7 @@ function DraftReview({
                     </Label>
                     <div className="grid gap-1.5">
                         <Textarea
+                            ref={offeringBox}
                             id={`${id}-offering`}
                             rows={3}
                             value={offering}
@@ -395,6 +528,7 @@ function DraftReview({
                     </Label>
                     <div className="grid gap-1.5">
                         <Textarea
+                            ref={notFitBox}
                             id={`${id}-notfit`}
                             rows={2}
                             value={notFit}
@@ -415,6 +549,7 @@ function DraftReview({
                         <SegmentRow
                             key={row.id}
                             row={row}
+                            taken={taken.has(sameName(row.name))}
                             editing={editing === row.id}
                             onEdit={() => setEditing(editing === row.id ? null : row.id)}
                             onChange={next =>
@@ -461,11 +596,14 @@ function DraftReview({
 
 function SegmentRow({
     row,
+    taken,
     editing,
     onEdit,
     onChange,
 }: {
     row: DraftRow;
+    /** The workspace already has a segment of this name. */
+    taken: boolean;
     editing: boolean;
     onEdit: () => void;
     onChange: (row: DraftRow) => void;
@@ -474,9 +612,11 @@ function SegmentRow({
     const id = useId();
     const [adding, setAdding] = useState("");
     const add = () => {
-        const kind = adding.trim().toLowerCase().slice(0, 128);
+        // As typed: "3PL" stays "3PL". The same kind in other letters is not added twice.
+        const kind = adding.trim().slice(0, 128);
         if (!kind) return;
-        if (!row.kinds.includes(kind) && row.kinds.length < SEGMENT_LIMITS.buyers) {
+        const has = row.kinds.some(k => sameName(k) === sameName(kind));
+        if (!has && row.kinds.length < SEGMENT_LIMITS.buyers) {
             onChange({ ...row, kinds: [...row.kinds, kind] });
         }
         setAdding("");
@@ -508,6 +648,7 @@ function SegmentRow({
                     >
                         {noKinds ? t("noKinds") : row.kinds.join(" · ")}
                     </div>
+                    {taken && <div className="text-warn-ink text-xs">{t("alreadyHave")}</div>}
                 </div>
                 <Button
                     type="button"
@@ -601,6 +742,8 @@ interface PlacesState {
     /** Places the reader still has to answer for: a weak match not yet accepted, or one not found. */
     unsettled: boolean;
     territories: Array<{ country: string; region?: string }>;
+    /** The places that will be searched, as the lookup names them ("Netherlands"). */
+    labels: string[];
     isAccepted: (input: string) => boolean;
     check: () => void;
     accept: (input: string) => void;
@@ -656,11 +799,11 @@ function usePlaces(initial: string[]): PlacesState {
     const unsettled = (checked ?? []).some(
         p => p.status === "notFound" || (p.status === "weak" && !accepted.has(p.input))
     );
-    const territories = dedupe(
-        (checked ?? []).flatMap(p =>
-            p.territory && (p.status === "ok" || accepted.has(p.input)) ? [p.territory] : []
-        )
+    const used = (checked ?? []).filter(
+        p => p.territory && (p.status === "ok" || accepted.has(p.input))
     );
+    const territories = dedupe(used.flatMap(p => (p.territory ? [p.territory] : [])));
+    const labels = [...new Set(used.map(p => p.label ?? p.input))];
 
     return {
         text,
@@ -675,6 +818,7 @@ function usePlaces(initial: string[]): PlacesState {
         failed,
         unsettled,
         territories,
+        labels,
         isAccepted,
         check: () => void check(),
         accept: input => setAccepted(a => new Set(a).add(input)),
@@ -718,12 +862,38 @@ function PlacesField({
     const suggestion = useResource("segment-suggestion", () => prospectsApi.segmentSuggestion());
     const here = suggestion.data?.suggestion.place ?? null;
 
+    // Checking swaps the box for chips (and Change swaps them back), which would
+    // drop keyboard focus on the page. It goes to what comes next instead: the
+    // first flagged place, else Change; the box after Change or the last removal.
+    const field = useRef<HTMLDivElement>(null);
+    const box = useRef<HTMLInputElement>(null);
+    const focusNext = useRef<"result" | "box" | null>(null);
+    const showingChips = places.checked !== null;
+    // After every render: a check, a removal or a "Use" each change what is on screen.
+    useEffect(() => {
+        const next = focusNext.current;
+        if (next === "result" && showingChips) {
+            focusNext.current = null;
+            const target =
+                field.current?.querySelector<HTMLElement>('[data-focus-after-check="problem"]') ??
+                field.current?.querySelector<HTMLElement>('[data-focus-after-check="change"]');
+            target?.focus();
+        } else if (next === "box" && !showingChips) {
+            focusNext.current = null;
+            box.current?.focus();
+        }
+    });
+    const check = () => {
+        focusNext.current = "result";
+        places.check();
+    };
+
     if (places.checked) {
         const problems = places.checked.filter(
             p => p.status === "notFound" || (p.status === "weak" && !places.isAccepted(p.input))
         );
         return (
-            <div className="grid gap-2">
+            <div ref={field} className="grid gap-2">
                 <div
                     className="flex flex-wrap items-center gap-1.5"
                     aria-label={t("placesChecked")}
@@ -736,35 +906,54 @@ function PlacesField({
                         variant="link"
                         size="sm"
                         className="text-brand-ink h-auto px-1 text-[13px] font-normal"
-                        onClick={places.edit}
+                        data-focus-after-check="change"
+                        onClick={() => {
+                            focusNext.current = "box";
+                            places.edit();
+                        }}
                     >
                         {t("placesChange")}
                     </Button>
                 </div>
-                {problems.map(p => (
-                    <PlaceProblem key={p.input} place={p} places={places} />
+                {problems.map((p, i) => (
+                    <PlaceProblem
+                        key={p.input}
+                        place={p}
+                        first={i === 0}
+                        onRemove={() => {
+                            // The last place gone shows the box again; otherwise the next flag.
+                            focusNext.current = places.checked!.length > 1 ? "result" : "box";
+                            places.remove(p.input);
+                        }}
+                        onAccept={() => {
+                            focusNext.current = "result";
+                            places.accept(p.input);
+                        }}
+                    />
                 ))}
             </div>
         );
     }
 
     return (
-        <div className="grid gap-2">
+        <div ref={field} className="grid gap-2">
             {!places.typed && (
                 <p className="text-ink-2 pt-2">{t("whereMissing", { count: segments })}</p>
             )}
             <div className="flex flex-wrap gap-2">
                 <Input
+                    ref={box}
                     id={id}
                     value={places.text}
                     onChange={e => places.setText(e.target.value)}
                     onKeyDown={e => {
                         if (e.key === "Enter") {
                             e.preventDefault();
-                            places.check();
+                            check();
                         }
                     }}
                     placeholder={t("wherePlaceholder")}
+                    aria-describedby={`${id}-help`}
                     className="h-8 min-w-0 flex-[1_1_16rem] text-[13px]"
                 />
                 {here && !places.typed && (
@@ -782,12 +971,15 @@ function PlacesField({
                     variant="outline"
                     size="sm"
                     disabled={!places.typed || places.checking}
-                    onClick={places.check}
+                    onClick={check}
                 >
                     {places.checking && <Spinner className="size-3.5" />}
                     {places.checking ? t("checkingPlaces") : t("checkPlaces")}
                 </Button>
             </div>
+            <p id={`${id}-help`} className="text-ink-3 text-xs">
+                {t("whereHelp")}
+            </p>
             {places.failed && (
                 <p className="text-danger text-xs" role="alert">
                     {places.failed}
@@ -819,7 +1011,18 @@ function PlaceChip({ place, accepted }: { place: CheckedPlace; accepted: boolean
     );
 }
 
-function PlaceProblem({ place, places }: { place: CheckedPlace; places: PlacesState }) {
+function PlaceProblem({
+    place,
+    first,
+    onRemove,
+    onAccept,
+}: {
+    place: CheckedPlace;
+    /** The first flagged place takes focus after a check. */
+    first: boolean;
+    onRemove: () => void;
+    onAccept: () => void;
+}) {
     const t = useTranslations("growth.prospects.newSegments");
     return (
         <div className="border-warn bg-warn-soft flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border px-3 py-2">
@@ -833,17 +1036,13 @@ function PlaceProblem({ place, places }: { place: CheckedPlace; places: PlacesSt
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => places.remove(place.input)}
+                    data-focus-after-check={first ? "problem" : undefined}
+                    onClick={onRemove}
                 >
                     {t("placeRemove", { input: place.input })}
                 </Button>
                 {place.status === "weak" && place.label && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => places.accept(place.input)}
-                    >
+                    <Button type="button" variant="ghost" size="sm" onClick={onAccept}>
                         {t("placeUse", { label: place.label })}
                     </Button>
                 )}
@@ -856,6 +1055,8 @@ function PlaceProblem({ place, places }: { place: CheckedPlace; places: PlacesSt
 
 function CreatedList({ made }: { made: Made[] }) {
     const t = useTranslations("growth.prospects.newSegments");
+    const tc = useTranslations("growth.prospects.common");
+    const errorText = useErrorText();
     const { setSegmentId, startRun } = useProspects();
     const [starting, setStarting] = useState<string | null>(null);
     const find = async (segmentId: string) => {
@@ -863,15 +1064,22 @@ function CreatedList({ made }: { made: Made[] }) {
         try {
             setSegmentId(segmentId);
             await startRun({ segmentId });
+        } catch (e) {
+            // Out of credit, a run already going, a limit: the server's sentence, as Home says it.
+            toast.error(errorText(e, tc("startFailed")));
         } finally {
             setStarting(null);
         }
+    };
+    const placesText = (places: string[], segment: SegmentDto) => {
+        if (places.length === 0) return (segment.words?.countries ?? []).join(", ");
+        return places.length > 3 ? t("placesCount", { count: places.length }) : places.join("; ");
     };
     return (
         <div className="flex flex-col gap-6">
             <PageHeader title={t("createdTitle", { count: made.length })} sub={t("createdSub")} />
             <ul className="border-line bg-panel divide-line-2 max-w-[760px] divide-y rounded-lg border">
-                {made.map(({ segment, kinds }) => (
+                {made.map(({ segment, kinds, places }) => (
                     <li
                         key={segment.id}
                         className="flex min-h-12 items-center gap-3 py-2 pl-4 pr-3"
@@ -879,12 +1087,9 @@ function CreatedList({ made }: { made: Made[] }) {
                         <div className="min-w-0 flex-1">
                             <div className="text-ink text-[13px] font-medium">{segment.name}</div>
                             <div className="text-ink-3 truncate text-xs">
-                                {/* The kinds just chosen, not the segment's generic partner kinds. */}
+                                {/* The places and kinds just chosen, not the segment's generic partner kinds. */}
                                 {kinds.length
-                                    ? [
-                                          (segment.words?.countries ?? []).join(", "),
-                                          kinds.join(", "),
-                                      ]
+                                    ? [placesText(places, segment), kinds.join(", ")]
                                           .filter(Boolean)
                                           .join(" · ")
                                     : segment.subtitle}
@@ -905,6 +1110,40 @@ function CreatedList({ made }: { made: Made[] }) {
             </ul>
         </div>
     );
+}
+
+/** Names compared the way a reader would: case and outer spaces aside. */
+function sameName(name: string): string {
+    return name.trim().toLocaleLowerCase();
+}
+
+/**
+ * A text box as tall as what is in it. The kit's `field-sizing-content` is a
+ * Tailwind 4 class this app's Tailwind 3 doesn't have, so the box would keep
+ * its `rows` and hide the rest of a long sentence behind a scroll.
+ */
+function useFitHeight(value: string) {
+    const ref = useRef<HTMLTextAreaElement>(null);
+    useLayoutEffect(() => {
+        const box = ref.current;
+        if (!box) return;
+        const fit = () => {
+            box.style.height = "auto";
+            box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+        };
+        fit();
+        // A narrower pane (a window, or Growth beside Chat) wraps the same words onto more lines.
+        if (typeof ResizeObserver === "undefined") return;
+        let width = box.clientWidth;
+        const watch = new ResizeObserver(() => {
+            if (box.clientWidth === width) return;
+            width = box.clientWidth;
+            fit();
+        });
+        watch.observe(box);
+        return () => watch.disconnect();
+    }, [value]);
+    return ref;
 }
 
 /** Two sentences in a row: Chinese sets no space after its full stop. */

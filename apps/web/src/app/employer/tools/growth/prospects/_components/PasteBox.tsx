@@ -36,7 +36,8 @@ export function PasteBox({
     initialText = "",
 }: {
     onRead: (handoff: SegmentDraftHandoff) => void;
-    onFillYourself?: () => void;
+    /** Gets what is in the box, so "Paste text instead" can put it back. */
+    onFillYourself?: (text: string) => void;
     autoFocus?: boolean;
     initialText?: string;
 }) {
@@ -116,7 +117,7 @@ export function PasteBox({
                         variant="link"
                         size="sm"
                         className="text-ink-2 h-auto px-0 text-[13px] font-normal"
-                        onClick={onFillYourself}
+                        onClick={() => onFillYourself(text)}
                     >
                         {t("fillYourself")}
                     </Button>

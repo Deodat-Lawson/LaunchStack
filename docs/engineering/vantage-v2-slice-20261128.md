@@ -1605,3 +1605,93 @@ Northstar 1, Northstar 4, and Harborlight 2 remained unscored after two extra sc
 Harborlight's 3/5 admission missed the gate. The archived demo signing key stayed in the inactive two-week clone. Regeneration, UI checks, and cutover were skipped. Port 3393 had no listener in this session.
 
 Content-free per-run fit and decision records are retained locally in `test-output/prepr-integration/live-resume/batch-8994754096c3/batch-terminal.json`. The separate score receipts are in `test-output/prepr-integration/live-resume/score-retry-8994754096c3/score-reconciled-terminal.json`.
+
+## Bounded rewrite, scorer recovery, and presentation verification
+
+### Scope and rewrite evidence
+
+The interval `8994754096c3..9cae517bcdc9` changes only this engineering report. There were no affected code suites for that interval.
+
+Harborlight request 5 in the merged smoke attempted `$.topics[0].whyNow` at 179 characters against the 160-character field limit. The provider returned HTTP 200 with finish reason `stop`, 40 output tokens, zero reasoning tokens, and 1,098 ms of upstream time. The application retained `scalar_rewrite_failed`. It did not retain the returned text, character count, parser exception, or refusal marker. The receipt shows a completed transport response. It gives no evidence that a timeout caused the failure. The 179 count describes the original field.
+
+Commit `d637fe044` names the exact path, existing cap, and current character length in the rewrite prompt. A strict, bounded response envelope lets the application try the existing sentence fitter on an over-limit return. The original schema cap, reference restrictions, dispatch deadline, and evidence validation still apply. A result with no complete fitting sentence fails closed. Thirteen new tests cover the prompt, fitting and over-limit responses, citation preservation, malformed fields, refusal, and timeout.
+
+The ten merged-smoke requests sent four fields to scalar rewrite, all `whyNow`. Northstar 1, Northstar 3, and Harborlight 1 succeeded. Harborlight 5 failed. The earlier paired cohorts sent zero summary rewrites across 20 requests and 31 Generation attempts. Those cohorts could rewrite summaries only. The broader field scope and varying model drafts prevent attributing the increase to abbreviation suppression.
+
+### Scorer recovery and verification
+
+Commit `fd0c6f2dd` validates excerpt IDs against evidence offered to that item and re-asks an affected batch once with explicit allowed IDs. It preserves prior batches and revalidates the replacement. Scoring formulas, rubrics, and admission are unchanged. The three saved briefs were rescored on their original admitted snapshots. Both Northstar briefs used the new correction path. Harborlight 2 scored on its first batch sequence.
+
+The offline scorer suite passed 83 tests. The full pipeline suite passed 1,708 tests with 31 skipped under CI-equivalent LF handling. Pipelines typecheck and scoped lint passed. The production web build passed with the existing document-converter warning. Live code HEAD was `b9187077fdfb0e1dbf86f4e9bf45d9be5049348b`.
+
+### Regenerated presentation
+
+The readiness check verified 11 engine and 80 product migration entries in `vantage_demo_prepr_20261206`. The archived JWT signing key was cleared in that clone. The original staging request stopped in gathering before creating a review or sending a model request. A sealed diagnostic traced the exception to decryption of the cloned Vantage settings. The established presentation startup loader supplied the clone's encryption key and preserved its encrypted data. The corrected probe reached preparation with eight missing digests in the November 23 candidate set. Its local worker was disabled. The clone reused 13 cache entries from the matching synthetic Harborlight fixture after checking company, folder, version, body hash, title hash, and digest format. The prewarm also initialized 12 missing source fences and made zero provider calls.
+
+| Week | Model attempts | New accepted review | UI verification |
+| --- | --- | --- | --- |
+| November 23 | Attempt 1 failed `scalar_rewrite_failed`. Attempt 2 admitted. | `543ccd5f-8ffd-4f66-b547-6448ebfc6ca2` | Visible on 3408 and 3393 |
+| November 30 | Attempt 1 admitted. | `5a8e2f20-87ca-4161-ab6c-45aa24e88be6` | Visible on 3408 and 3393 |
+
+The first browser pass exhausted the temporary database role's 12 connections. The verifier repeated authenticated API and browser checks of the two saved briefs after raising the demo role limit to 32. That verification made no review or provider calls. Both visible headlines matched the authorized API responses on staging port 3408 and the serving demo on port 3393. The serving relay is sealed. Demo regeneration cost $0.02663038.
+
+### Rescored briefs
+
+| Saved review | Support | Historical coverage |
+| --- | --- | --- |
+| Northstar 1 | 87.50% | 90.00% |
+| Northstar 4 | 78.57% | 70.00% |
+| Harborlight 2 | 73.33% | 82.14% |
+
+Northstar merged-smoke support and coverage were 88.63% and 72.00% on admitted briefs, and 88.63% and 72.00% over all five requests.
+
+Harborlight merged-smoke support and coverage were 84.29% and 76.19% on admitted briefs, and 50.57% and 45.71% over all five requests.
+
+### Harborlight across all cohorts
+
+| Cohort | Admission | Support on admitted | Coverage on admitted | Support on all | Coverage on all |
+| --- | --- | --- | --- | --- | --- |
+| Scalar fit (`f17cf3b27120`) | 9/10 | 79.39% | 72.62% | 71.45% | 65.36% |
+| Merged smoke (`8994754096c3`) | 3/5 | 84.29% | 76.19% | 50.57% | 45.71% |
+| New smoke (`b9187077fdfb`) | 5/5 | 80.62% | 70.00% | 80.62% | 70.00% |
+| Combined | 17/20 | 80.61% | 72.48% | 68.52% | 61.61% |
+
+Scores give each brief equal weight. Failed admissions contribute zero over all requests.
+
+| Cohort | Request | Outcome | Support | Historical coverage |
+| --- | --- | --- | --- | --- |
+| Scalar fit (`f17cf3b27120`) | 1 | Admitted | 93.75% | 75.00% |
+| Scalar fit (`f17cf3b27120`) | 2 | Admitted | 71.43% | 75.00% |
+| Scalar fit (`f17cf3b27120`) | 3 | Admitted | 76.92% | 71.43% |
+| Scalar fit (`f17cf3b27120`) | 4 | Admitted | 92.31% | 67.86% |
+| Scalar fit (`f17cf3b27120`) | 5 | Admitted | 61.54% | 75.00% |
+| Scalar fit (`f17cf3b27120`) | 6 | Admitted | 72.73% | 71.43% |
+| Scalar fit (`f17cf3b27120`) | 7 | Admitted | 87.50% | 78.57% |
+| Scalar fit (`f17cf3b27120`) | 8 | Admitted | 83.33% | 71.43% |
+| Scalar fit (`f17cf3b27120`) | 9 | `generation_output_schema_invalid` | Unmeasured | Unmeasured |
+| Scalar fit (`f17cf3b27120`) | 10 | Admitted | 75.00% | 67.86% |
+| Merged smoke (`8994754096c3`) | 1 | Admitted | 92.86% | 78.57% |
+| Merged smoke (`8994754096c3`) | 2 | Admitted | 73.33% | 82.14% |
+| Merged smoke (`8994754096c3`) | 3 | Admitted | 86.67% | 67.86% |
+| Merged smoke (`8994754096c3`) | 4 | `judge_admission_failed` | Unmeasured | Unmeasured |
+| Merged smoke (`8994754096c3`) | 5 | `scalar_rewrite_failed` | Unmeasured | Unmeasured |
+| New smoke (`b9187077fdfb`) | 1 | Admitted | 80.00% | 71.43% |
+| New smoke (`b9187077fdfb`) | 2 | Admitted | 84.62% | 71.43% |
+| New smoke (`b9187077fdfb`) | 3 | Admitted | 76.92% | 67.86% |
+| New smoke (`b9187077fdfb`) | 4 | Admitted | 84.62% | 75.00% |
+| New smoke (`b9187077fdfb`) | 5 | Admitted | 76.92% | 64.29% |
+
+| New request | Deterministic fit and rewrite | Review duration |
+| --- | --- | --- |
+| 1 | G1 2 `invalid_citation_ref` | 66.2 s |
+| 2 | G1 none | 40.3 s |
+| 3 | G1 none | 52.0 s |
+| 4 | G1 `$.topics[1].whyNow` rewrite applied / R1/G1 none | 80.9 s |
+| 5 | G1 none | 57.2 s |
+
+### Meter and receipt references
+
+The prior three scores cost $0.01063740. The new five reviews and scores cost $0.05791776.
+Cumulative post-tracked spend was $0.26764764 settled and $0.00000000 reserved against the $3 cap. Unresolved provider requests 0.
+
+Local content-free attempt receipts are under `test-output/prepr-integration/live-resume` in `score-retry-b9187077fdfb`, `demo-b9187077fdfb`, and `batch-b9187077fdfb`.

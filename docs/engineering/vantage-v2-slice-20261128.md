@@ -1295,3 +1295,91 @@ The application receipts were captured when each request ended. Northstar 1 reco
 - The presentation demo was reset from the checksum-verified two-week baseline. Archived code pin `60b34659ed964ca7e1976e62ca68fd42f3eba2a6` served the November 23 approved plan with two accepted agent results and the November 30 draft with six prior tasks. Authenticated verification ran at `2026-12-05T23:15:02.078Z`.
 
 Local receipts are under `test-output/deterministic-fit/live` and `test-output/fit-checks` in the isolated worktree.
+
+## Northstar digest readiness and historical coverage
+
+Investigation started from `6893d2dc0683d2c763dc1994dffb15d970a09fe7`, confirmed against `origin/vantage/port-to-main-20261123` before editing. The live backfill used product HEAD `d98d82cc0a66e3283f504e0e54920804c4f69f8a`. The comparison uses the same simulated October 19 Northstar review, five historical findings, and corpus as the preceding measurements. The seed archive SHA-256 is `0587068007fa52a902f16c6e0aced5fe0702a7c2481baa1b1ac8163f9dd6a26e`.
+
+### Why coverage dropped at 6893d2dc0683
+
+The relevance-first preflight found 206 ready digests for 206 eligible versions. Its saved offer traces list all five historical versions in each of the ten requests. The access remediation included in `d3e4e2efd102` added the current title's SHA-256 to digest cache eligibility. Existing rows received an empty title fingerprint. The digest format stayed `doc-digest/1`, and the stored body hashes and verified source markers still matched. A dry replay of the same seed after migration returned **0 ready out of 206 eligible**, with 206 title mismatches and no exhausted jobs. The five historical versions had zero current-identity attempts in that replay.
+
+| Historical version | Exact document/version | Previous offer rank | Acquisition position with cold digests |
+| --- | --- | ---: | ---: |
+| D001_V01 | `doc:13@14` | 2 | 124 |
+| D002_V01 | `doc:14@15` | 3 | 142 |
+| D006_V01 | `doc:18@20` | 25 | 123 |
+| D007_V01 | `doc:19@21` | 37 | 141 |
+| D011_V01 | `doc:23@26` | 1 | 134 |
+
+Each cell below gives **offered / digest ready at review time / frozen**. The frozen source and scoped-evidence exports directly record the freeze result. Offers and readiness are reconstructed from the saved fixture, access scope, and acquisition code because the original exports lack complete offer manifests.
+
+| Admitted request | Run ID prefix | D001_V01 | D002_V01 | D006_V01 | D007_V01 | D011_V01 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | `4da40212` | No / No / No | No / No / No | No / No / No | No / No / No | No / No / No |
+| 3 | `d5ad33b9` | No / No / No | No / No / No | No / No / No | No / No / No | No / No / No |
+| 4 | `9ba3918a` | No / No / No | No / No / No | No / No / No | No / No / No | No / No / No |
+| 5 | `5df7d6e1` | No / No / No | No / No / No | No / No / No | No / No / No | No / No / No |
+| 6 | `050ca0d9` | No / No / No | No / No / No | No / No / No | No / No / No | No / No / No |
+| 7 | `a0adc987` | No / No / No | No / No / No | No / No / No | No / No / No | No / No / No |
+| 8 | `c88ff931` | No / No / No | No / No / No | No / No / No | No / No / No | No / No / No |
+| 9 | `50afc02a` | No / No / No | No / No / No | No / No / No | No / No / No | No / No / No |
+
+Northstar had 142 candidates at the October 26 cutoff after fixed sources were excluded. Its watch list was empty and there was no prior-week carryover. The first 65 bodies consumed 1,972,882 of the 2,000,000-byte acquisition budget. Every body outside that prefix exceeded the remaining 27,118 bytes. The background worker and explicit backfill were absent. In-band preparation could refresh only offered versions, and the cache-ranked path could only permute the ready positions inside that same prefix. The 51 digest attempts in requests 1–2 are consistent with versions inside the prefix and requests 3–10 show zero digest attempts. The five historical versions were already backfilled before the remediation. They became stale due to the new title requirement and stayed stale because their versions never reached preparation.
+
+### Repair and verification
+
+The scheduled scanner finds eligible versions missing a digest with the active format, current title hash, and verified canonical body hash. The shared format identifier covers changes to the generation contract and required input fields. Exact-version ranking wakes use batches of up to 24 without locking or advancing the scheduled scan cursor. Title and folder updates wake the document scan after the write commits. A retry lease includes the format, title, folder, current head, and content hash so an exhausted obsolete identity cannot suppress fresh work. The source marker trigger accepts managed successor formats and still verifies the canonical body. Cache consumers separately require the active format.
+
+Configured reviews discover missing ranking digests before reading candidate bodies, emit the owner-visible preparation count, and recheck fresh authority in a short transaction on each retry. Preparation has its own ten-minute bound, shared with offered-source preparation. The five-minute review clock starts after preparation, immediately before the exploration claim. The existing access, grounding, and admission checks still apply.
+
+Scheduled scans stop after three unsuccessful attempts for an unchanged identity. An explicit preparation request can reopen that identity once the persisted cooldown expires. The scan and atomic claim check the same rule. The focused suite passed 34 tests on final product HEAD `13f19d9494dea0c92dbb08bbdbce1b967463d803`, including a disposable PostgreSQL regression for cooling down, reopening, and preventing a second claim.
+
+Focused regression tests cover format rollover, stale retry leases, exact-version queueing, owner progress and timeout, and PostgreSQL source-marker registration. Fresh engine and product migrations applied and replayed cleanly. Drizzle plus reviewed guard SQL reconstructed the same schema across 5,260 normalized lines.
+
+On the final product commit, all 21 projects passed typecheck and lint reported 0 errors and 26 warnings. The package, pipeline, and worker suites passed 2,289 tests, with 1 skipped. The full web suite passed 845 suites and 10,423 tests, with 3 suites and 5 tests skipped. Jest exited on its own in 609.937 seconds. Both migration journals, clean schema reconstruction, Drizzle's no-diff check, and the DDL-only gate passed.
+
+### Backfill and rerun
+
+The disposable Northstar clone went from **0/206** ready to **206/206** ready, including all five exact historical versions. It contained 150 documents and 212 versions, with six restricted versions excluded. The worker completed 206 provider sends across nine pages and peaked at two concurrent sends. It reported zero failures, skipped versions, or exhausted identities. Backfill took **33m 37.437s** and settled at **$0.36332550**, with zero unresolved reservations at the phase boundary. The ten reviews use the same clone and ledger on final product HEAD `13f19d9494dea0c92dbb08bbdbce1b967463d803`.
+
+Every request offered all five exact historical versions with five ready digests and committed a freeze. The manifest's snapshot commitment matched the persisted dependency record for all ten requests. The two admitted briefs also matched their independently exported evidence snapshots. Historical IDs in the table omit the common `_V01` suffix. Each row's frozen column lists every historical version that reached Generation.
+
+| Request | Run ID prefix | Outcome | Offered with ready digests | Historical versions frozen | Seconds | Review USD |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| 1 | `edfb4af0` | Schema failure | All five | D001, D002, D007, D011 | 89.340 | $0.01198596 |
+| 2 | `a75a5489` | Schema failure | All five | D001, D002, D011 | 102.771 | $0.01433000 |
+| 3 | `4a9fa227` | Schema failure | All five | D001, D007, D011 | 97.285 | $0.01502920 |
+| 4 | `74a338bb` | Schema failure | All five | D001, D002, D006, D007, D011 | 132.611 | $0.01782211 |
+| 5 | `eaac56af` | Schema failure | All five | D001, D002, D007, D011 | 106.308 | $0.01413771 |
+| 6 | `154542e8` | Schema failure | All five | D001, D002, D007, D011 | 166.118 | $0.02325787 |
+| 7 | `a05cba97` | Admitted | All five | D001, D002, D007, D011 | 55.672 | $0.01098740 |
+| 8 | `34c7e8d4` | Schema failure | All five | D001, D007, D011 | 156.605 | $0.02633557 |
+| 9 | `2629d5c5` | Admitted | All five | D001, D002, D007, D011 | 94.382 | $0.01673845 |
+| 10 | `c4b61251` | Schema failure | All five | D001, D002, D007, D011 | 99.528 | $0.01312025 |
+
+Admission was **2/10**. The eight failures all ended in Generation with `generation_output_schema_invalid` after compaction failed. Seven final failures reported `$.summary` over its limit. Three reported four over-limit topic `whyNow` fields. The warmed series emitted zero preparation events and made zero digest provider calls. Review wall time totaled 18m 20.620s, with a median of 101.15s and a range of 55.672–166.118s. Review spend settled at **$0.16374452**.
+
+### Quality and spend
+
+The calibrated historical rubric awarded one point for a present finding and half a point for a partial finding. Support is the share of scored claims judged supported. The all-request means give failed requests zero support and coverage. The same scorer and deployment fingerprints reproduced the 32/40 Harborlight calibration agreement before scoring.
+
+| Admitted brief | Supported claims | Support | Present / partial / missed findings | Historical coverage |
+| --- | ---: | ---: | --- | ---: |
+| 7 | 2/6 | 33.33% | 1 / 1 / 3 | 30.00% |
+| 9 | 16/17 | 94.12% | 3 / 1 / 1 | 70.00% |
+
+| Northstar study | Admission | Mean support on admissions | Mean support over all 10 | Coverage on admissions | Coverage over all 10 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier loading | 8/10 | 81.37% | 65.09% | 28.75% | 23.00% |
+| Relevance-first before remediation | 4/10 | 92.73% | 37.09% | 70.00% | 28.00% |
+| Deterministic fit at `6893d2dc0683` | 8/10 | 82.00% | 65.60% | 25.00% | 20.00% |
+| Digest renewal on final product code | **2/10** | **63.73%** | **12.75%** | **50.00%** | **10.00%** |
+
+Pooled claim support for the two new admissions was 18/23 (78.26%). The admitted briefs missed four findings across four categories. These covered technical acceptance and commercial permission, permit timing and dependencies, customer promises, and roster scope. D006 was offered in all ten requests and reached Generation in one failed brief. Both admissions froze the four other historical versions. Digest renewal restored the five offers in every request and raised coverage among admitted briefs from 25% to 50%. Lower admission reduced delivered historical coverage from 20% to 10% over the full cohort.
+
+Scoring settled at **$0.00379942**. One finding-scoring response returned the wrong number of verdicts. The scorer rejected it and retried only that batch. Total settled spend was **$0.53086944** against the **$5** cap, with **$0 reserved**, zero unresolved requests, and zero budget refusals. The digest, review, and scorer phases share one reconciled ledger.
+
+The presentation demo was restored from its checksum-verified two-week baseline on pinned code `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`. Authenticated verification at `2026-12-06T00:34:10.744Z` showed the November 23 approved plan with two accepted agent results and the November 30 unapproved draft with six previous tasks.
+
+The isolated worktree retains the backfill receipt, manifest and freeze trace, scorer results, and usage ledger under `test-output/digest-renewal/live`, and test and reset receipts under `test-output/renewal-final-checks`.

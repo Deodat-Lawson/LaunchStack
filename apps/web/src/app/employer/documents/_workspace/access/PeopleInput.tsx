@@ -1,0 +1,366 @@
+"use client";
+
+/**
+ * Names as chips, picked from the keyboard: type, Enter, type the next,
+ * Enter. ↑ ↓ move through the matches, Backspace on an empty box takes the
+ * last chip back, and Enter on an empty box submits (the Share box shares).
+ *
+ * The matches come from the page's one copy of the directory
+ * (`principalDirectory`), so they show as you type, without a round trip,
+ * and the list stays open after a pick for the next name.
+ */
+
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ShieldCheck, Users, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { ProfileAvatar } from "~/components/ProfileAvatar";
+import { useRoleLabel } from "~/lib/authz/i18n";
+import { usePeople } from "~/lib/profile/use-people";
+import { cn } from "~/lib/utils";
+
+import { entryKey, useDirectoryMatches, type DirectoryEntry } from "./principalDirectory";
+
+export type PickedEntry = DirectoryEntry;
+
+/**
+ * For the overlay holding a `PeopleInput` (`onEscapeKeyDown`): Escape with a
+ * name half-typed clears the name and leaves the box or dialog open. Radix
+ * hears Escape on the document before the input does, so the input alone
+ * cannot stop it.
+ */
+export function keepOpenWhileTyping(event: KeyboardEvent): void {
+    const target = event.target;
+    if (
+        target instanceof HTMLInputElement &&
+        target.dataset.peopleInput &&
+        (target.value || target.getAttribute("aria-expanded") === "true")
+    ) {
+        event.preventDefault();
+    }
+}
+
+/** A person's face, or a group's or role's icon, at `size`. */
+export function PrincipalFace({
+    entry,
+    name,
+    avatarUrl,
+    className,
+    initialsClassName,
+}: {
+    entry: Pick<DirectoryEntry, "principalType">;
+    name: string;
+    avatarUrl?: string | null;
+    className?: string;
+    /** The initials' text size, for a face smaller than the default. */
+    initialsClassName?: string;
+}) {
+    if (entry.principalType === "user") {
+        return (
+            <ProfileAvatar
+                name={name}
+                src={avatarUrl ?? null}
+                className={cn("size-5", className)}
+                fallbackClassName={cn("text-[9px]", initialsClassName)}
+            />
+        );
+    }
+    const Icon = entry.principalType === "group" ? Users : ShieldCheck;
+    return (
+        <span
+            className={cn(
+                "bg-panel-2 text-ink-2 grid size-5 shrink-0 place-items-center rounded-full",
+                className
+            )}
+        >
+            <Icon className="size-3" aria-hidden />
+        </span>
+    );
+}
+
+export function PeopleInput({
+    value,
+    onChange,
+    exclude,
+    onSubmit,
+    onEscape,
+    autoFocus = false,
+    disabled = false,
+    placeholder,
+    label,
+    /** Keep the chips on one scrolling line (the box) or let them wrap (the dialog). */
+    className,
+    listClassName,
+    /** Show the keyboard hint under the matches. */
+    hint = true,
+    /** Let a click or ↓ open the list before anything is typed (the dialog); the box waits for a name. */
+    browse = false,
+}: {
+    value: readonly PickedEntry[];
+    onChange: (next: PickedEntry[]) => void;
+    /** `entryKey(type, id)` of everyone who already has access. */
+    exclude: ReadonlySet<string>;
+    /** Enter on an empty box with names picked. */
+    onSubmit?: () => void;
+    /** Escape on an empty box. */
+    onEscape?: () => void;
+    autoFocus?: boolean;
+    disabled?: boolean;
+    placeholder?: string;
+    label?: string;
+    className?: string;
+    listClassName?: string;
+    hint?: boolean;
+    browse?: boolean;
+}) {
+    const t = useTranslations("team.access.picker");
+    const roleLabel = useRoleLabel();
+    const [query, setQuery] = useState("");
+    const [active, setActive] = useState(0);
+    // The list with nothing typed: opened by a click or ↓, never by focus
+    // alone, so a dialog that focuses the field on open shows no list.
+    const [browsing, setBrowsing] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const listId = useId();
+    const optionId = (i: number) => `${listId}-o${i}`;
+
+    const taken = useMemo(() => {
+        const keys = new Set(exclude);
+        for (const v of value) keys.add(entryKey(v.principalType, v.principalId));
+        return keys;
+    }, [exclude, value]);
+    const { matches, loading, error } = useDirectoryMatches(
+        query,
+        taken,
+        !disabled,
+        browse && browsing
+    );
+
+    const faces = usePeople(
+        useMemo(
+            () =>
+                [...value, ...matches]
+                    .map(e => e.authUserId)
+                    .filter((id): id is string => Boolean(id)),
+            [value, matches]
+        )
+    );
+
+    // A new query starts at the best match.
+    useEffect(() => setActive(0), [query]);
+    useEffect(() => {
+        if (active >= matches.length && matches.length > 0) setActive(matches.length - 1);
+    }, [active, matches.length]);
+
+    const nameOf = (e: PickedEntry) =>
+        e.principalType === "role"
+            ? roleLabel(e.principalId, e.principalName)
+            : ((e.authUserId ? faces[e.authUserId]?.displayName : undefined) ?? e.principalName);
+
+    const pick = (entry: PickedEntry) => {
+        onChange([...value, entry]);
+        setQuery("");
+        inputRef.current?.focus();
+    };
+
+    const remove = (key: string) => {
+        onChange(value.filter(v => entryKey(v.principalType, v.principalId) !== key));
+        inputRef.current?.focus();
+    };
+
+    const open = !disabled && (query.trim().length > 0 || (browse && browsing));
+
+    const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.nativeEvent.isComposing) return;
+        switch (e.key) {
+            case "ArrowDown":
+                if (!open && browse) {
+                    e.preventDefault();
+                    setBrowsing(true);
+                    return;
+                }
+                if (!open || matches.length === 0) return;
+                e.preventDefault();
+                setActive(i => (i + 1) % matches.length);
+                return;
+            case "ArrowUp":
+                if (!open || matches.length === 0) return;
+                e.preventDefault();
+                setActive(i => (i - 1 + matches.length) % matches.length);
+                return;
+            case "Enter": {
+                e.preventDefault();
+                const choice = open ? matches[active] : undefined;
+                if (choice) pick(choice);
+                else if (!query.trim() && value.length > 0) onSubmit?.();
+                return;
+            }
+            case "Backspace":
+                if (query === "" && value.length > 0) {
+                    e.preventDefault();
+                    const last = value[value.length - 1]!;
+                    remove(entryKey(last.principalType, last.principalId));
+                }
+                return;
+            case "Escape":
+                if (query || open) {
+                    // Clear the box and close the list first; a second Escape
+                    // closes whatever holds it.
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setQuery("");
+                    setBrowsing(false);
+                } else {
+                    onEscape?.();
+                }
+                return;
+        }
+    };
+
+    return (
+        <div className="flex flex-col gap-1.5">
+            <div
+                className={cn(
+                    "border-line bg-panel focus-within:border-brand focus-within:ring-brand/20 flex min-h-9 flex-wrap items-center gap-1 rounded-md border px-1.5 py-1 focus-within:ring-[3px]",
+                    disabled && "opacity-60",
+                    className
+                )}
+                onMouseDown={e => {
+                    // A click on the field's padding focuses the input.
+                    if (e.target === e.currentTarget) {
+                        e.preventDefault();
+                        inputRef.current?.focus();
+                    }
+                }}
+            >
+                {value.map(v => {
+                    const key = entryKey(v.principalType, v.principalId);
+                    const name = nameOf(v);
+                    return (
+                        <span
+                            key={key}
+                            data-testid={`people-chip-${key}`}
+                            className="bg-panel-2 text-ink inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pl-0.5 pr-1 text-[12.5px]"
+                        >
+                            <PrincipalFace
+                                entry={v}
+                                name={name}
+                                avatarUrl={v.authUserId ? faces[v.authUserId]?.avatarUrl : null}
+                                className="size-[18px]"
+                            />
+                            <span className="truncate">{name}</span>
+                            <button
+                                type="button"
+                                className="text-ink-3 hover:text-ink hover:bg-line-2 grid size-4 place-items-center rounded-full"
+                                aria-label={t("removeChip", { name })}
+                                disabled={disabled}
+                                onClick={() => remove(key)}
+                            >
+                                <X className="size-3" aria-hidden />
+                            </button>
+                        </span>
+                    );
+                })}
+                <input
+                    ref={inputRef}
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                    onKeyDown={onKeyDown}
+                    onMouseDown={() => setBrowsing(true)}
+                    onBlur={() => setBrowsing(false)}
+                    disabled={disabled}
+                    autoFocus={autoFocus}
+                    placeholder={
+                        value.length > 0 ? t("addMore") : (placeholder ?? t("placeholder"))
+                    }
+                    aria-label={label ?? t("label")}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    aria-activedescendant={open && matches[active] ? optionId(active) : undefined}
+                    autoComplete="off"
+                    spellCheck={false}
+                    data-people-input="true"
+                    className="text-ink placeholder:text-ink-3 h-6 min-w-[7rem] flex-1 bg-transparent px-1 text-[13px] outline-none"
+                />
+            </div>
+            {open && (
+                <div
+                    className={cn(
+                        "border-line bg-panel overflow-hidden rounded-md border",
+                        listClassName
+                    )}
+                    // Keep focus in the input while a click lands on the list.
+                    onMouseDown={e => e.preventDefault()}
+                >
+                    <div
+                        id={listId}
+                        role="listbox"
+                        aria-label={t("matches")}
+                        className="max-h-56 overflow-y-auto py-1"
+                    >
+                        {matches.length === 0 ? (
+                            <div className="text-ink-3 px-3 py-1.5 text-[12.5px]">
+                                {error
+                                    ? t("searchError")
+                                    : loading
+                                      ? t("searching")
+                                      : query.trim()
+                                        ? t("noMatch")
+                                        : t("hint")}
+                            </div>
+                        ) : (
+                            matches.map((m, i) => {
+                                const key = entryKey(m.principalType, m.principalId);
+                                const name = nameOf(m);
+                                const email =
+                                    m.email && m.email !== m.principalName ? m.email : null;
+                                return (
+                                    <div
+                                        key={key}
+                                        id={optionId(i)}
+                                        role="option"
+                                        aria-selected={i === active}
+                                        data-testid={`people-option-${key}`}
+                                        onMouseEnter={() => setActive(i)}
+                                        onClick={() => pick(m)}
+                                        className={cn(
+                                            "text-ink flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[13px]",
+                                            i === active && "bg-brand-soft text-brand-ink"
+                                        )}
+                                    >
+                                        <PrincipalFace
+                                            entry={m}
+                                            name={name}
+                                            avatarUrl={
+                                                m.authUserId ? faces[m.authUserId]?.avatarUrl : null
+                                            }
+                                        />
+                                        <span className="truncate">{name}</span>
+                                        {email ? (
+                                            <span className="text-ink-3 truncate text-[12px]">
+                                                {email}
+                                            </span>
+                                        ) : m.principalType !== "user" ? (
+                                            <span className="text-ink-3 text-[12px]">
+                                                {m.principalType === "group"
+                                                    ? t("group")
+                                                    : t("role")}
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+                    {hint && matches.length > 0 && (
+                        <div className="border-line text-ink-3 border-t px-2.5 py-1 text-[11px]">
+                            {t("keysHint")}
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}

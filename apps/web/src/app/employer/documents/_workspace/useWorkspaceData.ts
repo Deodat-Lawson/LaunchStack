@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { Permission } from "~/lib/authz/permissions";
 import { usePermissions } from "~/lib/use-permissions";
 import {
+    UNFILED_FOLDER,
     compareFolderPaths,
     expandFolderPaths,
     folderLeafName,
@@ -25,6 +26,7 @@ import { isSourceExternalLink } from "~/lib/source-external-link";
 import { nextSourcePollDelay, processingActivity } from "./sourcePolling";
 import type {
     ItemAccessView,
+    ShareRows,
     SourceAddedBy,
     SourceCitability,
     SourceIndexStatus,
@@ -160,7 +162,10 @@ export function mapDocument(doc: DocumentRow, labels: SourceRowLabels): Workspac
         type,
         size: doc.aiSummary ? "" : "",
         added: humanDate(doc.createdAt, labels) || "",
-        folder: normalizeFolderPath(doc.category),
+        // Shared with the caller on its own, from a folder they can't open:
+        // it is a loose file to them. Its folder's name is the owner's, and
+        // the rail files it under Shared by itself, "from" whoever sent it.
+        folder: doc.access?.reachIn ? UNFILED_FOLDER : normalizeFolderPath(doc.category),
         tags: [],
         domain: "General",
         restricted: doc.restricted === true,
@@ -253,6 +258,12 @@ export interface UseWorkspaceDataResult {
     refresh: () => Promise<void>;
     /** Optimistically insert a row before the backend confirms it. */
     addOptimistic: (source: WorkspaceSource) => void;
+    /**
+     * Put new access on the rows a share touched — the server's answer, or
+     * what the rail expects it to be while the request is out — without
+     * reloading any list. Returns a function that puts back what was there.
+     */
+    patchAccess: (rows: ShareRows) => () => void;
 }
 
 interface FolderRow {
@@ -471,6 +482,63 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
         setOptimistic(prev => [source, ...prev]);
     }, []);
 
+    const patchAccess = useCallback((rows: ShareRows) => {
+        const docAccess = new Map(rows.documents.map(d => [d.id, d.access] as const));
+        const folderAccess = new Map(
+            rows.folders.map(f => [normalizeFolderPath(f.path), f.access] as const)
+        );
+        // What each patched row held before, for the undo.
+        const docsBefore = new Map<number, DocumentRow["access"]>();
+        const foldersBefore = new Map<string, FolderRow | null>();
+        if (docAccess.size > 0) {
+            setDocuments(prev =>
+                prev.map(doc => {
+                    const access = docAccess.get(doc.id);
+                    if (!access) return doc;
+                    if (!docsBefore.has(doc.id)) docsBefore.set(doc.id, doc.access);
+                    return { ...doc, access };
+                })
+            );
+        }
+        if (folderAccess.size > 0) {
+            setFolderRows(prev => {
+                const seen = new Set<string>();
+                const next = prev.map(row => {
+                    const access = folderAccess.get(row.path);
+                    if (!access) return row;
+                    seen.add(row.path);
+                    if (!foldersBefore.has(row.path)) foldersBefore.set(row.path, row);
+                    return { ...row, access };
+                });
+                // A folder only implied by its files is stored by a share.
+                for (const [path, access] of folderAccess) {
+                    if (seen.has(path)) continue;
+                    if (!foldersBefore.has(path)) foldersBefore.set(path, null);
+                    next.push({ path, documentCount: 0, persisted: true, access });
+                }
+                return next;
+            });
+        }
+        return () => {
+            if (docsBefore.size > 0) {
+                setDocuments(prev =>
+                    prev.map(doc =>
+                        docsBefore.has(doc.id) ? { ...doc, access: docsBefore.get(doc.id) } : doc
+                    )
+                );
+            }
+            if (foldersBefore.size > 0) {
+                setFolderRows(prev =>
+                    prev.flatMap(row => {
+                        if (!foldersBefore.has(row.path)) return [row];
+                        const before = foldersBefore.get(row.path);
+                        return before ? [before] : [];
+                    })
+                );
+            }
+        };
+    }, []);
+
     return {
         sources,
         folders,
@@ -484,5 +552,6 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
         permissionsError,
         refresh,
         addOptimistic,
+        patchAccess,
     };
 }

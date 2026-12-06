@@ -2,7 +2,7 @@ import { SHORTCUT_COMMANDS_BY_ID, formatKeys } from "~/lib/shortcuts/commands";
 import { useMemo, type ComponentType } from "react";
 import { useTranslations } from "next-intl";
 import type { OfferedModelPick } from "~/lib/ai/model-picks";
-import type { Permission } from "~/lib/authz/permissions";
+import type { GrantLevel, Permission, PrincipalType } from "~/lib/authz/permissions";
 import type { ChatPassage } from "~/lib/chat-passages";
 import type { ChatCreatedSource, ChatTurnStep } from "~/lib/chat-turns";
 import type { SourceProcessingView } from "~/lib/source-progress";
@@ -149,6 +149,51 @@ export interface ItemAccessView {
     canDelete?: boolean;
     /** Folders only: the restricted folder that governs it, or null. */
     governingPath?: string | null;
+    /**
+     * The people, groups and roles the item's own grants name, the caller
+     * left out — the faces on its row. At most three; `peopleCount` says how
+     * many there are in all. Absent when nothing beyond its folder's audience
+     * is set on the item itself, and on anything everyone can open.
+     */
+    people?: SharePrincipalView[];
+    /** How many principals `people` was cut from. */
+    peopleCount?: number;
+    /**
+     * Files only: the caller opens it through a grant on the file alone; the
+     * folder it sits in stays closed to them, so the rail files it on its own
+     * under Shared instead of inside a folder they can't open.
+     */
+    reachIn?: boolean;
+    /** Files only: who gave the caller the grant that opens it, when that was someone else. */
+    sharedBy?: SourceAddedBy | null;
+}
+
+/** One person, group or role an item is shared with, as its row draws them. */
+export interface SharePrincipalView {
+    principalType: PrincipalType;
+    principalId: string;
+    name: string;
+    /** People only: their auth subject id, to draw them with `usePeople`. */
+    authUserId: string | null;
+    level: GrantLevel;
+}
+
+/**
+ * What a share changed, as the rail draws it: the new access of the item and
+ * of everything under it (a folder's audience passes down), so the rows
+ * update from the answer instead of reloading every list.
+ */
+export interface ShareRows {
+    folders: { path: string; access: ItemAccessView }[];
+    documents: { id: number; access: ItemAccessView }[];
+}
+
+/** The answer to an add-people (or Undo) call: the rows, and who was added, raised or removed. */
+export interface ShareChange extends ShareRows {
+    added: SharePrincipalView[];
+    /** Already had access and now have more: `from` is what Undo puts back. */
+    raised: (SharePrincipalView & { from: GrantLevel })[];
+    removed: SharePrincipalView[];
 }
 
 /** Who added a file — draw with `usePeople` for their current name in this workspace. */

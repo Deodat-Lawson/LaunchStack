@@ -262,7 +262,8 @@
     "list": {
       "separator": "、",
       "pair": "{first}和 {last}",
-      "series": "{rest}和 {last}"
+      "series": "{rest}和 {last}",
+      "others": "另外 {count, plural, other {# 人}}"
     },
     "audience": {
       "namedRole": "“{name}”角色",
@@ -298,7 +299,6 @@
       "groupCreatedWith": "已创建“{name}”，包含 {count, plural, other {# 人}}",
       "groupCreatedEmpty": "已创建“{name}”，可在“团队 › 群组”中添加成员",
       "groupError": "群组未能创建。",
-      "savedOpen": "“{name}”——{access}",
       "saved": "已更新“{name}”的共享设置",
       "saveError": "更改未能保存。",
       "title": "共享“{name}”",
@@ -307,7 +307,6 @@
       "loading": "正在加载访问权限…",
       "readOnly": "你可以查看谁有访问权限，但不能修改。请联系有管理权限的人。",
       "makeGroup": "将这 {count} 人建为群组…",
-      "newGroup": "新建群组…",
       "groupPlaceholder": "群组名称，例如 销售团队",
       "groupLabel": "新群组名称",
       "creating": "正在创建…",
@@ -318,7 +317,6 @@
       "noOne": "还没有添加任何人。",
       "general": "常规访问权限",
       "restrictedOption": "仅限有访问权限的人",
-      "addedBy": "由 {name} 添加",
       "publicLink": {
         "title": "公开链接",
         "explainer": "任何拿到链接的人无需登录即可查看此文件，AI 智能体也能读取。",
@@ -355,7 +353,23 @@
         "readOnly": "只有能管理此文件的人才能更改它的公开链接。",
         "noLinkReadOnly": "只有能管理此文件的人才能创建公开链接。",
         "off": "此工作区已关闭公开链接。所有者或管理员可以在<link>工作区 › 成员与权限</link>中开启。",
-        "offWithLink": "此工作区已关闭公开链接，因此这个链接目前无法打开。所有者或管理员可以在<link>工作区 › 成员与权限</link>中开启。"
+        "offWithLink": "此工作区已关闭公开链接，因此这个链接目前无法打开。所有者或管理员可以在<link>工作区 › 成员与权限</link>中开启。",
+        "statusLoading": "…",
+        "statusUnknown": "无法加载",
+        "statusOn": "已开启",
+        "statusOff": "未开启",
+        "statusOffWorkspace": "此工作区已关闭",
+        "setUp": "设置",
+        "settings": "设置",
+        "details": "详情",
+        "hide": "收起"
+      },
+      "toast": {
+        "sharedWith": "已将“{name}”共享给 {names}",
+        "nowRestricted": "现在只有列出的成员能打开“{name}”",
+        "nowEveryone": "{workspace} 的所有成员现在都能打开“{name}”",
+        "nowFollows": "能打开 {folder} 的人现在都能打开“{name}”",
+        "removed": "已将 {names} 从“{name}”中移除"
       }
     },
     "picker": {
@@ -368,7 +382,34 @@
       "matches": "匹配结果",
       "searching": "正在搜索…",
       "noMatch": "没有匹配的结果。",
-      "hint": "输入姓名、群组或角色。"
+      "hint": "输入姓名、群组或角色。",
+      "removeChip": "移除 {name}",
+      "addMore": "继续添加…",
+      "keysHint": "↑ ↓ 选择 · Enter 添加",
+      "group": "群组",
+      "role": "角色"
+    },
+    "box": {
+      "title": "共享“{name}”",
+      "open": "共享“{name}”",
+      "openShort": "共享",
+      "placeholder": "输入姓名添加成员…",
+      "level": "新添加成员的权限",
+      "moreSettings": "更多设置",
+      "share": "共享",
+      "shareWith": "共享给 {count} 人",
+      "nowOnlyYou": "目前只有你能打开。",
+      "nowEveryoneAt": "{workspace} 的所有成员都能打开。",
+      "nowEveryone": "工作区所有成员都能打开。",
+      "nowShared": "目前已共享给 {count} 个对象。",
+      "nowSharedSome": "目前已共享给特定成员。",
+      "sharedWithNames": "已共享给 {names}",
+      "shared": "已共享给 {names}",
+      "alreadyHad": "{names} 已经有访问权限",
+      "undone": "已撤销共享",
+      "undoFailed": "无法撤销。请在共享设置中修改。",
+      "shareFailed": "无法共享“{name}”，未做任何更改。",
+      "nowSharedWith": "目前已共享给 {names}。"
     }
   },
   "investors": {

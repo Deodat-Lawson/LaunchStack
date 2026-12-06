@@ -101,6 +101,20 @@ export function buildSourceMenuItems(
     const currentFolder = source.folder?.trim() || "Unfiled";
     const items: SourceContextMenuItem[] = [{ type: "label", id: "title", label: source.title }];
 
+    // Sharing comes first: it is what people reach for on a file most, and
+    // the row's own Share icon opens the same thing.
+    if (handlers.onRestrictAccess) {
+        items.push({
+            type: "item",
+            id: "access",
+            label: t("share"),
+            icon: "share",
+            disabled: !persisted,
+            disabledReason: persisted ? undefined : indexingReason,
+            onSelect: () => handlers.onRestrictAccess?.(source),
+        });
+    }
+
     if (handlers.onOpen) {
         items.push({
             type: "item",
@@ -238,18 +252,6 @@ export function buildSourceMenuItems(
         });
     }
 
-    if (handlers.onRestrictAccess) {
-        items.push({
-            type: "item",
-            id: "access",
-            label: t("share"),
-            icon: "share",
-            disabled: !persisted,
-            disabledReason: persisted ? undefined : indexingReason,
-            onSelect: () => handlers.onRestrictAccess?.(source),
-        });
-    }
-
     // A mindmap is embedded through what it publishes, so publishing again
     // is how it re-embeds; a file still processing has a run under way.
     if (handlers.onReembed && source.type !== "mindmap") {
@@ -317,6 +319,16 @@ export function buildFolderMenuItems(
     const items: SourceContextMenuItem[] = [
         { type: "label", id: "title", label: folderLabel(t, path) },
     ];
+    // Sharing first, as on a file.
+    if (handlers.onShare) {
+        items.push({
+            type: "item",
+            id: "share-folder",
+            label: t("share"),
+            icon: "share",
+            onSelect: () => handlers.onShare?.(),
+        });
+    }
     if (handlers.onOpen) {
         items.push({
             type: "item",
@@ -407,15 +419,6 @@ export function buildFolderMenuItems(
                     onSelect: () => handlers.onMove?.(target),
                 })),
             ],
-        });
-    }
-    if (handlers.onShare) {
-        items.push({
-            type: "item",
-            id: "share-folder",
-            label: t("share"),
-            icon: "share",
-            onSelect: () => handlers.onShare?.(),
         });
     }
     if (handlers.onSelectAll) {

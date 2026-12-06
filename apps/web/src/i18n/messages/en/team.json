@@ -262,7 +262,8 @@
     "list": {
       "separator": ", ",
       "pair": "{first} and {last}",
-      "series": "{rest}, and {last}"
+      "series": "{rest}, and {last}",
+      "others": "{count, plural, one {# other} other {# others}}"
     },
     "audience": {
       "namedRole": "the {name} role",
@@ -298,7 +299,6 @@
       "groupCreatedWith": "Created “{name}” with {count, plural, one {# person} other {# people}}",
       "groupCreatedEmpty": "Created “{name}” — add people in Team › Groups",
       "groupError": "The group wasn't created.",
-      "savedOpen": "“{name}” — {access}",
       "saved": "Sharing for “{name}” updated",
       "saveError": "The change wasn't saved.",
       "title": "Share “{name}”",
@@ -307,7 +307,6 @@
       "loading": "Loading who has access…",
       "readOnly": "You can see who has access but not change it. Ask someone who can manage it.",
       "makeGroup": "Make a group of these {count} people…",
-      "newGroup": "New group…",
       "groupPlaceholder": "Group name, e.g. Sales team",
       "groupLabel": "New group name",
       "creating": "Creating…",
@@ -318,7 +317,6 @@
       "noOne": "No one added yet.",
       "general": "General access",
       "restrictedOption": "Only people with access",
-      "addedBy": "Added by {name}",
       "publicLink": {
         "title": "Public link",
         "explainer": "Anyone with the link can view this file, without signing in. AI agents can read it too.",
@@ -355,7 +353,23 @@
         "readOnly": "Only people who manage this file can change its public link.",
         "noLinkReadOnly": "Only people who manage this file can make a public link.",
         "off": "Public links are off in this workspace. An owner or admin can turn them on in <link>Workspace › People and access</link>.",
-        "offWithLink": "Public links are off in this workspace, so this link doesn't open. An owner or admin can turn them on in <link>Workspace › People and access</link>."
+        "offWithLink": "Public links are off in this workspace, so this link doesn't open. An owner or admin can turn them on in <link>Workspace › People and access</link>.",
+        "statusLoading": "…",
+        "statusUnknown": "Couldn't load",
+        "statusOn": "On",
+        "statusOff": "Off",
+        "statusOffWorkspace": "Off in this workspace",
+        "setUp": "Set up",
+        "settings": "Settings",
+        "details": "Details",
+        "hide": "Hide"
+      },
+      "toast": {
+        "sharedWith": "Shared “{name}” with {names}",
+        "nowRestricted": "Only the people listed can open “{name}” now",
+        "nowEveryone": "Everyone at {workspace} can now open “{name}”",
+        "nowFollows": "Whoever can open {folder} can now open “{name}”",
+        "removed": "Took {names} off “{name}”"
       }
     },
     "picker": {
@@ -368,7 +382,34 @@
       "matches": "Matches",
       "searching": "Searching…",
       "noMatch": "No one matches.",
-      "hint": "Type a name, group, or role."
+      "hint": "Type a name, group, or role.",
+      "removeChip": "Remove {name}",
+      "addMore": "Add more…",
+      "keysHint": "↑ ↓ to move · Enter to add",
+      "group": "Group",
+      "role": "Role"
+    },
+    "box": {
+      "title": "Share “{name}”",
+      "open": "Share “{name}”",
+      "openShort": "Share",
+      "placeholder": "Add people by name…",
+      "level": "Access level for the people you add",
+      "moreSettings": "More settings",
+      "share": "Share",
+      "shareWith": "Share with {count}",
+      "nowOnlyYou": "Only you can open it now.",
+      "nowEveryoneAt": "Everyone at {workspace} can open it.",
+      "nowEveryone": "Everyone in the workspace can open it.",
+      "nowShared": "Shared with {count} now.",
+      "nowSharedSome": "Shared with specific people now.",
+      "sharedWithNames": "Shared with {names}",
+      "shared": "Shared with {names}",
+      "alreadyHad": "{names} already had access",
+      "undone": "Sharing undone",
+      "undoFailed": "Couldn't undo. Change it in Share settings.",
+      "shareFailed": "Couldn't share “{name}”. Nothing changed.",
+      "nowSharedWith": "Shared with {names} now."
     }
   },
   "investors": {

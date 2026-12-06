@@ -255,7 +255,7 @@ describe("buildBlankRailMenuItems", () => {
 });
 
 describe("access items", () => {
-    it("offers Share… only when a handler is wired, after copy and before delete", () => {
+    it("offers Share… only when a handler is wired, first under the title", () => {
         const onRestrictAccess = jest.fn();
         const file = source();
         const items = buildSourceMenuItems(t, file, folders, [], {
@@ -265,9 +265,9 @@ describe("access items", () => {
         });
         expect(items.map(item => item.id)).toEqual([
             "title",
+            "access",
             "sep-modify",
             "copy",
-            "access",
             "sep-danger",
             "delete",
         ]);
@@ -294,7 +294,7 @@ describe("access items", () => {
         expect(access?.type === "item" && access.disabled).toBe(true);
     });
 
-    it("offers Share… on a folder when a handler is wired", () => {
+    it("offers Share… first on a folder when a handler is wired", () => {
         const onShare = jest.fn();
         const items = buildFolderMenuItems(t, "Contracts", {
             onRename: jest.fn(),
@@ -304,8 +304,8 @@ describe("access items", () => {
         });
         expect(items.map(item => item.id)).toEqual([
             "title",
-            "rename-folder",
             "share-folder",
+            "rename-folder",
             "select-folder",
         ]);
         const share = items.find(item => item.id === "share-folder");

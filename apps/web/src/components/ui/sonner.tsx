@@ -15,6 +15,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
                     "--normal-bg": "var(--panel)",
                     "--normal-text": "var(--ink)",
                     "--normal-border": "var(--line)",
+                    // A modal (the phone's sidebar drawer, a dialog) turns pointer
+                    // events off outside itself; a toast's Undo must still take a tap.
+                    pointerEvents: "auto",
                 } as React.CSSProperties
             }
             {...props}

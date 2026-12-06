@@ -141,6 +141,7 @@ class ProcessTests(unittest.TestCase):
         cls.service_token = uuid4().hex
         cls.env = {
             **os.environ,
+            "GRANTS_EXECUTOR": "poller",
             "DATABASE_URL": os.environ["GRANTS_TEST_DATABASE_URL"],
             "GRANTS_PLATFORM_URL": f"http://127.0.0.1:{cls.platform.server_port}",
             "GRANTS_SERVICE_TOKEN": cls.service_token,

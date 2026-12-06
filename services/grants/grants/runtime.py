@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -15,6 +16,9 @@ RUN = P + "runs"
 JOB = P + "dispatch"
 CP = P + "checkpoints"
 REV = P + "review_requests"
+OUTBOX = P + "outbox"
+SUBMISSIONS = P + "submissions"
+REVISIONS = {"inngest": "grants-inngest-v1", "poller": "grants-poller-v1"}
 APP = P + "applications"
 SEC = P + "sections"
 OPP = P + "opportunities"
@@ -259,6 +263,9 @@ def enqueue(
 
     body = body or {}
     org_id = actor["orgId"]
+    executor = os.environ.get("GRANTS_EXECUTOR", "inngest")
+    if executor not in REVISIONS:
+        raise RunError(503, "Grants executor is unavailable")
     args = {}
     labels = LABELS.get(kind, [])
     if application_id:
@@ -347,8 +354,8 @@ def enqueue(
     preflight = platform.call(actor, "preflight", {"credits": credits})
     args.update(workflowVersion=1, meteringEnforced=preflight["meteringEnforced"])
     row = conn.execute(
-        f"""INSERT INTO {RUN} (id, company_id, user_id, kind, application_id, input, steps)
-                            VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+        f"""INSERT INTO {RUN} (id, company_id, user_id, kind, application_id, input, steps, executor, workflow_revision)
+                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
         (
             uid(),
             org_id,
@@ -357,9 +364,21 @@ def enqueue(
             application_id,
             Jsonb(args),
             Jsonb([step(*l) for l in labels]),
+            executor,
+            REVISIONS[executor],
         ),
     ).fetchone()
-    conn.execute(f"INSERT INTO {JOB} (run_id) VALUES (%s)", (row["id"],))
+    if executor == "inngest":
+        conn.execute(
+            f"INSERT INTO {JOB} (run_id,available_at) VALUES (%s,'infinity')",
+            (row["id"],),
+        )
+        conn.execute(
+            f"INSERT INTO {OUTBOX} (id,run_id) VALUES (%s,%s)",
+            ("grants-start-" + row["id"], row["id"]),
+        )
+    else:
+        conn.execute(f"INSERT INTO {JOB} (run_id) VALUES (%s)", (row["id"],))
     return run_dto(row)
 
 
@@ -409,9 +428,13 @@ def decide(conn, actor, run_id, body):
     ).fetchone()
     if not changed:
         raise RunError(409, "The review deadline has passed")
-    conn.execute(
-        f"UPDATE {JOB} SET available_at=clock_timestamp() WHERE run_id=%s", (run_id,)
-    )
+    # The review table's trigger writes the native decision notification here,
+    # including decisions accepted by the previous API during a rolling upgrade.
+    if row["executor"] == "poller":
+        conn.execute(
+            f"UPDATE {JOB} SET available_at=clock_timestamp() WHERE run_id=%s",
+            (run_id,),
+        )
     return detail(conn, actor, row)
 
 
@@ -436,6 +459,17 @@ def handle(conn, actor, method, path, body, query):
             }
     if method != "POST":
         return None
+    match = re.fullmatch(r"/runs/([^/]+)/decisions", path)
+    if match:
+        return 200, {"run": decide(conn, actor, match[1], body)}
+    return admit_submission(conn, actor, path, body)
+
+
+def start(conn, actor, path, body):
+    if path == "/applications":
+        from .domain import create_application
+
+        return create_application(conn, actor, body)
     if path == "/funders/search":
         return 202, {"run": enqueue(conn, actor, "funders", body=body)}
     match = re.fullmatch(r"/applications/([^/]+)/(extract|draft|review)", path)
@@ -451,7 +485,70 @@ def handle(conn, actor, method, path, body, query):
     match = re.fullmatch(r"/funders/([^/]+)/qualify", path)
     if match:
         return 202, {"run": enqueue(conn, actor, "qualify", opportunity_id=match[1])}
-    match = re.fullmatch(r"/runs/([^/]+)/decisions", path)
-    if match:
-        return 200, {"run": decide(conn, actor, match[1], body)}
     return None
+
+
+def admit_submission(conn, actor, path, body):
+    """Bind a caller's retry key to the original targets, including compound creates."""
+    header_key = actor.get("submissionKey")
+    body_key = body.get("submissionKey")
+    # Other Grants writes have their own ordinary CRUD semantics.
+    if header_key is None and body_key is None:
+        return start(conn, actor, path, body)
+    if path != "/applications" and not re.fullmatch(
+        r"/funders/(search|[^/]+/qualify)|/applications/[^/]+/(extract|draft|review|sections/[^/]+/rewrite)",
+        path,
+    ):
+        return None
+    if header_key is not None and body_key is not None and header_key != body_key:
+        raise RunError(400, "The submission keys do not match")
+    key = header_key if header_key is not None else body_key
+    if (
+        not isinstance(key, str)
+        or not re.fullmatch(r"[!-~][ -~]{0,199}", key)
+        or key.endswith(" ")
+    ):
+        raise RunError(400, "Supply a submission key of 1 to 200 printable characters")
+    actor = {k: v for k, v in actor.items() if k != "submissionKey"}
+    body = {k: v for k, v in body.items() if k != "submissionKey"}
+    scope = (actor["orgId"], actor["userId"], key)
+    digest = fingerprint({"path": path, "body": body})
+    # A concurrent INSERT waits for the first transaction. Failures roll the
+    # empty receipt back together with any partial product writes.
+    reserved = conn.execute(
+        f"""INSERT INTO {SUBMISSIONS} (company_id,user_id,key,digest)
+            VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING key""",
+        (*scope, digest),
+    ).fetchone()
+    if reserved:
+        status, result = start(conn, actor, path, body)
+        conn.execute(
+            f"""UPDATE {SUBMISSIONS} SET run_id=%s,application_id=%s
+                WHERE company_id=%s AND user_id=%s AND key=%s""",
+            (
+                (result.get("run") or {}).get("id"),
+                (result.get("application") or {}).get("id"),
+                *scope,
+            ),
+        )
+        return status, result
+
+    receipt = conn.execute(
+        f"SELECT * FROM {SUBMISSIONS} WHERE company_id=%s AND user_id=%s AND key=%s",
+        scope,
+    ).fetchone()
+    if receipt["digest"] != digest:
+        raise RunError(409, "This submission key was used for a different request")
+    run = None
+    if receipt["run_id"]:
+        run = detail(conn, actor, find_run(conn, actor["orgId"], receipt["run_id"]))
+    if path == "/applications" and receipt["application_id"]:
+        from .domain import handle as domain_request
+
+        _, result = domain_request(
+            conn, actor, "GET", "/applications/" + receipt["application_id"], {}, {}
+        )
+        return 201, {**result, "run": run}
+    if path != "/applications" and run:
+        return 202, {"run": run}
+    raise RunError(410, "The original submission has been deleted")

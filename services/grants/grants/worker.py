@@ -27,7 +27,7 @@ def claim(conn, seconds):
     with conn.transaction():
         job = conn.execute(f"""
             SELECT j.run_id,r.company_id FROM {JOB} j JOIN {RUN} r ON r.id=j.run_id
-            WHERE j.available_at<=clock_timestamp()
+            WHERE r.executor='poller' AND j.available_at<=clock_timestamp()
               AND (j.lease_until IS NULL OR j.lease_until<=clock_timestamp())
               AND r.status IN ('queued','running','waiting')
             ORDER BY j.available_at,r.created_at

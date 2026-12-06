@@ -17,10 +17,9 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 import psycopg
-from psycopg.rows import dict_row
-
 from grants.runtime import APP, CP, JOB, OPP, REV, RUN, SEC
 from grants.workflow import Superseded, fence
+from psycopg.rows import dict_row
 
 ROOT = Path(__file__).resolve().parents[1]
 

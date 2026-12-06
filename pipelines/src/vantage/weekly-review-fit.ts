@@ -17,6 +17,7 @@ export interface WeeklyReviewFitRecord {
     totalDropped: number;
     truncated: boolean;
     summaryRewrite?: "applied" | "failed";
+    scalarRewrite?: { path: string; status: "applied" | "failed" };
 }
 export interface WeeklyReviewFitInput {
     sources: readonly { ref: string; text: string; purpose: string }[];
@@ -26,7 +27,7 @@ export interface WeeklyReviewFitResult {
     result: unknown;
     record: WeeklyReviewFitRecord;
     requiredFields: string[];
-    summaryRewriteRequired: boolean;
+    scalarRewriteFields: { path: string; limit: number; value: string }[];
     emptyTopics: boolean;
     repairCandidate?: unknown;
 }
@@ -44,6 +45,22 @@ const derivationRefs = (entry: Record<string, unknown>): string[] => {
         return typeof ref === "string" ? [ref] : [];
     });
 };
+function refsAfterScalarRemoval(
+    entry: Record<string, unknown>,
+    removed: ReadonlySet<string>,
+    frozenRefs: ReadonlySet<string>
+): unknown[] | undefined {
+    if (!Array.isArray(entry.refs)) return undefined;
+    const retained = new Set([
+        ...Object.values(entry).flatMap(value =>
+            typeof value === "string" ? weeklyReviewKnownInlineRefs(value, frozenRefs) : []
+        ),
+        ...derivationRefs(entry),
+    ]);
+    return (entry.refs as unknown[]).filter(
+        ref => typeof ref !== "string" || !removed.has(ref) || retained.has(ref)
+    );
+}
 /** Fit oversized fields and lists by deletion, preserving the retained prose and sources. */
 export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): WeeklyReviewFitResult {
     const record: WeeklyReviewFitRecord = {
@@ -53,6 +70,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         truncated: false,
     };
     const requiredFields: string[] = [];
+    const scalarRewriteFields: WeeklyReviewFitResult["scalarRewriteFields"] = [];
     const originalRecommendationRefs = new Map<object, unknown>();
     const sources = new Map(input.sources.map(source => [source.ref, source]));
     const frozenRefs = new Set(sources.keys());
@@ -85,6 +103,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             const fit = fitWeeklyReviewSentences(value, limit, frozenRefs);
             if (!fit) {
                 requiredFields.push(fieldPath);
+                scalarRewriteFields.push({ path: fieldPath, limit, value });
                 continue;
             }
             if (fitted === entry) fitted = { ...entry };
@@ -93,20 +112,8 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             for (const ref of fit.removedRefs) removedInlineRefs.add(ref);
         }
         if (removedInlineRefs.size > 0 && Array.isArray(entry.refs)) {
-            // Only refs explicitly assigned to removed prose can be pruned.
-            // Figure derivations also assign refs directly, independently of prose.
-            const retained = new Set([
-                ...Object.keys(limits).flatMap(key => {
-                    const value = fitted[key];
-                    return typeof value === "string"
-                        ? weeklyReviewKnownInlineRefs(value, frozenRefs)
-                        : [];
-                }),
-                ...derivationRefs(entry),
-            ]);
-            const refs = entry.refs.filter(
-                ref => typeof ref !== "string" || !removedInlineRefs.has(ref) || retained.has(ref)
-            );
+            // Preserve refs used by sibling fields and derivations.
+            const refs = refsAfterScalarRemoval(fitted, removedInlineRefs, frozenRefs)!;
             if (refs.length < entry.refs.length) {
                 if (refs.length === 0) {
                     requiredFields.push(...shortened.map(item => item.path));
@@ -214,7 +221,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             result: raw,
             record,
             requiredFields,
-            summaryRewriteRequired: false,
+            scalarRewriteFields,
             emptyTopics: false,
         };
     const result = { ...fields(original, "$", WEEKLY_REVIEW_TEXT_LIMITS.review) };
@@ -297,8 +304,68 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         result,
         record,
         requiredFields,
-        summaryRewriteRequired: requiredFields.includes("$.summary"),
+        scalarRewriteFields,
         emptyTopics: Array.isArray(result.topics) && result.topics.length === 0,
         ...(repairCandidate ? { repairCandidate } : {}),
     };
+}
+
+/** Patch one fitted scalar and prune only citations exclusive to the removed prose. */
+export function applyWeeklyReviewScalarRewrite(
+    draft: unknown,
+    path: string,
+    text: string,
+    frozenRefs: ReadonlySet<string>,
+    record?: WeeklyReviewFitRecord
+): unknown {
+    const root = object(draft);
+    if (!root) throw Error("scalar_rewrite_invalid_path");
+    const parsed =
+        /^\$\.(?:(headline|brief|summary)|(keyFigures|topics)\[(\d+)\]\.(?:(recommendation)\.)?([a-zA-Z]+))$/.exec(
+            path
+        );
+    if (!parsed) throw Error("scalar_rewrite_invalid_path");
+    const [, reviewField, collection, rawIndex, recommendation, nestedField] = parsed;
+    const key = reviewField ?? nestedField!;
+    const allowed = reviewField
+        ? WEEKLY_REVIEW_TEXT_LIMITS.review
+        : collection === "keyFigures"
+          ? WEEKLY_REVIEW_TEXT_LIMITS.keyFigure
+          : recommendation
+            ? WEEKLY_REVIEW_TEXT_LIMITS.recommendation
+            : WEEKLY_REVIEW_TEXT_LIMITS.topic;
+    if (!Object.hasOwn(allowed, key) || (recommendation && collection !== "topics"))
+        throw Error("scalar_rewrite_invalid_path");
+    const copy = structuredClone(root);
+    let entry = copy;
+    if (collection) {
+        const entries = copy[collection];
+        const selected = Array.isArray(entries) ? object(entries[Number(rawIndex)]) : undefined;
+        const nested = recommendation ? object(selected?.recommendation) : selected;
+        if (!nested) throw Error("scalar_rewrite_invalid_path");
+        entry = nested;
+    }
+    const original = entry[key];
+    if (typeof original !== "string") throw Error("scalar_rewrite_invalid_path");
+    entry[key] = text;
+    if (Array.isArray(entry.refs)) {
+        const removed = new Set(weeklyReviewKnownInlineRefs(original, frozenRefs));
+        const refs = refsAfterScalarRemoval(entry, removed, frozenRefs)!;
+        if (!refs.length) throw Error("scalar_rewrite_unsupported_field");
+        const removedCount = entry.refs.length - refs.length;
+        entry.refs = refs;
+        if (record && removedCount) {
+            record.counts.scalar_citations_dropped =
+                (record.counts.scalar_citations_dropped ?? 0) + removedCount;
+            record.totalDropped += removedCount;
+            if (record.dropped.length < 512)
+                record.dropped.push({
+                    path: path.slice(0, path.lastIndexOf(".")) + ".refs",
+                    reason: "scalar_citations_dropped",
+                    count: removedCount,
+                });
+            else record.truncated = true;
+        }
+    }
+    return copy;
 }

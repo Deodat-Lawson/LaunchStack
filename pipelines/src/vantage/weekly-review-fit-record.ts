@@ -66,11 +66,19 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
         const amount = inputCounts?.[reason];
         if (count(amount) && amount > 0) totals[reason] = amount;
     }
+    const scalarRewrite = object(source.scalarRewrite);
     return {
         dropped,
         counts: totals,
         totalDropped: source.totalDropped,
         truncated: source.truncated === true || source.dropped.length > 512,
+        ...(scalarRewrite &&
+        typeof scalarRewrite.path === "string" &&
+        scalarRewrite.path.length <= 180 &&
+        scalarPath.test(scalarRewrite.path) &&
+        (scalarRewrite.status === "applied" || scalarRewrite.status === "failed")
+            ? { scalarRewrite: { path: scalarRewrite.path, status: scalarRewrite.status } }
+            : {}),
         ...(source.summaryRewrite === "applied" || source.summaryRewrite === "failed"
             ? { summaryRewrite: source.summaryRewrite }
             : {}),

@@ -3,9 +3,11 @@ const citationGroups =
     /\[\[([^\[\]]+)\]\]|\[([^\[\]]+)\]|(?<![\p{L}\p{N}_:@/\-])(?:doc|unit|company):[\p{L}\p{N}_:@/\-]+(?![\p{L}\p{N}_:@/\-]|\.[\p{L}\p{N}_:@/\-])/gu;
 const trailingClosers = /[\p{Pe}\p{Pf}"']+$/u;
 const terminal = /\p{Sentence_Terminal}$/u;
-// Sentence segmentation alone can split honorifics, initials and times such as 4 p.m.
+// ICU can split an abbreviation from its name or read a list marker as a sentence.
 const ambiguousPeriod =
-    /(?:\b(?:mr|mrs|ms|mx|dr|prof|sr|jr|st|vs|etc|fig|no|e\.g|i\.e|a\.m|p\.m)|\b(?:[a-z]\.)*[a-z]|\.\.)\.$/iu;
+    /(?:\b(?:adm|amb|apt|asst|ave|bros|capt|cmdr|col|corp|dept|dr|e\.g|ed|etc|fig|gen|gov|hon|i\.e|inc|jr|ltd|lt|maj|mme|mr|mrs|ms|mx|no|p\.m|a\.m|pres|prof|rep|rev|sen|sgt|sr|st|supt|vs)|(?:^|[^\p{L}])(?:\p{L}\.)*\p{L}|\.\.)\.$/iu;
+const numberedMarker =
+    /(?:^|[\r\n\u2028\u2029])\s*(?:(?:step|item)\s+)?\(?(?:\p{Nd}+(?:\.\p{Nd}+)*|[a-z])\)?[.)]$/iu;
 const lineBreak = /[\r\n\u2028\u2029]/u;
 
 function knownCitations(text: string, frozenRefs: ReadonlySet<string>) {
@@ -49,10 +51,17 @@ export function fitWeeklyReviewSentences(
     for (const [index, item] of segments.slice(0, -1).entries()) {
         const segment = item.segment.trimEnd();
         const end = segment.replace(trailingClosers, "");
-        if (!terminal.test(end) || ambiguousPeriod.test(end) || /^\d+\.$/u.test(end.trim()))
+        const punctuation = item.index + segment.length;
+        const decimalContinuation =
+            /\p{Nd}\.$/u.test(end) && /^\s*\p{Nd}/u.test(prose.slice(punctuation));
+        if (
+            !terminal.test(end) ||
+            ambiguousPeriod.test(end) ||
+            numberedMarker.test(end) ||
+            decimalContinuation
+        )
             continue;
         sentence++;
-        const punctuation = item.index + segment.length;
         const next = segments[index + 1]!.index;
         const between = citations.filter(
             citation => citation.start >= punctuation && citation.end <= next

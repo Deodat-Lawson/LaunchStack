@@ -605,6 +605,129 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(body).not.toContain('"evidence"');
         });
 
+        function setScalar(draft: WeeklyReviewV21, path: string, text: string) {
+            const keys = path
+                .slice(2)
+                .replace(/\[(\d+)\]/g, ".$1")
+                .split(".");
+            let parent: unknown = draft;
+            for (const key of keys.slice(0, -1)) parent = (parent as Record<string, unknown>)[key];
+            (parent as Record<string, unknown>)[keys.at(-1)!] = text;
+        }
+
+        it.each([
+            ["$.headline", 120, "Revenue review."],
+            ["$.brief", 300, "Reconcile recorded amounts."],
+            ["$.keyFigures[0].label", 32, "Margin"],
+            ["$.keyFigures[0].value", 64, "9000"],
+            ["$.topics[0].title", 200, "Review margin"],
+            ["$.topics[0].whyItMatters", 800, "Understand margin."],
+            ["$.topics[0].whyNow", 160, "A review was proposed."],
+            ["$.topics[0].decisionQuestion", 500, "Which amount is authoritative?"],
+            ["$.topics[0].rationale", 600, "Definitions matter."],
+            ["$.topics[0].proposedNextStep", 600, "Compare definitions."],
+            ["$.topics[0].proposedOwner", 120, "Alice"],
+            ["$.topics[0].helpRequested", 500, "Legal review requested"],
+            ["$.topics[0].recommendation.call", 140, "Reconcile definitions."],
+            ["$.topics[0].recommendation.because", 240, "Recorded amounts need review."],
+            ["$.topics[0].recommendation.wouldChangeIf", 160, "Definitions agree."],
+        ] as const)(
+            "rewrites only unsplittable %s using the draft and its exact cap",
+            async (path, limit, shortened) => {
+                const draft = report();
+                setScalar(draft, path, "x".repeat(limit + 1));
+                const original = structuredClone(draft);
+                const field = path.split(".").at(-1)!;
+                const p = compactionPorts(draft, { [field]: shortened });
+                const result = await runWeeklyReviewV21(topicInput(), p);
+                const expected = report();
+                setScalar(expected, path, shortened);
+                expect(result.report).toEqual({
+                    ...expected,
+                    topics: expected.topics.map((topic, i) => ({ ...topic, id: "topic-" + i })),
+                });
+                expect(draft).toEqual(original);
+                expect(result.evidence.deterministicFit?.scalarRewrite).toEqual({
+                    path,
+                    status: "applied",
+                });
+                expect(p.fetch).toHaveBeenCalledTimes(2);
+                expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+                expect(JSON.stringify(p.observed[1]!.messages)).toContain(path);
+                expect(JSON.stringify(p.observed[1]!.messages)).toContain(
+                    "at most " + limit + " characters"
+                );
+                expect(p.observed[1]!.messages.at(-1)!.content).toBe(JSON.stringify(draft));
+                expect(JSON.stringify(p.observed[1]!.messages)).not.toContain(
+                    input().sources[0]!.text
+                );
+                expect(JSON.stringify(p.observed[1]!.messages)).not.toContain('"evidence"');
+            }
+        );
+
+        it.each([
+            { whyNow: "x".repeat(161) },
+            { whyNow: "An invented reference [doc:unfrozen@1]." },
+            { whyNow: "A newly attached frozen reference [" + ref + "]." },
+            { whyNow: "A review was proposed.", headline: "Changed another field" },
+        ])("fails closed on an invalid scalar rewrite before Judge", async correction => {
+            const draft = report();
+            draft.topics[0]!.whyNow = "x".repeat(161);
+            const p = compactionPorts(draft, correction);
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)?.ruleCodes).toContain(
+                "scalar_rewrite_failed"
+            );
+            expect(weeklyReviewDiagnosticSnapshot(error)?.deterministicFit?.scalarRewrite).toEqual({
+                path: "$.topics[0].whyNow",
+                status: "failed",
+            });
+            expect(judge).not.toHaveBeenCalled();
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+        });
+
+        it("checks authority before a non-summary scalar rewrite", async () => {
+            const draft = report();
+            draft.topics[0]!.whyNow = "x".repeat(161);
+            const p = compactionPorts(draft, { whyNow: "A review was proposed." });
+            p.authorizeCompaction.mockRejectedValueOnce(Error("authority_revoked"));
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            await expect(runWeeklyReviewV21(topicInput(), p)).rejects.toThrow();
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(judge).not.toHaveBeenCalled();
+        });
+
+        it("bounds an abort-ignoring scalar rewrite by the original run deadline", async () => {
+            const draft = report();
+            draft.topics[0]!.whyNow = "x".repeat(161);
+            const p = compactionPorts(draft, { whyNow: "A review was proposed." });
+            const send = p.fetch.getMockImplementation()!;
+            p.fetch.mockImplementation((url, init) => {
+                if (typeof init.body !== "string") throw Error("Expected a JSON request body");
+                const request = JSON.parse(init.body);
+                return request.model === "generation"
+                    ? send(url, init)
+                    : new Promise<Response>(() => {});
+            });
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            const started = performance.now();
+            const error = await runWeeklyReviewV21(topicInput(), {
+                ...p,
+                recovery: {
+                    deadlineAt: Date.now() + 40,
+                    beforeCall: async () => {},
+                    onOutcome: async () => {},
+                },
+            }).catch(error => error);
+            expect(performance.now() - started).toBeLessThan(500);
+            expect(weeklyReviewDiagnosticSnapshot(error)?.ruleCodes).toContain(
+                "review_deadline_exceeded"
+            );
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(judge).not.toHaveBeenCalled();
+        });
+
         it.each([
             { summary: "x".repeat(1201) },
             { summary: "Valid short summary.", refs: [ref] },
@@ -622,7 +745,7 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(p.fetch).toHaveBeenCalledTimes(2);
         });
 
-        it("records failed repair when rewritten summary leaves another required field invalid", async () => {
+        it("refuses multiple unsplittable scalars before sending a repair", async () => {
             const draft = report();
             draft.summary = "UNSPLITTABLE ".repeat(110);
             draft.headline = "h".repeat(121);
@@ -631,14 +754,10 @@ describe("content-free topic-first failure diagnostics", () => {
             const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
             expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
                 stage: "generation_validation",
-                ruleCodes: expect.arrayContaining(["report_schema_invalid"]),
-                compactionRepair: { outcome: "failed" },
+                ruleCodes: ["summary_rewrite_failed"],
             });
-            expect(p.onCompaction.mock.calls.map(call => call[0].outcome)).toEqual([
-                "attempted",
-                "failed",
-            ]);
-            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(p.onCompaction).not.toHaveBeenCalled();
+            expect(p.fetch).toHaveBeenCalledTimes(1);
             expect(judge).not.toHaveBeenCalled();
         });
 
@@ -759,7 +878,7 @@ describe("content-free topic-first failure diagnostics", () => {
         });
 
         it.each(["still oversized"] as const)(
-            "refuses a compaction result with %s without a second repair or Judge",
+            "refuses an invalid scalar rewrite with %s without a second repair or Judge",
             async failure => {
                 const draft = report();
                 draft.headline = "x".repeat(121);
@@ -768,14 +887,10 @@ describe("content-free topic-first failure diagnostics", () => {
                 const judge = vi.spyOn(p.validationJudge, "evaluate");
                 const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
                 expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-                    ruleCodes: expect.arrayContaining([
-                        "generation_output_schema_invalid",
-                        "compaction_repair_failed",
-                    ]),
+                    ruleCodes: ["scalar_rewrite_failed"],
                     compactionRepair: expect.objectContaining({
                         outcome: "failed",
                         before: expect.anything(),
-                        after: expect.anything(),
                     }),
                 });
                 expect(p.fetch).toHaveBeenCalledTimes(2);

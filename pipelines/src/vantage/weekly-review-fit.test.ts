@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitWeeklyReview } from "./weekly-review-fit";
+import { applyWeeklyReviewScalarRewrite, fitWeeklyReview } from "./weekly-review-fit";
 import { sanitizeWeeklyReviewFitRecord } from "./weekly-review-fit-record";
 import { weeklyReviewKnownInlineRefs } from "./weekly-review-sentences";
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
@@ -124,7 +124,7 @@ describe("deterministic weekly review fitting", () => {
         };
         const fit = fitWeeklyReview(raw, input);
         expect(fit.requiredFields).toEqual(["$.headline", "$.topics[0].whyNow"]);
-        expect(fit.summaryRewriteRequired).toBe(false);
+        expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(false);
         expect(fit.result).toEqual(raw);
     });
     it("keeps only whole sentences and their frozen inline citations", () => {
@@ -148,7 +148,7 @@ describe("deterministic weekly review fitting", () => {
         const fit = fitWeeklyReview(raw, frozen);
         expect(fit.result).toEqual({ ...raw, summary: kept });
         expect(fit.requiredFields).toEqual([]);
-        expect(fit.summaryRewriteRequired).toBe(false);
+        expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(false);
         expect(fit.record.dropped).toEqual([
             { path: "$.summary", reason: "scalar_sentences_dropped", count: 2 },
         ]);
@@ -160,7 +160,7 @@ describe("deterministic weekly review fitting", () => {
         const first = "a".repeat(WEEKLY_REVIEW_TEXT_LIMITS.review.summary - 1) + ".";
         const summary = `${first}${citation} Another complete sentence.`;
         const fit = fitWeeklyReview({ ...report(), summary }, input);
-        expect(fit.summaryRewriteRequired).toBe(true);
+        expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(true);
         expect(fit.requiredFields).toEqual(["$.summary"]);
         expect(fit.result).toEqual({ ...report(), summary });
         expect(fit.record.totalDropped).toBe(0);
@@ -187,7 +187,7 @@ describe("deterministic weekly review fitting", () => {
         const raw = { ...report(), topics: [{ ...topic(), whyNow }] };
         const fit = fitWeeklyReview(raw, input);
         expect(fit.requiredFields).toEqual(["$.topics[0].whyNow"]);
-        expect(fit.summaryRewriteRequired).toBe(false);
+        expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(false);
         expect(fit.result).toEqual(raw);
     });
 
@@ -217,7 +217,7 @@ describe("deterministic weekly review fitting", () => {
     it("uses summary fallback when a space-separated cite could belong to the next sentence", () => {
         const summary = `Delivery completed. [[required]] The operator recorded ${"delivery details ".repeat(90)}at the depot.`;
         const fit = fitWeeklyReview({ ...report(), summary }, input);
-        expect(fit.summaryRewriteRequired).toBe(true);
+        expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(true);
         expect(fit.result).toMatchObject({ summary });
         expect(fit.record.totalDropped).toBe(0);
     });
@@ -383,5 +383,91 @@ describe("deterministic weekly review fitting", () => {
         expect(fit.record.truncated).toBe(true);
         expect(JSON.stringify(fit.record)).not.toContain("secret");
         expect(JSON.stringify(fit.record)).not.toContain("missing");
+    });
+});
+
+describe("scalar rewrite patches", () => {
+    it("prunes only inline refs exclusive to rewritten prose and preserves the input", () => {
+        const recommendation = {
+            call: "Discuss the risk [other].",
+            because: "Retain the watched signal [watched].",
+            wouldChangeIf: "Definitions agree.",
+            refs: ["other", "watched", "required"],
+        };
+        const raw = { ...report(), topics: [{ ...topic(), recommendation }] };
+        const result = applyWeeklyReviewScalarRewrite(
+            raw,
+            "$.topics[0].recommendation.call",
+            "Discuss the risk.",
+            new Set(["other", "watched", "required"])
+        );
+        expect(result).toEqual({
+            ...raw,
+            topics: [
+                {
+                    ...raw.topics[0],
+                    recommendation: {
+                        ...recommendation,
+                        call: "Discuss the risk.",
+                        refs: ["watched", "required"],
+                    },
+                },
+            ],
+        });
+        expect(raw.topics[0]!.recommendation.refs).toEqual(["other", "watched", "required"]);
+    });
+
+    it("retains a removed inline ref when a figure derivation still uses it", () => {
+        const figure = {
+            label: "Accounts [required].",
+            value: "12",
+            refs: ["required"],
+            derivation: { op: "sum", inputs: [{ value: 12, ref: "required" }] },
+        };
+        expect(
+            applyWeeklyReviewScalarRewrite(
+                { ...report(), keyFigures: [figure] },
+                "$.keyFigures[0].label",
+                "Accounts.",
+                new Set(["required"])
+            )
+        ).toMatchObject({ keyFigures: [{ ...figure, label: "Accounts." }] });
+    });
+
+    it("fails when removing an inline reference would orphan the entire structured claim", () => {
+        const raw = {
+            ...report(),
+            topics: [{ ...topic(), recommendation: { call: "Proceed [other].", refs: ["other"] } }],
+        };
+        expect(() =>
+            applyWeeklyReviewScalarRewrite(
+                raw,
+                "$.topics[0].recommendation.call",
+                "Proceed.",
+                new Set(["other"])
+            )
+        ).toThrow("scalar_rewrite_unsupported_field");
+    });
+
+    it("sanitizes scalar rewrite paths and statuses and strips arbitrary metadata", () => {
+        const record = { dropped: [], counts: {}, totalDropped: 0, truncated: false };
+        expect(
+            sanitizeWeeklyReviewFitRecord({
+                ...record,
+                scalarRewrite: { path: "$.topics[0].whyNow", status: "applied", text: "private" },
+            })
+        ).toEqual({ ...record, scalarRewrite: { path: "$.topics[0].whyNow", status: "applied" } });
+        expect(
+            sanitizeWeeklyReviewFitRecord({
+                ...record,
+                scalarRewrite: { path: "private", status: "applied" },
+            })
+        ).not.toHaveProperty("scalarRewrite");
+        expect(
+            sanitizeWeeklyReviewFitRecord({
+                ...record,
+                scalarRewrite: { path: "$.summary", status: "private" },
+            })
+        ).not.toHaveProperty("scalarRewrite");
     });
 });

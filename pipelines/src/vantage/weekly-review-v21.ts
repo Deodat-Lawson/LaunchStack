@@ -63,6 +63,7 @@ import {
 import type { PreparedScopedEvidence } from "./scoped-evidence";
 import { weeklyReviewCitationCounts } from "./weekly-review-citation-repair";
 import {
+    applyWeeklyReviewScalarRewrite,
     fitWeeklyReview,
     type WeeklyReviewFitRecord,
     type WeeklyReviewFitResult,
@@ -70,8 +71,8 @@ import {
 import { weeklyReviewSourceContainsNumber } from "./weekly-review-source-numbers";
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 import {
-    rewriteWeeklyReviewSummary,
-    SUMMARY_REWRITE_TIMEOUT_MS,
+    rewriteWeeklyReviewScalar,
+    SCALAR_REWRITE_TIMEOUT_MS,
 } from "./weekly-review-summary-rewrite";
 export type { WeeklyReviewFitRecord } from "./weekly-review-fit";
 export { sanitizeWeeklyReviewFitRecord } from "./weekly-review-fit-record";
@@ -603,13 +604,13 @@ export async function runWeeklyReviewV21(
         };
     }
 > {
-    let summaryRewriteUsed = false;
-    const claimSummaryRewrite = () => {
-        if (summaryRewriteUsed) return false;
-        summaryRewriteUsed = true;
+    let scalarRewriteUsed = false;
+    const claimScalarRewrite = () => {
+        if (scalarRewriteUsed) return false;
+        scalarRewriteUsed = true;
         return true;
     };
-    if (!ports.recovery) return runWeeklyReviewV21Single(rawInput, ports, claimSummaryRewrite);
+    if (!ports.recovery) return runWeeklyReviewV21Single(rawInput, ports, claimScalarRewrite);
     if (ports.budgetProfile !== "topic-first") throw Error("recovery_profile_invalid");
     const recovery = ports.recovery;
     const record: WeeklyReviewRecoveryRecord = { steps: [] };
@@ -728,7 +729,7 @@ export async function runWeeklyReviewV21(
                                 evaluatedInput = evaluation;
                             },
                         },
-                        claimSummaryRewrite
+                        claimScalarRewrite
                     );
                     checkDeadline();
                     record.accepted = { generation, revision, stage: "judge", judgeAttempt };
@@ -863,7 +864,7 @@ async function runWeeklyReviewV21Single(
             evaluation: EvaluationInput
         ) => void;
     },
-    claimSummaryRewrite: () => boolean
+    claimScalarRewrite: () => boolean
 ) {
     const input = structuredClone(rawInput);
     const topic = ports.budgetProfile === "topic-first";
@@ -1180,15 +1181,40 @@ async function runWeeklyReviewV21Single(
             });
         }
     };
-    const fitSummary = async () => {
+    const fitScalar = async () => {
         const candidate = fitted;
-        if (!candidate?.summaryRewriteRequired) return;
+        if (
+            !candidate?.scalarRewriteFields.length ||
+            !ports.compactionGeneration ||
+            !ports.authorizeCompaction
+        )
+            return;
+        const field =
+            candidate.scalarRewriteFields.find(item => item.path === "$.summary") ??
+            candidate.scalarRewriteFields[0]!;
+        const failureCode =
+            field.path === "$.summary" ? "summary_rewrite_failed" : "scalar_rewrite_failed";
         if (candidate.emptyTopics) await recordFit();
         const draft = candidate.result;
+        const inspection = inspectWeeklyReviewCompaction(
+            draft,
+            WeeklyReviewV21Schema,
+            input.sources
+        );
+        const targetProposal = /\.(?:proposedOwner|helpRequested)$/.test(field.path);
+        const targetFigureValue = /^\$\.keyFigures\[\d+\]\.value$/.test(field.path);
+        if (
+            inspection.excludedCodes.some(
+                code =>
+                    !(targetProposal && code === "unsupported_proposal_detail") &&
+                    !(targetFigureValue && code === "invalid_numeric_derivation")
+            )
+        )
+            return;
         const failure = () =>
-            new WeeklyReviewDiagnosticError("summary_rewrite_failed", {
+            new WeeklyReviewDiagnosticError(failureCode, {
                 stage: "generation_validation",
-                ruleCodes: ["summary_rewrite_failed"],
+                ruleCodes: [failureCode],
                 counts: diagnosticCounts,
                 ...repairDiagnostics(),
             });
@@ -1198,9 +1224,8 @@ async function runWeeklyReviewV21Single(
             !ports.authorizeCompaction ||
             !draft ||
             typeof draft !== "object" ||
-            !("summary" in draft) ||
-            typeof draft.summary !== "string" ||
-            !claimSummaryRewrite()
+            candidate.scalarRewriteFields.length > 1 ||
+            !claimScalarRewrite()
         ) {
             await recordFit();
             throw failure();
@@ -1213,34 +1238,44 @@ async function runWeeklyReviewV21Single(
         };
         await ports.onCompaction?.(compactionRepair);
         try {
-            await prepareCall("format_repair", SUMMARY_REWRITE_TIMEOUT_MS);
+            await prepareCall("format_repair", SCALAR_REWRITE_TIMEOUT_MS);
             if (ports.invoke) await authorize("format_repair");
-            const summary = await rewriteWeeklyReviewSummary({
+            const text = await rewriteWeeklyReviewScalar({
                 draft,
-                originalSummary: draft.summary,
+                path: field.path,
+                maxCharacters: field.limit,
+                originalText: field.value,
                 frozenRefs: new Set(input.sources.map(source => source.ref)),
                 model: ports.compactionGeneration,
                 invoke,
-                timeoutMs: remainingMs(SUMMARY_REWRITE_TIMEOUT_MS),
+                timeoutMs: remainingMs(SCALAR_REWRITE_TIMEOUT_MS),
                 maxInputBytes: limits.generationInputBytes,
                 beforeDispatch: ports.invoke ? undefined : () => authorize("format_repair"),
             });
-            candidate.result = { ...draft, summary };
-            candidate.summaryRewriteRequired = false;
-            candidate.requiredFields = candidate.requiredFields.filter(
-                field => field !== "$.summary"
+            candidate.result = applyWeeklyReviewScalarRewrite(
+                draft,
+                field.path,
+                text,
+                new Set(input.sources.map(source => source.ref)),
+                candidate.record
             );
+            candidate.scalarRewriteFields = candidate.scalarRewriteFields.filter(
+                item => item !== field
+            );
+            candidate.requiredFields = candidate.requiredFields.filter(path => path !== field.path);
         } catch (error) {
-            candidate.record.summaryRewrite = "failed";
+            candidate.record.scalarRewrite = { path: field.path, status: "failed" };
+            if (field.path === "$.summary") candidate.record.summaryRewrite = "failed";
             await recordFit();
             if (authorizationFailure && ports.recovery) throw authorizationFailure;
             if (error instanceof Error && error.message === "review_deadline_exceeded") throw error;
             compactionRepair = { ...compactionRepair, outcome: "failed" };
             await ports.onCompaction?.(compactionRepair);
-            await finish("format_repair", ["summary_rewrite_failed"], error);
+            await finish("format_repair", [failureCode], error);
             throw failure();
         }
-        candidate.record.summaryRewrite = "applied";
+        candidate.record.scalarRewrite = { path: field.path, status: "applied" };
+        if (field.path === "$.summary") candidate.record.summaryRewrite = "applied";
         await recordFit();
         const after = weeklyReviewShape(candidate.result);
         try {
@@ -1364,10 +1399,10 @@ async function runWeeklyReviewV21Single(
                     );
                     if (parsed.success) return { result: parsed.data, usage: undefined };
                 }
-                if (reason === "schema_invalid" && fitted?.summaryRewriteRequired) {
+                if (reason === "schema_invalid" && fitted?.scalarRewriteFields.length) {
                     schemaIssues = schemaFailure?.issues;
                     if (schemaIssues?.length) await ports.onGenerationSchemaIssues?.(schemaIssues);
-                    await fitSummary();
+                    await fitScalar();
                     return { result: fitted.result, usage: undefined };
                 }
                 await recordFit();
@@ -1389,7 +1424,7 @@ async function runWeeklyReviewV21Single(
     let candidateResult: unknown = answer.result;
     if (!ports.candidateOverride && !compactionRepair) {
         if (!fitted) fitCandidate(answer.result);
-        await fitSummary();
+        await fitScalar();
         candidateResult = fitted?.result ?? candidateResult;
     }
     await recordFit();

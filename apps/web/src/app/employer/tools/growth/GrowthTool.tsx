@@ -47,6 +47,7 @@ import { HomeScreen } from "./prospects/_screens/HomeScreen";
 import { PeopleScreen } from "./prospects/_screens/PeopleScreen";
 import { RunsScreen } from "./prospects/_screens/RunsScreen";
 import { SegmentScreen } from "./prospects/_screens/SegmentScreen";
+import { NewSegmentsScreen } from "./prospects/_screens/NewSegmentsScreen";
 import { SourcesScreen } from "./prospects/_screens/SourcesScreen";
 
 /**
@@ -249,6 +250,8 @@ function GrowthScreenView({
             return <SegmentScreen />;
         case "prospects-sources":
             return <SourcesScreen />;
+        case "prospects-new-segments":
+            return <NewSegmentsScreen />;
         case "not-found":
             return <ToolNotFound home={GROWTH_HOME} homeLabel={t("notFoundHome")} />;
     }

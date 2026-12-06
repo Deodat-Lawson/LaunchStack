@@ -36,6 +36,7 @@ export type GrowthScreen =
     | { key: "prospects-runs" }
     | { key: "prospects-segment" }
     | { key: "prospects-sources" }
+    | { key: "prospects-new-segments" }
     | { key: "not-found" };
 
 // Maps, not object literals: a path segment is user input, and
@@ -58,6 +59,8 @@ const PROSPECTS = new Map<string, GrowthScreen>([
     ["runs", { key: "prospects-runs" }],
     ["segment", { key: "prospects-segment" }],
     ["sources", { key: "prospects-sources" }],
+    // Several segments at once, drafted from a Chat answer or a pasted text.
+    ["new", { key: "prospects-new-segments" }],
 ]);
 
 const NOT_FOUND: GrowthScreen = { key: "not-found" };

@@ -4,6 +4,8 @@
  * database lives here. Tenancy is by the `companyId` on the context, never a
  * value from the request body.
  */
+import { randomUUID } from "node:crypto";
+
 import { eq } from "drizzle-orm";
 
 import { prepareEmailCampaign, type Recipient } from "@launchstack/pipelines/email";
@@ -32,6 +34,7 @@ import {
     StageTransitionError,
 } from "@launchstack/pipelines/distribution/stages";
 import { MAX_CUSTOMER_DOMAINS } from "@launchstack/pipelines/distribution/types";
+import { distributionPrograms } from "@launchstack/pipelines/schema";
 import type {
     ProgramInput,
     ProgramPatch,
@@ -49,6 +52,7 @@ import { isTradeDataConfigured } from "@launchstack/tools/trade-data";
 import { describeSearchSetup } from "@launchstack/tools/web-research";
 
 import type {
+    CheckedPlace,
     CompaniesSort,
     CompaniesView,
     CompanyDetail,
@@ -62,6 +66,7 @@ import type {
     PersonRow,
     RunDto,
     SalesStage,
+    SegmentBatchInput,
     SegmentDto,
     SegmentSuggestion,
     SegmentSummary,
@@ -239,16 +244,95 @@ export async function createSegment(
     return toSegment(program, [], sourcesOn(availability()));
 }
 
-/** Where the company itself is, from its profile's headquarters fact; null when unknown. */
-async function companyHeadquarters(companyId: bigint): Promise<Territory | null> {
+/** Until the pipeline reframe, discovery still searches by partner kind; these are the buyer-shaped ones. */
+const BUYER_PARTNER_KINDS: ProgramInput["partnerKinds"] = ["distributor", "retailer", "wholesaler"];
+
+/**
+ * Several segments at once, from a draft the member reviewed (New segments):
+ * each keeps the name it was given and its own kinds of buyer, and all share
+ * what you sell, "Not a fit" and the places. The places were looked up once
+ * by `checkPlaces` before this, so nothing is geocoded here — not the places
+ * and not the headquarters `createSegment` reads for bare city names. All the
+ * segments are written in one transaction, or none are. They start active,
+ * as `createSegment`'s do, so Find companies can run on them at once.
+ *
+ * The route has checked the limits; this trusts them.
+ */
+export async function createSegments(
+    ctx: ProspectsCtx,
+    input: SegmentBatchInput
+): Promise<SegmentDto[]> {
+    const territories = input.territories
+        .map((t): Territory => {
+            const region = t.region?.trim();
+            return region
+                ? { country: t.country.toUpperCase(), region }
+                : { country: t.country.toUpperCase() };
+        })
+        .filter(
+            (t, i, all) =>
+                all.findIndex(o => o.country === t.country && o.region === t.region) === i
+        );
+    // "Not a fit" is stored where the segment's own field puts it (patchSegment's disqualifiers).
+    const notFit = input.notFit?.trim();
+    const constraints = notFit?.length ? notFit : null;
+    const rows = input.segments.map(segment => ({
+        id: randomUUID(),
+        companyId: ctx.companyId,
+        createdByUserId: ctx.userId,
+        name: segment.name.trim(),
+        offering: input.offering.trim(),
+        categories: segment.kinds,
+        hsCodes: [],
+        targetTerritories: territories,
+        partnerKinds: BUYER_PARTNER_KINDS,
+        constraints,
+        knownPartnerDomains: [],
+        customerDomains: [],
+        intent: "partners" as const,
+        status: "active" as const,
+    }));
+    try {
+        await db.transaction(async tx => {
+            await tx.insert(distributionPrograms).values(rows);
+        });
+    } catch (err) {
+        console.error("[prospects] creating segments failed; none were kept:", err);
+        throw new ProspectsError(copy("growth.server.errors.batchFailed"), 500);
+    }
+    // Read back through the pipeline's own mapping, in the order they were asked for.
+    const created = new Map(
+        (await listPrograms(ctx.companyId)).map(program => [program.id, program])
+    );
+    const on = sourcesOn(availability());
+    return rows.flatMap(row => {
+        const program = created.get(row.id);
+        return program ? [toSegment(program, [], on)] : [];
+    });
+}
+
+/** The headquarters as the company profile states it; null when it says nothing. */
+async function headquartersFact(companyId: bigint): Promise<string | null> {
     const [row] = await db
         .select({ metadata: companyMetadata.metadata })
         .from(companyMetadata)
         .where(eq(companyMetadata.companyId, companyId))
         .limit(1);
     const hq = row ? readFact(row.metadata.company?.headquarters) : undefined;
-    if (typeof hq !== "string" || !hq.trim()) return null;
+    return typeof hq === "string" && hq.trim() ? hq.trim() : null;
+}
+
+/** Where the company itself is, from its profile's headquarters fact; null when unknown. */
+async function companyHeadquarters(companyId: bigint): Promise<Territory | null> {
+    const hq = await headquartersFact(companyId);
+    if (!hq) return null;
     return (await geocodePlace(hq)) ?? parsePlace(hq);
+}
+
+/** The company's own country, read offline from its headquarters fact: no geocoder call. */
+async function companyHomeCountry(companyId: bigint): Promise<string | null> {
+    const hq = await headquartersFact(companyId);
+    return hq ? (parsePlace(hq)?.country ?? null) : null;
 }
 
 /** Nominatim's usage policy: at most one request a second. */
@@ -276,6 +360,114 @@ async function resolvePlaces(
         if (found) out.push(found);
     }
     return out;
+}
+
+/** Words too common in place names to show two places are the same one. */
+const PLACE_FILLER = new Set([
+    "the",
+    "of",
+    "and",
+    "de",
+    "del",
+    "la",
+    "le",
+    "el",
+    "du",
+    "da",
+    "di",
+    "do",
+    "van",
+    "von",
+    "der",
+    "den",
+    "city",
+]);
+
+/** The words of a place, case and accents folded: "São Paulo" → sao, paulo. */
+function placeWords(value: string): Set<string> {
+    return new Set(
+        value
+            .normalize("NFKD")
+            .replace(/\p{M}/gu, "")
+            .toLowerCase()
+            .split(/[^\p{L}\p{N}]+/u)
+            .filter(word => word.length > 1 && !PLACE_FILLER.has(word))
+    );
+}
+
+/**
+ * Whether what the geocoder found is recognisably the place typed: its label
+ * shares a word with it ("Baltimore, MD" → "Baltimore, United States"), or
+ * the text is a country by code or short name ("UK", "USA") and the find is
+ * that country. "fda" found as "Tchien, Liberia" is neither.
+ */
+export function recognisablySame(typed: string, found: Territory, label: string): boolean {
+    const words = placeWords(typed);
+    for (const word of placeWords(label)) if (words.has(word)) return true;
+    const read = parsePlace(typed);
+    return read !== null && !read.region && read.country === found.country;
+}
+
+const ENGLISH_COUNTRY_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+
+/**
+ * A checked place as the member reads it: "Baltimore, United States". The
+ * offline table names the usual markets; any other country by its English
+ * name ("LR" → Liberia) rather than its code.
+ */
+function checkedPlaceLabel(territory: Territory): string {
+    const label = placeLabel(territory);
+    if (!label.endsWith(territory.country)) return label;
+    let country = territory.country;
+    try {
+        country = ENGLISH_COUNTRY_NAMES.of(territory.country) ?? country;
+    } catch {
+        // Not a code Intl knows: keep the code.
+    }
+    return territory.region ? `${territory.region}, ${country}` : country;
+}
+
+/**
+ * Each place looked up once, before any segment is made from them, so the
+ * member sees what each was found as and settles the doubtful ones first.
+ * Same geocoder and same pause between calls as `createSegment`; a bare city
+ * is tried in the company's own country first, which is read from its
+ * headquarters offline (no extra lookup). When the geocoder finds nothing (or
+ * cannot be reached) only a plain country ("Germany", "NL") is read offline;
+ * anything else is "notFound" rather than guessed. The same place typed twice
+ * is looked up once. Answers in the order asked.
+ */
+export async function checkPlaces(
+    ctx: ProspectsCtx,
+    places: readonly string[]
+): Promise<CheckedPlace[]> {
+    const home = await companyHomeCountry(ctx.companyId);
+    const key = (place: string) => place.trim().toLowerCase();
+    const found = new Map<string, Territory | null>();
+    for (const place of places) {
+        if (found.has(key(place))) continue;
+        if (found.size > 0) await new Promise(resolve => setTimeout(resolve, GEOCODE_PAUSE_MS));
+        const geocoded = await geocodePlace(place.trim(), { homeCountry: home });
+        const offline = geocoded ? null : parsePlace(place.trim());
+        found.set(key(place), geocoded ?? (offline && !offline.region ? offline : null));
+    }
+    return places.map((input): CheckedPlace => {
+        const territory = found.get(key(input)) ?? null;
+        if (!territory) return { input, status: "notFound", label: null, territory: null };
+        const label = checkedPlaceLabel(territory);
+        return {
+            input,
+            status: recognisablySame(input, territory, label) ? "ok" : "weak",
+            label,
+            territory,
+        };
+    });
+}
+
+/** The company profile's description, the last resort for "what you sell"; null when it has none. */
+export async function profileOffering(ctx: ProspectsCtx): Promise<string | null> {
+    const { data: identity } = await getCompanyIdentity({ companyId: Number(ctx.companyId) });
+    return identity.description.trim() || null;
 }
 
 /**

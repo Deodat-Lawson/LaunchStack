@@ -4,24 +4,32 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useToolRouter } from "~/components/tool-app/nav";
+import { Button } from "~/components/ui/button";
 import { useErrorText } from "~/lib/tools/errorText";
 
 import { prospectsApi, type NewSegmentInput } from "../api";
 import { useProspects } from "../_lib/context";
+import { newSegmentsHref } from "../_lib/newSegments";
+import { PasteBox } from "./PasteBox";
 import { SegmentForm } from "./SegmentForm";
 
 /**
- * Prospects' first screen in a workspace with no segment. It used to be a
- * page with a disabled Find companies button; the only way forward was the
- * segment switcher's popover, then New segment, then four free-text fields
- * (countries as ISO codes). Now the three questions are on the page, drafted
- * from the company profile, and answering them starts the search.
+ * Prospects' first screen in a workspace with no segment. It opens on the
+ * paste box: most people already have a page, an email or a Chat answer that
+ * says who buys, and Growth reads it into segments on the New segments
+ * review. "Fill in the fields yourself" is the three questions (who buys,
+ * where, what you sell), drafted from the company profile; answering them
+ * starts the search.
  */
 export function SegmentSetup() {
     const t = useTranslations("growth.prospects.setup");
+    const tp = useTranslations("growth.prospects.newSegments");
+    const router = useToolRouter();
     const { reloadSegments, setSegmentId, startRun } = useProspects();
     const errorText = useErrorText();
     const [busy, setBusy] = useState(false);
+    const [mode, setMode] = useState<"paste" | "form">("paste");
 
     const createAndFind = async (input: NewSegmentInput) => {
         setBusy(true);
@@ -40,14 +48,35 @@ export function SegmentSetup() {
     return (
         <section className="border-line bg-panel mx-auto w-full max-w-[640px] rounded-xl border p-5">
             <h2 className="text-ink text-lg font-semibold">{t("title")}</h2>
-            <p className="text-ink-3 mt-1 mb-4 text-[13px]">{t("body")}</p>
-            <SegmentForm
-                idPrefix="setup"
-                submitLabel={t("submit")}
-                busy={busy}
-                onSubmit={input => void createAndFind(input)}
-                autoFocus
-            />
+            {mode === "paste" ? (
+                <>
+                    <p className="text-ink-3 mb-4 mt-1 text-[13px]">{tp("pasteSub")}</p>
+                    <PasteBox
+                        onRead={handoff => router.push(newSegmentsHref(handoff))}
+                        onFillYourself={() => setMode("form")}
+                    />
+                </>
+            ) : (
+                <>
+                    <p className="text-ink-3 mb-4 mt-1 text-[13px]">{t("body")}</p>
+                    <SegmentForm
+                        idPrefix="setup"
+                        submitLabel={t("submit")}
+                        busy={busy}
+                        onSubmit={input => void createAndFind(input)}
+                        autoFocus
+                    />
+                    <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="text-brand-ink mt-3 h-auto px-0 text-[13px] font-normal"
+                        onClick={() => setMode("paste")}
+                    >
+                        {tp("pasteInstead")}
+                    </Button>
+                </>
+            )}
         </section>
     );
 }

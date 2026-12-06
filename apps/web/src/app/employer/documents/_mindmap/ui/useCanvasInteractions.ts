@@ -198,8 +198,8 @@ const BEND_STRAIGHT_TOLERANCE = 6;
 const PORT_INNER_GRACE = 4;
 /** A connector dragged out of a dot shorter than this (screen px) was a slip. */
 const MIN_CONNECT_DRAG = 40;
-/** Longest gap between two clicks that a system still calls a double-click. */
-const DOUBLE_CLICK_MS = 600;
+/** How far apart (screen px) two clicks can land and still be one double-click. */
+const DOUBLE_CLICK_SLOP = 6;
 
 /**
  * What a pointer event is really over. While the canvas holds pointer capture
@@ -291,12 +291,18 @@ export function useCanvasInteractions(
      */
     const ignoreMenuUntil = useRef(0);
     /**
-     * When a padlock was last pressed to unlock its shape. The padlock is gone
-     * the moment it works, so the second click of a double-click there lands
-     * on the shape that has just been unlocked, and would open its label (or,
-     * on a frame, the "What goes here?" menu). That double-click is ignored.
+     * Where a padlock was last clicked to unlock its shape, and how many
+     * presses have landed on that spot since. The padlock is gone the moment
+     * it works, so the second click of a double-click there lands on the
+     * shape that has just been unlocked, and would open its label (or, on a
+     * frame, the "What goes here?" menu). That double-click is ignored: the
+     * one that arrives after exactly one more press on the same spot.
+     *
+     * Counted in presses and place, not on a clock. How slow a double-click
+     * may be is the system's setting, and a timer of our own both let a slow
+     * one through and swallowed a quick double-click on some other box.
      */
-    const unlockedAt = useRef(-Infinity);
+    const unlockedBy = useRef<{ at: Point; presses: number } | null>(null);
     /**
      * What the last pointerdown actually landed on.
      *
@@ -486,6 +492,15 @@ export function useCanvasInteractions(
 
             const world = toWorld(e.clientX, e.clientY);
             const screen = toScreen(e.clientX, e.clientY);
+
+            // See `unlockedBy`: a press anywhere else ends the matter.
+            const spot = unlockedBy.current;
+            if (spot) {
+                const near =
+                    Math.hypot(screen.x - spot.at.x, screen.y - spot.at.y) <= DOUBLE_CLICK_SLOP;
+                if (near) spot.presses += 1;
+                else unlockedBy.current = null;
+            }
 
             // The right button drags the canvas around, Lucid-style. The
             // context menu still exists — it opens from pointerup, and only
@@ -753,9 +768,11 @@ export function useCanvasInteractions(
             // tool were ruled out above, and by the release a label that was
             // open has been committed, so the unlock is an undo step of its
             // own. The target is painted with its shape, so a box lying over
-            // that corner takes the press instead.
+            // that corner takes the press instead. A plain press only: with
+            // Ctrl held it is the Mac's right-click (the menu is on its way),
+            // and Shift or Cmd mean "add to the selection".
             const padlock = target?.closest("[data-unlock]")?.getAttribute("data-unlock");
-            if (padlock) {
+            if (padlock && !additive) {
                 gesture.current = { ...base, kind: "unlock", ids: [padlock] };
                 return;
             }
@@ -1318,11 +1335,22 @@ export function useCanvasInteractions(
 
             switch (g.kind) {
                 case "unlock": {
-                    // A press that travelled was not a click on the padlock.
+                    // A click, as a button takes one: released on the padlock
+                    // it was pressed on, however the hand slipped in between.
+                    // A press that ends anywhere else was not one. (Where the
+                    // document cannot say what is under the pointer, a press
+                    // that travelled was not one.)
                     const id = g.ids[0];
-                    if (id && !g.moved) {
+                    const under =
+                        typeof document.elementFromPoint === "function"
+                            ? document.elementFromPoint(e.clientX, e.clientY)
+                            : null;
+                    const onPadlock = under
+                        ? under.closest("[data-unlock]")?.getAttribute("data-unlock") === id
+                        : !g.moved;
+                    if (id && onPadlock) {
                         unlockNode(store, id);
-                        unlockedAt.current = performance.now();
+                        unlockedBy.current = { at: g.originScreen, presses: 0 };
                     }
                     break;
                 }
@@ -1578,7 +1606,13 @@ export function useCanvasInteractions(
             const state = store.getState();
             if (state.presenting) return;
             // The second click of a double-click on a padlock (see the ref).
-            if (performance.now() - unlockedAt.current < DOUBLE_CLICK_MS) return;
+            const spot = unlockedBy.current;
+            if (spot) {
+                unlockedBy.current = null;
+                const at = toScreen(e.clientX, e.clientY);
+                const near = Math.hypot(at.x - spot.at.x, at.y - spot.at.y) <= DOUBLE_CLICK_SLOP;
+                if (spot.presses === 1 && near) return;
+            }
             rectRef.current = null;
 
             // `lastHit` first, `e.target` only as a fallback: see the ref's
@@ -1664,7 +1698,7 @@ export function useCanvasInteractions(
             store.selectNodes([node.id]);
             cb.current.onEditText({ kind: "node", id: node.id });
         },
-        [store, svgRef, toWorld]
+        [store, svgRef, toScreen, toWorld]
     );
 
     const onContextMenu = useCallback(

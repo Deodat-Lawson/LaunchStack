@@ -408,16 +408,28 @@ describe("dragging", () => {
             pressOn(padlock()!, at, { button: 2, buttons: 2 });
             release(svg, at, { button: 2 });
             expect(locked()).toBe(true);
+
+            // Ctrl and a click is the Mac's right-click; Shift and Cmd add to
+            // the selection. None of them is a click on the padlock.
+            for (const held of [{ ctrlKey: true }, { shiftKey: true }, { metaKey: true }]) {
+                pressOn(padlock()!, at, held);
+                release(svg, at, held);
+                expect(locked()).toBe(true);
+            }
             expect(store.selectedNodeIds()).toEqual([]);
             expect(store.getState().canUndo).toBe(false);
         });
 
         it("ignores the double-click whose second click lands on the shape it just unlocked", () => {
             const { svg, view, root, at, padlock, locked, callbacks } = lockedRoot();
-            const clock = jest.spyOn(performance, "now");
+            const shape = () => nodeElement(view.container, root.id);
+            const click = (element: Element) => {
+                pressOn(element, at);
+                release(svg, at);
+            };
             const dblclick = () =>
                 act(() => {
-                    nodeElement(view.container, root.id).dispatchEvent(
+                    shape().dispatchEvent(
                         new MouseEvent("dblclick", {
                             bubbles: true,
                             cancelable: true,
@@ -426,26 +438,48 @@ describe("dragging", () => {
                         })
                     );
                 });
-            try {
-                clock.mockReturnValue(10_000);
-                pressOn(padlock()!, at);
-                release(svg, at);
-                expect(locked()).toBe(false);
 
-                // 180 ms later: the same double-click. Only the unlock happens.
-                clock.mockReturnValue(10_180);
-                dblclick();
-                expect(callbacks.onEditText).not.toHaveBeenCalled();
+            // Two clicks on the padlock. The first unlocks; the padlock is
+            // gone, so the second lands on the shape. Only the unlock happens,
+            // however slow the system lets a double-click be.
+            click(padlock()!);
+            expect(locked()).toBe(false);
+            click(shape());
+            dblclick();
+            expect(callbacks.onEditText).not.toHaveBeenCalled();
 
-                // A double-click of its own, later, opens the label as ever.
-                clock.mockReturnValue(12_000);
-                pressOn(nodeElement(view.container, root.id), [root.x + 20, root.y + 20]);
-                release(svg, [root.x + 20, root.y + 20]);
-                dblclick();
-                expect(callbacks.onEditText).toHaveBeenCalledWith({ kind: "node", id: root.id });
-            } finally {
-                clock.mockRestore();
+            // A double-click of its own on the very same spot opens the label.
+            click(shape());
+            click(shape());
+            dblclick();
+            expect(callbacks.onEditText).toHaveBeenCalledWith({ kind: "node", id: root.id });
+        });
+
+        it("does not swallow a double-click on another shape straight after an unlock", () => {
+            const { svg, view, doc, at, padlock, locked, callbacks } = lockedRoot();
+            const other = doc.pages[0]!.nodes[1]!;
+            const there: [number, number] = [other.x + 20, other.y + 20];
+            const otherShape = () => nodeElement(view.container, other.id);
+
+            pressOn(padlock()!, at);
+            release(svg, at);
+            expect(locked()).toBe(false);
+
+            for (let i = 0; i < 2; i++) {
+                pressOn(otherShape(), there);
+                release(svg, there);
             }
+            act(() => {
+                otherShape().dispatchEvent(
+                    new MouseEvent("dblclick", {
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: there[0],
+                        clientY: there[1],
+                    })
+                );
+            });
+            expect(callbacks.onEditText).toHaveBeenCalledWith({ kind: "node", id: other.id });
         });
 
         it("is no target while a tool is armed or the canvas is presenting", () => {

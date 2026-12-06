@@ -175,12 +175,15 @@ backdrop, and why it cannot be selected on the canvas. Its padlock is the way
 back. With the Select tool the padlock is a button (`UnlockButton` in
 `ui/Canvas.tsx`, handled in `useCanvasInteractions`, `unlockNode` in
 `model/commands.ts`): a click unlocks the shape and selects it, as one undo
-step. It is a click and nothing else: a drag from it, a pan (Space, the
-middle or the right button) and a right-click leave the lock alone, and the
-second click of a double-click there does not go on to open the label. The
-target is painted with its shape, not with the chrome above everything, so a
-box lying over that corner takes the press instead. The Outline panel's
-padlocks unlock from the list without selecting.
+step. It is a click and nothing else: pressed and released on the padlock
+with no key held. A press that ends anywhere else, a pan (Space, the middle
+or the right button), a right-click and a Ctrl-click leave the lock alone,
+and the second click of a double-click there does not go on to open the
+label. The target is painted with its shape, not with the chrome above
+everything, so a box lying over that corner takes the press instead. That is
+also why a locked group shows no padlock when one of its own boxes fills its
+corner: select the group by a click on a member and press ⌘L. The Outline
+panel's padlocks unlock from the list without selecting.
 
 ## Keyboard
 

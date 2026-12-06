@@ -1473,3 +1473,51 @@ Northstar scoring settled at $0.01691367 and Harborlight scoring at $0.03720070.
 The presentation demo was restored from its checksum-verified two-week baseline at code pin `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`. Authenticated verification at `2026-12-06T01:39:38.169Z` showed the November 23 approved plan with two accepted agent results and the November 30 unapproved draft with six prior tasks.
 
 The isolated worktree retains `scalar-fit-study-summary.json`, both Generation journals, the historical source trace, the cohort settings provenance, and the scoring and usage receipts under `test-output/scalar-fit/live`. Suite and demo-reset receipts are under `test-output/scalar-checks`.
+
+## Pre-PR integration after the 7973ffb4 audit
+
+The integration started from remote Vantage `7973ffb4698989725d20b85ce29d87a9ab6b6af5` and remote main `2794a51d9d7d4714bb109aec52f7356baaea99ef`. Merge commit `3e85fc347036f84cf09789024b76c2364f1d00ae` has those two parents, in that order.
+
+| Conflict block | Resolution |
+| --- | --- |
+| CI integration job | Kept main's dedicated scheduler-inclusive and pipelines test steps and supplied their database from Vantage's dynamic fixture setup. Kept Vantage's LLM/store coverage, reviewed trigger parity, and natural Jest exit. |
+| Model scope coverage, imports | Combined main's `resolveAgentChatModel` matcher with Vantage's `resolver` matcher. |
+| Model scope coverage, exemptions | Kept main's scheduler exemption. Dropped the obsolete overview and triage exemptions after verifying the merged service entry points no longer reach those models. |
+| Worker registrations | Kept main's scheduler handlers and added Vantage's execution, sweep, heartbeat, and digest work. |
+| ESLint ignores | Kept main's landing export and agent metadata excludes, with Vantage's test output exclude. The merged file also retains scheduler dependency boundaries and Vantage's TypeScript project service. |
+| LangChain port | Kept main's call signature without invoke options when no signal is supplied. Reapplied Vantage's signal forwarding and abort checks before dispatch and after response. |
+| LangChain test transport fixture | Kept main's capture of complete invoke options. |
+| LangChain no-signal test | Retained main's assertion that the transport receives no options. |
+| LangChain late-abort test | Asserted Vantage's forwarded signal via the merged options capture and retained the late-response rejection test. |
+
+Main's 7 engine and 63 product journal entries and their SQL and snapshots were preserved. The four Vantage engine migrations and seventeen Vantage product migrations follow those entries under stamps `20261206000001` through `20261206000021`. The Vantage tags had been applied only to local simulated demo databases, so renumbering did not alter any production migration ledger. Rebuilt the Vantage snapshot chains on the corresponding main snapshots and regenerated both terminal snapshots from the merged TypeScript declarations. Journal totals are 11 engine and 80 product. The path-sensitive guard emitter and SQL fixtures point to the new tags. The historical failure-retention data repair moved from the renumbered migration to a registered backfill. The old simulated seed-extraction checksum exceptions were removed along with the original tags.
+
+The disposable PostgreSQL 16 jobs passed engine-only and both-set fresh migration checks, repeat no-op checks, the main-to-merged upgrade, and physical parity with TypeScript plus reviewed guard DDL. The normalized fresh, upgraded, and reconstructed schema dumps are identical across 5,516 lines. Drizzle generation reported no schema changes for either set. The merged web production build passed with the dependency warning for the document converter. The merged worker started locally with the scheduler enabled and returned HTTP 200 from health and readiness. No deployment was run.
+
+The merged-baseline package, pipeline, and worker suites finished with 4,218 passed and 26 skipped. Four packages reported no test files. The Windows company-search replay test initially failed to spawn the pnpm command shim. The test now invokes the CLI through Node when the package manager supplies its entrypoint. Its original assertions, focused rerun, and full pipeline rerun passed. Web Jest passed 11,871 tests with 6 skipped across 874 passing suites. Jest exited on its own with zero reported open handles.
+
+### Live smoke
+
+`EMBEDDING_SECRETS_KEY`
+
+No provider requests or smoke services were started. Settled and reserved spend were both $0 under the $3 cap. Northstar and Harborlight remain unverified live.
+
+### Required scalar fitting
+
+Every required scalar can now use the existing one-call rewrite allowance when no complete sentence fits. The call receives the generated draft, one field path, and its existing character cap. It keeps the 20-second-or-remaining deadline and pre-dispatch authority check. The patch can replace only that scalar and prune references used solely by its removed text. Candidate validation and Judge remain required. A draft needing multiple single-field rewrites fails closed before a repair send. Sentence boundaries conservatively reject markers for abbreviations, initials, decimals, and numbered items. The unchanged limits and the rewrite behavior passed 175 focused tests, then the full pipeline rerun passed 1,687 tests with 18 skipped on the fit commit.
+
+### Folder lock order
+
+Folder rename and delete lock the affected document rows in numeric order, take their exclusive source fences, and then lock the permission epoch before the ACL callbacks run. Mutations use the captured document set and abort with HTTP 409 when it changes. Review and document readers already acquire source fences before the epoch. Context policy and preference writes now follow that order too.
+
+The PostgreSQL regression held an actual document reader at the source fence while a separate connection renamed a restricted folder. The writer waited before its ACL callback and the reader and rename both completed. The test failed its lock-order assertion with the original folder code. The combined branch passed 104 focused web tests across seven suites against a disposable fixture, with natural Jest exit.
+
+### Presentation reset copy
+
+The inactive two-week baseline was copied into local database `vantage_demo_prepr_20261206`. The old simulated ledger checksums were verified before retagging that copy and applying the remaining engine and product migrations. Seven catalog definitions restored with an equivalent but differently printed form were rebuilt inside the copy from their tracked migration SQL. The resulting catalog matches the fresh PostgreSQL 17 merged database across all 5,516 normalized lines. November 23 retains approved plan v3 with two completed results. November 30 retains unapproved plan v1 with six proposed tasks. No provider attempts are pending.
+
+The serving presentation remains on its existing database. Both restored reviews contain legacy authority snapshots, and the merged reader requires regeneration before it can display them as current. The reset copy preserves the original stored identities for that handoff.
+
+### Final verification
+
+The combined checkout passed workspace typecheck, ESLint with the 10,240 MB CI setting and zero errors, and the production web build. The PostgreSQL 17 worker probe returned HTTP 200 from both health and readiness. Engine and product journal checks, DDL-only checks, and fresh, upgraded, and reconstructed schema parity passed. A disposable PostgreSQL probe verified that the extracted retention backfill resumes by cursor, clears legacy failed traces, preserves existing diagnostics, and preserves accepted payloads.

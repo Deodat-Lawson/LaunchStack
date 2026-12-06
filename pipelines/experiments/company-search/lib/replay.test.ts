@@ -38,10 +38,13 @@ describe("replaying without recordings", () => {
 
     it("stops every experiment, exits 1 and writes nothing", () => {
         const before = checksums();
-        const run = spawnSync("pnpm", ["exec", "tsx", "experiments/company-search/run.ts"], {
+        const pnpm = process.env.npm_execpath;
+        const args = ["exec", "tsx", "experiments/company-search/run.ts"];
+        const run = spawnSync(pnpm ? process.execPath : "pnpm", pnpm ? [pnpm, ...args] : args, {
             cwd: pipelines,
             encoding: "utf8",
             env: { ...process.env, COMPANY_SEARCH_BENCH_CACHE: empty },
+            shell: !pnpm && process.platform === "win32",
         });
         expect(run.status).toBe(1);
         for (const id of ["e1", "e2", "e3", "e4"]) {

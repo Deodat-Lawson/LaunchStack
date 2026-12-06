@@ -27,6 +27,6 @@ export const vantageFailureRetentionBackfill: Backfill = {
             SELECT id::text FROM batch ORDER BY id
         `);
         const rows = Array.isArray(result) ? result : (result as { rows: { id: string }[] }).rows;
-        return { cursor: rows.length ? rows[rows.length - 1]!.id : null, processed: rows.length };
+        return { cursor: rows.length ? String(rows[rows.length - 1]!.id) : null, processed: rows.length };
     },
 };

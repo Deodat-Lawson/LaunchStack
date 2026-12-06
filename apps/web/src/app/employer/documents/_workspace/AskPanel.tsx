@@ -32,6 +32,7 @@ import {
     ChevronUp,
     ChevronDown,
     Lock,
+    Target,
     Users,
     Plus as IconPlus,
     Shield as IconShield,
@@ -41,6 +42,7 @@ import { toast } from "sonner";
 import { LaunchstackMark } from "~/app/_components/LaunchstackLogo";
 import { ProfileAvatar } from "~/components/ProfileAvatar";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 import { isChatPassage, QUOTED_CONTEXT_MARKER, type ChatPassage } from "~/lib/chat-passages";
 import { usePeople } from "~/lib/profile/use-people";
 import type { EffectiveProfile } from "~/lib/profile/resolve";
@@ -84,6 +86,7 @@ import { WebSources } from "./WebSources";
 import { CreatedSources } from "./CreatedSources";
 import { ChatAllowanceNotice } from "./ChatAllowanceNotice";
 import { useAiAllowance } from "./settings/aiAllowance";
+import { canMakeSegmentsFrom } from "./segmentDraft";
 
 /** Chat transcript column and composer share this width. */
 const CHAT_COLUMN_MAX_PX = 760;
@@ -301,6 +304,13 @@ interface MessageProps {
     onRetryMessage?: (index: number) => void;
     onForkMessage?: (index: number) => void;
     onSaveMessage?: (index: number) => void;
+    /** Hands this answer to Growth's New segments screen, opened beside the chat. */
+    onMakeSegments?: (index: number) => void;
+    /**
+     * The chat's last answer, the one being read: its "Make segments" is
+     * always shown; older answers show it on hover or keyboard focus.
+     */
+    latestAnswer?: boolean;
     onImplementPlan?: (text: string) => void;
     isPlan?: boolean;
     active?: boolean;
@@ -494,6 +504,8 @@ const Message = React.memo(function Message({
     onRetryMessage,
     onForkMessage,
     onSaveMessage,
+    onMakeSegments,
+    latestAnswer = false,
     onImplementPlan,
     onCite,
     isPlan,
@@ -619,6 +631,27 @@ const Message = React.memo(function Message({
                 >
                     <Bookmark size={14} />
                 </button>
+            )}
+            {!isUser && onMakeSegments && canMakeSegmentsFrom(msg) && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    title={t("makeSegmentsHint")}
+                    data-testid="make-segments"
+                    className={cn(
+                        "text-ink-3 ml-1 h-[26px] gap-1.5 rounded px-2 text-[12px] font-medium has-[>svg]:px-2",
+                        // On every answer it would be a row of the same
+                        // button; older answers show it when pointed at or
+                        // reached by keyboard, and always on a touch screen.
+                        !latestAnswer &&
+                            "opacity-0 focus-visible:opacity-100 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100 [@media(hover:none)]:opacity-100"
+                    )}
+                    onClick={() => onMakeSegments(index)}
+                >
+                    <Target className="size-3.5" aria-hidden />
+                    {t("makeSegments")}
+                </Button>
             )}
         </div>
     );
@@ -810,6 +843,7 @@ const Message = React.memo(function Message({
             {...ctxTarget}
             id={anchor}
             data-chat-message={index}
+            className="group/answer"
             style={{
                 marginBottom: 28,
                 contentVisibility: "auto",
@@ -1202,6 +1236,8 @@ export interface AskPanelProps {
     onForkMessage?: (index: number) => void;
     onEditMessage?: (index: number) => void;
     onSaveMessage?: (index: number) => void;
+    /** Hands an answer to Growth's New segments screen; absent when Growth can't be opened. */
+    onMakeSegments?: (index: number) => void;
     onImplementPlan?: (text: string) => void;
     disabled?: boolean;
     /**
@@ -1310,6 +1346,7 @@ export function AskPanel({
     onForkMessage,
     onEditMessage,
     onSaveMessage,
+    onMakeSegments,
     onImplementPlan,
     disabled = false,
     readOnly,
@@ -1436,6 +1473,7 @@ export function AskPanel({
         onRetryMessage,
         onForkMessage,
         onSaveMessage,
+        onMakeSegments,
         onImplementPlan,
     });
     messageActions.current = {
@@ -1443,6 +1481,7 @@ export function AskPanel({
         onRetryMessage,
         onForkMessage,
         onSaveMessage,
+        onMakeSegments,
         onImplementPlan,
     };
     const editMessage = useCallback(
@@ -1461,10 +1500,21 @@ export function AskPanel({
         (index: number) => messageActions.current.onSaveMessage?.(index),
         []
     );
+    const makeSegments = useCallback(
+        (index: number) => messageActions.current.onMakeSegments?.(index),
+        []
+    );
     const implementPlan = useCallback(
         (text: string) => messageActions.current.onImplementPlan?.(text),
         []
     );
+    // The answer the chat ends on: its "Make segments" stays in view.
+    const lastAnswerIndex = useMemo(() => {
+        for (let i = thread.length - 1; i >= 0; i--) {
+            if (thread[i]?.role === "assistant") return i;
+        }
+        return -1;
+    }, [thread]);
     const planModes = useMemo(() => {
         let planning = false;
         return thread.map(msg => {
@@ -1845,6 +1895,8 @@ export function AskPanel({
                                         onRetryMessage={canRetry ? retryMessage : undefined}
                                         onForkMessage={onForkMessage ? forkMessage : undefined}
                                         onSaveMessage={onSaveMessage ? saveMessage : undefined}
+                                        onMakeSegments={onMakeSegments ? makeSegments : undefined}
+                                        latestAnswer={i === lastAnswerIndex}
                                         onImplementPlan={
                                             onImplementPlan ? implementPlan : undefined
                                         }

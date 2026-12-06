@@ -59,6 +59,8 @@
     "retry": "Retry answer",
     "fork": "Fork new chat from here",
     "saveAsNote": "Save answer as a note",
+    "makeSegments": "Make segments",
+    "makeSegmentsHint": "Open Growth beside this chat and draft segments from this answer",
     "you": "You",
     "intentInterrupt": "Immediate follow-up",
     "intentQueued": "Queued",

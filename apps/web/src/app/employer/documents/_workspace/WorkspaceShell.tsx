@@ -113,6 +113,13 @@ import {
     type WorkspaceTranslator,
 } from "./types";
 import { TOOL_ALIASES, movedToolScreen, toolTargetFromHref } from "~/lib/tool-app/locations";
+import { putHandoff } from "~/lib/tool-app/handoff";
+import {
+    SEGMENT_DRAFT_TOOL_ID,
+    canMakeSegmentsFrom,
+    segmentDraftFromThread,
+    segmentDraftLocation,
+} from "./segmentDraft";
 import { WORKSPACE_TOOL_ID, settingsDestination, workspaceHref } from "~/lib/settings/surfaces";
 import { useWorkspaceData } from "./useWorkspaceData";
 import { hasUnsavedEdits } from "./unsavedEdits";
@@ -1896,6 +1903,23 @@ export function WorkspaceShell() {
         },
         [compactViewport, canOpen, expandFeature, openBeside]
     );
+
+    /**
+     * "Make segments" on a Chat answer: Growth opens beside the chat on its
+     * New segments screen with the answer handed over in memory (never in
+     * the URL, which carries only the key). Offered only when Growth opens.
+     */
+    const canMakeSegments = canOpen(resolveStudioFeature(SEGMENT_DRAFT_TOOL_ID));
+    const makeSegmentsFrom = useCallback(
+        (index: number) => {
+            const draft = segmentDraftFromThread(thread, index);
+            if (!draft) return;
+            const key = putHandoff(draft);
+            requestToolLocation(SEGMENT_DRAFT_TOOL_ID, segmentDraftLocation(key));
+            openFeatureBeside(SEGMENT_DRAFT_TOOL_ID);
+        },
+        [thread, requestToolLocation, openFeatureBeside]
+    );
     paneVerbsRef.current = {
         split: () => splitPane("right"),
         splitDown: () => splitPane("down"),
@@ -2341,6 +2365,18 @@ export function WorkspaceShell() {
             order: 12,
             appliesTo: target => target.kind === "chat-message",
             run: target => saveAnswerAsNote((target.data as { msg: ThreadMessage }).msg.text),
+        },
+        {
+            id: "chat.message.make-segments",
+            label: t("shell.actions.makeSegments"),
+            icon: "target",
+            // After "Save as note": ties keep registration order.
+            order: 12,
+            appliesTo: target =>
+                target.kind === "chat-message" &&
+                canMakeSegments &&
+                canMakeSegmentsFrom((target.data as { msg: ThreadMessage }).msg),
+            run: target => makeSegmentsFrom((target.data as { index: number }).index),
         },
         {
             id: "chat.message.save-source",
@@ -3031,6 +3067,7 @@ export function WorkspaceShell() {
                                 const message = thread[index];
                                 if (message) void saveAnswerAsNote(message.text);
                             }}
+                            onMakeSegments={canMakeSegments ? makeSegmentsFrom : undefined}
                             onImplementPlan={text => {
                                 startNewChat();
                                 void chatRuntime.submit({

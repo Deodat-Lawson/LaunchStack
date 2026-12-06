@@ -49,6 +49,7 @@ import {
 } from "~/server/inngest/functions/microsoft365Sync";
 import { outlookSyncCron, outlookSyncJob } from "~/server/inngest/functions/outlookSync";
 import { assistantConversationFollowUpJob } from "~/server/inngest/functions/assistantConversationFollowUp";
+import { schedulerChildTaskJob, schedulerRunJob } from "~/server/inngest/functions/schedulerRun";
 import {
     vantageHeartbeatJob,
     vantageHeartbeatScheduleJob,
@@ -100,6 +101,8 @@ export function createInngestHandler() {
             extractionRunJob,
             marketingRunJob,
             assistantConversationFollowUpJob,
+            schedulerRunJob,
+            schedulerChildTaskJob,
         ],
     });
 }

@@ -195,29 +195,6 @@ async function readLedger(cx) {
  * decide, WITHOUT mutating anything — so `apply` can validate the entire plan
  * before touching the database.
  */
-// Reviewed seed extraction only: the installed DDL is identical. Existing ledger
-// receipts remain valid for this exact old/new pair; every other edit fails closed.
-const EXTRACTED_SEED_CHECKSUMS = new Map([
-    [
-        "20261205080000_vantage_document_authority_fence",
-        [
-            "9bc0a3bef86810fde70541b300e7c36c2e0d3835d43e36aab210d11afe608516",
-            "fe44861fc7f8978e4f23454084cde334242d64d4e05fb32ecbe1e7b269337185",
-        ],
-    ],
-    [
-        "20261205203949_document_digest_sources",
-        [
-            "8db70f9dec64b4b493235393be761c03fceec6db722203c5bd1a24861ba106c9",
-            "0e0fd42566eba354fc3637eb3a9a72ebfaf69784efee7c86d5e0f171e3489329",
-        ],
-    ],
-]);
-function extractedSeedMatches(migration, row) {
-    const pair = EXTRACTED_SEED_CHECKSUMS.get(migration.tag);
-    return pair && row.checksum === pair[0] && migration.checksum === pair[1];
-}
-
 function diff(plan, ledger) {
   const pending = [];
   const drifted = [];
@@ -230,7 +207,7 @@ function diff(plan, ledger) {
       pending.push(m);
     } else if (row.state === "running") {
       running.push(m.tag);
-    } else if (row.checksum !== m.checksum && !extractedSeedMatches(m, row)) {
+    } else if (row.checksum !== m.checksum) {
       drifted.push(m.tag);
     }
   }

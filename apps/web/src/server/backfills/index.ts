@@ -1,3 +1,4 @@
+import { vantageFailureRetentionBackfill } from "./vantage-failure-retention";
 import { sourceFencesBackfill, digestSourceMarkersBackfill } from "./source-fences";
 import { type Backfill } from "@launchstack/store/backfills";
 import { getTableName, sql } from "drizzle-orm";
@@ -17,6 +18,7 @@ import {
     countUsersMissingMembership,
     provisionMissingMemberships,
 } from "./user-company-memberships";
+import { prospectPicturesBackfill } from "./prospect-pictures";
 import { countUnmarkedWebsiteSources, markWebsiteSources } from "./website-source-markers";
 import { applyWorkspaceAccessBackfill, countWorkspaceAccessRows } from "./workspace-access";
 import {
@@ -271,6 +273,7 @@ const websiteSourceMarkersBackfill: Backfill = {
 export const BACKFILLS: Backfill[] = [
     sourceFencesBackfill,
     digestSourceMarkersBackfill,
+    vantageFailureRetentionBackfill,
     noteEmbeddings,
     documentVersionsBackfill,
     fileUploadsCompanyId,
@@ -280,4 +283,5 @@ export const BACKFILLS: Backfill[] = [
     websiteSourceMarkersBackfill,
     fileUploadsRestamp,
     storageLedgerFromFileUploads,
+    prospectPicturesBackfill,
 ];

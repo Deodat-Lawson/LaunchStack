@@ -8,23 +8,28 @@ import type { AgentToolSpec, AgentTranscriptItem } from "./types";
 
 function fakeResolved(response: unknown): {
     resolved: ResolvedChatModel;
-    captured: { tools: unknown[] | null; messages: BaseMessage[] | null; signal?: AbortSignal };
+    captured: {
+        tools: unknown[] | null;
+        messages: BaseMessage[] | null;
+        options: { signal?: AbortSignal } | undefined;
+    };
 } {
     const captured: {
         tools: unknown[] | null;
         messages: BaseMessage[] | null;
-        signal?: AbortSignal;
+        options: { signal?: AbortSignal } | undefined;
     } = {
         tools: null,
         messages: null,
+        options: undefined,
     };
     const chat = {
         bindTools(tools: unknown[]) {
             captured.tools = tools;
             return {
                 invoke(messages: BaseMessage[], options?: { signal?: AbortSignal }) {
-                    captured.signal = options?.signal;
                     captured.messages = messages;
+                    captured.options = options;
                     return Promise.resolve(response);
                 },
             };
@@ -41,6 +46,19 @@ const TOOLS: AgentToolSpec[] = [
 ];
 
 describe("createLangchainAgentPort", () => {
+    it("hands the caller's abort signal to the request, and nothing when there is none", async () => {
+        const { resolved, captured } = fakeResolved(new AIMessage({ content: "hi" }));
+        const port = createLangchainAgentPort(resolved);
+        const transcript: AgentTranscriptItem[] = [{ role: "user", text: "question" }];
+
+        await port.respond({ system: "sys", transcript, tools: TOOLS });
+        expect(captured.options).toBeUndefined();
+
+        const controller = new AbortController();
+        await port.respond({ system: "sys", transcript, tools: TOOLS, signal: controller.signal });
+        expect(captured.options?.signal).toBe(controller.signal);
+    });
+
     it("refuses a model without bindTools", () => {
         const resolved = { modelId: "no-tools", chat: {} } as unknown as ResolvedChatModel;
         expect(() => createLangchainAgentPort(resolved)).toThrow(/tool binding/);
@@ -80,7 +98,7 @@ describe("createLangchainAgentPort", () => {
             tools: TOOLS,
             signal: controller.signal,
         });
-        expect(captured.signal).toBe(controller.signal);
+        expect(captured.options?.signal).toBe(controller.signal);
         controller.abort();
         await expect(request).rejects.toMatchObject({ name: "AbortError" });
     });

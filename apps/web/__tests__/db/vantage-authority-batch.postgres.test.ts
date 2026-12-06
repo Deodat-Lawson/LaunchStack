@@ -6,28 +6,30 @@ import { setTimeout as delay } from "node:timers/promises";
 import postgres from "postgres";
 
 const migrations = join(__dirname, "../../drizzle");
-const migration = "20261129075212_vantage_authority_batch_context_inserts";
-const snapshot = "20261129075212";
+const migration = "20261206000012_vantage_authority_batch_context_inserts";
+const previousMigration = "20261206000011_vantage_v2_owner_todo";
 const sqlFile = (name: string) =>
     readFileSync(join(migrations, name + ".sql"), "utf8")
         .split("--> statement-breakpoint")
         .map(sql => sql.trim())
         .filter(Boolean);
-const original = sqlFile("20261123171354_vantage_topic_first").find(sql =>
+const original = sqlFile("20261206000005_vantage_topic_first").find(sql =>
     sql.includes("CREATE FUNCTION pdr_ai_v2_vantage_bump_authority()")
 )!;
 const upgrade = sqlFile(migration);
 
 test("journal and snapshot continue the owner migration without a table schema change", () => {
     const journal = JSON.parse(readFileSync(join(migrations, "meta/_journal.json"), "utf8"));
-    expect(journal.entries.slice(63, 65)).toEqual([
-        expect.objectContaining({ idx: 63, tag: "20261129071748_vantage_v2_owner_todo" }),
-        expect.objectContaining({ idx: 64, tag: migration }),
+    const idx = journal.entries.findIndex((entry: { tag: string }) => entry.tag === migration);
+    expect(idx).toBeGreaterThan(0);
+    expect(journal.entries.slice(idx - 1, idx + 1)).toEqual([
+        expect.objectContaining({ idx: idx - 1, tag: previousMigration }),
+        expect.objectContaining({ idx, tag: migration }),
     ]);
     const readSnapshot = (stamp: string) =>
         JSON.parse(readFileSync(join(migrations, `meta/${stamp}_snapshot.json`), "utf8"));
-    const current = readSnapshot(snapshot);
-    const prior = readSnapshot("20261129071748");
+    const current = readSnapshot(migration.slice(0, 14));
+    const prior = readSnapshot(previousMigration.slice(0, 14));
     expect(current.id).not.toBe(prior.id);
     expect(current).toEqual({ ...prior, id: expect.any(String), prevId: prior.id });
     expect(upgrade).toHaveLength(4);

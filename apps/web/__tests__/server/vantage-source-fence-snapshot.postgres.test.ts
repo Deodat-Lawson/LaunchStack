@@ -80,7 +80,7 @@ const fixture = attemptFixture ?? process.env.VANTAGE_OPTION_C_PG_URL;
                 readFileSync(
                     join(
                         __dirname,
-                        "../../drizzle/20261205080000_vantage_document_authority_fence.sql"
+                        "../../drizzle/20261206000020_vantage_document_authority_fence.sql"
                     ),
                     "utf8"
                 )

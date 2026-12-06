@@ -5,11 +5,11 @@ import { join } from "node:path";
 import postgres from "postgres";
 
 const migrations = join(__dirname, "../../drizzle");
-const plansAt59 = readFileSync(join(migrations, "20261128051438_vantage_v2.sql"), "utf8")
+const plansAt59 = readFileSync(join(migrations, "20261206000007_vantage_v2.sql"), "utf8")
     .split("--> statement-breakpoint")[0]!
     .replace(/^CREATE TABLE /, "CREATE TEMP TABLE ");
 const upgrade = readFileSync(
-    join(migrations, "20261128162614_vantage_v2_complete_approval.sql"),
+    join(migrations, "20261206000008_vantage_v2_complete_approval.sql"),
     "utf8"
 ).split("--> statement-breakpoint");
 const checkViolation = { code: "23514", constraint_name: "vantage_v2_plan_approval" };

@@ -61,7 +61,7 @@ const fixtureUrl = process.env.VANTAGE_ATTEMPT_PG_URL;
             join(
                 process.cwd(),
                 "drizzle",
-                "20261205041432_vantage_task_outcomes_and_claim_refusals.sql"
+                "20261206000019_vantage_task_outcomes_and_claim_refusals.sql"
             ),
             "utf8"
         );

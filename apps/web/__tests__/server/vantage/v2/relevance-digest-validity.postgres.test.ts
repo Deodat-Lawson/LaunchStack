@@ -44,8 +44,8 @@ const fixtureUrl = process.env.VANTAGE_WEEKLY_SLICE_PG_URL;
         `);
         await reader.begin(async tx => {
             for (const filename of [
-                "20261205203949_document_digest_sources.sql",
-                "20261205233214_document_digest_managed_formats.sql",
+                "20261206000002_document_digest_sources.sql",
+                "20261206000004_document_digest_managed_formats.sql",
             ]) {
                 const migration = readFileSync(
                     join(process.cwd(), "../../packages/store/drizzle", filename),

@@ -107,11 +107,11 @@ const manifest = {
         await sql.begin(async tx => {
             await tx.unsafe(`SET LOCAL search_path TO ${schema}`);
             for (const tag of [
-                "20261129060613_vantage_citation_repair_attempt",
-                "20261129065155_vantage_format_repair_attempt",
-                "20261129180432_vantage_bounded_recovery",
-                "20261130040617_vantage_provider_attempt_reserved_maximum",
-                "20261130154717_vantage_task_attempt_context",
+                "20261206000009_vantage_citation_repair_attempt",
+                "20261206000010_vantage_format_repair_attempt",
+                "20261206000013_vantage_bounded_recovery",
+                "20261206000015_vantage_provider_attempt_reserved_maximum",
+                "20261206000016_vantage_task_attempt_context",
             ]) {
                 const migration = readFileSync(resolve(`drizzle/${tag}.sql`), "utf8");
                 for (const statement of migration.split("--> statement-breakpoint"))

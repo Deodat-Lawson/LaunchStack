@@ -131,8 +131,10 @@ Sign-up is open to anyone who can reach the instance; see the
 [self-hosting guide](docs/self-hosting.md) before putting one on a public address.
 
 This repository builds the application. The marketing site at launchstack.app is
-a separate app ([`apps/landing`](apps/landing)) that Docker and Compose do not
-build — on your own instance, `/` is the sign-in page, not a pitch.
+a separate app ([`apps/landing`](apps/landing)), a static export that the
+installer and the base Compose stack do not build (only the production overlay
+serves it, with Caddy) — on your own instance, `/` is the sign-in page, not a
+pitch.
 
 Install, update, backup and troubleshooting are in the
 [self-hosting guide](docs/self-hosting.md). What degrades without which
@@ -148,7 +150,7 @@ optional service is in
 | Path | What it is |
 |---|---|
 | [`apps/web`](apps/web) | The Next.js app: UI, auth, command acceptance, synchronous reads. |
-| [`apps/landing`](apps/landing) | The public site (launchstack.app): landing, pricing, contact, deployment guide. No database, no auth; **not** part of any self-hosted deployment. |
+| [`apps/landing`](apps/landing) | The public site (launchstack.app): landing, pricing, contact, deployment guide. No database, no auth, no server: it builds to static files. **Not** part of an installer deployment; only the production overlay serves it. |
 | [`apps/worker`](apps/worker) | The durable workflow coordinator — consumes the ingestion outbox and hosts the background jobs (ADR-003). |
 | [`packages/`](packages) | The bricks: persistence, model calls, orchestration, conversion, indexing, retrieval, shared tools and independent clients. See [`packages/README.md`](packages/README.md) for the spine and side packages. |
 | [`packages/engine`](packages/engine) | The one-install engine aggregate: `createEngine(CoreConfig)` assembles the engine spine and re-exports selected brick APIs. |
@@ -312,7 +314,7 @@ The registration functions store state on `globalThis` (20 `createSlot` call sit
 - PostgreSQL + pgvector semantic retrieval for RAG
 - AI chat with agent guardrails (PII filter, grounding, confidence gate)
 - Predictive document analysis — eight document types are defined, though the request validator currently accepts only `contract`, `financial`, `technical`, `compliance` and `general`
-- Marketing pipeline for Reddit, X, LinkedIn, Bluesky
+- Marketing pipeline: campaign drafts for 13 networks (Reddit, X, LinkedIn and Bluesky, which it can also post to; Instagram, Threads, Facebook, TikTok, YouTube, Mastodon, Hacker News, Product Hunt and Discord as copy-only drafts)
 - Inngest-backed background jobs
 - Optional LangSmith tracing
 

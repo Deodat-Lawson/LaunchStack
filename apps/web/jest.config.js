@@ -153,6 +153,11 @@ export const config = {
             "<rootDir>/../../packages/orchestration/src/pipeline-events.ts",
         "^@launchstack/orchestration/(.*)$": "<rootDir>/../../packages/orchestration/src/$1",
         "^@launchstack/collab$": "<rootDir>/../../packages/collab/src/index.ts",
+        "^@launchstack/scheduler$": "<rootDir>/../../packages/scheduler/src/index.ts",
+        "^@launchstack/scheduler/schema$": "<rootDir>/../../packages/scheduler/src/schema.ts",
+        "^@launchstack/scheduler/schedule$":
+            "<rootDir>/../../packages/scheduler/src/schedule/index.ts",
+        "^@launchstack/scheduler/testing$": "<rootDir>/../../packages/scheduler/src/testing.ts",
         "^@launchstack/simulation$": "<rootDir>/../../packages/simulation/src/index.ts",
         "^@launchstack/editing$": "<rootDir>/../../packages/editing/src/index.ts",
         "^@launchstack/editing/wire$": "<rootDir>/../../packages/editing/src/wire.ts",

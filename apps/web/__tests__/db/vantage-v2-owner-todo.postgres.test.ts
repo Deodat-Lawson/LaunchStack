@@ -5,13 +5,13 @@ import { join } from "node:path";
 import postgres from "postgres";
 
 const migrations = join(__dirname, "../../drizzle");
-const tasksAt59 = readFileSync(join(migrations, "20261128051438_vantage_v2.sql"), "utf8")
+const tasksAt59 = readFileSync(join(migrations, "20261206000007_vantage_v2.sql"), "utf8")
     .split("--> statement-breakpoint")
     .find(sql => sql.trimStart().startsWith('CREATE TABLE "pdr_ai_v2_vantage_v2_tasks"'))!
     .trimStart()
     .replace(/^CREATE TABLE /, "CREATE TEMP TABLE ");
 const upgrade = readFileSync(
-    join(migrations, "20261129071748_vantage_v2_owner_todo.sql"),
+    join(migrations, "20261206000011_vantage_v2_owner_todo.sql"),
     "utf8"
 ).split("--> statement-breakpoint");
 const checkViolation = { code: "23514", constraint_name: "vantage_v2_task_status" };

@@ -404,120 +404,162 @@
     {
       "idx": 57,
       "version": "7",
-      "when": 1795454034852,
-      "tag": "20261123171354_vantage_topic_first",
+      "when": 1795244444741,
+      "tag": "20261121070044_document_public_links",
       "breakpoints": true
     },
     {
       "idx": 58,
       "version": "7",
-      "when": 1795471200000,
-      "tag": "20261123220000_vantage_failure_attempt_accounting",
+      "when": 1795535267641,
+      "tag": "20261124154747_distribution_place_pools",
       "breakpoints": true
     },
     {
       "idx": 59,
       "version": "7",
-      "when": 1795842878577,
-      "tag": "20261128051438_vantage_v2",
+      "when": 1795944702861,
+      "tag": "20261129093142_scheduler_job_execution",
       "breakpoints": true
     },
     {
       "idx": 60,
       "version": "7",
-      "when": 1795883174670,
-      "tag": "20261128162614_vantage_v2_complete_approval",
+      "when": 1796000980441,
+      "tag": "20261130010940_partner_org_pictures",
       "breakpoints": true
     },
     {
       "idx": 61,
       "version": "7",
-      "when": 1795932373273,
-      "tag": "20261129060613_vantage_citation_repair_attempt",
+      "when": 1796001397147,
+      "tag": "20261130011637_program_intent",
       "breakpoints": true
     },
     {
       "idx": 62,
       "version": "7",
-      "when": 1795935115643,
-      "tag": "20261129065155_vantage_format_repair_attempt",
+      "when": 1796359511709,
+      "tag": "20261204044511_distribution_fit_verdicts",
       "breakpoints": true
     },
     {
       "idx": 63,
       "version": "7",
-      "when": 1795936668832,
-      "tag": "20261129071748_vantage_v2_owner_todo",
+      "when": 1796515205000,
+      "tag": "20261206000005_vantage_topic_first",
       "breakpoints": true
     },
     {
       "idx": 64,
       "version": "7",
-      "when": 1795938732484,
-      "tag": "20261129075212_vantage_authority_batch_context_inserts",
+      "when": 1796515206000,
+      "tag": "20261206000006_vantage_failure_attempt_accounting",
       "breakpoints": true
     },
     {
       "idx": 65,
       "version": "7",
-      "when": 1795975472543,
-      "tag": "20261129180432_vantage_bounded_recovery",
+      "when": 1796515207000,
+      "tag": "20261206000007_vantage_v2",
       "breakpoints": true
     },
     {
       "idx": 66,
       "version": "7",
-      "when": 1796009659080,
-      "tag": "20261130033419_vantage_v2_weekly_carryover_sweep",
+      "when": 1796515208000,
+      "tag": "20261206000008_vantage_v2_complete_approval",
       "breakpoints": true
     },
     {
       "idx": 67,
       "version": "7",
-      "when": 1796011577231,
-      "tag": "20261130040617_vantage_provider_attempt_reserved_maximum",
+      "when": 1796515209000,
+      "tag": "20261206000009_vantage_citation_repair_attempt",
       "breakpoints": true
     },
     {
       "idx": 68,
       "version": "7",
-      "when": 1796053637488,
-      "tag": "20261130154717_vantage_task_attempt_context",
+      "when": 1796515210000,
+      "tag": "20261206000010_vantage_format_repair_attempt",
       "breakpoints": true
     },
     {
       "idx": 69,
       "version": "7",
-      "when": 1796346000000,
-      "tag": "20261204010000_vantage_agent_heartbeat_questions",
+      "when": 1796515211000,
+      "tag": "20261206000011_vantage_v2_owner_todo",
       "breakpoints": true
     },
     {
       "idx": 70,
       "version": "7",
-      "when": 1796442508862,
-      "tag": "20261205034828_vantage_digest_work",
+      "when": 1796515212000,
+      "tag": "20261206000012_vantage_authority_batch_context_inserts",
       "breakpoints": true
     },
     {
       "idx": 71,
       "version": "7",
-      "when": 1796444072510,
-      "tag": "20261205041432_vantage_task_outcomes_and_claim_refusals",
+      "when": 1796515213000,
+      "tag": "20261206000013_vantage_bounded_recovery",
       "breakpoints": true
     },
     {
       "idx": 72,
       "version": "7",
-      "when": 1796457600000,
-      "tag": "20261205080000_vantage_document_authority_fence",
+      "when": 1796515214000,
+      "tag": "20261206000014_vantage_v2_weekly_carryover_sweep",
       "breakpoints": true
     },
     {
       "idx": 73,
       "version": "7",
-      "when": 1796506096268,
-      "tag": "20261205212816_digest_scan_cursor",
+      "when": 1796515215000,
+      "tag": "20261206000015_vantage_provider_attempt_reserved_maximum",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796515216000,
+      "tag": "20261206000016_vantage_task_attempt_context",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796515217000,
+      "tag": "20261206000017_vantage_agent_heartbeat_questions",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796515218000,
+      "tag": "20261206000018_vantage_digest_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796515219000,
+      "tag": "20261206000019_vantage_task_outcomes_and_claim_refusals",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796515220000,
+      "tag": "20261206000020_vantage_document_authority_fence",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796515221000,
+      "tag": "20261206000021_digest_scan_cursor",
       "breakpoints": true
     }
   ]

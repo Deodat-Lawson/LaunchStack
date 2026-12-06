@@ -28,6 +28,7 @@ export const AI_FEATURES = [
     "vantage",
     "companyProfile",
     "ingestion",
+    "scheduledJobs",
 ] as const;
 
 export type AiFeature = (typeof AI_FEATURES)[number];

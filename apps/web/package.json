@@ -63,6 +63,7 @@
     "@launchstack/pipelines": "workspace:^",
     "@launchstack/retrieval": "workspace:^",
     "@launchstack/runtime": "workspace:^",
+    "@launchstack/scheduler": "workspace:^",
     "@launchstack/schema-generator": "workspace:^",
     "@launchstack/simulation": "workspace:^",
     "@launchstack/store": "workspace:^",

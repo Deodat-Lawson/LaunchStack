@@ -194,6 +194,13 @@ const eslintConfig = [
             "**/.next/**",
             "**/node_modules/**",
             "**/dist/**",
+            // The public site's static export (`next build` in apps/landing).
+            "apps/landing/out/**",
+            // Agent worktrees are full checkouts of this repository. ESLint
+            // does not skip dot-directories, so without this a local run
+            // type-checks every copy and dies of heap exhaustion (exit 134)
+            // however large the heap is. CI never sees them.
+            ".claude/**",
             // Disposable local runs and their fixture scripts are outside the workspace.
             "test-output/**",
             // Generated migration SQL + drizzle journal/snapshots.
@@ -394,6 +401,7 @@ const eslintConfig = [
                 "indexing",
                 "retrieval",
                 "orchestration",
+                "scheduler",
                 "editing",
                 "document-conversion-engine",
                 "google-drive",
@@ -481,6 +489,22 @@ const eslintConfig = [
                         frameworkBan,
                         noPipelines,
                         only(["runtime", "store"], "@launchstack/orchestration"),
+                    ]),
+                    ...noEnv,
+                },
+            },
+            // @launchstack/scheduler — scheduled jobs and agent runs (ADR-017).
+            // Beside the spine at orchestration's tier: it stores through
+            // store and calls models through llm. The host injects the
+            // database, the event publisher and the model scope.
+            {
+                files: ["packages/scheduler/src/**/*.ts"],
+                rules: {
+                    ...restrict([
+                        legacyBan,
+                        frameworkBan,
+                        noPipelines,
+                        only(["runtime", "store", "llm"], "@launchstack/scheduler"),
                     ]),
                     ...noEnv,
                 },

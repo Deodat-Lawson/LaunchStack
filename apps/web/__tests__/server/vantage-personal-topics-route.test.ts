@@ -35,6 +35,19 @@ function setup(canMutate: boolean, rows: unknown[]) {
     });
     return query;
 }
+
+test("passes the watched documents to the transaction's pre-authority locks", async () => {
+    const authority = {
+        withReadableDocuments: jest.fn().mockResolvedValue({ id: "topic", revision: 1 }),
+    };
+    (weeklyReviewServices as jest.Mock).mockReturnValue({ authority });
+    expect((await POST(request(body))).status).toBe(200);
+    expect(authority.withReadableDocuments).toHaveBeenCalledWith(
+        { companyId: "5", userId: "owner" },
+        expect.any(Function),
+        ["1"]
+    );
+});
 test("fresh edit revocation prevents writes", async () => {
     const query = setup(false, []);
     expect((await POST(request(body))).status).toBe(403);

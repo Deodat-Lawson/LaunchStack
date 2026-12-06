@@ -252,11 +252,32 @@ export function createWeeklyReviewAuthority(
             query: WeeklyReviewQuery,
             documents: { id: string; title: string; category: string }[],
             actor: WeeklyReviewAuthorityActor
-        ) => Promise<T>
+        ) => Promise<T>,
+        watchedDocumentIds: readonly string[] = []
     ): Promise<T> {
         return database.transaction(async raw => {
             await raw("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
             const { query, deadlineAt } = boundedInternalQuery(raw);
+            if (watchedDocumentIds.length) {
+                if (
+                    watchedDocumentIds.some(
+                        id => !/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n
+                    )
+                )
+                    throw new WeeklyReviewConflict("source_not_offered", 400);
+                const ids = [...new Set(watchedDocumentIds)].sort((a, b) =>
+                    BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0
+                );
+                // The watch FK needs a document tuple lock. Acquire it before
+                // source fences and the epoch, matching folder rename/delete.
+                const locked = await query(
+                    "SELECT id FROM pdr_ai_v2_document WHERE company_id=$1::bigint AND id=ANY($2::bigint[]) ORDER BY id FOR KEY SHARE",
+                    [expected.companyId, ids]
+                );
+                if (locked.length !== ids.length)
+                    throw new WeeklyReviewConflict("source_not_offered", 400);
+                await lockVantageSourceFences(query, ids, expected.companyId);
+            }
             const { actor } = await fresh(query, expected, false, deadlineAt);
             const rows = await query(
                 "SELECT id,title,category FROM pdr_ai_v2_document WHERE company_id=$1::bigint ORDER BY id DESC LIMIT 500",

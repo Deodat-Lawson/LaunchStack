@@ -99,7 +99,8 @@ async function write(request: Request, update: boolean) {
                         [id, actor.companyId, actor.userId, documentId]
                     );
                 return { id, revision: Number(rows[0].revision) };
-            }
+            },
+            body.watches
         );
         return NextResponse.json(result);
     } catch (error) {

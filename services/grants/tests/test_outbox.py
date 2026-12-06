@@ -16,8 +16,9 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import psycopg
-from grants import outbox, runtime, worker
+from grants import outbox, runtime, stages_evidence, worker
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 
 @unittest.skipUnless(
@@ -163,6 +164,162 @@ class OutboxTests(unittest.TestCase):
                 "executor"
             ],
         )
+
+    def pending_review(self, executor="inngest"):
+        oid, request_id = uuid4().hex, uuid4().hex
+        self.db.execute(
+            f"""INSERT INTO {runtime.OPP} (id,company_id,source,external_id,title,funder,created_by_user_id)
+                VALUES (%s,%s,'manual',%s,'Sponsor grant','City fund','writer')""",
+            (oid, self.org, oid),
+        )
+        with patch.dict(os.environ, {"GRANTS_EXECUTOR": executor}):
+            run = self.submit(path=f"/funders/{oid}/qualify", body={})["run"]["id"]
+        self.db.execute(
+            f"UPDATE {runtime.RUN} SET status='waiting' WHERE id=%s", (run,)
+        )
+        proof = {"sourceDocumentIds": [42], "eligible": True}
+        self.db.execute(
+            f"""INSERT INTO {runtime.REV} (id,run_id,revision,assessment,deadline)
+            VALUES (%s,%s,1,%s,now()+interval '1 day')""",
+            (request_id, run, Jsonb(proof)),
+        )
+        self.db.execute("SET lock_timeout='1s'")
+        return run, {"requestId": request_id, "revision": 1, "decision": "approve"}
+
+    def test_slow_authorization_allows_heartbeat_and_replacement_revision(self):
+        run, body = self.pending_review("poller")
+        self.db.execute(
+            f"UPDATE {runtime.JOB} SET lease_token='old',lease_until=now()+interval '4 seconds' WHERE run_id=%s",
+            (run,),
+        )
+        blocked, release = threading.Event(), threading.Event()
+
+        def slow_read(*_):
+            blocked.set()
+            self.assertTrue(release.wait(8))
+            return {"documentIds": [42], "all": False}
+
+        with (
+            patch.object(stages_evidence, "call", slow_read),
+            ThreadPoolExecutor(1) as pool,
+        ):
+            response = pool.submit(self.submit, body, None, f"/runs/{run}/decisions")
+            try:
+                self.assertTrue(blocked.wait(5))
+                # Renew through the same conditional write as the running worker.
+                changed = self.one(
+                    f"""UPDATE {runtime.JOB} SET lease_until=clock_timestamp()+interval '90 seconds'
+                    WHERE run_id=%s AND lease_token='old' AND lease_until>clock_timestamp() RETURNING run_id""",
+                    run,
+                )
+                self.assertEqual(run, changed["run_id"])
+                self.db.execute(
+                    f"UPDATE {runtime.JOB} SET lease_until=now()-interval '1 second' WHERE run_id=%s",
+                    (run,),
+                )
+                claimed, _, token = worker.claim(self.db, 60)
+                self.assertEqual(run, claimed)
+                self.assertNotEqual("old", token)
+                with self.db.transaction():
+                    worker.fence(self.db, run, token)
+                    self.db.execute(
+                        f"""INSERT INTO {runtime.REV} (id,run_id,revision,assessment,deadline)
+                        VALUES (%s,%s,2,%s,now()+interval '1 day')""",
+                        (
+                            uuid4().hex,
+                            run,
+                            Jsonb({"sourceDocumentIds": [43], "eligible": False}),
+                        ),
+                    )
+                    self.db.execute(
+                        f"UPDATE {runtime.RUN} SET status='waiting' WHERE id=%s", (run,)
+                    )
+            finally:
+                release.set()
+            with self.assertRaises(runtime.RunError) as stale:
+                response.result(timeout=5)
+        self.assertEqual(409, stale.exception.status)
+        self.assertIsNone(
+            self.one(
+                f"SELECT 1 FROM {runtime.REV} WHERE run_id=%s AND decision IS NOT NULL",
+                run,
+            )
+        )
+
+    def test_decision_binds_remote_authorization_to_exact_assessment(self):
+        run, body = self.pending_review()
+
+        def changed_during_lookup(*_):
+            self.db.execute(
+                f"UPDATE {runtime.REV} SET assessment=%s WHERE id=%s",
+                (
+                    Jsonb({"sourceDocumentIds": [43], "eligible": True}),
+                    body["requestId"],
+                ),
+            )
+            return {"documentIds": [42], "all": False}
+
+        with (
+            patch.object(stages_evidence, "call", changed_during_lookup),
+            self.assertRaises(runtime.RunError) as stale,
+        ):
+            self.submit(body, path=f"/runs/{run}/decisions")
+        self.assertEqual(409, stale.exception.status)
+        self.assertIsNone(
+            self.one(
+                f"SELECT 1 FROM {runtime.OUTBOX} WHERE request_id=%s", body["requestId"]
+            )
+        )
+
+    def test_slow_response_after_decision_releases_lock_for_duplicate_and_worker(self):
+        run, body = self.pending_review()
+        entered, release = Queue(), threading.Event()
+        allowed = {"documentIds": [42], "all": False}
+
+        def slow_detail(*_):
+            entered.put(True)
+            self.assertTrue(release.wait(8))
+            return allowed
+
+        self.preflight.side_effect = slow_detail
+        with (
+            patch.object(stages_evidence, "call", return_value=allowed),
+            ThreadPoolExecutor(2) as pool,
+        ):
+            try:
+                path = f"/runs/{run}/decisions"
+                first = pool.submit(self.submit, body, None, path)
+                entered.get(timeout=5)
+                # The response is still rendering. Other processes can observe both committed rows.
+                self.assertEqual(
+                    "approve",
+                    self.one(
+                        f"SELECT decision FROM {runtime.REV} WHERE id=%s",
+                        body["requestId"],
+                    )["decision"],
+                )
+                second = pool.submit(self.submit, body, None, path)
+                entered.get(timeout=5)
+                self.assertEqual(
+                    run,
+                    self.one(
+                        f"SELECT run_id FROM {runtime.JOB} WHERE run_id=%s FOR UPDATE NOWAIT",
+                        run,
+                    )["run_id"],
+                )
+                self.assertEqual(
+                    1,
+                    self.one(
+                        f"SELECT count(*) n FROM {runtime.OUTBOX} WHERE request_id=%s",
+                        body["requestId"],
+                    )["n"],
+                )
+            finally:
+                release.set()
+            self.assertEqual(
+                first.result()["run"]["reviewRequest"],
+                second.result()["run"]["reviewRequest"],
+            )
 
     def test_old_api_decision_creates_notification_transactionally_and_rewakes_until_consumed(
         self,

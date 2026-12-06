@@ -127,9 +127,11 @@ def find_run(conn, org_id, run_id):
     return row
 
 
-def review_request(conn, run_id):
+def review_request(conn, run_id, *, lock=False):
     return conn.execute(
-        f"SELECT * FROM {REV} WHERE run_id=%s ORDER BY revision DESC LIMIT 1", (run_id,)
+        f"SELECT * FROM {REV} WHERE run_id=%s ORDER BY revision DESC LIMIT 1"
+        + (" FOR UPDATE" if lock else ""),
+        (run_id,),
     ).fetchone()
 
 
@@ -385,10 +387,7 @@ def enqueue(
 def decide(conn, actor, run_id, body):
     if actor.get("role") not in REVIEWERS:
         raise RunError(403, "A Grants reviewer is required")
-    find_run(conn, actor["orgId"], run_id)
-    # The worker, decisions and wakeups serialize on this row before any product lock.
-    conn.execute(f"SELECT 1 FROM {JOB} WHERE run_id=%s FOR UPDATE", (run_id,))
-    row = find_run(conn, actor["orgId"], run_id)
+    initial = find_run(conn, actor["orgId"], run_id)
     req = review_request(conn, run_id)
     if (
         not req
@@ -406,13 +405,25 @@ def decide(conn, actor, run_id, body):
         or len(feedback) > 4000
     ):
         raise RunError(400, "Select a decision available for this assessment")
+    # A remote access check may outlast the worker's lease. Lock only after it
+    # returns, then match the authorized assessment and target to the current rows.
+    authorized = req
+    conn.execute(f"SELECT 1 FROM {JOB} WHERE run_id=%s FOR UPDATE", (run_id,))
+    row = find_run(conn, actor["orgId"], run_id)
+    req = review_request(conn, run_id, lock=True)
+    if (
+        not req
+        or any(req[k] != authorized[k] for k in ("id", "revision", "assessment"))
+        or row["input"] != initial["input"]
+    ):
+        raise RunError(409, "That assessment revision is no longer current")
     if req["decision"]:
         if (verdict, actor["userId"], feedback.strip()) == (
             req["decision"],
             req["reviewer"],
             req["feedback"] or "",
         ):
-            return detail(conn, actor, row)
+            return
         raise RunError(409, "This review already has a decision")
     if row["status"] != "waiting":
         raise RunError(409, "This run is no longer waiting for a decision")
@@ -435,7 +446,6 @@ def decide(conn, actor, run_id, body):
             f"UPDATE {JOB} SET available_at=clock_timestamp() WHERE run_id=%s",
             (run_id,),
         )
-    return detail(conn, actor, row)
 
 
 def handle(conn, actor, method, path, body, query):
@@ -461,7 +471,12 @@ def handle(conn, actor, method, path, body, query):
         return None
     match = re.fullmatch(r"/runs/([^/]+)/decisions", path)
     if match:
-        return 200, {"run": decide(conn, actor, match[1], body)}
+        run_id = match[1]
+        decide(conn, actor, run_id, body)
+        # Both the authorized decision and its outbox entry are durable before
+        # rendering a fresh response, which can call the remote evidence service.
+        conn.commit()
+        return 200, {"run": detail(conn, actor, find_run(conn, actor["orgId"], run_id))}
     return admit_submission(conn, actor, path, body)
 
 

@@ -2,7 +2,9 @@ import { ImageResponse } from "next/og";
 import { ogFonts } from "../_components/og-fonts";
 import { OgMark } from "../_components/og-mark";
 
-export const runtime = "edge";
+// Rendered once by `next build` and written to out/ as a PNG: the site is a
+// static export, so there is no runtime to draw it per request.
+export const dynamic = "force-static";
 export const alt = "Deploy your Launchstack workspace — app, worker, models, and connections";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";

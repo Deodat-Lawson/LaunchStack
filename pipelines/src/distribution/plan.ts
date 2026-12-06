@@ -48,9 +48,37 @@ function territoryLabel(t: Territory): string {
     return t.region ? `${t.region}, ${t.country}` : t.country;
 }
 
-/** The planning playbook for what the run looks for: customers, or channel partners. */
-export function planPlaybookFor(partnerKinds: readonly PartnerKind[]) {
+/**
+ * The planning playbook for what the run looks for: companies that match a
+ * description (a `companies` segment), customers, or channel partners.
+ */
+export function planPlaybookFor(
+    partnerKinds: readonly PartnerKind[],
+    intent: ProgramRecord["intent"] = "partners"
+) {
+    if (intent === "companies") return loadPlaybook("plan-companies");
     return loadPlaybook(looksForCustomers(partnerKinds) ? "plan-customer" : "plan");
+}
+
+/** A `companies` segment: the description and places, nothing about the seller. */
+export function buildCompaniesPlanPrompt(input: PlanInput): string {
+    const { program, territories, partnerKinds, sources } = input;
+    return [
+        `LIST: ${program.name}`,
+        `Companies wanted: ${program.offering}`,
+        `Industries or kinds: ${program.categories.join(", ") || "(none given)"}`,
+        isWorldwide(territories)
+            ? "Places: anywhere in the world (choose the six to twelve countries where these companies are most common, and give each query one of them as a two-letter ISO code)"
+            : `Places: ${territories.map(territoryLabel).join("; ")}`,
+        `Not wanted: ${program.constraints ?? "(none given)"}`,
+        `Partner kind to put on every query: ${partnerKinds[0] ?? "distributor"}`,
+        "",
+        `SOURCES AVAILABLE IN THIS RUN: ${sources.web ? "web search (kind: web)" : "none"}`,
+        "",
+        isWorldwide(territories)
+            ? "Produce the plan. Every query's `territory` is one of the countries you chose."
+            : "Produce the plan. Every query's `territory` must be one of the places above.",
+    ].join("\n");
 }
 
 export function buildPlanPrompt(input: PlanInput): string {
@@ -96,12 +124,16 @@ export function buildPlanPrompt(input: PlanInput): string {
 export async function planDiscovery(
     input: PlanInput
 ): Promise<{ plan: DiscoveryPlan; modelId?: string; playbookHash: string }> {
-    const playbook = planPlaybookFor(input.partnerKinds);
+    const companies = input.program.intent === "companies";
+    const playbook = planPlaybookFor(input.partnerKinds, input.program.intent);
     const resolved = resolveChatModel({ route: "fast", temperature: 0.2 });
     const raw = await invokeStructured(
         resolved,
         PlanFromModelSchema,
-        [new SystemMessage(playbook.content), new HumanMessage(buildPlanPrompt(input))],
+        [
+            new SystemMessage(playbook.content),
+            new HumanMessage(companies ? buildCompaniesPlanPrompt(input) : buildPlanPrompt(input)),
+        ],
         { name: "discovery_plan" }
     );
     return {
@@ -219,12 +251,17 @@ function looksForChannel(query: { query: string; label: string }, buyerWords: st
  */
 export function sanitizePlan(plan: DiscoveryPlan, input: PlanInput): DiscoveryPlan {
     const worldwide = isWorldwide(input.territories);
-    const customers = looksForCustomers(input.partnerKinds);
+    // A `companies` list asks for whatever its description says, distributors
+    // included: the customer rules below are for a segment of buyers.
+    const customers = looksForCustomers(input.partnerKinds) && input.program.intent !== "companies";
     const buyerWords = input.program.categories.join(" ").toLowerCase();
     const territoryKeys = new Set(input.territories.map(t => `${t.country}|${t.region ?? ""}`));
     const countries = new Set(input.territories.map(t => t.country));
     const kinds = new Set(input.partnerKinds);
     const sellerName = input.profile.companyName.trim().toLowerCase();
+    // A `companies` list has no partner role, and map or customs searches do
+    // not find companies by industry or size: web queries only, kind ignored.
+    const companies = input.program.intent === "companies";
     // Snap a country-only territory onto the program's matching territory so
     // place queries inherit region and radius before the region check below.
     const byCountry = new Map(input.territories.map(t => [t.country, t]));
@@ -238,7 +275,8 @@ export function sanitizePlan(plan: DiscoveryPlan, input: PlanInput): DiscoveryPl
         if (query.kind === "web" && !input.sources.web) return false;
         if (query.kind === "place" && !input.sources.place) return false;
         if (query.kind === "trade" && !input.sources.trade) return false;
-        if (!kinds.has(query.partnerKind)) return false;
+        if (companies && query.kind !== "web") return false;
+        if (!companies && !kinds.has(query.partnerKind)) return false;
         const key = `${query.territory.country}|${query.territory.region ?? ""}`;
         if (!worldwide && !territoryKeys.has(key) && !countries.has(query.territory.country))
             return false;
@@ -246,5 +284,14 @@ export function sanitizePlan(plan: DiscoveryPlan, input: PlanInput): DiscoveryPl
         if (sellerName.length >= 4 && query.query.toLowerCase().includes(sellerName)) return false;
         return true;
     });
-    return { ...plan, queries };
+    const fallbackKind = input.partnerKinds[0];
+    return {
+        ...plan,
+        queries:
+            companies && fallbackKind
+                ? queries.map(q =>
+                      kinds.has(q.partnerKind) ? q : { ...q, partnerKind: fallbackKind }
+                  )
+                : queries,
+    };
 }

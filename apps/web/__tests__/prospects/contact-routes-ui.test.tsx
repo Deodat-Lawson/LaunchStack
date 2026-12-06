@@ -19,7 +19,11 @@ import type {
 
 const mockPeople = jest.fn();
 jest.mock("~/app/employer/tools/growth/prospects/api", () => ({
-    prospectsApi: { people: (...args: unknown[]) => mockPeople(...args) },
+    prospectsApi: {
+        people: (...args: unknown[]) => mockPeople(...args),
+        // People preloads the Companies list for the switch back to it.
+        companies: async () => ({ rows: [], total: 0 }),
+    },
 }));
 jest.mock("~/app/employer/tools/growth/prospects/_lib/context", () => ({
     useProspects: () => ({ segmentId: "seg-1", href: (path = "") => `/prospects${path}` }),

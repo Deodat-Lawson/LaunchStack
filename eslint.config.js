@@ -194,6 +194,8 @@ const eslintConfig = [
             "**/.next/**",
             "**/node_modules/**",
             "**/dist/**",
+            // The public site's static export (`next build` in apps/landing).
+            "apps/landing/out/**",
             // Agent worktrees are full checkouts of this repository. ESLint
             // does not skip dot-directories, so without this a local run
             // type-checks every copy and dies of heap exhaustion (exit 134)

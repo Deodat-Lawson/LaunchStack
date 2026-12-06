@@ -1,7 +1,8 @@
 /**
  * A run of 100 customers, end to end over stand-in providers and an
  * in-memory store: discovery shortlists 100, every one of them is researched
- * (the site first, then the model), at most four at a time, and the summary
+ * (the site first, then the model), five at a time as keyless and live
+ * runs do, and the summary
  * counts them all. Nothing leaves the process.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -89,6 +90,7 @@ vi.mock("./db", () => {
         addEvent: async () => undefined,
         updateRelationship: async () => undefined,
         addRunCredits: async () => undefined,
+        listOrgsMissingPictures: async () => [],
     };
 });
 
@@ -107,6 +109,7 @@ const program = {
     constraints: null,
     knownPartnerDomains: [],
     customerDomains: [],
+    intent: "partners",
     status: "active",
     createdAt: new Date(),
     updatedAt: null,
@@ -158,7 +161,7 @@ beforeEach(() => {
 });
 
 describe("a run of 100 customers", () => {
-    it("researches all 100, four at a time, and counts them", async () => {
+    it("researches all 100, five at a time, and counts them", async () => {
         let active = 0;
         let peak = 0;
         const ports: DistributionPorts = {
@@ -224,6 +227,7 @@ describe("a run of 100 customers", () => {
                 }
             },
             domainExists: async () => true,
+            enrichConcurrency: 5,
         };
 
         const summary = await runDistributionPipeline(
@@ -234,7 +238,7 @@ describe("a run of 100 customers", () => {
         expect(summary.shortlisted).toBe(100);
         expect(summary.enriched).toBe(100);
         expect(summary.budgetExhausted).toBe(0);
-        expect(peak).toBe(4);
+        expect(peak).toBe(5);
         expect((store.summary as RunSummary).enriched).toBe(100);
         // Every company kept its site's mailbox although the model came back empty.
         const withMail = [...store.research.values()].filter(

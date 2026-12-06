@@ -31,6 +31,7 @@ jest.mock("@launchstack/pipelines/distribution", () => ({
     createKeylessPorts: jest.fn(() => ({})),
     enrichCandidate: (...args: unknown[]) => mockEnrich(...args),
     failRun: jest.fn(),
+    fillPicturesAfterRun: jest.fn(async () => undefined),
     finalizeRun: (...args: unknown[]) => mockFinalize(...args),
     prepareRun: jest.fn(async () => ({
         candidateRelationshipIds: Array.from({ length: 10 }, (_, i) => `rel-${i}`),
@@ -90,7 +91,7 @@ beforeEach(() => {
     mockFinalize.mockResolvedValue({ enriched: 10, shortlisted: 10 });
 });
 
-it("researches four candidates at a time, keeping each step's id and the shortlist's order", async () => {
+it("researches five candidates at a time, keeping each step's id and the shortlist's order", async () => {
     const { step, started, most } = watchedStep();
     const result = await job.handler({
         event: {
@@ -110,10 +111,11 @@ it("researches four candidates at a time, keeping each step's id and the shortli
         "start",
         "prepare",
         ...Array.from({ length: 10 }, (_, i) => `enrich-${i}`),
+        "pictures",
         "finalize",
     ]);
-    // Steps ran four at a time (the prepare step is alone).
-    expect(most()).toBe(4);
+    // Steps ran five at a time (the prepare step is alone).
+    expect(most()).toBe(5);
     const results = mockFinalize.mock.calls[0]![2] as Array<{ relationshipId: string }>;
     expect(results.map(r => r.relationshipId)).toEqual(
         Array.from({ length: 10 }, (_, i) => `rel-${i}`)
@@ -123,5 +125,5 @@ it("researches four candidates at a time, keeping each step's id and the shortli
 
 it("lets a workspace's batch run at once under Inngest's step concurrency", () => {
     const perWorkspace = job.options.concurrency.find(c => c.key === "event.data.companyId");
-    expect(perWorkspace?.limit).toBeGreaterThanOrEqual(4);
+    expect(perWorkspace?.limit).toBeGreaterThanOrEqual(5);
 });

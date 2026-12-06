@@ -3,10 +3,8 @@
  *
  * Stages 1–4 are one step; every candidate's research is its own step so a
  * retry replays completed candidates instead of re-researching them; the
- * summary is the last step. Candidates are researched ENRICH_BATCH at a time
- * (parallel steps), so a run of 100 takes about as long as one of 25 did.
- * Publishing dossiers into Sources and metering are host ports because they
- * need apps/web's storage and ledger.
+ * summary is the last step. Publishing dossiers into Sources and metering
+ * are host ports because they need apps/web's storage and ledger.
  */
 import {
     DistributionRunEventDataSchema,
@@ -15,6 +13,7 @@ import {
     createKeylessPorts,
     enrichCandidate,
     failRun,
+    fillPicturesAfterRun,
     finalizeRun,
     prepareRun,
     type EnrichCandidateResult,
@@ -29,30 +28,6 @@ import { prospectEmbedder, prospectFitJudge } from "~/server/prospects/matching"
 import { processDocumentUpload } from "~/server/services/document-upload";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 
-/**
- * Candidates researched at once. Inngest's concurrency limits count steps,
- * so the per-workspace limit below is at least this, or a batch would wait
- * on itself.
- */
-const ENRICH_BATCH = 4;
-
-/**
- * `work` over `items`, `size` at a time: each batch starts together and the
- * next waits for it. Results stay in the items' order.
- */
-async function inBatches<T, R>(
-    items: readonly T[],
-    size: number,
-    work: (item: T, index: number) => Promise<R>
-): Promise<R[]> {
-    const out: R[] = [];
-    for (let start = 0; start < items.length; start += size) {
-        const batch = items.slice(start, start + size);
-        out.push(...(await Promise.all(batch.map((item, i) => work(item, start + i)))));
-    }
-    return out;
-}
-
 function toErrorMessage(error: unknown): string {
     if (error instanceof Error && error.message) return error.message;
     if (typeof error === "string" && error.length > 0) return error;
@@ -63,13 +38,21 @@ function toErrorMessage(error: unknown): string {
     }
 }
 
+/** Candidates researched at once in a live run (a model call and page reads each). */
+const ENRICH_PARALLEL = 5;
+
 export const distributionRunJob = inngest.createFunction(
     {
         id: "distribution-run",
         name: "Distribution Discovery Run",
         retries: 1,
-        // Steps, not runs: one workspace's batch of research runs at once.
-        concurrency: [{ key: "event.data.companyId", limit: ENRICH_BATCH }, { limit: 8 }],
+        // Inngest counts running steps, not runs: two runs per workspace, each
+        // researching ENRICH_PARALLEL companies at once. At "2" a single run
+        // only ever researched two companies at a time.
+        concurrency: [
+            { key: "event.data.companyId", limit: 2 * ENRICH_PARALLEL },
+            { limit: 4 * ENRICH_PARALLEL },
+        ],
         onFailure: async ({ error, event }) => {
             const parsed = DistributionRunEventDataSchema.safeParse(event.data.event.data);
             if (!parsed.success) {
@@ -152,20 +135,33 @@ export const distributionRunJob = inngest.createFunction(
             inWorkspace(async () => prepareRun(ctx, await ports()))
         );
 
-        // Same step ids as one at a time, so a run that was mid-way on retry
-        // replays what it finished.
-        const results: EnrichCandidateResult[] = await inBatches(
-            prepared.candidateRelationshipIds,
-            ENRICH_BATCH,
-            (relationshipId, index) =>
-                step.run(`enrich-${index}`, () =>
-                    inWorkspace(async () =>
-                        enrichCandidate(ctx, await ports(), {
-                            relationshipId,
-                            profile: prepared.profile,
-                        })
+        // Candidates are researched ENRICH_PARALLEL at a time: each is a model
+        // and a few page reads (~30s), so one by one a 25-company run took
+        // over ten minutes. Step ids stay `enrich-<index>`, so a retried run
+        // replays finished candidates instead of researching them again.
+        const ids = prepared.candidateRelationshipIds;
+        const results: EnrichCandidateResult[] = [];
+        for (let start = 0; start < ids.length; start += ENRICH_PARALLEL) {
+            const group = ids.slice(start, start + ENRICH_PARALLEL);
+            results.push(
+                ...(await Promise.all(
+                    group.map((relationshipId, offset) =>
+                        step.run(`enrich-${start + offset}`, () =>
+                            inWorkspace(async () =>
+                                enrichCandidate(ctx, await ports(), {
+                                    relationshipId,
+                                    profile: prepared.profile,
+                                })
+                            )
+                        )
                     )
-                )
+                ))
+            );
+        }
+
+        // A picture for every company saved, not only the ones researched.
+        await step.run("pictures", () =>
+            inWorkspace(async () => fillPicturesAfterRun(ctx, await ports()))
         );
 
         const summary = await step.run("finalize", () =>

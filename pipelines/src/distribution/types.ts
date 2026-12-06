@@ -159,6 +159,16 @@ export const MAX_CUSTOMER_DOMAINS = 25;
 /** Seeds one run searches lookalikes for (each is a description plus a company search). */
 export const MAX_LOOKALIKE_SEEDS = 5;
 
+/**
+ * What a segment is for. `partners`: businesses that would buy, stock or
+ * resell what the seller offers (the original Prospects question; with the
+ * `customer` kind, businesses that buy it for their own use). `companies`:
+ * companies that match a description, Apollo-style — each is judged on how
+ * well it matches, not on whether it would buy.
+ */
+export const PROGRAM_INTENTS = ["partners", "companies"] as const;
+export type ProgramIntent = (typeof PROGRAM_INTENTS)[number];
+
 const ProgramFieldsSchema = z.object({
     name: z.string().min(1).max(256),
     /** What is being distributed, in the tenant's words. */
@@ -180,6 +190,8 @@ const ProgramFieldsSchema = z.object({
      * seed lookalike searches and are never prospected themselves.
      */
     customerDomains: z.array(z.string().min(3).max(256)).max(MAX_CUSTOMER_DOMAINS).default([]),
+    /** See PROGRAM_INTENTS. For `companies`, `offering` holds the description of the companies wanted. */
+    intent: z.enum(PROGRAM_INTENTS).default("partners"),
 });
 export type ProgramInput = z.infer<typeof ProgramInputSchema>;
 
@@ -214,6 +226,7 @@ export interface ProgramRecord {
     constraints: string | null;
     knownPartnerDomains: string[];
     customerDomains: string[];
+    intent: ProgramIntent;
     status: "active" | "archived";
     createdAt: Date;
     updatedAt: Date | null;
@@ -281,6 +294,35 @@ export interface SourceCount {
     detail?: string;
 }
 
+/** What the fit check of a run's candidates came to. */
+export interface FitCheckSummary {
+    /** Companies the fit check was asked about. */
+    checked: number;
+    /**
+     * Companies whose turn came and who were not asked about: an earlier run's
+     * kept verdict still answered for them (./shortlist's standingVerdict).
+     * Absent when there were none, and on runs from before kept verdicts were
+     * taken as answers.
+     */
+    known?: number;
+    /** Rounds of asking. The fit check makes one model call per twenty companies of a round. */
+    rounds: number;
+    /**
+     * Companies judged not to buy this, or to be elsewhere: by this run's
+     * checks, or by a kept verdict that answered for them.
+     */
+    rejected: number;
+    /** The ranking re-ranked who was left after every round (./learn). */
+    learning: boolean;
+    /** Verdicts known before the first round: earlier runs' and people's decisions. */
+    startedFrom: number;
+    /**
+     * The check broke off on an error before the shortlist was full: the
+     * places it left open went to the next companies down the ranking, unchecked.
+     */
+    incomplete?: boolean;
+}
+
 export interface RunSummary {
     sources: SourceCount[];
     mentions: number;
@@ -297,6 +339,8 @@ export interface RunSummary {
     warnings: string[];
     tokens: { input: number; output: number; total: number };
     wallMs?: number;
+    /** Absent on runs without a fit check, and on runs from before it was counted. */
+    fitCheck?: FitCheckSummary;
 }
 
 export interface RunRecord {
@@ -346,6 +390,9 @@ export interface PartnerOrgRecord {
     categories: string[];
     sizeBand: string | null;
     description: string | null;
+    /** The homepage's own share image and icon; absent before research reads it. */
+    imageUrl?: string | null;
+    iconUrl?: string | null;
     kgEntityId: number | null;
     firstSeenRunId: string | null;
     lastEnrichedAt: Date | null;

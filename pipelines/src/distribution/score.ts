@@ -232,18 +232,23 @@ export function computeFit(input: ScoreInput): FitBreakdown {
     // says so or the fit check read the research and said yes; half when it
     // reads like the segment's buyer by meaning; never "not a distributor".
     const roles = new Set<string>([...(input.dossier?.roles ?? []), ...input.org.roles]);
+    // A `companies` list has no partner role: a company still here has passed
+    // the match check (a no zeroes the score above), so the role points go
+    // to that.
     const roleMatch =
-        input.kind === CUSTOMER_KIND
-            ? input.fitConfirmed || input.dossier?.roles.includes(CUSTOMER_KIND)
+        input.program.intent === "companies"
+            ? WEIGHTS.roleMatch
+            : input.kind === CUSTOMER_KIND
+              ? input.fitConfirmed || input.dossier?.roles.includes(CUSTOMER_KIND)
+                  ? WEIGHTS.roleMatch
+                  : share >= 0.5
+                    ? Math.round(WEIGHTS.roleMatch * 0.5)
+                    : 0
+              : input.dossier?.roles.includes(input.kind)
                 ? WEIGHTS.roleMatch
-                : share >= 0.5
+                : roles.has(input.kind)
                   ? Math.round(WEIGHTS.roleMatch * 0.5)
-                  : 0
-            : input.dossier?.roles.includes(input.kind)
-              ? WEIGHTS.roleMatch
-              : roles.has(input.kind)
-                ? Math.round(WEIGHTS.roleMatch * 0.5)
-                : 0;
+                  : 0;
 
     // Evidence depth: saturates at 12 items.
     const evidenceDepth = Math.round(WEIGHTS.evidenceDepth * Math.min(1, input.evidenceCount / 12));

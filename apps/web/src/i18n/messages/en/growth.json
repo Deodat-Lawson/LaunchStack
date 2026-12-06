@@ -312,7 +312,18 @@
       "shortcuts": "<k>j</k> <k>k</k> move · <k>x</k> select · <k>Enter</k> open · <k>o</k> add to outreach · <k>/</k> search",
       "moveToQualified": "Move to Qualified",
       "newBadge": "new",
-      "foundInLastRun": "found in the last run"
+      "simulate": "Simulate this segment",
+      "simulateSelected": "Simulate {count, plural, one {# company} other {# companies}}",
+      "simulateHint": "Open Scenarios built from this segment's prospects, or the ones you picked.",
+      "simulateSubject": "How would the businesses in this segment respond to what we offer?",
+      "layout": {
+        "cards": "Cards",
+        "table": "Table",
+        "aria": "How to show companies"
+      },
+      "foundInLastRun": "found in the last run",
+      "ruledOut": "Ruled out",
+      "ruledOutWhy": "Ruled out: {reason}"
     },
     "company": {
       "updateDealFailed": "Could not update the deal",
@@ -325,6 +336,9 @@
       "staff": "{size} staff",
       "noPeopleYet": "No people found yet",
       "addPeople": "Add people to outreach",
+      "simulate": "Simulate buyers",
+      "simulateHint": "Open Scenarios with this company as the prospects the simulated people come from.",
+      "simulateSubject": "How would {name}, and businesses like it, respond to what we offer?",
       "excludedNote": "Excluded. It will not appear in future runs and cannot be added to outreach.",
       "excludedNoteReason": "Excluded: {reason}. It will not appear in future runs and cannot be added to outreach.",
       "notProfiled": "Not profiled yet",
@@ -387,6 +401,15 @@
       "submit": "Find companies",
       "failed": "Could not start the search",
       "defaultName": "{buyers} · {where}",
+      "intent": {
+        "aria": "What to look for",
+        "partners": "Find buyers",
+        "companies": "Find companies like this"
+      },
+      "describe": "Describe the companies",
+      "describePlaceholder": "Tech companies worth $3B or more, consumer or enterprise",
+      "describeHint": "Industry, size, stage, anything else that matters. Every company found is checked against this.",
+      "whereHintCompanies": "A city, a state or a country, or Worldwide. Separate several with “;”. Nearby cities in the same area count.",
       "buyerTooLong": "One kind of buyer is {count, number} characters; each can be up to {max, number}. Separate kinds with commas.",
       "buyersTooMany": "{count, number} kinds of buyer; up to {max, number} fit in one segment.",
       "placeTooLong": "One place is {count, number} characters; each can be up to {max, number}. Separate places with “;”.",
@@ -1457,6 +1480,7 @@
         "segment": "Segment confirmed",
         "sources": "Sources",
         "shortlist": "Shortlist",
+        "fitCheck": "Fit check",
         "profiles": "Profiles",
         "people": "People"
       },
@@ -1468,6 +1492,12 @@
       "peopleFound": "{count} from the companies' own pages",
       "found": "{count} found",
       "excluded": "{count} excluded",
+      "fitRead": "{checked} read, {rejected} turned away",
+      "fitReadKnown": "{checked} read, {known} known, {rejected} turned away",
+      "fitStopped": "stopped after {checked} read",
+      "fitStoppedKnown": "stopped after {checked} read, {known} known",
+      "fitNotRun": "could not run",
+      "fitStartedFrom": "{count, plural, one {# earlier verdict} other {# earlier verdicts}}",
       "failedGrounding": "{count} failed grounding",
       "caps": "{count} candidates",
       "capsSample": "{count} candidates · sample data",

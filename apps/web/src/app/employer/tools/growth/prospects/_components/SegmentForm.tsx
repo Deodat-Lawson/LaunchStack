@@ -14,6 +14,7 @@ import {
     segmentLimitProblems,
     type SegmentLimitProblem,
 } from "~/lib/prospects/segment-limits";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { useResource } from "~/lib/tools/useResource";
 import { cn } from "~/lib/utils";
 
@@ -21,6 +22,14 @@ import { prospectsApi, type NewSegmentInput } from "../api";
 
 /** Either comma: people typing Chinese reach for the full-width one. */
 const LIST_SPLIT = /[,，、]/;
+
+type Intent = NonNullable<NewSegmentInput["intent"]>;
+
+/** A segment's name from the first words of a description: "Tech companies worth $3B…". */
+function shortName(text: string): string {
+    const words = text.trim().split(/\s+/);
+    return words.length > 6 ? `${words.slice(0, 6).join(" ")}…` : text.trim();
+}
 
 /** "What you sell" shows how much it holds from this share of its limit on. */
 const COUNT_FROM = 0.8;
@@ -47,13 +56,16 @@ export function segmentFieldError(error: unknown, message: string): SegmentField
 }
 
 /**
- * Who you sell to, in three answers: what you sell, who buys it, and where.
+ * Two kinds of list. "Find buyers" (the default): who you sell to, in three answers: what you sell, who buys it, and where.
  * The first and last are drafted from the company profile (its description
  * and headquarters); "who buys" is always the member's, because the seller's
  * own industry says nothing about its customers'. Places are typed the way
  * people write them ("Baltimore, MD, USA; Netherlands", or "Worldwide"), not
  * as ISO codes. `fieldError` is the server's refusal of one answer; it shows
  * under that answer until the answer is changed.
+ * "Find companies like this": a description of the companies themselves
+ * ("tech companies worth $3B or more") and where — each found company is
+ * checked against the description, not against what you sell.
  */
 export function SegmentForm({
     idPrefix,
@@ -72,6 +84,8 @@ export function SegmentForm({
 }) {
     const t = useTranslations("growth.prospects.setup");
     const suggestion = useResource("segment-suggestion", () => prospectsApi.segmentSuggestion());
+    const [intent, setIntent] = useState<Intent>("partners");
+    const [description, setDescription] = useState("");
     const [offering, setOffering] = useState("");
     const [buyers, setBuyers] = useState("");
     const [where, setWhere] = useState("");
@@ -104,8 +118,13 @@ export function SegmentForm({
         .split(/[;\n]+/)
         .map(s => s.trim())
         .filter(Boolean);
-    // Over a limit says so beside the answer, before anything is sent.
-    const problems = segmentLimitProblems({ offering: offering.trim(), industries, places });
+    const companies = intent === "companies";
+    // Over a limit says so beside the answer, before anything is sent. A
+    // "companies" list keeps its description as the offering, so the
+    // offering's limit is the description's.
+    const problems = companies
+        ? segmentLimitProblems({ offering: description.trim(), industries: [], places })
+        : segmentLimitProblems({ offering: offering.trim(), industries, places });
     const problemFor = (field: SegmentLimitProblem["field"]) =>
         problems.find(p => p.field === field);
     // Over a limit first (it is what is in the box now), else the server's refusal.
@@ -122,13 +141,26 @@ export function SegmentForm({
     const showCount = offeringLength >= SEGMENT_LIMITS.offering * COUNT_FROM;
 
     const valid =
-        offering.trim().length > 0 &&
-        industries.length > 0 &&
+        problems.length === 0 &&
         places.length > 0 &&
-        problems.length === 0;
+        (companies
+            ? description.trim().length > 0
+            : offering.trim().length > 0 && industries.length > 0);
 
     const submit = () => {
         if (!valid || busy) return;
+        if (companies) {
+            onSubmit({
+                intent: "companies",
+                name: fitSegmentName(
+                    t("defaultName", { buyers: shortName(description), where: places[0]! })
+                ),
+                offering: description.trim(),
+                industries: [],
+                places,
+            });
+            return;
+        }
         onSubmit({
             // Made from the answers, so cut to fit rather than refused.
             name: fitSegmentName(
@@ -151,7 +183,51 @@ export function SegmentForm({
                 submit();
             }}
         >
-            <div className="grid gap-1.5">
+            <ToggleGroup
+                type="single"
+                value={intent}
+                onValueChange={v => v && setIntent(v as Intent)}
+                size="sm"
+                className="border-line bg-panel w-full rounded-md border p-0.5"
+                aria-label={t("intent.aria")}
+            >
+                <ToggleGroupItem
+                    value="partners"
+                    className="data-[state=on]:shadow-1 h-8 flex-1 rounded-[5px] px-3 text-[13px]"
+                >
+                    {t("intent.partners")}
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                    value="companies"
+                    className="data-[state=on]:shadow-1 h-8 flex-1 rounded-[5px] px-3 text-[13px]"
+                >
+                    {t("intent.companies")}
+                </ToggleGroupItem>
+            </ToggleGroup>
+            {companies && (
+                <div className="grid gap-1.5">
+                    <Label htmlFor={`${idPrefix}-describe`} className="text-[13px] font-medium">
+                        {t("describe")}
+                    </Label>
+                    <Textarea
+                        id={`${idPrefix}-describe`}
+                        rows={2}
+                        value={description}
+                        onChange={e => setDescription(e.target.value)}
+                        placeholder={t("describePlaceholder")}
+                        autoFocus={autoFocus}
+                        aria-describedby={`${idPrefix}-describe-hint`}
+                    />
+                    <p
+                        id={`${idPrefix}-describe-hint`}
+                        className={cn("text-xs", offeringProblem ? "text-danger" : "text-ink-3")}
+                        role={offeringProblem ? "alert" : undefined}
+                    >
+                        {offeringProblem ?? t("describeHint")}
+                    </p>
+                </div>
+            )}
+            <div className={companies ? "hidden" : "grid gap-1.5"}>
                 <Label htmlFor={`${idPrefix}-buyers`} className="text-[13px] font-medium">
                     {t("buyers")}
                 </Label>
@@ -197,12 +273,14 @@ export function SegmentForm({
                     role={placesProblem ? "alert" : undefined}
                 >
                     {placesProblem ??
-                        (draft?.basis.headquarters && !touched.where
-                            ? t("whereFromProfile")
-                            : t("whereHint"))}
+                        (companies
+                            ? t("whereHintCompanies")
+                            : draft?.basis.headquarters && !touched.where
+                              ? t("whereFromProfile")
+                              : t("whereHint"))}
                 </p>
             </div>
-            <div className="grid gap-1.5">
+            <div className={companies ? "hidden" : "grid gap-1.5"}>
                 <Label htmlFor={`${idPrefix}-offering`} className="text-[13px] font-medium">
                     {t("offering")}
                 </Label>

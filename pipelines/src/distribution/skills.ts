@@ -11,8 +11,18 @@ import { fileURLToPath } from "node:url";
 
 export const DISTRIBUTION_PLAYBOOK_VERSION = "distribution-playbook/v1";
 
-/** `plan` and `research` recruit channel partners; the `-customer` pair finds buyers. */
-export type PlaybookName = "research" | "research-customer" | "plan" | "plan-customer" | "score";
+/**
+ * `plan` and `research` recruit channel partners; the `-customer` pair finds
+ * buyers; the `-companies` pair matches a description (a `companies` segment).
+ */
+export type PlaybookName =
+    | "research"
+    | "research-customer"
+    | "research-companies"
+    | "plan"
+    | "plan-customer"
+    | "plan-companies"
+    | "score";
 
 export interface Playbook {
     name: PlaybookName;

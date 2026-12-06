@@ -59,6 +59,7 @@ export function inputFor(site: SiteRecord): DossierAgentInput {
             constraints: null,
             knownPartnerDomains: [],
             customerDomains: [],
+            intent: "partners",
             status: "active",
             createdAt: epoch,
             updatedAt: null,

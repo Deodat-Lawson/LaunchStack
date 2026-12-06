@@ -112,6 +112,12 @@ export interface KeylessPortsOptions {
     requestsPerCandidate?: number;
 }
 
+/**
+ * Companies read at once. Most of a run is waiting on other people's websites,
+ * and each is a different site, so what is read from each does not change.
+ */
+const ENRICH_CONCURRENCY = 5;
+
 const noModel: AgentModelPort = {
     respond: () =>
         Promise.reject(
@@ -225,6 +231,7 @@ export function createKeylessPorts(options: KeylessPortsOptions = {}): Distribut
         creditsPerCandidate: 0,
         embed: options.embed ?? null,
         judgeFit: options.judgeFit ?? null,
+        enrichConcurrency: ENRICH_CONCURRENCY,
         plan: async input => {
             if (input.territories.length === 0) throw new Error(WORLDWIDE_NEEDS_SEARCH);
             const plan = await buildKeylessPlan(input, {

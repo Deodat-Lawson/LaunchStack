@@ -148,6 +148,10 @@ export function Canvas({ callbacks, peers, onCursorMove, children }: CanvasProps
 
     const interacting = render.drag.kind !== "none";
     const highlighted = useMemo(() => new Set(render.highlighted), [render.highlighted]);
+    // A padlock can be pressed with the Select tool only (any other tool's
+    // click there belongs to that tool), and never in a presentation or the
+    // read-only preview, which is a store that is always presenting.
+    const unlockable = render.tool === "select" && !render.presenting;
 
     // Ports appear for the hovered shape and for a lone selected shape; showing
     // them for a whole multi-selection turns the canvas into confetti.
@@ -243,16 +247,20 @@ export function Canvas({ callbacks, peers, onCursorMove, children }: CanvasProps
                 {/* Containers, under the connectors they hold */}
                 <g>
                     {containerNodes.map(node => (
-                        <NodeHit
-                            key={node.id}
-                            node={node}
-                            hideText={
-                                render.editing?.kind === "node" && render.editing.id === node.id
-                            }
-                            highlighted={highlighted.has(node.id)}
-                            zoom={viewport.zoom}
-                            idScope={idScope}
-                        />
+                        <React.Fragment key={node.id}>
+                            <NodeHit
+                                node={node}
+                                hideText={
+                                    render.editing?.kind === "node" && render.editing.id === node.id
+                                }
+                                highlighted={highlighted.has(node.id)}
+                                zoom={viewport.zoom}
+                                idScope={idScope}
+                            />
+                            {node.locked && unlockable && (
+                                <UnlockButton node={node} zoom={viewport.zoom} />
+                            )}
+                        </React.Fragment>
                     ))}
                 </g>
 
@@ -309,16 +317,20 @@ export function Canvas({ callbacks, peers, onCursorMove, children }: CanvasProps
                 {/* Shapes */}
                 <g>
                     {shapeNodes.map(node => (
-                        <NodeHit
-                            key={node.id}
-                            node={node}
-                            hideText={
-                                render.editing?.kind === "node" && render.editing.id === node.id
-                            }
-                            highlighted={highlighted.has(node.id)}
-                            zoom={viewport.zoom}
-                            idScope={idScope}
-                        />
+                        <React.Fragment key={node.id}>
+                            <NodeHit
+                                node={node}
+                                hideText={
+                                    render.editing?.kind === "node" && render.editing.id === node.id
+                                }
+                                highlighted={highlighted.has(node.id)}
+                                zoom={viewport.zoom}
+                                idScope={idScope}
+                            />
+                            {node.locked && unlockable && (
+                                <UnlockButton node={node} zoom={viewport.zoom} />
+                            )}
+                        </React.Fragment>
                     ))}
                 </g>
 
@@ -557,6 +569,45 @@ function LockBadge({ node, zoom }: { node: DiagramNode; zoom: number }) {
                 stroke="var(--ink-3)"
                 strokeWidth={px(1.4)}
             />
+        </g>
+    );
+}
+
+/**
+ * The padlock of a locked shape, as something to press.
+ *
+ * A locked shape takes no pointer at all (`NodeHit`): presses fall through
+ * to what is under it, which is why people lock a backdrop. That left no way
+ * to select one, and so no way to unlock it short of undo. Its padlock is the
+ * one part that answers: a click on it unlocks the shape and selects it
+ * (`useCanvasInteractions`, which reads `data-unlock`).
+ *
+ * This is only the target, laid over the padlock `LockBadge` draws, plus the
+ * disc that comes up under the pointer. It is painted straight after its own
+ * shape rather than with the rest of the chrome, so that a box lying over
+ * that corner covers it and takes the press: on top of everything, it
+ * unlocked the backdrop when the box in front of it was pressed.
+ */
+function UnlockButton({ node, zoom }: { node: DiagramNode; zoom: number }) {
+    const t = useTranslations("mindmap.canvas");
+    const px = (v: number) => v / zoom;
+    // The middle of the padlock, which sits 14 px in from the shape's right
+    // edge and 4 px down from its top (see `LockBadge`).
+    const cx = node.x + node.w - px(9);
+    const cy = node.y + px(9.5);
+    return (
+        <g
+            // Not `data-node-id`: hovering this must not count as hovering
+            // the box, or a locked shape would grow connection dots.
+            // Pointer only, like the fold button and every handle on the
+            // canvas; the Outline panel's padlocks are the keyboard's way.
+            data-unlock={node.id}
+            data-export="omit"
+            className={styles.unlock}
+            style={{ pointerEvents: "all", cursor: "pointer" }}
+        >
+            <title>{t("unlock")}</title>
+            <circle cx={cx} cy={cy} r={px(12)} />
         </g>
     );
 }

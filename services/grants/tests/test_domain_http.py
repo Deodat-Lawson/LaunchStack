@@ -3,6 +3,7 @@
 import http.cookiejar
 import json
 import os
+import time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor, Request, build_opener
@@ -115,10 +116,19 @@ def workspace():
                 client.org = company
             yield db, company, admin, viewer
         finally:
-            db.execute(
-                "DELETE FROM pdr_ai_v2_company WHERE id=%s AND slug=%s",
-                (company, "grants-contract-" + token),
-            )
+            # The extraction accepted by the test may still hold child rows.
+            # Postgres rolls the whole cleanup transaction back on a deadlock.
+            for attempt in range(5):
+                try:
+                    db.execute(
+                        "DELETE FROM pdr_ai_v2_company WHERE id=%s AND slug=%s",
+                        (company, "grants-contract-" + token),
+                    )
+                    break
+                except psycopg.errors.DeadlockDetected:
+                    if attempt == 4:
+                        raise
+                    time.sleep(0.2 * (attempt + 1))
             if path := os.getenv("GRANTS_HTTP_TEST_REPORT"):
                 with open(path, "w") as fp:
                     json.dump(report, fp, indent=2)

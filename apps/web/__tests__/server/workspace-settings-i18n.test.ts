@@ -6,7 +6,7 @@
 
 const mockRows: { rows: unknown[] } = { rows: [] };
 
-// The history loaders read with one chained query each; every link returns the
+// The database-backed history loaders read with one chained query each; every link returns the
 // chain, and the last one (`limit`) answers with the rows a test sets.
 jest.mock("~/server/db", () => {
     const chain: Record<string, unknown> = {};
@@ -16,6 +16,11 @@ jest.mock("~/server/db", () => {
     chain.limit = () => Promise.resolve(mockRows.rows);
     return { db: chain };
 });
+
+// The Grants projection now arrives through the authenticated Python bridge.
+jest.mock("~/server/proposals/client", () => ({
+    grantsRequest: async () => ({ ok: true, json: async () => ({ rows: mockRows.rows }) }),
+}));
 
 import { copy } from "~/i18n/copy";
 import { englishCopy, translatorFor, wordCopy } from "~/i18n/translate";
@@ -230,10 +235,8 @@ describe("history rows a loader names itself", () => {
                 status: "completed",
                 applicationId: null,
                 applicationTitle: null,
-                summary: null,
-                createdAt: at,
-                updatedAt: at,
-                completedAt: at,
+                headline: null,
+                at: at.toISOString(),
             },
         ];
         const [english] = await loader("proposals").load(ctx);

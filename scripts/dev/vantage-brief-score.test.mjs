@@ -505,6 +505,149 @@ test("excerpt labels resolve canonical refs from the claim's supplied allowlist"
     ]);
 });
 
+test("invalid excerpt selection re-asks only the affected claim batch once and records both calls", async () => {
+    const input = semanticFixture(
+        "The pilot includes 12 accounts.",
+        "The pilot includes 12 accounts."
+    );
+    input.brief.report.topics[0].facts.push(
+        { text: "The pilot includes 12 accounts.", refs: ["s1"] },
+        { text: "The pilot includes 12 accounts.", refs: ["s1"] }
+    );
+    const requests = [];
+    const score = await scoreBriefWithJudge(input, {
+        batchSize: 1,
+        judge: async request => {
+            requests.push(request);
+            const retry = requests.length === 3;
+            if (retry) {
+                assert.equal(request.evidenceCorrection.code, "judge_evidence_invalid_excerpt_id");
+                assert.deepEqual(request.items, requests[1].items);
+                assert.match(request.evidenceCorrection.instruction, /supplied excerpts/);
+            }
+            return {
+                model: "synthetic",
+                requestId: "request-" + requests.length,
+                usage: { prompt_tokens: 10, completion_tokens: 2 },
+                verdicts: [
+                    {
+                        id: request.items[0].id,
+                        status: "supported",
+                        reason: "The supplied excerpt states the claim.",
+                        evidence: [{ excerptId: requests.length === 2 ? "s0-e99" : "s0-e0" }],
+                    },
+                ],
+            };
+        },
+    });
+    assert.deepEqual(
+        requests.map(request => request.items[0].id),
+        ["topics.0.facts.0", "topics.0.facts.1", "topics.0.facts.1", "topics.0.facts.2"]
+    );
+    assert.equal(score.aggregate.faithfulness, 1);
+    assert.equal(score.aggregate.claims, 3);
+    assert.equal(score.provenance.calls.length, 4);
+    assert.deepEqual(
+        score.provenance.calls.map(call => call.requestId),
+        ["request-1", "request-2", "request-3", "request-4"]
+    );
+    assert.equal(score.provenance.calls[2].evidenceCorrection, "judge_evidence_invalid_excerpt_id");
+});
+
+test("finding excerpt selection retries against the same offered report passages", async () => {
+    const input = fixture();
+    const requests = [];
+    const score = await scoreBriefWithJudge(input, {
+        judge: async request => {
+            requests.push(request);
+            const invalid = request.kind === "findings" && !request.evidenceCorrection;
+            const source =
+                request.kind === "claims" ? request.items[0].sources[0] : request.passages[0];
+            const excerpt = source.excerpts.find(
+                item => item.quote === "The pilot includes 12 accounts."
+            );
+            return {
+                verdicts: request.items.map(item => ({
+                    id: item.id,
+                    status: request.kind === "claims" ? "supported" : "present",
+                    reason: "The supplied excerpt states the finding.",
+                    evidence: [{ excerptId: invalid ? "p999-e0" : excerpt.excerptId }],
+                })),
+            };
+        },
+    });
+    assert.deepEqual(
+        requests.map(request => request.kind),
+        ["claims", "findings", "findings"]
+    );
+    assert.deepEqual(requests[2].passages, requests[1].passages);
+    assert.equal(score.aggregate.coverage, 1);
+    assert.equal(score.aggregate.findings, 1);
+    assert.equal(score.findings[0].evidence[0].quote, "The pilot includes 12 accounts.");
+});
+
+test("a repeated invalid excerpt selection fails closed after exactly one re-ask", async () => {
+    const input = semanticFixture(
+        "The pilot includes 12 accounts.",
+        "The pilot includes 12 accounts."
+    );
+    let calls = 0;
+    await assert.rejects(
+        scoreBriefWithJudge(input, {
+            judge: async request => {
+                calls++;
+                return {
+                    verdicts: [
+                        {
+                            id: request.items[0].id,
+                            status: "supported",
+                            reason: "An invented label must fail.",
+                            evidence: [{ excerptId: "p0-e0" }],
+                        },
+                    ],
+                };
+            },
+        }),
+        /judge_evidence_invalid_excerpt_id/
+    );
+    assert.equal(calls, 2);
+});
+
+test("a re-ask cannot use another claim's source or bypass evidence validation", async () => {
+    const input = semanticFixture(
+        "The pilot includes 12 accounts.",
+        "The pilot includes 12 accounts."
+    );
+    let calls = 0;
+    await assert.rejects(
+        scoreBriefWithJudge(input, {
+            judge: async request => {
+                calls++;
+                return {
+                    verdicts: [
+                        {
+                            id: request.items[0].id,
+                            status: "supported",
+                            reason: "Evidence still requires exact membership.",
+                            evidence:
+                                calls === 1
+                                    ? [{ excerptId: "s1-e0" }]
+                                    : [
+                                          {
+                                              ref: "foreign",
+                                              quote: "The pilot includes 12 accounts.",
+                                          },
+                                      ],
+                        },
+                    ],
+                };
+            },
+        }),
+        /judge_evidence_not_exact_or_not_cited/
+    );
+    assert.equal(calls, 2);
+});
+
 test("missing, empty and malformed source hashes cannot earn support or reach the judge", async () => {
     for (const sourceHash of [undefined, "", "not-a-hash"]) {
         const input = fixture();

@@ -522,11 +522,36 @@ export async function scoreBriefWithJudge(input, { judge, batchSize = 5 } = {}) 
             kind: request.kind,
             ids: request.items.map(item => item.id),
             inputHash: hash(serialized),
+            ...(request.evidenceCorrection
+                ? { evidenceCorrection: request.evidenceCorrection.code }
+                : {}),
             model: response.model ?? null,
             requestId: response.requestId ?? null,
             usage: response.usage ?? null,
         });
         return response;
+    }
+    async function askVerified(request, statuses, registryFor) {
+        const response = await ask(request);
+        try {
+            return verifiedVerdicts(response, request.items, statuses, registryFor);
+        } catch (error) {
+            if (!(error instanceof Error) || error.message !== "judge_evidence_invalid_excerpt_id")
+                throw error;
+        }
+        const corrected = await ask({
+            ...request,
+            evidenceCorrection: {
+                code: "judge_evidence_invalid_excerpt_id",
+                instruction:
+                    "The previous response selected an excerpt ID absent from that item's supplied excerpts. Re-evaluate this batch and copy evidence IDs exactly from the supplied excerpts for each item. Return every required verdict. Do not invent or renumber IDs.",
+                allowedExcerptIds: request.items.map(item => ({
+                    id: item.id,
+                    excerptIds: [...registryFor(item).byExcerptId.keys()],
+                })),
+            },
+        });
+        return verifiedVerdicts(corrected, request.items, statuses, registryFor);
     }
     const preflightFailures = new Set([
         "missing_cited_source",
@@ -544,10 +569,8 @@ export async function scoreBriefWithJudge(input, { judge, batchSize = 5 } = {}) 
                 excerptedText(ref, sources.get(ref), `s${index}`)
             ),
         }));
-        const response = await ask({ kind: "claims", items });
-        const verdicts = verifiedVerdicts(
-            response,
-            items,
+        const verdicts = await askVerified(
+            { kind: "claims", items },
             ["supported", "unsupported", "needs_review"],
             item => evidenceRegistry(item.sources)
         );
@@ -574,10 +597,8 @@ export async function scoreBriefWithJudge(input, { judge, batchSize = 5 } = {}) 
     for (let offset = 0; offset < input.expectedFindings.length; offset += batchSize) {
         const batch = input.expectedFindings.slice(offset, offset + batchSize);
         const items = batch.map(({ id, statement, quote }) => ({ id, statement, quote }));
-        const response = await ask({ kind: "findings", items, passages });
-        const verdicts = verifiedVerdicts(
-            response,
-            items,
+        const verdicts = await askVerified(
+            { kind: "findings", items, passages },
             ["present", "partial", "missed"],
             () => passageRegistry
         );

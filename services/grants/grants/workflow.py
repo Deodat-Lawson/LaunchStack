@@ -204,7 +204,7 @@ def finish(conn, run, token, summary, amount):
     conn.execute(f"DELETE FROM {JOB} WHERE run_id=%s", (run["id"],))
 
 
-def assessment_review(conn, actor, run, token, item, assessment):
+def assessment_review(conn, actor, run, token, item, assessment, *, native=False):
     revision = item["revision"]
     with conn.transaction():
         fence(conn, run["id"], token)
@@ -236,8 +236,10 @@ def assessment_review(conn, actor, run, token, item, assessment):
                     f"UPDATE {RUN} SET status='waiting' WHERE id=%s", (run["id"],)
                 )
                 conn.execute(
-                    f"UPDATE {JOB} SET lease_token=NULL,lease_until=NULL,available_at=%s WHERE run_id=%s",
-                    (req["deadline"], run["id"]),
+                    f"""UPDATE {JOB} SET lease_token=NULL,lease_until=NULL,
+                                        available_at=CASE WHEN %s THEN 'infinity'::timestamptz ELSE %s END
+                                        WHERE run_id=%s""",
+                    (native, req["deadline"], run["id"]),
                 )
                 return None
         progress(conn, run, ["review:" + str(revision)], "done", req["decision"])

@@ -8,6 +8,14 @@ import { WeeklyReviewConflict, type WeeklyReviewQuery } from "./weekly-review-ty
 
 export const DIGEST_WORK_ATTEMPT_MS = 65_000;
 
+/** Candidate scans and atomic claims use the same cooldown and retry rules. */
+export function digestWorkMayClaimSql(restartExhausted: string) {
+    return `existing_work.next_attempt_at<=clock_timestamp()
+           AND (existing_work.attempts<3 OR
+                ((${restartExhausted}) AND (existing_work.lease_token IS NULL OR
+                     existing_work.next_attempt_at<=clock_timestamp()-interval '15 minutes')))`;
+}
+
 /** A worker crash leaves only an expiring lease for this exact piece of content. */
 export async function claimDocumentDigest(
     query: WeeklyReviewQuery,
@@ -17,17 +25,14 @@ export async function claimDocumentDigest(
 ) {
     const token = randomUUID();
     const [row] = await query(
-        `INSERT INTO pdr_ai_v2_vantage_digest_work
+        `INSERT INTO pdr_ai_v2_vantage_digest_work AS existing_work
              (version_id,content_hash,lease_token,next_attempt_at,attempts)
          SELECT $1::bigint,${DOCUMENT_DIGEST_WORK_KEY_SQL},$3::uuid,clock_timestamp()+interval '90 seconds',1 FROM pdr_ai_v2_document_versions v JOIN pdr_ai_v2_document d ON d.id=v.document_id WHERE v.id=$1::bigint
          ON CONFLICT (version_id,content_hash) DO UPDATE
              SET lease_token=excluded.lease_token,next_attempt_at=excluded.next_attempt_at,
-                 attempts=CASE WHEN pdr_ai_v2_vantage_digest_work.attempts>=3 THEN 1
-                               ELSE pdr_ai_v2_vantage_digest_work.attempts+1 END
-         WHERE (pdr_ai_v2_vantage_digest_work.attempts<3 OR
-                ($4::boolean AND (pdr_ai_v2_vantage_digest_work.lease_token IS NULL OR
-                     pdr_ai_v2_vantage_digest_work.next_attempt_at<=clock_timestamp()-interval '15 minutes')))
-           AND pdr_ai_v2_vantage_digest_work.next_attempt_at<=clock_timestamp()
+                 attempts=CASE WHEN existing_work.attempts>=3 THEN 1
+                               ELSE existing_work.attempts+1 END
+         WHERE ${digestWorkMayClaimSql("$4::boolean")}
          RETURNING lease_token`,
         [versionId, contentHash, token, restartExhausted]
     );

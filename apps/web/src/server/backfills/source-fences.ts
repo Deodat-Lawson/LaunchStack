@@ -1,4 +1,5 @@
 import type { Backfill } from "@launchstack/store/backfills";
+import { DOCUMENT_DIGEST_FORMAT_VERSION } from "@launchstack/store/document-digests";
 import { sql } from "drizzle-orm";
 
 /** Runtime readers also initialize missing fences, so this optimization is optional. */
@@ -35,7 +36,7 @@ export const digestSourceMarkersBackfill: Backfill = {
         const rows = await db.execute(sql`
             SELECT id::text, pdr_ai_v2_register_digest_source(company_id,document_id,version_id,content_hash)
             FROM pdr_ai_v2_document_version_digests
-            WHERE id > ${after}::bigint AND format_version='doc-digest/1'
+            WHERE id > ${after}::bigint AND format_version=${DOCUMENT_DIGEST_FORMAT_VERSION}
             ORDER BY id LIMIT ${batchSize}
         `);
         const values = Array.isArray(rows) ? rows : (rows as { rows: { id: string }[] }).rows;

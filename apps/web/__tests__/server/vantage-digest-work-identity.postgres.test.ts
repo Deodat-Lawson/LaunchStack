@@ -1,5 +1,8 @@
 import postgres from "postgres";
-import { DOCUMENT_DIGEST_WORK_KEY_SQL } from "@launchstack/store/document-digests";
+import {
+    DOCUMENT_DIGEST_FORMAT_VERSION,
+    DOCUMENT_DIGEST_WORK_KEY_SQL,
+} from "@launchstack/store/document-digests";
 import { claimDocumentDigest, settleDocumentDigest } from "~/server/vantage/document-digest-work";
 import type { WeeklyReviewQuery } from "~/server/vantage/weekly-review-types";
 import { assertDisposableAttemptFixture } from "../helpers/vantage-postgres";
@@ -47,9 +50,26 @@ const fixture = process.env.VANTAGE_ATTEMPT_PG_URL;
             { attempts: 3 },
         ]);
     });
+    test("only explicit preparation can restart exhausted work after cooldown", async () => {
+        const first = await claimDocumentDigest(query, "2", bodyHash);
+        expect(first).toEqual(expect.any(String));
+        await client.unsafe("UPDATE pdr_ai_v2_vantage_digest_work SET attempts=3");
+        await settleDocumentDigest(query, "2", bodyHash, first!, false);
+        expect(await claimDocumentDigest(query, "2", bodyHash, true)).toBeNull();
+        await client.unsafe(
+            "UPDATE pdr_ai_v2_vantage_digest_work SET next_attempt_at=clock_timestamp()-interval '1 sec'"
+        );
+        expect(await claimDocumentDigest(query, "2", bodyHash)).toBeNull();
+        const restarted = await claimDocumentDigest(query, "2", bodyHash, true);
+        expect(restarted).toEqual(expect.any(String));
+        expect(await claimDocumentDigest(query, "2", bodyHash, true)).toBeNull();
+        expect(await client.unsafe("SELECT attempts FROM pdr_ai_v2_vantage_digest_work")).toEqual([
+            { attempts: 1 },
+        ]);
+    });
     test("a stale format and a changed title each admit an independent current claim", async () => {
         const staleFormatKey = DOCUMENT_DIGEST_WORK_KEY_SQL.replace(
-            "'doc-digest/1'",
+            "'" + DOCUMENT_DIGEST_FORMAT_VERSION + "'",
             "'doc-digest/0'"
         );
         await query(

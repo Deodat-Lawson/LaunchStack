@@ -10,6 +10,7 @@ import { resolveDocumentDigestProvider } from "./document-digest-provider";
 import { DIGEST_SOURCE_INDEXED_EVENT } from "./document-digest-queue";
 import {
     claimDocumentDigest,
+    digestWorkMayClaimSql,
     DIGEST_WORK_ATTEMPT_MS,
     settleDocumentDigest,
 } from "./document-digest-work";
@@ -30,6 +31,7 @@ export type DigestCandidate = {
     contentHash: string;
     category: string;
     headVersion: string;
+    restartExhausted?: boolean;
 };
 
 function backgroundDigestsEnabled() {
@@ -111,9 +113,9 @@ export async function findBackgroundDigestCandidates({
                    AND ready.input_title_hash=encode(sha256(convert_to(d.title,'UTF8')),'hex')
              )
              AND NOT EXISTS (
-                 SELECT 1 FROM pdr_ai_v2_vantage_digest_work work
-                 WHERE work.version_id=v.id AND work.content_hash=${DOCUMENT_DIGEST_WORK_KEY_SQL.replace("$2::text", "body.content_hash::text")}
-                   AND (work.attempts>=3 OR work.next_attempt_at>clock_timestamp())
+                 SELECT 1 FROM pdr_ai_v2_vantage_digest_work existing_work
+                 WHERE existing_work.version_id=v.id AND existing_work.content_hash=${DOCUMENT_DIGEST_WORK_KEY_SQL.replace("$2::text", "body.content_hash::text")}
+                   AND NOT (${digestWorkMayClaimSql("$5::bigint[] IS NOT NULL")})
              )
            ORDER BY v.id
            LIMIT $3`,
@@ -138,6 +140,7 @@ export async function findBackgroundDigestCandidates({
         contentHash: String(row.content_hash),
         category: String(row.category),
         headVersion: String(row.head_version),
+        ...(versionIds !== undefined ? { restartExhausted: true } : {}),
     }));
 }
 
@@ -145,7 +148,12 @@ export async function generateBackgroundDigest(candidate: DigestCandidate) {
     const { companyId, versionId, contentHash } = candidate;
     const authorized = () => backgroundDigestsEnabled() && betaAppsOn(BigInt(companyId));
     if (!(await authorized())) return "skipped";
-    const token = await claimDocumentDigest(query, versionId, contentHash);
+    const token = await claimDocumentDigest(
+        query,
+        versionId,
+        contentHash,
+        candidate.restartExhausted
+    );
     if (!token) return "skipped";
     const signal = AbortSignal.timeout(DIGEST_WORK_ATTEMPT_MS);
     let ready = false;

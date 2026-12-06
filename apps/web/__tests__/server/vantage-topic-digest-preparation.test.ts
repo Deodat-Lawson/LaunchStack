@@ -1,4 +1,7 @@
-﻿import { getDigestsForVersions } from "@launchstack/store/document-digests";
+﻿import {
+    DOCUMENT_DIGEST_FORMAT_VERSION,
+    getDigestsForVersions,
+} from "@launchstack/store/document-digests";
 import { prewarmTopicDigests } from "~/server/vantage/weekly-review-topic-run";
 import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
 
@@ -46,7 +49,7 @@ it("bounds prewarm concurrency and returns independent digest timestamps", async
                     id: input.versionIds[0]!,
                     versionId: input.versionIds[0]!,
                     contentHash: "hash",
-                    formatVersion: "doc-digest/1",
+                    formatVersion: DOCUMENT_DIGEST_FORMAT_VERSION,
                     headline: "",
                     items: [],
                 },
@@ -79,7 +82,7 @@ it("counts the cache misses and never sends a ready digest to the provider again
                     id: version,
                     versionId: version,
                     contentHash: "hash",
-                    formatVersion: "doc-digest/1",
+                    formatVersion: DOCUMENT_DIGEST_FORMAT_VERSION,
                     headline: "",
                     items: [],
                 },

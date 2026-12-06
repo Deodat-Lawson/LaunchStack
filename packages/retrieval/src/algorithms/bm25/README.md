@@ -31,14 +31,20 @@ LangChain's output on tricky and random corpora; keep that test passing if
 you change the scorer.
 
 **Kept corpora.** The `load*Corpus` loaders keep each fetched corpus and reuse
-it while a small grouped read still matches: per document, its current
-version, title and folder, its chunk count and highest chunk id. Chunks are
-only inserted or deleted and ids only grow, so any change moves one of
-those; a miss re-fetches with the same query, so rows and their order are
-what a fresh fetch returns. A 16 M-character LRU bounds the memory. The raw
-`get*Chunks` fetchers stay uncached for other callers and the fallback.
-`forgetKeptCorpora()` drops every kept corpus and word count, for benchmarks
-that measure a freshly started process.
+it while its fingerprint still matches: per document, its current version,
+title and folder, its chunk count, highest chunk id and bytes of chunk text.
+Chunks are only inserted or deleted and ids only grow, so any change moves
+one of those (and an edit in place that changed a chunk's length moves the
+bytes). With a corpus kept, a search reads the fingerprint (one small grouped
+query) and re-fetches only when it differs. With nothing kept, it fetches at
+once and takes the fingerprint from the rows it read, so a first search costs
+the one query it always did. Either way, the rows are what a fresh fetch
+returns, in the order the fetch that kept them returned them. An LRU budget
+of 16 M counts each row's text, title and folder plus a fixed allowance per
+row, and each entry's key and fingerprint. The raw `get*Chunks` fetchers stay
+uncached for other callers and the fallback. `forgetKeptCorpora()` drops
+every kept corpus and word count, for benchmarks that measure a freshly
+started process.
 
 **Knobs.** `topK` per creator. The ensemble hands each leg
 `topK × RERANK_CANDIDATE_MULTIPLIER` candidates and fuses ranks downstream.

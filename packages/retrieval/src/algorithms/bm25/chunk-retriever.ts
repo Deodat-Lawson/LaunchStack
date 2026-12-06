@@ -9,8 +9,8 @@
  * frequency), counts words with a regex that allocates every word, and wraps
  * every chunk in a Document before sorting. This one counts each distinct
  * term once per chunk with indexOf, remembers word counts by chunk id (stored
- * chunk text never changes), sorts indices, and builds Documents only for
- * the k it returns.
+ * chunk text is never rewritten, and a length check catches one that was),
+ * sorts indices, and builds Documents only for the k it returns.
  *
  * What "exactly" rests on — keep all of it if you change this file:
  * - Terms are the query lowercased and split on whitespace, empty strings and
@@ -38,11 +38,14 @@ const B = 0.75;
 
 /**
  * Word counts by chunk id (`document_context_chunks.id`, the only table the
- * lexical leg reads). A stored chunk's text is never rewritten (a new version
- * gets new chunks), so a count stays right for as long as the id exists.
- * Cleared wholesale past the limit: a recount is cheap, unbounded growth is not.
+ * lexical leg reads), with the length of the text each was counted from. A
+ * stored chunk's text is never rewritten (a new version gets new chunks), so
+ * a count stays right for as long as the id exists; the length is a cheap
+ * check that it still does, so a chunk edited in place to a new length is
+ * counted again. Cleared wholesale past the limit: a recount is cheap,
+ * unbounded growth is not.
  */
-const wordCountsById = new Map<number, number>();
+const wordCountsById = new Map<number, { length: number; words: number }>();
 const WORD_COUNT_LIMIT = 200_000;
 
 /** Forgets every kept word count (benchmarks measuring a cold process). */
@@ -66,11 +69,11 @@ export function countWords(text: string): number {
 
 function wordCountOf(chunk: ChunkRow): number {
     const known = wordCountsById.get(chunk.id);
-    if (known !== undefined) return known;
-    const count = countWords(chunk.content);
+    if (known !== undefined && known.length === chunk.content.length) return known.words;
+    const words = countWords(chunk.content);
     if (wordCountsById.size >= WORD_COUNT_LIMIT) wordCountsById.clear();
-    wordCountsById.set(chunk.id, count);
-    return count;
+    wordCountsById.set(chunk.id, { length: chunk.content.length, words });
+    return words;
 }
 
 /** Non-overlapping occurrences of `term` in `text`, as a global RegExp of it counts them. */

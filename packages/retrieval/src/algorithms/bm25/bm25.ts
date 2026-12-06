@@ -6,7 +6,7 @@ import { documentSections, document } from "@launchstack/store/schema";
 import type { ChunkRow, DocumentScope, SearchScope } from "../../search-types";
 import { documentScopeSql } from "../scope";
 import { ChunkBM25Retriever, chunkToDocument, forgetWordCounts } from "./chunk-retriever";
-import { CorpusCache } from "./corpus-cache";
+import { CorpusCache, type LoadedCorpus } from "./corpus-cache";
 
 // What each corpus query selects, as one predicate per corpus, so the
 // fingerprint below reads exactly the rows the corpus query does. Joined to
@@ -36,29 +36,129 @@ function multiDocCorpusWhere(documentIds: number[]): SQL | undefined {
     );
 }
 
-export async function getDocumentChunks(documentId: number): Promise<ChunkRow[]> {
+/** What every corpus query reads: the chunk rows, and what fingerprints them. */
+const corpusColumns = {
+    id: documentSections.id,
+    content: documentSections.content,
+    page: documentSections.pageNumber,
+    documentId: documentSections.documentId,
+    versionId: document.currentVersionId,
+    documentTitle: document.title,
+    category: document.category,
+    // From the stored size: Postgres reads no text to answer it.
+    bytes: sql<number>`octet_length(${documentSections.content})`.mapWith(Number),
+};
+
+type CorpusRow = {
+    id: number;
+    documentId: bigint;
+    versionId: bigint | null;
+    documentTitle: string | null;
+    category: string | null;
+    bytes: number;
+};
+
+/** One document's part of a fingerprint: id, version, title, folder, chunks, highest chunk id, bytes. */
+type FingerprintPart = [
+    string,
+    string | null,
+    string | null,
+    string | null,
+    number,
+    number,
+    number,
+];
+
+/**
+ * Per document in a corpus (in id order), what changes when its chunks or the
+ * labels its rows carry change. `corpusFingerprint` reads it from the
+ * database; `fingerprintOfRows` computes the same string from loaded rows.
+ */
+function fingerprintOf(parts: FingerprintPart[]): string {
+    return JSON.stringify(parts);
+}
+
+function fingerprintOfRows(rows: readonly CorpusRow[]): string {
+    const parts = new Map<string, FingerprintPart>();
+    for (const row of rows) {
+        const id = row.documentId.toString();
+        const part = parts.get(id);
+        if (part) {
+            part[4] += 1;
+            if (row.id > part[5]) part[5] = row.id;
+            part[6] += row.bytes;
+        } else {
+            parts.set(id, [
+                id,
+                row.versionId === null ? null : row.versionId.toString(),
+                row.documentTitle,
+                row.category,
+                1,
+                row.id,
+                row.bytes,
+            ]);
+        }
+    }
+    return fingerprintOf([...parts.values()].sort((a, b) => Number(a[0]) - Number(b[0])));
+}
+
+/** The fingerprint of what the corpus query with this predicate would read: one small grouped read. */
+async function corpusFingerprint(where: SQL | undefined): Promise<string> {
     const rows = await getDb()
         .select({
-            id: documentSections.id,
-            content: documentSections.content,
-            page: documentSections.pageNumber,
-            documentId: documentSections.documentId,
+            documentId: document.id,
             versionId: document.currentVersionId,
+            title: document.title,
             category: document.category,
+            chunks: sql<number>`count(*)::int`,
+            lastChunkId: sql<number>`max(${documentSections.id})`.mapWith(Number),
+            bytes: sql<number>`sum(octet_length(${documentSections.content}))`.mapWith(Number),
         })
         .from(documentSections)
         .innerJoin(document, eq(documentSections.documentId, document.id))
-        .where(documentCorpusWhere(documentId));
+        .where(where)
+        .groupBy(document.id)
+        .orderBy(document.id);
+    return fingerprintOf(
+        rows.map(r => [
+            String(r.documentId),
+            r.versionId === null ? null : r.versionId.toString(),
+            r.title,
+            r.category,
+            r.chunks,
+            r.lastChunkId,
+            r.bytes,
+        ])
+    );
+}
 
-    return rows.map(r => ({
-        id: r.id,
-        content: r.content,
-        page: r.page ?? 0,
-        documentId: Number(r.documentId),
-        versionId: r.versionId != null ? Number(r.versionId) : undefined,
-        documentTitle: undefined,
-        category: r.category,
-    }));
+/**
+ * Every current-version chunk the predicate selects, as the lexical leg ranks
+ * them, with the fingerprint of exactly these rows. `withTitles` is off for a
+ * single document's corpus, whose rows have never carried the title.
+ */
+async function fetchCorpus(where: SQL | undefined, withTitles: boolean): Promise<LoadedCorpus> {
+    const rows = await getDb()
+        .select(corpusColumns)
+        .from(documentSections)
+        .innerJoin(document, eq(documentSections.documentId, document.id))
+        .where(where);
+    return {
+        chunks: rows.map(r => ({
+            id: r.id,
+            content: r.content,
+            page: r.page ?? 0,
+            documentId: Number(r.documentId),
+            versionId: r.versionId != null ? Number(r.versionId) : undefined,
+            documentTitle: withTitles ? (r.documentTitle ?? undefined) : undefined,
+            category: r.category,
+        })),
+        fingerprint: fingerprintOfRows(rows),
+    };
+}
+
+export async function getDocumentChunks(documentId: number): Promise<ChunkRow[]> {
+    return (await fetchCorpus(documentCorpusWhere(documentId), false)).chunks;
 }
 
 /**
@@ -70,59 +170,14 @@ export async function getCompanyChunks(
     companyId: number,
     scope?: DocumentScope
 ): Promise<ChunkRow[]> {
-    const rows = await getDb()
-        .select({
-            id: documentSections.id,
-            content: documentSections.content,
-            page: documentSections.pageNumber,
-            documentId: documentSections.documentId,
-            versionId: document.currentVersionId,
-            documentTitle: document.title,
-            category: document.category,
-        })
-        .from(documentSections)
-        .innerJoin(document, eq(documentSections.documentId, document.id))
-        .where(companyCorpusWhere(companyId, scope));
-
-    return rows.map(r => ({
-        id: r.id,
-        content: r.content,
-        page: r.page ?? 0,
-        documentId: Number(r.documentId),
-        versionId: r.versionId != null ? Number(r.versionId) : undefined,
-        documentTitle: r.documentTitle ?? undefined,
-        category: r.category,
-    }));
+    return (await fetchCorpus(companyCorpusWhere(companyId, scope), true)).chunks;
 }
 
 export async function getMultiDocChunks(documentIds: number[]): Promise<ChunkRow[]> {
     if (documentIds.length === 0) {
         return [];
     }
-
-    const rows = await getDb()
-        .select({
-            id: documentSections.id,
-            content: documentSections.content,
-            page: documentSections.pageNumber,
-            documentId: documentSections.documentId,
-            versionId: document.currentVersionId,
-            documentTitle: document.title,
-            category: document.category,
-        })
-        .from(documentSections)
-        .innerJoin(document, eq(documentSections.documentId, document.id))
-        .where(multiDocCorpusWhere(documentIds));
-
-    return rows.map(r => ({
-        id: r.id,
-        content: r.content,
-        page: r.page ?? 0,
-        documentId: Number(r.documentId),
-        versionId: r.versionId != null ? Number(r.versionId) : undefined,
-        documentTitle: r.documentTitle ?? undefined,
-        category: r.category,
-    }));
+    return (await fetchCorpus(multiDocCorpusWhere(documentIds), true)).chunks;
 }
 
 /**
@@ -141,45 +196,26 @@ export function forgetKeptCorpora(): void {
     forgetWordCounts();
 }
 
-/**
- * Per document in a corpus, what changes when its chunks or the labels its
- * rows carry change; read with the corpus query's own predicate.
- */
-async function corpusFingerprint(where: SQL | undefined): Promise<string> {
-    const rows = await getDb()
-        .select({
-            documentId: document.id,
-            versionId: document.currentVersionId,
-            title: document.title,
-            category: document.category,
-            chunks: sql<number>`count(*)::int`,
-            lastChunkId: sql<string>`max(${documentSections.id})::text`,
-        })
-        .from(documentSections)
-        .innerJoin(document, eq(documentSections.documentId, document.id))
-        .where(where)
-        .groupBy(document.id)
-        .orderBy(document.id);
-    return JSON.stringify(rows, (_key, value: unknown) =>
-        typeof value === "bigint" ? value.toString() : value
+/** Loads through the kept corpora: fingerprint first only when a corpus is kept. */
+function keptCorpus(key: string, where: SQL | undefined, withTitles: boolean): Promise<ChunkRow[]> {
+    return corpora.get(
+        key,
+        () => corpusFingerprint(where),
+        () => fetchCorpus(where, withTitles)
     );
 }
 
 /** `getDocumentChunks`, kept between searches while the document is unchanged. */
 export function loadDocumentCorpus(documentId: number): Promise<ChunkRow[]> {
-    return corpora.get(
-        `document:${documentId}`,
-        () => corpusFingerprint(documentCorpusWhere(documentId)),
-        () => getDocumentChunks(documentId)
-    );
+    return keptCorpus(`document:${documentId}`, documentCorpusWhere(documentId), false);
 }
 
 /** `getCompanyChunks`, kept between searches while the corpus is unchanged. */
 export function loadCompanyCorpus(companyId: number, scope?: DocumentScope): Promise<ChunkRow[]> {
-    return corpora.get(
+    return keptCorpus(
         `company:${companyId}:${JSON.stringify(scope ?? null)}`,
-        () => corpusFingerprint(companyCorpusWhere(companyId, scope)),
-        () => getCompanyChunks(companyId, scope)
+        companyCorpusWhere(companyId, scope),
+        true
     );
 }
 
@@ -188,10 +224,10 @@ export async function loadMultiDocCorpus(documentIds: number[]): Promise<ChunkRo
     if (documentIds.length === 0) {
         return [];
     }
-    return corpora.get(
+    return keptCorpus(
         `documents:${[...documentIds].sort((a, b) => a - b).join(",")}`,
-        () => corpusFingerprint(multiDocCorpusWhere(documentIds)),
-        () => getMultiDocChunks(documentIds)
+        multiDocCorpusWhere(documentIds),
+        true
     );
 }
 

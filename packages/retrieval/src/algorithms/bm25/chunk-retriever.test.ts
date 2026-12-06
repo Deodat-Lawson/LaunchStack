@@ -305,4 +305,16 @@ describe("ChunkBM25Retriever ranks exactly as LangChain's BM25Retriever", () => 
         await expectSameAsLangChain(chunks, "metrics board", 3);
         await expectSameAsLangChain(chunks, "metrics board", 3);
     });
+
+    it("counts a chunk again when its text changes length under the same id", async () => {
+        const [short, other] = chunksOf(["metrics", "metrics and a few other words"]);
+        await expectSameAsLangChain([short!, other!], "metrics", 2);
+        // The same id with longer text, as an edit in place would leave it: a
+        // count kept from before would still rank it first.
+        const edited = {
+            ...short!,
+            content: "metrics among a great many other words that dilute it",
+        };
+        await expectSameAsLangChain([edited, other!], "metrics", 2);
+    });
 });

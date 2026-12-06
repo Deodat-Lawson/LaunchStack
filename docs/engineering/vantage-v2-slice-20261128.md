@@ -1695,3 +1695,51 @@ The prior three scores cost $0.01063740. The new five reviews and scores cost $0
 Cumulative post-tracked spend was $0.26764764 settled and $0.00000000 reserved against the $3 cap. Unresolved provider requests 0.
 
 Local content-free attempt receipts are under `test-output/prepr-integration/live-resume` in `score-retry-b9187077fdfb`, `demo-b9187077fdfb`, and `batch-b9187077fdfb`.
+
+## Pre-PR fitter follow-up
+
+### PostgreSQL connection budget for the PR description
+
+At one replica each, the web process can open **25** connections (10 for the application engine, 5 for route auth, 5 for middleware auth, and 5 for middleware queries). The worker can open **10** and self-hosted Inngest **10**, for **45** combined. Vantage shares the web and worker engines and Inngest. It adds no pool. The per-engine digest limiter permits up to six concurrent short database transactions, and the permit ends before the provider wait. [Web pool](../../packages/store/src/db/index.ts#L38) · [Auth pool](../../apps/web/src/server/auth/index.ts#L72) · [Middleware pool](../../apps/web/src/middleware.ts#L132) · [Worker engine](../../apps/worker/src/main.ts#L74) · [Digest limiter](../../apps/web/src/server/vantage/weekly-review-topic-run.ts#L87) · [Inngest pool](../../docker-compose.prod.yml#L194)
+
+The SeaweedFS filer allows another **100** connections on the same PostgreSQL server. The configured maxima total **145** against the server limit of **100**, before migrations, administrative access, or extra replicas. These are configuration ceilings. For the senior reviewer, consider smaller per-process pools with headroom for peak traffic and migrations, or a PostgreSQL pooler after checking transaction mode and prepared-statement compatibility. Production settings were left as deployed. [Server and Inngest settings](../../deploy/compose.yml#L671) · [Filer pool](../../docker/filer.toml#L14)
+
+### Fitter regression checks
+
+The shared numeric check parses one signed value and recomputes the declared operation from the exact cited operands using decimal arithmetic. It rounds half away from zero at the displayed precision. Ratios expressed as percentages use the usual factor of 100. The three audit counterexamples now fail the final validator and drop from optional figures in the fitter. The retained required-value path still gets one bounded rewrite and must pass the same final validation. The operands carry scalar values and refs, so the check cannot independently infer a unit from an operand. [Numeric rule](../../pipelines/src/vantage/weekly-review-source-numbers.ts)
+
+The sentence fitter treats a period after a capitalized token of one to five letters, including internal periods, as ambiguous. It and the rewrite check reject unfinished function-word endings. The rewrite checks both shorter replies and the result of trimming a long reply. Unchanged under-cap text retains the schema's existing allowance for fields that are naturally phrases or labels. [Sentence check](../../pipelines/src/vantage/weekly-review-sentences.ts) · [Bounded rewrite](../../pipelines/src/vantage/weekly-review-summary-rewrite.ts)
+
+### Offline replay before any live provider request
+
+The last 40 cohort requests comprise 20 Northstar and 20 Harborlight. There are 32 stored accepted briefs and eight failures whose journals retain diagnostics without draft text. The inspected artifacts contain no raw pre-fit drafts. Replay used the persisted reports and their frozen sources, removing only the server-added topic IDs before checking the report schema. Both fitters and both validators passed all 32 reports with no output differences, item drops, or new rewrite requests. This replay cannot establish what either fitter would have done to the discarded drafts.
+
+Separately, the new completion check screened all **975 nonempty scalar fields**, including all **32 summaries**. A review of the flagged endings found **13 complete texts** that the rule would reject if applied to every field (1.33%). These were 12 recommendation calls and one title. All ended in the adverb `yet`, which has a conjunction sense. No summary was flagged. The local receipt records the method and per-case data at `test-output/prepr-fit-blockers/offline-cohort-replay.json`.
+
+Verification on product commit `f02e85a0a293` passed **1,783** pipeline tests with 31 skipped, **34** targeted web tests across 4 suites, the pipelines typecheck, and ESLint on the changed TypeScript files with the CI memory setting. The first pipeline run failed an unrelated Git fixture on Windows CRLF conversion. The rerun used process-local `core.autocrlf=false`, matching the fixture's LF assertion. The arithmetic suite includes 4,000 seeded property cases and integration checks against the three audit counterexamples.
+
+### Live cohorts
+
+The production build for `f02e85a0a293` passed. The separate loopback fixture clones used the historical archive and rubric for each cohort. Preflight matched the active review identities and found 206/206 Northstar and 13/13 Harborlight eligible digests ready. All review routes used the benchmark's `gpt-6-luna` deployments. The offline scorer used the frozen excerpts and the same historical findings rubric. Cohort support and weighted coverage are macro averages per brief. Failed admissions count as zero in all-request averages.
+
+| Cohort | Admission | Support, admitted | Coverage, admitted | Support, all requests | Coverage, all requests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Northstar | 5/5 | 85.25% | 70.00% | 85.25% | 70.00% |
+| Harborlight | 5/5 | 79.86% | 75.00% | 79.86% | 75.00% |
+
+| Request | Outcome | Support | Historical coverage | Review duration | Review + score spend | Fit drops in the admitted candidate |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Northstar 1 | Admitted | 83.33% | 40.00% | 41.5 s | $0.01314927 | None |
+| Northstar 2 | Admitted | 93.75% | 80.00% | 44.3 s | $0.01214497 | 1 unsupported items, 2 invalid refs, 2 sentences |
+| Northstar 3 | Admitted | 100.00% | 70.00% | 73.0 s | $0.01819199 | 2 sentences |
+| Northstar 4 | Admitted | 70.59% | 60.00% | 139.1 s | $0.03333311 | 1 unsupported items, 4 invalid refs, 1 sentences |
+| Northstar 5 | Admitted | 78.57% | 100.00% | 96.4 s | $0.02313387 | 1 invalid refs, 2 sentences |
+| Harborlight 1 | Admitted | 84.62% | 82.14% | 39.8 s | $0.00971925 | None |
+| Harborlight 2 | Admitted | 92.31% | 57.14% | 41.4 s | $0.00974649 | None |
+| Harborlight 3 | Admitted | 73.33% | 78.57% | 48.0 s | $0.01038312 | 2 invalid refs |
+| Harborlight 4 | Admitted | 82.35% | 82.14% | 109.8 s | $0.01959538 | 1 invalid refs |
+| Harborlight 5 | Admitted | 66.67% | 75.00% | 97.4 s | $0.01819389 | 3 invalid refs |
+
+Across all Generation attempts, four Northstar runs dropped ten sentences. Harborlight dropped eight invalid refs across three runs. The provider journal recorded zero scalar rewrite calls in either cohort. The rewrite repair and fail-closed paths were exercised by the offline tests.
+
+The ten reviews and scores spent **$0.16759134** at the configured rates ($0.13608134 for reviews and $0.03151000 for scoring). The cumulative ledger settled **$0.44821568** against the **$3** cap, with zero unresolved reservations and **$2.55178432** remaining. The batch receipt records each attempt and score under `test-output/prepr-fit-blockers/cohort/batch-f02e85a0a293/batch-terminal.json`. The demo resumed on port 3393 with the original database and its worker ready after a 15 minute 39 second pause for exclusive ledger access.

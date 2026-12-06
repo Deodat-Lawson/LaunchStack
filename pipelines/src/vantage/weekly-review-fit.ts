@@ -1,4 +1,8 @@
-import { weeklyReviewSourceContainsNumber } from "./weekly-review-source-numbers";
+import {
+    isWeeklyReviewDerivationOperation,
+    weeklyReviewDerivationMatches,
+    weeklyReviewSourceContainsNumber,
+} from "./weekly-review-source-numbers";
 import { fitWeeklyReviewSentences, weeklyReviewKnownInlineRefs } from "./weekly-review-sentences";
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 
@@ -8,6 +12,7 @@ export type WeeklyReviewFitReason =
     | "invalid_citation_ref"
     | "unsupported_item"
     | "unsupported_derivation_input"
+    | "invalid_numeric_derivation"
     | "topic_without_facts"
     | "scalar_sentences_dropped"
     | "scalar_citations_dropped";
@@ -100,7 +105,11 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             const value = entry[key];
             if (typeof value !== "string" || value.trim().length <= limit) continue;
             const fieldPath = path + "." + key;
-            const fit = fitWeeklyReviewSentences(value, limit, frozenRefs);
+            // A retained figure's required value must pass arithmetic after its rewrite.
+            const fit =
+                key === "value" && derivationIssue(entry) === "invalid_numeric_derivation"
+                    ? undefined
+                    : fitWeeklyReviewSentences(value, limit, frozenRefs);
             if (!fit) {
                 requiredFields.push(fieldPath);
                 scalarRewriteFields.push({ path: fieldPath, limit, value });
@@ -133,20 +142,31 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         drop(path + ".refs", "invalid_citation_ref", entry.refs.length - refs.length);
         return { ...entry, refs };
     };
-    const invalidInputs = (entry: Record<string, unknown>) => {
+    const derivationIssue = (entry: Record<string, unknown>) => {
         const derivation = object(entry.derivation);
-        if (!derivation || !Array.isArray(derivation.inputs)) return false;
-        return derivation.inputs.some(rawInput => {
+        if (!derivation || !Array.isArray(derivation.inputs)) return;
+        const values: number[] = [];
+        const refs = strings(entry.refs);
+        for (const rawInput of derivation.inputs) {
             const item = object(rawInput);
             if (!item || typeof item.ref !== "string" || typeof item.value !== "number")
-                return true;
+                return "unsupported_derivation_input";
             const source = sources.get(item.ref);
-            return (
-                !strings(entry.refs).includes(item.ref) ||
+            if (
+                !refs.includes(item.ref) ||
                 !source ||
                 !weeklyReviewSourceContainsNumber(source.text, item.value)
-            );
-        });
+            )
+                return "unsupported_derivation_input";
+            values.push(item.value);
+        }
+        if (
+            values.length &&
+            isWeeklyReviewDerivationOperation(derivation.op) &&
+            typeof entry.value === "string" &&
+            !weeklyReviewDerivationMatches(derivation.op, values, entry.value)
+        )
+            return "invalid_numeric_derivation";
     };
     const score = (value: unknown): [number, number] => {
         const entry = object(value);
@@ -205,8 +225,14 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
                     drop(itemPath, "unsupported_item");
                     return;
                 }
-                if (invalidInputs(entry)) {
-                    drop(itemPath, "unsupported_derivation_input");
+                const issue = derivationIssue(entry);
+                const oversizedRequiredValue =
+                    issue === "invalid_numeric_derivation" &&
+                    path === "keyFigures" &&
+                    typeof entry.value === "string" &&
+                    entry.value.trim().length > WEEKLY_REVIEW_TEXT_LIMITS.keyFigure.value;
+                if (issue && !oversizedRequiredValue) {
+                    drop(itemPath, issue);
                     return;
                 }
             }

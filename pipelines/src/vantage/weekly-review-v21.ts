@@ -68,7 +68,11 @@ import {
     type WeeklyReviewFitRecord,
     type WeeklyReviewFitResult,
 } from "./weekly-review-fit";
-import { weeklyReviewSourceContainsNumber } from "./weekly-review-source-numbers";
+import {
+    WEEKLY_REVIEW_DERIVATION_OPS,
+    weeklyReviewDerivationMatches,
+    weeklyReviewSourceContainsNumber,
+} from "./weekly-review-source-numbers";
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 import {
     rewriteWeeklyReviewScalar,
@@ -120,7 +124,7 @@ const ref = text(200);
 const fact = z.object({ text: text(600), refs: z.array(ref).min(1).max(8) }).strict();
 const derivation = z
     .object({
-        op: z.enum(["sum", "difference", "ratio", "count"]),
+        op: z.enum(WEEKLY_REVIEW_DERIVATION_OPS),
         inputs: z
             .array(z.object({ value: z.number().finite(), ref }).strict())
             .min(1)
@@ -240,20 +244,7 @@ function validateWeeklyReviewCandidate(
                     throw Error("unsupported_derivation_input");
                 return item.value;
             });
-            const result =
-                figure.derivation.op === "sum"
-                    ? values.reduce((a, b) => a + b, 0)
-                    : figure.derivation.op === "difference"
-                      ? values.slice(1).reduce((a, b) => a - b, values[0]!)
-                      : figure.derivation.op === "ratio"
-                        ? values[0]! / values[1]!
-                        : values.length;
-            const rendered = Number(figure.value.replace(/[^\d.\-]/g, ""));
-            if (
-                !Number.isFinite(result) ||
-                !Number.isFinite(rendered) ||
-                Math.abs(rendered - result) > 1e-6
-            )
+            if (!weeklyReviewDerivationMatches(figure.derivation.op, values, figure.value))
                 throw Error("invalid_numeric_derivation");
         }
     }
@@ -1274,13 +1265,13 @@ async function runWeeklyReviewV21Single(
             await finish("format_repair", [failureCode], error);
             throw failure();
         }
-        candidate.record.scalarRewrite = { path: field.path, status: "applied" };
-        if (field.path === "$.summary") candidate.record.summaryRewrite = "applied";
-        await recordFit();
         const after = weeklyReviewShape(candidate.result);
         try {
             prepareCandidate(candidate.result);
         } catch (error) {
+            candidate.record.scalarRewrite = { path: field.path, status: "failed" };
+            if (field.path === "$.summary") candidate.record.summaryRewrite = "failed";
+            await recordFit();
             compactionRepair = { ...compactionRepair, after, outcome: "failed" };
             await ports.onCompaction?.(compactionRepair);
             const snapshot = weeklyReviewDiagnosticSnapshot(error);
@@ -1293,6 +1284,9 @@ async function runWeeklyReviewV21Single(
                 ...repairDiagnostics(),
             });
         }
+        candidate.record.scalarRewrite = { path: field.path, status: "applied" };
+        if (field.path === "$.summary") candidate.record.summaryRewrite = "applied";
+        await recordFit();
         compactionRepair = {
             ...compactionRepair,
             after,

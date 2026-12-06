@@ -343,15 +343,40 @@ describe("deterministic weekly review fitting", () => {
         const raw = { ...report(), keyFigures: [figure(12), figure(13)] };
         expect(fitted(raw).keyFigures).toEqual([figure(12)]);
     });
-    it("leaves arithmetic mismatches for the existing validator", () => {
-        const bad = {
-            label: "Total",
-            value: "99",
-            refs: ["required"],
-            derivation: { op: "sum", inputs: [{ ref: "required", value: 12 }] },
-        };
-        expect(fitted({ ...report(), keyFigures: [bad] }).keyFigures).toEqual([bad]);
-    });
+    it.each([
+        ["sum", 12, 3, "15", "99"],
+        ["difference", 12, 3, "9", "15"],
+        ["ratio", 12, 3, "4", "400%"],
+        ["count", 12, 3, "2", "15"],
+    ])(
+        "drops an incorrect %s result while retaining the supported one",
+        (op, a, b, value, wrong) => {
+            const good = {
+                label: "Total",
+                value,
+                tone: "neutral",
+                refs: ["required"],
+                derivation: {
+                    op,
+                    inputs: [
+                        { ref: "required", value: a },
+                        { ref: "required", value: b },
+                    ],
+                },
+            };
+            const bad = { ...good, value: wrong };
+            const raw = { ...report(), keyFigures: [bad, good] };
+            const fit = fitWeeklyReview(raw, input);
+            expect(fit.result).toEqual({ ...raw, keyFigures: [good] });
+            expect((fit.result as typeof raw).keyFigures[0]).toBe(good);
+            expect(raw.keyFigures).toEqual([bad, good]);
+            expect(fit.record.dropped).toEqual([
+                { path: "keyFigures[0]", reason: "invalid_numeric_derivation", count: 1 },
+            ]);
+            expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
+            expect(fitWeeklyReview(fit.result, input).record.totalDropped).toBe(0);
+        }
+    );
     it("drops empty topics and reports explicitly when all topics are lost", () => {
         const fit = fitWeeklyReview(
             { ...report(), topics: [topic([fact("drop", ["missing"])])] },

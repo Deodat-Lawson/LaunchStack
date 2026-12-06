@@ -8,7 +8,10 @@ import {
 import { z } from "zod";
 import { WEEKLY_REVIEW_SCHEMA_DIAGNOSTIC_FIELDS } from "./weekly-review-format-repair";
 import type { WeeklyReviewInput, WeeklyReviewV21 } from "./weekly-review-v21";
-import { weeklyReviewSourceContainsNumber } from "./weekly-review-source-numbers";
+import {
+    weeklyReviewDerivationMatches,
+    weeklyReviewSourceContainsNumber,
+} from "./weekly-review-source-numbers";
 
 export type WeeklyReviewCompactionClass = "schema_size" | "citation" | "derivation";
 const count = z.number().int().min(0).max(100_000_000);
@@ -209,18 +212,10 @@ function atPath(candidate: unknown, path: readonly (string | number)[]) {
 }
 function arithmetic(figure: WeeklyReviewV21["keyFigures"][number]) {
     if (!figure.derivation) return true;
-    const values = figure.derivation.inputs.map(item => item.value);
-    const result =
-        figure.derivation.op === "sum"
-            ? values.reduce((a, b) => a + b, 0)
-            : figure.derivation.op === "difference"
-              ? values.slice(1).reduce((a, b) => a - b, values[0]!)
-              : figure.derivation.op === "ratio"
-                ? values[0]! / values[1]!
-                : values.length;
-    const rendered = Number(figure.value.replace(/[^\d.\-]/g, ""));
-    return (
-        Number.isFinite(result) && Number.isFinite(rendered) && Math.abs(rendered - result) <= 1e-6
+    return weeklyReviewDerivationMatches(
+        figure.derivation.op,
+        figure.derivation.inputs.map(item => item.value),
+        figure.value
     );
 }
 /** Inspection never replaces the real schema or deterministic validators. */

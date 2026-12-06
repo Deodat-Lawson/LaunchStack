@@ -816,7 +816,7 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(p.onCompaction).not.toHaveBeenCalled();
         });
 
-        it.each(["size", "citation", "derivation", "combined"] as const)(
+        it.each(["size", "citation", "derivation", "arithmetic", "combined"] as const)(
             "fits %s before validation and Judge without a repair send",
             async kind => {
                 const draft = report();
@@ -829,13 +829,18 @@ describe("content-free topic-first failure diagnostics", () => {
                     draft.topics[0]!.facts[0]!.refs = [ref, "doc:unfrozen@v1"];
                 if (kind === "derivation" || kind === "combined")
                     draft.keyFigures[0]!.derivation!.inputs[0]!.value = 12001;
+                if (kind === "arithmetic") draft.keyFigures[0]!.value = "11999";
                 const p = compactionPorts(draft, report());
                 const judge = vi.spyOn(p.validationJudge, "evaluate");
                 const result = await runWeeklyReviewV21(topicInput(), p);
                 expect(result.report.topics[0]!.facts.length).toBeLessThanOrEqual(6);
                 expect(result.report.topics[0]!.facts[0]!.refs).toEqual([ref]);
-                if (kind === "derivation" || kind === "combined")
+                if (kind === "derivation" || kind === "arithmetic" || kind === "combined")
                     expect(result.report.keyFigures).toEqual([]);
+                if (kind === "arithmetic")
+                    expect(result.evidence.deterministicFit?.dropped).toEqual([
+                        { path: "keyFigures[0]", reason: "invalid_numeric_derivation", count: 1 },
+                    ]);
                 expect(result.evidence.compactionRepair).toBeUndefined();
                 expect(p.authorizeCompaction).not.toHaveBeenCalled();
                 expect(p.fetch).toHaveBeenCalledTimes(1);
@@ -899,14 +904,47 @@ describe("content-free topic-first failure diagnostics", () => {
             }
         );
 
-        it.each(["unsupported owner", "invalid type", "arithmetic"] as const)(
+        it("rewrites a required field after dropping an unrelated incorrect derivation", async () => {
+            const draft = report();
+            draft.headline = "x".repeat(121);
+            draft.keyFigures[0]!.value = "9001";
+            const p = compactionPorts(draft, { headline: "Revenue review." });
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.keyFigures).toEqual([]);
+            expect(result.report.headline).toBe("Revenue review.");
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+            expect(result.evidence.deterministicFit).toMatchObject({
+                counts: { invalid_numeric_derivation: 1 },
+                scalarRewrite: { path: "$.headline", status: "applied" },
+            });
+        });
+
+        it("fails closed when the rewritten required figure value still disagrees with its derivation", async () => {
+            const draft = report();
+            draft.keyFigures[0]!.value = "9001 " + "x".repeat(64);
+            const p = compactionPorts(draft, { value: "9001" });
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                ruleCodes: ["invalid_numeric_derivation"],
+                deterministicFit: {
+                    scalarRewrite: { path: "$.keyFigures[0].value", status: "failed" },
+                },
+                compactionRepair: { outcome: "failed" },
+            });
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+            expect(judge).not.toHaveBeenCalled();
+        });
+
+        it.each(["unsupported owner", "invalid type"] as const)(
             "never repairs a size violation mixed with %s",
             async other => {
                 const draft = report();
                 draft.headline = "x".repeat(121);
                 if (other === "unsupported owner")
                     draft.topics[0]!.proposedOwner = "Unfrozen owner";
-                if (other === "arithmetic") draft.keyFigures[0]!.value = "9001";
                 const raw = other === "invalid type" ? { ...draft, headline: 42 } : draft;
                 const p = compactionPorts(raw, report());
                 await expect(runWeeklyReviewV21(topicInput(), p)).rejects.toBeInstanceOf(
@@ -1034,12 +1072,6 @@ describe("content-free topic-first failure diagnostics", () => {
             "unsupported_proposal_detail",
             (r: WeeklyReviewV21) => {
                 r.topics[0]!.proposedOwner = "PRIVATE_CANARY";
-            },
-        ],
-        [
-            "invalid_numeric_derivation",
-            (r: WeeklyReviewV21) => {
-                r.keyFigures[0]!.value = "123456789";
             },
         ],
     ] as const)("identifies %s without field values", async (code, mutate) => {

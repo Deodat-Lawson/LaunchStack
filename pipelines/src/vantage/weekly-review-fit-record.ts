@@ -7,6 +7,7 @@ const reasons = new Set<WeeklyReviewFitReason>([
     "invalid_citation_ref",
     "unsupported_item",
     "unsupported_derivation_input",
+    "invalid_numeric_derivation",
     "topic_without_facts",
     "scalar_sentences_dropped",
     "scalar_citations_dropped",

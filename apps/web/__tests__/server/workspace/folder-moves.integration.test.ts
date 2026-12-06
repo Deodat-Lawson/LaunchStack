@@ -6,12 +6,14 @@
  * Gated like the other integration suites: runs only when
  * LAUNCHSTACK_TEST_DATABASE_URL (or DATABASE_URL) points at a local server.
  */
-import { eq } from "drizzle-orm";
+import { eq, inArray, sql, type SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 import { category, company, document } from "@launchstack/store/schema";
 import type { DbClient } from "@launchstack/store/client";
 
 import { createFounderWeeklyReviewTestDatabase } from "../../founderWeeklyReview/testDb";
+import type { Tx } from "~/server/workspace/db-types";
 
 let mockActiveDb: DbClient | null = null;
 jest.mock("~/server/db", () => ({
@@ -120,6 +122,182 @@ describeDb("folder moves, deletes and creates (integration)", () => {
         mockActiveDb = null;
         await test?.close();
     });
+
+    it("renames with an ACL callback while an independent fenced reader completes", async () => {
+        const { createFolderAs } = await import("~/server/workspace/folder-actions");
+        const { renameFolder } = await import("~/server/folders");
+        const { carryFolderRestrictionOnMove } = await import("~/server/workspace/ownership");
+        const { withDocumentRead } = await import("~/server/workspace/document-read");
+        const ada = await ctxFor("ada");
+        await createFolderAs(ada, "Concurrent private");
+        await createFolderAs(ada, "Concurrent private/Docs");
+        await setAudience("Concurrent private", true, [
+            { who: "ada", level: "manage" },
+            { who: "ben", level: "view" },
+        ]);
+        const ids = [
+            await addDoc("Concurrent first", "Concurrent private/Docs"),
+            await addDoc("Concurrent second", "Concurrent private/Docs"),
+        ];
+        const reader = await test.createSession();
+        const writer = await test.createSession();
+        const dialect = new PgDialect();
+        let sourceLocked!: () => void;
+        const sourceReady = new Promise<void>(resolve => {
+            sourceLocked = resolve;
+        });
+        let continueRead!: () => void;
+        const readReleased = new Promise<void>(resolve => {
+            continueRead = resolve;
+        });
+        let continueMove!: () => void;
+        const moveReleased = new Promise<void>(resolve => {
+            continueMove = resolve;
+        });
+        let callbackHasEpoch = false;
+        const readerDb = new Proxy(reader.db, {
+            get(target, property) {
+                if (property === "transaction")
+                    return (work: (tx: Tx) => Promise<unknown>) =>
+                        target.transaction(tx =>
+                            work(
+                                new Proxy(tx, {
+                                    get(transaction, method) {
+                                        if (method === "execute")
+                                            return async (statement: SQL) => {
+                                                const result = await transaction.execute(statement);
+                                                const text = dialect.sqlToQuery(statement).sql;
+                                                if (
+                                                    text.includes("vantage_source_fences") &&
+                                                    text.includes("FOR SHARE")
+                                                ) {
+                                                    sourceLocked();
+                                                    await readReleased;
+                                                }
+                                                return result;
+                                            };
+                                        const value = Reflect.get(transaction, method);
+                                        return typeof value === "function"
+                                            ? value.bind(transaction)
+                                            : value;
+                                    },
+                                })
+                            )
+                        );
+                const value = Reflect.get(target, property);
+                return typeof value === "function" ? value.bind(target) : value;
+            },
+        });
+        let read: Promise<string | null> | undefined;
+        let move: ReturnType<typeof renameFolder> | undefined;
+        const deadlineAt = Date.now() + 10_000;
+        let watchdog: ReturnType<typeof setTimeout> | undefined;
+        try {
+            const [readerBackend] = await reader.db.execute<{ pid: number }>(
+                sql`SELECT pg_backend_pid() AS pid`
+            );
+            const [writerBackend] = await writer.db.execute<{ pid: number }>(
+                sql`SELECT pg_backend_pid() AS pid`
+            );
+            if (!readerBackend || !writerBackend)
+                throw Error("Expected independent PostgreSQL sessions");
+            const readerPid = readerBackend.pid;
+            const writerPid = writerBackend.pid;
+            const concurrent = async () => {
+                mockActiveDb = readerDb;
+                read = withDocumentRead(
+                    { authUserId: "auth_ben", companyId },
+                    ids[0]!,
+                    async (_tx, doc) => doc.category
+                );
+                void read.catch(() => {});
+                await sourceReady;
+                mockActiveDb = writer.db;
+                move = renameFolder(
+                    companyId,
+                    "Concurrent private/Docs",
+                    "Concurrent Docs",
+                    async (tx, from, to) => {
+                        await carryFolderRestrictionOnMove(
+                            tx,
+                            { companyId, userPk: pk.ada!, authUserId: "auth_ada" },
+                            from,
+                            to
+                        );
+                        callbackHasEpoch = true;
+                        await moveReleased;
+                    }
+                );
+                void move.catch(() => {});
+                let writerBlockedByReader = false;
+                while (!writerBlockedByReader && !callbackHasEpoch) {
+                    if (Date.now() >= deadlineAt) throw Error("folder writer never reached a lock");
+                    const [state] = await test.db.execute<{ blocked: boolean }>(
+                        sql`SELECT ${readerPid}=ANY(pg_blocking_pids(${writerPid})) AS blocked`
+                    );
+                    writerBlockedByReader = state!.blocked;
+                }
+                expect(writerBlockedByReader).toBe(true);
+                expect(callbackHasEpoch).toBe(false);
+                continueRead();
+                continueMove();
+                const [categoryBefore, moved] = await Promise.all([read, move]);
+                expect(categoryBefore).toBe("Concurrent private/Docs");
+                expect(moved.movedDocuments).toBe(2);
+            };
+            await Promise.race([
+                concurrent(),
+                new Promise<never>((_, reject) => {
+                    watchdog = setTimeout(() => reject(Error("folder/read lock watchdog")), 12_000);
+                }),
+            ]);
+        } finally {
+            if (watchdog) clearTimeout(watchdog);
+            continueRead();
+            continueMove();
+            await Promise.allSettled([read, move]);
+            mockActiveDb = test.db;
+            await Promise.all([reader.close(), writer.close()]);
+        }
+        const moved = await test.db
+            .select({ id: document.id, category: document.category })
+            .from(document)
+            .where(inArray(document.id, ids))
+            .orderBy(document.id);
+        expect(moved.map(row => row.category)).toEqual(["Concurrent Docs", "Concurrent Docs"]);
+        expect(await titlesFor("ben")).toEqual(
+            expect.arrayContaining(["Concurrent first", "Concurrent second"])
+        );
+        expect(await titlesFor("cy")).not.toContain("Concurrent first");
+    });
+
+    it.each(["rename", "delete"] as const)(
+        "refuses a %s when its callback changes the captured document membership",
+        async operation => {
+            const { createFolder, renameFolder, deleteFolder } = await import("~/server/folders");
+            const path = "Membership " + operation;
+            await createFolder(companyId, path);
+            await addDoc("Captured " + operation, path);
+            const changeMembership = async (tx: Tx) => {
+                await tx.insert(document).values({
+                    companyId,
+                    url: "local://late-" + operation,
+                    title: "Late " + operation,
+                    category: path,
+                });
+            };
+            const pending =
+                operation === "rename"
+                    ? renameFolder(companyId, path, path + " moved", changeMembership)
+                    : deleteFolder(companyId, path, changeMembership);
+            await expect(pending).rejects.toMatchObject({ code: "folder_changed", status: 409 });
+            const current = await test.db
+                .select({ title: document.title, category: document.category })
+                .from(document)
+                .where(eq(document.category, path));
+            expect(current).toEqual([{ title: "Captured " + operation, category: path }]);
+        }
+    );
 
     it("keeps a private subfolder private when it is moved to the top level", async () => {
         const { createFolderAs, renameFolderAs } = await import(

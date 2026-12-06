@@ -29,6 +29,7 @@ const scope = {
 };
 function setup() {
     const writes: unknown[][] = [];
+    const queries: { sql: string; params: unknown[] }[] = [];
     const validateCompanySources = jest.fn(async () => []);
     const validatePreferenceSources = jest.fn(async () => []);
     jest.mocked(weeklyReviewServices).mockReturnValue({
@@ -42,6 +43,9 @@ function setup() {
     jest.mocked(weeklyReviewEnabled).mockReturnValue(true);
     jest.mocked(weeklyReviewDatabase.transaction).mockImplementation(async work =>
         work(async (sql, params = []) => {
+            queries.push({ sql, params });
+            if (sql.includes("FROM pdr_ai_v2_vantage_source_fences") && sql.includes("FOR SHARE"))
+                return (params[0] as string[]).map(document_id => ({ document_id }));
             if (sql.includes("SELECT version,required_source_scopes"))
                 return [{ version: 2, required_source_scopes: { "1": scope, "2": scope } }];
             if (sql.includes("SELECT version,star_source_scopes"))
@@ -56,7 +60,7 @@ function setup() {
             return [];
         })
     );
-    return { writes, validateCompanySources, validatePreferenceSources };
+    return { writes, queries, validateCompanySources, validatePreferenceSources };
 }
 const request = (body: unknown) =>
     new Request("http://localhost/api/vantage/reviews/context", {
@@ -93,6 +97,41 @@ describe("scoped context configuration routes (offline)", () => {
         );
         expect(JSON.parse(String(f.writes[0]![4]))).toEqual({ "1": scope });
     });
+    it.each(["company", "personal"] as const)(
+        "locks %s source fences before the epoch and configuration rows",
+        async mode => {
+            const f = setup();
+            const response =
+                mode === "company"
+                    ? await POST(
+                          request({
+                              expectedVersion: 2,
+                              architectureDocumentId: "10",
+                              requiredDocumentIds: ["2", "10"],
+                          })
+                      )
+                    : await PATCH(
+                          request({ expectedVersion: 2, starDocumentIds: ["10", "2", "10"] })
+                      );
+            expect(response.status).toBe(200);
+            const source = f.queries.findIndex(
+                ({ sql }) => sql.includes("vantage_source_fences") && sql.includes("FOR SHARE")
+            );
+            const epoch = f.queries.findIndex(
+                ({ sql }) => sql.includes("weekly_review_epochs") && sql.includes("FOR UPDATE")
+            );
+            const configuration = f.queries.findIndex(
+                ({ sql }) =>
+                    sql.includes(
+                        mode === "company" ? "required_source_scopes" : "star_source_scopes"
+                    ) && sql.includes("FOR UPDATE")
+            );
+            expect(source).toBeGreaterThanOrEqual(0);
+            expect(f.queries[source]!.params[0]).toEqual(["2", "10"]);
+            expect(epoch).toBeGreaterThan(source);
+            expect(configuration).toBeGreaterThan(epoch);
+        }
+    );
     it("rejects scopes for IDs outside the pending configuration", async () => {
         const f = setup();
         const response = await POST(

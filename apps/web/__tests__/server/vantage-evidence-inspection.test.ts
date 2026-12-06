@@ -470,6 +470,11 @@ describe("same-document invalid pin recovery uses normal mutation validation (of
         } as never);
         jest.mocked(weeklyReviewDatabase.transaction).mockImplementation(async work =>
             work(async (sql, params = []) => {
+                if (
+                    sql.includes("FROM pdr_ai_v2_vantage_source_fences") &&
+                    sql.includes("FOR SHARE")
+                )
+                    return (params[0] as string[]).map(document_id => ({ document_id }));
                 if (sql.startsWith("SELECT version,star_source_scopes"))
                     return [{ version: 3, star_source_scopes: { "7": scope } }];
                 if (sql.startsWith("INSERT INTO pdr_ai_v2_vantage_weekly_review_preferences")) {

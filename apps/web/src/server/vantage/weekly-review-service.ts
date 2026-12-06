@@ -1,7 +1,6 @@
 import { weekStartOf, parseIsoDate, toIsoDate } from "@launchstack/pipelines/vantage";
 import type { WeeklyReviewStage } from "./weekly-review-client-types";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
 import pLimit from "p-limit";
 import { createSlot } from "@launchstack/runtime/slot";
 import {
@@ -59,6 +58,7 @@ import {
 import { weeklyReviewTestPorts } from "./weekly-review-test-provider";
 import { weeklyReviewGenerationReasoningControl } from "./weekly-review-generation-effort";
 import { prepareTopicRankingContext } from "./weekly-review-ranking-preparation";
+import { createWeeklyReviewQuery } from "./weekly-review-query";
 import { enqueueRankingDocumentDigests } from "./document-digest-queue";
 import {
     allowSharedJudgeDeployment,
@@ -81,20 +81,7 @@ export const REVIEW_DIGEST_PREPARATION_LIMIT_MS = 600_000;
 export const weeklyReviewDatabase: WeeklyReviewDatabase = {
     async transaction(work) {
         return getEngine().db.transaction(async tx => {
-            const query: WeeklyReviewQuery = async (text, parameters = []) => {
-                const parts = text
-                    .split(/(\$\d+)/g)
-                    .map(part =>
-                        /^\$\d+$/.test(part)
-                            ? sql.param(parameters[Number(part.slice(1)) - 1])
-                            : sql.raw(part)
-                    );
-                return [...(await tx.execute(sql.join(parts, sql.raw(""))))] as Record<
-                    string,
-                    unknown
-                >[];
-            };
-            query.executor = tx;
+            const query = createWeeklyReviewQuery(tx);
             query.recordAiUsage = (companyId, userId, event, options) =>
                 recordAiUsage(companyId, "vantage", event, new Date(), userId, {
                     writer: tx,

@@ -13,6 +13,7 @@ import {
     retainedSourceScopes,
 } from "~/server/vantage/weekly-review-scoped-selection";
 import { reviewActor, reviewError } from "../_http";
+import { lockVantageSourceFences } from "~/server/vantage/weekly-review-source-fence";
 const id = z.string().regex(/^[1-9]\d{0,17}$/);
 export async function GET() {
     const auth = await reviewActor();
@@ -119,6 +120,11 @@ export async function POST(request: Request) {
             .strict()
             .parse(await request.json());
         const version = await weeklyReviewDatabase.transaction(async query => {
+            await lockVantageSourceFences(
+                query,
+                [body.architectureDocumentId, ...body.requiredDocumentIds],
+                auth.actor.companyId
+            );
             await query(
                 "INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs(company_id) VALUES($1::bigint) ON CONFLICT DO NOTHING",
                 [auth.actor.companyId]
@@ -182,6 +188,7 @@ export async function PATCH(request: Request) {
             .strict()
             .parse(await request.json());
         const version = await weeklyReviewDatabase.transaction(async query => {
+            await lockVantageSourceFences(query, body.starDocumentIds, auth.actor.companyId);
             await query(
                 "INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs(company_id) VALUES($1::bigint) ON CONFLICT DO NOTHING",
                 [auth.actor.companyId]

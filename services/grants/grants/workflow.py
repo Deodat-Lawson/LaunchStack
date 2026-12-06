@@ -110,10 +110,10 @@ def run_item(conn, actor, run, token, item, keys, *, assessing=False):
         progress(conn, run, keys, "running")
     scoped = {**actor, "stepId": key, "leaseToken": token}
     result = stages.compute(conn, scoped, run, item)
+    stages.validate_access(scoped, result)
     with conn.transaction():
         fence(conn, run_id, token)
         guard_inputs(conn, run, item)
-        stages.validate_access(scoped, result)
         checkpoint = None
         if assessing:
             summary = result
@@ -185,8 +185,8 @@ def debit(conn, org_id, run_id, kind, amount, enforce):
     )
 
 
-def finish(conn, run, token, summary, amount):
-    fence(conn, run["id"], token)
+def finish(conn, run, summary, amount):
+    """Settle and close a run in the transaction already holding its dispatch fence."""
     debit(
         conn,
         run["company_id"],
@@ -204,7 +204,18 @@ def finish(conn, run, token, summary, amount):
     conn.execute(f"DELETE FROM {JOB} WHERE run_id=%s", (run["id"],))
 
 
-def assessment_review(conn, actor, run, token, item, assessment, *, native=False):
+def assessment_to_open(conn, actor, run_id, revision, assessment):
+    if conn.execute(
+        f"SELECT 1 FROM {REV} WHERE run_id=%s AND revision=%s", (run_id, revision)
+    ).fetchone():
+        return None
+    # Platform calls may outlast a lease period. The heartbeat must be able to
+    # update the dispatch row until the worker enters the product transaction.
+    stages.validate_access(actor, assessment)
+    return assessment
+
+
+def assessment_review(conn, run, token, item, assessment, *, native=False):
     revision = item["revision"]
     with conn.transaction():
         fence(conn, run["id"], token)
@@ -213,7 +224,8 @@ def assessment_review(conn, actor, run, token, item, assessment, *, native=False
             (run["id"], revision),
         ).fetchone()
         if not req:
-            stages.validate_access(actor, assessment)
+            if assessment is None:
+                raise RunError(409, "The existing review request is missing")
             req = conn.execute(
                 f"""INSERT INTO {REV} (id,run_id,revision,assessment,deadline)
                                    VALUES (%s,%s,%s,%s,clock_timestamp()+interval '7 days') RETURNING *""",
@@ -246,25 +258,23 @@ def assessment_review(conn, actor, run, token, item, assessment, *, native=False
         return req
 
 
-def approved_draft(conn, actor, run, token, req):
-    # Decision, opportunity version, membership and evidence all belong to this
-    # write. A stale worker cannot turn an older eligible assessment into a draft.
-    fence(conn, run["id"], token)
-    current = review_request(conn, run["id"])
+def authorize_draft(actor, req):
     if (
-        current["id"] != req["id"]
-        or current["decision"] != "approve"
-        or current["decided_at"] >= current["deadline"]
-        or not current["assessment"]["eligible"]
+        req["decided_at"] is None
+        or req["decided_at"] >= req["deadline"]
+        or not req["assessment"]["eligible"]
     ):
         raise RunError(
             409, "Approval no longer matches the current eligible assessment"
         )
-    reviewer = {"orgId": actor["orgId"], "userId": current["reviewer"]}
+    reviewer = {"orgId": actor["orgId"], "userId": req["reviewer"]}
     if platform.call(reviewer, "member", {})["role"] not in REVIEWERS:
         raise RunError(403, "The reviewer no longer has permission to approve")
-    stages.validate_access(reviewer, current["assessment"])
-    stages.validate_access(actor, current["assessment"])
+    stages.validate_access(reviewer, req["assessment"])
+    stages.validate_access(actor, req["assessment"])
+
+
+def approved_draft(conn, actor, run, req):
     oid = run["input"]["opportunityId"]
     opp = get_opportunity(conn, actor["orgId"], oid, lock=True)
     if opportunity_version(opp) != run["input"]["opportunityVersion"]:
@@ -305,6 +315,37 @@ def approved_draft(conn, actor, run, token, req):
     return summary
 
 
+def finish_assessment(conn, actor, run, token, req):
+    if req["decision"] == "approve":
+        authorize_draft(actor, req)
+    with conn.transaction():
+        fence(conn, run["id"], token)
+        # HTTP decisions and review creation also take this dispatch lock. The
+        # approved contents and the reviewer must still match the checked snapshot.
+        if review_request(conn, run["id"]) != req:
+            raise RunError(409, "The decision no longer matches the current assessment")
+        if req["decision"] == "approve":
+            summary = approved_draft(conn, actor, run, req)
+        else:
+            outcome = req["decision"]
+            if outcome == "revise" and req["revision"] == 3:
+                outcome = "revision_limit"
+            labels = {
+                "decline": "Assessment declined",
+                "expired": "Review expired",
+                "revision_limit": "Assessment revision limit reached",
+            }
+            if outcome not in labels:
+                raise RunError(409, "This review has no terminal decision")
+            summary = {
+                "headline": labels[outcome],
+                "outcome": outcome,
+                "revision": req["revision"],
+            }
+        finish(conn, run, summary, COST["qualify"])
+        return summary
+
+
 def qualify(conn, actor, run, token):
     feedback = None
     for revision in range(1, 4):
@@ -319,29 +360,14 @@ def qualify(conn, actor, run, token):
             "feedback": feedback,
         }
         assessment = run_item(conn, actor, run, token, item, [key], assessing=True)
-        req = assessment_review(conn, actor, run, token, item, assessment)
+        checked = assessment_to_open(conn, actor, run["id"], revision, assessment)
+        req = assessment_review(conn, run, token, item, checked)
         if req is None:  # This worker is free until a decision or the deadline.
             return
         if req["decision"] == "revise" and revision < 3:
             feedback = req["feedback"]
             continue
-        with conn.transaction():
-            if req["decision"] == "approve":
-                summary = approved_draft(conn, actor, run, token, req)
-            else:
-                outcome = (
-                    "revision_limit" if req["decision"] == "revise" else req["decision"]
-                )
-                summary = {
-                    "headline": {
-                        "revision_limit": "Assessment revision limit reached",
-                        "expired": "Review expired",
-                        "decline": "Assessment declined",
-                    }[outcome],
-                    "outcome": outcome,
-                    "revision": revision,
-                }
-            finish(conn, run, token, summary, COST["qualify"])
+        finish_assessment(conn, actor, run, token, req)
         return
 
 
@@ -381,4 +407,5 @@ def execute(conn, run_id, org_id, token):
         )
         amount = COST[kind]
     with conn.transaction():
-        finish(conn, run, token, summary, amount)
+        fence(conn, run["id"], token)
+        finish(conn, run, summary, amount)

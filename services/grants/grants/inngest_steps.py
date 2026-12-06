@@ -16,10 +16,11 @@ from .runtime import COST, JOB, OUTBOX, REV, RUN, RunError, step, uid
 from .worker import connect, renew
 from .workflow import (
     Superseded,
-    approved_draft,
     assessment_review,
+    assessment_to_open,
     fence,
     finish,
+    finish_assessment,
     receipt,
     run_item,
     save,
@@ -217,7 +218,8 @@ def complete(conn, target, run, token):
     else:
         summary = checkpoint_effect(conn, run, kind)
     with conn.transaction():
-        finish(conn, run, token, summary, amount)
+        fence(conn, run["id"], token)
+        finish(conn, run, summary, amount)
     return {"status": "completed"}
 
 
@@ -254,6 +256,7 @@ def assess(conn, target, run, token, revision, previous_request):
 
 def review_state(conn, target, run, token, revision, request_id=None):
     assessment = checkpoint_effect(conn, run, f"assess:{revision}")
+    checked = assessment_to_open(conn, actor(run), run["id"], revision, assessment)
     with conn.transaction():
         # On registration & every wake, read the product decision under the
         # same lock as the HTTP route. Event payloads never stand in for authorization.
@@ -274,11 +277,10 @@ def review_state(conn, target, run, token, revision, request_id=None):
             raise RunError(409, "Review does not match the active assessment")
         assessment_review(
             conn,
-            actor(run),
             run,
             token,
             {"revision": revision},
-            assessment,
+            checked,
             native=True,
         )
         req = conn.execute(
@@ -305,33 +307,13 @@ def review_state(conn, target, run, token, revision, request_id=None):
 
 
 def finish_review(conn, target, run, token, revision, request_id):
-    with conn.transaction():
-        fence(conn, run["id"], token)
-        req = conn.execute(
-            f"SELECT * FROM {REV} WHERE run_id=%s AND revision=%s AND id=%s",
-            (run["id"], revision, request_id),
-        ).fetchone()
-        if not req:
-            raise RunError(409, "The review request is missing")
-        if req["decision"] == "approve":
-            summary = approved_draft(conn, actor(run), run, token, req)
-        else:
-            outcome = req["decision"]
-            if outcome == "revise" and revision == 3:
-                outcome = "revision_limit"
-            labels = {
-                "decline": "Assessment declined",
-                "expired": "Review expired",
-                "revision_limit": "Assessment revision limit reached",
-            }
-            if outcome not in labels:
-                raise RunError(409, "This review has no terminal decision")
-            summary = {
-                "headline": labels[outcome],
-                "outcome": outcome,
-                "revision": revision,
-            }
-        finish(conn, run, token, summary, COST["qualify"])
+    req = conn.execute(
+        f"SELECT * FROM {REV} WHERE run_id=%s AND revision=%s AND id=%s",
+        (run["id"], revision, request_id),
+    ).fetchone()
+    if not req:
+        raise RunError(409, "The review request is missing")
+    summary = finish_assessment(conn, actor(run), run, token, req)
     return {"status": "completed", "outcome": summary["outcome"]}
 
 

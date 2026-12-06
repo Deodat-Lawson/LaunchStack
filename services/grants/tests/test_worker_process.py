@@ -17,9 +17,10 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 import psycopg
+from psycopg.rows import dict_row
+
 from grants.runtime import APP, CP, JOB, OPP, REV, RUN, SEC
 from grants.workflow import Superseded, fence
-from psycopg.rows import dict_row
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -547,6 +548,61 @@ class ProcessTests(unittest.TestCase):
         print(
             f"run {run}: paused during retrieval, successor rejected writer edit, "
             "resumed worker started zero model calls.",
+            flush=True,
+        )
+
+    def test_slow_approval_renews_and_successor_alone_opens_draft(self):
+        run = self.qualify()
+        original = self.worker()
+        request = self.pending(run, 1)
+        original.kill()
+        original.wait(timeout=3)
+        self.decide(run, request, "approve")
+        attempts = []
+        respond = self.fx.respond
+
+        def slow_role(actor, operation, payload):
+            if operation == "member" and actor["userId"] == self.reviewer["userId"]:
+                attempts.append(actor["userId"])
+                if len(attempts) == 1:
+                    self.fx.blocked.set()
+                    self.fx.release.wait(15)
+                else:
+                    time.sleep(1.5)  # The replacement must renew the one-second lease.
+            return respond(actor, operation, payload)
+
+        self.fx.respond = slow_role
+        interrupted = self.worker()
+        self.assertTrue(self.fx.blocked.wait(8))
+        first = self.db.execute(
+            f"SELECT lease_token,lease_until FROM {JOB} WHERE run_id=%s", (run,)
+        ).fetchone()
+        time.sleep(1.25)
+        next_lease = self.db.execute(
+            f"SELECT lease_token,lease_until,lease_until>clock_timestamp() AS fresh FROM {JOB} WHERE run_id=%s",
+            (run,),
+        ).fetchone()
+        self.assertTrue(next_lease["fresh"])
+        self.assertGreater(next_lease["lease_until"], first["lease_until"])
+        self.assertEqual(next_lease["lease_token"], first["lease_token"])
+        interrupted.kill()
+        interrupted.wait(timeout=3)
+        self.fx.release.set()
+        successor = self.worker()
+        self.assertNotEqual(interrupted.pid, successor.pid)
+        row = self.state(run, "completed")
+        self.assertEqual(row["summary"]["outcome"], "approved")
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(
+            self.scalar(
+                f"SELECT count(*) FROM {APP} WHERE opportunity_id=%s",
+                row["input"]["opportunityId"],
+            ),
+            1,
+        )
+        self.debit(run, 2000)
+        print(
+            f"run {run}: slow reviewer lookup renewed its one-second lease; killed PID {interrupted.pid}, replacement {successor.pid} approved one draft and debit.",
             flush=True,
         )
 

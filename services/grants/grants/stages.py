@@ -88,18 +88,7 @@ def find_funders(actor, overrides):
     if profile:
         for start in range(0, len(opportunities), 20):
             batch = opportunities[start : start + 20]
-            listing = "\n\n".join(
-                lines(
-                    "externalId: " + o["externalId"],
-                    "Title: " + o["title"],
-                    "Funder: " + o["funder"],
-                    o.get("closesOn") and "Closes: " + o["closesOn"],
-                    o.get("amountMax") and f"Award up to: {o['amountMax']}",
-                    o.get("eligibility") and "Eligibility: " + o["eligibility"][:600],
-                    o.get("summary") and "Summary: " + o["summary"][:900],
-                )
-                for o in batch
-            )
+            listing = describe_listings(batch)
             scores, _ = structured(
                 actor,
                 "funder_fit",
@@ -115,11 +104,35 @@ def find_funders(actor, overrides):
                 fits[score["externalId"]] = {
                     k: score[k] for k in ("score", "why", "concerns")
                 }
+    return {
+        **deps,
+        "plan": plan,
+        "sources": sources,
+        "scored": rank_listings(opportunities, fits),
+    }
+
+
+def describe_listings(batch):
+    return "\n\n".join(
+        lines(
+            "externalId: " + o["externalId"],
+            "Title: " + o["title"],
+            "Funder: " + o["funder"],
+            o.get("closesOn") and "Closes: " + o["closesOn"],
+            o.get("amountMax") and f"Award up to: {o['amountMax']}",
+            o.get("eligibility") and "Eligibility: " + o["eligibility"][:600],
+            o.get("summary") and "Summary: " + o["summary"][:900],
+        )
+        for o in batch
+    )
+
+
+def rank_listings(opportunities, fits):
     scored = [
         {"opportunity": o, "fit": fits.get(o["externalId"])} for o in opportunities
     ]
     scored.sort(key=lambda s: (s["fit"] or {}).get("score", -1), reverse=True)
-    return {**deps, "plan": plan, "sources": sources, "scored": scored}
+    return scored
 
 
 def extract(actor, app):
@@ -415,6 +428,10 @@ def compute(conn, actor, run, item):
     kind, args = run["kind"], run["input"] or {}
     validate_access(actor, dependencies())
     if kind == "funders":
+        if run.get("executor") == "inngest":
+            from .graph_discovery import discover
+
+            return discover(actor, args.get("funders", {}))
         return find_funders(actor, args.get("funders", {}))
     if kind == "qualify":
         row = conn.execute(
@@ -423,6 +440,10 @@ def compute(conn, actor, run, item):
         ).fetchone()
         if row is None:
             raise ValueError("Funder not found")
+        if run.get("executor") == "inngest":
+            from .graph import assess_opportunity
+
+            return assess_opportunity(actor, row, item.get("feedback"))
         return assess(actor, row, item.get("feedback"))
     app = conn.execute(
         """SELECT * FROM pdr_ai_v2_proposal_applications WHERE company_id=%s AND id=%s""",

@@ -74,6 +74,50 @@ def result(name, prompt):
             "summary": "The proposal names its sponsor and reports its reach.",
             "findings": [],
         }
+    if name == "grant_evidence_plan":
+        notice = prompt.split("GOVERNING NOTICE\n", 1)[1].split(
+            "\n\nREVIEWER FEEDBACK", 1
+        )[0]
+        notice = notice.splitlines()[0].partition(": ")[2] or notice
+        return {
+            "complete": True,
+            "criteria": [
+                {
+                    "criterionId": key,
+                    "noticeQuote": notice,
+                    "check": check,
+                    "query": query,
+                    "required": True,
+                }
+                for key, check, query in (
+                    (
+                        "sponsor",
+                        "Does the signed resolution identify the fiscal sponsor?",
+                        "signed resolution fiscal sponsor",
+                    ),
+                    (
+                        "coverage",
+                        "Does the sponsorship cover the literacy project?",
+                        "community literacy project fiscal sponsorship",
+                    ),
+                )
+            ],
+        }
+    if name == "grant_evidence_check":
+        cited = "River Trust" in prompt
+        return {
+            "observations": [
+                {
+                    "status": "met" if cited else "unknown",
+                    "reason": (
+                        "The signed resolution identifies River Trust as the project's fiscal sponsor."
+                        if cited
+                        else "The excerpts do not establish fiscal sponsorship."
+                    ),
+                    "cites": [1] if cited else [],
+                }
+            ]
+        }
     if name == "grant_assessment":
         return {
             "summary": "The board resolution names the fiscal sponsor.",
@@ -145,6 +189,8 @@ class Handler(BaseHTTPRequestHandler):
                         for s in [
                             "grant_request",
                             "grant_assessment",
+                            "grant_evidence_plan",
+                            "grant_evidence_check",
                             "section_draft",
                             "section_rewrite",
                             "application_review",
@@ -154,6 +200,12 @@ class Handler(BaseHTTPRequestHandler):
                         if s in prompt
                     ),
                     "",
+                )
+            if name in {"grant_evidence_plan", "grant_evidence_check"}:
+                prompt = next(
+                    m["content"]
+                    for m in reversed(body["messages"])
+                    if m["role"] == "user"
                 )
             text = json.dumps(result(name, prompt))
             message = {"role": "assistant", "content": text}

@@ -91,7 +91,7 @@ def profile_block(profile):
     )
 
 
-def passages(raw):
+def passages(raw, *, exact=False):
     evidence, seen = [], set()
     for row in raw:
         meta = row.get("metadata") or {}
@@ -104,7 +104,7 @@ def passages(raw):
         quote = quote if len(quote) <= 700 else quote[:699] + "…"
         page = meta.get("page") or row.get("pageNumber")
         version = meta.get("versionId")
-        key = (document, version, page, quote[:80].lower())
+        key = (document, version, page, quote if exact else quote[:80].lower())
         if key in seen:
             continue
         seen.add(key)

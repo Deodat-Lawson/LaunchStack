@@ -92,7 +92,32 @@ class Assessment(Output):
     findings: list[Eligibility]
 
 
+class EvidenceCriterion(Output):
+    criterionId: str
+    noticeQuote: str
+    check: str
+    query: str
+    required: bool
+
+
+class EvidencePlan(Output):
+    complete: bool
+    criteria: list[EvidenceCriterion]
+
+
+class Observation(Output):
+    status: Literal["met", "unmet", "unknown"]
+    reason: Annotated[str, Field(min_length=1, max_length=600)]
+    cites: Annotated[list[int], Field(max_length=4)]
+
+
+class EvidenceCheck(Output):
+    observations: Annotated[list[Observation], Field(max_length=6)]
+
+
 MODELS = {
+    "grant_evidence_plan": (EvidencePlan, "fast", 0.1),
+    "grant_evidence_check": (EvidenceCheck, "default", 0.1),
     "funder_plan": (Plan, "fast", 0.3),
     "funder_fit": (Scores, "fast", 0.2),
     "grant_request": (Extracted, "fast", 0.1),
@@ -123,7 +148,17 @@ def inline_schema(model):
     return resolve(schema)
 
 
-def structured(actor, name, system, user, dependencies, *, call_key=None):
+def structured(
+    actor,
+    name,
+    system,
+    user,
+    dependencies,
+    *,
+    call_key=None,
+    max_tokens=None,
+    timeout_ms=None,
+):
     model, route, temperature = MODELS[name]
     reply = call(
         actor,
@@ -138,6 +173,8 @@ def structured(actor, name, system, user, dependencies, *, call_key=None):
             "documentIds": dependencies["sourceDocumentIds"],
             "requireAll": dependencies["requireAll"],
             "callKey": call_key or name,
+            **({"maxTokens": max_tokens} if max_tokens else {}),
+            **({"timeoutMs": timeout_ms} if timeout_ms else {}),
         },
     )
     try:

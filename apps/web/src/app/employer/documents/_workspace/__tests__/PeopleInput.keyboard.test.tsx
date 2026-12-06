@@ -11,7 +11,7 @@ import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 
 import { PeopleInput, type PickedEntry } from "../access/PeopleInput";
-import { resetPrincipalDirectory } from "../access/principalDirectory";
+import { entryKey, resetPrincipalDirectory } from "../access/principalDirectory";
 
 const PRINCIPALS = {
     users: [
@@ -20,7 +20,7 @@ const PRINCIPALS = {
         { id: 4, authUserId: "auth-4", name: "Dev Viewer", email: "viewer@launchstack.test" },
     ],
     groups: [{ id: 7, name: "Design" }],
-    roles: [],
+    roles: [] as { slug: string; name: string }[],
 };
 
 const fetchMock = jest.fn(async (url: string) => {
@@ -43,10 +43,12 @@ function Field({
     browse = false,
     onSubmit = jest.fn(),
     onEscape = jest.fn(),
+    present,
 }: {
     browse?: boolean;
     onSubmit?: () => void;
     onEscape?: () => void;
+    present?: ReadonlySet<string>;
 }) {
     const [value, setValue] = useState<PickedEntry[]>([]);
     return (
@@ -55,6 +57,7 @@ function Field({
                 value={value}
                 onChange={setValue}
                 exclude={new Set()}
+                present={present}
                 onSubmit={onSubmit}
                 onEscape={onEscape}
                 browse={browse}
@@ -133,5 +136,30 @@ describe("PeopleInput from the keyboard", () => {
         await user.keyboard("{ArrowDown}");
         expect(await screen.findAllByRole("option")).toHaveLength(4);
         expect(input).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("lists someone who already has access as such, and Enter then adds no one, not the role below", async () => {
+        PRINCIPALS.roles = [{ slug: "viewer", name: "Viewer" }];
+        try {
+            const user = userEvent.setup();
+            render(<Field present={new Set([entryKey("user", "4")])} />);
+
+            await user.keyboard("vi");
+            const has = await screen.findByRole("option", { name: /Dev Viewer/ });
+            expect(has).toHaveAttribute("aria-disabled", "true");
+            expect(has).toHaveTextContent("Has access");
+            expect(screen.getByRole("option", { name: /Viewer\s*Role/ })).toBeInTheDocument();
+
+            // Nothing is chosen: Enter adds no one, and a click on them does nothing.
+            await user.keyboard("{Enter}");
+            await user.click(has);
+            expect(picked()).toBe("");
+
+            // The role is still there for whoever means it: ↓, then Enter.
+            await user.keyboard("{ArrowDown}{Enter}");
+            expect(picked()).toBe("Viewer");
+        } finally {
+            PRINCIPALS.roles = [];
+        }
     });
 });

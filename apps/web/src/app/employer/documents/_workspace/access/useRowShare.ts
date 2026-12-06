@@ -25,6 +25,7 @@ import type { ItemAccessView, ShareChange, ShareRows, SharePrincipalView } from 
 import type { PickedEntry } from "./PeopleInput";
 import type { RowShareHandler, RowShareTarget } from "./ShareBox";
 import { namesForToast, shareOutcome } from "./shareWords";
+import { forgetShareStates } from "./shareStateCache";
 
 /** How long the confirmation (and its Undo) stays up. */
 const UNDO_MS = 8000;
@@ -121,6 +122,7 @@ export function useRowShare({
             }).then(
                 change => {
                     patchAccess(change);
+                    forgetShareStates();
                     onChanged?.(target);
                     const outcome = shareOutcome(
                         t,
@@ -130,7 +132,12 @@ export function useRowShare({
                     );
                     if (outcome.kind === "already") {
                         // Nothing to undo: the confirmation says so instead.
-                        toast.info(outcome.text, { id: toastId, description: target.name });
+                        // `action: undefined` takes the Undo off: an update keeps what it doesn't name.
+                        toast.info(outcome.text, {
+                            id: toastId,
+                            description: target.name,
+                            action: undefined,
+                        });
                     } else if (change.added.length + change.raised.length !== people.length) {
                         // Some had it already: name only who the share changed.
                         toast.success(outcome.text, {
@@ -147,6 +154,7 @@ export function useRowShare({
                     toast.error(errorMessage(err, t("box.shareFailed", { name: target.name })), {
                         id: toastId,
                         description: undefined,
+                        action: undefined,
                     });
                     return null;
                 }
@@ -161,6 +169,7 @@ export function useRowShare({
                         set: change.raised.map(r => ({ ...refOf(r), level: r.from })),
                     });
                     patchAccess(back);
+                    forgetShareStates();
                     onChanged?.(target);
                     toast(t("box.undone"), { description: target.name });
                 } catch {

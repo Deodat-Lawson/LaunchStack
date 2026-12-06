@@ -37,14 +37,23 @@ describe("matchDirectory", () => {
         expect(matchDirectory(ENTRIES, "   ", none)).toEqual([]);
     });
 
-    it("puts a name that starts with the query first, then a word start, then anywhere", () => {
-        // "ad": Ada (name start), Dev Admin (word start), Madeleine (inside), Admins (role, name start).
+    it("puts people who match at a word start first, then groups and roles, then anywhere", () => {
+        // "ad": Ada (name start), Dev Admin (word start), Admins (role, name start), Madeleine (inside).
         expect(names(matchDirectory(ENTRIES, "ad", none))).toEqual([
             "Ada Lovelace",
-            "Admins",
             "Dev Admin",
+            "Admins",
             "Madeleine Ng",
         ]);
+    });
+
+    it("never lets a role that starts with the query beat a person it names: Enter picks the person", () => {
+        const entries: DirectoryEntry[] = [
+            { principalType: "role", principalId: "admin", principalName: "Admin" },
+            user(2, "Dev Admin", "admin@launchstack.test"),
+        ];
+        expect(names(matchDirectory(entries, "ad", none))[0]).toBe("Dev Admin");
+        expect(names(matchDirectory(entries, "admin", none))).toEqual(["Dev Admin", "Admin"]);
     });
 
     it("matches on email, and ignores case", () => {

@@ -387,7 +387,8 @@
       "addMore": "继续添加…",
       "keysHint": "↑ ↓ 选择 · Enter 添加",
       "group": "群组",
-      "role": "角色"
+      "role": "角色",
+      "hasAccess": "已有权限"
     },
     "box": {
       "title": "共享“{name}”",

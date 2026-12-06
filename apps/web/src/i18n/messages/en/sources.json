@@ -33,8 +33,7 @@
     "empty": "Nothing here. <add>Add a source</add>.",
     "selectedAsContext": "<b>{count}</b> <dim>selected as context</dim>",
     "clear": "clear",
-    "sharedFrom": "from {name}",
-    "sharedFromHint": "{name} shared this with you"
+    "sharedFrom": "from {name}"
   },
   "railCommands": {
     "workspaceNav": "Workspace",

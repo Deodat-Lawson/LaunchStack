@@ -77,6 +77,12 @@ import { chatShareAdapter } from "./chatShareAdapter";
 import { keepOpenWhileTyping, PeopleInput, type PickedEntry } from "./PeopleInput";
 import { entryKey as principalKey } from "./principalDirectory";
 import { saveToast } from "./shareWords";
+import {
+    forgetShareStates,
+    rebaseShareEdits,
+    recallShareState,
+    rememberShareState,
+} from "./shareStateCache";
 
 // ---------------------------------------------------------------------------
 // Contract
@@ -719,12 +725,7 @@ function PublicLinkSection({
 // Component
 // ---------------------------------------------------------------------------
 
-/**
- * What each thing's dialog last loaded, for this page. Opening it again shows
- * that at once while the fresh answer loads (and replaces it, unless you have
- * started changing things).
- */
-const lastLoaded = new Map<string, ShareState>();
+const NOBODY: ReadonlySet<string> = new Set();
 
 function targetKey(target: ShareTarget): string {
     return target.kind === "folder" ? `folder:${target.path}` : `${target.kind}:${target.id}`;
@@ -771,15 +772,23 @@ export function ShareDialog({
     );
     const publicLink = usePublicLink(target?.kind === "document" ? target.id : null);
 
-    /** Has the person changed anything since it opened? A late load then leaves their edits alone. */
+    /** Has the person changed anything since it opened? A late load then carries their changes onto it. */
     const touched = useRef(false);
+    /** Has this opening's fresh load landed? Save waits for it, so it never writes over what it hasn't seen. */
+    const [current, setCurrent] = useState(false);
 
     useEffect(() => {
         if (!target || !use) return;
         let cancelled = false;
         const key = targetKey(target);
-        const cached = adapter ? undefined : lastLoaded.get(key);
+        // What was last loaded shows at once; the fresh answer replaces it.
+        const cached = adapter ? undefined : recallShareState<ShareState>(key);
+        const base = {
+            general: cached?.general ?? ("restricted" as const),
+            grants: cached?.grants ?? [],
+        };
         touched.current = false;
+        setCurrent(false);
         setLoading(!cached);
         setError(null);
         setSaved(cached ?? null);
@@ -790,15 +799,22 @@ export function ShareDialog({
             try {
                 const state = await use.load(target);
                 if (cancelled) return;
-                if (!adapter) lastLoaded.set(key, state);
-                if (touched.current) {
-                    // Keep their edits; the saved state is what "dirty" compares to.
-                    setSaved(state);
-                    return;
-                }
+                if (!adapter) rememberShareState(key, state);
                 setSaved(state);
-                setGeneral(state.general);
-                setGrants(state.grants);
+                if (touched.current) {
+                    // They started before it landed: carry what they changed
+                    // onto what the server says, never over it.
+                    setGrants(
+                        edited =>
+                            rebaseShareEdits(base, { general: base.general, grants: edited }, state)
+                                .grants
+                    );
+                    setGeneral(edited => (edited !== base.general ? edited : state.general));
+                } else {
+                    setGeneral(state.general);
+                    setGrants(state.grants);
+                }
+                setCurrent(true);
             } catch (err) {
                 if (!cancelled) setError(errorMessage(err, t("share.loadError")));
             } finally {
@@ -930,7 +946,7 @@ export function ShareDialog({
                     nameOf,
                 })
             );
-            lastLoaded.delete(targetKey(target));
+            forgetShareStates();
             onSaved?.(rows ?? undefined);
             onClose();
         } catch (err) {
@@ -994,7 +1010,8 @@ export function ShareDialog({
                             <PeopleInput
                                 value={[]}
                                 onChange={next => next.forEach(addGrant)}
-                                exclude={excluded}
+                                exclude={NOBODY}
+                                present={excluded}
                                 disabled={saving}
                                 browse
                             />
@@ -1232,9 +1249,10 @@ export function ShareDialog({
                                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                                     <Select
                                         value={general}
-                                        onValueChange={value =>
-                                            setGeneral(value === "open" ? "open" : "restricted")
-                                        }
+                                        onValueChange={value => {
+                                            touched.current = true;
+                                            setGeneral(value === "open" ? "open" : "restricted");
+                                        }}
                                         disabled={!canManage || saving}
                                     >
                                         <SelectTrigger
@@ -1290,7 +1308,7 @@ export function ShareDialog({
                             <Button
                                 ref={saveRef}
                                 onClick={() => void save()}
-                                disabled={!dirty || saving || loading}
+                                disabled={!dirty || saving || loading || !current}
                             >
                                 {saving ? tc("status.saving") : tc("actions.save")}
                             </Button>

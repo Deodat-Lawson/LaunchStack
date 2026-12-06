@@ -98,17 +98,21 @@ function ShareBoxBody({
     const [level, setLevel] = useState<GrantLevel>("view");
     const { directory } = usePrincipalDirectory();
 
-    // Who already has it (as far as the row knows), and you: not offered again.
+    // You: never offered.
     const exclude = useMemo(() => {
         const keys = new Set<string>();
-        for (const p of access?.people ?? []) keys.add(entryKey(p.principalType, p.principalId));
         for (const e of directory?.entries ?? []) {
             if (e.principalType === "user" && e.authUserId && e.authUserId === selfAuthId) {
                 keys.add(entryKey(e.principalType, e.principalId));
             }
         }
         return keys;
-    }, [access, directory, selfAuthId]);
+    }, [directory, selfAuthId]);
+    // Who already has it, as far as the row knows: listed as "Has access".
+    const present = useMemo(
+        () => new Set((access?.people ?? []).map(p => entryKey(p.principalType, p.principalId))),
+        [access]
+    );
 
     const share = () => {
         if (picked.length === 0) return;
@@ -143,6 +147,7 @@ function ShareBoxBody({
                 value={picked}
                 onChange={setPicked}
                 exclude={exclude}
+                present={present}
                 onSubmit={share}
                 onEscape={onClose}
                 autoFocus

@@ -78,10 +78,13 @@ export function PrincipalFace({
     );
 }
 
+const NOBODY: ReadonlySet<string> = new Set();
+
 export function PeopleInput({
     value,
     onChange,
     exclude,
+    present = NOBODY,
     onSubmit,
     onEscape,
     autoFocus = false,
@@ -98,8 +101,15 @@ export function PeopleInput({
 }: {
     value: readonly PickedEntry[];
     onChange: (next: PickedEntry[]) => void;
-    /** `entryKey(type, id)` of everyone who already has access. */
+    /** `entryKey(type, id)` of whoever is never offered (you). */
     exclude: ReadonlySet<string>;
+    /**
+     * `entryKey(type, id)` of whoever already has access: listed when their
+     * name is typed, marked "Has access", and never picked — so typing "vi"
+     * for Dev Viewer, who has it, shows that instead of offering only the
+     * Viewer role for Enter to pick.
+     */
+    present?: ReadonlySet<string>;
     /** Enter on an empty box with names picked. */
     onSubmit?: () => void;
     /** Escape on an empty box. */
@@ -124,11 +134,14 @@ export function PeopleInput({
     const listId = useId();
     const optionId = (i: number) => `${listId}-o${i}`;
 
+    const typed = query.trim().length > 0;
     const taken = useMemo(() => {
         const keys = new Set(exclude);
         for (const v of value) keys.add(entryKey(v.principalType, v.principalId));
+        // Browsing with nothing typed offers only who can still be added.
+        if (!typed) for (const k of present) keys.add(k);
         return keys;
-    }, [exclude, value]);
+    }, [exclude, value, present, typed]);
     const { matches, loading, error } = useDirectoryMatches(
         query,
         taken,
@@ -146,11 +159,24 @@ export function PeopleInput({
         )
     );
 
-    // A new query starts at the best match.
-    useEffect(() => setActive(0), [query]);
-    useEffect(() => {
-        if (active >= matches.length && matches.length > 0) setActive(matches.length - 1);
-    }, [active, matches.length]);
+    const pickable = (i: number) => {
+        const m = matches[i];
+        return m !== undefined && !present.has(entryKey(m.principalType, m.principalId));
+    };
+    // New matches start at the best one, unless that one already has access:
+    // then nothing is chosen, and Enter adds no one they didn't point at.
+    const matchKey = matches.map(m => entryKey(m.principalType, m.principalId)).join("|");
+    const topPickable = pickable(0);
+    useEffect(() => setActive(topPickable ? 0 : -1), [query, matchKey, topPickable]);
+    /** The next match that can be added, `step` (±1) from `from`, wrapping; -1 if none. */
+    const nextPickable = (from: number, step: 1 | -1) => {
+        const n = matches.length;
+        for (let k = 1; k <= n; k++) {
+            const i = (((from + step * k) % n) + n) % n;
+            if (pickable(i)) return i;
+        }
+        return -1;
+    };
 
     const nameOf = (e: PickedEntry) =>
         e.principalType === "role"
@@ -181,16 +207,16 @@ export function PeopleInput({
                 }
                 if (!open || matches.length === 0) return;
                 e.preventDefault();
-                setActive(i => (i + 1) % matches.length);
+                setActive(i => nextPickable(i < 0 ? -1 : i, 1));
                 return;
             case "ArrowUp":
                 if (!open || matches.length === 0) return;
                 e.preventDefault();
-                setActive(i => (i - 1 + matches.length) % matches.length);
+                setActive(i => nextPickable(i < 0 ? 0 : i, -1));
                 return;
             case "Enter": {
                 e.preventDefault();
-                const choice = open ? matches[active] : undefined;
+                const choice = open && pickable(active) ? matches[active] : undefined;
                 if (choice) pick(choice);
                 else if (!query.trim() && value.length > 0) onSubmit?.();
                 return;
@@ -278,7 +304,7 @@ export function PeopleInput({
                     aria-autocomplete="list"
                     aria-expanded={open}
                     aria-controls={listId}
-                    aria-activedescendant={open && matches[active] ? optionId(active) : undefined}
+                    aria-activedescendant={open && pickable(active) ? optionId(active) : undefined}
                     autoComplete="off"
                     spellCheck={false}
                     data-people-input="true"
@@ -316,17 +342,22 @@ export function PeopleInput({
                                 const name = nameOf(m);
                                 const email =
                                     m.email && m.email !== m.principalName ? m.email : null;
+                                const has = present.has(key);
                                 return (
                                     <div
                                         key={key}
                                         id={optionId(i)}
                                         role="option"
                                         aria-selected={i === active}
+                                        aria-disabled={has || undefined}
                                         data-testid={`people-option-${key}`}
-                                        onMouseEnter={() => setActive(i)}
-                                        onClick={() => pick(m)}
+                                        onMouseEnter={has ? undefined : () => setActive(i)}
+                                        onClick={has ? undefined : () => pick(m)}
                                         className={cn(
-                                            "text-ink flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[13px]",
+                                            "flex items-center gap-2 px-2.5 py-1.5 text-[13px]",
+                                            has
+                                                ? "text-ink-3 cursor-default"
+                                                : "text-ink cursor-pointer",
                                             i === active && "bg-brand-soft text-brand-ink"
                                         )}
                                     >
@@ -338,7 +369,11 @@ export function PeopleInput({
                                             }
                                         />
                                         <span className="truncate">{name}</span>
-                                        {email ? (
+                                        {has ? (
+                                            <span className="text-ink-3 ml-auto shrink-0 text-[12px]">
+                                                {t("hasAccess")}
+                                            </span>
+                                        ) : email ? (
                                             <span className="text-ink-3 truncate text-[12px]">
                                                 {email}
                                             </span>

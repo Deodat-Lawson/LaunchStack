@@ -76,6 +76,7 @@ import {
 import { useFolderCollapse } from "./useFolderCollapse";
 import { RowPeople } from "./access/RowPeople";
 import { RowShareButton, type RowShareHandler, type RowShareTarget } from "./access/ShareBox";
+import { preloadPrincipalDirectory } from "./access/principalDirectory";
 
 /** What is being dragged over the rail: a source into a folder, or a folder into a folder. */
 type RailDrag = { kind: "source"; id: string } | { kind: "folder"; path: string };
@@ -319,7 +320,11 @@ function SourceRow({
         <div
             data-testid={`source-row-${source.id}`}
             {...ctxTarget}
-            onMouseEnter={() => setHover(true)}
+            onMouseEnter={() => {
+                setHover(true);
+                // The people list is on its way before the share icon is clicked.
+                if (share) void preloadPrincipalDirectory();
+            }}
             onMouseLeave={() => setHover(false)}
             style={{
                 display: "flex",
@@ -561,7 +566,10 @@ function FolderHeader({
                 onDragStart?.();
             }}
             onDragEnd={onDragEnd}
-            onMouseEnter={() => setHover(true)}
+            onMouseEnter={() => {
+                setHover(true);
+                if (share) void preloadPrincipalDirectory();
+            }}
             onMouseLeave={() => setHover(false)}
             style={{
                 display: "flex",
@@ -1403,6 +1411,7 @@ export function SourceRail({
                     onDeleteFolder && manages ? () => onDeleteFolder(folderFor(path)) : undefined,
                 onShare:
                     onShareFolder && !isUnfiled ? () => onShareFolder(folderFor(path)) : undefined,
+                shareFirst: manages,
                 onSelectAll: add => {
                     setSelected(prev => {
                         if (add) {

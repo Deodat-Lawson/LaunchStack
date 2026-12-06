@@ -387,7 +387,8 @@
       "addMore": "Add more…",
       "keysHint": "↑ ↓ to move · Enter to add",
       "group": "Group",
-      "role": "Role"
+      "role": "Role",
+      "hasAccess": "Has access"
     },
     "box": {
       "title": "Share “{name}”",

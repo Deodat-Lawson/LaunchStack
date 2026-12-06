@@ -33,8 +33,7 @@
     "empty": "这里还没有内容。<add>添加来源</add>。",
     "selectedAsContext": "<dim>已选择</dim> <b>{count}</b> <dim>个作为上下文</dim>",
     "clear": "清除",
-    "sharedFrom": "来自 {name}",
-    "sharedFromHint": "{name} 与你共享了此文件"
+    "sharedFrom": "来自 {name}"
   },
   "railCommands": {
     "workspaceNav": "工作区",

@@ -78,9 +78,11 @@ export function directoryFrom(
 const KIND_ORDER: Record<PrincipalType, number> = { user: 0, group: 1, role: 2 };
 
 /**
- * The entries `query` matches, best first: a name that starts with it, then
- * one with a word that starts with it, then anywhere (an email counts as a
- * word start). People before groups before roles within each rank. An empty
+ * The entries `query` matches, best first. A person whose name, any word of
+ * it, or email starts with it comes before any group or role: "ad" + Enter
+ * picks Dev Admin, not everyone with the Admin role. Then groups and roles
+ * that start with it, then anything that has it anywhere. Within a step: a
+ * name that starts with it, then a word that does, then by name. An empty
  * query matches nothing — the list only opens once you type.
  */
 export function matchDirectory(
@@ -132,8 +134,13 @@ function rankDirectory(
         else continue;
         ranked.push({ entry, rank });
     }
+    // A person who matches at a word start outranks a group or role that
+    // matches better: sharing is mostly with people, and a role is many.
+    const step = (r: { entry: DirectoryEntry; rank: number }) =>
+        r.rank === 2 ? 2 : r.entry.principalType === "user" ? 0 : 1;
     ranked.sort(
         (a, b) =>
+            step(a) - step(b) ||
             a.rank - b.rank ||
             KIND_ORDER[a.entry.principalType] - KIND_ORDER[b.entry.principalType] ||
             a.entry.principalName.localeCompare(b.entry.principalName)

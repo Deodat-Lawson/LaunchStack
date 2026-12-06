@@ -25,4 +25,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
     );
 };
 
-export { Toaster };
+/**
+ * Is `target` inside a toast? A tap on a toast's Undo is not a tap "outside"
+ * an open sheet or dialog: it must not close it.
+ */
+function isToastTarget(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
+}
+
+export { isToastTarget, Toaster };

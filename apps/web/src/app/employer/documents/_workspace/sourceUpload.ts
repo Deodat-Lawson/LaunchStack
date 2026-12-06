@@ -136,6 +136,9 @@ export async function registerDocument(params: {
     url: string;
     provider: "s3" | "database";
     category: string;
+    expectedFolderId?: number;
+    expectExistingFolder?: boolean;
+    expectedFolderPath?: string;
     /** The source's name in the library, when it should not be the file's name. */
     documentName?: string;
     /**
@@ -149,6 +152,9 @@ export async function registerDocument(params: {
     const body: Record<string, unknown> = {
         documentName: params.documentName ?? params.file.name,
         category: params.category,
+        expectedFolderId: params.expectedFolderId,
+        expectExistingFolder: params.expectExistingFolder,
+        expectedFolderPath: params.expectedFolderPath,
         documentUrl: params.url,
         storageType: params.provider,
         mimeType: params.mimeType ?? (params.file.type || "application/octet-stream"),

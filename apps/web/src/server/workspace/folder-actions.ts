@@ -64,6 +64,7 @@ async function folderIdOf(
         .select({ id: category.id })
         .from(category)
         .where(and(eq(category.companyId, companyId), eq(category.name, path)))
+        .orderBy(category.id)
         .limit(1);
     return row ? Number(row.id) : null;
 }
@@ -86,7 +87,12 @@ async function availablePath(ctx: Actor, path: string): Promise<string> {
 export async function createFolderAs(
     ctx: Actor,
     rawPath: string
-): Promise<{ path: string; created: string[]; renamedTo: string | null }> {
+): Promise<{
+    path: string;
+    created: string[];
+    renamedTo: string | null;
+    categoryId: number | null;
+}> {
     const asked = normalizeFolderPath(rawPath);
     const parent = folderParentPath(asked);
     if (parent && !(await canEditFolderPath(ctx, parent))) {
@@ -94,15 +100,18 @@ export async function createFolderAs(
     }
     const path = await availablePath(ctx, asked);
     const owner = ownerOf(ctx);
+    let categoryId: number | null = null;
     const result = await createFolder(ctx.companyId, path, async (tx, paths) => {
         await applyFolderCreationDefaults(tx, owner, paths);
         if (paths.length > 0) {
+            const targetId = await folderIdOf(tx, ctx.companyId, path);
+            if (paths.includes(path)) categoryId = targetId;
             await recordActivity(tx, {
                 companyId: ctx.companyId,
                 actorUserId: ctx.authUserId,
                 verb: "created_folder",
                 targetType: "folder",
-                targetId: await folderIdOf(tx, ctx.companyId, path),
+                targetId,
                 targetLabel: folderLeafName(path),
                 targetPath: path,
             });
@@ -116,7 +125,7 @@ export async function createFolderAs(
         targetId: path,
         detail: { name: path },
     });
-    return { ...result, renamedTo: path === asked ? null : path };
+    return { ...result, renamedTo: path === asked ? null : path, categoryId };
 }
 
 export async function renameFolderAs(

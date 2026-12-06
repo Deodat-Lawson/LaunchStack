@@ -73,6 +73,7 @@ function mount(defaultCategory: string) {
             initialTab="folder"
             defaultCategory={defaultCategory}
             folders={["Q4 planning", "Unfiled"]}
+            folderIds={{ "Q4 planning": 42 }}
             folderAccess={{ "Q4 planning": shared }}
             onUploaded={onUploaded}
             onQueued={onQueued}
@@ -117,6 +118,13 @@ describe("uploading a folder", () => {
         expect(
             mockRegister.mock.calls.map(([p]) => (p as { category: string }).category).sort()
         ).toEqual(["Q4 planning/Q3 data", "Q4 planning/Q3 data/raw"]);
+        for (const [params] of mockRegister.mock.calls) {
+            expect(params).toMatchObject({
+                expectedFolderId: 42,
+                expectExistingFolder: true,
+                expectedFolderPath: "Q4 planning",
+            });
+        }
     });
 
     it("puts it at the top level, private to you, when there is no destination folder", async () => {

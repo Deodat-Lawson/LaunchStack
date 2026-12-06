@@ -424,12 +424,14 @@ function FolderPicker({
 
     const create = () => {
         const made = onCreate?.(candidate);
-        pick(candidate);
+        // Select the authoritative result only after creation completes.
         // A taken name comes back as "Name (2)": save there.
         if (made instanceof Promise) {
             void made.then(actual => {
-                if (actual && actual !== candidate) onChange(actual);
+                if (actual) pick(actual);
             });
+        } else if (made !== null) {
+            pick(typeof made === "string" ? made : candidate);
         }
     };
 

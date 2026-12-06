@@ -48,7 +48,7 @@ import {
     userCompanyMemberships,
     users,
 } from "~/server/db/schema";
-import { descendantPattern } from "~/server/folders";
+import { descendantPattern, lockFolderNamespace } from "~/server/folders";
 import { deleteDocumentCore } from "~/server/services/document-delete";
 import type { Tx } from "~/server/workspace/db-types";
 
@@ -196,11 +196,32 @@ async function deleteMailboxes(
     const inMailbox = (path: string | null) =>
         mailboxes.some(mailbox => isFolderOrDescendant(normalizeFolderPath(path), mailbox));
 
-    let documents = 0;
-    const mail = await tx
+    // Share the folder mutation order: namespace, categories by ID, then documents by ID.
+    // Offboarding and the late-sync sweep must both fence intake before touching documents.
+    await lockFolderNamespace(tx, companyId, [...mailboxes]);
+    const folderCandidates = await tx
+        .select({ id: category.id, name: category.name })
+        .from(category)
+        .where(and(eq(category.companyId, companyId), underAMailboxRoot(category.name)));
+    const folderIds = folderCandidates.filter(row => inMailbox(row.name)).map(row => row.id);
+    const lockedFolders = await tx
+        .select({ id: category.id, name: category.name })
+        .from(category)
+        .where(inArray(category.id, folderIds))
+        .orderBy(category.id)
+        .for("update");
+    const candidates = await tx
         .select({ id: document.id, category: document.category })
         .from(document)
         .where(and(eq(document.companyId, companyId), underAMailboxRoot(document.category)));
+    const documentIds = candidates.filter(row => inMailbox(row.category)).map(row => row.id);
+    const mail = await tx
+        .select({ id: document.id, category: document.category })
+        .from(document)
+        .where(inArray(document.id, documentIds))
+        .orderBy(document.id)
+        .for("update");
+    let documents = 0;
     const traceId = randomUUID();
     for (const doc of mail) {
         if (!inMailbox(doc.category)) continue;
@@ -226,11 +247,7 @@ async function deleteMailboxes(
     }
 
     // Folder settings and grants cascade with the category rows.
-    const folderRows = await tx
-        .select({ id: category.id, name: category.name })
-        .from(category)
-        .where(and(eq(category.companyId, companyId), underAMailboxRoot(category.name)));
-    const doomed = folderRows.filter(row => inMailbox(row.name)).map(row => row.id);
+    const doomed = lockedFolders.filter(row => inMailbox(row.name)).map(row => row.id);
     if (doomed.length > 0) await tx.delete(category).where(inArray(category.id, doomed));
     return { documents, folders: doomed.length };
 }

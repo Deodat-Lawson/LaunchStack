@@ -1628,9 +1628,13 @@ export function WorkspaceShell() {
      * the person is told why.
      */
     const createFolderAt = useCallback(
-        async (path: string): Promise<{ failure: string | null; path: string }> => {
+        async (
+            path: string
+        ): Promise<{ failure: string | null; path: string; categoryId: number | null }> => {
             let actual = path;
+            let categoryId: number | null = null;
             const failure = await folderRequest("POST", { path }, data => {
+                categoryId = typeof data.categoryId === "number" ? data.categoryId : null;
                 if (typeof data.renamedTo === "string" && data.renamedTo) {
                     actual = data.renamedTo;
                     toast.info(t("shell.folderCreated", { name: folderLeafName(actual) }), {
@@ -1640,7 +1644,7 @@ export function WorkspaceShell() {
                     });
                 }
             });
-            return { failure, path: actual };
+            return { failure, path: actual, categoryId };
         },
         [folderRequest, t]
     );
@@ -3264,13 +3268,16 @@ export function WorkspaceShell() {
                     ) ?? UNFILED_FOLDER
                 }
                 folders={uploadFolderPaths}
+                folderIds={Object.fromEntries(folders.map(f => [f.name, f.categoryId ?? null]))}
                 onCreateFolder={
                     canAddFolders
                         ? async path => {
                               const made = await createFolderAt(path);
                               if (made.failure) toast.error(made.failure);
                               // The picker selects the folder that was really made.
-                              return made.failure ? null : made.path;
+                              return made.failure
+                                  ? null
+                                  : { path: made.path, categoryId: made.categoryId };
                           }
                         : undefined
                 }

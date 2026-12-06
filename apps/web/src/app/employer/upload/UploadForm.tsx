@@ -33,6 +33,8 @@ interface DocumentFile {
     file: File;
     title: string;
     category: string;
+    expectedFolderId?: number;
+    expectExistingFolder?: boolean;
     uploadDate: string;
     processingMethod: string;
     storageMethod: string;
@@ -43,6 +45,8 @@ interface DocumentFile {
 
 interface BatchSettings {
     category: string;
+    expectedFolderId?: number;
+    expectExistingFolder?: boolean;
     processingMethod: string;
     uploadDate: string;
     storageMethod: string;
@@ -220,6 +224,8 @@ const UploadForm: React.FC<UploadFormProps> = ({
             file,
             title: file.name.replace(/\.[^/.]+$/, ""),
             category: batchSettings.category,
+            expectedFolderId: batchSettings.expectedFolderId,
+            expectExistingFolder: batchSettings.expectExistingFolder,
             uploadDate: batchSettings.uploadDate,
             processingMethod: batchSettings.processingMethod,
             storageMethod: batchSettings.storageMethod,
@@ -417,7 +423,18 @@ const UploadForm: React.FC<UploadFormProps> = ({
         toast.success(t("removed"));
     };
 
+    const folderSelection = (path: string) => {
+        const folder = categories.find(folder => folder.name === path);
+        const id = Number(folder?.id);
+        return {
+            expectedFolderId: Number.isSafeInteger(id) && id > 0 ? id : undefined,
+            expectExistingFolder: Boolean(folder),
+        };
+    };
+
     const updateDocument = (id: string, updates: Partial<DocumentFile>) => {
+        if (updates.category !== undefined)
+            updates = { ...updates, ...folderSelection(updates.category) };
         setDocuments(prev => prev.map(d => (d.id === id ? { ...d, ...updates } : d)));
     };
 
@@ -426,6 +443,8 @@ const UploadForm: React.FC<UploadFormProps> = ({
             prev.map(d => ({
                 ...d,
                 category: batchSettings.category,
+                expectedFolderId: batchSettings.expectedFolderId,
+                expectExistingFolder: batchSettings.expectExistingFolder,
                 processingMethod: batchSettings.processingMethod,
                 uploadDate: batchSettings.uploadDate,
                 storageMethod: batchSettings.storageMethod,
@@ -524,6 +543,8 @@ const UploadForm: React.FC<UploadFormProps> = ({
         const body: Record<string, unknown> = {
             documentName: doc.title,
             category: doc.category,
+            expectedFolderId: doc.expectedFolderId,
+            expectExistingFolder: doc.expectExistingFolder,
             documentUrl: fileUrl,
             storageType: resolvedStorageType,
             mimeType,
@@ -918,7 +939,15 @@ const UploadForm: React.FC<UploadFormProps> = ({
                 <UploadSettings
                     categories={categories}
                     batchSettings={batchSettings}
-                    onBatchSettingsChange={setBatchSettings}
+                    onBatchSettingsChange={settings =>
+                        setBatchSettings(previous => {
+                            const next =
+                                typeof settings === "function" ? settings(previous) : settings;
+                            return next.category === previous.category
+                                ? { ...previous, ...next }
+                                : { ...next, ...folderSelection(next.category) };
+                        })
+                    }
                     onApplyBatchSettings={applyBatchSettings}
                     processingMethods={processingMethods}
                     currentStorageValue={currentStorageValue}

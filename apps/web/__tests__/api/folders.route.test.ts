@@ -58,7 +58,11 @@ jest.mock("~/lib/authz/audit", () => ({
 }));
 // folder-actions looks a created folder's id up for the feed; no row here.
 jest.mock("~/server/db", () => ({
-    db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }) },
+    db: {
+        select: () => ({
+            from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }),
+        }),
+    },
 }));
 
 jest.mock("~/lib/rate-limit-middleware", () => ({

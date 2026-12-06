@@ -163,7 +163,7 @@ async function loadFolderTable(companyId: bigint) {
 }
 
 function toRecords(table: Awaited<ReturnType<typeof loadFolderTable>>): FolderRecord[] {
-    const { persisted, documentCounts, restrictedIds } = table;
+    const { persisted, documentCounts, restrictedIds, idByPath } = table;
     const restrictedPaths = [...persisted.entries()]
         .filter(([, id]) => restrictedIds.has(id))
         .map(([path]) => path);
@@ -172,7 +172,7 @@ function toRecords(table: Awaited<ReturnType<typeof loadFolderTable>>): FolderRe
         path,
         documentCount: documentCounts.get(path) ?? 0,
         persisted: persisted.has(path),
-        categoryId: persisted.get(path) ?? null,
+        categoryId: idByPath.get(path) ?? null,
         // A restriction covers the folder and everything beneath it.
         restricted: restrictedPaths.some(restricted => isFolderOrDescendant(path, restricted)),
     }));

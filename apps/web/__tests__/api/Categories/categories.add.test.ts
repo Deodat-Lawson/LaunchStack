@@ -52,6 +52,7 @@ describe("POST /api/Categories/AddCategories", () => {
             path: "Plans",
             created: ["Plans"],
             renamedTo: null,
+            categoryId: 41,
         });
 
         const res = await POST(request({ CategoryName: "Plans" }));
@@ -67,6 +68,7 @@ describe("POST /api/Categories/AddCategories", () => {
             path: "Notes (2)",
             created: ["Notes (2)"],
             renamedTo: "Notes (2)",
+            categoryId: 41,
         });
 
         const res = await POST(request({ CategoryName: "Notes" }));

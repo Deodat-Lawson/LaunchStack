@@ -52,6 +52,39 @@ beforeEach(() => {
 });
 
 describe("startFileUploads", () => {
+    it("retains the selected folder identity across a failed registration and Retry", async () => {
+        mockUpload.mockResolvedValue({ url: "s3://selection", provider: "s3" });
+        mockRegister.mockRejectedValueOnce(new Error("folder_changed"));
+        mockRegister.mockResolvedValueOnce({ jobId: "retry", documentId: 9 });
+        const selection = {
+            file: file("selected.pdf"),
+            category: "Board/Private",
+            expectedFolderId: 42,
+            expectExistingFolder: true,
+            expectedFolderPath: "Board/Private",
+        };
+        const { result } = renderHook(() => useLocalTasks());
+        await act(async () => {
+            startFileUploads([selection]);
+            await flush();
+        });
+        expect(result.current[0]!.phase).toBe("failed");
+        selection.expectedFolderId = 99;
+        await act(async () => {
+            retryLocalTask(result.current[0]!.id);
+            await flush();
+        });
+        expect(mockRegister).toHaveBeenCalledTimes(2);
+        for (const [params] of mockRegister.mock.calls) {
+            expect(params).toMatchObject({
+                category: "Board/Private",
+                expectedFolderId: 42,
+                expectExistingFolder: true,
+                expectedFolderPath: "Board/Private",
+            });
+        }
+    });
+
     it("uploads two at a time, reports bytes, and hands each job over", async () => {
         const uploads = [deferred<unknown>(), deferred<unknown>(), deferred<unknown>()];
         let call = 0;

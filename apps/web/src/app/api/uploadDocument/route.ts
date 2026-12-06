@@ -35,6 +35,9 @@ const UploadDocumentSchema = z.object({
     documentUrl: z.string().min(1, V.documentUrlOrPathRequired),
     documentName: z.string().min(1, V.documentNameRequired),
     category: z.string().optional(),
+    expectedFolderId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+    expectedFolderPath: z.string().optional(),
+    expectExistingFolder: z.boolean().optional(),
     preferredProvider: z.string().optional(),
     storageType: z.enum(["s3", "database"]).optional(),
     mimeType: z.string().optional(),
@@ -79,6 +82,9 @@ export async function POST(request: Request) {
                 documentUrl: rawDocumentUrl,
                 documentName,
                 category,
+                expectedFolderId,
+                expectedFolderPath,
+                expectExistingFolder,
                 preferredProvider,
                 storageType: explicitStorageType,
                 mimeType,
@@ -87,7 +93,11 @@ export async function POST(request: Request) {
                 artifact,
             } = validation.data;
 
-            const placement = await prepareUploadPlacement(ctx.data, category);
+            const placement = await prepareUploadPlacement(ctx.data, category, {
+                expectedFolderId,
+                expectedFolderPath,
+                expectExistingFolder,
+            });
             const uploadResult = await processDocumentUpload({
                 intake: recordUploadIntake(ctx.data, category, placement),
                 user: {

@@ -18,21 +18,27 @@ export interface UploadPlacement {
     afterInsert(tx: Tx, doc: { id: number; category: string | null }): Promise<void>;
 }
 
+export interface UploadFolderSelection {
+    expectedFolderId?: number;
+    expectedFolderPath?: string;
+    expectExistingFolder?: boolean;
+}
+
 function accessDenied() {
     return new FolderError("forbidden", 403, { key: "sources.server.errors.folderEditDenied" });
 }
 
-async function editableLineage(actor: WorkspaceContext, path: string, executor: Tx) {
-    const [lineage, subject] = await Promise.all([
-        loadFolderLineage(actor.companyId, path, executor),
-        accessSubject(actor, executor),
-    ]);
+async function requireFolderEdit(
+    actor: WorkspaceContext,
+    lineage: Awaited<ReturnType<typeof loadFolderLineage>>,
+    executor: Tx
+) {
+    const subject = await accessSubject(actor, executor);
     if (
         !actor.can("documents.upload") ||
         !levelAtLeast(folderAccessFrom(lineage, subject).level, "edit")
     )
         throw accessDenied();
-    return lineage;
 }
 
 /**
@@ -42,19 +48,38 @@ async function editableLineage(actor: WorkspaceContext, path: string, executor: 
  */
 export async function prepareUploadPlacement(
     actor: WorkspaceContext,
-    rawPath?: string
+    rawPath?: string,
+    selection: UploadFolderSelection = {}
 ): Promise<UploadPlacement> {
     const path = normalizeFolderPath(rawPath);
     const paths = [...folderAncestors(path), path];
+    const expectedPath = normalizeFolderPath(selection.expectedFolderPath ?? path);
+    const enforceSelection =
+        selection.expectedFolderId !== undefined ||
+        selection.expectedFolderPath !== undefined ||
+        selection.expectExistingFolder === true;
+    if (enforceSelection && !paths.includes(expectedPath)) throw uploadFolderChanged();
     // A legacy folder can exist solely through a descendant or document. Read
     // that evidence and the ACL lineage from the same preflight snapshot.
     const { lineage, implicit, implied } = await db.transaction(
         async tx => {
-            const lineage = await editableLineage(actor, path, tx);
+            const lineage = await loadFolderLineage(actor.companyId, path, tx);
             const implicit = isUnfiledFolder(path)
                 ? []
                 : lineage.filter(folder => folder.categoryId === null).map(folder => folder.path);
             const implied = await folderPathsInUse(tx, actor.companyId, implicit, true);
+            if (enforceSelection) {
+                const selectedId = lineage.find(folder => folder.path === expectedPath)?.categoryId;
+                if (
+                    selection.expectedFolderId !== undefined
+                        ? selectedId !== selection.expectedFolderId
+                        : !isUnfiledFolder(expectedPath) &&
+                          !selectedId &&
+                          !implied.has(expectedPath)
+                )
+                    throw uploadFolderChanged();
+            }
+            await requireFolderEdit(actor, lineage, tx);
             return { lineage, implicit, implied };
         },
         { isolationLevel: "repeatable read", accessMode: "read only" }
@@ -74,6 +99,10 @@ export async function prepareUploadPlacement(
                 .for("share");
             // As in loadFolderLineage, the lowest ID governs legacy duplicate names.
             if (
+                (selection.expectedFolderId !== undefined &&
+                    !locked.some(
+                        row => row.id === selection.expectedFolderId && row.name === expectedPath
+                    )) ||
                 lineage.some(
                     folder =>
                         (locked.find(row => row.name === folder.path)?.id ?? null) !==
@@ -87,7 +116,11 @@ export async function prepareUploadPlacement(
 
             const current = await resolveMemberContext(actor.authUserId, actor.companyId, tx);
             if (!current || current.userPk !== actor.userPk) throw accessDenied();
-            await editableLineage(current, path, tx);
+            await requireFolderEdit(
+                current,
+                await loadFolderLineage(actor.companyId, path, tx),
+                tx
+            );
             if (implicit.length) {
                 // These new rows are locked by our inserts until commit. Existing
                 // implied folders retain their current audience and ownership.

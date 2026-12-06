@@ -11,6 +11,8 @@ import { folderGrants, folderSettings, userCompanyMemberships, users } from "~/s
 import { createFolder, deleteFolder, renameFolder } from "~/server/folders";
 import * as creation from "~/server/services/document-creation";
 import type { Executor } from "~/server/workspace/db-types";
+import { createFolderAs } from "~/server/workspace/folder-actions";
+import type { UploadFolderSelection } from "~/server/workspace/upload-placement";
 
 import { createFounderWeeklyReviewTestDatabase } from "../../founderWeeklyReview/testDb";
 
@@ -49,7 +51,12 @@ const describeDb =
         ? describe
         : describe.skip;
 
-function upload(name: string, path?: string, mimeType = "text/plain") {
+function upload(
+    name: string,
+    path?: string,
+    mimeType = "text/plain",
+    selection?: UploadFolderSelection
+) {
     return POST(
         new Request("http://localhost/api/uploadDocument", {
             method: "POST",
@@ -60,6 +67,7 @@ function upload(name: string, path?: string, mimeType = "text/plain") {
                 category: path,
                 mimeType,
                 embeddingIndexKey: "fixture",
+                ...selection,
             }),
         })
     );
@@ -219,6 +227,79 @@ describeDb("document upload placement and folder mutations", () => {
                 .from(document)
                 .where(eq(document.title, "edit-recheck"))
         ).toEqual([]);
+    });
+
+    it.each(["rename", "delete", "replace"] as const)(
+        "keeps a persisted browser selection stale across requests and retries after %s",
+        async operation => {
+            const path = await restrictedNestedFolder("Browser-" + operation);
+            const [selected] = await fixture.db
+                .select({ id: category.id })
+                .from(category)
+                .where(eq(category.name, path));
+            await mockRequestDb.run(mover.db, async () => {
+                if (operation === "rename") await renameFolder(companyId, path, path + "-moved");
+                else {
+                    await deleteFolder(companyId, path);
+                    if (operation === "replace") await createFolder(companyId, path);
+                }
+            });
+
+            for (const title of ["browser-" + operation, "browser-retry-" + operation]) {
+                const response = await upload(title, path, "text/plain", {
+                    expectedFolderId: selected!.id,
+                });
+                expect(response.status).toBe(409);
+                expect(await response.json()).toMatchObject({ code: "folder_changed" });
+                expect(
+                    await mover.db.select().from(document).where(eq(document.title, title))
+                ).toEqual([]);
+            }
+            const oldPath = await mover.db.select().from(category).where(eq(category.name, path));
+            expect(oldPath).toHaveLength(operation === "replace" ? 1 : 0);
+        }
+    );
+
+    it("allows generated descendants only under the folder selected by ID", async () => {
+        const path = await restrictedNestedFolder("Browser-parent");
+        const [selected] = await fixture.db
+            .select({ id: category.id })
+            .from(category)
+            .where(eq(category.name, path));
+        const selection = { expectedFolderId: selected!.id, expectedFolderPath: path };
+        expect((await upload("generated", path + "/Local", "text/plain", selection)).status).toBe(
+            202
+        );
+        const wrong = await upload("other-root", "Elsewhere/Local", "text/plain", selection);
+        expect(wrong.status).toBe(409);
+        expect(
+            await mover.db.select().from(category).where(eq(category.name, "Elsewhere"))
+        ).toEqual([]);
+    });
+
+    it("returns the new folder identity for immediate selection after creation", async () => {
+        const made = await createFolderAs(mockActor, "Browser-new");
+        expect(made.categoryId).toEqual(expect.any(Number));
+        const [folder] = await mover.db
+            .select({ id: category.id })
+            .from(category)
+            .where(eq(category.name, made.path));
+        expect(made.categoryId).toBe(folder!.id);
+        const response = await upload("new-selection", made.path, "text/plain", {
+            expectedFolderId: made.categoryId!,
+        });
+        expect(response.status).toBe(202);
+    });
+
+    it("requires a selected legacy path without a category ID to still exist", async () => {
+        await createFolder(companyId, "Browser-legacy");
+        const path = "Browser-legacy/Absent";
+        const response = await upload("stale-legacy", path, "text/plain", {
+            expectExistingFolder: true,
+        });
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ code: "folder_changed" });
+        expect(await mover.db.select().from(category).where(eq(category.name, path))).toEqual([]);
     });
 
     it("rolls back newly implied folders and document rows when creation defaults fail", async () => {

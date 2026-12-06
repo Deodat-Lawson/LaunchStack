@@ -129,6 +129,7 @@ export interface AddSourceModalProps {
     defaultCategory: string;
     /** Folders the caller can add to — the destination picker's list. */
     folders: string[];
+    folderIds?: Readonly<Record<string, number | null>>;
     /**
      * Every folder the caller can see, to tell an existing folder from one an
      * upload would create (a new top-level folder is private to its creator).
@@ -154,7 +155,9 @@ export interface AddSourceModalProps {
      */
     onQueued?: () => void;
     /** Create a folder; may resolve to the path it really got ("Name (2)"). */
-    onCreateFolder?: (name: string) => void | Promise<string | null | void>;
+    onCreateFolder?: (
+        name: string
+    ) => void | Promise<string | { path: string; categoryId: number | null } | null | void>;
     /**
      * Tab to open on. Set when the caller already knows what the user picked —
      * a connector's OAuth return reopens its own tab rather than dropping them
@@ -350,6 +353,7 @@ export function AddSourceModal({
     defaultCategory,
     folders,
     knownFolders,
+    folderIds,
     folderAccess = NO_ACCESS,
     workspaceName = null,
     onShareFolder,
@@ -368,14 +372,45 @@ export function AddSourceModal({
     const tc = useTranslations("common");
     const [tab, setTab] = useState<string>(openingTab(initialTab));
     const [folder, setFolder] = useState<string>(defaultCategory || "Unfiled");
+    const [folderIdentity, setFolderIdentity] = useState(() => ({
+        expectedFolderId: folderIds?.[defaultCategory] ?? undefined,
+        expectExistingFolder: !isUnfiledFolder(defaultCategory),
+        expectedFolderPath: isUnfiledFolder(defaultCategory) ? undefined : defaultCategory,
+    }));
+    const createdIds = useRef(new Map<string, number>());
+    const selectFolder = (path: string) => {
+        const createdId = createdIds.current.get(path);
+        createdIds.current.delete(path);
+        setFolder(path);
+        setFolderIdentity({
+            expectedFolderId: createdId ?? folderIds?.[path] ?? undefined,
+            expectExistingFolder: !isUnfiledFolder(path),
+            expectedFolderPath: isUnfiledFolder(path) ? undefined : path,
+        });
+    };
     /** The Folder tab's new folder, made inside `folder`; null until one is picked. */
     const [folderChild, setFolderChild] = useState<string | null>(null);
     const [googleStatus, setGoogleStatus] = useState<GoogleConnectionStatus | null>(null);
     const shellRef = useRef<HTMLDivElement>(null);
+    const selectionOpen = useRef(false);
+    const folderIdsRef = useRef(folderIds);
+    folderIdsRef.current = folderIds;
     const known = useMemo(() => knownFolders ?? folders, [knownFolders, folders]);
     useEffect(() => {
-        if (!open) return;
-        setFolder(defaultCategory || "Unfiled");
+        if (!open) {
+            selectionOpen.current = false;
+            createdIds.current.clear();
+            return;
+        }
+        if (selectionOpen.current) return;
+        selectionOpen.current = true;
+        const path = defaultCategory || "Unfiled";
+        setFolder(path);
+        setFolderIdentity({
+            expectedFolderId: folderIdsRef.current?.[path] ?? undefined,
+            expectExistingFolder: !isUnfiledFolder(path),
+            expectedFolderPath: isUnfiledFolder(path) ? undefined : path,
+        });
         setTab(openingTab(initialTab));
     }, [open, defaultCategory, initialTab]);
 
@@ -459,6 +494,7 @@ export function AddSourceModal({
     } else if (tab === "files") {
         panel = (
             <FilesPanel
+                identity={folderIdentity}
                 kind="files"
                 userId={userId}
                 category={folder}
@@ -471,6 +507,7 @@ export function AddSourceModal({
             <FolderPanel
                 userId={userId}
                 destination={folder}
+                identity={folderIdentity}
                 onNameChange={setFolderChild}
                 onUploaded={handleUploaded}
                 onSynced={onUploaded}
@@ -478,11 +515,18 @@ export function AddSourceModal({
         );
     } else if (tab === "audio" || tab === "video") {
         panel = (
-            <FilesPanel kind={tab} userId={userId} category={folder} onUploaded={handleUploaded} />
+            <FilesPanel
+                identity={folderIdentity}
+                kind={tab}
+                userId={userId}
+                category={folder}
+                onUploaded={handleUploaded}
+            />
         );
     } else if (tab === "paste") {
         panel = (
             <PastePanel
+                identity={folderIdentity}
                 userId={userId}
                 category={folder}
                 onUploaded={handleUploaded}
@@ -566,8 +610,21 @@ export function AddSourceModal({
             <AddDestinationBar
                 mode="pick"
                 value={folder}
-                onChange={setFolder}
-                onCreate={onCreateFolder}
+                onChange={selectFolder}
+                onCreate={
+                    onCreateFolder
+                        ? async path => {
+                              const made = await onCreateFolder(path);
+                              if (made && typeof made === "object") {
+                                  const id = made.categoryId ?? folderIds?.[made.path];
+                                  if (!id) return null;
+                                  createdIds.current.set(made.path, id);
+                                  return made.path;
+                              }
+                              return made;
+                          }
+                        : undefined
+                }
                 pendingChild={active.id === "folder" ? folderChild : null}
                 audienceNote={active.id === "mindmap" ? t("mindmapAudienceNote") : undefined}
                 {...barProps}
@@ -1045,7 +1102,14 @@ function FileOption({
 // Files / Audio / Video panel
 // ---------------------------------------------------------------------------
 
+interface FolderIdentity {
+    expectedFolderId?: number;
+    expectExistingFolder?: boolean;
+    expectedFolderPath?: string;
+}
+
 interface FilesPanelProps {
+    identity?: FolderIdentity;
     kind: "files" | "audio" | "video";
     userId: string | null;
     category: string;
@@ -1109,7 +1173,7 @@ function BrowseOrDrive({
     );
 }
 
-function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanelProps) {
+function FilesPanel({ identity, kind, userId, category, onUploaded, onSynced }: FilesPanelProps) {
     const t = useTranslations("sources.addSourceModal");
     const tc = useTranslations("common");
     const formatSize = useFormatSize();
@@ -1157,7 +1221,7 @@ function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanel
             return;
         }
         if (staged.length === 0) return;
-        startFileUploads(staged.map(file => ({ file, category })));
+        startFileUploads(staged.map(file => ({ file, category, ...identity })));
         setStaged([]);
         onUploaded();
     };
@@ -1341,6 +1405,7 @@ function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanel
 // ---------------------------------------------------------------------------
 
 interface FolderPanelProps {
+    identity?: FolderIdentity;
     userId: string | null;
     /** Where the picked folder goes: it is created inside this one (or at the top for Unfiled). */
     destination: string;
@@ -1363,6 +1428,7 @@ function relativePathOf(file: File): string {
 }
 
 function FolderPanel({
+    identity,
     userId,
     destination,
     onNameChange,
@@ -1422,7 +1488,9 @@ function FolderPanel({
         if (included.length === 0 || blocked) return;
         // Every file keeps the subfolder it had on disk; Knowledge’s In progress section
         // follows them up and through processing.
-        startFileUploads(included.map((file, i) => ({ file, category: plan.paths[i]! })));
+        startFileUploads(
+            included.map((file, i) => ({ file, category: plan.paths[i]!, ...identity }))
+        );
         setPicked(null);
         onUploaded();
     };
@@ -1589,6 +1657,7 @@ function FolderPanel({
 // ---------------------------------------------------------------------------
 
 interface TextPanelProps {
+    identity?: FolderIdentity;
     userId: string | null;
     category: string;
     onUploaded: () => void;
@@ -1596,7 +1665,7 @@ interface TextPanelProps {
     initialUrl?: string;
 }
 
-function PastePanel({ userId, category, onUploaded, initialText }: TextPanelProps) {
+function PastePanel({ identity, userId, category, onUploaded, initialText }: TextPanelProps) {
     const t = useTranslations("sources.addSourceModal");
     const [title, setTitle] = useState("");
     const [text, setText] = useState(initialText ?? "");
@@ -1617,7 +1686,7 @@ function PastePanel({ userId, category, onUploaded, initialText }: TextPanelProp
             .slice(0, 100);
         const filename = `${sanitized || "note"}.md`;
         const file = new File([trimmed], filename, { type: "text/markdown" });
-        startFileUploads([{ file, category }]);
+        startFileUploads([{ file, category, ...identity }]);
         setTitle("");
         setText("");
         onUploaded();

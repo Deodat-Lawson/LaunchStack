@@ -154,6 +154,9 @@ export interface FileUpload {
     file: File;
     /** The folder this file goes to. */
     category: string;
+    expectedFolderId?: number;
+    expectExistingFolder?: boolean;
+    expectedFolderPath?: string;
     /** Its name in the library, when it should not be the file's own name. */
     documentName?: string;
 }
@@ -180,7 +183,14 @@ export function startFileUploads(uploads: FileUpload[]): string[] {
         finishedAt: null,
     }));
     created.forEach((task, i) => {
-        const { file, category, documentName } = uploads[i]!;
+        const {
+            file,
+            category,
+            documentName,
+            expectedFolderId,
+            expectExistingFolder,
+            expectedFolderPath,
+        } = uploads[i]!;
         runners.set(task.id, async () => {
             update(task.id, {
                 phase: "uploading",
@@ -202,6 +212,9 @@ export function startFileUploads(uploads: FileUpload[]): string[] {
                     url: stored.url,
                     provider: stored.provider,
                     category,
+                    expectedFolderId,
+                    expectExistingFolder,
+                    expectedFolderPath,
                     documentName,
                 });
                 handOff(task.id, { jobIds: registered?.jobId ? [registered.jobId] : [] });

@@ -168,7 +168,7 @@ describe("POST /api/uploadDocument", () => {
         const response = await POST(requestFor(body));
 
         expect(response.status).toBe(202);
-        expect(preparePlacement).toHaveBeenCalledWith(ctx, undefined);
+        expect(preparePlacement).toHaveBeenCalledWith(ctx, undefined, {});
         expect(processDocumentUploadMock.mock.calls[0]![0].intake?.beforeInsert).toBe(
             placement.beforeInsert
         );
@@ -237,7 +237,7 @@ describe("POST /api/uploadDocument", () => {
 
         expect(response.status).toBe(403);
         expect(json.error).toBe("You do not have edit access to this folder.");
-        expect(preparePlacement).toHaveBeenCalledWith(ctx, "Board");
+        expect(preparePlacement).toHaveBeenCalledWith(ctx, "Board", {});
         expect(processDocumentUploadMock).not.toHaveBeenCalled();
     });
 

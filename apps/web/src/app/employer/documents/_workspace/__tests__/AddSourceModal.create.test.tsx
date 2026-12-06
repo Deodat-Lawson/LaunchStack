@@ -295,7 +295,9 @@ describe("creating a folder from the picker", () => {
     it("files into the folder that was really made when the name was taken", async () => {
         const user = userEvent.setup();
         // A folder the person can't see already holds "Board"; the server made "Board (2)".
-        const onCreateFolder = jest.fn(() => Promise.resolve("Board (2)"));
+        const onCreateFolder = jest.fn(() =>
+            Promise.resolve({ path: "Board (2)", categoryId: 42 })
+        );
         mount({ defaultCategory: "Strategy", initialTab: "paste", onCreateFolder });
         await settleStatus();
 

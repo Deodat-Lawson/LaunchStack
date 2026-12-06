@@ -20,12 +20,15 @@ import {
     STAGE_ORDER,
     stageRequirements,
 } from "@launchstack/pipelines/distribution/stages";
+import { cleanCompanyText } from "@launchstack/pipelines/distribution/company-text";
 import {
+    CUSTOMER_KIND,
     MAX_CUSTOMER_DOMAINS,
     RELATIONSHIP_STAGES,
     RUN_STATUSES,
     SOURCE_IDS,
     TERMINAL_STAGES,
+    isWorldwide,
     type EvidenceRecord,
     type PartnerOrgRecord,
     type ProgramRecord,
@@ -46,7 +49,9 @@ import type {
     CompaniesView,
     CompanyDetail,
     CompanyRow,
+    ContactRoute,
     DealDto,
+    DecisionTitle,
     EvidenceItem,
     FitBreakdown,
     FoundVia,
@@ -64,6 +69,8 @@ import type {
     StepStatus,
 } from "~/app/employer/tools/growth/prospects/api";
 import { copy } from "~/i18n/copy";
+
+import { segmentKinds } from "./segment-kinds";
 
 export const FIT_THRESHOLD = 70;
 const DAY = 86_400_000;
@@ -255,13 +262,15 @@ function cites(ids: number[], numberOf: (id: number) => number | null): number[]
 
 export function profileClaims(
     rel: RelationshipRecord,
-    evidence: EvidenceRecord[]
+    evidence: EvidenceRecord[],
+    /** The company's name, so a summary that repeats it as a heading reads cleanly. */
+    orgName: string | null = null
 ): { about: Claim[]; whyFit: Claim[]; openQuestions: string[]; evidence: EvidenceItem[] } {
     const { items, numberOf } = numberEvidence(evidence);
     const d = rel.dossier;
     const about: Claim[] = [];
     if (d) {
-        about.push({ text: d.summary, cites: [] });
+        about.push({ text: cleanCompanyText(d.summary, orgName), cites: [] });
         if (d.brandsCarried.length > 0) {
             const list = d.brandsCarried.map(b => b.brand).join(", ");
             about.push({
@@ -447,43 +456,199 @@ export function fitBreakdownOf(rel: RelationshipRecord): FitBreakdown | null {
     };
 }
 
-// ── People (the dossier's public mailboxes) ───────────────────────────────
+// ── People and other routes (what research found to reach a company by) ───
 
+type ContactChannel = NonNullable<RelationshipRecord["dossier"]>["contactChannels"][number];
+
+/** A channel's value as an email address ("info@x.com", "mailto:info@x.com"), else null. */
+function emailOf(value: string): string | null {
+    const v = value
+        .trim()
+        .replace(/^mailto:/i, "")
+        .split("?")[0]!
+        .trim();
+    return EMAIL.test(v) ? v : null;
+}
+
+/**
+ * The dossier's email addresses, each once (whatever the route was called:
+ * "email", "general inbox", "chartering desk email"), with the index of the
+ * channel it came from.
+ */
+function channelEmails(
+    channels: readonly ContactChannel[]
+): Array<{ email: string; index: number; channel: ContactChannel }> {
+    const seen = new Set<string>();
+    const out: Array<{ email: string; index: number; channel: ContactChannel }> = [];
+    for (const [index, channel] of channels.entries()) {
+        const email = emailOf(channel.value);
+        if (!email || seen.has(email.toLowerCase())) continue;
+        seen.add(email.toLowerCase());
+        out.push({ email, index, channel });
+    }
+    return out;
+}
+
+/** The dossier's email addresses, each once: the mailboxes outreach can write to. */
+export function contactEmails(dossier: RelationshipRecord["dossier"]): string[] {
+    return channelEmails(dossier?.contactChannels ?? []).map(e => e.email);
+}
+
+/**
+ * Everyone research found at a company: each published mailbox (a shared
+ * inbox, or a person's address), then each decision maker the company's own
+ * pages name, who has no email yet ("none", so outreach passes them by).
+ * Row ids are stable: `<relationship>:<channel index>` for a mailbox,
+ * `<relationship>:dm:<decision maker index>` for a named decision maker.
+ */
 export function contactPeople(
     rel: RelationshipRecord,
     org: PartnerOrgRecord,
     blockedReason: string | null,
     blockedReasonCopy: Copy | null = null
 ): PersonRow[] {
-    const channels = rel.dossier?.contactChannels ?? [];
-    return channels
-        .map((c, i) => ({ c, i }))
-        .filter(({ c }) => EMAIL.test(c.value.trim()))
-        .map(({ c, i }) => {
-            const email = c.value.trim();
+    const shared = {
+        companyId: rel.id,
+        companyName: org.name,
+        seniority: "—",
+        source: "Dossier",
+        sourceUrl: null,
+        blockedReason,
+        sourceCopy: copy("growth.server.people.dossier"),
+        blockedReasonCopy: blockedReason ? blockedReasonCopy : null,
+    } as const;
+    const mailboxes = channelEmails(rel.dossier?.contactChannels ?? []).map(
+        ({ email, index, channel }) => {
             const local = email.split("@")[0]!;
             const generic = GENERIC_LOCAL.test(local);
             const inbox = local.toLowerCase();
             const name = generic ? `${inbox}@ inbox` : local.replace(/[._-]+/g, " ");
             return {
-                id: `${rel.id}:${i}`,
-                companyId: rel.id,
-                companyName: org.name,
+                ...shared,
+                id: `${rel.id}:${index}`,
                 name,
                 initials: generic ? "@" : initials(name),
-                title: generic ? "Shared inbox" : c.channel,
-                seniority: "—",
+                title: generic ? "Shared inbox" : channel.channel,
                 email,
                 emailStatus: generic ? "generic" : "found",
-                source: "Dossier",
-                sourceUrl: null,
-                blockedReason,
                 nameCopy: generic ? copy("growth.server.people.inbox", { local: inbox }) : null,
                 titleCopy: generic ? copy("growth.server.people.sharedInbox") : null,
-                sourceCopy: copy("growth.server.people.dossier"),
-                blockedReasonCopy: blockedReason ? blockedReasonCopy : null,
             } satisfies PersonRow;
+        }
+    );
+    const seen = new Set<string>();
+    const named: PersonRow[] = [];
+    for (const [index, dm] of (rel.dossier?.decisionMakers ?? []).entries()) {
+        const name = dm.name?.trim();
+        if (!name) continue;
+        const key = `${name.toLowerCase()}|${dm.title.trim().toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        named.push({
+            ...shared,
+            id: `${rel.id}:dm:${index}`,
+            name,
+            initials: initials(name),
+            title: dm.title.trim(),
+            email: null,
+            emailStatus: "none",
+            nameCopy: null,
+            titleCopy: null,
         });
+    }
+    return [...mailboxes, ...named];
+}
+
+/**
+ * A page address as research writes it: a URL, "www.…", or a bare domain
+ * with a path ("acme.com/contact"). A bare "J.Smith" is not one.
+ */
+const PAGE = /^(https?:\/\/\S+|www\.\S+|([a-z0-9-]+\.)+[a-z]{2,}\/\S*)$/i;
+
+/** How the company page shows a route: a number to call, a page to open, or words. */
+function routeKind(channel: string, value: string): ContactRoute["kind"] {
+    if (PAGE.test(value)) return "page";
+    // A fax number is not a number to call.
+    if (/\bfax\b/i.test(channel)) return "text";
+    const digits = value.replace(/\D/g, "").length;
+    if (/^\+?[\d\s().\-/]+$/.test(value) && digits >= 6 && digits <= 15) return "phone";
+    if (/phone|tel|call|mobile|whatsapp/i.test(channel) && digits >= 6) return "phone";
+    return "text";
+}
+
+/** A `tel:` link for a number as printed ("+31 (0)10 123 4567"), an https link for a page. */
+function routeHref(kind: ContactRoute["kind"], value: string): string | null {
+    if (kind === "phone") {
+        const dial = value
+            .replace(/\(0\)/g, "")
+            .replace(/[^\d+]/g, "")
+            .replace(/(?!^)\+/g, "");
+        return dial.replace(/\D/g, "").length >= 6 ? `tel:${dial}` : null;
+    }
+    if (kind === "page") return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    return null;
+}
+
+/** The site reader's own route names, worded; the research model's free text stays as it wrote it. */
+const ROUTE_LABELS: ReadonlyArray<[RegExp, string, Copy]> = [
+    [/^(phone|telephone|tel)$/, "Phone", copy("growth.server.contact.phone")],
+    [/^contact page$/, "Contact page", copy("growth.server.contact.page")],
+    // The model writes "form", "web form" or "contact form" for the same thing.
+    [
+        /^((contact|web|online|enquiry|inquiry) )?form$/,
+        "Contact form",
+        copy("growth.server.contact.form"),
+    ],
+];
+
+function routeLabel(channel: string): { label: string; labelCopy: Copy | null } {
+    const name = channel.trim();
+    const fixed = ROUTE_LABELS.find(([shape]) => shape.test(name.toLowerCase()));
+    // A route the research named itself ("chartering desk") reads as a label.
+    const asLabel = name.charAt(0).toUpperCase() + name.slice(1);
+    return fixed ? { label: fixed[1], labelCopy: fixed[2] } : { label: asLabel, labelCopy: null };
+}
+
+/**
+ * What the company page lists under "Other ways to reach them": every route
+ * that is not an email address (a phone number, a contact page or form, a
+ * desk the research named), each once and cited; and "who decides", the
+ * decision makers known only by title.
+ */
+export function otherRoutes(
+    rel: RelationshipRecord,
+    evidence: EvidenceRecord[]
+): { routes: ContactRoute[]; whoDecides: DecisionTitle[] } {
+    const { numberOf } = numberEvidence(evidence);
+    const seen = new Set<string>();
+    const routes: ContactRoute[] = [];
+    for (const [index, channel] of (rel.dossier?.contactChannels ?? []).entries()) {
+        const value = channel.value.trim();
+        if (!value || emailOf(value)) continue;
+        const kind = routeKind(channel.channel, value);
+        const href = routeHref(kind, value);
+        const shown = href && kind !== "text" ? kind : "text";
+        const key = `${shown}|${(href ?? value).toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        routes.push({
+            id: `${rel.id}:route:${index}`,
+            kind: shown,
+            ...routeLabel(channel.channel),
+            value,
+            href: shown === "text" ? null : href,
+            cites: cites(channel.evidenceIds, numberOf),
+        });
+    }
+    const titles = new Set<string>();
+    const whoDecides: DecisionTitle[] = [];
+    for (const dm of rel.dossier?.decisionMakers ?? []) {
+        const title = dm.title.trim();
+        if (dm.name?.trim() || !title || titles.has(title.toLowerCase())) continue;
+        titles.add(title.toLowerCase());
+        whoDecides.push({ title, cites: cites(dm.evidenceIds, numberOf) });
+    }
+    return { routes, whoDecides };
 }
 
 // ── Companies ─────────────────────────────────────────────────────────────
@@ -529,22 +694,46 @@ export interface RowContext {
     now?: Date;
 }
 
-export function whyOf(item: PartnerListItem): string {
-    const summary = item.relationship.dossier?.summary;
-    if (summary) {
-        const first = /^[^.!?]+[.!?]/.exec(summary)?.[0];
-        return (first ?? summary).trim();
+/**
+ * The company in a line: its profile's first sentence, else what the company
+ * index said about it. Both are cleaned of the index's markdown ("# DESMI
+ * DESMI is a …"), which descriptions stored before the engine cleaned them
+ * still carry.
+ */
+/**
+ * Abbreviations that end in a full stop without ending the sentence: company
+ * forms ("Mitsui-Soko (Singapore) Pte. Ltd. is …") and a few others.
+ */
+const NOT_A_SENTENCE_END =
+    /(?:^|[\s(])(?:pte|ltd|co|inc|corp|llc|plc|bv|nv|gmbh|ag|sa|srl|spa|ab|as|oy|kk|bhd|sdn|pty|no|st|dr|mr|ms|vs|etc|e\.g|i\.e|u\.s|u\.k)\.$/i;
+
+/** The first sentence of a text, not stopping at "Pte." or "Co.". */
+export function firstSentence(text: string): string {
+    const ends = /[.!?](?=\s|$)/g;
+    for (let m = ends.exec(text); m; m = ends.exec(text)) {
+        const upTo = text.slice(0, m.index + 1);
+        if (!NOT_A_SENTENCE_END.test(upTo)) return upTo.trim();
     }
-    return item.org.description ?? item.relationship.fitRationale ?? "Not profiled yet";
+    return text.trim();
+}
+
+export function whyOf(item: PartnerListItem): string {
+    return ownWhy(item) ?? "Not profiled yet";
+}
+
+function ownWhy(item: PartnerListItem): string | null {
+    const raw = item.relationship.dossier?.summary;
+    const summary = raw ? cleanCompanyText(raw, item.org.name) : "";
+    if (summary) return firstSentence(summary);
+    const description = item.org.description
+        ? cleanCompanyText(item.org.description, item.org.name)
+        : "";
+    return description || (item.relationship.fitRationale ?? null);
 }
 
 /** Set only when `whyOf` had nothing of the company's own to say. */
 function whyCopyOf(item: PartnerListItem): Copy | null {
-    if (item.relationship.dossier?.summary) return null;
-    const fallback = item.org.description ?? item.relationship.fitRationale;
-    return fallback === null || fallback === undefined
-        ? copy("growth.server.companies.notProfiled")
-        : null;
+    return ownWhy(item) === null ? copy("growth.server.companies.notProfiled") : null;
 }
 
 export function toCompanyRow(item: PartnerListItem, ctx: RowContext): CompanyRow {
@@ -595,7 +784,8 @@ export function toCompanyDetail(
     ctx: RowContext
 ): CompanyDetail {
     const row = toCompanyRow(item, ctx);
-    const claims = profileClaims(item.relationship, evidence);
+    const claims = profileClaims(item.relationship, evidence, item.org.name);
+    const reach = otherRoutes(item.relationship, evidence);
     const blocked = excludedBlock(row);
     return {
         ...row,
@@ -604,6 +794,8 @@ export function toCompanyDetail(
         openQuestions: claims.openQuestions,
         signals: signalsFromEvents(events),
         evidence: claims.evidence,
+        otherRoutes: reach.routes,
+        whoDecides: reach.whoDecides,
         people: contactPeople(
             item.relationship,
             item.org,
@@ -688,7 +880,29 @@ const KIND_WORD: Record<string, string> = {
     agent: "Agents",
     reseller: "Resellers",
     supplier: "Suppliers",
+    customer: "Customers",
 };
+
+/** A kind's plural word, or free text (a buyer type the member named) as it is. */
+const kindWord = (kind: string) => (Object.hasOwn(KIND_WORD, kind) ? KIND_WORD[kind]! : kind);
+
+/** Buyer types a customer segment's headline names, from the member's own list. */
+const BUYER_TYPES_SHOWN = 2;
+
+/**
+ * Who a segment's headline and subtitle say it looks for. A customer segment
+ * names its buyer types ("Shipping lines, Ports") rather than "Customers";
+ * the word stands only when the member named none.
+ */
+function headlineKinds(program: Pick<ProgramRecord, "partnerKinds" | "categories">): string[] {
+    const named = program.categories.slice(0, BUYER_TYPES_SHOWN);
+    return segmentKinds(program).flatMap(k =>
+        k === CUSTOMER_KIND && named.length > 0 ? named : [k]
+    );
+}
+
+/** Where as one word when a segment has no territory. */
+const WORLDWIDE = "Worldwide";
 
 export function segmentCounts(rows: CompanyRow[], sourcesOn: number): SegmentSummary["counts"] {
     const live = rows.filter(r => !r.excluded);
@@ -700,7 +914,10 @@ export function segmentCounts(rows: CompanyRow[], sourcesOn: number): SegmentSum
     };
 }
 
-/** A partner kind as the plural buyer type ("Distributors"), as a copy. */
+/**
+ * A partner kind as the plural buyer type ("Distributors"), as a copy. Free
+ * text (a buyer type the member named) is worded as it is.
+ */
 export function kindCopy(kind: string): Copy {
     return copy("growth.server.segment.kind", { kind });
 }
@@ -711,14 +928,19 @@ export function toSegmentSummary(
     sourcesOn: number
 ): SegmentSummary {
     const countries = program.targetTerritories.map(t => t.country);
+    const worldwide = isWorldwide(program.targetTerritories);
+    const kinds = headlineKinds(program);
+    const kindsText = kinds.map(kindWord).join(", ");
     return {
         id: program.id,
         name: program.name,
-        subtitle: `${countries.join(", ")} · ${program.partnerKinds.map(k => KIND_WORD[k] ?? k).join(", ")}`,
-        headline: `${program.partnerKinds.map(k => KIND_WORD[k] ?? k).join(", ")} in ${joinNatural(countries)}`,
+        subtitle: `${worldwide ? WORLDWIDE : countries.join(", ")} · ${kindsText}`,
+        headline: worldwide
+            ? `${kindsText} worldwide`
+            : `${kindsText} in ${joinNatural(countries)}`,
         status: program.status === "active" ? "confirmed" : "draft",
         counts: segmentCounts(rows, sourcesOn),
-        words: { kinds: program.partnerKinds.map(kindCopy), countries },
+        words: { kinds: kinds.map(kindCopy), countries, ...(worldwide ? { worldwide } : {}) },
     };
 }
 
@@ -728,6 +950,8 @@ const fieldSource = (key: string) =>
 
 export function segmentFields(program: ProgramRecord): SegmentField[] {
     const excludedDomains = program.knownPartnerDomains.length;
+    const kinds = segmentKinds(program);
+    const worldwide = isWorldwide(program.targetTerritories);
     return [
         {
             key: "offering",
@@ -741,12 +965,12 @@ export function segmentFields(program: ProgramRecord): SegmentField[] {
         {
             key: "archetype",
             label: "Buyer type",
-            value: program.partnerKinds.map(k => KIND_WORD[k] ?? k),
+            value: kinds.map(kindWord),
             sources: ["from the program · partner kinds"],
             editable: false,
             labelCopy: fieldLabel("archetype"),
             sourcesCopy: [fieldSource("partnerKinds")],
-            valueCopy: program.partnerKinds.map(kindCopy),
+            valueCopy: kinds.map(kindCopy),
         },
         {
             key: "industries",
@@ -760,13 +984,17 @@ export function segmentFields(program: ProgramRecord): SegmentField[] {
         {
             key: "geographies",
             label: "Where",
-            value: program.targetTerritories.map(t =>
-                t.region ? `${t.country}:${t.region}` : t.country
-            ),
+            // "Worldwide" reads back as worldwide when the field is saved as it is.
+            value: worldwide
+                ? [WORLDWIDE]
+                : program.targetTerritories.map(t =>
+                      t.region ? `${t.country}:${t.region}` : t.country
+                  ),
             sources: ["from the program · territories"],
             editable: true,
             labelCopy: fieldLabel("geographies"),
             sourcesCopy: [fieldSource("territories")],
+            ...(worldwide ? { valueCopy: [copy("growth.server.segment.worldwide")] } : {}),
         },
         {
             // The key the Segment screen (and the dev harness) shows as domains.
@@ -1161,7 +1389,11 @@ export interface RunProgress {
     shortlisted: number;
 }
 
-export function toRunDto(run: RunRecord, progress: RunProgress | null = null): RunDto {
+/**
+ * `people`: people at the companies the run shortlisted (mailboxes and named
+ * decision makers), which the caller counts from the segment's companies.
+ */
+export function toRunDto(run: RunRecord, progress: RunProgress | null = null, people = 0): RunDto {
     const summary = run.summary;
     const sourceChildren: RunStep[] = (
         summary?.sources ??
@@ -1321,15 +1553,28 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
                 ? copy("growth.server.runs.failedGrounding", { count: n(summary.gateRejections) })
                 : null,
         },
-        {
-            id: "people",
-            label: "People",
-            detail: "arrives with people lookup",
-            status: "skipped",
-            right: null,
-            labelCopy: stepLabel("people"),
-            detailCopy: copy("growth.server.runs.peopleLater"),
-        },
+        // People are what research found on each shortlisted company's own
+        // pages (mailboxes and named decision makers); a separate people
+        // lookup is still to come.
+        people > 0
+            ? {
+                  id: "people",
+                  label: "People",
+                  detail: `${people} from the companies' own pages`,
+                  status: "done",
+                  right: null,
+                  labelCopy: stepLabel("people"),
+                  detailCopy: copy("growth.server.runs.peopleFound", { count: n(people) }),
+              }
+            : {
+                  id: "people",
+                  label: "People",
+                  detail: "arrives with people lookup",
+                  status: "skipped",
+                  right: null,
+                  labelCopy: stepLabel("people"),
+                  detailCopy: copy("growth.server.runs.peopleLater"),
+              },
     ];
     const startedAt = run.startedAt ?? run.createdAt;
     const durationMs =
@@ -1366,7 +1611,7 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
                   found: summary.mentions,
                   newCompanies: summary.resolved,
                   profiled: summary.enriched,
-                  people: 0,
+                  people,
                   durationMs,
                   sources: summary.sources.map(s => toYield(s, run.options.mode)),
               }

@@ -37,12 +37,60 @@ export interface SeenLocation {
  * Ethiopia. Otherwise, the wanted country if named, else the first one named.
  */
 export function locateFromEvidence(text: string, wanted: Territory | null): SeenLocation {
+    // A record that says where its headquarters are has said it: a Rotterdam
+    // company found by a search aimed at Singapore is in the Netherlands.
+    const hq = headquartersIn(text);
+    if (hq) {
+        const region =
+            wanted?.region &&
+            hq.country === wanted.country &&
+            mentionsPlace(hq.clause, wanted.region)
+                ? wanted.region
+                : hq.city;
+        return { country: hq.country, region };
+    }
     if (wanted?.region && mentionsPlace(text, wanted.region))
         return { country: wanted.country, region: wanted.region };
     const countries = countriesMentioned(text);
     const country =
         wanted && countries.includes(wanted.country) ? wanted.country : (countries[0] ?? null);
     return { country, region: null };
+}
+
+/** "Headquartered in Rotterdam, South Holland, Netherlands, with an office in …". */
+const HEADQUARTERS =
+    /\b(?:headquartered|head-quartered|hq(?:'d)?|headquarters (?:is |are )?(?:located )?|head office (?:is )?(?:located )?)\s*in\s+([^.;\n]{2,160})/i;
+/** Where the clause moves on from the headquarters to other offices. */
+const CLAUSE_END =
+    /,?\s+(?:with|and (?:an? |other )?offices?|and presence|plus|as well as|while)\b/i;
+
+export interface Headquarters {
+    country: string;
+    /** The first place named, when it is not the country (a city, usually). */
+    city: string | null;
+    /** The words the place was read from. */
+    clause: string;
+}
+
+/**
+ * Where a text says a company's headquarters are, when it names one country
+ * there. Company records state it ("Headquartered in Ho Chi Minh City,
+ * Vietnam, with presence in Hong Kong"), and it beats every other country the
+ * text mentions. Null when the text says nothing of it, or names no country
+ * or more than one in that clause.
+ */
+export function headquartersIn(text: string): Headquarters | null {
+    const match = HEADQUARTERS.exec(text);
+    if (!match) return null;
+    const clause = match[1]!.split(CLAUSE_END)[0]!.trim();
+    let countries = countriesMentioned(clause);
+    // "Hong Kong, China" is Hong Kong.
+    if (countries.includes("HK")) countries = countries.filter(c => c !== "CN");
+    if (countries.length !== 1) return null;
+    const country = countries[0]!;
+    const first = clause.split(",")[0]!.trim();
+    const city = first && countriesMentioned(first).length === 0 ? first : null;
+    return { country, city, clause };
 }
 
 export type TerritoryFit = "in" | "out" | "unknown";
@@ -181,4 +229,11 @@ export function parsePlaces(text: string, defaultCountry?: string | null): Terri
 export function placeLabel(territory: Territory): string {
     const country = countryName(territory.country);
     return territory.region ? `${territory.region}, ${country}` : country;
+}
+
+/** Where a run looks, for a prompt: its places, or anywhere for a worldwide run. */
+export function whereLabel(territories: readonly Territory[]): string {
+    return territories.length === 0
+        ? "Anywhere in the world"
+        : territories.map(placeLabel).join("; ");
 }

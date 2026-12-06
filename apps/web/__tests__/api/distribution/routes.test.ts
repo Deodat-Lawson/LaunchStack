@@ -109,6 +109,7 @@ jest.mock("~/server/deployment", () => ({ isMeteringEnforced: () => mockIsMeteri
 
 import { assertTransition } from "@launchstack/pipelines/distribution/stages";
 import { POST as POST_PROGRAMS, GET as GET_PROGRAMS } from "~/app/api/distribution/programs/route";
+import { PATCH as PATCH_PROGRAM } from "~/app/api/distribution/programs/[id]/route";
 import { POST as POST_RUNS } from "~/app/api/distribution/runs/route";
 import { GET as GET_PARTNER } from "~/app/api/distribution/partners/[id]/route";
 import { PATCH as PATCH_RELATIONSHIP } from "~/app/api/distribution/relationships/[id]/route";
@@ -201,6 +202,34 @@ describe("programs", () => {
         );
         expect(res.status).toBe(400);
         expect(mockDb.createProgram).not.toHaveBeenCalled();
+    });
+
+    it("lets only a customer program go without territories (worldwide)", async () => {
+        const body = (partnerKinds: string[]) =>
+            req("/api/distribution/programs", "POST", {
+                name: "Anywhere",
+                offering: "Risk software for shipping lines",
+                targetTerritories: [],
+                partnerKinds,
+            });
+        expect((await POST_PROGRAMS(body(["distributor"]))).status).toBe(400);
+        expect(mockDb.createProgram).not.toHaveBeenCalled();
+        mockDb.createProgram.mockResolvedValue({ ...program, targetTerritories: [] });
+        expect((await POST_PROGRAMS(body(["customer"]))).status).toBe(201);
+    });
+
+    it("refuses to empty a reseller program's territories, and allows it for customers", async () => {
+        const patch = (data: unknown) =>
+            PATCH_PROGRAM(req("/api/distribution/programs/prog-1", "PATCH", data), {
+                params: Promise.resolve({ id: "prog-1" }),
+            });
+        mockDb.getProgram.mockResolvedValue(program);
+        expect((await patch({ targetTerritories: [] })).status).toBe(400);
+        expect(mockDb.updateProgram).not.toHaveBeenCalled();
+        mockDb.updateProgram.mockResolvedValue({ ...program, targetTerritories: [] });
+        expect((await patch({ targetTerritories: [], partnerKinds: ["customer"] })).status).toBe(
+            200
+        );
     });
 
     it("returns 401 passthrough when the workspace context fails", async () => {

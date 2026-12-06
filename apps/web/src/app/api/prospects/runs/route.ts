@@ -1,16 +1,19 @@
 // GET  /api/prospects/runs?segmentId=
-// POST /api/prospects/runs — { segmentId, sample?: boolean }
+// POST /api/prospects/runs — { segmentId, sample?: boolean, size?: 25 | 50 | 100 }
 //
 // Same path as Distribution's runs route: a live run is queued to the worker
 // after a credits pre-check; a sample run executes inline over fixture
-// providers and comes back finished.
+// providers and comes back finished. `size` is how many companies the run
+// shortlists and profiles; the run looks for the segment's kinds
+// (customers, for every segment the form made).
 import { NextResponse, after } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { RunOptionsSchema } from "@launchstack/pipelines/distribution/types";
+import { RunOptionsSchema, isWorldwide } from "@launchstack/pipelines/distribution/types";
 import { createRun, getProgram, getRun } from "@launchstack/pipelines/distribution/db";
 import { hasTokens } from "~/lib/credits";
+import { DEFAULT_RUN_SIZE, isRunSize } from "~/lib/prospects/run-size";
 import { withRateLimit } from "~/lib/rate-limit-middleware";
 import { isMeteringEnforced } from "~/server/deployment";
 import { runFixtureDistribution } from "~/server/distribution/fixture-run";
@@ -18,6 +21,7 @@ import { inngest } from "~/server/inngest/client";
 import { toRunDto } from "~/server/prospects/adapter";
 import { readProspectsExecutor, runKeylessProspects } from "~/server/prospects/keyless-run";
 import { pickRunMode, readRunEnvironment } from "~/server/prospects/run-mode";
+import { segmentKinds } from "~/server/prospects/segment-kinds";
 import { listRunDtos } from "~/server/prospects/service";
 import { loadWorkspaceChatModelsScope } from "~/server/workspace-models/scope";
 
@@ -38,7 +42,10 @@ const Schema = z.object({
     sample: z.boolean().optional(),
     /** "auto" picks live when a model and a search provider are configured, else keyless. */
     mode: z.enum(["auto", "sample", "live", "keyless"]).optional(),
+    /** Companies per run: 25, 50 or 100 (checked after, so a refusal says so). */
+    size: z.unknown().optional(),
 });
+/** What a run of the default size needs in the ledger to start; a bigger run needs more. */
 const RUN_MINIMUM_CREDITS = 3_000;
 
 /** Whether the workspace's own model (Models & usage › API keys) can serve a live run. */
@@ -88,6 +95,8 @@ export async function POST(request: NextRequest) {
                 const t = prospectsT(request);
                 const parsed = Schema.safeParse(await readBody(request));
                 if (!parsed.success) return error(t("segmentIdRequired"), 400);
+                const size = parsed.data.size ?? DEFAULT_RUN_SIZE;
+                if (!isRunSize(size)) return error(t("runSizeInvalid"), 400, { field: "size" });
                 const program = await getProgram(parsed.data.segmentId, ctx.companyId);
                 if (!program) return error(t("segmentNotFound"), 404);
                 if (program.status !== "active") return error(t("confirmBeforeRun"), 409);
@@ -97,19 +106,30 @@ export async function POST(request: NextRequest) {
                     requested,
                     readRunEnvironment(process.env, await workspaceHasOwnModel(ctx.companyId))
                 );
+                // The free place search lists the places a segment names; worldwide
+                // names none, so only a search provider can serve it.
+                if (mode === "keyless" && isWorldwide(program.targetTerritories))
+                    return error(t("worldwideNeedsSearch"), 409, {
+                        code: "worldwide_needs_search",
+                    });
                 if (mode === "live" && isMeteringEnforced()) {
-                    const sufficient = await hasTokens(ctx.companyId, RUN_MINIMUM_CREDITS);
+                    const required = (RUN_MINIMUM_CREDITS * size) / DEFAULT_RUN_SIZE;
+                    const sufficient = await hasTokens(ctx.companyId, required);
                     if (!sufficient)
                         return NextResponse.json(
                             {
                                 error: t("notEnoughCredits"),
                                 code: "insufficient_credits",
-                                required: RUN_MINIMUM_CREDITS,
+                                required,
                             },
                             { status: 402 }
                         );
                 }
-                const options = RunOptionsSchema.parse({ mode });
+                const options = RunOptionsSchema.parse({
+                    mode,
+                    maxCandidates: size,
+                    partnerKinds: segmentKinds(program),
+                });
                 const run = await createRun({
                     companyId: ctx.companyId,
                     programId: program.id,

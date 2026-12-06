@@ -5,14 +5,24 @@ import { cn } from "~/lib/utils";
 import type { EmailStatusKind } from "../api";
 
 /** Every status, in the order the People filter lists them. */
-export const EMAIL_STATUSES: readonly EmailStatusKind[] = ["verified", "found", "generic", "guess"];
+export const EMAIL_STATUSES: readonly EmailStatusKind[] = [
+    "verified",
+    "found",
+    "generic",
+    "guess",
+    "none",
+];
 
 /*
  * A status's word and its explanation are `growth.prospects.emailStatus.label.<status>`
  * and `.help.<status>` in the catalogue.
  */
 
-/** A word first, colour second: only verified and guess carry colour. */
+/**
+ * A word first, colour second: only verified and guess carry colour. "No
+ * email yet" (a decision maker research named, with no address) reads
+ * quieter than an address that is there.
+ */
 export function EmailStatus({
     status,
     className,
@@ -29,6 +39,7 @@ export function EmailStatus({
                 status === "verified" && "bg-success-soft text-success-ink",
                 status === "guess" && "bg-warn-soft text-warn-ink",
                 (status === "found" || status === "generic") && "border-line text-ink-2 border",
+                status === "none" && "border-line text-ink-3 border border-dashed",
                 className
             )}
         >

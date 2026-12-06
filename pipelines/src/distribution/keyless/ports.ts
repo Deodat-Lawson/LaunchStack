@@ -42,6 +42,7 @@ import {
     type PlacePoolStore,
 } from "./pool";
 import { profileFromPages } from "./profile";
+import { createDomainCheck, withWwwFallback } from "../site-address";
 import { osmVocabulary } from "./taginfo";
 import { sharedHostThrottle, type HostThrottle } from "./throttle";
 
@@ -69,6 +70,13 @@ export function readSweepRequestsPerRun(
     if (!raw || !/^\d+$/.test(raw)) return DEFAULT_SWEEP_REQUESTS_PER_RUN;
     return Math.min(MAX_SWEEP_REQUESTS_PER_RUN, Number(raw));
 }
+
+/**
+ * Why a worldwide segment cannot run on free sources: the place search looks
+ * inside named places, and there is no company index without a key.
+ */
+export const WORLDWIDE_NEEDS_SEARCH =
+    "A worldwide segment needs company search (a search provider with a company index). The free place search only looks inside named places: add a city, region or country to the segment.";
 
 /** Pools for hosts that pass no store: kept for as long as the process runs. */
 const processPlacePools = createMemoryPlacePoolStore();
@@ -152,13 +160,17 @@ export function createKeylessPorts(options: KeylessPortsOptions = {}): Distribut
     let placeQueriesToCome = 0;
     return {
         model: noModel,
-        fetchPage: (url, signal) =>
+        fetchPage: withWwwFallback((url, signal) =>
             fetchReadable(url, {
                 signal,
                 timeoutMs: 10_000,
                 fetchImpl,
                 userAgent: KEYLESS_USER_AGENT,
-            }),
+            })
+        ),
+        // A harness that answers from recordings passes its own fetch and
+        // has no DNS to ask.
+        domainExists: options.fetchImpl ? null : createDomainCheck(),
         // Web search needs a key; the startup directory that stood in for it
         // returned software companies for every segment.
         searchWeb: null,
@@ -221,6 +233,7 @@ export function createKeylessPorts(options: KeylessPortsOptions = {}): Distribut
         judgeFit: options.judgeFit ?? null,
         enrichConcurrency: ENRICH_CONCURRENCY,
         plan: async input => {
+            if (input.territories.length === 0) throw new Error(WORLDWIDE_NEEDS_SEARCH);
             const plan = await buildKeylessPlan(input, {
                 embed: options.embed ?? null,
                 vocabulary: () => osmVocabulary({ fetchImpl }),

@@ -25,7 +25,9 @@ import type {
     TodoItem,
 } from "~/app/employer/tools/growth/prospects/api";
 import { translatorFor } from "~/i18n/translate";
+import { DEFAULT_RUN_SIZE, isRunSize, type RunSize } from "~/lib/prospects/run-size";
 import { fitSegmentName, segmentLimitProblems } from "~/lib/prospects/segment-limits";
+import { wantsWorldwide } from "~/lib/prospects/worldwide";
 
 import {
     COMPANIES,
@@ -94,13 +96,14 @@ const T = {
     done: 19000,
     usd: 0.34,
     credits: 28,
-    profiles: 25,
     peopleFor: 10,
 };
 
 interface LiveRun {
     id: string;
     segmentId: string;
+    /** Companies the run shortlists and profiles (the body's `size`). */
+    size: RunSize;
     startedAt: number;
     stoppedAt: number | null;
     /** Sources as they were when the run started. */
@@ -273,6 +276,9 @@ function toDetail(c: WorldCompany): CompanyDetail {
         openQuestions: c.openQuestions,
         signals: c.signals,
         evidence: c.evidence,
+        // The world's people all have an address; it records no other routes.
+        otherRoutes: [],
+        whoDecides: [],
         people: c.people.map(p => toPerson(c, p)),
         deal: toDeal(c),
         fitBreakdown: c.fitBreakdown,
@@ -446,7 +452,7 @@ function toRun(run: LiveRun): RunDto {
         0,
         Math.min(1, (elapsed - T.signalsEnd) / (T.profilesEnd - T.signalsEnd))
     );
-    const profiled = Math.floor(T.profiles * profilesProgress);
+    const profiled = Math.floor(run.size * profilesProgress);
     const steps: RunStep[] = [
         {
             id: "segment",
@@ -468,12 +474,12 @@ function toRun(run: LiveRun): RunDto {
             label: "Shortlist",
             detail: null,
             status: stepStatus(elapsed, T.sourcesEnd, T.shortlistEnd, stopped),
-            right: elapsed >= T.shortlistEnd ? `${T.profiles} to profile` : null,
+            right: elapsed >= T.shortlistEnd ? `${run.size} to profile` : null,
         },
         {
             id: "profiles",
             label: "Profiles",
-            detail: `${profiled} of ${T.profiles}`,
+            detail: `${profiled} of ${run.size}`,
             status: stepStatus(elapsed, T.signalsEnd, T.profilesEnd, stopped),
             right: null,
         },
@@ -501,7 +507,7 @@ function toRun(run: LiveRun): RunDto {
                       status === "completed"
                           ? store.companies.filter(c => c.isNew && !c.reserve).length
                           : 0,
-                  profiled: status === "completed" ? T.profiles : profiled,
+                  profiled: status === "completed" ? run.size : profiled,
                   people: status === "completed" ? T.peopleFor : 0,
                   durationMs: elapsed,
                   sources: run.sources.map(s => {
@@ -546,7 +552,7 @@ function toRun(run: LiveRun): RunDto {
             usdCap: 1,
             credits: Math.round(T.credits * frac),
         },
-        caps: "Cap: 25 calls per source, 4 min",
+        caps: `Cap: ${run.size} companies, 4 min`,
         summary,
         errorMessage: null,
     };
@@ -577,7 +583,7 @@ function applyCompletion(run: LiveRun): void {
         spend: dto.spend,
         found: dto.summary?.found ?? 0,
         newCompanies: dto.summary?.newCompanies ?? 0,
-        profiled: T.profiles,
+        profiled: run.size,
         people: T.peopleFor,
         sources: run.sources.map(s => ({
             sourceId: s.id,
@@ -738,11 +744,16 @@ export async function simulate(url: string, init?: RequestInit): Promise<Respons
                     field: problem.field,
                 });
             if (countries.length === 0) return err(400, say("sayWhere"), { field: "places" });
+            // "Worldwide" (or 全球…) anywhere in Where wins, as on the server: no territory.
+            const worldwide = wantsWorldwide(
+                list(body.places).flatMap(p => p.split(/[;\n]+/).map(s => s.trim()))
+            );
+            const where = worldwide ? ["Worldwide"] : countries;
             const seg: WorldSegment = {
                 id: `seg-${store.seq++}`,
                 name,
                 subtitle: "Draft · not confirmed",
-                headline: `${name} in ${countries.join(", ")}`,
+                headline: worldwide ? `${name} worldwide` : `${name} in ${countries.join(", ")}`,
                 status: "draft",
                 derivedAt: nowIso(),
                 confirmedAt: null,
@@ -766,7 +777,7 @@ export async function simulate(url: string, init?: RequestInit): Promise<Respons
                     {
                         key: "geographies",
                         label: "Where",
-                        value: countries,
+                        value: where,
                         sources: ["from you"],
                         editable: true,
                     },
@@ -1012,6 +1023,12 @@ export async function simulate(url: string, init?: RequestInit): Promise<Respons
         if (parts.length === 1 && method === "POST") {
             const body = await readBody(init);
             const segId = typeof body.segmentId === "string" ? body.segmentId : segmentId;
+            // Same sizes as the route, refused in its words.
+            const size = body.size ?? DEFAULT_RUN_SIZE;
+            if (!isRunSize(size))
+                return err(400, translatorFor("en", "growth.server.errors")("runSizeInvalid"), {
+                    field: "size",
+                });
             const seg = store.segments.find(s => s.id === segId);
             if (!seg) return err(404, "Segment not found");
             if (seg.status !== "confirmed") return err(409, "Confirm the segment before running");
@@ -1020,6 +1037,7 @@ export async function simulate(url: string, init?: RequestInit): Promise<Respons
             const run: LiveRun = {
                 id: `run-${store.seq++}-${clock().toString(36)}`,
                 segmentId: segId,
+                size,
                 startedAt: clock(),
                 stoppedAt: null,
                 sources: structuredClone(store.sources),

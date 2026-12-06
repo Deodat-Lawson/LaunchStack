@@ -20,6 +20,7 @@ import type {
     RawSearchResult,
 } from "@launchstack/tools/web-research";
 
+import { readCompanyRecord } from "./company-text";
 import { locateFromEvidence } from "./locate";
 import {
     MAX_LOOKALIKE_SEEDS,
@@ -236,17 +237,21 @@ export function mentionFromCompanyHit(
 ): OrgMention {
     const roles = guessRolesFromText(`${hit.title} ${hit.description.slice(0, 400)}`);
     const text = `${hit.title} ${hit.description}`;
-    // Where the homepage says it is, not where we searched.
+    // Where the homepage says it is, not where we searched; a record's stated
+    // headquarters first (./locate).
     const seen = locateFromEvidence(text, wanted);
+    const name = companyName(hit.title, hit.domain);
+    // Without the record's "# Name Name is a … company." opening (./company-text).
+    const record = readCompanyRecord(hit.description, name);
     return {
-        name: companyName(hit.title, hit.domain),
+        name,
         url: hit.url,
         country: seen.country,
         region: seen.region,
         // Only roles the homepage states; the query's kind is not evidence.
         roles,
-        categories: [],
-        description: hit.description.slice(0, 280),
+        categories: record.industry ? [record.industry] : [],
+        description: record.description.slice(0, 280),
         source,
     };
 }

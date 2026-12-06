@@ -40,6 +40,7 @@ import { simulateHref } from "../_lib/simulate";
 import { useResource } from "~/lib/tools/useResource";
 import { ClaimText, evidenceAnchorId } from "../_components/Citation";
 import { EmailStatus, canOutreach } from "../_components/EmailStatus";
+import { OtherRoutes, hasOtherRoutes } from "../_components/OtherRoutes";
 import { EmptyState, InlineError } from "~/components/tools/EmptyState";
 import { FitMeter } from "~/components/tools/FitMeter";
 import { SkeletonBlock } from "~/components/tools/SkeletonRows";
@@ -222,7 +223,7 @@ export function CompanyScreen({ id }: { id: string }) {
                 )}
             </div>
 
-            <header className="border-line mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b pb-5 @max-md:grid-cols-1">
+            <header className="border-line @max-md:grid-cols-1 mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b pb-5">
                 <div className="min-w-0">
                     <h1 className="text-ink text-[22px] font-semibold tracking-[-0.02em]">
                         {c ? c.name : <Skeleton className="h-6 w-72" />}
@@ -252,7 +253,7 @@ export function CompanyScreen({ id }: { id: string }) {
                     )}
                 </div>
                 {c && (
-                    <div className="flex flex-wrap items-center justify-end gap-2 @max-md:justify-start">
+                    <div className="@max-md:justify-start flex flex-wrap items-center justify-end gap-2">
                         <StageMenu
                             stage={c.deal.stage}
                             moves={c.deal.allowedMoves}
@@ -278,8 +279,13 @@ export function CompanyScreen({ id }: { id: string }) {
                         <Button
                             size="sm"
                             onClick={() => setOutreachOpen(true)}
-                            disabled={c.excluded || c.people.length === 0}
-                            title={c.people.length === 0 ? t("company.noPeopleYet") : undefined}
+                            // A decision maker with no email yet is not someone to write to.
+                            disabled={c.excluded || !c.people.some(p => p.email !== null)}
+                            title={
+                                c.people.some(p => p.email !== null)
+                                    ? undefined
+                                    : t("company.noPeopleYet")
+                            }
                         >
                             {t("company.addPeople")}
                         </Button>
@@ -297,7 +303,7 @@ export function CompanyScreen({ id }: { id: string }) {
                 </p>
             )}
 
-            <div className="grid grid-cols-[1fr_340px] gap-8 @max-lg:grid-cols-1">
+            <div className="@max-lg:grid-cols-1 grid grid-cols-[1fr_340px] gap-8">
                 <div className="min-w-0">
                     {!c ? (
                         <>
@@ -570,6 +576,12 @@ export function CompanyScreen({ id }: { id: string }) {
                                 </p>
                             </Side>
 
+                            {hasOtherRoutes(c) && (
+                                <Side title={t("company.otherRoutes")}>
+                                    <OtherRoutes company={c} />
+                                </Side>
+                            )}
+
                             <Side title={t("company.foundVia")}>
                                 <div className="flex flex-wrap gap-1.5">
                                     {c.foundVia.map(f => (
@@ -747,7 +759,9 @@ function OutreachDialog({
                                                 word(p.blockedReasonCopy, p.blockedReason)) ??
                                                 (p.emailStatus === "guess"
                                                     ? t("company.guessed")
-                                                    : t("company.sharedInbox"))}
+                                                    : p.emailStatus === "none"
+                                                      ? t("company.noEmail")
+                                                      : t("company.sharedInbox"))}
                                         </span>
                                     )}
                                 </label>

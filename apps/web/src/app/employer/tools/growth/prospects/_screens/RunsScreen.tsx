@@ -16,6 +16,8 @@ import {
     TableHeader,
     TableRow,
 } from "~/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
+import { RUN_SIZES, isRunSize } from "~/lib/prospects/run-size";
 import { cn } from "~/lib/utils";
 
 import { prospectsApi, type RunDto, type SourceYield } from "../api";
@@ -120,8 +122,16 @@ export function RunsScreen() {
     const tc = useTranslations("common.fields");
     const errorText = useErrorText();
     const { relativeTime, money, duration } = useGrowthFormat();
-    const { segmentId, startRun, activeRun, openRunSheet, samplePreferred, setSamplePreferred } =
-        useProspects();
+    const {
+        segmentId,
+        startRun,
+        activeRun,
+        openRunSheet,
+        samplePreferred,
+        setSamplePreferred,
+        runSize,
+        setRunSize,
+    } = useProspects();
     const res = useResource(
         segmentId ? `runs:${segmentId}` : null,
         () => prospectsApi.runs(segmentId!),
@@ -153,6 +163,34 @@ export function RunsScreen() {
                 }
                 actions={
                     <>
+                        <span className="flex items-center gap-2 pr-1">
+                            <span id="prospects-run-size" className="text-ink-2 text-xs">
+                                {t("runs.size")}
+                            </span>
+                            <ToggleGroup
+                                type="single"
+                                variant="outline"
+                                size="sm"
+                                value={String(runSize)}
+                                onValueChange={value => {
+                                    // Clicking the chosen size again leaves it chosen.
+                                    const size = Number(value);
+                                    if (value && isRunSize(size)) setRunSize(size);
+                                }}
+                                aria-labelledby="prospects-run-size"
+                                className="gap-0.5"
+                            >
+                                {RUN_SIZES.map(size => (
+                                    <ToggleGroupItem
+                                        key={size}
+                                        value={String(size)}
+                                        className="h-7 min-w-9 px-2 text-xs tabular-nums"
+                                    >
+                                        {size}
+                                    </ToggleGroupItem>
+                                ))}
+                            </ToggleGroup>
+                        </span>
                         <span className="flex items-center gap-2 pr-1">
                             <Switch
                                 id="prospects-sample"

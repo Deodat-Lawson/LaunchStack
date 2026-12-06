@@ -8,6 +8,13 @@ describe("weekly review scalar sentence boundaries", () => {
         ["We met with Sen.", "Smith to review the files."],
         ["The meeting was chaired by Gov.", "Rivera and lasted ten minutes."],
         ["We received an update from Rev.", "Hayes about the meeting."],
+        ["We heard from Atty.", "Nguyen before the next review."],
+        ["Report submitted by Assoc.", "Prof. Smith during the review."],
+        ["The analysis was reviewed by Engr.", "Garcia before publication."],
+        ["The final note was supplied by Messrs.", "Lee and Chen."],
+        ["The document references Ch.", "Two for the remaining details."],
+        ["The next point is listed in Sec.", "Four of the attached report."],
+        ['The update came from Atty."', "Nguyen before the next review."],
         ["The evidence was checked by J.", "R. Chen during the review."],
         ["The first measured rate was 3.", "14 percent after normalization."],
         ["1.", "Review and reconcile the document before proceeding."],
@@ -18,8 +25,41 @@ describe("weekly review scalar sentence boundaries", () => {
         expect(fitWeeklyReviewSentences(text, prefix.length, refs)).toBeUndefined();
     });
 
+    it.each([
+        "We heard from Atty.[doc:1@1]",
+        "Report submitted by Assoc.[doc:1@1]",
+        "The team is waiting...",
+        "The team is waiting…",
+        "The team is waiting:",
+        "The team is waiting —",
+        "The review was prepared by the.",
+        "The review was prepared with.",
+        "The review was delayed because.",
+    ])("does not accept an uncertain terminal fragment %s", prefix => {
+        expect(
+            fitWeeklyReviewSentences(
+                `${prefix} The next sentence supplies the details.`,
+                prefix.length,
+                refs
+            )
+        ).toBeUndefined();
+    });
+
+    it("keeps an earlier complete sentence when the next segment ends in an abbreviation", () => {
+        const first = "The review was completed.[doc:1@1]";
+        const continuation = "We heard from Atty. Nguyen before the next review.[doc:2@2]";
+        expect(
+            fitWeeklyReviewSentences(`${first} ${continuation}`, first.length + 24, refs)
+        ).toEqual({
+            text: first,
+            dropped: 1,
+            removedRefs: ["doc:2@2"],
+        });
+    });
+
     it("retains complete prose containing abbreviations, initials, and decimals", () => {
-        const first = "Sen. J. R. Chen measured a 3.14 percent change.[doc:1@1]";
+        const first =
+            "Assoc. Prof. J. R. Chen and Atty. Nguyen measured a 3.14 percent change.[doc:1@1]";
         const last = "A different measurement was discarded.[doc:2@2]";
         expect(fitWeeklyReviewSentences(`${first} ${last}`, first.length, refs)).toEqual({
             text: first,

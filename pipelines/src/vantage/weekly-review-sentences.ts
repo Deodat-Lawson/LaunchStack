@@ -3,9 +3,91 @@ const citationGroups =
     /\[\[([^\[\]]+)\]\]|\[([^\[\]]+)\]|(?<![\p{L}\p{N}_:@/\-])(?:doc|unit|company):[\p{L}\p{N}_:@/\-]+(?![\p{L}\p{N}_:@/\-]|\.[\p{L}\p{N}_:@/\-])/gu;
 const trailingClosers = /[\p{Pe}\p{Pf}"']+$/u;
 const terminal = /\p{Sentence_Terminal}$/u;
-// ICU can split an abbreviation from its name or read a list marker as a sentence.
-const ambiguousPeriod =
-    /(?:\b(?:adm|amb|apt|asst|ave|bros|capt|cmdr|col|corp|dept|dr|e\.g|ed|etc|fig|gen|gov|hon|i\.e|inc|jr|ltd|lt|maj|mme|mr|mrs|ms|mx|no|p\.m|a\.m|pres|prof|rep|rev|sen|sgt|sr|st|supt|vs)|(?:^|[^\p{L}])(?:\p{L}\.)*\p{L}|\.\.)\.$/iu;
+// ICU can split an abbreviation from its name. Suppress these boundaries even
+// at an apparent sentence end, where keeping the prefix would be uncertain.
+const suppressedAbbreviations = new Set([
+    "adm",
+    "amb",
+    "apt",
+    "asst",
+    "assoc",
+    "atty",
+    "ave",
+    "bldg",
+    "brig",
+    "bros",
+    "capt",
+    "ch",
+    "chap",
+    "cmdr",
+    "col",
+    "comm",
+    "corp",
+    "cpl",
+    "dept",
+    "dist",
+    "dr",
+    "e.g",
+    "ed",
+    "eds",
+    "engr",
+    "eq",
+    "eqs",
+    "esq",
+    "etc",
+    "ex",
+    "fig",
+    "figs",
+    "gen",
+    "gov",
+    "hon",
+    "i.e",
+    "inc",
+    "jr",
+    "ltd",
+    "lt",
+    "maj",
+    "messrs",
+    "mfg",
+    "mme",
+    "mmes",
+    "mr",
+    "mrs",
+    "ms",
+    "msgr",
+    "mx",
+    "no",
+    "nos",
+    "p",
+    "pp",
+    "a.m",
+    "p.m",
+    "pres",
+    "prof",
+    "pt",
+    "pts",
+    "ref",
+    "refs",
+    "rep",
+    "reps",
+    "rev",
+    "rt",
+    "sec",
+    "secs",
+    "sen",
+    "sens",
+    "sgt",
+    "sr",
+    "st",
+    "supt",
+    "univ",
+    "vol",
+    "vols",
+    "vs",
+]);
+const ambiguousPeriod = /(?:(?:^|[^\p{L}])(?:\p{L}\.)*\p{L}|\.\.)\.$/iu;
+const incompleteEnding =
+    /\b(?:a|an|the|and|or|but|because|although|if|unless|until|whether|while|with|without|from|into|onto|of|to|via)\.$/iu;
 const numberedMarker =
     /(?:^|[\r\n\u2028\u2029])\s*(?:(?:step|item)\s+)?\(?(?:\p{Nd}+(?:\.\p{Nd}+)*|[a-z])\)?[.)]$/iu;
 const lineBreak = /[\r\n\u2028\u2029]/u;
@@ -52,11 +134,14 @@ export function fitWeeklyReviewSentences(
         const segment = item.segment.trimEnd();
         const end = segment.replace(trailingClosers, "");
         const punctuation = item.index + segment.length;
+        const lastWord = /([\p{L}]+(?:\.[\p{L}]+)*)\.$/u.exec(end)?.[1]?.toLowerCase();
         const decimalContinuation =
             /\p{Nd}\.$/u.test(end) && /^\s*\p{Nd}/u.test(prose.slice(punctuation));
         if (
             !terminal.test(end) ||
             ambiguousPeriod.test(end) ||
+            suppressedAbbreviations.has(lastWord ?? "") ||
+            incompleteEnding.test(end) ||
             numberedMarker.test(end) ||
             decimalContinuation
         )

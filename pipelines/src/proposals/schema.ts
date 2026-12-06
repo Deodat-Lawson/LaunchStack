@@ -10,10 +10,12 @@ import type { InferSelectModel } from "drizzle-orm";
 import {
     bigint,
     boolean,
+    check,
     date,
     index,
     integer,
     jsonb,
+    primaryKey,
     text,
     timestamp,
     uniqueIndex,
@@ -230,3 +232,73 @@ export const proposalRuns = pgTable(
     ]
 );
 export type ProposalRunRow = InferSelectModel<typeof proposalRuns>;
+
+// Python workers claim the same durable dispatch row until the run is terminal.
+export const proposalDispatch = pgTable(
+    "proposal_dispatch",
+    {
+        runId: varchar("run_id", { length: 64 })
+            .primaryKey()
+            .references(() => proposalRuns.id, { onDelete: "cascade" }),
+        availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+        leaseToken: varchar("lease_token", { length: 64 }),
+        leaseUntil: timestamp("lease_until", { withTimezone: true }),
+        attempts: integer("attempts").notNull().default(0),
+    },
+    table => [index("proposal_dispatch_ready_idx").on(table.availableAt)]
+);
+
+export const proposalCheckpoints = pgTable(
+    "proposal_checkpoints",
+    {
+        runId: varchar("run_id", { length: 64 })
+            .notNull()
+            .references(() => proposalRuns.id, { onDelete: "cascade" }),
+        stepKey: text("step_key").notNull(),
+        result: jsonb("result").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    table => [primaryKey({ columns: [table.runId, table.stepKey] })]
+);
+
+export const proposalReviewRequests = pgTable(
+    "proposal_review_requests",
+    {
+        id: varchar("id", { length: 64 }).primaryKey(),
+        runId: varchar("run_id", { length: 64 })
+            .notNull()
+            .references(() => proposalRuns.id, { onDelete: "cascade" }),
+        revision: integer("revision").notNull(),
+        assessment: jsonb("assessment").notNull(),
+        deadline: timestamp("deadline", { withTimezone: true }).notNull(),
+        decision: varchar("decision", { length: 16 }),
+        feedback: text("feedback"),
+        reviewer: varchar("reviewer", { length: 256 }),
+        decidedAt: timestamp("decided_at", { withTimezone: true }),
+    },
+    table => [uniqueIndex("proposal_review_revision_unique").on(table.runId, table.revision)]
+);
+
+export const proposalPlatformCalls = pgTable(
+    "proposal_platform_calls",
+    {
+        runId: varchar("run_id", { length: 64 })
+            .notNull()
+            .references(() => proposalRuns.id, { onDelete: "cascade" }),
+        stepKey: text("step_key").notNull(),
+        callKey: text("call_key").notNull(),
+        fingerprint: text("fingerprint").notNull(),
+        response: jsonb("response"),
+        createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    table => [primaryKey({ columns: [table.runId, table.stepKey, table.callKey] })]
+);
+
+export const grantsServiceCredential = pgTable(
+    "grants_service_credential",
+    {
+        id: boolean("id").primaryKey().default(true),
+        token: text("token").notNull(),
+    },
+    table => [check("grants_service_singleton", sql`${table.id}`)]
+);

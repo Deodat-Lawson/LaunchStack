@@ -142,7 +142,7 @@
     },
     "newSegments": {
       "title": "新建细分市场",
-      "pasteSub": "粘贴你的客户是谁，Growth 会把它整理成细分市场供你核对。",
+      "pasteSub": "粘贴你的客户是谁，“增长”会把它整理成细分市场供你核对。",
       "pasteLabel": "你的客户是谁",
       "pastePlaceholder": "对话中的一条回答、商业计划中的一页、一封邮件，或你自己写的几行字。",
       "count": "{count, number} / {max, number} 个字符",

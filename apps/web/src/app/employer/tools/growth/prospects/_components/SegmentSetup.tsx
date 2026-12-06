@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { useToolRouter } from "~/components/tool-app/nav";
 import { Button } from "~/components/ui/button";
+import type { SegmentDraftHandoff } from "~/lib/tool-app/handoff";
 import { useErrorText } from "~/lib/tools/errorText";
 
 import { prospectsApi, type NewSegmentInput } from "../api";
@@ -30,8 +31,8 @@ export function SegmentSetup() {
     const errorText = useErrorText();
     const [busy, setBusy] = useState(false);
     const [mode, setMode] = useState<"paste" | "form">("paste");
-    // What was in the box when the reader chose the fields, for "Paste text instead".
-    const [kept, setKept] = useState("");
+    // What was in the box (and where it came from) when the reader chose the fields.
+    const [kept, setKept] = useState<SegmentDraftHandoff | null>(null);
 
     const createAndFind = async (input: NewSegmentInput) => {
         setBusy(true);
@@ -55,9 +56,9 @@ export function SegmentSetup() {
                     <p className="text-ink-3 mb-4 mt-1 text-[13px]">{tp("pasteSub")}</p>
                     <PasteBox
                         onRead={handoff => router.push(newSegmentsHref(handoff))}
-                        initialText={kept}
-                        onFillYourself={text => {
-                            setKept(text);
+                        initial={kept}
+                        onFillYourself={next => {
+                            setKept(next);
                             setMode("form");
                         }}
                     />

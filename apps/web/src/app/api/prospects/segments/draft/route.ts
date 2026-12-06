@@ -120,7 +120,13 @@ async function draftFromText(request: NextRequest, ctx: ProspectsCtx): Promise<N
             return error(
                 wordEnglish(provider.message, "chat.server.endpoint", locale),
                 provider.status,
-                { code: "provider_unavailable" }
+                {
+                    code: "provider_unavailable",
+                    // Busy (429) or unreachable (502) can clear by itself; out of
+                    // credit (503), a rejected key (401) or a model the endpoint
+                    // doesn't serve (400) waits for someone to fix it.
+                    retryable: provider.status === 429 || provider.status === 502,
+                }
             );
         return json({ draft });
     } catch (err) {

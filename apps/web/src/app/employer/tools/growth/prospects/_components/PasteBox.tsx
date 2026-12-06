@@ -33,32 +33,48 @@ export function PasteBox({
     onRead,
     onFillYourself,
     autoFocus = false,
-    initialText = "",
+    initial = null,
 }: {
     onRead: (handoff: SegmentDraftHandoff) => void;
-    /** Gets what is in the box, so "Paste text instead" can put it back. */
-    onFillYourself?: (text: string) => void;
+    /**
+     * Gets what is in the box, and where it came from, so "Paste text
+     * instead" can put back both: a Chat answer still reads as one.
+     */
+    onFillYourself?: (kept: SegmentDraftHandoff) => void;
     autoFocus?: boolean;
-    initialText?: string;
+    /** What the box starts with: the text kept from before the fields. */
+    initial?: SegmentDraftHandoff | null;
 }) {
     const t = useTranslations("growth.prospects.newSegments");
     const id = useId();
-    const [text, setText] = useState(initialText);
+    const [text, setText] = useState(initial?.text ?? "");
     const box = useRef<HTMLTextAreaElement>(null);
-    // The answer the text came from, until the reader edits it.
-    const [picked, setPicked] = useState<RecentChatAnswer | null>(null);
+    // The Chat answer the text came from (its question, the chat's other
+    // answers), until the reader edits it.
+    const [origin, setOrigin] = useState<SegmentDraftHandoff | null>(
+        initial?.from === "chat" ? initial : null
+    );
     const trimmed = text.trim();
     const tooLong = trimmed.length > PASTE_LIMIT;
     const showCount = trimmed.length >= PASTE_LIMIT * COUNT_FROM;
 
+    const current = (): SegmentDraftHandoff =>
+        origin && origin.text.trim() === trimmed
+            ? { ...origin, text: trimmed }
+            : { kind: "segment-draft", text: trimmed, question: null, from: "paste" };
+
     const read = () => {
         if (!trimmed || tooLong) return;
-        onRead({
+        onRead(current());
+    };
+    const pick = (answer: RecentChatAnswer) => {
+        setOrigin({
             kind: "segment-draft",
-            text: trimmed,
-            question: picked && picked.text.trim() === trimmed ? picked.question : null,
-            from: picked && picked.text.trim() === trimmed ? "chat" : "paste",
+            text: answer.text,
+            question: answer.question,
+            from: "chat",
         });
+        setText(answer.text);
     };
 
     return (
@@ -102,10 +118,7 @@ export function PasteBox({
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <ChatAnswerPicker
-                    onPick={answer => {
-                        setPicked(answer);
-                        setText(answer.text);
-                    }}
+                    onPick={pick}
                     // Back to the box with the answer in it, ready to read.
                     onClosed={picked => {
                         if (picked) box.current?.focus();
@@ -117,7 +130,7 @@ export function PasteBox({
                         variant="link"
                         size="sm"
                         className="text-ink-2 h-auto px-0 text-[13px] font-normal"
-                        onClick={() => onFillYourself(text)}
+                        onClick={() => onFillYourself(current())}
                     >
                         {t("fillYourself")}
                     </Button>

@@ -13,6 +13,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "~/components/ui/dialog";
+import type { SegmentDraftHandoff } from "~/lib/tool-app/handoff";
 import { useErrorText } from "~/lib/tools/errorText";
 import { cn } from "~/lib/utils";
 
@@ -43,15 +44,15 @@ export function NewSegmentDialog({
     const { reloadSegments, setSegmentId } = useProspects();
     const [busy, setBusy] = useState(false);
     const [mode, setMode] = useState<"paste" | "form">("paste");
-    // What was in the box when the reader chose the fields, for "Paste text instead".
-    const [kept, setKept] = useState("");
+    // What was in the box (and where it came from) when the reader chose the fields.
+    const [kept, setKept] = useState<SegmentDraftHandoff | null>(null);
 
     // Every opening starts on an empty paste box. Reset on closing: the box
     // isn't rendered while closed, so it mounts empty when the dialog opens.
     useEffect(() => {
         if (open) return;
         setMode("paste");
-        setKept("");
+        setKept(null);
     }, [open]);
 
     const submit = async (input: NewSegmentInput) => {
@@ -88,9 +89,9 @@ export function NewSegmentDialog({
                                 router.push(newSegmentsHref(handoff));
                                 onOpenChange(false);
                             }}
-                            initialText={kept}
-                            onFillYourself={text => {
-                                setKept(text);
+                            initial={kept}
+                            onFillYourself={next => {
+                                setKept(next);
                                 setMode("form");
                             }}
                         />

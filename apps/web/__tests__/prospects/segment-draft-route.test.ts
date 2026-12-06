@@ -200,6 +200,8 @@ describe("POST /api/prospects/segments/draft: what it refuses", () => {
         expect(await res.json()).toEqual({
             error: "The AI service has reached its usage limit and can't answer right now. An administrator needs to restore it.",
             code: "provider_unavailable",
+            // Asking again can't help an account out of credit.
+            retryable: false,
         });
     });
 
@@ -213,6 +215,22 @@ describe("POST /api/prospects/segments/draft: what it refuses", () => {
         expect(await res.json()).toEqual({
             error: "你工作区的 AI 服务商账户额度或配额已用完。工作区管理员可以在“模型与用量 › API 密钥”中修复。",
             code: "provider_unavailable",
+            retryable: false,
+        });
+    });
+
+    it("says a busy provider can be asked again", async () => {
+        mockDraft.mockRejectedValue(
+            Object.assign(new Error("429 Rate limit exceeded"), { status: 429 })
+        );
+        const spy = jest.spyOn(console, "warn").mockImplementation(() => {});
+        const res = await post({ text: "Hotels buy from us." });
+        spy.mockRestore();
+        expect(res.status).toBe(429);
+        expect(await res.json()).toEqual({
+            error: "The AI service is busy right now. Try again in a moment.",
+            code: "provider_unavailable",
+            retryable: true,
         });
     });
 

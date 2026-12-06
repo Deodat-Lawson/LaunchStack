@@ -59,7 +59,7 @@ import { toast } from "sonner";
 
 import { ProspectsApiError } from "~/app/employer/tools/growth/prospects/api";
 import { NewSegmentsScreen } from "~/app/employer/tools/growth/prospects/_screens/NewSegmentsScreen";
-import { putHandoff, type SegmentDraftHandoff } from "~/lib/tool-app/handoff";
+import { peekHandoff, putHandoff, type SegmentDraftHandoff } from "~/lib/tool-app/handoff";
 
 const ANSWER: SegmentDraftHandoff = {
     kind: "segment-draft",
@@ -398,6 +398,8 @@ it("offers no Retry where asking again can't help, and opens the fields instead"
 it.each([
     ["an AI allowance used up", 429, { code: "ai_allowance_reached" }],
     ["a text too long", 400, { field: "text" }],
+    // The server says so: asking again can't help an account out of credit.
+    ["a provider out of credit", 503, { code: "provider_unavailable", retryable: false }],
 ])("offers no Retry for %s", async (_what, status, body) => {
     mockDraft.mockRejectedValueOnce(new ProspectsApiError("Not this time.", status, body));
     openWith();
@@ -483,4 +485,38 @@ it("keeps keyboard focus on the places field through Check, Remove and Change", 
 
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(screen.getByLabelText("Where")).toHaveFocus();
+});
+
+it("offers Retry when the server says a busy provider can be asked again", async () => {
+    mockDraft.mockRejectedValueOnce(
+        new ProspectsApiError("The AI service is busy right now. Try again in a moment.", 429, {
+            code: "provider_unavailable",
+            retryable: true,
+        })
+    );
+    openWith();
+    expect(await screen.findByText(/The AI service is busy/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+});
+
+it("reads a Chat answer as a Chat answer again after the fields and back", async () => {
+    const fromChat: SegmentDraftHandoff = { ...ANSWER, context: "PickBot sells picking robots." };
+    mockDraft.mockRejectedValueOnce(
+        new ProspectsApiError("No AI model is set up.", 503, { code: "no_model" })
+    );
+    openWith(fromChat);
+    await screen.findByText("No AI model is set up.");
+    await openFields();
+    fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Read it" }));
+    // The new key carries the answer's question and the chat's other answers, not "pasted text".
+    const href = mockReplace.mock.calls.at(-1)![0] as string;
+    const key = decodeURIComponent(href.split("h=")[1]!);
+    expect(peekHandoff<SegmentDraftHandoff>(key)).toEqual({
+        kind: "segment-draft",
+        text: ANSWER.text,
+        question: "Who buys PickBot?",
+        context: "PickBot sells picking robots.",
+        from: "chat",
+    });
 });

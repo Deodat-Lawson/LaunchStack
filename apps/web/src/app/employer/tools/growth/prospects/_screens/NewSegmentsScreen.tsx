@@ -52,9 +52,9 @@ interface DraftRow {
 }
 
 type Stage =
-    | { at: "paste"; gone: boolean; text?: string }
-    /** One segment typed by hand; `text` goes back into the box on "Paste text instead". */
-    | { at: "form"; text: string }
+    | { at: "paste"; gone: boolean; kept?: SegmentDraftHandoff | null }
+    /** One segment typed by hand; `kept` goes back into the box on "Paste text instead". */
+    | { at: "form"; kept: SegmentDraftHandoff | null }
     | { at: "reading"; source: SegmentDraftHandoff }
     | { at: "failed"; source: SegmentDraftHandoff; message: string; retry: boolean }
     | { at: "noBuyers"; source: SegmentDraftHandoff }
@@ -125,12 +125,13 @@ export function NewSegmentsScreen() {
     // Text pasted here goes through the same handoff as Chat's, so the
     // review survives leaving the tab and coming back.
     const read = (handoff: SegmentDraftHandoff) => router.replace(newSegmentsHref(handoff));
-    const pasteAgain = (text?: string) => {
-        setStage({ at: "paste", gone: false, text });
+    const pasteAgain = (kept?: SegmentDraftHandoff | null) => {
+        setStage({ at: "paste", gone: false, kept });
         if (key) router.replace("/prospects/new");
     };
     // Every way out of a read that went nowhere includes typing the segment.
-    const fillYourself = (text: string) => setStage({ at: "form", text });
+    // The text goes along, with where it came from, for "Paste text instead".
+    const fillYourself = (kept: SegmentDraftHandoff | null) => setStage({ at: "form", kept });
 
     switch (stage.at) {
         case "paste":
@@ -146,14 +147,14 @@ export function NewSegmentsScreen() {
                         <PasteBox
                             onRead={read}
                             onFillYourself={fillYourself}
-                            initialText={stage.text}
+                            initial={stage.kept}
                             autoFocus
                         />
                     </section>
                 </div>
             );
         case "form":
-            return <HandForm onPaste={() => pasteAgain(stage.text)} />;
+            return <HandForm onPaste={() => pasteAgain(stage.kept)} />;
         case "reading":
             return (
                 <div className="flex flex-col gap-6" aria-busy="true">
@@ -181,7 +182,7 @@ export function NewSegmentsScreen() {
                     />
                     <FailedWays
                         onPaste={() => pasteAgain()}
-                        onFillYourself={() => fillYourself(stage.source.text)}
+                        onFillYourself={() => fillYourself(stage.source)}
                     />
                 </div>
             );
@@ -196,7 +197,7 @@ export function NewSegmentsScreen() {
                             <FailedWays
                                 primary
                                 onPaste={() => pasteAgain()}
-                                onFillYourself={() => fillYourself(stage.source.text)}
+                                onFillYourself={() => fillYourself(stage.source)}
                             />
                         }
                     />
@@ -249,12 +250,14 @@ function FailedWays({
 /**
  * Whether asking the model again could go differently: a network failure, a
  * model that failed or was busy, a rate limit that will lapse. Not a text too
- * long (400), no model set up, or an AI allowance used up.
+ * long (400), no model set up, an AI allowance used up, or a provider the
+ * server says needs fixing first (out of credit, a rejected key).
  */
 function canRetry(error: unknown): boolean {
     if (!(error instanceof ProspectsApiError)) return true;
-    const code = (error.body as { code?: unknown } | null)?.code;
-    if (code === "no_model" || code === "ai_allowance_reached") return false;
+    const body = error.body as { code?: unknown; retryable?: unknown } | null;
+    if (typeof body?.retryable === "boolean") return body.retryable;
+    if (body?.code === "no_model" || body?.code === "ai_allowance_reached") return false;
     return error.status >= 500 || error.status === 429 || error.status === 408;
 }
 

@@ -268,6 +268,31 @@ describe("the paste box it opens on", () => {
         ).toBeInTheDocument();
     });
 
+    it("keeps a picked Chat answer as a Chat answer through the form and back", async () => {
+        mockRecentAnswers.mockResolvedValue({
+            answers: [
+                {
+                    sessionId: "s1",
+                    messageId: "m1",
+                    question: "Who buys from us?",
+                    text: "Fulfilment centres and returns processors.",
+                    createdAt: new Date().toISOString(),
+                },
+            ],
+        });
+        render(<SegmentSetup />);
+        fireEvent.click(screen.getByRole("button", { name: "Use a Chat answer" }));
+        fireEvent.click(await screen.findByRole("button", { name: /Who buys from us\?/ }));
+        openForm();
+        fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
+        fireEvent.click(screen.getByRole("button", { name: "Read it" }));
+        const key = decodeURIComponent((mockPush.mock.calls[0]![0] as string).split("h=")[1]!);
+        expect(peekHandoff<SegmentDraftHandoff>(key)).toMatchObject({
+            from: "chat",
+            question: "Who buys from us?",
+        });
+    });
+
     it("goes back to the paste box from the form, with the text still in it", () => {
         render(<SegmentSetup />);
         fireEvent.change(screen.getByLabelText("Who you sell to"), {

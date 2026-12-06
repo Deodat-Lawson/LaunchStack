@@ -143,13 +143,15 @@ export async function POST(request: Request) {
             mimeByFileId = Object.fromEntries(rows.map(r => [r.id, r.mimeType]));
         }
 
-        // Who else can see each one, what the caller may do with it, and who
-        // added it — for the rail's Workspace / Shared / Private sections
-        // (ADR-014). Read once for the whole list.
+        // Who else can see each one, what the caller may do with it, who
+        // added it, and — for a file shared with them on its own — who shared
+        // it: the rail's Workspace / Shared / Private sections and the faces
+        // on each row (ADR-014). Read once for the whole list.
         const described = await describeDocumentAccess(
             companyId,
             await accessSubject(ctx.data),
-            docs.map(doc => ({ id: Number(doc.id), category: doc.category }))
+            docs.map(doc => ({ id: Number(doc.id), category: doc.category })),
+            ctx.data.authUserId
         );
 
         // Where each source that is not ready yet stands in the pipeline —

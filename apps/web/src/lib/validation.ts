@@ -541,6 +541,31 @@ export const DocumentAccessSchema = z.object({
     grants: z.array(GrantInputSchema).max(200),
 });
 
+const PrincipalRefSchema = GrantInputSchema.pick({ principalType: true, principalId: true });
+
+/**
+ * Add people to a file or folder without resending everyone (`PATCH …/access`):
+ * `add` gives access or raises it, `set` puts an existing grant at exactly a
+ * level (Undo of a raise), `remove` takes it away.
+ */
+const ShareChangeFields = z.object({
+    add: z.array(GrantInputSchema).max(200).optional(),
+    set: z.array(GrantInputSchema).max(200).optional(),
+    remove: z.array(PrincipalRefSchema).max(200).optional(),
+});
+
+const asksForAChange = (v: z.infer<typeof ShareChangeFields>) =>
+    (v.add?.length ?? 0) + (v.set?.length ?? 0) + (v.remove?.length ?? 0) > 0;
+
+export const ShareChangeSchema = ShareChangeFields.refine(asksForAChange, {
+    message: V.nothingToChange,
+});
+
+/** `ShareChangeSchema` for a folder addressed by path (`PATCH /api/workspace/folders/by-path`). */
+export const FolderShareChangeSchema = ShareChangeFields.extend({
+    path: z.string().trim().min(1).max(512),
+}).refine(asksForAChange, { message: V.nothingToChange });
+
 export const WorkspaceSettingsPatchSchema = z
     .object({
         auditRetentionDays: z.number().int().min(1).max(3650).nullable().optional(),

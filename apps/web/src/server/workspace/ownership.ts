@@ -68,7 +68,7 @@ async function folderIdsByPath(
         .from(category)
         .where(and(eq(category.companyId, companyId), inArray(category.name, [...paths])));
     const out = new Map<string, bigint>();
-    for (const row of rows) {
+    for (const row of rows.sort((a, b) => a.id - b.id)) {
         const key = normalizeFolderPath(row.name);
         if (!out.has(key)) out.set(key, BigInt(row.id));
     }
@@ -261,12 +261,22 @@ async function claimNewFolderPath(
             .insert(category)
             .values(missing.map(name => ({ name, companyId: owner.companyId })));
     }
+    await applyNewUploadTreeDefaults(executor, owner, lineage);
+    return true;
+}
+
+/** Called only when intake established a genuinely new top-level tree. */
+export async function applyNewUploadTreeDefaults(
+    executor: Executor,
+    owner: OwnerRef,
+    lineage: string[]
+): Promise<void> {
     const ids = await folderIdsByPath(executor, owner.companyId, lineage);
     for (const p of lineage) {
         const id = ids.get(p);
         if (id !== undefined) await grantFolderManage(executor, owner, id);
     }
-    const topId = ids.get(top);
+    const topId = ids.get(lineage[0]!);
     if (topId !== undefined) {
         await executor
             .insert(folderSettings)
@@ -278,7 +288,6 @@ async function claimNewFolderPath(
             })
             .onConflictDoNothing();
     }
-    return true;
 }
 
 /**

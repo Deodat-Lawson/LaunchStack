@@ -12,7 +12,13 @@ import { putFile } from "~/server/storage/vercel-blob";
 import { parseProvider } from "@launchstack/conversion/ocr/trigger";
 import { detectStorageType, toAbsoluteUrl, type StorageType } from "./detect-storage-type";
 import { authorizeInternalFileRef } from "./internal-file-ref";
-import { createDocumentLifecycle, type CreatedDocumentLifecycle } from "./document-creation";
+import {
+    createDocumentLifecycle,
+    type CreateDocumentLifecycleParams,
+    type CreatedDocumentLifecycle,
+    type DocumentIntake,
+} from "./document-creation";
+import type { Tx } from "~/server/workspace/db-types";
 import { deleteDocumentCore } from "./document-delete";
 import { planObjectDeletion } from "~/server/storage/deletion/plan";
 import { db } from "~/server/db";
@@ -76,6 +82,7 @@ export interface DocumentUploadUserContext {
 }
 
 export interface DocumentUploadParams {
+    intake?: DocumentIntake;
     user: DocumentUploadUserContext;
     documentName: string;
     rawDocumentUrl: string;
@@ -125,6 +132,7 @@ export interface DocumentUploadResult {
  * Core document upload handler shared by single-file and batch commits.
  */
 export async function processDocumentUpload({
+    intake,
     user,
     documentName,
     rawDocumentUrl,
@@ -232,9 +240,7 @@ export async function processDocumentUpload({
             throw error;
         }
 
-        // The transcript text is stored before any row exists, so the only
-        // step left that can fail after the recording row is the transcript
-        // row itself — and that failure removes the recording row below.
+        // Stage the transcript bytes before taking folder or document locks.
         const textBlob = await uploadFile({
             filename: `${documentName}-transcription.txt`,
             data: Buffer.from(transcriptionResult.text, "utf-8"),
@@ -243,40 +249,49 @@ export async function processDocumentUpload({
             companyId: user.companyId,
         });
 
-        const audioLifecycle = await createDocumentLifecycle({
-            companyId: user.companyId,
-            userId: user.userId,
-            title: documentName,
-            category: documentCategory,
-            url: storedDocumentUrl,
-            creationKey: `${baseCreationKey}:audio-source`,
-            mimeType: mimeType ?? null,
-            ocrEnabled: false,
-            ocrProcessed: true,
-        });
+        // The guarded upload publishes both rows together. Transcription and blob
+        // storage stay outside the transaction. Legacy callers keep their original lifecycle.
+        let recordingToRemove: number | undefined;
+        const createPair = async (tx?: Tx) => {
+            if (tx) await intake?.beforeInsert?.(tx);
+            const create = (params: CreateDocumentLifecycleParams) =>
+                tx ? createDocumentLifecycle(params, tx) : createDocumentLifecycle(params);
+            const audioLifecycle = await create({
+                companyId: user.companyId,
+                userId: user.userId,
+                title: documentName,
+                category: documentCategory,
+                url: storedDocumentUrl,
+                creationKey: `${baseCreationKey}:audio-source`,
+                mimeType: mimeType ?? null,
+                ocrEnabled: false,
+                ocrProcessed: true,
+            });
 
-        const transcriptionMetadata = {
-            source: "transcription",
-            audioFilename,
-            audioDocumentId: audioLifecycle.document.id,
-            // Persist the recording's canonical reference, not its processing URL.
-            audioUrl: audioLifecycle.document.url,
-            // Tells the viewer whether the recording has a picture.
-            mediaMimeType: mimeType ?? null,
-            language: transcriptionResult.language,
-            ...(transcriptionResult.languages ? { languages: transcriptionResult.languages } : {}),
-            confidence: transcriptionResult.confidence,
-            ...(transcriptionResult.durationSeconds
-                ? { durationSeconds: transcriptionResult.durationSeconds }
-                : {}),
-            segments: transcriptionResult.segments,
-            transcribedAt: new Date().toISOString(),
-        };
+            if (!tx && audioLifecycle.created) recordingToRemove = audioLifecycle.document.id;
 
-        const transcriptName = `${documentName} (Transcription)`;
-        let transcriptLifecycle: CreatedDocumentLifecycle;
-        try {
-            transcriptLifecycle = await createDocumentLifecycle({
+            const transcriptionMetadata = {
+                source: "transcription",
+                audioFilename,
+                audioDocumentId: audioLifecycle.document.id,
+                // Persist the recording's canonical reference, not its processing URL.
+                audioUrl: audioLifecycle.document.url,
+                // Tells the viewer whether the recording has a picture.
+                mediaMimeType: mimeType ?? null,
+                language: transcriptionResult.language,
+                ...(transcriptionResult.languages
+                    ? { languages: transcriptionResult.languages }
+                    : {}),
+                confidence: transcriptionResult.confidence,
+                ...(transcriptionResult.durationSeconds
+                    ? { durationSeconds: transcriptionResult.durationSeconds }
+                    : {}),
+                segments: transcriptionResult.segments,
+                transcribedAt: new Date().toISOString(),
+            };
+
+            const transcriptName = `${documentName} (Transcription)`;
+            const transcriptLifecycle = await create({
                 companyId: user.companyId,
                 userId: user.userId,
                 title: transcriptName,
@@ -295,6 +310,22 @@ export async function processDocumentUpload({
                     embeddingIndexKey: resolvedEmbeddingIndexKey,
                 },
             });
+            if (tx && intake) {
+                // Acquire both document rows before touching grants, settings or the activity feed.
+                for (const row of [audioLifecycle, transcriptLifecycle]) {
+                    if (row.created) await intake.afterInsert(tx, row.document);
+                    else await intake.onReuse?.(tx, row.document, row.version);
+                }
+            }
+            return {
+                ...toDocumentUploadResult(audioLifecycle, storageType, resolvedDocumentUrl),
+                jobId: transcriptLifecycle.jobId ?? "",
+                eventIds: transcriptLifecycle.eventIds,
+                createdDocuments: createdDocumentsOf(audioLifecycle, transcriptLifecycle),
+            };
+        };
+        try {
+            return intake ? await db.transaction(createPair) : await createPair();
         } catch (error) {
             // The source upload belongs to the caller and may be reused on retry.
             // Only the transcript bytes were created by this attempt.
@@ -310,8 +341,8 @@ export async function processDocumentUpload({
                         companyId: user.companyId,
                         urls: [textBlob.url],
                     });
-                    if (audioLifecycle.created) {
-                        await deleteDocumentCore(tx, audioLifecycle.document.id, {
+                    if (recordingToRemove !== undefined) {
+                        await deleteDocumentCore(tx, recordingToRemove, {
                             ...deletionContext,
                             planStorageDeletion: false,
                         });
@@ -319,19 +350,12 @@ export async function processDocumentUpload({
                 })
                 .catch((cleanupError: unknown) =>
                     console.error(
-                        `[DocumentUpload] Could not roll back recording ${audioLifecycle.document.id} after its transcript failed:`,
+                        `[DocumentUpload] Could not roll back failed audio upload:`,
                         cleanupError
                     )
                 );
             throw error;
         }
-
-        return {
-            ...toDocumentUploadResult(audioLifecycle, storageType, resolvedDocumentUrl),
-            jobId: transcriptLifecycle.jobId ?? "",
-            eventIds: transcriptLifecycle.eventIds,
-            createdDocuments: createdDocumentsOf(audioLifecycle, transcriptLifecycle),
-        };
     }
 
     // ------------------------------------------------------------------
@@ -339,6 +363,7 @@ export async function processDocumentUpload({
     // ------------------------------------------------------------------
     const baseCreationKey = creationKey ?? `upload:${rawDocumentUrl}`;
     const lifecycle = await createDocumentLifecycle({
+        intake,
         companyId: user.companyId,
         userId: user.userId,
         title: documentName,

@@ -8,7 +8,8 @@ import {
     processDocumentUpload,
     type DocumentUploadResult,
 } from "~/server/services/document-upload";
-import { canEditFolder } from "~/server/services/folder-access";
+import { FolderError } from "~/server/folders";
+import { prepareUploadPlacement } from "~/server/workspace/upload-placement";
 import { UploadAuthorizationError } from "~/server/services/internal-file-ref";
 import { TranscriptionError } from "@launchstack/conversion";
 
@@ -27,9 +28,8 @@ jest.mock("~/lib/require-workspace-context", () =>
         .workspaceContextModuleMock(() => mockRequireWorkspaceContext())
 );
 
-jest.mock("~/server/services/folder-access", () => ({
-    FOLDER_EDIT_DENIED: "You do not have edit access to this folder.",
-    canEditFolder: jest.fn().mockResolvedValue(true),
+jest.mock("~/server/workspace/upload-placement", () => ({
+    prepareUploadPlacement: jest.fn(),
 }));
 
 jest.mock("~/lib/validation", () => {
@@ -63,20 +63,14 @@ jest.mock("~/server/services/document-upload", () => ({
     processDocumentUpload: jest.fn(),
 }));
 
-// ADR-014 defaults for what the upload inserted; their rules are tested with
-// `ownership`, so here only the hand-off is.
-const mockRecordUpload = jest.fn().mockResolvedValue(undefined);
-jest.mock("~/server/workspace/added-documents", () => ({
-    recordUpload: (...args: unknown[]) => mockRecordUpload(...args),
-}));
-
 type UploadResult = DocumentUploadResult;
 
 const processDocumentUploadMock = processDocumentUpload as jest.MockedFunction<
     typeof processDocumentUpload
 >;
 
-const canEditFolderMock = canEditFolder as jest.MockedFunction<typeof canEditFolder>;
+const preparePlacement = jest.mocked(prepareUploadPlacement);
+const placement = { beforeInsert: jest.fn(), afterInsert: jest.fn() };
 
 function mockAuthenticatedContext(overrides?: WorkspaceContextOverrides): WorkspaceContext {
     const data = makeWorkspaceContext({ authUserId: "user-1", ...overrides });
@@ -136,7 +130,7 @@ function mockUploadResult(overrides: Partial<UploadResult> = {}): UploadResult {
 describe("POST /api/uploadDocument", () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        canEditFolderMock.mockResolvedValue(true);
+        preparePlacement.mockResolvedValue(placement);
     });
 
     it("records a Claude artifact so the viewer renders it in a sandbox", async () => {
@@ -164,7 +158,7 @@ describe("POST /api/uploadDocument", () => {
         expect(call.documentName).toBe("Revenue dashboard");
     });
 
-    it("hands what it added to the ADR-014 defaults, as the uploader", async () => {
+    it("hands the uploader’s placement policy to the document transaction", async () => {
         const ctx = mockAuthenticatedContext({ role: "member" });
         const body = { documentName: "Plan", documentUrl: "/api/files/3" };
         mockValidRequest(body);
@@ -174,7 +168,10 @@ describe("POST /api/uploadDocument", () => {
         const response = await POST(requestFor(body));
 
         expect(response.status).toBe(202);
-        expect(mockRecordUpload).toHaveBeenCalledWith(ctx, result);
+        expect(preparePlacement).toHaveBeenCalledWith(ctx, undefined);
+        expect(processDocumentUploadMock.mock.calls[0]![0].intake?.beforeInsert).toBe(
+            placement.beforeInsert
+        );
     });
 
     it("leaves an ordinary upload unmarked", async () => {
@@ -231,14 +228,16 @@ describe("POST /api/uploadDocument", () => {
             category: "Board",
         };
         mockValidRequest(body);
-        canEditFolderMock.mockResolvedValue(false);
+        preparePlacement.mockRejectedValueOnce(
+            new FolderError("forbidden", 403, { key: "sources.server.errors.folderEditDenied" })
+        );
 
         const response = await POST(requestFor(body));
         const json = await response.json();
 
         expect(response.status).toBe(403);
         expect(json.error).toBe("You do not have edit access to this folder.");
-        expect(canEditFolderMock).toHaveBeenCalledWith(ctx, "Board");
+        expect(preparePlacement).toHaveBeenCalledWith(ctx, "Board");
         expect(processDocumentUploadMock).not.toHaveBeenCalled();
     });
 
@@ -250,7 +249,7 @@ describe("POST /api/uploadDocument", () => {
             category: "Board",
         };
         mockValidRequest(body);
-        canEditFolderMock.mockResolvedValue(true);
+        preparePlacement.mockResolvedValue(placement);
         processDocumentUploadMock.mockResolvedValue(mockUploadResult());
 
         const response = await POST(requestFor(body));
@@ -406,7 +405,7 @@ describe("POST /api/uploadDocument", () => {
                 error: "The transcription service is busy (rate limit). Try again in a minute.",
                 code: "transcription_failed",
             });
-            expect(mockRecordUpload).not.toHaveBeenCalled();
+            expect(placement.afterInsert).not.toHaveBeenCalled();
         } finally {
             consoleErrorSpy.mockRestore();
         }

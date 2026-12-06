@@ -24,8 +24,10 @@ import {
     requireWorkspacePermission,
 } from "~/lib/require-workspace-context";
 import { UploadAuthorizationError } from "~/server/services/internal-file-ref";
-import { canEditFolder } from "~/server/services/folder-access";
-import { recordUpload } from "~/server/workspace/added-documents";
+import { FolderError } from "~/server/folders";
+import { folderErrorText } from "~/server/folders/words";
+import { prepareUploadPlacement } from "~/server/workspace/upload-placement";
+import { recordUploadIntake } from "~/server/workspace/added-documents";
 import { ARTIFACT_TYPES } from "~/lib/artifact-content";
 import { artifactDocumentMarker } from "~/lib/artifact-document";
 
@@ -85,16 +87,9 @@ export async function POST(request: Request) {
                 artifact,
             } = validation.data;
 
-            // A restricted folder takes edit access to it, not just the
-            // permission to upload somewhere.
-            if (category !== undefined && !(await canEditFolder(ctx.data, category))) {
-                return NextResponse.json(
-                    { error: translatorFor(locale, "sources.server.errors")("folderEditDenied") },
-                    { status: 403 }
-                );
-            }
-
+            const placement = await prepareUploadPlacement(ctx.data, category);
             const uploadResult = await processDocumentUpload({
+                intake: recordUploadIntake(ctx.data, category, placement),
                 user: {
                     userId: ctx.data.authUserId,
                     companyId: ctx.data.companyId,
@@ -118,10 +113,6 @@ export async function POST(request: Request) {
                       }
                     : undefined,
             });
-            // A loose file starts private to whoever added it; a filed one
-            // takes its folder's audience (ADR-014).
-            await recordUpload(ctx.data, uploadResult);
-
             return NextResponse.json(
                 {
                     success: true,
@@ -134,6 +125,12 @@ export async function POST(request: Request) {
                 { status: 202 }
             );
         } catch (error) {
+            if (error instanceof FolderError) {
+                return NextResponse.json(
+                    { error: folderErrorText(error, locale), code: error.code },
+                    { status: error.status }
+                );
+            }
             if (error instanceof UploadAuthorizationError) {
                 return NextResponse.json(
                     { error: wordOr(error.copy, error.message, locale) },

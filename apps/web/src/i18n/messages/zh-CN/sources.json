@@ -1135,6 +1135,7 @@
   "server": {
     "errors": {
       "folderEditDenied": "你没有此文件夹的编辑权限。",
+      "uploadFolderChanged": "上传目标文件夹已变更，请重新选择文件夹。",
       "documentEditDenied": "你可以查看此文件，但不能修改它。",
       "documentDeleteDenied": "只有添加此文件的人，或管理此文件的人，才能删除它。",
       "invalidDocumentId": "文档 ID 无效",

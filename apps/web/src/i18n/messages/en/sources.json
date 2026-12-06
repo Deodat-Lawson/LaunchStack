@@ -1135,6 +1135,7 @@
   "server": {
     "errors": {
       "folderEditDenied": "You do not have edit access to this folder.",
+      "uploadFolderChanged": "The upload folder changed. Choose the folder again.",
       "documentEditDenied": "You can view this file but not change it.",
       "documentDeleteDenied": "Only the person who added this file, or someone who manages it, can delete it.",
       "invalidDocumentId": "Invalid document id",

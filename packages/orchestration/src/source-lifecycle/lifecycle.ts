@@ -115,7 +115,15 @@ function createDispatchRoutingOptions(params: {
     };
 }
 
+/** Optional placement policy for callers that attach an audience to new documents. */
+export interface DocumentIntake {
+    beforeInsert?: (tx: Tx) => Promise<void>;
+    afterInsert: (tx: Tx, doc: Document) => Promise<void>;
+    onReuse?: (tx: Tx, doc: Document, version: DocumentVersion) => Promise<void>;
+}
+
 export interface CreateDocumentLifecycleParams {
+    intake?: DocumentIntake;
     companyId: bigint;
     userId: string;
     title: string;
@@ -332,9 +340,9 @@ type TransactionLifecycle = {
  * makes creation retries converge on the same rows, job ID and event.
  */
 export async function createDocumentLifecycle(
-    params: CreateDocumentLifecycleParams
+    params: CreateDocumentLifecycleParams,
+    transaction?: Tx
 ): Promise<CreatedDocumentLifecycle> {
-    const db = getDb();
     const rawCreationKey = params.creationKey;
     const creationKey = hashCreationKey(rawCreationKey);
     const processing = params.processing;
@@ -352,7 +360,9 @@ export async function createDocumentLifecycle(
           })
         : null;
 
-    const lifecycle = await db.transaction(async (tx): Promise<TransactionLifecycle> => {
+    const create = async (tx: Tx): Promise<TransactionLifecycle> => {
+        // Placement locks precede document locks; both live until the outer commit.
+        await params.intake?.beforeInsert?.(tx);
         const [insertedDocument] = await tx
             .insert(document)
             .values({
@@ -466,6 +476,9 @@ export async function createDocumentLifecycle(
                 `Document ${lifecycleDocument.id} has no version for creation key ${params.creationKey}`
             );
         }
+
+        if (inserted) await params.intake?.afterInsert(tx, lifecycleDocument);
+        else await params.intake?.onReuse?.(tx, lifecycleDocument, lifecycleVersion);
 
         const lifecycleVersionId = BigInt(lifecycleVersion.id);
         const currentVersionId = lifecycleDocument.currentVersionId;
@@ -630,7 +643,8 @@ export async function createDocumentLifecycle(
             job: lifecycleJob ?? null,
             inserted,
         };
-    });
+    };
+    const lifecycle = transaction ? await create(transaction) : await getDb().transaction(create);
 
     const job = lifecycle.job ? { ...lifecycle.job, eventIds: [] } : null;
     return {

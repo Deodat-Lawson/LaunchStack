@@ -20,8 +20,11 @@ import { document } from "@launchstack/store/schema";
 import { normalizeFolderPath } from "~/lib/folders/path";
 import { db } from "~/server/db";
 import { documentGrants, documentSettings } from "~/server/db/schema";
+import { uploadFolderChanged } from "~/server/folders";
+import type { DocumentIntake } from "~/server/services/document-creation";
 
 import { recordActivity } from "./activity";
+import type { Executor, Tx } from "./db-types";
 import { applyDocumentCreationDefaults } from "./ownership";
 
 /** The person a file was added by. */
@@ -35,6 +38,46 @@ export interface AddedDocument {
     readonly id: number;
     readonly title: string;
     readonly category: string | null;
+}
+
+function announceAdded(tx: Tx, actor: AddedBy, doc: AddedDocument) {
+    return recordActivity(tx, {
+        companyId: actor.companyId,
+        actorUserId: actor.authUserId,
+        verb: "added",
+        targetType: "document",
+        targetId: doc.id,
+        targetLabel: doc.title,
+        targetPath: normalizeFolderPath(doc.category),
+    });
+}
+
+/** One request can create a recording and a transcript. Announce its first new row once. */
+export function recordUploadIntake(
+    actor: AddedBy,
+    path: string | undefined,
+    placement: Required<Pick<DocumentIntake, "beforeInsert" | "afterInsert">>
+): DocumentIntake {
+    let announced = false;
+    const afterInsert: DocumentIntake["afterInsert"] = async (tx, doc) => {
+        await placement.afterInsert(tx, doc);
+        if (!announced) {
+            await announceAdded(tx, actor, doc);
+            announced = true;
+        }
+    };
+    return {
+        beforeInsert: placement.beforeInsert,
+        afterInsert,
+        async onReuse(tx, doc, version) {
+            if (normalizeFolderPath(doc.category) !== normalizeFolderPath(path))
+                throw uploadFolderChanged();
+            // Finish an interrupted legacy upload only for its original uploader.
+            // The lifecycle holds the document lock, so concurrent retries converge.
+            if (version.uploadedBy === actor.authUserId && (await neverOwned(doc.id, tx)))
+                await afterInsert(tx, doc);
+        },
+    };
 }
 
 export async function recordAddedDocuments(
@@ -62,15 +105,7 @@ export async function recordAddedDocuments(
         );
         for (const doc of docs) {
             if (named && !named.has(doc.id)) continue;
-            await recordActivity(tx, {
-                companyId: actor.companyId,
-                actorUserId: actor.authUserId,
-                verb: "added",
-                targetType: "document",
-                targetId: doc.id,
-                targetLabel: doc.title,
-                targetPath: normalizeFolderPath(doc.category),
-            });
+            await announceAdded(tx, actor, doc);
         }
     });
 }
@@ -103,21 +138,21 @@ const RETRY_WINDOW_MS = 15 * 60 * 1000;
  * settings of its own — its defaults never ran. Files from before ADR-014 have
  * none either; the time window keeps a retry from making one of those private.
  */
-async function neverOwned(documentId: number): Promise<boolean> {
+async function neverOwned(documentId: number, executor: Executor = db): Promise<boolean> {
     const key = BigInt(documentId);
-    const [row] = await db
+    const [row] = await executor
         .select({ createdAt: document.createdAt })
         .from(document)
         .where(eq(document.id, documentId))
         .limit(1);
     if (!row || Date.now() - new Date(row.createdAt).getTime() > RETRY_WINDOW_MS) return false;
     const [grant, setting] = await Promise.all([
-        db
+        executor
             .select({ id: documentGrants.id })
             .from(documentGrants)
             .where(eq(documentGrants.documentId, key))
             .limit(1),
-        db
+        executor
             .select({ id: documentSettings.documentId })
             .from(documentSettings)
             .where(eq(documentSettings.documentId, key))

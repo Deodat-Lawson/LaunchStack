@@ -18,6 +18,7 @@ import { category, document } from "@launchstack/store/schema";
 import type { Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { db } from "~/server/db";
+import type { Executor } from "~/server/workspace/db-types";
 import type { AccessSubject } from "~/server/workspace/item-access";
 import {
     accessViewOf,
@@ -55,6 +56,12 @@ export class FolderError extends Error {
         this.status = status;
         this.copy = typeof message === "string" ? null : message;
     }
+}
+
+export function uploadFolderChanged() {
+    return new FolderError("folder_changed", 409, {
+        key: "sources.server.errors.uploadFolderChanged",
+    });
 }
 
 export interface FolderRecord {
@@ -218,11 +225,66 @@ export async function listVisibleFolders(
     }));
 }
 
-async function existingPaths(companyId: bigint): Promise<Set<string>> {
-    return new Set((await listFolders(companyId)).map(folder => folder.path));
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Include paths implied by descendants, even when the path has no category row of its own. */
+export async function folderPathsInUse(
+    executor: Executor,
+    companyId: bigint,
+    paths: string[],
+    includeDrafts = false
+): Promise<Set<string>> {
+    if (!paths.length) return new Set();
+    const drafts = includeDrafts
+        ? sql`OR EXISTS (SELECT 1 FROM ${mindmaps} WHERE ${mindmaps.companyId}=${companyId}
+                AND (${mindmaps.folder}=p.path OR ${mindmaps.folder} LIKE p.descendants))`
+        : sql.empty();
+    const rows = await executor.execute<{ path: string }>(sql`
+        SELECT p.path FROM unnest(${sql.param(paths)}::text[],
+            ${sql.param(paths.map(descendantPattern))}::text[]) AS p(path, descendants)
+        WHERE EXISTS (SELECT 1 FROM ${category} WHERE ${category.companyId}=${companyId}
+                  AND (${category.name}=p.path OR ${category.name} LIKE p.descendants))
+           OR EXISTS (SELECT 1 FROM ${document} WHERE ${document.companyId}=${companyId}
+                  AND (${document.category}=p.path OR ${document.category} LIKE p.descendants))
+           ${drafts}`);
+    return new Set(rows.map(row => row.path));
 }
 
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/**
+ * A missing category has no row to lock, and category names are not unique.
+ * Serialize namespace changes per workspace and top-level folder, in the same
+ * order for a move between two trees. Uploads with every row present need
+ * only their row locks.
+ */
+export async function lockFolderNamespace(tx: Tx, companyId: bigint, paths: string[]) {
+    const roots = [...new Set(paths.map(path => path.split(FOLDER_SEPARATOR)[0]!))].sort();
+    for (const root of roots) {
+        const key = `folder-tree:${companyId}:${root}`;
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+    }
+}
+
+/** A folder operation locks category rows in ID order, then documents in ID order, then ACL/default rows. */
+async function lockMutationCategories(tx: Tx, companyId: bigint, path: string, to?: string) {
+    await lockFolderNamespace(tx, companyId, to ? [path, to] : [path]);
+    return tx
+        .select({ name: category.name })
+        .from(category)
+        .where(categorySubtree(companyId, path))
+        .orderBy(category.id)
+        .for("update");
+}
+
+async function lockMutationDocuments(tx: Tx, companyId: bigint, path: string) {
+    // A move changes the category, never the document key. FK readers can keep their key-share lock.
+    const rows = await tx
+        .select({ id: document.id })
+        .from(document)
+        .where(documentSubtree(companyId, path))
+        .orderBy(document.id)
+        .for("no key update");
+    return rows.map(row => String(row.id));
+}
 
 /** Insert a `category` row for the path and each ancestor that lacks one. */
 async function ensureFolderRows(tx: Tx, companyId: bigint, path: string): Promise<string[]> {
@@ -256,6 +318,7 @@ export async function createFolder(
     const path = normalizeFolderPath(rawPath);
     assertAcceptablePath(path);
     const created = await db.transaction(async tx => {
+        await lockFolderNamespace(tx, companyId, [path]);
         const inserted = await ensureFolderRows(tx, companyId, path);
         if (onCreated) await onCreated(tx, inserted);
         return inserted;
@@ -280,7 +343,7 @@ export async function renameFolder(
     rawFrom: string,
     rawTo: string,
     /**
-     * Runs first in the same transaction, with the normalized paths — ADR-014
+     * Runs after folder and document locks in the same transaction, with the normalized paths — ADR-014
      * uses it so a folder leaving the restricted folder it inherited from takes
      * that audience with it instead of becoming visible to everyone.
      */
@@ -301,21 +364,28 @@ export async function renameFolder(
         throw new FolderError("folder_cycle", 400, { key: "sources.server.folders.cycle" });
     }
 
-    const existing = await existingPaths(companyId);
-    if (!existing.has(from)) {
-        throw new FolderError("folder_not_found", 404, { key: "sources.server.folders.notFound" });
-    }
-    if (existing.has(to)) {
-        throw new FolderError("folder_exists", 409, {
-            key: "sources.folderDialog.alreadyExists",
-            values: { name: to.split(FOLDER_SEPARATOR).pop() ?? to },
-        });
-    }
-
     return db.transaction(async tx => {
-        if (beforeMove) await beforeMove(tx, from, to);
+        const folders = await lockMutationCategories(tx, companyId, from, to);
+        const existing = await folderPathsInUse(tx, companyId, [from, to]);
+        if (!existing.has(from)) {
+            throw new FolderError("folder_not_found", 404, {
+                key: "sources.server.folders.notFound",
+            });
+        }
+        if (existing.has(to)) {
+            throw new FolderError("folder_exists", 409, {
+                key: "sources.folderDialog.alreadyExists",
+                values: { name: to.split(FOLDER_SEPARATOR).pop() ?? to },
+            });
+        }
         const parent = folderParentPath(to);
         if (parent) await ensureFolderRows(tx, companyId, parent);
+        // An implied source may need a row for its inherited audience. Create it
+        // in the folder-lock phase so the ACL callback never has to create one.
+        const impliedSource = !folders.some(folder => folder.name === from);
+        if (impliedSource) await tx.insert(category).values({ companyId, name: from });
+        const documentIds = await lockMutationDocuments(tx, companyId, from);
+        if (beforeMove) await beforeMove(tx, from, to);
 
         const renamed = await tx
             .update(category)
@@ -323,14 +393,10 @@ export async function renameFolder(
             .where(categorySubtree(companyId, from))
             .returning({ id: category.id });
 
-        // A folder that only existed through its documents gets a row now, so
-        // the rename is visible even if those documents move out later.
-        if (renamed.length === 0) await ensureFolderRows(tx, companyId, to);
-
         const moved = await tx
             .update(document)
             .set({ category: rewritePrefix(document.category, from, to) })
-            .where(documentSubtree(companyId, from))
+            .where(sql`${document.id} = ANY(${sql.param(documentIds)}::bigint[])`)
             .returning({ id: document.id });
 
         await tx
@@ -338,7 +404,12 @@ export async function renameFolder(
             .set({ folder: rewritePrefix(mindmaps.folder, from, to) })
             .where(draftSubtree(companyId, from));
 
-        return { from, to, movedDocuments: moved.length, renamedFolders: renamed.length };
+        return {
+            from,
+            to,
+            movedDocuments: moved.length,
+            renamedFolders: renamed.length - Number(impliedSource),
+        };
     });
 }
 
@@ -352,7 +423,7 @@ export interface DeleteFolderResult {
 
 /**
  * Remove a folder and its subfolders; the sources inside move up one level.
- * `beforeMove` runs first in the same transaction — ADR-014 uses it to carry a
+ * `beforeMove` runs after folder and document locks in the same transaction — ADR-014 uses it to carry a
  * deleted folder's restriction onto the documents it re-homes.
  */
 export async function deleteFolder(
@@ -367,19 +438,20 @@ export async function deleteFolder(
             values: { unfiled: UNFILED_FOLDER },
         });
     }
-    const existing = await existingPaths(companyId);
-    if (!existing.has(path)) {
-        throw new FolderError("folder_not_found", 404, { key: "sources.server.folders.notFound" });
-    }
-
     const destination = folderParentPath(path) ?? UNFILED_FOLDER;
 
     return db.transaction(async tx => {
+        await lockMutationCategories(tx, companyId, path);
+        if (!(await folderPathsInUse(tx, companyId, [path])).has(path))
+            throw new FolderError("folder_not_found", 404, {
+                key: "sources.server.folders.notFound",
+            });
+        const documentIds = await lockMutationDocuments(tx, companyId, path);
         if (beforeMove) await beforeMove(tx, path);
         const moved = await tx
             .update(document)
             .set({ category: destination })
-            .where(documentSubtree(companyId, path))
+            .where(sql`${document.id} = ANY(${sql.param(documentIds)}::bigint[])`)
             .returning({ id: document.id });
         // Drafts whose access came from inside the subtree were sent to
         // Unfiled by `beforeMove`; the rest move up with the documents.

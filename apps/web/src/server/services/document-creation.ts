@@ -21,5 +21,6 @@ export {
     type CreatedDocumentLifecycle,
     type CreatedDocumentVersionLifecycle,
     type DocumentCreationProcessing,
+    type DocumentIntake,
     type DocumentLifecycleJob,
 } from "@launchstack/orchestration";

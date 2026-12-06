@@ -27,6 +27,7 @@ import { translatorFor } from "~/i18n/translate";
 import { getServerSession } from "~/server/auth";
 
 import { db } from "~/server/db";
+import type { Executor } from "~/server/workspace/db-types";
 import { users, userCompanyMemberships } from "~/server/db/schema";
 import { resolveActiveCompanyForUser } from "~/lib/active-workspace";
 import { resolvePermissionsForRole } from "~/lib/authz/resolve";
@@ -238,9 +239,10 @@ export async function requireWorkspaceContext(): Promise<WorkspaceContextResult>
  */
 export async function resolveMemberContext(
     authUserId: string,
-    companyId: bigint
+    companyId: bigint,
+    executor: Executor = db
 ): Promise<WorkspaceContext | null> {
-    const [row] = await db
+    const [row] = await executor
         .select({
             userPk: users.id,
             role: userCompanyMemberships.role,
@@ -256,7 +258,7 @@ export async function resolveMemberContext(
         )
         .where(eq(users.userId, authUserId));
     if (!row || row.status !== "active") return null;
-    const permissions = await resolvePermissionsForRole(companyId, row.role);
+    const permissions = await resolvePermissionsForRole(companyId, row.role, executor);
     return buildWorkspaceContext({
         authUserId,
         userPk: BigInt(row.userPk),

@@ -267,8 +267,11 @@ export interface AccessActor {
     readonly permissions: ReadonlySet<Permission>;
 }
 
-export async function accessSubject(actor: AccessActor): Promise<AccessSubject> {
-    const rows = await db
+export async function accessSubject(
+    actor: AccessActor,
+    executor: Executor = db
+): Promise<AccessSubject> {
+    const rows = await executor
         .select({ groupId: workspaceGroupMembers.groupId })
         .from(workspaceGroupMembers)
         .where(eq(workspaceGroupMembers.userId, actor.userPk));
@@ -295,7 +298,7 @@ export async function loadFolderLineage(
         .where(and(eq(category.companyId, companyId), inArray(category.name, paths)));
     // The category table has no unique (company, name); the first row wins.
     const idByPath = new Map<string, number>();
-    for (const row of rows) {
+    for (const row of rows.sort((a, b) => a.id - b.id)) {
         const key = normalizeFolderPath(row.name);
         if (!idByPath.has(key)) idByPath.set(key, Number(row.id));
     }

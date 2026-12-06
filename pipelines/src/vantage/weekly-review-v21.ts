@@ -68,6 +68,11 @@ import {
     type WeeklyReviewFitResult,
 } from "./weekly-review-fit";
 import { weeklyReviewSourceContainsNumber } from "./weekly-review-source-numbers";
+import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
+import {
+    rewriteWeeklyReviewSummary,
+    SUMMARY_REWRITE_TIMEOUT_MS,
+} from "./weekly-review-summary-rewrite";
 export type { WeeklyReviewFitRecord } from "./weekly-review-fit";
 export { sanitizeWeeklyReviewFitRecord } from "./weekly-review-fit-record";
 import { WEEKLY_REVIEW_SCHEMA_DIAGNOSTIC_FIELDS } from "./weekly-review-format-repair";
@@ -104,6 +109,12 @@ const evaluationLimit = (input: WeeklyReviewInput) =>
     topicInput(input) ? 240000 : MAX_EVALUATION_INPUT_BYTES;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
+const {
+    review: reviewText,
+    topic: topicText,
+    recommendation: recommendationText,
+    keyFigure: keyFigureText,
+} = WEEKLY_REVIEW_TEXT_LIMITS;
 const ref = text(200);
 const fact = z.object({ text: text(600), refs: z.array(ref).min(1).max(8) }).strict();
 const derivation = z
@@ -118,15 +129,15 @@ const derivation = z
 export const WeeklyReviewV21Schema = z
     .object({
         schemaVersion: z.literal("vantage-weekly-review/v2.1"),
-        headline: text(120),
-        brief: text(300),
-        summary: text(1200),
+        headline: text(reviewText.headline),
+        brief: text(reviewText.brief),
+        summary: text(reviewText.summary),
         keyFigures: z
             .array(
                 z
                     .object({
-                        label: text(32),
-                        value: text(64),
+                        label: text(keyFigureText.label),
+                        value: text(keyFigureText.value),
                         tone: z.enum(["neutral", "concern", "positive"]),
                         refs: z.array(ref).min(1).max(4),
                         derivation: derivation.nullable(),
@@ -138,31 +149,31 @@ export const WeeklyReviewV21Schema = z
             .array(
                 z
                     .object({
-                        title: text(200),
+                        title: text(topicText.title),
                         facts: z.array(fact).min(1).max(6),
                         conflicts: z.array(fact).max(4),
-                        whyItMatters: text(800),
-                        whyNow: text(160),
-                        decisionQuestion: text(500),
-                        rationale: text(600),
+                        whyItMatters: text(topicText.whyItMatters),
+                        whyNow: text(topicText.whyNow),
+                        decisionQuestion: text(topicText.decisionQuestion),
+                        rationale: text(topicText.rationale),
                         recommendation: z
                             .object({
-                                call: text(140),
+                                call: text(recommendationText.call),
                                 confidence: z.enum(["low", "medium", "high"]),
-                                because: text(240),
+                                because: text(recommendationText.because),
                                 refs: z.array(ref).min(1).max(4),
-                                wouldChangeIf: text(160),
+                                wouldChangeIf: text(recommendationText.wouldChangeIf),
                             })
                             .strict()
                             .nullable(),
-                        proposedNextStep: z.string().trim().max(600),
+                        proposedNextStep: z.string().trim().max(topicText.proposedNextStep),
                         unknowns: z.array(text(300)).max(6),
-                        proposedOwner: text(120).nullable(),
+                        proposedOwner: text(topicText.proposedOwner).nullable(),
                         proposedDue: z
                             .string()
                             .regex(/^\d{4}-\d{2}-\d{2}$/)
                             .nullable(),
-                        helpRequested: text(500).nullable(),
+                        helpRequested: text(topicText.helpRequested).nullable(),
                     })
                     .strict()
             )
@@ -592,7 +603,13 @@ export async function runWeeklyReviewV21(
         };
     }
 > {
-    if (!ports.recovery) return runWeeklyReviewV21Single(rawInput, ports);
+    let summaryRewriteUsed = false;
+    const claimSummaryRewrite = () => {
+        if (summaryRewriteUsed) return false;
+        summaryRewriteUsed = true;
+        return true;
+    };
+    if (!ports.recovery) return runWeeklyReviewV21Single(rawInput, ports, claimSummaryRewrite);
     if (ports.budgetProfile !== "topic-first") throw Error("recovery_profile_invalid");
     const recovery = ports.recovery;
     const record: WeeklyReviewRecoveryRecord = { steps: [] };
@@ -691,24 +708,28 @@ export async function runWeeklyReviewV21(
             for (const judgeAttempt of [1, 2] as const) {
                 checkDeadline();
                 try {
-                    const result = await runWeeklyReviewV21Single(rawInput, {
-                        ...ports,
-                        recovery: observed,
-                        recoveryStep: { generation, revision, judgeAttempt },
-                        ...(judgeAttempt === 2 && retained
-                            ? { candidateOverride: { result: retained } }
-                            : {}),
-                        ...(judgeAttempt === 2 && last ? { candidateDiagnostics: last } : {}),
-                        ...(revisionRequest ? { revisionRequest } : {}),
-                        onPreparedCandidate: candidate => {
-                            retained = candidate;
+                    const result = await runWeeklyReviewV21Single(
+                        rawInput,
+                        {
+                            ...ports,
+                            recovery: observed,
+                            recoveryStep: { generation, revision, judgeAttempt },
+                            ...(judgeAttempt === 2 && retained
+                                ? { candidateOverride: { result: retained } }
+                                : {}),
+                            ...(judgeAttempt === 2 && last ? { candidateDiagnostics: last } : {}),
+                            ...(revisionRequest ? { revisionRequest } : {}),
+                            onPreparedCandidate: candidate => {
+                                retained = candidate;
+                            },
+                            onAssessedCandidate: (candidate, judged, evaluation) => {
+                                retained = candidate;
+                                assessment = judged;
+                                evaluatedInput = evaluation;
+                            },
                         },
-                        onAssessedCandidate: (candidate, judged, evaluation) => {
-                            retained = candidate;
-                            assessment = judged;
-                            evaluatedInput = evaluation;
-                        },
-                    });
+                        claimSummaryRewrite
+                    );
                     checkDeadline();
                     record.accepted = { generation, revision, stage: "judge", judgeAttempt };
                     return { ...result, evidence: { ...result.evidence, recovery: record } };
@@ -841,7 +862,8 @@ async function runWeeklyReviewV21Single(
             assessment: EvaluationReport,
             evaluation: EvaluationInput
         ) => void;
-    }
+    },
+    claimSummaryRewrite: () => boolean
 ) {
     const input = structuredClone(rawInput);
     const topic = ports.budgetProfile === "topic-first";
@@ -864,12 +886,13 @@ async function runWeeklyReviewV21Single(
         ...(stage === "judge" ? { judgeAttempt: ports.recoveryStep?.judgeAttempt ?? 1 } : {}),
     });
     const preparedCalls = new Set<WeeklyReviewRecoveryStep["stage"]>();
-    const prepareCall = async (kind: WeeklyReviewRecoveryStep["stage"]) => {
+    const prepareCall = async (kind: WeeklyReviewRecoveryStep["stage"], cap?: number) => {
         if (preparedCalls.has(kind)) return;
         const deadlineAt =
             Date.now() +
             remainingMs(
-                kind === "judge" ? judgeTimeoutMs : kind === "format_repair" ? 60000 : 90000
+                cap ??
+                    (kind === "judge" ? judgeTimeoutMs : kind === "format_repair" ? 60000 : 90000)
             );
         // Rearm the logical stage before entering a reused transport. Its deadline check
         // precedes the wire guard; authority and reservation still belong to that guard.
@@ -1157,6 +1180,92 @@ async function runWeeklyReviewV21Single(
             });
         }
     };
+    const fitSummary = async () => {
+        const candidate = fitted;
+        if (!candidate?.summaryRewriteRequired) return;
+        if (candidate.emptyTopics) await recordFit();
+        const draft = candidate.result;
+        const failure = () =>
+            new WeeklyReviewDiagnosticError("summary_rewrite_failed", {
+                stage: "generation_validation",
+                ruleCodes: ["summary_rewrite_failed"],
+                counts: diagnosticCounts,
+                ...repairDiagnostics(),
+            });
+        await finishGeneration(["generation_output_schema_invalid"]);
+        if (
+            !ports.compactionGeneration ||
+            !ports.authorizeCompaction ||
+            !draft ||
+            typeof draft !== "object" ||
+            !("summary" in draft) ||
+            typeof draft.summary !== "string" ||
+            !claimSummaryRewrite()
+        ) {
+            await recordFit();
+            throw failure();
+        }
+        await rememberGenerationShape(rawCandidate);
+        compactionRepair = {
+            classes: ["schema_size"],
+            before: weeklyReviewShape(draft),
+            outcome: "attempted",
+        };
+        await ports.onCompaction?.(compactionRepair);
+        try {
+            await prepareCall("format_repair", SUMMARY_REWRITE_TIMEOUT_MS);
+            if (ports.invoke) await authorize("format_repair");
+            const summary = await rewriteWeeklyReviewSummary({
+                draft,
+                originalSummary: draft.summary,
+                frozenRefs: new Set(input.sources.map(source => source.ref)),
+                model: ports.compactionGeneration,
+                invoke,
+                timeoutMs: remainingMs(SUMMARY_REWRITE_TIMEOUT_MS),
+                maxInputBytes: limits.generationInputBytes,
+                beforeDispatch: ports.invoke ? undefined : () => authorize("format_repair"),
+            });
+            candidate.result = { ...draft, summary };
+            candidate.summaryRewriteRequired = false;
+            candidate.requiredFields = candidate.requiredFields.filter(
+                field => field !== "$.summary"
+            );
+        } catch (error) {
+            candidate.record.summaryRewrite = "failed";
+            await recordFit();
+            if (authorizationFailure && ports.recovery) throw authorizationFailure;
+            if (error instanceof Error && error.message === "review_deadline_exceeded") throw error;
+            compactionRepair = { ...compactionRepair, outcome: "failed" };
+            await ports.onCompaction?.(compactionRepair);
+            await finish("format_repair", ["summary_rewrite_failed"], error);
+            throw failure();
+        }
+        candidate.record.summaryRewrite = "applied";
+        await recordFit();
+        const after = weeklyReviewShape(candidate.result);
+        try {
+            prepareCandidate(candidate.result);
+        } catch (error) {
+            compactionRepair = { ...compactionRepair, after, outcome: "failed" };
+            await ports.onCompaction?.(compactionRepair);
+            const snapshot = weeklyReviewDiagnosticSnapshot(error);
+            const ruleCodes = snapshot?.ruleCodes ?? ["generation_validation_failed" as const];
+            await finish("format_repair", ruleCodes, error);
+            throw new WeeklyReviewDiagnosticError(ruleCodes[0] ?? "generation_validation_failed", {
+                stage: snapshot?.stage ?? "generation_validation",
+                ruleCodes,
+                counts: diagnosticCounts,
+                ...repairDiagnostics(),
+            });
+        }
+        compactionRepair = {
+            ...compactionRepair,
+            after,
+            outcome: "succeeded",
+        };
+        await ports.onCompaction?.(compactionRepair);
+        await finish("format_repair", []);
+    };
     const answer =
         ports.candidateOverride ??
         (await Promise.race([
@@ -1255,6 +1364,12 @@ async function runWeeklyReviewV21Single(
                     );
                     if (parsed.success) return { result: parsed.data, usage: undefined };
                 }
+                if (reason === "schema_invalid" && fitted?.summaryRewriteRequired) {
+                    schemaIssues = schemaFailure?.issues;
+                    if (schemaIssues?.length) await ports.onGenerationSchemaIssues?.(schemaIssues);
+                    await fitSummary();
+                    return { result: fitted.result, usage: undefined };
+                }
                 await recordFit();
                 await finishGeneration([code]);
                 if (reason !== "schema_invalid" || !schemaFailure?.issues.length)
@@ -1272,8 +1387,11 @@ async function runWeeklyReviewV21Single(
             }));
     if (ports.candidateOverride && timer) clearTimeout(timer);
     let candidateResult: unknown = answer.result;
-    if (!ports.candidateOverride && !compactionRepair)
-        candidateResult = fitted ? fitted.result : fitCandidate(answer.result);
+    if (!ports.candidateOverride && !compactionRepair) {
+        if (!fitted) fitCandidate(answer.result);
+        await fitSummary();
+        candidateResult = fitted?.result ?? candidateResult;
+    }
     await recordFit();
     try {
         ports.onGenerationComplete?.();

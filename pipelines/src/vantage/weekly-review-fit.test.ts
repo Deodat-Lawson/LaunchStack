@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fitWeeklyReview } from "./weekly-review-fit";
+import { sanitizeWeeklyReviewFitRecord } from "./weekly-review-fit-record";
+import { weeklyReviewKnownInlineRefs } from "./weekly-review-sentences";
+import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 
 const input = {
     sources: [
@@ -121,7 +124,184 @@ describe("deterministic weekly review fitting", () => {
         };
         const fit = fitWeeklyReview(raw, input);
         expect(fit.requiredFields).toEqual(["$.headline", "$.topics[0].whyNow"]);
+        expect(fit.summaryRewriteRequired).toBe(false);
         expect(fit.result).toEqual(raw);
+    });
+    it("keeps only whole sentences and their frozen inline citations", () => {
+        const firstRef = "doc:11@12";
+        const secondRef = "unit:" + "a".repeat(64);
+        const droppedRef = "doc:13@14";
+        const frozen = {
+            ...input,
+            sources: [
+                ...input.sources,
+                ...[firstRef, secondRef, droppedRef].map(ref => ({
+                    ref,
+                    purpose: "retrieved",
+                    text: "Coverage evidence.",
+                })),
+            ],
+        };
+        const kept = `Lead time improved [${firstRef}] by 0.5 days.[${firstRef}, ${secondRef}]`;
+        const dropped = `The backlog contains ${"an open shipment ".repeat(90)}[${droppedRef}]. [${droppedRef}]`;
+        const raw = { ...report(), summary: `${kept}\n${dropped} Final fallback.` };
+        const fit = fitWeeklyReview(raw, frozen);
+        expect(fit.result).toEqual({ ...raw, summary: kept });
+        expect(fit.requiredFields).toEqual([]);
+        expect(fit.summaryRewriteRequired).toBe(false);
+        expect(fit.record.dropped).toEqual([
+            { path: "$.summary", reason: "scalar_sentences_dropped", count: 2 },
+        ]);
+        expect(fitWeeklyReview(fit.result, frozen).record.totalDropped).toBe(0);
+    });
+
+    it("flags summary only if the first sentence cannot fit with its citation", () => {
+        const citation = "[required]";
+        const first = "a".repeat(WEEKLY_REVIEW_TEXT_LIMITS.review.summary - 1) + ".";
+        const summary = `${first}${citation} Another complete sentence.`;
+        const fit = fitWeeklyReview({ ...report(), summary }, input);
+        expect(fit.summaryRewriteRequired).toBe(true);
+        expect(fit.requiredFields).toEqual(["$.summary"]);
+        expect(fit.result).toEqual({ ...report(), summary });
+        expect(fit.record.totalDropped).toBe(0);
+    });
+
+    it("fits an overlong topic scalar without touching the facts or splitting an abbreviation", () => {
+        const item = fact();
+        const first = 'Dr. Smith confirmed the deadline moved by 0.5 days and said "Proceed."';
+        const whyNow = `${first} The team is reviewing ${"delivery requirements ".repeat(12)}now.`;
+        const raw = { ...report(), topics: [{ ...topic([item]), whyNow }] };
+        const fit = fitWeeklyReview(raw, input);
+        const result = fit.result as typeof raw;
+        expect(result.topics[0]!.whyNow).toBe(first);
+        expect(result.topics[0]!.facts[0]).toBe(item);
+        expect(raw.topics[0]!.whyNow).toBe(whyNow);
+        expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
+        expect(fit.record.dropped).toEqual([
+            { path: "$.topics[0].whyNow", reason: "scalar_sentences_dropped", count: 1 },
+        ]);
+    });
+
+    it("does not treat a newline or honorific inside an overlong first sentence as a cut", () => {
+        const whyNow = `According to Dr. Smith, the operator's report\n${"still lists ".repeat(16)}risks. Follow up tomorrow.`;
+        const raw = { ...report(), topics: [{ ...topic(), whyNow }] };
+        const fit = fitWeeklyReview(raw, input);
+        expect(fit.requiredFields).toEqual(["$.topics[0].whyNow"]);
+        expect(fit.summaryRewriteRequired).toBe(false);
+        expect(fit.result).toEqual(raw);
+    });
+
+    it("handles exact bare citation strings without treating prefixes or URL paths as refs", () => {
+        const ref = "doc:17@21";
+        const refs = new Set([ref]);
+        expect(
+            weeklyReviewKnownInlineRefs(
+                `doc:17@212 doc:17@21.old prefix${ref} /${ref} ${ref}.`,
+                refs
+            )
+        ).toEqual([ref]);
+        const sources = [...input.sources, { ref, purpose: "retrieved", text: "Evidence." }];
+        const tail = `The operator recorded ${"delivery details ".repeat(90)}at the depot.`;
+        const first = `Delivery completed.${ref}`;
+        expect(
+            fitWeeklyReview({ ...report(), summary: `${first} ${tail}` }, { sources }).result
+        ).toMatchObject({ summary: first });
+        expect(
+            fitWeeklyReview(
+                { ...report(), summary: `Delivery completed.\n${ref} ${tail}` },
+                { sources }
+            ).result
+        ).toMatchObject({ summary: "Delivery completed." });
+    });
+
+    it("uses summary fallback when a space-separated cite could belong to the next sentence", () => {
+        const summary = `Delivery completed. [[required]] The operator recorded ${"delivery details ".repeat(90)}at the depot.`;
+        const fit = fitWeeklyReview({ ...report(), summary }, input);
+        expect(fit.summaryRewriteRequired).toBe(true);
+        expect(fit.result).toMatchObject({ summary });
+        expect(fit.record.totalDropped).toBe(0);
+    });
+
+    it("only removes structured refs exclusively assigned inline to removed prose", () => {
+        const kept = "Proceed with walkthrough [required].";
+        const call = `${kept} Then discuss ${"open risks ".repeat(24)}with the operator [other].`;
+        const recommendation = {
+            call,
+            confidence: "low",
+            because: "Evidence",
+            wouldChangeIf: "Risk",
+            refs: ["required", "other", "watched"],
+        };
+        const keyFigure = {
+            label: "Account total. The signed accounting document gives the underlying population [required].",
+            value: "12",
+            derivation: { op: "sum", inputs: [{ ref: "required", value: 12 }] },
+            refs: ["required"],
+        };
+        const raw = {
+            ...report(),
+            topics: [{ ...topic(), recommendation }],
+            keyFigures: [keyFigure],
+        };
+        const fit = fitWeeklyReview(raw, input);
+        expect(fit.result).toMatchObject({
+            topics: [{ recommendation: { call: kept, refs: ["required", "watched"] } }],
+            keyFigures: [{ ...keyFigure, label: "Account total." }],
+        });
+        expect(fit.record.dropped).toContainEqual({
+            path: "$.topics[0].recommendation.refs",
+            count: 1,
+            reason: "scalar_citations_dropped",
+        });
+        expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
+        expect(raw.topics[0]!.recommendation.refs).toEqual(["required", "other", "watched"]);
+    });
+
+    it("leaves fitting to the existing repair when it would remove all structured support", () => {
+        const call = `Proceed with walkthrough. Then discuss ${"open risks ".repeat(24)}with the operator [other].`;
+        const recommendation = {
+            call,
+            confidence: "low",
+            because: "Evidence",
+            wouldChangeIf: "Risk",
+            refs: ["other"],
+        };
+        const fit = fitWeeklyReview(
+            { ...report(), topics: [{ ...topic(), recommendation }] },
+            input
+        );
+        expect(fit.requiredFields).toEqual(["$.topics[0].recommendation.call"]);
+        expect(fit.result).toMatchObject({ topics: [{ recommendation }] });
+        expect(fit.record.totalDropped).toBe(0);
+    });
+
+    it("sanitizes scalar paths and rewrite statuses without retaining prose or refs", () => {
+        const valid = {
+            path: "$.topics[1].recommendation.wouldChangeIf",
+            reason: "scalar_sentences_dropped",
+            count: 1,
+        };
+        const value = {
+            dropped: [
+                valid,
+                { ...valid, path: "$.topics[1].recommendation.wouldChangeIf.refs" },
+                { ...valid, path: "private sentence [doc:11@12]" },
+            ],
+            counts: { scalar_sentences_dropped: 1 },
+            totalDropped: 1,
+            summaryRewrite: "applied",
+            summary: "private sentence",
+        };
+        expect(sanitizeWeeklyReviewFitRecord(value)).toEqual({
+            dropped: [valid],
+            counts: { scalar_sentences_dropped: 1 },
+            totalDropped: 1,
+            truncated: false,
+            summaryRewrite: "applied",
+        });
+        expect(
+            sanitizeWeeklyReviewFitRecord({ ...value, summaryRewrite: "private sentence" })
+        ).not.toHaveProperty("summaryRewrite");
     });
     it("filters unknown refs while preserving valid ref order and removes unsupported items", () => {
         const raw = {

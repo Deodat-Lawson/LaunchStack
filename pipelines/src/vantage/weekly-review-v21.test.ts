@@ -573,6 +573,118 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(p.onCompaction).not.toHaveBeenCalled();
         });
 
+        it("fits a multi-sentence summary before validators without a repair call", async () => {
+            const draft = report();
+            draft.summary =
+                "Revenue is 12000. " + "Recorded costs warrant a careful review. ".repeat(40);
+            const p = compactionPorts(draft, { summary: "unused" });
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.summary.length).toBeLessThanOrEqual(1200);
+            expect(result.report.summary).not.toBe(draft.summary);
+            expect(draft.summary.startsWith(result.report.summary)).toBe(true);
+            expect(result.report.topics).toEqual([{ ...draft.topics[0], id: "topic-0" }]);
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(p.authorizeCompaction).not.toHaveBeenCalled();
+        });
+
+        it("rewrites only an unsplittable summary with one draft-only model call", async () => {
+            const draft = report();
+            draft.summary = "UNSPLITTABLE ".repeat(110);
+            const p = compactionPorts(draft, { summary: "Revenue is 12000." });
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.summary).toBe("Revenue is 12000.");
+            expect(result.report.topics).toEqual([{ ...draft.topics[0], id: "topic-0" }]);
+            expect(result.report.keyFigures).toEqual(draft.keyFigures);
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+            const repair = p.observed[1]!;
+            const body = JSON.stringify(repair.messages);
+            expect(body).toContain("UNSPLITTABLE");
+            expect(body).not.toContain(input().sources[0]!.text);
+            expect(body).not.toContain("frozenSources");
+            expect(body).not.toContain('"evidence"');
+        });
+
+        it.each([
+            { summary: "x".repeat(1201) },
+            { summary: "Valid short summary.", refs: [ref] },
+            { summary: "Valid short summary.", extra: "unexpected" },
+        ])("refuses a failed summary rewrite before Judge", async correction => {
+            const draft = report();
+            draft.summary = "UNSPLITTABLE ".repeat(110);
+            const p = compactionPorts(draft, correction);
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)?.ruleCodes).toContain(
+                "summary_rewrite_failed"
+            );
+            expect(judge).not.toHaveBeenCalled();
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+        });
+
+        it("records failed repair when rewritten summary leaves another required field invalid", async () => {
+            const draft = report();
+            draft.summary = "UNSPLITTABLE ".repeat(110);
+            draft.headline = "h".repeat(121);
+            const p = compactionPorts(draft, { summary: "Revenue is 12000." });
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
+                stage: "generation_validation",
+                ruleCodes: expect.arrayContaining(["report_schema_invalid"]),
+                compactionRepair: { outcome: "failed" },
+            });
+            expect(p.onCompaction.mock.calls.map(call => call[0].outcome)).toEqual([
+                "attempted",
+                "failed",
+            ]);
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(judge).not.toHaveBeenCalled();
+        });
+
+        it("checks permission before sending the summary rewrite", async () => {
+            const draft = report();
+            draft.summary = "UNSPLITTABLE ".repeat(110);
+            const p = compactionPorts(draft, { summary: "Revenue is 12000." });
+            p.authorizeCompaction.mockRejectedValueOnce(Error("authority_revoked"));
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            await expect(runWeeklyReviewV21(topicInput(), p)).rejects.toThrow();
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(judge).not.toHaveBeenCalled();
+        });
+
+        it("shares the single summary rewrite allowance across Judge-driven regeneration", async () => {
+            const draft = report();
+            draft.summary = "UNSPLITTABLE ".repeat(110);
+            const p = compactionPorts(draft, { summary: "Revenue is 12000." });
+            const passing = p.validationJudge.evaluate.bind(p.validationJudge);
+            const judge = vi
+                .spyOn(p.validationJudge, "evaluate")
+                .mockImplementation(async (request, signal) => {
+                    const assessment = await passing(request, signal);
+                    (assessment.judgment as Judgment).expectations[0]!.verdict = "missed";
+                    return assessment;
+                });
+            const beforeCall = vi.fn(async () => {});
+            const onOutcome = vi.fn(async () => {});
+            const error = await runWeeklyReviewV21(topicInput(), {
+                ...p,
+                recovery: { deadlineAt: Date.now() + 300000, beforeCall, onOutcome },
+            }).catch(error => error);
+            expect(weeklyReviewDiagnosticSnapshot(error)?.ruleCodes).toContain(
+                "summary_rewrite_failed"
+            );
+            expect(judge).toHaveBeenCalledTimes(1);
+            expect(
+                p.observed.filter(request => request.model === "compaction-repair")
+            ).toHaveLength(1);
+            expect(
+                p.observed.filter(request => request.model === "generation").length
+            ).toBeGreaterThan(1);
+            expect(beforeCall).toHaveBeenCalled();
+            expect(onOutcome).toHaveBeenCalled();
+        });
+
         it("does not compact a truncated response even if it contains complete JSON", async () => {
             const p = compactionPorts(report(), report(), "length");
             const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
@@ -624,19 +736,6 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(p.fetch).toHaveBeenCalledTimes(1);
         });
 
-        it("projects a required-field repair onto only its requested field", async () => {
-            const draft = report();
-            draft.headline = "Revenue review." + " Long remainder.".repeat(12);
-            const corrected = report();
-            corrected.headline = "Revenue review.";
-            corrected.topics[0]!.facts[0]!.text = "Unrequested replacement";
-            const p = compactionPorts(draft, corrected);
-            const result = await runWeeklyReviewV21(topicInput(), p);
-            expect(result.report.headline).toBe("Revenue review.");
-            expect(result.report.topics[0]!.facts).toEqual(draft.topics[0]!.facts);
-            expect(result.evidence.compactionRepair?.outcome).toBe("succeeded");
-        });
-
         it("repairs only a recommendation that loses all frozen refs", async () => {
             const draft = report();
             draft.topics[0]!.recommendation!.refs = ["doc:unfrozen@1"];
@@ -663,7 +762,7 @@ describe("content-free topic-first failure diagnostics", () => {
             "refuses a compaction result with %s without a second repair or Judge",
             async failure => {
                 const draft = report();
-                draft.headline = "Revenue review." + " Long remainder.".repeat(12);
+                draft.headline = "x".repeat(121);
                 const corrected = failure === "still oversized" ? draft : report();
                 const p = compactionPorts(draft, corrected);
                 const judge = vi.spyOn(p.validationJudge, "evaluate");
@@ -689,7 +788,7 @@ describe("content-free topic-first failure diagnostics", () => {
             "never repairs a size violation mixed with %s",
             async other => {
                 const draft = report();
-                draft.headline = "Revenue review." + " Long remainder.".repeat(12);
+                draft.headline = "x".repeat(121);
                 if (other === "unsupported owner")
                     draft.topics[0]!.proposedOwner = "Unfrozen owner";
                 if (other === "arithmetic") draft.keyFigures[0]!.value = "9001";
@@ -706,7 +805,7 @@ describe("content-free topic-first failure diagnostics", () => {
 
         it("rechecks compaction authority and never sends on revocation", async () => {
             const draft = report();
-            draft.headline = "Revenue review." + " Long remainder.".repeat(12);
+            draft.headline = "x".repeat(121);
             const p = compactionPorts(draft, report());
             p.authorizeCompaction.mockRejectedValueOnce(Error("authority_revoked"));
             const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
@@ -718,7 +817,7 @@ describe("content-free topic-first failure diagnostics", () => {
 
         it("retains successful compaction metrics when Judge rejects it", async () => {
             const draft = report();
-            draft.headline = "Revenue review." + " Long remainder.".repeat(12);
+            draft.topics[0]!.recommendation!.refs = ["doc:unfrozen@1"];
             const p = compactionPorts(draft, report());
             const passing = p.validationJudge.evaluate.bind(p.validationJudge);
             vi.spyOn(p.validationJudge, "evaluate").mockImplementation(async (request, signal) => {

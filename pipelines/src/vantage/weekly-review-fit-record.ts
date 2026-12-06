@@ -1,4 +1,5 @@
 import type { WeeklyReviewFitRecord, WeeklyReviewFitReason } from "./weekly-review-fit";
+import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 
 const reasons = new Set<WeeklyReviewFitReason>([
     "array_limit",
@@ -7,7 +8,22 @@ const reasons = new Set<WeeklyReviewFitReason>([
     "unsupported_item",
     "unsupported_derivation_input",
     "topic_without_facts",
+    "scalar_sentences_dropped",
+    "scalar_citations_dropped",
 ]);
+const index = String.raw`\[\d{1,6}\]`;
+const reviewFields = Object.keys(WEEKLY_REVIEW_TEXT_LIMITS.review).join("|");
+const figureFields = Object.keys(WEEKLY_REVIEW_TEXT_LIMITS.keyFigure).join("|");
+const topicFields = Object.keys(WEEKLY_REVIEW_TEXT_LIMITS.topic).join("|");
+const recommendationFields = Object.keys(WEEKLY_REVIEW_TEXT_LIMITS.recommendation).join("|");
+const scalarPath = new RegExp(
+    String.raw`^\$\.(?:${reviewFields}|keyFigures${index}\.(?:${figureFields})|topics${index}\.(?:${topicFields}|recommendation\.(?:${recommendationFields})))$`
+);
+const scalarCitationPath = new RegExp(
+    String.raw`^\$\.(?:keyFigures${index}|topics${index}\.recommendation)\.refs$`
+);
+const listPath =
+    /^(?:\$\.)?(?:topics|facts|conflicts|unknowns|keyFigures|headline|brief|summary|recommendation|refs)(?:\[\d{1,6}\]|\.(?:facts|conflicts|unknowns|keyFigures|recommendation|refs|text|description|title|call|because|wouldChangeIf))*$/;
 const object = (value: unknown): Record<string, unknown> | undefined =>
     value !== null && typeof value === "object" && !Array.isArray(value)
         ? (value as Record<string, unknown>)
@@ -25,10 +41,14 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
         if (
             !item ||
             typeof item.path !== "string" ||
-            !/^(?:\$\.)?(?:topics|facts|conflicts|unknowns|keyFigures|headline|brief|summary|recommendation|refs)(?:\[\d{1,6}\]|\.(?:facts|conflicts|unknowns|keyFigures|recommendation|refs|text|description|title|call|because|wouldChangeIf))*$/.test(
-                item.path
-            ) ||
             item.path.length > 180 ||
+            !(
+                item.reason === "scalar_sentences_dropped"
+                    ? scalarPath
+                    : item.reason === "scalar_citations_dropped"
+                      ? scalarCitationPath
+                      : listPath
+            ).test(item.path) ||
             !reasons.has(item.reason as WeeklyReviewFitReason) ||
             !count(item.count) ||
             item.count === 0
@@ -51,5 +71,8 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
         counts: totals,
         totalDropped: source.totalDropped,
         truncated: source.truncated === true || source.dropped.length > 512,
+        ...(source.summaryRewrite === "applied" || source.summaryRewrite === "failed"
+            ? { summaryRewrite: source.summaryRewrite }
+            : {}),
     };
 }

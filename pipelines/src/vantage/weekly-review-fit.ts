@@ -1,4 +1,6 @@
 import { weeklyReviewSourceContainsNumber } from "./weekly-review-source-numbers";
+import { fitWeeklyReviewSentences, weeklyReviewKnownInlineRefs } from "./weekly-review-sentences";
+import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 
 export type WeeklyReviewFitReason =
     | "array_limit"
@@ -6,12 +8,15 @@ export type WeeklyReviewFitReason =
     | "invalid_citation_ref"
     | "unsupported_item"
     | "unsupported_derivation_input"
-    | "topic_without_facts";
+    | "topic_without_facts"
+    | "scalar_sentences_dropped"
+    | "scalar_citations_dropped";
 export interface WeeklyReviewFitRecord {
     dropped: { path: string; reason: WeeklyReviewFitReason; count: number }[];
     counts: Partial<Record<WeeklyReviewFitReason, number>>;
     totalDropped: number;
     truncated: boolean;
+    summaryRewrite?: "applied" | "failed";
 }
 export interface WeeklyReviewFitInput {
     sources: readonly { ref: string; text: string; purpose: string }[];
@@ -21,6 +26,7 @@ export interface WeeklyReviewFitResult {
     result: unknown;
     record: WeeklyReviewFitRecord;
     requiredFields: string[];
+    summaryRewriteRequired: boolean;
     emptyTopics: boolean;
     repairCandidate?: unknown;
 }
@@ -30,23 +36,15 @@ const object = (value: unknown): Record<string, unknown> | undefined =>
         : undefined;
 const strings = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((ref): ref is string => typeof ref === "string") : [];
-const topicLimits: Readonly<Record<string, number>> = {
-    title: 200,
-    whyItMatters: 800,
-    whyNow: 160,
-    decisionQuestion: 500,
-    rationale: 600,
-    proposedNextStep: 600,
-    proposedOwner: 120,
-    helpRequested: 500,
+const derivationRefs = (entry: Record<string, unknown>): string[] => {
+    const inputs = object(entry.derivation)?.inputs;
+    if (!Array.isArray(inputs)) return [];
+    return inputs.flatMap(input => {
+        const ref = object(input)?.ref;
+        return typeof ref === "string" ? [ref] : [];
+    });
 };
-const recommendationLimits: Readonly<Record<string, number>> = {
-    call: 140,
-    because: 240,
-    wouldChangeIf: 160,
-};
-
-/** Remove unsupported or oversized list entries without rewriting any retained prose. */
+/** Fit oversized fields and lists by deletion, preserving the retained prose and sources. */
 export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): WeeklyReviewFitResult {
     const record: WeeklyReviewFitRecord = {
         dropped: [],
@@ -55,8 +53,9 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         truncated: false,
     };
     const requiredFields: string[] = [];
-    const originalRecommendations = new Map<object, unknown>();
+    const originalRecommendationRefs = new Map<object, unknown>();
     const sources = new Map(input.sources.map(source => [source.ref, source]));
+    const frozenRefs = new Set(sources.keys());
     const priority = new Set([
         ...(input.priorityRefs ?? []),
         ...input.sources
@@ -76,11 +75,49 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         path: string,
         limits: Readonly<Record<string, number>>
     ) => {
+        let fitted = entry;
+        const shortened: { path: string; dropped: number }[] = [];
+        const removedInlineRefs = new Set<string>();
         for (const [key, limit] of Object.entries(limits)) {
             const value = entry[key];
-            if (typeof value === "string" && value.trim().length > limit)
-                requiredFields.push(path ? "$." + path + "." + key : "$." + key);
+            if (typeof value !== "string" || value.trim().length <= limit) continue;
+            const fieldPath = path + "." + key;
+            const fit = fitWeeklyReviewSentences(value, limit, frozenRefs);
+            if (!fit) {
+                requiredFields.push(fieldPath);
+                continue;
+            }
+            if (fitted === entry) fitted = { ...entry };
+            fitted[key] = fit.text;
+            shortened.push({ path: fieldPath, dropped: fit.dropped });
+            for (const ref of fit.removedRefs) removedInlineRefs.add(ref);
         }
+        if (removedInlineRefs.size > 0 && Array.isArray(entry.refs)) {
+            // Only refs explicitly assigned to removed prose can be pruned.
+            // Figure derivations also assign refs directly, independently of prose.
+            const retained = new Set([
+                ...Object.keys(limits).flatMap(key => {
+                    const value = fitted[key];
+                    return typeof value === "string"
+                        ? weeklyReviewKnownInlineRefs(value, frozenRefs)
+                        : [];
+                }),
+                ...derivationRefs(entry),
+            ]);
+            const refs = entry.refs.filter(
+                ref => typeof ref !== "string" || !removedInlineRefs.has(ref) || retained.has(ref)
+            );
+            if (refs.length < entry.refs.length) {
+                if (refs.length === 0) {
+                    requiredFields.push(...shortened.map(item => item.path));
+                    return entry;
+                }
+                fitted.refs = refs;
+                drop(path + ".refs", "scalar_citations_dropped", entry.refs.length - refs.length);
+            }
+        }
+        for (const item of shortened) drop(item.path, "scalar_sentences_dropped", item.dropped);
+        return fitted;
     };
     const cleanRefs = (entry: Record<string, unknown>, path: string) => {
         if (!Array.isArray(entry.refs)) return entry;
@@ -172,14 +209,22 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         return limitArray(kept, maximum, path, originalIndexes);
     };
     const original = object(raw);
-    if (!original) return { result: raw, record, requiredFields, emptyTopics: false };
-    const result = { ...original };
-    fields(result, "", { headline: 120, brief: 300, summary: 1200 });
+    if (!original)
+        return {
+            result: raw,
+            record,
+            requiredFields,
+            summaryRewriteRequired: false,
+            emptyTopics: false,
+        };
+    const result = { ...fields(original, "$", WEEKLY_REVIEW_TEXT_LIMITS.review) };
     result.keyFigures = items(result.keyFigures, 3, "keyFigures");
     if (Array.isArray(result.keyFigures))
-        result.keyFigures.forEach((value, index) => {
+        result.keyFigures = result.keyFigures.map((value: unknown, index) => {
             const figure = object(value);
-            if (figure) fields(figure, "keyFigures[" + index + "]", { label: 32, value: 64 });
+            return figure
+                ? fields(figure, "$.keyFigures[" + index + "]", WEEKLY_REVIEW_TEXT_LIMITS.keyFigure)
+                : value;
         });
     if (Array.isArray(result.topics)) {
         const topics: unknown[] = [];
@@ -204,7 +249,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             }
             const recommendation = object(topic.recommendation);
             if (recommendation) {
-                originalRecommendations.set(topic, recommendation);
+                originalRecommendationRefs.set(topic, recommendation.refs);
                 topic.recommendation = cleanRefs(recommendation, path + ".recommendation");
             }
             topics.push(topic);
@@ -214,30 +259,45 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
     }
     let repairCandidate: unknown;
     if (Array.isArray(result.topics)) {
-        const repairTopics = result.topics.map((value: unknown, index) => {
+        const fittedTopics = result.topics.map((value: unknown, index) => {
             const topic = object(value);
-            if (!topic) return value;
-            const path = "topics[" + index + "]";
-            fields(topic, path, topicLimits);
+            if (!topic) return { fitted: value, repair: value };
+            const path = "$.topics[" + index + "]";
+            const fittedTopic = fields(topic, path, WEEKLY_REVIEW_TEXT_LIMITS.topic);
             const recommendation = object(topic.recommendation);
-            if (!recommendation) return value;
-            fields(recommendation, path + ".recommendation", recommendationLimits);
-            if (Array.isArray(recommendation.refs) && recommendation.refs.length === 0) {
-                requiredFields.push("$." + path + ".recommendation.refs");
-                return {
-                    ...topic,
-                    recommendation: originalRecommendations.get(topic) ?? recommendation,
-                };
-            }
-            return value;
+            if (!recommendation) return { fitted: fittedTopic, repair: fittedTopic };
+            const fittedRecommendation = fields(
+                recommendation,
+                path + ".recommendation",
+                WEEKLY_REVIEW_TEXT_LIMITS.recommendation
+            );
+            const fitted =
+                fittedRecommendation === recommendation
+                    ? fittedTopic
+                    : { ...fittedTopic, recommendation: fittedRecommendation };
+            if (!Array.isArray(fittedRecommendation.refs) || fittedRecommendation.refs.length)
+                return { fitted, repair: fitted };
+            requiredFields.push(path + ".recommendation.refs");
+            return {
+                fitted,
+                repair: {
+                    ...fitted,
+                    recommendation: {
+                        ...fittedRecommendation,
+                        refs: originalRecommendationRefs.get(topic) ?? fittedRecommendation.refs,
+                    },
+                },
+            };
         });
-        if (requiredFields.some(path => path.endsWith(".recommendation.refs")))
-            repairCandidate = { ...result, topics: repairTopics };
+        result.topics = fittedTopics.map(topic => topic.fitted);
+        if (fittedTopics.some(topic => topic.repair !== topic.fitted))
+            repairCandidate = { ...result, topics: fittedTopics.map(topic => topic.repair) };
     }
     return {
         result,
         record,
         requiredFields,
+        summaryRewriteRequired: requiredFields.includes("$.summary"),
         emptyTopics: Array.isArray(result.topics) && result.topics.length === 0,
         ...(repairCandidate ? { repairCandidate } : {}),
     };

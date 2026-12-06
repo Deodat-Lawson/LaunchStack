@@ -24,6 +24,7 @@ export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "report_schema_invalid",
     "generation_validation_failed",
     "deterministic_fit_no_topics",
+    "summary_rewrite_failed",
     "evaluation_input_invalid",
     "evaluation_input_budget_exceeded",
     "evaluation_input_schema_invalid",

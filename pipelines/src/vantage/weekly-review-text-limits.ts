@@ -1,0 +1,15 @@
+export const WEEKLY_REVIEW_TEXT_LIMITS = {
+    review: { headline: 120, brief: 300, summary: 1200 },
+    keyFigure: { label: 32, value: 64 },
+    topic: {
+        title: 200,
+        whyItMatters: 800,
+        whyNow: 160,
+        decisionQuestion: 500,
+        rationale: 600,
+        proposedNextStep: 600,
+        proposedOwner: 120,
+        helpRequested: 500,
+    },
+    recommendation: { call: 140, because: 240, wouldChangeIf: 160 },
+} as const;

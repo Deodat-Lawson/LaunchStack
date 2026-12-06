@@ -75,6 +75,19 @@ const candidate = (): WeeklyReviewV21 => ({
         },
     ],
 });
+// Use unsupported recommendation refs to exercise generic citation compaction;
+// overlong sentence lists can now be fitted without a provider repair.
+function compactionCandidate(): WeeklyReviewV21 {
+    const report = candidate();
+    report.topics[0]!.recommendation = {
+        call: "Confirm the recorded approval",
+        confidence: "low",
+        because: "The release needs an approved rollback owner",
+        refs: [ref],
+        wouldChangeIf: "The owner is approved",
+    };
+    return report;
+}
 function judgment(request: JudgeRequest, verdict: "met" | "partial" | "missed" = "met") {
     const source = request.input.scenario.documents[0]!,
         output = request.outputUnits[0]!;
@@ -160,13 +173,13 @@ describe("bounded frozen-evidence recovery", () => {
             const baseFetch = vi.fn(async () => {
                 sends++;
                 events.push(`send:${sends}`);
-                const report = candidate();
+                const report = compactionCandidate();
                 if (sends === 1) {
-                    report.headline = "Release decision." + " Long remainder.".repeat(12);
+                    report.topics[0]!.recommendation!.refs = ["doc:unfrozen@1"];
                     now = start + 54000;
                 } else if (sends === 2) now = start + 76000;
                 else if (sends === 3 && repairRevision) {
-                    report.headline = "Release decision." + " Long remainder.".repeat(12);
+                    report.topics[0]!.recommendation!.refs = ["doc:unfrozen@1"];
                     now = start + 115000;
                 }
                 return new Response(
@@ -704,15 +717,15 @@ describe("bounded frozen-evidence recovery", () => {
     it("gives a revised draft its own compaction slot before regeneration", async () => {
         let calls = 0;
         const f = fixture(async request => judgment(request, ++calls < 3 ? "partial" : "met"));
-        const invalid = candidate();
-        invalid.headline = "Release decision." + " Long remainder.".repeat(12);
+        const invalid = compactionCandidate();
+        invalid.topics[0]!.recommendation!.refs = ["doc:unfrozen@1"];
         f.invoke
             .mockResolvedValueOnce({
                 result: invalid,
                 usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
             })
             .mockResolvedValueOnce({
-                result: candidate(),
+                result: compactionCandidate(),
                 usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
             })
             .mockResolvedValueOnce({
@@ -720,7 +733,7 @@ describe("bounded frozen-evidence recovery", () => {
                 usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
             })
             .mockResolvedValueOnce({
-                result: candidate(),
+                result: compactionCandidate(),
                 usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
             });
         const result = await runWeeklyReviewV21(input(), {
@@ -743,12 +756,17 @@ describe("bounded frozen-evidence recovery", () => {
     it("retains compaction diagnostics when the same candidate needs a Judge retry", async () => {
         let calls = 0;
         const f = fixture(async request => (++calls === 1 ? { judgment: {} } : judgment(request)));
-        const invalid = candidate();
-        invalid.headline = "Release decision." + " Long remainder.".repeat(12);
-        f.invoke.mockResolvedValueOnce({
-            result: invalid,
-            usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
-        });
+        const invalid = compactionCandidate();
+        invalid.topics[0]!.recommendation!.refs = ["doc:unfrozen@1"];
+        f.invoke
+            .mockResolvedValueOnce({
+                result: invalid,
+                usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            })
+            .mockResolvedValueOnce({
+                result: compactionCandidate(),
+                usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            });
         const result = await runWeeklyReviewV21(input(), {
             ...f.ports,
             compactionGeneration: { modelId: "compaction" } as ResolvedChatModel,

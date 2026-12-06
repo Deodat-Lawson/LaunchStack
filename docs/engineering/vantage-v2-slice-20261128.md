@@ -1383,3 +1383,93 @@ Scoring settled at **$0.00379942**. One finding-scoring response returned the wr
 The presentation demo was restored from its checksum-verified two-week baseline on pinned code `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`. Authenticated verification at `2026-12-06T00:34:10.744Z` showed the November 23 approved plan with two accepted agent results and the November 30 unapproved draft with six previous tasks.
 
 The isolated worktree retains the backfill receipt, manifest and freeze trace, scorer results, and usage ledger under `test-output/digest-renewal/live`, and test and reset receipts under `test-output/renewal-final-checks`.
+
+## Required text fitting after Northstar digest renewal
+
+Started from `d01aa7518ed5c962874da016b960dbc9c0a2e10e`, confirmed against `origin/vantage/port-to-main-20261123`. All ten previous requests offered the five historical sources with ready digests and committed a freeze. Eight failed schema validation. Their redacted Generation shape and schema-issue receipts match the preserved disposable database archive, SHA-256 `caff8dc0e6ce4f53f5a894d55931c73961fd37f425039832236fc734de13e52b`.
+
+### Diagnosis before edits
+
+The topic-first Generation prompt explicitly listed the **1,200-character summary maximum** and **160-character topic `whyNow` maximum**, along with the other required prose caps. The schema trims surrounding whitespace before validation. The journal records source-free JavaScript UTF-16 lengths before that trim. The original fit could remove oversized list entries but sent over-limit scalar fields to model compaction without shortening them first.
+
+Each cell lists the generated summary length against its 1,200 limit, followed by other fields with recorded length violations. Every `whyNow` entry shows its exact topic index and length against 160. A bold summary value exceeded the cap. The eight requests contain 18 Generation attempts, including 17 schema rejections, 15 summary overages, and eight topic `whyNow` overages. These were the only recorded Generation validation paths.
+
+| Failed request | First Generation | Second Generation | Revision of second Generation |
+| --- | --- | --- | --- |
+| 1 · `edfb4af0` | **1216/1200** | **1278/1200** | — |
+| 2 · `a75a5489` | **1290/1200** | **1376/1200**, `topics[0].whyNow` 180/160, `topics[1].whyNow` 165/160 | — |
+| 3 · `4a9fa227` | **1308/1200** | 953/1200, `topics[0].whyNow` 161/160 | — |
+| 4 · `74a338bb` | **1502/1200**, `topics[1].whyNow` 208/160, `topics[2].whyNow` 178/160 | **1238/1200** | — |
+| 5 · `eaac56af` | **1361/1200** | **1461/1200**, `topics[1].whyNow` 161/160 | — |
+| 6 · `154542e8` | **1256/1200**, `topics[0].whyNow` 171/160 | 1117/1200, schema passed and Judge declined admission | **1217/1200** |
+| 8 · `34c7e8d4` | 1120/1200, `topics[0].whyNow` 165/160 | **1243/1200** | **1271/1200** |
+| 10 · `c4b61251` | **1267/1200** | **1405/1200** | — |
+
+Six of 16 compaction calls retained an after-shape. Request 1's second summary still measured 1233/1200. Request 2's second attempt still measured 1298/1200 for the summary and 180/160 and 165/160 for the two topic fields. Request 4's second summary measured 1110/1200 after compaction, with no remaining measured length overage. The repair failed and its exact non-size rejection is unavailable. Request 5's second summary stayed at 1461/1200 and its topic field came down to 108/160. Request 6's first summary and topic field remained at 1256/1200 and 171/160. Request 8's second summary came down to 1087/1200 and passed compaction. Judge rejected that draft and its revision exceeded the cap again. The other ten compaction receipts lack after-shapes.
+
+### Repair and verification
+
+On product HEAD `f17cf3b27120ac2ff0f2fd920d4164e5c1c063c9`, fitting retains the longest complete sentence prefix within each required scalar cap. The schema and fit share those caps. Trimming drops a removed sentence's attached inline citations. It skips boundaries with ambiguous attachment and preserves structured refs unless the removed sentence was their only explicit use. If that would leave a structured claim without support, the existing field repair remains responsible for it. The Generation prompt already stated every applicable character cap and remains unchanged.
+
+When the summary cannot fit a first complete sentence with its citations, one rewrite may run per review, including retries and revisions. It uses the authorized format-repair slot and sends only the generated draft. The response must contain only `summary` and fit the original cap. The call is limited to 20 seconds or the remaining deadline, whichever is shorter. Malformed, unsupported, or unavailable rewrites fail closed. A valid rewritten summary still goes through the complete candidate validation and Judge. Other invalid fields can still reject that candidate. Attempt records retain paths, dropped sentence and citation counts, and rewrite outcomes without draft text.
+
+The four focused suites passed 160 tests. They cover whole-sentence trimming with attached refs, ambiguous citations, one summary-only rewrite, authority before dispatch, malformed rewrites, validation of the full rewritten draft, and the single rewrite allowance across regeneration.
+
+The pinned build passed typecheck across 21 projects. Lint with `NODE_OPTIONS=--max-old-space-size=10240` reported 0 errors and 26 warnings. The full package, pipeline, and worker suites passed 2,305 tests with 1 skipped. The full web suites passed 845 suites and 10,423 tests, with 3 suites and 5 tests skipped. Jest exited on its own in 615.747 seconds.
+
+### Live cohorts
+
+Both cohorts used the same simulated actor, review week, source corpus, and rubric as their baselines. Northstar reused the verified 206 ready digests. Harborlight's 13 digests were regenerated before its first review in 77.725s for $0.00570660. The serial reviews and scoring shared the same $5 ledger. Counts in the tables sum scalar changes across every Generation attempt in a request, including revisions and candidates that were later rejected. Array fitting and invalid ref cleanup retain their separate attempt records.
+
+#### Harborlight
+
+| Request | Run ID prefix | Outcome | Scalar sentences dropped | Summary rewrites | Seconds | Review USD |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 1 | `f2820b0a` | Admitted | 0 | 0 | 49.623 | $0.00639669 |
+| 2 | `d7bdc155` | Admitted | 0 | 0 | 72.875 | $0.01078497 |
+| 3 | `a118e14a` | Admitted | 0 | 0 | 80.389 | $0.01042020 |
+| 4 | `3bc6e1bf` | Admitted | 0 | 0 | 93.090 | $0.00978880 |
+| 5 | `c5519526` | Admitted | 1 from `$.summary` | 0 | 84.378 | $0.00953461 |
+| 6 | `d288e3bf` | Admitted | 0 | 0 | 137.454 | $0.01570711 |
+| 7 | `0bb8d71b` | Admitted | 0 | 0 | 99.387 | $0.01111576 |
+| 8 | `fca442a4` | Admitted | 0 | 0 | 50.335 | $0.00657514 |
+| 9 | `70725b06` | Generation schema failure | 0 | 0 | 65.701 | $0.00696568 |
+| 10 | `0a3cf663` | Admitted | 0 | 0 | 44.706 | $0.00505620 |
+
+Harborlight admitted **9/10**. Request 9 ended with `generation_output_schema_invalid` after field repair failed. Its terminal draft had five refs against a four-ref maximum at `topics[0].recommendation.refs` and measured 170/160 at `topics[1].whyNow`. Its summary was within the cap. Request 5 shortened a 1,221-character summary by one sentence. No scalar-bound citation removals or summary model rewrites occurred. Review time totaled 12m 57.938s and review spend was **$0.09234516**.
+
+#### Northstar
+
+| Request | Run ID prefix | Outcome | Scalar sentences dropped | Summary rewrites | Seconds | Review USD |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 1 | `544b13a8` | Generation schema failure | 0 | 0 | 83.180 | $0.01215615 |
+| 2 | `95f83565` | Admitted | 2 from `$.summary` | 0 | 89.653 | $0.01911680 |
+| 3 | `7c4966c4` | Admitted | 1 from `$.summary` | 0 | 53.936 | $0.00952563 |
+| 4 | `7305e4c9` | Generation schema failure | 1 from `$.summary` | 0 | 117.557 | $0.01686461 |
+| 5 | `5437bc2a` | Admitted | 1 from `$.summary` | 0 | 91.224 | $0.01355565 |
+| 6 | `18c817f0` | Admitted | 0 | 0 | 67.095 | $0.01219896 |
+| 7 | `124f5960` | Admitted | 0 | 0 | 50.385 | $0.01038063 |
+| 8 | `74bca699` | Admitted | 1 from `$.brief` | 0 | 46.595 | $0.00940089 |
+| 9 | `5be25227` | Admitted | 2 from `$.summary` | 0 | 54.159 | $0.01063813 |
+| 10 | `3e5e20e9` | Admitted | 1 from `$.summary` | 0 | 65.869 | $0.01214646 |
+
+Northstar admitted **8/10**, up from 2/10 in the previous warm run. Request 1 ended with `generation_output_schema_invalid` after the existing field repair failed to resolve a 175/160 `topics[0].whyNow`. Request 4 ended with the same code because invalid ref cleanup left zero refs against the minimum of one at `topics[0].recommendation.refs`. Its field repair also failed. Thirteen Generation attempts removed nine scalar sentences. Five admitted requests shortened a summary at least once, and request 8 shortened its brief. The study used zero live summary model rewrites. All 50 historical-version offers had current digests, and 39 of those exact versions reached committed snapshots. Neither cohort made preparation calls during the review requests. Northstar review time totaled 11m 59.653s and review spend was **$0.12598391**.
+
+### Quality and budget
+
+Support is the per-brief share of claims the scorer found supported, averaged equally across briefs. Historical coverage gives one point to a present finding and half a point to a partial finding. The all-request means count each failure as zero. Scorer and prompt fingerprints matched the prior 32/40 calibration. The rubrics retained five Northstar findings and 14 Harborlight findings.
+
+| Cohort | Admission | Support on admissions | Support over all 10 | Historical coverage on admissions | Historical coverage over all 10 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Northstar previous warm run | 2/10 | 63.73% | 12.75% | 50.00% | 10.00% |
+| Northstar with scalar fit | **8/10** | **90.03%** | **72.03%** | **68.75%** | **55.00%** |
+| Harborlight previous fit run | 10/10 | 84.40% | 84.40% | 73.93% | 73.93% |
+| Harborlight with scalar fit | **9/10** | **79.39%** | **71.45%** | **72.62%** | **65.36%** |
+
+Across admitted claims, Northstar scored 110/123 supported and Harborlight 101/126. Across both cohorts, deterministic fit removed nine summary sentences and one brief sentence. All three terminal failures involved other schema fields. No live request needed the summary rewrite, which was exercised through the production transport with a stubbed provider in the isolated tests.
+
+Northstar scoring settled at $0.01691367 and Harborlight scoring at $0.03720070. The scorer rejected one Northstar finding response with an invalid excerpt ID. It retried that batch and reused the verified earlier results. Across both cohorts, preparation, reviews, and scoring settled at **$0.27815004** under the **$5** cap, with zero outstanding reservations, unresolved requests, or cap refusals.
+
+The presentation demo was restored from its checksum-verified two-week baseline at code pin `60b34659ed964ca7e1976e62ca68fd42f3eba2a6`. Authenticated verification at `2026-12-06T01:39:38.169Z` showed the November 23 approved plan with two accepted agent results and the November 30 unapproved draft with six prior tasks.
+
+The isolated worktree retains `scalar-fit-study-summary.json`, both Generation journals, the historical source trace, the cohort settings provenance, and the scoring and usage receipts under `test-output/scalar-fit/live`. Suite and demo-reset receipts are under `test-output/scalar-checks`.

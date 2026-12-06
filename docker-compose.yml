@@ -475,7 +475,7 @@ services:
       # First alternative is Gotenberg's own default (block file: outside its
       # /tmp working dir) — overriding the flag replaces it, so it is repeated.
       - >-
-        --chromium-deny-list=^file:(?!//\/tmp/).*|^https?://(?:[^/]*@)?(?:localhost|127\.[0-9.]+|0\.0\.0\.0|10\.[0-9.]+|172\.(?:1[6-9]|2[0-9]|3[01])\.[0-9.]+|192\.168\.[0-9.]+|169\.254\.[0-9.]+|\[::1\]|grants-api|grants-worker|db|seaweedfs|app|worker|transcription|adeu-docs-editing|document-converter|docling-serve|searxng|inngest-dev|inngest|inngest-redis|gotenberg|neo4j|scenario-graph)(?::[0-9]+)?(?:/.*)?$$
+        --chromium-deny-list=^file:(?!//\/tmp/).*|^https?://(?:[^/]*@)?(?:localhost|127\.[0-9.]+|0\.0\.0\.0|10\.[0-9.]+|172\.(?:1[6-9]|2[0-9]|3[01])\.[0-9.]+|192\.168\.[0-9.]+|169\.254\.[0-9.]+|\[::1\]|grants-api|grants-worker|grants-poller|grants-outbox|db|seaweedfs|app|worker|transcription|adeu-docs-editing|document-converter|docling-serve|searxng|inngest-dev|inngest|inngest-redis|gotenberg|neo4j|scenario-graph)(?::[0-9]+)?(?:/.*)?$$
     environment:
       GOTENBERG_API_BASIC_AUTH_USERNAME: launchstack
       GOTENBERG_API_BASIC_AUTH_PASSWORD: ${GOTENBERG_SERVICE_PASSWORD:-pdr_local_gotenberg_key}
@@ -591,18 +591,26 @@ services:
       retries: 5
       start_period: 30s
 
-  # The sole durable workflow coordinator (ADR-003): outbox consumer +
-  # Inngest serve endpoint. The app accepts commands; this executes them.
   grants-api:
     build: ./services/grants
     restart: unless-stopped
     depends_on:
       migrate:
         condition: service_completed_successfully
-    environment:
+    environment: &grants-product-env
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@db:5432/pdr_ai_v2
       GRANTS_SERVICE_TOKEN: ${GRANTS_SERVICE_TOKEN:-}
       GRANTS_PLATFORM_URL: http://app:3000
+      GRANTS_EXECUTOR: ${GRANTS_EXECUTOR:-inngest}
+
+  grants-poller:
+    build: ./services/grants
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *grants-product-env
+    command: ["python", "-m", "grants.worker"]
 
   grants-worker:
     build: ./services/grants
@@ -611,10 +619,24 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      <<: *grants-product-env
+      INNGEST_BASE_URL: http://inngest-dev:8288
+      INNGEST_DEV: "1"
+      INNGEST_SERVE_ORIGIN: http://grants-worker:8031
+    command: ["uvicorn", "grants.inngest_app:app", "--host", "0.0.0.0", "--port", "8031"]
+
+  grants-outbox:
+    build: ./services/grants
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@db:5432/pdr_ai_v2
-      GRANTS_SERVICE_TOKEN: ${GRANTS_SERVICE_TOKEN:-}
-      GRANTS_PLATFORM_URL: http://app:3000
-    command: ["python", "-m", "grants.worker"]
+      INNGEST_BASE_URL: http://inngest-dev:8288
+      INNGEST_DEV: "1"
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:-local}
+    command: ["python", "-m", "grants.outbox"]
 
   worker:
     build:
@@ -701,7 +723,7 @@ services:
     ports:
       - "${INNGEST_PORT:-8288}:8288"
     # Durable functions are served by the worker, not the app (ADR-003).
-    command: inngest dev -u http://worker:8020/api/inngest
+    command: inngest dev -u http://worker:8020/api/inngest -u http://grants-worker:8031/api/inngest
     depends_on:
       - worker
 

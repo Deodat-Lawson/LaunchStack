@@ -62,6 +62,32 @@ services:
       # site lives somewhere other than home.${DOMAIN}.
       LANDING_PUBLIC_URL: ${LANDING_PUBLIC_URL:-https://home.${DOMAIN}}
 
+  grants-api:
+    image: ghcr.io/deodat-lawson/launchstack-grants:latest
+    build: !reset null
+
+  grants-poller:
+    image: ghcr.io/deodat-lawson/launchstack-grants:latest
+    build: !reset null
+
+  grants-worker:
+    image: ghcr.io/deodat-lawson/launchstack-grants:latest
+    build: !reset null
+    networks: [default, inngest]
+    environment:
+      INNGEST_DEV: "0"
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?INNGEST_SIGNING_KEY is required}
+
+  grants-outbox:
+    image: ghcr.io/deodat-lawson/launchstack-grants:latest
+    build: !reset null
+    networks: [default, inngest]
+    environment:
+      INNGEST_DEV: "0"
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?INNGEST_EVENT_KEY is required}
+
   worker:
     image: ghcr.io/deodat-lawson/launchstack-web-worker:latest
     build: !reset null
@@ -192,6 +218,7 @@ services:
       # redeploy: re-sync by hand (docs/runbooks/azure-lean-deploy.md,
       # "Deploying updates").
       - --sdk-url=http://worker:8020/api/inngest
+      - --sdk-url=http://grants-worker:8031/api/inngest
       - --poll-interval=60
       # The shared Postgres also serves the app (max_connections 100); keep
       # Inngest's pool small. Its default is 100 open connections.

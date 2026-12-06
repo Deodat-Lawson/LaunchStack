@@ -365,6 +365,20 @@ const post = (body?: unknown): RequestInit => ({
     method: "POST",
     body: body === undefined ? undefined : JSON.stringify(body),
 });
+// One user action keeps its key across a lost HTTP acknowledgement.
+async function submit<T>(url: string, body?: unknown): Promise<T> {
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+        byte.toString(16).padStart(2, "0")
+    ).join("");
+    const request = { ...post(body), headers: { "Idempotency-Key": key } };
+    try {
+        return await call<T>(url, request);
+    } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        return call<T>(url, request);
+    }
+}
+
 const patch = (body: unknown): RequestInit => ({ method: "PATCH", body: JSON.stringify(body) });
 
 export const proposalsApi = {
@@ -378,8 +392,8 @@ export const proposalsApi = {
             `/api/proposals/funders${q({ status: status && status !== "all" ? status : undefined })}`
         ),
     findFunders: (input: FunderSearchInput = {}) =>
-        call<{ run: RunDto }>("/api/proposals/funders/search", post(input)),
-    qualify: (id: string) => call<{ run: RunDto }>(`/api/proposals/funders/${id}/qualify`, post()),
+        submit<{ run: RunDto }>("/api/proposals/funders/search", input),
+    qualify: (id: string) => submit<{ run: RunDto }>(`/api/proposals/funders/${id}/qualify`),
     decide: (
         id: string,
         requestId: string,
@@ -400,9 +414,9 @@ export const proposalsApi = {
 
     applications: () => call<{ applications: ApplicationRow[] }>("/api/proposals/applications"),
     createApplication: (input: NewApplicationInput) =>
-        call<{ application: ApplicationDetail; run: RunDto | null }>(
+        submit<{ application: ApplicationDetail; run: RunDto | null }>(
             "/api/proposals/applications",
-            post(input)
+            input
         ),
     application: (id: string) =>
         call<{ application: ApplicationDetail }>(`/api/proposals/applications/${id}`),
@@ -410,12 +424,10 @@ export const proposalsApi = {
         call<{ application: ApplicationDetail }>(`/api/proposals/applications/${id}`, patch(input)),
     deleteApplication: (id: string) =>
         call<{ ok: true }>(`/api/proposals/applications/${id}`, { method: "DELETE" }),
-    extract: (id: string) =>
-        call<{ run: RunDto }>(`/api/proposals/applications/${id}/extract`, post()),
+    extract: (id: string) => submit<{ run: RunDto }>(`/api/proposals/applications/${id}/extract`),
     draftAll: (id: string, sectionIds?: string[]) =>
-        call<{ run: RunDto }>(`/api/proposals/applications/${id}/draft`, post({ sectionIds })),
-    review: (id: string) =>
-        call<{ run: RunDto }>(`/api/proposals/applications/${id}/review`, post()),
+        submit<{ run: RunDto }>(`/api/proposals/applications/${id}/draft`, { sectionIds }),
+    review: (id: string) => submit<{ run: RunDto }>(`/api/proposals/applications/${id}/review`),
     exportApplication: (id: string) =>
         call<{ application: ApplicationDetail }>(
             `/api/proposals/applications/${id}/export`,
@@ -440,18 +452,17 @@ export const proposalsApi = {
             method: "DELETE",
         }),
     draftSection: (applicationId: string, sectionId: string) =>
-        call<{ run: RunDto }>(
-            `/api/proposals/applications/${applicationId}/draft`,
-            post({ sectionIds: [sectionId] })
-        ),
+        submit<{ run: RunDto }>(`/api/proposals/applications/${applicationId}/draft`, {
+            sectionIds: [sectionId],
+        }),
     rewriteSection: (
         applicationId: string,
         sectionId: string,
         input: { preset: RewritePreset; instruction?: string }
     ) =>
-        call<{ run: RunDto }>(
+        submit<{ run: RunDto }>(
             `/api/proposals/applications/${applicationId}/sections/${sectionId}/rewrite`,
-            post(input)
+            input
         ),
     markdown: (applicationId: string) =>
         call<{ markdown: string; filename: string }>(

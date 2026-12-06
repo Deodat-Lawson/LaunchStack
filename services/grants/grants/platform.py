@@ -70,8 +70,10 @@ def call(actor, operation, payload):
             "Authorization": "Bearer " + credential(),
         },
     )
+    timeout_ms = payload.get("timeoutMs", 150_000)
+    timeout = min(150_000, max(1, timeout_ms)) / 1000
     try:
-        with build_opener(NoRedirect()).open(request, timeout=150) as response:
+        with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
             return json.load(response)
     except HTTPError as exc:
         try:

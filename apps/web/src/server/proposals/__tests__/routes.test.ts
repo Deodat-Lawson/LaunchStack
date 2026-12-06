@@ -30,6 +30,7 @@ it("delegates the verified actor independently of user input", async () => {
     const response = await bridge(
         new NextRequest("http://local/api/proposals/applications", {
             method: "POST",
+            headers: { "idempotency-key": "accepted-once" },
             body: JSON.stringify({ actor: { orgId: "2", role: "owner" } }),
         })
     );
@@ -37,7 +38,7 @@ it("delegates the verified actor independently of user input", async () => {
     const opts = rpc.mock.calls[0]![1] as RequestInit;
     if (typeof opts.body !== "string") throw new Error("Expected JSON request body");
     expect(JSON.parse(opts.body)).toMatchObject({
-        actor: { orgId: "9", userId: "writer", role: "member" },
+        actor: { orgId: "9", userId: "writer", role: "member", submissionKey: "accepted-once" },
         path: "/applications",
     });
     expect(opts.headers).toMatchObject({ authorization: "Bearer private-token" });

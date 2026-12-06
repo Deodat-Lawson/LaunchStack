@@ -1,7 +1,7 @@
 import { grantsCredential } from "./credential";
 
 export function grantsRequest(
-    actor: { orgId: string; userId: string; role: string },
+    actor: { orgId: string; userId: string; role: string; submissionKey?: string },
     method: string,
     path: string,
     body: Record<string, unknown> = {},

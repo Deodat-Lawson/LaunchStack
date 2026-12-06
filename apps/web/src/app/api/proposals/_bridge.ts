@@ -67,8 +67,14 @@ export async function bridge(request: Request) {
             const body: unknown = ["GET", "HEAD"].includes(request.method)
                 ? {}
                 : await request.json().catch(() => ({}));
+            const key = request.method === "POST" ? request.headers.get("Idempotency-Key") : null;
             const res = await grantsRequest(
-                { orgId: String(companyId), userId: authUserId, role },
+                {
+                    orgId: String(companyId),
+                    userId: authUserId,
+                    role,
+                    ...(key !== null ? { submissionKey: key } : {}),
+                },
                 request.method,
                 path,
                 body && typeof body === "object" && !Array.isArray(body)

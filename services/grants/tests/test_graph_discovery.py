@@ -3,9 +3,8 @@
 import json
 
 import pytest
-from test_stages import RecordedPlatform
-
 from grants import graph_discovery, provider, stages, stages_evidence
+from test_stages import RecordedPlatform
 
 ACTOR = {
     "orgId": "123",

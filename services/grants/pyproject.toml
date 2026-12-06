@@ -7,6 +7,8 @@ dependencies = [
     "uvicorn>=0.34,<1",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.10,<3",
+    "inngest==0.5.20",
+    "langgraph==1.2.25",
 ]
 
 [dependency-groups]

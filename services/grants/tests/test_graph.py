@@ -5,7 +5,6 @@ import threading
 import time
 
 import pytest
-
 from grants import graph, provider, stages_evidence
 from grants.platform import PlatformError
 

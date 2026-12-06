@@ -1,7 +1,7 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
-import { invokeStructured, resolveChatModel } from "@launchstack/llm";
-import { withEffectReceipt } from "./effect-receipt";
+import { invokeStructuredWithUsage, resolveChatModel } from "@launchstack/llm";
+import { GrantsAdapterError, withEffectReceipt } from "./effect-receipt";
 
 interface WireSchema {
     type?: string;
@@ -51,6 +51,8 @@ const input = z.object({
     schema: z.custom<WireSchema>(s => typeof s === "object" && s !== null),
     documentIds: z.array(z.number().int().positive()),
     requireAll: z.boolean(),
+    maxTokens: z.number().int().min(1).max(4096).optional(),
+    timeoutMs: z.number().int().min(1).max(120_000).optional(),
 });
 
 export async function structuredCall(
@@ -60,16 +62,34 @@ export async function structuredCall(
 ) {
     const data = input.parse(payload);
     await authorize(data.documentIds, data.requireAll);
+    const model = resolveChatModel({
+        route: data.route,
+        temperature: data.temperature,
+        maxOutputTokens: data.maxTokens,
+        timeoutMs: data.timeoutMs,
+        maxRetries: data.maxTokens === undefined ? undefined : 0,
+    });
     const response = await withEffectReceipt(actor, data.callKey, data, async () => {
-        const model = resolveChatModel({ route: data.route, temperature: data.temperature });
-        const result = await invokeStructured(
+        const { result, usage } = await invokeStructuredWithUsage(
             model,
             zodSchema(data.schema),
             [new SystemMessage(data.system), new HumanMessage(data.user)],
-            { name: data.name }
+            { name: data.name, singleAttempt: data.maxTokens !== undefined }
         );
-        return { result, modelId: model.modelId };
+        // Some workspace endpoints reject output-limit parameters. Preserve their
+        // configured route and record usage before admitting the result to the graph.
+        return { result, modelId: model.modelId, usage };
     });
     await authorize(data.documentIds, data.requireAll);
+    if (data.maxTokens !== undefined) {
+        const output =
+            response.usage?.outputTokens ?? Buffer.byteLength(JSON.stringify(response.result));
+        if (output > data.maxTokens) {
+            throw new GrantsAdapterError(
+                422,
+                "The model result exceeded this workflow’s output budget"
+            );
+        }
+    }
     return response;
 }

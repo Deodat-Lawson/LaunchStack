@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { profileView, getProfileRow } from "@launchstack/pipelines/company-metadata";
+import type { RagSearchResult } from "@launchstack/retrieval/types";
 import { retrieveCompanySnippets } from "@launchstack/retrieval/tools/grounded-retrieval";
 import { document, documentContextChunks } from "@launchstack/store/schema";
 import { describeGrantSources, findGrants } from "@launchstack/tools/grant-search";
@@ -30,6 +31,12 @@ const envelope = z.object({
     payload: z.record(z.unknown()),
 });
 const ids = z.array(z.number().int().positive());
+// A profile fact without a stored document cannot be a Grants source.
+function documentBacked(hit: RagSearchResult): boolean {
+    const id = Number(hit.metadata.documentId ?? hit.documentId);
+    return Number.isSafeInteger(id) && id > 0;
+}
+
 export async function platformCall(
     raw: unknown,
     scoped: <T>(org: bigint, writer: string, work: () => Promise<T>) => Promise<T>
@@ -181,9 +188,14 @@ export async function platformCall(
             case "structured":
                 return structuredCall(actor, payload, authorize);
             case "retrieve": {
+                const branchKey = z
+                    .string()
+                    .regex(/^investigate:retrieve:[a-zA-Z0-9_-]{1,80}$/)
+                    .optional()
+                    .parse(payload.callKey);
                 const hits = await withEffectReceipt(
                     actor,
-                    operation,
+                    branchKey ?? operation,
                     payload,
                     async () =>
                         (
@@ -199,11 +211,14 @@ export async function platformCall(
                                 },
                                 onError: "throw",
                             })
-                        ).results
+                        ).results.filter(documentBacked)
                 );
-                const sources = hits.map(hit => Number(hit.metadata.documentId ?? hit.documentId));
-                await authorize(ids.parse(sources), false);
-                return hits;
+                const evidence = hits.filter(documentBacked); // Also handle earlier receipts.
+                await authorize(
+                    evidence.map(hit => Number(hit.metadata.documentId ?? hit.documentId)),
+                    false
+                );
+                return evidence;
             }
             case "searchGrants":
                 return withEffectReceipt(actor, operation, payload, () =>

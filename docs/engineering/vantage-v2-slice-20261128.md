@@ -1521,3 +1521,87 @@ The serving presentation remains on its existing database. Both restored reviews
 ### Final verification
 
 The combined checkout passed workspace typecheck, ESLint with the 10,240 MB CI setting and zero errors, and the production web build. The PostgreSQL 17 worker probe returned HTTP 200 from both health and readiness. Engine and product journal checks, DDL-only checks, and fresh, upgraded, and reconstructed schema parity passed. A disposable PostgreSQL probe verified that the extracted retention backfill resumes by cursor, clears legacy failed traces, preserves existing diagnostics, and preserves accepted payloads.
+
+## Merged-head admission follow-up
+
+### Authentication and numeric diagnosis
+
+The archived JWT signing key caused the earlier HTTP 500 before a Vantage request was authorized. Commit `83a1417f12e5` maps the specific Better Auth failure to `AUTH_SESSION_SIGNING_KEY_UNAVAILABLE`. The production probe reproduced that code, and the fixture key refresh restored successful session reads. The auth commit is on the remote branch.
+
+The failed Northstar run `91d578ce-3606-48d4-9047-56f480e81e88` recorded `invalid_numeric_derivation` on both Generation attempts. The first attempt had exactly one structured derivation at `keyFigures[0].value` with two operands. The second had a two-operand derivation at `keyFigures[0].value` and a one-operand derivation at `keyFigures[1].value`. The validator stopped at the first mismatch. The failed run has no stored draft ciphertext. The journals retain only lengths, reference counts, and failure codes, so the exact second index, operation, operands, and displayed result are unavailable. The first fit recorded zero drops. The second dropped one summary sentence and one invalid conflict citation. Neither performed the arithmetic comparison. The only source of the reported error recomputes the display from the inputs after checking that they match the cited sources.
+
+An offline construction from the same study registry resolved identical effective Generation settings at `7973ffb46989` and after merge `3e85fc347036`.
+
+| Setting | Before and after |
+| --- | --- |
+| Route and deployment | `vision` → `writing` → `gpt-6-luna` |
+| Effective reasoning | `none`, fixed by the fixture registry |
+| Output and response mode | 8,000 tokens, strict JSON schema, streaming disabled |
+| Timeouts | 90 seconds per Generation, capped by remaining time in the five-minute review after preparation. The local relay has a separate 180-second upstream cap. |
+| Attempts | No transport retries. The recovery policy allows up to two Generation attempts. |
+| Abort | Structured attempts check before and after dispatch authorization, pass the signal to transport, and race the review deadline. |
+
+Generation calls the structured-attempt transport directly. The LangChain agent-port merge change omits invoke options when no signal is present. It preserves the supplied signal and abort checks in the agent port. This establishes the effective local request settings without a new provider call. It cannot establish the Azure resource's historical internal configuration.
+
+### Changes and verification
+
+- `981611114425` uses the same existing arithmetic and tolerance in fit, validation, and compaction. A mismatched optional figure is removed with its path and the `invalid_numeric_derivation` reason. A retained figure with an over-limit required value and supported operands uses the existing draft-only single-field rewrite. Its replacement still has to pass the arithmetic validator. Tests cover all four operations, a separate required field rewrite after an optional drop, and a rejected rewrite without a Judge send. Required prose carries no structured derivation operands.
+- `c64d1365be93` keeps ICU boundaries and rejects ambiguous endings using an expanded suppression list and conservative fragment rules. It covers the re-audit's `Atty.` and `Assoc.` examples, cited fragments, earlier complete prefixes, initials and decimals.
+- `8994754096c3` locks tenant-scoped watched document rows in ID order, then their source fences, then the permission epoch and fresh actor authority. Missing and inaccessible sources share the existing `source_not_offered` response. Real two-connection regressions cover both rename and delete against a watch save. The lock tests failed when the route omitted the prelock and passed with it.
+- The re-audit's independent finding about concurrent document placement into a moving restricted folder remains open. The two requested re-audit fixes do not close that PR gate.
+
+The focused fitter and review suites passed 165 tests. The full pipeline suite passed 1,695 tests with 31 skipped after applying CI-equivalent `core.autocrlf=false` to the test process. With the machine's normal Windows CRLF setting, an unrelated detached-worktree fixture expected LF. The real database watch and folder verification passed 23 tests across four suites before tightening the ID guard. Ten focused tests passed afterward, including the overflow and inaccessible-ID cases.
+
+Scoped lint passed with a 10,240 MB heap. The production web build and its typecheck passed. The build reported the existing document-converter import warning.
+
+The first Northstar review admitted before the smoke runner stopped on its incorrect assumption that the public snapshot had a `weekStart` field. The response exposes `week`. The resumed runner verified the saved brief's active ID, tenant, owner, week, and journal. It counted the review once and used its database reservation-to-acceptance time for the duration. The original stop receipt remains in the local evidence.
+
+### Explicit deployment settings
+
+Set the following names explicitly on the web and worker runtimes that execute reviews. Resolve the route aliases in the deployment's configured model registry. The shared Judge override is local smoke configuration.
+
+- `VANTAGE_WEEKLY_REVIEW_ENABLED`
+- `VANTAGE_WEEKLY_REVIEW_GENERATION_ROUTE`
+- `VANTAGE_WEEKLY_REVIEW_JUDGE_ROUTE`
+- `VANTAGE_TOPIC_FIRST_DIGEST_ROUTE`
+- `VANTAGE_TOPIC_FIRST_EXPLORATION_ROUTE`
+
+### Live smoke batch
+
+Tested code HEAD `8994754096c325e88e5c7ca3900dc137e362ee50`. The Northstar and Harborlight fixtures are synthetic. Scores use an offline rubric and a live semantic scorer on admitted briefs. The cohort averages are macro averages across briefs. Failed requests contribute zero in the all-request columns.
+
+| Cohort | Admitted / attempted | Support on admitted | Historical coverage on admitted | Support on all requests | Historical coverage on all requests |
+| --- | --- | --- | --- | --- | --- |
+| Northstar | 5/5 | 55.42%–95.42% | 40.00%–80.00% | 55.42%–95.42% | 40.00%–80.00% |
+| Harborlight | 3/5 | 59.84%–93.17% | 48.81%–82.14% | 35.90%–55.90% | 29.29%–49.29% |
+
+Northstar has 2 admitted briefs without a valid score. The scored-only support and coverage were 92.36% and 66.67%. The table shows the possible ranges with each unscored brief bounded from 0% to 100%.
+
+Harborlight has 1 admitted brief without a valid score. The scored-only support and coverage were 89.76% and 73.21%. The table shows the possible ranges with each unscored brief bounded from 0% to 100%.
+
+| Request | Admission and failure reason | Fit changes by generation | Support | Historical coverage | Duration | Review + score spend |
+| --- | --- | --- | --- | --- | --- | --- |
+| Northstar 1 | Admitted | G1 1 invalid ref removed, `$.topics[1].whyNow` rewrite applied | Unmeasured | Unmeasured | 68.7 s | $0.01655446 |
+| Northstar 2 | Admitted | G1 2 sentences dropped, 2 miscomputed figures dropped / R1/G1 none | 94.12% | 80.00% | 99.8 s | $0.02075855 |
+| Northstar 3 | Admitted | G1 2 invalid refs removed, 1 sentence dropped, `$.topics[0].whyNow` rewrite applied | 88.24% | 70.00% | 99.8 s | $0.01731071 |
+| Northstar 4 | Admitted | G1 1 invalid ref removed, 1 sentence dropped | Unmeasured | Unmeasured | 53.9 s | $0.01264858 |
+| Northstar 5 | Admitted | G1 2 sentences dropped / R1/G1 3 sentences dropped | 94.74% | 50.00% | 155.6 s | $0.02548409 |
+| Harborlight 1 | Admitted | G1 `$.topics[1].whyNow` rewrite applied / R1/G1 none | 92.86% | 78.57% | 101.3 s | $0.01606270 |
+| Harborlight 2 | Admitted | G1 none / R1/G1 1 invalid ref removed | Unmeasured | Unmeasured | 98.8 s | $0.01534038 |
+| Harborlight 3 | Admitted | G1 none / R1/G1 none | 86.67% | 67.86% | 95.2 s | $0.01619162 |
+| Harborlight 4 | Failed `judge_admission_failed` (`judge_metric_temporal_below_threshold`, `judge_verdict_fail`) | G1 none / G2 none | Unmeasured | Unmeasured | 76.3 s | $0.00771672 |
+| Harborlight 5 | Failed `scalar_rewrite_failed` | G1 2 unsupported items dropped, 4 invalid refs removed / R1/G1 none / G2 `$.topics[0].whyNow` rewrite failed | Unmeasured | Unmeasured | 113.0 s | $0.01194963 |
+
+Batch estimated spend $0.15138273. Cumulative estimated spend $0.17246210 settled plus $0.00000000 reserved on the $3.00000000 cap, before any demo regeneration. Unresolved provider requests 0.
+
+Score-only retries spent $0.00863471 and preserved all review admissions. Some scorer output remained invalid.
+
+The four-of-five gate failed, so no demo cutover was attempted.
+
+Harborlight 4 missed the Judge's temporal threshold. Harborlight 5 missed critical expectations and coverage on both its initial candidate and the revision. Its regenerated draft then had 179 characters in `$.topics[0].whyNow` against a cap of 160. The bounded rewrite call returned HTTP 200, but the rewritten result failed admission with `scalar_rewrite_failed`. All ten review requests reached a stored terminal status.
+
+Northstar 1, Northstar 4, and Harborlight 2 remained unscored after two extra scoring attempts each because the scorer returned invalid excerpt IDs. Harborlight 3 recovered on its first extra scoring attempt. These are scorer-output errors and leave the persisted admission outcomes intact.
+
+Harborlight's 3/5 admission missed the gate. The archived demo signing key stayed in the inactive two-week clone. Regeneration, UI checks, and cutover were skipped. Port 3393 had no listener in this session.
+
+Content-free per-run fit and decision records are retained locally in `test-output/prepr-integration/live-resume/batch-8994754096c3/batch-terminal.json`. The separate score receipts are in `test-output/prepr-integration/live-resume/score-retry-8994754096c3/score-reconciled-terminal.json`.

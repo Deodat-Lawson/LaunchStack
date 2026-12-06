@@ -18,7 +18,7 @@
     },
     "guest": {
       "label": "Guest",
-      "description": "Sees only the folders they have been added to."
+      "description": "Sees only what is shared with them."
     }
   },
   "permissions": {
@@ -45,11 +45,14 @@
     "settings": {
       "manage": "Workspace settings, processing, company profile, and the agent roster (adding, retiring, autonomy, tools, nodes)"
     },
+    "models": {
+      "manage": "Bring the workspace's own API keys, choose its models and what people can pick in Ask, and see what each model used"
+    },
     "connectors": {
       "manage": "Connect and disconnect Google Drive, Slack, GitHub, and agent connectors"
     },
     "analytics": {
-      "view": "The statistics dashboard and per-document stats"
+      "view": "The workspace's usage and spending, by person and by document"
     },
     "audit": {
       "view": "Read the audit log"
@@ -104,6 +107,8 @@
       "limited": "<person>{actor}</person> limited who can see <target>{name}</target>",
       "removedFrom": "<person>{actor}</person> removed {names} from <target>{name}</target>",
       "changedAudience": "<person>{actor}</person> changed who can see <target>{name}</target>",
+      "publicLinkOn": "<person>{actor}</person> made a public link to <target>{name}</target>",
+      "publicLinkOff": "<person>{actor}</person> turned off the public link to <target>{name}</target>",
       "forked": "<person>{actor}</person> continued <target>{name}</target> in a new chat",
       "other": "<person>{actor}</person> {verb} <target>{name}</target>"
     },
@@ -132,7 +137,7 @@
     "subFiltered": "{shown} of {count, plural, one {# group} other {# groups}}",
     "filterPlaceholder": "Filter groups",
     "newGroup": "New group",
-    "empty": "No groups yet. A group lets you share with several people in one step.",
+    "empty": "No groups yet.",
     "noMatch": "No group matches “{query}”.",
     "members": "{count, plural, one {# member} other {# members}}",
     "madeByYou": "Made by you"
@@ -199,22 +204,23 @@
   },
   "inviteDialog": {
     "invalidEmail": "Enter a full email address, like ada@example.com.",
-    "sentToast": "Invitation sent to {email}",
     "sendError": "The invitation wasn't sent.",
     "sentTitle": "Invitation sent",
-    "sentBody": "{email} was emailed a link. If mail isn't set up here, send them this link yourself.",
+    "sentBody": "{email} was emailed a link.",
+    "notEmailedTitle": "Invitation created",
+    "notEmailedBody": "No email was sent. Send {email} this link yourself.",
     "linkLabel": "Invitation link",
     "copyLink": "Copy link",
     "inviteAnother": "Invite someone else",
     "title": "Invite people",
-    "description": "They get an email with a link to join with the role you pick.",
+    "description": "They get a link to join with the role you pick.",
     "chooseRole": "Choose a role",
     "sending": "Sending…",
     "send": "Send invitation"
   },
   "tool": {
     "title": "Team",
-    "about": "Who is in the workspace, the groups you share with, and what everyone has been doing. Roles, invitations, join links and the audit log are in Settings › People and access.",
+    "about": "Roles, invitations, join links and the audit log are in Workspace › People and access.",
     "nav": {
       "people": "People",
       "groups": "Groups",
@@ -232,7 +238,7 @@
   },
   "activityScreen": {
     "title": "Activity",
-    "sub": "Who added, shared, moved, renamed or deleted what. Only what you can open shows here.",
+    "sub": "Only what you can open shows here.",
     "filterPlaceholder": "Filter activity",
     "whose": "Whose activity",
     "everyone": "Everyone",
@@ -298,7 +304,6 @@
       "title": "Share “{name}”",
       "descriptionFolder": "Everything inside follows the folder unless it has its own sharing.",
       "descriptionChat": "People you add can read this chat and continue it as their own.",
-      "descriptionDocument": "Who can open this file.",
       "loading": "Loading who has access…",
       "readOnly": "You can see who has access but not change it. Ask someone who can manage it.",
       "makeGroup": "Make a group of these {count} people…",
@@ -313,7 +318,45 @@
       "noOne": "No one added yet.",
       "general": "General access",
       "restrictedOption": "Only people with access",
-      "addedBy": "Added by {name}"
+      "addedBy": "Added by {name}",
+      "publicLink": {
+        "title": "Public link",
+        "explainer": "Anyone with the link can view this file, without signing in. AI agents can read it too.",
+        "appliesNow": "Changes to the link apply at once.",
+        "loading": "Loading the public link…",
+        "loadError": "Couldn't load the public link.",
+        "create": "Create public link",
+        "creating": "Creating…",
+        "urlLabel": "Public link address",
+        "copy": "Copy link",
+        "copyForAi": "Copy for AI",
+        "copyForAiHint": "Copies the plain-text (Markdown) version of the link, for AI agents.",
+        "copied": "Link copied",
+        "copiedForAi": "Plain-text link for AI agents copied",
+        "copyError": "Couldn't copy. Select the address and copy it yourself.",
+        "expires": "Expires",
+        "expiryNever": "Never",
+        "expiry7": "In 7 days",
+        "expiry30": "In 30 days",
+        "expiryOn": "On {date}",
+        "expiresOn": "Expires on {date}.",
+        "allowDownload": "Allow download",
+        "turnOff": "Turn off link",
+        "turningOff": "Turning off…",
+        "confirmTitle": "Turn off the public link?",
+        "confirmDescription": "The link stops opening at once, for everyone who has it. A new link would have a different address.",
+        "created": "Public link to “{name}” created",
+        "turnedOff": "Public link to “{name}” turned off",
+        "expiryUpdated": "The link now expires on {date}",
+        "expiryRemoved": "The link no longer expires",
+        "downloadOn": "People with the link can download “{name}”",
+        "downloadOff": "People with the link can no longer download “{name}”",
+        "changeError": "The public link wasn't changed.",
+        "readOnly": "Only people who manage this file can change its public link.",
+        "noLinkReadOnly": "Only people who manage this file can make a public link.",
+        "off": "Public links are off in this workspace. An owner or admin can turn them on in <link>Workspace › People and access</link>.",
+        "offWithLink": "Public links are off in this workspace, so this link doesn't open. An owner or admin can turn them on in <link>Workspace › People and access</link>."
+      }
     },
     "picker": {
       "searchError": "Search didn't work.",
@@ -381,14 +424,14 @@
     "copyFailed": "Couldn't copy",
     "find": {
       "title": "Find investors",
-      "sub": "The venture funds raising a new fund right now — a fund that has just raised is about to invest.",
+      "sub": "Venture funds raising a new fund right now.",
       "focusPlaceholder": "Focus — climate, health, fintech…",
       "focusLabel": "Focus: words in the fund's name",
       "stateLabel": "Fund's state",
       "anywhere": "Anywhere",
       "withinLabel": "Filed within",
       "spvs": "Include single-deal SPVs and syndicates",
-      "sourceNote": "From SEC Form D filings — public, no account."
+      "sourceNote": "From SEC Form D filings."
     },
     "draftIntro": "Draft intro",
     "copyIntro": "Copy intro prompt",
@@ -435,6 +478,7 @@
       "invitationTokenRequired": "Invitation token is required",
       "invitationUsed": "This invitation has already been used.",
       "invitationRevoked": "This invitation was revoked.",
+      "invitationDeclined": "You declined this invitation. Ask whoever invited you to send it again.",
       "invitationExpired": "This invitation has expired. Ask for a new one.",
       "invitationOtherEmail": "This invitation was sent to a different email address.",
       "groupCreatorOrAdmin": "Only the person who created this group, or an admin, can change it.",
@@ -474,7 +518,10 @@
       "roleNameTaken": "A role with that name already exists.",
       "roleHoldsPermissionsYouLack": "This role holds permissions you do not have.",
       "roleStillHeld": "{count, plural, one {# member} other {# members}} still hold this role. Choose a role to move them to.",
-      "chooseDifferentRole": "Choose a different role to move members to."
+      "chooseDifferentRole": "Choose a different role to move members to.",
+      "publicLinksOff": "Public links are turned off in this workspace. Someone who manages the workspace can turn them on in Workspace › People and access.",
+      "cannotChangePublicLink": "Only people who can manage this file can make or change its public link.",
+      "noPublicLink": "This file has no public link."
     }
   }
 }

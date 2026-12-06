@@ -6,7 +6,7 @@
 [![CI](https://github.com/Deodat-Lawson/LaunchStack/actions/workflows/CI.yml/badge.svg)](https://github.com/Deodat-Lawson/LaunchStack/actions/workflows/CI.yml)
 [![types](https://img.shields.io/badge/types-TypeScript-blue.svg)](https://www.typescriptlang.org/)
 
-[Run it](#run-it-locally) · [Repository layout](#repository-layout) · [Packages](#whats-in-the-box) · [Architecture](#architecture) · [Chat models](docs/chat-models.md) · [Contributing](CONTRIBUTING.md)
+[Self-host](#self-host-in-two-commands) · [Develop](#run-it-locally) · [Repository layout](#repository-layout) · [Packages](#whats-in-the-box) · [Architecture](#architecture) · [Chat models](docs/chat-models.md) · [Contributing](CONTRIBUTING.md)
 
 ---
 
@@ -18,7 +18,27 @@ To try Launchstack today, run the app below.
 
 ---
 
+## Self-host in two commands
+
+All the machine needs is Docker. No clone, no Node, no hand-edited `.env`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Deodat-Lawson/LaunchStack/main/deploy/install.sh | bash
+```
+
+```bash
+launchstack setup
+```
+
+`setup` asks where people will reach the instance (this machine, your domain, or a bare public IP), for a chat model key and an embeddings key, generates every secret, checks the configuration, pulls the published images and starts the stack, with automatic HTTPS when you gave it a domain. Open the address it prints and create your account.
+
+Afterwards: `launchstack status`, `logs`, `doctor`, `update`, `backup` and `restore`. The full guide is [docs/self-hosting.md](docs/self-hosting.md).
+
+---
+
 ## Run it locally
+
+This is the path for working on Launchstack itself or running unreleased code. To just run an instance, use the two commands above.
 
 **Requirements:** Node ≥ 20 and pnpm 10.15.1 (`corepack enable` picks up the pinned version).
 
@@ -43,8 +63,8 @@ There is no *per-vendor* variable: a bare `OPENAI_API_KEY`, `OPENROUTER_API_KEY`
 ### With Docker (recommended)
 
 ```bash
-make up-prod     # lite stack, detached (~400MB RAM)
-make up-ocr      # adds Docling for Office docs, detached (~1.2GB RAM)
+make up-prod     # lite stack, detached (~400MB RAM); OCR via Azure if its key is set
+make up-ocr      # adds Docling: Office docs, and the OCR fallback after Azure (~1.2GB RAM)
 make logs        # follow logs
 make down        # stop containers (keeps volumes — DB + S3 data persists)
 make down-clean  # stop + wipe volumes (fresh DB on next up)
@@ -105,15 +125,20 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full dev guide.
 A deployment is self-hosted unless you set `DEPLOYMENT_MODE=cloud`, and the
 defaults are chosen for that case: usage is recorded but never gated, no
 telemetry is loaded, no assets are fetched from a CDN, and the instance
-identifies itself by the host you serve it from. **The first person to sign up
-becomes the owner** of the workspace they create, already verified — there is no
-separate admin bootstrap.
+identifies itself by the host you serve it from. Whoever signs up owns the
+workspace they create, already verified — there is no separate admin bootstrap.
+Sign-up is open to anyone who can reach the instance; see the
+[self-hosting guide](docs/self-hosting.md) before putting one on a public address.
 
 This repository builds the application. The marketing site at launchstack.app is
-a separate app ([`apps/landing`](apps/landing)) that Docker and Compose do not
-build — on your own instance, `/` is the sign-in page, not a pitch.
+a separate app ([`apps/landing`](apps/landing)), a static export that the
+installer and the base Compose stack do not build (only the production overlay
+serves it, with Caddy) — on your own instance, `/` is the sign-in page, not a
+pitch.
 
-Full details, including what degrades without which optional service, are in
+Install, update, backup and troubleshooting are in the
+[self-hosting guide](docs/self-hosting.md). What degrades without which
+optional service is in
 [Self-hosting defaults](docs/deployment.md#self-hosting-defaults).
 
 ---
@@ -125,7 +150,7 @@ Full details, including what degrades without which optional service, are in
 | Path | What it is |
 |---|---|
 | [`apps/web`](apps/web) | The Next.js app: UI, auth, command acceptance, synchronous reads. |
-| [`apps/landing`](apps/landing) | The public site (launchstack.app): landing, pricing, contact, deployment guide. No database, no auth; **not** part of any self-hosted deployment. |
+| [`apps/landing`](apps/landing) | The public site (launchstack.app): landing, pricing, contact, deployment guide. No database, no auth, no server: it builds to static files. **Not** part of an installer deployment; only the production overlay serves it. |
 | [`apps/worker`](apps/worker) | The durable workflow coordinator — consumes the ingestion outbox and hosts the background jobs (ADR-003). |
 | [`packages/`](packages) | The bricks: persistence, model calls, orchestration, conversion, indexing, retrieval, shared tools and independent clients. See [`packages/README.md`](packages/README.md) for the spine and side packages. |
 | [`packages/engine`](packages/engine) | The one-install engine aggregate: `createEngine(CoreConfig)` assembles the engine spine and re-exports selected brick APIs. |
@@ -155,7 +180,7 @@ Full details, including what degrades without which optional service, are in
 | [`@launchstack/google-drive`](packages/google-drive) | unpublished | Drive v3 and OAuth token client with injected credentials. |
 | [`@launchstack/schema-generator`](packages/schema-generator) | unpublished | Versioned JSON Schema bundle from conversion, orchestration and editing wire contracts. |
 | [`@launchstack/design-tokens`](packages/design-tokens) | private | Shared CSS design tokens for the apps. |
-| [`@launchstack/pipelines`](pipelines) | unpublished | 13 verticals: client-prospector, company-metadata, connectors, distribution, email, founder-weekly-review, legal-templates, marketing, proposals, repo-explainer, repo-workspace, trend-search and vantage. |
+| [`@launchstack/pipelines`](pipelines) | unpublished | 12 verticals: client-prospector, company-metadata, connectors, distribution, email, founder-weekly-review, marketing, proposals, repo-explainer, repo-workspace, trend-search and vantage. |
 | [`apps/web`](apps/web) | — | The Next.js reference app — how we wire everything together |
 
 Pipelines compose bricks through their public package APIs; bricks never import pipelines. The reference app imports both tiers and supplies the storage, credits and RAG ports that connect to real infrastructure. Document ingestion uses the transactional outbox consumed by `apps/worker`, not a jobs port in the app's engine config.
@@ -285,11 +310,11 @@ The registration functions store state on `globalThis` (20 `createSlot` call sit
 [`apps/web`](apps/web) is a Next.js app built on the engine. It demonstrates:
 
 - First-party auth (better-auth, in the app's own Postgres) with per-workspace roles, folder-level access, invitations and an audit log (ADR-010)
-- Document upload + optional OCR (`NATIVE_PDF`, Docling, Azure, Landing.AI, Datalab)
+- Document upload with OCR on by default: Azure reads every PDF and image, Docling is the fallback, then Landing.AI / Datalab if configured; the PDF's own text layer is the last resort (a scan is retried rather than indexed blank), and `OCR_PDF_STRATEGY=text-layer-first` sends only scans to OCR
 - PostgreSQL + pgvector semantic retrieval for RAG
 - AI chat with agent guardrails (PII filter, grounding, confidence gate)
 - Predictive document analysis — eight document types are defined, though the request validator currently accepts only `contract`, `financial`, `technical`, `compliance` and `general`
-- Marketing pipeline for Reddit, X, LinkedIn, Bluesky
+- Marketing pipeline: campaign drafts for 13 networks (Reddit, X, LinkedIn and Bluesky, which it can also post to; Instagram, Threads, Facebook, TikTok, YouTube, Mastodon, Hacker News, Product Hunt and Discord as copy-only drafts)
 - Inngest-backed background jobs
 - Optional LangSmith tracing
 

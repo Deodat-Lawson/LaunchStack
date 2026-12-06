@@ -2,7 +2,7 @@
   "registry": {
     "growth": {
       "name": "Growth",
-      "description": "Make the company known and find the companies that will buy — Brand schedules and publishes across networks, Prospects finds buyers with cited profiles and runs the deals"
+      "description": "Find the companies that will buy and make the company known — Prospects finds buyers with cited profiles and runs the deals, Brand (beta) schedules and publishes across networks"
     },
     "proposals": {
       "name": "Proposals",
@@ -19,6 +19,10 @@
     "scenarios": {
       "name": "Scenarios",
       "description": "Simulate how people built from your records react to a situation — the feed, who changed their mind and why, and a report. Something to think with, not a forecast"
+    },
+    "extract": {
+      "name": "Extract",
+      "description": "Pull the same fields out of many files into one table"
     },
     "knowledgeGraph": {
       "name": "Knowledge graph",

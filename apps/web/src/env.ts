@@ -104,15 +104,48 @@ const serverSchema = z.object({
     AUTH_GOOGLE_CLIENT_SECRET: optionalString(),
     AUTH_GITHUB_CLIENT_ID: optionalString(),
     AUTH_GITHUB_CLIENT_SECRET: optionalString(),
+    // Microsoft work, school and personal accounts. TENANT_ID narrows who can
+    // sign in (common | organizations | consumers | a tenant id; default
+    // common); AUTH_MICROSOFT_AUTHORITY moves sign-in to a national cloud.
+    AUTH_MICROSOFT_CLIENT_ID: optionalString(),
+    AUTH_MICROSOFT_CLIENT_SECRET: optionalString(),
+    AUTH_MICROSOFT_TENANT_ID: optionalString(),
+    AUTH_MICROSOFT_AUTHORITY: optionalString(),
+    // The deployment's own OpenID Connect identity provider (Okta, Entra,
+    // Keycloak, Authentik…): its issuer URL, a client, and the button's name
+    // ("Continue with <AUTH_OIDC_NAME>", default "SSO").
+    AUTH_OIDC_ISSUER: optionalString(),
+    AUTH_OIDC_CLIENT_ID: optionalString(),
+    AUTH_OIDC_CLIENT_SECRET: optionalString(),
+    AUTH_OIDC_NAME: optionalString(),
     BLOB_READ_WRITE_TOKEN: optionalString(),
     UPLOADTHING_TOKEN: optionalString(),
     DATALAB_API_KEY: optionalString(),
-    // Web search providers
+    // Web search: SEARCH_PROVIDER picks one engine for every feature, and the
+    // engine needs its key (SearXNG: its address). Unset or empty, the first
+    // configured engine in this order is used. Read at call time by
+    // @launchstack/tools/web-research; validated here so a typo fails boot.
+    // `fallback` and `parallel` were trend-search strategies; they are retired
+    // and count as unset, so old configurations still boot.
+    SEARCH_PROVIDER: z.preprocess(
+        value => (typeof value === "string" ? normalize(value.trim().toLowerCase()) : value),
+        z
+            .enum(["exa", "serper", "brave", "tavily", "searxng", "fallback", "parallel"], {
+                errorMap: () => ({
+                    message:
+                        "SEARCH_PROVIDER must be one of exa, serper, brave, tavily, searxng (or empty to use the first configured one).",
+                }),
+            })
+            .optional()
+    ),
     EXA_API_KEY: optionalString(),
+    SERPER_API_KEY: optionalString(),
+    BRAVE_SEARCH_API_KEY: optionalString(),
+    TAVILY_API_KEY: optionalString(),
+    // A SearXNG instance with the JSON format enabled, e.g. http://searxng:8080.
+    SEARXNG_URL: z.preprocess(normalize, z.string().url().optional()),
     // Foursquare Places API (for Client Prospector)
     FOURSQUARE_SERVICE_KEY: optionalString(),
-    SERPER_API_KEY: optionalString(),
-    SEARCH_PROVIDER: z.enum(["exa", "serper", "fallback", "parallel"]).optional(),
     // Distribution pipeline — optional ports (design §4.6). Unset = stage skipped.
     OPENSANCTIONS_API_URL: optionalString(),
     OPENSANCTIONS_API_KEY: optionalString(),
@@ -127,6 +160,10 @@ const serverSchema = z.object({
     LINKEDIN_ACCESS_TOKEN: optionalString(),
     BLUESKY_HANDLE: optionalString(),
     BLUESKY_APP_PASSWORD: optionalString(),
+    // Which workspace (company id) the keys above post for. Unset, they belong
+    // to the only workspace on the server; with two or more workspaces and
+    // nothing set, no workspace may post through them (each connects its own).
+    BRAND_DEPLOYMENT_ACCOUNTS_COMPANY_ID: optionalString(),
     // Azure Document Intelligence (for OCR pipeline)
     AZURE_DOC_INTELLIGENCE_ENDPOINT: optionalString(),
     AZURE_DOC_INTELLIGENCE_KEY: optionalString(),
@@ -269,21 +306,29 @@ const serverSchema = z.object({
     OCR_WORKER_URL: optionalString(),
     // Model for OCR vision classification (default: gemini-3.8-flash). Any OpenAI-compatible vision model.
     OCR_VISION_MODEL: optionalString(),
+    // Optional pin on the OCR order (Azure → Docling → Landing AI → Datalab →
+    // text layer). Empty means unpinned — Compose passes "" when it is unset.
     // The Marker provider was removed by ADR-004 (it always aliased Docling),
     // so it is deliberately absent here and rejected with an actionable error.
-    OCR_DEFAULT_PROVIDER: z
-        .enum(["DOCLING", "NATIVE_PDF", "AZURE", "LANDING_AI", "DATALAB"], {
-            errorMap: () => ({
-                message:
-                    "OCR_DEFAULT_PROVIDER must be one of DOCLING, NATIVE_PDF, AZURE, LANDING_AI, DATALAB. " +
-                    "The Marker provider was removed (ADR-004): it never had a real implementation and " +
-                    "silently aliased Docling — set OCR_DEFAULT_PROVIDER=DOCLING instead.",
-            }),
-        })
-        .optional(),
-    // How PDFs are read. text-layer-first (the default) uses a PDF's own text
-    // when it has one and sends only scans to OCR. provider-first sends every
-    // PDF to OCR_DEFAULT_PROVIDER and reads the text layer only if that fails.
+    OCR_DEFAULT_PROVIDER: z.preprocess(
+        normalize,
+        z
+            .enum(["DOCLING", "NATIVE_PDF", "AZURE", "LANDING_AI", "DATALAB"], {
+                errorMap: () => ({
+                    message:
+                        "OCR_DEFAULT_PROVIDER must be one of DOCLING, NATIVE_PDF, AZURE, LANDING_AI, DATALAB. " +
+                        "The Marker provider was removed (ADR-004): it never had a real implementation and " +
+                        "silently aliased Docling — set OCR_DEFAULT_PROVIDER=DOCLING instead.",
+                }),
+            })
+            .optional()
+    ),
+    // How PDFs are read. provider-first (the default) sends every PDF to the
+    // first OCR engine that can run — OCR_DEFAULT_PROVIDER when it can, else
+    // the order above — then the next engines, and reads the text layer only
+    // when they all fail; with no engine at all it reads the text layer.
+    // text-layer-first uses a PDF's own text when it has one and sends only
+    // scans to OCR. Empty means unset.
     OCR_PDF_STRATEGY: z.preprocess(
         normalize,
         z.enum(["text-layer-first", "provider-first"]).optional()
@@ -395,6 +440,25 @@ const serverSchema = z.object({
     TRANSCRIPTION_PROVIDER: z.enum(["cloud", "sidecar"]).optional(),
     // Token system
     TOKEN_SIGNUP_BONUS: optionalString(),
+    // Per-person monthly AI allowance on this server's own models: tokens in
+    // plus out, summed over every workspace the person belongs to, reset on
+    // the 1st (UTC). Unset or 0 means no server-wide cap; workspace admins can
+    // still set their own limits. Read via ~/server/ai-usage/quota.
+    AI_MONTHLY_TOKEN_LIMIT_PER_USER: optionalString(),
+    // Comma-separated emails the server-wide allowance never applies to.
+    AI_TOKEN_LIMIT_EXEMPT_EMAILS: optionalString(),
+    // Converting embeddings and web searches into chat-token equivalents (by
+    // what they cost) for usage and allowances; see ~/server/ai-usage/weights.
+    // USD per 1M standard chat tokens (default: the Standard model's declared
+    // price, else 1.00), per 1M embedding tokens (default: the model's list
+    // price) and per 1,000 web searches (default: the provider's list price).
+    AI_USAGE_CHAT_PRICE_PER_MTOK: optionalString(),
+    AI_USAGE_EMBEDDING_PRICE_PER_MTOK: optionalString(),
+    AI_USAGE_WEB_SEARCH_PRICE_PER_1K: optionalString(),
+    // The operator's own prices for models and search providers the built-in
+    // list doesn't know: inline JSON or a path to a JSON file. See
+    // ~/server/ai-usage/price-table for the shape.
+    AI_USAGE_PRICES: optionalString(),
     // Collaboration: meetings held in channels, with agents that may run on
     // other machines. COLLAB_HUB_SECRET is the shared secret every remote agent
     // worker signs its requests with — without it the hub refuses to accept any
@@ -437,6 +501,31 @@ const serverSchema = z.object({
     // stand-in `next dev` serves under /dev/stand-ins/google. Ignored when
     // the /dev routes are off.
     GOOGLE_STAND_IN_URL: optionalString(),
+    // Microsoft 365 connectors: OneDrive and SharePoint files for the
+    // workspace, and (with OUTLOOK_CONNECTOR_ENABLED) each member's own
+    // Outlook mailbox. One Entra app registration, separate from the sign-in
+    // one (AUTH_MICROSOFT_*): this one holds Graph permissions and its
+    // redirect is `${BETTER_AUTH_URL}/api/connectors/microsoft/oauth/callback`.
+    MICROSOFT_OAUTH_CLIENT_ID: optionalString(),
+    MICROSOFT_OAUTH_CLIENT_SECRET: optionalString(),
+    // `common` (any work, school or personal account) unless set to one
+    // tenant's id or domain, which keeps other organisations out.
+    MICROSOFT_OAUTH_TENANT_ID: optionalString(),
+    // Outlook mail is opt-in per deployment: Mail.Read reaches a whole
+    // mailbox, and many tenants want an admin to consent to it first.
+    OUTLOOK_CONNECTOR_ENABLED: optionalString(),
+    // Development only: answer for Microsoft (sign-in consent and Graph) from
+    // the stand-in `next dev` serves under /dev/stand-ins/microsoft. Ignored
+    // when the /dev routes are off.
+    MICROSOFT_STAND_IN_URL: optionalString(),
+    // In-app feedback (bug reports + feature requests). The triagers' emails,
+    // comma/space/semicolon separated; unset keeps the feature off. Read per
+    // call by ~/server/feedback/access.
+    FEEDBACK_ADMIN_EMAILS: optionalString(),
+    // Optional Slack or Discord incoming webhook told about each new report
+    // (one line: kind, title, link — never the body or screenshots). Checked
+    // at send time, so a malformed value disables it rather than the boot.
+    FEEDBACK_WEBHOOK_URL: optionalString(),
     // CORS
     CORS_ALLOWED_ORIGINS: optionalString(),
     // Logging
@@ -541,22 +630,28 @@ function parseServerEnv() {
         AUTH_GOOGLE_CLIENT_SECRET: process.env.AUTH_GOOGLE_CLIENT_SECRET,
         AUTH_GITHUB_CLIENT_ID: process.env.AUTH_GITHUB_CLIENT_ID,
         AUTH_GITHUB_CLIENT_SECRET: process.env.AUTH_GITHUB_CLIENT_SECRET,
+        AUTH_MICROSOFT_CLIENT_ID: process.env.AUTH_MICROSOFT_CLIENT_ID,
+        AUTH_MICROSOFT_CLIENT_SECRET: process.env.AUTH_MICROSOFT_CLIENT_SECRET,
+        AUTH_MICROSOFT_TENANT_ID: process.env.AUTH_MICROSOFT_TENANT_ID,
+        AUTH_MICROSOFT_AUTHORITY: process.env.AUTH_MICROSOFT_AUTHORITY,
+        AUTH_OIDC_ISSUER: process.env.AUTH_OIDC_ISSUER,
+        AUTH_OIDC_CLIENT_ID: process.env.AUTH_OIDC_CLIENT_ID,
+        AUTH_OIDC_CLIENT_SECRET: process.env.AUTH_OIDC_CLIENT_SECRET,
+        AUTH_OIDC_NAME: process.env.AUTH_OIDC_NAME,
         BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
         UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
         DATALAB_API_KEY: process.env.DATALAB_API_KEY,
         EXA_API_KEY: process.env.EXA_API_KEY,
-        FOURSQUARE_SERVICE_KEY: process.env.FOURSQUARE_SERVICE_KEY,
         SERPER_API_KEY: process.env.SERPER_API_KEY,
+        BRAVE_SEARCH_API_KEY: process.env.BRAVE_SEARCH_API_KEY,
+        TAVILY_API_KEY: process.env.TAVILY_API_KEY,
+        SEARXNG_URL: process.env.SEARXNG_URL,
+        FOURSQUARE_SERVICE_KEY: process.env.FOURSQUARE_SERVICE_KEY,
         OPENSANCTIONS_API_URL: process.env.OPENSANCTIONS_API_URL,
         OPENSANCTIONS_API_KEY: process.env.OPENSANCTIONS_API_KEY,
         TRADE_DATA_PROVIDER: process.env.TRADE_DATA_PROVIDER,
         SEC_EDGAR_USER_AGENT: process.env.SEC_EDGAR_USER_AGENT,
-        SEARCH_PROVIDER: process.env.SEARCH_PROVIDER as
-            | "exa"
-            | "serper"
-            | "fallback"
-            | "parallel"
-            | undefined,
+        SEARCH_PROVIDER: process.env.SEARCH_PROVIDER,
         REDDIT_CLIENT_ID: process.env.REDDIT_CLIENT_ID,
         REDDIT_CLIENT_SECRET: process.env.REDDIT_CLIENT_SECRET,
         REDDIT_USER_AGENT: process.env.REDDIT_USER_AGENT,
@@ -564,6 +659,7 @@ function parseServerEnv() {
         LINKEDIN_ACCESS_TOKEN: process.env.LINKEDIN_ACCESS_TOKEN,
         BLUESKY_HANDLE: process.env.BLUESKY_HANDLE,
         BLUESKY_APP_PASSWORD: process.env.BLUESKY_APP_PASSWORD,
+        BRAND_DEPLOYMENT_ACCOUNTS_COMPANY_ID: process.env.BRAND_DEPLOYMENT_ACCOUNTS_COMPANY_ID,
         AZURE_DOC_INTELLIGENCE_ENDPOINT: process.env.AZURE_DOC_INTELLIGENCE_ENDPOINT,
         AZURE_DOC_INTELLIGENCE_KEY: process.env.AZURE_DOC_INTELLIGENCE_KEY,
         AZURE_DOC_INTELLIGENCE_MODEL: process.env.AZURE_DOC_INTELLIGENCE_MODEL,
@@ -649,6 +745,12 @@ function parseServerEnv() {
             | "sidecar"
             | undefined,
         TOKEN_SIGNUP_BONUS: process.env.TOKEN_SIGNUP_BONUS,
+        AI_MONTHLY_TOKEN_LIMIT_PER_USER: process.env.AI_MONTHLY_TOKEN_LIMIT_PER_USER,
+        AI_TOKEN_LIMIT_EXEMPT_EMAILS: process.env.AI_TOKEN_LIMIT_EXEMPT_EMAILS,
+        AI_USAGE_CHAT_PRICE_PER_MTOK: process.env.AI_USAGE_CHAT_PRICE_PER_MTOK,
+        AI_USAGE_EMBEDDING_PRICE_PER_MTOK: process.env.AI_USAGE_EMBEDDING_PRICE_PER_MTOK,
+        AI_USAGE_WEB_SEARCH_PRICE_PER_1K: process.env.AI_USAGE_WEB_SEARCH_PRICE_PER_1K,
+        AI_USAGE_PRICES: process.env.AI_USAGE_PRICES,
         GOOGLE_DOCS_EDITING_ENABLED: process.env.GOOGLE_DOCS_EDITING_ENABLED,
         GOOGLE_OAUTH_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID,
         GOOGLE_OAUTH_CLIENT_SECRET: process.env.GOOGLE_OAUTH_CLIENT_SECRET,
@@ -657,6 +759,11 @@ function parseServerEnv() {
         GMAIL_CONNECTOR_ENABLED: process.env.GMAIL_CONNECTOR_ENABLED,
         GOOGLE_DRIVE_FOLDER_ACCESS_ENABLED: process.env.GOOGLE_DRIVE_FOLDER_ACCESS_ENABLED,
         GOOGLE_STAND_IN_URL: process.env.GOOGLE_STAND_IN_URL,
+        MICROSOFT_OAUTH_CLIENT_ID: process.env.MICROSOFT_OAUTH_CLIENT_ID,
+        MICROSOFT_OAUTH_CLIENT_SECRET: process.env.MICROSOFT_OAUTH_CLIENT_SECRET,
+        MICROSOFT_OAUTH_TENANT_ID: process.env.MICROSOFT_OAUTH_TENANT_ID,
+        OUTLOOK_CONNECTOR_ENABLED: process.env.OUTLOOK_CONNECTOR_ENABLED,
+        MICROSOFT_STAND_IN_URL: process.env.MICROSOFT_STAND_IN_URL,
         COLLAB_HUB_SECRET: process.env.COLLAB_HUB_SECRET,
         COLLAB_HUB_ID: process.env.COLLAB_HUB_ID,
         SLACK_BOT_TOKEN: process.env.SLACK_BOT_TOKEN,
@@ -672,6 +779,8 @@ function parseServerEnv() {
         S3_ACCESS_KEY: process.env.S3_ACCESS_KEY,
         S3_SECRET_KEY: process.env.S3_SECRET_KEY,
         S3_BUCKET_NAME: process.env.S3_BUCKET_NAME,
+        FEEDBACK_ADMIN_EMAILS: process.env.FEEDBACK_ADMIN_EMAILS,
+        FEEDBACK_WEBHOOK_URL: process.env.FEEDBACK_WEBHOOK_URL,
     };
 
     let server: z.infer<typeof serverSchemaRefined>;

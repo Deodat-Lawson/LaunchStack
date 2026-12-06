@@ -69,6 +69,11 @@ jobs:
       - name: Route files export only handlers and segment config
         run: node scripts/ci/check-route-exports.mjs
 
+      # The self-host preflight (`launchstack doctor`, `pnpm deploy:check`).
+      # Dependency-free like the script itself, so it runs before install.
+      - name: Self-host preflight tests
+        run: node --test apps/web/scripts/deploy-check.test.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -80,17 +85,20 @@ jobs:
 
       # Blocking (ADR-006). The legacy `continue-on-error` here hid a fully
       # red lint state on main for months.
+      # The type-aware lint builds a program over every package and both
+      # apps, and outgrows the default Node heap (exit 134 on the stock
+      # runner). The `lint` script in package.json sets the heap itself
+      # (10240 MB; the peak is about 7.7 GB) so a local run and this step
+      # behave the same. The runner has 16GB.
       - name: Lint
-        env:
-          # The type-aware lint builds a program over every package and
-          # both apps, and outgrows the default Node heap (exit 134 on the
-          # stock runner). 6144 was enough until the distribution,
-          # repo-workspace and workspace-access bricks landed; the runner
-          # has 16GB, so this leaves ample headroom above the peak.
-          NODE_OPTIONS: --max-old-space-size=10240
         run: pnpm lint
 
       - name: Typecheck (all workspace packages, worker included)
+        env:
+            # apps/web's program alone now outgrows the default ~2GB heap and
+            # fails intermittently (exit 134, "heap out of memory"), as `next
+            # build` does below.
+            NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
       # Contracts live inside their features (ADR-008); the schema generator
@@ -105,17 +113,36 @@ jobs:
           --filter @launchstack/retrieval
           --filter @launchstack/document-conversion-engine
           --filter @launchstack/simulation
+          --filter @launchstack/collab
           --filter @launchstack/worker test
 
       # Includes the outbox + lifecycle integration tests against the real
       # migrated database above (replay, retry/backoff, dead-letter,
-      # supersession, stale-claim reclaim).
-      - name: Orchestration + indexing tests (integration, real Postgres)
+      # supersession, stale-claim reclaim), and the scheduler's (one run per
+      # slot under racing ticks, the dispatch outbox, the run state machine).
+      - name: Orchestration + indexing + scheduler tests (integration, real Postgres)
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/launchstack_test
         run: >-
           pnpm --filter @launchstack/orchestration
-          --filter @launchstack/indexing test
+          --filter @launchstack/indexing
+          --filter @launchstack/scheduler test
+
+      # The compositions tier: Prospects, Scenarios, marketing, connectors.
+      # The `build` job compiles this package, but no step ran its tests, so
+      # a green PR said nothing about `pipelines/**/*.test.ts`.
+      # TEST_DATABASE_URL switches on the Scenarios v2 store tests, which
+      # build and drop a throwaway database on the service above; without it
+      # they skip and the step stays green. What still skips here, by design:
+      # the company-search replays that need the recordings, which are never
+      # committed (they hold contact details).
+      # The suite calls no model and nothing on the network, so the step
+      # gets no key.
+      - name: Pipelines tests (unit + integration, real Postgres)
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+          OPENAI_API_KEY: ""
+        run: pnpm --filter @launchstack/pipelines test
 
       # Blocking and complete (ADR-006): the nine formerly-excluded legacy
       # suites are fixed and run with everything else.
@@ -156,6 +183,23 @@ jobs:
 
       - name: Accelerator scraper tests (no network)
         run: python services/accelerator-scraper/scrape.py test
+
+  # The self-host installer and `launchstack` CLI (deploy/). Plain bash against
+  # a fake `docker`, so it needs nothing installed. macOS still ships bash 3.2
+  # and the CLI must run there, hence the second runner.
+  self-host-cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shellcheck
+        if: matrix.os == 'ubuntu-latest'
+        run: shellcheck deploy/launchstack deploy/install.sh deploy/tests/*.sh scripts/ops/build-self-host-bundle.sh
+      - name: CLI and installer tests
+        run: /bin/bash deploy/tests/run.sh
 
   document-converter:
     runs-on: ubuntu-latest
@@ -512,6 +556,10 @@ jobs:
 
     env:
       SKIP_ENV_VALIDATION: "1"
+      # `next build` of apps/web peaks above Node's default ~2GB heap and
+      # aborts with "heap out of memory" (exit 134) on some runs and not
+      # others. The runner has 16GB; the Dockerfile's builder stage matches.
+      NODE_OPTIONS: --max-old-space-size=8192
 
     steps:
       - name: Checkout code

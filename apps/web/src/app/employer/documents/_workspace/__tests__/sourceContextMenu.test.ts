@@ -96,6 +96,41 @@ describe("buildSourceMenuItems", () => {
         expect(del?.type === "item" && del.disabled).toBe(true);
     });
 
+    it("offers to open a file where it came from, after Open in a new tab", () => {
+        const link = { kind: "notion" as const, url: "https://www.notion.so/Plan-0f1e" };
+        const open = jest.fn();
+        const file = source({ externalLink: link });
+        const items = buildSourceMenuItems(t, file, folders, [], {
+            onOpenInNewTab: jest.fn(),
+            onOpenOutside: { label: () => "Open in Notion", open },
+        });
+        const ids = items.map(item => item.id);
+        expect(ids.indexOf("open-outside")).toBe(ids.indexOf("open-tab") + 1);
+        const item = items.find(entry => entry.id === "open-outside");
+        expect(item).toMatchObject({ label: "Open in Notion", icon: "external" });
+        if (item?.type === "item") item.onSelect();
+        expect(open).toHaveBeenCalledWith(link);
+    });
+
+    it("offers no way out for a row without one, or for a mindmap", () => {
+        const handlers = { onOpenOutside: { label: () => "Open file", open: jest.fn() } };
+        expect(
+            buildSourceMenuItems(t, source(), folders, [], handlers).some(
+                item => item.id === "open-outside"
+            )
+        ).toBe(false);
+        const map = source({
+            type: "mindmap",
+            mindmapId: 3,
+            externalLink: { kind: "file", url: "/api/files/9" },
+        });
+        expect(
+            buildSourceMenuItems(t, map, folders, [], handlers).some(
+                item => item.id === "open-outside"
+            )
+        ).toBe(false);
+    });
+
     it("labels context toggle based on current selection", () => {
         const selected = buildSourceMenuItems(t, source(), folders, ["d1"], {
             onToggleContext: jest.fn(),
@@ -493,5 +528,83 @@ describe("rail additions", () => {
         expect(
             buildBlankRailMenuItems(t, { cutCount: 1, onPaste }).find(i => i.id === "paste")
         ).toMatchObject({ label: "Paste 1 source at the top level" });
+    });
+});
+
+describe("Re-embed", () => {
+    const ids = (items: ReturnType<typeof buildSourceMenuItems>) => items.map(i => i.id);
+    const item = (items: ReturnType<typeof buildSourceMenuItems>) => {
+        const found = items.find(i => i.id === "reembed");
+        if (!found || found.type !== "item") throw new Error("no Re-embed item");
+        return found;
+    };
+
+    it("offers Re-embed on a file when a handler is wired, before delete", () => {
+        const onReembed = jest.fn();
+        const items = buildSourceMenuItems(t, source({ indexStatus: "ready" }), folders, [], {
+            onReembed,
+            onDelete: jest.fn(),
+        });
+
+        const order = ids(items);
+        expect(order.indexOf("reembed")).toBeGreaterThan(-1);
+        expect(order.indexOf("reembed")).toBeLessThan(order.indexOf("delete"));
+        const reembed = item(items);
+        expect(reembed.label).toBe("Re-embed");
+        expect(reembed.disabled).toBe(false);
+        reembed.onSelect?.();
+        expect(onReembed).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
+    });
+
+    it("is absent without a handler, and on a mindmap, which re-embeds by publishing", () => {
+        expect(ids(buildSourceMenuItems(t, source(), folders, [], {}))).not.toContain("reembed");
+        expect(
+            ids(
+                buildSourceMenuItems(t, source({ type: "mindmap", mindmapId: 4 }), folders, [], {
+                    onReembed: jest.fn(),
+                })
+            )
+        ).not.toContain("reembed");
+    });
+
+    it("waits while the file is processing, and says why", () => {
+        const reembed = item(
+            buildSourceMenuItems(t, source({ indexStatus: "processing" }), folders, [], {
+                onReembed: jest.fn(),
+            })
+        );
+        expect(reembed.disabled).toBe(true);
+        expect(reembed.disabledReason).toBe("This source is already being processed.");
+    });
+
+    it("is refused on a file the caller can only view", () => {
+        const reembed = item(
+            buildSourceMenuItems(
+                t,
+                source({
+                    indexStatus: "ready",
+                    access: {
+                        level: "view",
+                        canEdit: false,
+                        canManage: false,
+                        restricted: false,
+                    } as unknown as WorkspaceSource["access"],
+                }),
+                folders,
+                [],
+                { onReembed: jest.fn() }
+            )
+        );
+        expect(reembed.disabled).toBe(true);
+        expect(reembed.disabledReason).toBe("You can view this file but not change it.");
+    });
+
+    it("stays available for a failed file — it starts over from the beginning", () => {
+        const reembed = item(
+            buildSourceMenuItems(t, source({ indexStatus: "failed" }), folders, [], {
+                onReembed: jest.fn(),
+            })
+        );
+        expect(reembed.disabled).toBe(false);
     });
 });

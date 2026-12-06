@@ -19,6 +19,8 @@ const input: PlanInput = {
         partnerKinds: ["importer", "retailer"],
         constraints: null,
         knownPartnerDomains: [],
+        customerDomains: [],
+        intent: "partners",
         status: "active",
         createdAt: new Date(),
         updatedAt: null,

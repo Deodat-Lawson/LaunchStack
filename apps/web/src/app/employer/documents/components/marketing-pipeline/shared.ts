@@ -1,6 +1,44 @@
-import type { RewriteWorkflowStateSnapshot } from "~/app/employer/documents/components/generator/RewriteWorkflow";
+import type { RewriteWorkflowStateSnapshot } from "~/app/employer/documents/components/marketing-pipeline/RewriteWorkflow";
 
-export type MarketingPlatform = "x" | "linkedin" | "reddit" | "bluesky";
+/** The networks Brand can post to: these get Publish and Schedule. */
+export type PublishPlatform = "x" | "linkedin" | "reddit" | "bluesky";
+
+/**
+ * Every network the generator writes for. The ones past the first four are
+ * copy-only: the draft is written, refined and scored here, and a person
+ * posts it. Mirrors `CampaignPlatformEnum` in @launchstack/tools
+ * (`__tests__/marketing-pipeline/platform-options.test.ts` keeps them equal).
+ */
+export type MarketingPlatform =
+    | PublishPlatform
+    | "instagram"
+    | "threads"
+    | "facebook"
+    | "tiktok"
+    | "youtube"
+    | "mastodon"
+    | "hackernews"
+    | "producthunt"
+    | "discord";
+
+const PUBLISH_PLATFORMS: readonly string[] = ["x", "linkedin", "reddit", "bluesky"];
+
+/** Whether Brand can post to this network, or the draft is copy-only. */
+export function isPublishPlatform(
+    platform: MarketingPlatform | null | undefined
+): platform is PublishPlatform {
+    return platform != null && PUBLISH_PLATFORMS.includes(platform);
+}
+
+/**
+ * Networks that render Markdown, so a copied draft keeps it. Everywhere else
+ * `**bold**` would post as asterisks.
+ */
+const MARKDOWN_PLATFORMS: readonly string[] = ["reddit", "discord"];
+
+export function rendersMarkdown(platform: MarketingPlatform | null | undefined): boolean {
+    return platform != null && MARKDOWN_PLATFORMS.includes(platform);
+}
 
 /* ──────────────────────────────────────────────────────────────
  * Pipeline progress types (mirrors backend PipelineStepId)
@@ -108,18 +146,38 @@ export interface ContentVariantUI {
     mediaType: "image" | "video";
 }
 
+/** Where a claim's passage came from (claim-evidence's `ClaimSourceKind`). */
+export type ClaimSourceKindUI = "document" | "company-profile";
+
 export interface ClaimSourceMatchUI {
+    /** Absent on runs stored before the company profile was a source: a document. */
+    source?: ClaimSourceKindUI;
     sourceDoc: string;
     excerpt: string;
-    /** Retrieval score of the match — relevance, not a truth judgment. */
+    /** Retrieval score of the match — similarity, not a truth judgment. Not shown. */
     relevance: number | null;
 }
+
+/** Whether a document passage, or the company profile, states the claim (claim-evidence's verdict). */
+export type ClaimSupportUI = "supported" | "contradicted" | "unsupported" | "unchecked";
 
 export interface ClaimSourceUI {
     claim: string;
     /** Best knowledge-base match; null when no source was found. */
     match: ClaimSourceMatchUI | null;
     error?: boolean;
+    support: ClaimSupportUI;
+    reason?: string;
+}
+
+/** A claim the publish gate is asking about. */
+export interface ClaimGateClaimUI {
+    claim: string;
+    support: ClaimSupportUI;
+    reason: string | null;
+    /** Absent from servers and stored drafts older than the profile source. */
+    source?: ClaimSourceKindUI | null;
+    sourceDoc: string | null;
 }
 
 export interface StrategyVariantUI {
@@ -185,6 +243,7 @@ export interface PipelineData {
     variants?: ContentVariantUI[];
     pipelineStages?: PipelineStagesUI;
     claimSources?: ClaimSourceUI[];
+    claimCheckUnavailable?: boolean;
 }
 
 export interface PipelineResponse {
@@ -215,8 +274,6 @@ export interface MarketingSession {
     contentType?: ContentType;
 }
 
-export const REDDIT_SNOO_URL = "/images/reddit-snoo.png";
-export const PENDING_REWRITE_STORAGE_KEY = "pdr.pendingRewriteDraft";
 export const MARKETING_SESSIONS_STORAGE_KEY = "pdr.marketingPipeline.sessions";
 export const MARKETING_ACTIVE_SESSION_KEY = "pdr.marketingPipeline.activeSessionId";
 export const MAX_MARKETING_SESSIONS = 25;
@@ -248,8 +305,6 @@ export interface MessageVariant {
 export interface PlatformOption {
     id: MarketingPlatform;
     label: string;
-    logoText: string;
-    logoImg?: string;
     platformFields?: PlatformFieldConfig[];
 }
 
@@ -260,8 +315,6 @@ export const PLATFORM_OPTIONS: PlatformOption[] = [
     {
         id: "reddit",
         label: "Reddit",
-        logoText: "reddit",
-        logoImg: REDDIT_SNOO_URL,
         platformFields: [
             {
                 type: "subreddit",
@@ -281,7 +334,6 @@ export const PLATFORM_OPTIONS: PlatformOption[] = [
     {
         id: "x",
         label: "Twitter / X",
-        logoText: "𝕏",
         platformFields: [
             {
                 type: "hashtags",
@@ -293,7 +345,6 @@ export const PLATFORM_OPTIONS: PlatformOption[] = [
     {
         id: "linkedin",
         label: "LinkedIn",
-        logoText: "in",
         platformFields: [
             {
                 type: "hashtags",
@@ -314,7 +365,6 @@ export const PLATFORM_OPTIONS: PlatformOption[] = [
     {
         id: "bluesky",
         label: "Bluesky",
-        logoText: "🦋",
         platformFields: [
             {
                 type: "hashtags",
@@ -323,9 +373,101 @@ export const PLATFORM_OPTIONS: PlatformOption[] = [
             },
         ],
     },
+    // Copy-only from here on. A hashtag field's cap is the network's profile
+    // cap (`maxHashtags`); a network that uses none has no field.
+    {
+        id: "instagram",
+        label: "Instagram",
+        platformFields: [
+            {
+                type: "hashtags",
+                maxItems: 5,
+                suggestions: [
+                    "#StartupLife",
+                    "#SmallBusiness",
+                    "#BehindTheScenes",
+                    "#FounderStory",
+                    "#ProductDesign",
+                    "#BuildInPublic",
+                ],
+            },
+        ],
+    },
+    {
+        id: "threads",
+        label: "Threads",
+        platformFields: [
+            {
+                type: "hashtags",
+                maxItems: 1,
+                suggestions: ["#Startups", "#Tech", "#AI", "#Marketing", "#BuildInPublic"],
+            },
+        ],
+    },
+    {
+        id: "facebook",
+        label: "Facebook",
+        platformFields: [
+            {
+                type: "hashtags",
+                maxItems: 2,
+                suggestions: ["#SmallBusiness", "#Community", "#NewFeature", "#CustomerStory"],
+            },
+        ],
+    },
+    {
+        id: "tiktok",
+        label: "TikTok",
+        platformFields: [
+            {
+                type: "hashtags",
+                maxItems: 5,
+                suggestions: [
+                    "#StartupTok",
+                    "#TechTok",
+                    "#SmallBusiness",
+                    "#BuildInPublic",
+                    "#AITools",
+                    "#DayInTheLife",
+                ],
+            },
+        ],
+    },
+    {
+        id: "youtube",
+        label: "YouTube",
+        platformFields: [
+            {
+                type: "hashtags",
+                maxItems: 3,
+                suggestions: ["#Tutorial", "#Startups", "#AI", "#SaaS", "#ProductDemo", "#HowTo"],
+            },
+        ],
+    },
+    {
+        id: "mastodon",
+        label: "Mastodon",
+        platformFields: [
+            {
+                type: "hashtags",
+                maxItems: 4,
+                suggestions: [
+                    "#OpenSource",
+                    "#FOSS",
+                    "#Fediverse",
+                    "#SelfHosted",
+                    "#Privacy",
+                    "#IndieWeb",
+                ],
+            },
+        ],
+    },
+    { id: "hackernews", label: "Hacker News" },
+    { id: "producthunt", label: "Product Hunt" },
+    { id: "discord", label: "Discord" },
 ];
 
-/** Strip Markdown to plain text for platforms that don't render it (LinkedIn, X, Bluesky). */
+/** Strip Markdown to plain text for platforms that don't render it (see `rendersMarkdown`). */
 export function markdownToPlainText(text: string): string {
     return text
         .replace(/\*\*(.+?)\*\*/g, "$1")

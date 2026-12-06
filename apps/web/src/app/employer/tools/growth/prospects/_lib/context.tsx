@@ -25,7 +25,8 @@ export interface ProspectsContextValue {
     runSheetOpen: boolean;
     openRunSheet: (runId?: string) => void;
     closeRunSheet: () => void;
-    startRun: (options?: { sample?: boolean }) => Promise<void>;
+    /** Start a run on the selected segment, or on `segmentId` (a segment created a moment ago). */
+    startRun: (options?: { sample?: boolean; segmentId?: string }) => Promise<void>;
     noteRunFinished: () => void;
     /** Remembered per browser: run with sample data instead of live providers. */
     samplePreferred: boolean;
@@ -36,6 +37,8 @@ const Ctx = createContext<ProspectsContextValue | null>(null);
 
 const SEGMENT_KEY = "prospects:segment";
 const SAMPLE_KEY = "prospects:sample";
+/** How often a running run is checked: often enough to feel live, without crowding out the screens' own requests. */
+const RUN_POLL_MS = 2000;
 
 function readSamplePreference(): boolean {
     try {
@@ -89,7 +92,7 @@ export function ProspectsProvider({
     const runRes = useResource(
         activeRunId ? `run:${activeRunId}` : null,
         () => prospectsApi.run(activeRunId!),
-        { pollMs: activeRunId ? 1000 : null }
+        { pollMs: activeRunId ? RUN_POLL_MS : null }
     );
     const activeRun = runRes.data?.run ?? null;
 
@@ -132,10 +135,11 @@ export function ProspectsProvider({
     }, []);
 
     const startRun = useCallback(
-        async (options?: { sample?: boolean }) => {
-            if (!segmentId) return;
+        async (options?: { sample?: boolean; segmentId?: string }) => {
+            const target = options?.segmentId ?? segmentId;
+            if (!target) return;
             const sample = options?.sample ?? samplePreferred;
-            const { run } = await prospectsApi.startRun(segmentId, sample ? { sample: true } : {});
+            const { run } = await prospectsApi.startRun(target, sample ? { sample: true } : {});
             setActiveRunId(run.id);
             setRunSheetOpen(true);
         },

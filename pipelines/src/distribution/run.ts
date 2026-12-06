@@ -32,12 +32,36 @@ import {
     type DossierAgentInput,
     type DossierAgentPorts,
 } from "./dossier-agent";
-import { gather, type GatherPorts } from "./gather";
+import {
+    gather,
+    lookalikeSeeds,
+    type DescribeCompaniesPort,
+    type GatherPorts,
+    type SearchCompaniesPort,
+} from "./gather";
+import { createShortlistLearner, type EarlierVerdict, type ShortlistLearner } from "./learn";
 import { planDiscovery, type PlanInput, type SellerProfile } from "./plan";
+import { fillMissingPictures } from "./pictures";
+import { mapInPool } from "./pool";
+import { withoutContactDetails } from "./redact";
 import { makeDossierCreationKey, makeDossierFilename, renderDossierMarkdown } from "./render";
+import { bestTerritoryFit, placeLabel, territoryOfListing } from "./locate";
 import { buildRationaleInput, computeFit, deriveRiskFlags, templateRationale } from "./score";
+import {
+    buyerBrief,
+    judgeQuestionFor,
+    companyText,
+    relevanceOf,
+    relevanceShare,
+    type EmbedTexts,
+    type FitVerdict,
+    type JudgeFit,
+    type Relevance,
+} from "./semantic";
+import { fillShortlist, researchVerdictKey, segmentKey, standingVerdict } from "./shortlist";
 import type {
     DiscoveryPlan,
+    FitCheckSummary,
     PartnerKind,
     ProgramRecord,
     RelationshipRecord,
@@ -77,11 +101,20 @@ export interface PublishDossierInput {
 export interface DistributionPorts {
     model: AgentModelPort;
     fetchPage: (url: string, signal?: AbortSignal) => Promise<ReadablePage>;
+    /** General web search: discovery without a company index, and the research agent. */
     searchWeb:
         | ((
               queries: Array<{ searchQuery: string; category: string; rationale: string }>
           ) => Promise<RawSearchResult[]>)
         | null;
+    /**
+     * Company search (Exa's company index). When set, discovery runs every
+     * planned web query through it, and lookalikes run; absent or null when
+     * the search engine has no company index, and in keyless and fixture modes.
+     */
+    searchCompanies?: SearchCompaniesPort | null;
+    /** What each seed company sells, for lookalike queries (Exa). */
+    describeCompanies?: DescribeCompaniesPort | null;
     /** Geocode + place search for one city/region query; null when not configured. */
     searchPlaces:
         | ((args: { query: string; categoryIds?: string[]; territory: Territory }) => Promise<
@@ -122,6 +155,19 @@ export interface DistributionPorts {
      * the result passes the same grounding gate before it is stored.
      */
     profile?: (ports: DossierAgentPorts, input: DossierAgentInput) => Promise<DossierAgentResult>;
+    /**
+     * Text embedder for matching companies to the segment by meaning; null or
+     * absent → word overlap (the run warns).
+     */
+    embed?: EmbedTexts | null;
+    /** Chat-model check of the closest companies; null or absent → none. */
+    judgeFit?: JudgeFit | null;
+    /**
+     * Candidates `runDistributionPipeline` researches at once; absent → one at
+     * a time. Each is a different company, so its own site's requests still
+     * come one after another. A durable host schedules its own steps instead.
+     */
+    enrichConcurrency?: number;
 }
 
 export interface RunContext {
@@ -167,6 +213,110 @@ export interface PrepareRunResult {
     excluded: number;
     warnings: string[];
     profile: SellerProfile;
+    /** What the fit check of the shortlist came to; absent when there was none. */
+    fitCheck?: FitCheckSummary;
+}
+
+/**
+ * The verdicts earlier runs kept on the queue's companies that still answer
+ * this run's question (./shortlist's standingVerdict), by resolve key. The fit
+ * check is not asked about such a company again: when its turn comes, the kept
+ * verdict is the answer. A company a person has decided on has none (./db's
+ * listKeptVerdicts): it is asked about as before. A failure here never stops a
+ * run: without them every company is asked about, as on a first run.
+ */
+async function standingVerdicts(args: {
+    ctx: RunContext;
+    /** ./shortlist's segmentKey of what this run asks the fit check. */
+    verdictKey: string;
+    /** Each queued company's listing as this run reads it, by resolve key. */
+    textOf: ReadonlyMap<string, string>;
+}): Promise<Map<string, FitVerdict>> {
+    const standing = new Map<string, FitVerdict>();
+    try {
+        const kept = await db.listKeptVerdicts({
+            companyId: args.ctx.companyId,
+            programId: args.ctx.programId,
+            segmentKey: args.verdictKey,
+            resolveKeys: [...args.textOf.keys()],
+        });
+        const now = new Date();
+        for (const row of kept) {
+            const listing = args.textOf.get(row.resolveKey);
+            const verdict = listing === undefined ? null : standingVerdict(row, listing, now);
+            if (verdict) standing.set(row.resolveKey, verdict);
+        }
+    } catch (error) {
+        console.warn(
+            `${LOG_PREFIX} kept verdicts unavailable; every company is asked about:`,
+            error
+        );
+    }
+    return standing;
+}
+
+/**
+ * A ranking that learns, over the queue's companies in its order: from the
+ * fit check's verdicts as they arrive, and before that from what is already
+ * known about the segment (./db's listFitExamples). Null when companies were
+ * matched by shared words, and when nothing could be learned: no fit check to
+ * come and no earlier verdict. A failure here never stops a run: earlier
+ * verdicts that cannot be read are done without, and when the learner cannot
+ * be built the fixed ranking takes over.
+ */
+async function startLearner(args: {
+    ctx: RunContext;
+    relevance: Relevance;
+    queue: readonly ResolvedOrg[];
+    scoreOf: ReadonlyMap<string, number>;
+    vectorOf: ReadonlyMap<string, number[] | undefined>;
+    /** ./shortlist's segmentKey of what this run asks the fit check. */
+    verdictKey: string;
+    /** A fit check follows: explore what is still unknown. Without one, rank by what is known. */
+    fitCheck: boolean;
+}): Promise<ShortlistLearner | null> {
+    const { ctx, relevance, queue } = args;
+    if (relevance.method !== "semantic" || queue.length === 0) return null;
+    const vectors: number[][] = [];
+    for (const org of queue) {
+        const vector = args.vectorOf.get(org.resolveKey);
+        if (!vector || vector.length === 0) return null;
+        vectors.push(vector);
+    }
+    let earlier: EarlierVerdict[] = [];
+    try {
+        const examples = await db.listFitExamples({
+            companyId: ctx.companyId,
+            programId: ctx.programId,
+            segmentKey: args.verdictKey,
+        });
+        if (examples.length > 0 && relevance.measure) {
+            const measured = await relevance.measure(examples.map(e => e.text));
+            earlier = examples.flatMap((example, i) => {
+                const vector = measured.vectors[i];
+                return vector
+                    ? [{ vector, relevance: measured.scores[i] ?? 0, good: example.good }]
+                    : [];
+            });
+        }
+    } catch (error) {
+        console.warn(
+            `${LOG_PREFIX} earlier verdicts unavailable; the ranking starts fresh:`,
+            error
+        );
+    }
+    if (!args.fitCheck && earlier.length === 0) return null;
+    try {
+        return await createShortlistLearner({
+            vectors,
+            relevance: queue.map(org => args.scoreOf.get(org.resolveKey) ?? 0),
+            earlier,
+            settings: args.fitCheck ? undefined : { bonus: 0 },
+        });
+    } catch (error) {
+        console.warn(`${LOG_PREFIX} the ranking could not learn; keeping the fixed order:`, error);
+        return null;
+    }
 }
 
 function pickKind(org: ResolvedOrg, wanted: PartnerKind[]): PartnerKind {
@@ -175,7 +325,16 @@ function pickKind(org: ResolvedOrg, wanted: PartnerKind[]): PartnerKind {
     return wanted[0]!;
 }
 
+/**
+ * The area a company is filed under: the one its own listing places it in.
+ * When the listing names none of the run's areas, the first one in its
+ * country, else the first: a place to keep it, not a claim about where it is.
+ * The area gives the company its area score and is where research looks for
+ * its places; the fit check after research asks about every area of the run.
+ */
 function pickTerritory(org: ResolvedOrg, territories: Territory[]): Territory | null {
+    const placed = territoryOfListing(org, territories);
+    if (placed) return placed;
     if (org.country) {
         const match = territories.find(t => t.country === org.country);
         if (match) return match;
@@ -250,7 +409,7 @@ export async function prepareRun(
                 territories,
                 partnerKinds,
                 sources: {
-                    web: ports.searchWeb !== null,
+                    web: ports.searchWeb !== null || Boolean(ports.searchCompanies),
                     place: ports.searchPlaces !== null,
                     trade: ports.tradeData !== null,
                 },
@@ -263,6 +422,16 @@ export async function prepareRun(
 
     // 3. gather
     await setStatus(ctx, "gathering");
+    // Read once for discovery and for the resolver: company search is told
+    // to leave out excluded companies, customers and the lookalike seeds.
+    const exclusions = await db.listExclusions(ctx.companyId, ctx.programId);
+    const seeds = ports.searchCompanies
+        ? lookalikeSeeds(
+              program.customerDomains,
+              await db.listWonDomains(ctx.companyId, ctx.programId)
+          )
+        : [];
+    const countries = [...new Set(territories.map(t => t.country))];
     const gatherPorts: GatherPorts = {
         searchWeb: ports.searchWeb
             ? queries =>
@@ -282,6 +451,14 @@ export async function prepareRun(
                       territory: query.territory,
                   })
             : null,
+        searchCompanies: ports.searchCompanies ?? null,
+        describeCompanies: ports.describeCompanies ?? null,
+        excludeDomains: [...exclusions.domains, ...seeds],
+        lookalikes: {
+            seeds,
+            country: countries.length === 1 ? countries[0]! : null,
+            partnerKind: partnerKinds[0]!,
+        },
         tradeData: ports.tradeData,
         hsCodes: program.hsCodes,
         signal: ctx.signal,
@@ -317,7 +494,6 @@ export async function prepareRun(
         id: "resolving",
         policy: "required",
         run: async () => {
-            const exclusions = await db.listExclusions(ctx.companyId, ctx.programId);
             const sellerKey = normalizeOrgName(identity.name);
             const mentions: OrgMention[] = gathered.mentions;
             const before = resolveOrganizations(mentions).length;
@@ -328,9 +504,46 @@ export async function prepareRun(
             orgs = orgs.filter(org => normalizeOrgName(org.name) !== sellerKey);
             const excluded = before - orgs.length;
 
-            // Shortlist: more mentions and a real domain first; wanted roles first.
+            // Gates before anyone spends a research turn on a company:
+            // - where it is: out on evidence (a known country or city
+            //   elsewhere); unknown stays, and is ranked below confirmed. A
+            //   country named in a text is weak evidence ("beans from
+            //   Ethiopia"), so with a fit check, it reads those and decides;
+            // - what it is, by meaning: it must read more like the segment's
+            //   buyer than like business in general (./semantic);
+            // - and, with a chat model, the closest ones are asked "would this
+            //   business buy this?"; a no takes a company off the list. A
+            //   company an earlier run asked the same thing about is not asked
+            //   again while that verdict stands: it is the answer.
+            const fitOf = new Map(orgs.map(o => [o.resolveKey, bestTerritoryFit(o, territories)]));
+            const isOut = (o: ResolvedOrg) => fitOf.get(o.resolveKey) === "out";
+            let outOfArea = ports.judgeFit ? 0 : orgs.filter(isOut).length;
+            if (!ports.judgeFit) orgs = orgs.filter(o => !isOut(o));
+
+            const relevance = await relevanceOf(ports.embed, program, partnerKinds, orgs, profile);
+            const scoreOf = new Map(orgs.map((o, i) => [o.resolveKey, relevance.scores[i] ?? 0]));
+            const vectorOf = new Map(orgs.map((o, i) => [o.resolveKey, relevance.vectors?.[i]]));
+            if (relevance.method === "lexical")
+                warnings.push(
+                    "No embedding model is configured, so companies were matched by shared words rather than by meaning."
+                );
+            const offTopic = orgs.filter(o => (scoreOf.get(o.resolveKey) ?? 0) <= 0).length;
+            orgs = orgs.filter(o => (scoreOf.get(o.resolveKey) ?? 0) > 0);
+
+            // Rank: confirmed inside the area first, then unknown, then named
+            // elsewhere; within those the most relevant, then a wanted role
+            // the text states, a real domain, and mentions.
             const wanted = new Set<string>(partnerKinds);
-            const ranked = [...orgs].sort((a, b) => {
+            const FIT_RANK = { in: 2, unknown: 1, out: 0 };
+            // Relevance, until earlier verdicts say more (no fit check to ask).
+            let rankScoreOf: ReadonlyMap<string, number> = scoreOf;
+            const byRank = (a: ResolvedOrg, b: ResolvedOrg) => {
+                const fitA = FIT_RANK[fitOf.get(a.resolveKey) ?? "unknown"];
+                const fitB = FIT_RANK[fitOf.get(b.resolveKey) ?? "unknown"];
+                if (fitA !== fitB) return fitB - fitA;
+                const relA = rankScoreOf.get(a.resolveKey) ?? 0;
+                const relB = rankScoreOf.get(b.resolveKey) ?? 0;
+                if (relA !== relB) return relB - relA;
                 const roleA = a.roles.some(r => wanted.has(r)) ? 1 : 0;
                 const roleB = b.roles.some(r => wanted.has(r)) ? 1 : 0;
                 if (roleA !== roleB) return roleB - roleA;
@@ -338,8 +551,170 @@ export async function prepareRun(
                 const domB = b.domain ? 1 : 0;
                 if (domA !== domB) return domB - domA;
                 return b.mentionCount - a.mentionCount;
+            };
+
+            let notBuyers = 0;
+            // Companies whose turn came at the fit check, asked about or
+            // answered by a kept verdict; the shortlist comes from these alone,
+            // unless the check broke off: then the places it left open go to
+            // the next companies down the ranking, unchecked (those named
+            // outside the area stay out, as they do with no fit check at all).
+            let checked: Set<string> | null = null;
+            let brokeOff = false;
+            let fitCheck: FitCheckSummary | undefined;
+            // What this run asks the fit check: kept verdicts answer this and no other question.
+            const verdictKey = segmentKey(program, options);
+            // The fixed ranking, and over it a ranking that learns: from the
+            // fit check's verdicts round by round, and from what earlier runs
+            // and people's own decisions already said about this segment.
+            const queue = [...orgs].sort(byRank);
+            const textOf = new Map(queue.map(o => [o.resolveKey, companyText(o)]));
+            // Companies an earlier run already has an answer on, for this very
+            // question: the fit check is not asked about them a second time.
+            const known: ReadonlyMap<string, FitVerdict> =
+                ports.judgeFit && queue.length > 0
+                    ? await standingVerdicts({ ctx, verdictKey, textOf })
+                    : new Map();
+            const learner = await startLearner({
+                ctx,
+                relevance,
+                queue,
+                scoreOf,
+                vectorOf,
+                verdictKey,
+                fitCheck: Boolean(ports.judgeFit),
             });
-            const shortlist = ranked.slice(0, options.maxCandidates);
+            const startedFrom = learner?.learnedFrom ?? 0;
+            if (ports.judgeFit && queue.length > 0) {
+                const judgeFit = ports.judgeFit;
+                const brief = buyerBrief(program, partnerKinds, profile);
+                const where = territories.map(placeLabel).join("; ");
+                // Down the ranking until the shortlist is full or no one is left.
+                const outcome = await fillShortlist({
+                    queue: queue.map(o => ({
+                        id: o.resolveKey,
+                        name: o.name,
+                        text: textOf.get(o.resolveKey)!,
+                    })),
+                    wanted: options.maxCandidates,
+                    judge: batch =>
+                        judgeFit({
+                            brief,
+                            where,
+                            seller: profile,
+                            question: judgeQuestionFor(program),
+                            candidates: batch,
+                        }),
+                    known,
+                    learner,
+                    tierOf: index => FIT_RANK[fitOf.get(queue[index]!.resolveKey) ?? "unknown"],
+                });
+                if (outcome.error) {
+                    brokeOff = true;
+                    console.warn(
+                        `${LOG_PREFIX} fit check failed; keeping the ranking:`,
+                        outcome.error
+                    );
+                }
+                if (outcome.learnerQuit)
+                    console.warn(
+                        `${LOG_PREFIX} the ranking could not go on learning; the fixed order took over`
+                    );
+                // Everyone whose turn came: asked about now, or answered by a kept verdict.
+                const answered = new Set(outcome.known);
+                const seen = new Set([...outcome.known, ...outcome.checked]);
+                const rejected = new Set<string>();
+                for (const o of queue) {
+                    const fresh = outcome.verdicts.get(o.resolveKey);
+                    const verdict =
+                        fresh ?? (answered.has(o.resolveKey) ? known.get(o.resolveKey) : undefined);
+                    if (!verdict || verdict.fit) continue;
+                    rejected.add(o.resolveKey);
+                    console.info(
+                        `${LOG_PREFIX} ${fresh ? "fit check" : "an earlier verdict"} left out ${o.name}: ${verdict.reason}`
+                    );
+                }
+                // Kept for the next run: its ranking starts from them, and they
+                // answer for these companies while they stand. Only what the fit
+                // check said just now: a verdict that answered from an earlier
+                // run keeps its own date, so it does not outlive its time.
+                try {
+                    await db.saveFitVerdicts({
+                        companyId: ctx.companyId,
+                        programId: ctx.programId,
+                        runId: ctx.runId,
+                        basis: "listing",
+                        segmentKey: verdictKey,
+                        verdicts: queue.flatMap(o => {
+                            const verdict = outcome.verdicts.get(o.resolveKey);
+                            return verdict
+                                ? [
+                                      {
+                                          resolveKey: o.resolveKey,
+                                          name: o.name,
+                                          text: textOf.get(o.resolveKey)!,
+                                          fit: verdict.fit,
+                                          reason: verdict.reason,
+                                      },
+                                  ]
+                                : [];
+                        }),
+                    });
+                } catch (error) {
+                    console.warn(`${LOG_PREFIX} could not keep the fit check's verdicts:`, error);
+                }
+                fitCheck = {
+                    checked: outcome.checked.length,
+                    ...(outcome.known.length > 0 ? { known: outcome.known.length } : {}),
+                    rounds: outcome.rounds,
+                    rejected: rejected.size,
+                    learning: learner !== null && !outcome.learnerQuit,
+                    startedFrom,
+                    ...(brokeOff ? { incomplete: true } : {}),
+                };
+                notBuyers = rejected.size;
+                orgs = orgs.filter(o => !rejected.has(o.resolveKey));
+                if (seen.size > 0) checked = seen;
+                // Kept by the fit check: the country named in the text was not
+                // where they are. Named elsewhere and not read: out, as without one.
+                outOfArea = orgs.filter(o => isOut(o) && !seen.has(o.resolveKey)).length;
+                orgs = orgs
+                    .filter(o => !isOut(o) || seen.has(o.resolveKey))
+                    .map(o => (isOut(o) ? { ...o, country: null, region: null, city: null } : o));
+            } else if (learner) {
+                // No fit check to ask: order by what earlier verdicts taught.
+                const predicted = learner.predicted();
+                rankScoreOf = new Map(queue.map((o, i) => [o.resolveKey, predicted[i] ?? 0]));
+            }
+            if (outOfArea + offTopic + notBuyers > 0)
+                warnings.push(
+                    `Left out ${outOfArea} compan${outOfArea === 1 ? "y" : "ies"} outside the segment's area, ${offTopic} unrelated to what you sell${ports.judgeFit ? ` and ${notBuyers} the fit check judged would not buy it or are elsewhere` : ""}.`
+                );
+
+            const ranked = [...orgs].sort(byRank);
+            const read = checked;
+            // A place the check left open never goes to a company an earlier
+            // run already turned away, whether or not its turn had come.
+            const turnedAwayBefore = (o: ResolvedOrg) => known.get(o.resolveKey)?.fit === false;
+            const shortlist = (
+                brokeOff
+                    ? [
+                          ...ranked.filter(o => read?.has(o.resolveKey)),
+                          ...ranked.filter(o => !read?.has(o.resolveKey) && !turnedAwayBefore(o)),
+                      ]
+                    : ranked.filter(o => !read || read.has(o.resolveKey))
+            ).slice(0, options.maxCandidates);
+            // Say what the list is after a check that broke off. A company named
+            // outside the area that the check never read is out all the same, so
+            // the list can be short of its places, and then nobody on it is unread.
+            if (brokeOff)
+                warnings.push(
+                    !read
+                        ? "The fit check could not run; nobody on the list was checked."
+                        : shortlist.some(o => !read.has(o.resolveKey))
+                          ? "The fit check could not finish; part of the list is ranked by meaning only."
+                          : "The fit check could not finish; the list holds only the companies it read."
+                );
             const saved = await db.upsertOrgs({
                 companyId: ctx.companyId,
                 runId: ctx.runId,
@@ -378,7 +753,7 @@ export async function prepareRun(
             const perOrg = new Map<string, (typeof relationships)[number]>();
             for (const r of relationships) {
                 if (!wantedKind.has(r.orgId)) continue;
-                if (r.stage !== "candidate" && r.stage !== "researched") continue;
+                if (r.stage !== "lead") continue;
                 const current = perOrg.get(r.orgId);
                 if (!current || (r.kind === wantedKind.get(r.orgId) && current.kind !== r.kind))
                     perOrg.set(r.orgId, r);
@@ -390,10 +765,16 @@ export async function prepareRun(
                         items.findIndex(i => i.orgId === b.orgId)
                 )
                 .map(r => r.id);
-            return { resolved: orgs.length, excluded, candidateIds, mentions: mentions.length };
+            return {
+                resolved: orgs.length,
+                excluded,
+                candidateIds,
+                mentions: mentions.length,
+                fitCheck,
+            };
         },
         report: value => ({
-            detail: `${value.resolved} organisations, ${value.excluded} excluded, ${value.candidateIds.length} shortlisted`,
+            detail: `${value.resolved} organisations, ${value.excluded} excluded, ${value.candidateIds.length} shortlisted${value.fitCheck ? `, ${value.fitCheck.checked} checked for fit in ${value.fitCheck.rounds} round${value.fitCheck.rounds === 1 ? "" : "s"}${value.fitCheck.known ? `, ${value.fitCheck.known} known from earlier runs` : ""}` : ""}`,
         }),
     });
 
@@ -409,6 +790,7 @@ export async function prepareRun(
         excluded: resolvedResult.excluded,
         warnings,
         profile,
+        ...(resolvedResult.fitCheck ? { fitCheck: resolvedResult.fitCheck } : {}),
     };
 }
 
@@ -433,18 +815,36 @@ export async function enrichCandidate(
 ): Promise<EnrichCandidateResult> {
     const relationship = await db.getRelationship(args.relationshipId, ctx.companyId);
     if (!relationship) throw new Error("Relationship not found");
-    const [program, org] = await Promise.all([
+    const [program, org, run] = await Promise.all([
         db.getProgram(ctx.programId, ctx.companyId),
         db.getOrg(relationship.orgId, ctx.companyId),
+        db.getRun(ctx.runId, ctx.companyId),
     ]);
     if (!program || !org) throw new Error("Program or organisation not found");
+    // The areas the fit check after research is asked about, and the key its
+    // verdict is kept under names the same ones: every area of this run, as
+    // its look at the listings asked. Not the one a company is filed under:
+    // research may place it in another of them, a listing that names none is
+    // filed under the first, and a lead keeps the area an earlier run gave it.
+    const askedTerritories = run?.options.territories?.length
+        ? run.options.territories
+        : program.targetTerritories;
 
     const seedUrls = args.seedUrls ?? (org.domain ? [`https://${org.domain}/`] : []);
+    // The picture for the company's card: what its own site declares on the
+    // first of its pages research reads. No extra request.
+    let pictures: { imageUrl: string | null; iconUrl: string | null } | null = null;
+    const readPage = async (url: string) => {
+        const page = await ports.fetchPage(url, ctx.signal);
+        if (!pictures && (page.image || page.icon) && isOwnSite(page.finalUrl, org.domain))
+            pictures = { imageUrl: page.image ?? null, iconUrl: page.icon ?? null };
+        return page;
+    };
     const research = ports.profile ?? runDossierAgent;
     const agentResult: DossierAgentResult = await research(
         {
             model: ports.model,
-            fetchPage: url => ports.fetchPage(url, ctx.signal),
+            fetchPage: readPage,
             searchWeb: ports.searchWeb
                 ? async q =>
                       ports.searchWeb!([
@@ -491,6 +891,8 @@ export async function enrichCandidate(
         }
     );
 
+    if (pictures) await db.updateOrg(org.id, ctx.companyId, pictures);
+
     // screen (advisory; degradable)
     let screening: ScreeningState = { status: "not_run" };
     let screened = false;
@@ -520,7 +922,117 @@ export async function enrichCandidate(
         null
     );
     const dossier = agentResult.outcome.status === "ok" ? agentResult.outcome.dossier : null;
+    // Relevance by meaning, now with what research found (summary, brands).
+    let relevance: number | null = null;
+    if (ports.embed) {
+        const measured = await relevanceOf(
+            ports.embed,
+            program,
+            [relationship.kind],
+            [
+                {
+                    name: org.name,
+                    categories: org.categories,
+                    description: org.description,
+                    extra: [
+                        dossier?.summary ?? "",
+                        ...(dossier?.brandsCarried.map(b => b.brand) ?? []),
+                    ],
+                },
+            ],
+            args.profile
+        );
+        if (measured.method === "semantic")
+            relevance = relevanceShare(measured.scores[0] ?? 0, "semantic");
+    }
+    // The shortlist was judged on a listing; now judge what research found. A
+    // company that has closed, or turns out not to buy this, must not rank on
+    // its website's evidence.
+    let rejectedBecause: string | null = null;
+    // For a `companies` list, the check's reason for a yes ("Snap: Santa
+    // Monica tech company, market value about $15B") is the best rationale.
+    let matchReason: string | null = null;
+    if (ports.judgeFit) {
+        try {
+            const verdicts = await ports.judgeFit({
+                question: judgeQuestionFor(program),
+                brief: buyerBrief(program, [relationship.kind], args.profile),
+                where: askedTerritories.map(placeLabel).join("; "),
+                seller: args.profile,
+                candidates: [
+                    {
+                        id: org.id,
+                        name: org.name,
+                        // Without email addresses and phone numbers: they say
+                        // nothing about fit, and on a small company's site
+                        // they are often one person's.
+                        text: companyText({
+                            name: withoutContactDetails(org.name),
+                            description: withoutContactDetails(org.description ?? ""),
+                            extra: [
+                                dossier?.summary ?? "",
+                                ...(dossier?.risks.map(r => r.risk) ?? []),
+                                ...evidence.slice(0, 20).map(e => e.claim),
+                            ].map(withoutContactDetails),
+                        }),
+                    },
+                ],
+            });
+            const verdict = verdicts.get(org.id);
+            if (verdict && !verdict.fit) {
+                rejectedBecause = verdict.reason;
+                console.info(`${LOG_PREFIX} research ruled out ${org.name}: ${verdict.reason}`);
+            } else if (verdict?.fit && program.intent === "companies") {
+                matchReason = verdict.reason;
+            }
+            // What research found outranks the look at the listing: the next
+            // run's ranking learns from it, under the listing's own words and
+            // under the question it answers. On a run for one kind of buyer
+            // that is the run's own question. On a run for several it is
+            // narrower (this one kind): a yes is kept under the key this run's
+            // listing verdicts are kept under, a no under the narrower
+            // question's own key.
+            if (verdict)
+                await db
+                    .saveFitVerdicts({
+                        companyId: ctx.companyId,
+                        programId: ctx.programId,
+                        runId: ctx.runId,
+                        basis: "research",
+                        segmentKey: researchVerdictKey({
+                            program,
+                            run: run?.options,
+                            kind: relationship.kind,
+                            territories: askedTerritories,
+                            fit: verdict.fit,
+                        }),
+                        verdicts: [
+                            {
+                                resolveKey: org.resolveKey,
+                                name: org.name,
+                                text: companyText({
+                                    name: org.name,
+                                    categories: org.categories,
+                                    description: org.description,
+                                }),
+                                fit: verdict.fit,
+                                reason: verdict.reason,
+                            },
+                        ],
+                    })
+                    .catch((error: unknown) =>
+                        console.warn(
+                            `${LOG_PREFIX} could not keep the verdict on ${org.name}:`,
+                            error
+                        )
+                    );
+        } catch (error) {
+            console.warn(`${LOG_PREFIX} fit check after research failed for ${org.name}:`, error);
+        }
+    }
     const breakdown = computeFit({
+        relevance,
+        rejectedBecause,
         program,
         org,
         kind: relationship.kind,
@@ -542,8 +1054,11 @@ export async function enrichCandidate(
     if (screening.status === "flagged")
         riskFlags.unshift("compliance screening flagged (advisory)");
 
-    let rationale = templateRationale({ breakdown, orgName: org.name, kind: relationship.kind });
-    if (ports.writeRationale) {
+    let rationale =
+        matchReason && !breakdown.excludedBecause
+            ? matchReason
+            : templateRationale({ breakdown, orgName: org.name, kind: relationship.kind });
+    if (ports.writeRationale && !matchReason) {
         try {
             const written = await ports.writeRationale(
                 buildRationaleInput({
@@ -560,7 +1075,6 @@ export async function enrichCandidate(
         }
     }
 
-    const nextStage = agentResult.outcome.status === "gate_failed" ? "candidate" : "researched";
     await db.setResearchResult(relationship.id, ctx.companyId, {
         dossier,
         fitScore: breakdown.total,
@@ -568,7 +1082,6 @@ export async function enrichCandidate(
         fitBreakdown: breakdown,
         riskFlags,
         screening,
-        stage: nextStage,
     });
     await db.updateOrg(org.id, ctx.companyId, {
         lastEnrichedAt: new Date(),
@@ -664,7 +1177,8 @@ export async function finalizeRun(
     prepared: Pick<
         PrepareRunResult,
         "sources" | "mentions" | "resolved" | "excluded" | "warnings" | "candidateRelationshipIds"
-    >,
+    > &
+        Pick<Partial<PrepareRunResult>, "fitCheck">,
     enriched: EnrichCandidateResult[],
     startedAt: Date
 ): Promise<RunSummary> {
@@ -694,6 +1208,7 @@ export async function finalizeRun(
         warnings: prepared.warnings,
         tokens,
         wallMs: Date.now() - startedAt.getTime(),
+        ...(prepared.fitCheck ? { fitCheck: prepared.fitCheck } : {}),
     };
     await db.updateRun(ctx.runId, ctx.companyId, {
         status: "completed",
@@ -719,13 +1234,14 @@ export async function runDistributionPipeline(
     const startedAt = new Date();
     try {
         const prepared = await prepareRun(ctx, ports);
-        const enriched: EnrichCandidateResult[] = [];
-        for (const relationshipId of prepared.candidateRelationshipIds) {
-            if (ctx.signal?.aborted) break;
-            enriched.push(
-                await enrichCandidate(ctx, ports, { relationshipId, profile: prepared.profile })
-            );
-        }
+        const enriched = await mapInPool(
+            prepared.candidateRelationshipIds,
+            ports.enrichConcurrency ?? 1,
+            relationshipId =>
+                enrichCandidate(ctx, ports, { relationshipId, profile: prepared.profile }),
+            () => ctx.signal?.aborted ?? false
+        );
+        await fillPicturesAfterRun(ctx, ports);
         return await finalizeRun(ctx, prepared, enriched, startedAt);
     } catch (error) {
         await failRun(ctx, error instanceof Error ? error.message : String(error));
@@ -734,3 +1250,32 @@ export async function runDistributionPipeline(
 }
 
 export type { RelationshipRecord, ProgramRecord };
+
+/** Whether a page is on the organisation's own domain (or a subdomain of it). */
+function isOwnSite(url: string, domain: string | null): boolean {
+    if (!domain) return false;
+    try {
+        const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+        const own = domain.toLowerCase().replace(/^www\./, "");
+        return host === own || host.endsWith(`.${own}`);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * A picture for every company the run saved, not only the ones researched:
+ * after enrichment, sites still without one are read for theirs. Never fails
+ * the run; whatever is left is picked up by the next run or the backfill.
+ */
+export async function fillPicturesAfterRun(
+    ctx: Pick<RunContext, "companyId" | "signal">,
+    ports: Pick<DistributionPorts, "fetchPage">
+): Promise<{ checked: number; found: number }> {
+    try {
+        return await fillMissingPictures(ctx.companyId, url => ports.fetchPage(url, ctx.signal));
+    } catch (error) {
+        console.warn(`${LOG_PREFIX} filling company pictures failed:`, error);
+        return { checked: 0, found: 0 };
+    }
+}

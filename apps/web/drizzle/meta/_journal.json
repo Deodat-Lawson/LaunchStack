@@ -264,43 +264,190 @@
     {
       "idx": 37,
       "version": "7",
-      "when": 1792914264694,
-      "tag": "20261025074424_accelerators_base",
+      "when": 1792973638335,
+      "tag": "20261026001358_feedback",
       "breakpoints": true
     },
     {
       "idx": 38,
       "version": "7",
-      "when": 1792987570002,
-      "tag": "20261026040609_proposal_run_result",
+      "when": 1793080045101,
+      "tag": "20261027054725_member_ai_allowances",
       "breakpoints": true
     },
     {
       "idx": 39,
       "version": "7",
-      "when": 1794248305919,
-      "tag": "20261109181825_accelerator_fit_rubric_version",
+      "when": 1793158004541,
+      "tag": "20261028032644_prospects_customer_domains",
       "breakpoints": true
     },
     {
       "idx": 40,
       "version": "7",
-      "when": 1794263024937,
-      "tag": "20261109222344_accelerator_similar_companies_tracker",
+      "when": 1793163053692,
+      "tag": "20261028045053_ai_usage_kinds",
       "breakpoints": true
     },
     {
       "idx": 41,
       "version": "7",
-      "when": 1794269341895,
-      "tag": "20261110000901_accelerator_program_intelligence",
+      "when": 1793581675751,
+      "tag": "20261102010755_deal_stage_history",
       "breakpoints": true
     },
     {
       "idx": 42,
       "version": "7",
-      "when": 1794683185720,
-      "tag": "20261114190625_accelerator_tracker_planned_date",
+      "when": 1793581690555,
+      "tag": "20261102010810_marketing_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1794029861620,
+      "tag": "20261107053741_accelerator_catalogue",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1794074292985,
+      "tag": "20261107175812_connector_deleted_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1794079023629,
+      "tag": "20261107191703_notion_per_user_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1794291479555,
+      "tag": "20261110061759_mcp_staged_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1794545048261,
+      "tag": "20261113044408_extraction_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1794545588825,
+      "tag": "20261113045308_scenario_durable_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1794631230862,
+      "tag": "20261114044030_invitation_declined_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1794633769693,
+      "tag": "20261114052249_microsoft_365_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1794867000000,
+      "tag": "20261116221000_storage_objects",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1794867060000,
+      "tag": "20261116221100_storage_deletion_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1794867120000,
+      "tag": "20261116221200_storage_product_guard_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1794867180000,
+      "tag": "20261116221300_storage_chat_reference_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1794867240000,
+      "tag": "20261116221400_storage_owner_file_id_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1794867300000,
+      "tag": "20261116221500_storage_deletion_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1795244444741,
+      "tag": "20261121070044_document_public_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1795535267641,
+      "tag": "20261124154747_distribution_place_pools",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795944702861,
+      "tag": "20261129093142_scheduler_job_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796000980441,
+      "tag": "20261130010940_partner_org_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796001397147,
+      "tag": "20261130011637_program_intent",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796359511709,
+      "tag": "20261204044511_distribution_fit_verdicts",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796533563378,
+      "tag": "20261206050603_accelerators",
       "breakpoints": true
     }
   ]

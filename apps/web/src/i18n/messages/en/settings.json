@@ -9,7 +9,11 @@
     "readOnly": "Read-only",
     "readOnlyTitle": "You can see this; changing it isn't part of your role.",
     "withheld": "{label} isn't part of your role. Ask an admin if you need it.",
-    "withheldWithRole": "{label} isn't part of your role ({role}). Ask an admin if you need it."
+    "withheldWithRole": "{label} isn't part of your role ({role}). Ask an admin if you need it.",
+    "workspacePointer": {
+      "label": "Workspace settings",
+      "blurb": "Name, people, company profile, agents and integrations"
+    }
   },
   "groups": {
     "you": {
@@ -19,36 +23,31 @@
     "workspace": {
       "label": "Workspace",
       "blurb": "Policy for everyone in the workspace."
-    },
-    "data": {
-      "label": "Workspace data",
-      "blurb": "The expensive and the irreversible."
     }
   },
   "sections": {
     "account": {
       "label": "Account",
       "blurb": "Profile, photo, password, sessions",
-      "title": "Who you are, and where you are signed in",
-      "description": "Your profile and photo, how you appear in this workspace, your sign-in details, and every browser that currently holds a session."
+      "title": "Who you are, and where you are signed in"
     },
     "appearance": {
       "label": "Appearance",
       "blurb": "Language, theme, density, motion, answers",
       "title": "How the app looks, and how it answers you",
-      "description": "Five controls, not eleven: four for the screen, one for how the assistant answers. Board colours in a mindmap are part of the map, not the theme."
+      "description": "Mindmap board colours belong to the map, so the theme doesn't change them."
     },
     "shortcuts": {
       "label": "Shortcuts",
       "blurb": "Every command and its keys",
       "title": "What the keyboard does",
-      "description": "Every command, its keys, and a place to change them. Yours alone; the mindmap editor keeps its own map while a map is open."
+      "description": "Yours alone; other members keep their own."
     },
     "people": {
       "label": "People and access",
       "blurb": "Members, roles, folders",
       "title": "Who is in the workspace, and what they can see",
-      "description": "Members and their roles, invitations and join links, groups, custom roles, and the audit log. Who can open a folder is set on the folder itself; roles decide everything else."
+      "description": "Who can open a folder is set on the folder itself; roles decide everything else."
     },
     "company": {
       "label": "Company profile",
@@ -57,63 +56,61 @@
       "description": "Read from the sources written by or about your company, each fact with the excerpt that proves it. Agents cite it for company context and Proposals drafts from it. Sources about someone else are set aside, and you can overrule that."
     },
     "byok": {
-      "label": "Bring your own keys",
-      "blurb": "Your API and embedding keys",
-      "title": "Bring your own keys",
-      "description": "Your own provider account for the workspace's AI, and your own key for embeddings. Both are optional: anything left empty runs on the server's keys."
+      "label": "API keys",
+      "blurb": "Your own API key for the workspace's AI",
+      "title": "API keys"
     },
     "models": {
-      "label": "Models and routes",
-      "blurb": "Which model answers what",
+      "label": "Models",
+      "blurb": "Which model answers what, and what people can pick in Ask",
       "title": "Which model serves each kind of request",
       "description": "The server's default models and routes, set in its configuration file and shown here read-only. A workspace that brings its own API key runs on that instead."
     },
     "agents": {
       "label": "Agents and autonomy",
       "blurb": "The roster, and what it may do",
-      "title": "Who shows up to a meeting, and how much they may do alone",
-      "description": "Each agent is a seat in a meeting: a name, a role, standing instructions, and a level of autonomy. Agents can run in this app or on another machine you connect."
+      "title": "Who shows up to a meeting, and how much they may do alone"
     },
     "integrations": {
       "label": "Integrations",
       "blurb": "Connections, Slack, remote nodes",
-      "title": "What this workspace connects to",
-      "description": "Workspace connections to Drive, Slack and GitHub; Slack mirroring for meetings; and the hub that remote agent machines dial into. All optional and independent."
+      "title": "What this workspace connects to"
     },
     "usage": {
-      "label": "Usage and costs",
-      "blurb": "Model tokens, cost, balance",
+      "label": "Spending and limits",
+      "blurb": "Balance, pricing, per-person AI limits",
       "title": "What the workspace is spending",
-      "description": "Every AI model call the workspace made and what it cost, then the token balance and what has been drawing on it. The numbers exist to inform the two settings on this page."
+      "description": "What every AI call used, by feature, model and person, is on the Overview."
     },
     "archive": {
       "label": "Archive and retention",
       "blurb": "Trash, retired agents, purge",
-      "title": "What has been put away, and when it goes for good",
-      "description": "Trashed maps and artifacts, retired agents and archived channels, with restore and permanent delete. The retention window decides what the trash empties on its own."
+      "title": "What has been put away, and when it goes for good"
     },
     "privacy": {
       "label": "Data and privacy",
       "blurb": "What leaves the deployment",
-      "title": "What leaves this deployment, and what stays",
-      "description": "Which outside services see document text, which see only metadata, what is kept and for how long. Read this before trusting the app with something sensitive."
+      "title": "What leaves this deployment, and what stays"
     },
     "labs": {
       "label": "Labs",
       "blurb": "Unfinished, opt-in",
-      "title": "Features that are not finished",
-      "description": "Each one says honestly what it does today. Off by default; turning one on affects the whole workspace."
+      "title": "Features that are not finished"
+    },
+    "general": {
+      "label": "General",
+      "blurb": "Name, URL, description, colour",
+      "title": "What the workspace is called, and how it is known",
+      "description": "Everyone in the workspace sees these; admins change them."
     }
   },
   "registry": {
     "appearance": {
       "theme": {
         "label": "Theme",
-        "description": "Light, dark, or whatever your system is using.",
         "options": {
           "system": {
-            "label": "System",
-            "description": "Follows your OS setting."
+            "label": "System"
           },
           "light": {
             "label": "Light"
@@ -125,7 +122,7 @@
       },
       "density": {
         "label": "Density",
-        "description": "How much fits on screen. Compact tightens spacing and type in lists.",
+        "description": "Compact tightens spacing and type in lists.",
         "options": {
           "comfortable": {
             "label": "Comfortable"
@@ -137,11 +134,9 @@
       },
       "reducedMotion": {
         "label": "Motion",
-        "description": "Animations and transitions across the app.",
         "options": {
           "system": {
-            "label": "Follow system",
-            "description": "Honours your OS reduce-motion setting."
+            "label": "Follow system"
           },
           "reduce": {
             "label": "Reduce",
@@ -168,13 +163,12 @@
     "privacy": {
       "productAnalytics": {
         "label": "Product analytics",
-        "description": "Whether page views from your browser count toward the hosted product's usage analytics. Off the hosted service nothing is sent regardless."
+        "description": "Whether page views from your browser count toward the hosted product's usage analytics."
       }
     },
     "workspace": {
       "auditRetentionDays": {
         "label": "Keep audit events for",
-        "description": "How long the audit log is kept.",
         "consequence": "Older events are deleted. Export a CSV first if you need a permanent copy.",
         "options": {
           "forever": {
@@ -195,6 +189,13 @@
         }
       }
     },
+    "sharing": {
+      "publicLinks": {
+        "label": "Public links",
+        "description": "Lets people who manage a file make a link anyone can open without signing in, to send to someone outside the workspace or to an AI agent.",
+        "consequence": "Turning it off stops every public link from opening at once. Turning it back on makes the links that were live open again."
+      }
+    },
     "agents": {
       "defaultAutonomy": {
         "label": "Default autonomy for agents",
@@ -212,6 +213,12 @@
         "label": "Low balance warning",
         "description": "The balance below which this page and the balance chip warn.",
         "unit": "tokens"
+      },
+      "memberMonthlyTokenLimit": {
+        "label": "AI limit per person",
+        "description": "The AI each person may use in this workspace a month, unless you set their own limit below, in chat-token equivalents: a token on the standard chat model counts one, other models by their price against it, and embeddings and web searches by what they cost. Resets on the 1st (UTC). 0 means no limit.",
+        "consequence": "Applies at once. Someone already past the new limit can't start AI work until it resets.",
+        "unit": "tokens a month"
       }
     },
     "retention": {
@@ -236,9 +243,14 @@
       }
     },
     "labs": {
+      "betaApps": {
+        "label": "Beta apps",
+        "description": "Shows the apps that are still being built: Brand (in Growth) and Vantage. Off, they are hidden for everyone in the workspace and their data is kept as it is. Prospects, the rest of Growth, is always on.",
+        "consequence": "Turning it off hides Brand and Vantage for everyone at once. Posts already scheduled in Brand still go out."
+      },
       "predictiveGaps": {
         "label": "Predictive gaps",
-        "description": "Lists missing exhibits, schedules and compliance gaps across your documents. The analysis exists; the screen that shows it does not yet, so this only surfaces the entry in the palette."
+        "description": "Adds a Predictive gaps entry to ⌘K. Picking it opens nothing yet."
       }
     }
   },
@@ -278,7 +290,8 @@
   },
   "account": {
     "providers": {
-      "credential": "Email and password"
+      "credential": "Email and password",
+      "oidc": "Single sign-on"
     },
     "agent": {
       "unknown": "Unknown browser",
@@ -297,7 +310,6 @@
     "othersEnded": "Every other session ended",
     "signIn": {
       "title": "Sign-in",
-      "description": "How you get in, and any accounts linked to yours.",
       "loadFailed": "Couldn't load how you sign in. Reload the page to try again.",
       "linked": "Linked {when}",
       "couldNotUnlink": "Could not unlink.",
@@ -307,7 +319,7 @@
     },
     "sessions": {
       "title": "Sessions",
-      "description": "Every browser that currently holds a session for you. Ending one signs that browser out on its next request.",
+      "description": "Ending one signs that browser out on its next request.",
       "thisBrowser": "This browser",
       "meta": "last active {active} · expires {expires}",
       "metaWithIp": "{ip} · last active {active} · expires {expires}",
@@ -333,21 +345,45 @@
       "signOutOthers": "Sign out every other browser",
       "changing": "Changing…",
       "changeSubmit": "Change password"
+    },
+    "aiAllowance": {
+      "title": "Your AI allowance this month",
+      "description": "The AI your work used in this workspace since the 1st (UTC), in chat-token equivalents: a token on the standard chat model counts one, other models count by their price against it, and embeddings and web searches by what they cost.",
+      "loadFailed": "Couldn't load your AI allowance.",
+      "loadFailedStatus": "Couldn't load your AI allowance ({status}).",
+      "usedOf": "{used} of {limit} tokens",
+      "percentUsed": "{percent}% used",
+      "progressLabel": "{percent}% of your AI allowance used",
+      "resets": "Resets on {date}.",
+      "noLimit": "No limit",
+      "noLimitBody": "No limit applies to you in this workspace. You've used {used} tokens this month.",
+      "sourceDefault": "This is the workspace's limit for everyone. Workspace admins can change it in Models & usage › Spending.",
+      "sourceMember": "A workspace admin set this limit for you. Workspace admins can change it in Models & usage › Spending.",
+      "sourceServer": "This is the server's limit, counted across all your workspaces. Whoever runs this server can change it.",
+      "usedHere": "{used} of it in this workspace.",
+      "alsoServer": "The server also caps you at {limit} tokens a month across all your workspaces ({used} used).",
+      "alsoWorkspace": "This workspace also limits you to {limit} tokens a month ({used} used).",
+      "reached": "You've reached this limit. New AI requests are refused until it resets or the limit is raised."
+    },
+    "signInAgain": {
+      "button": "Sign in again",
+      "unlink": "For your security, unlinking a sign-in needs a recent sign-in. Sign in again, then unlink it.",
+      "password": "For your security, setting a password needs a recent sign-in. Sign in again, then set it."
     }
   },
   "answerStyle": {
-    "personalNote": "Everyone who hasn't picked their own gets the workspace default, {label}. <link>Change it under Agents and autonomy</link>.",
+    "personalNote": "Everyone who hasn't picked their own gets the workspace default, {label}. <link>Change it under Workspace › Agents</link>.",
     "workspaceDefault": "The workspace default is {label}.",
-    "ownChoice": "Your own choice, {label}, still applies to your chats. <link>Change it under Appearance</link>."
+    "ownChoice": "Your own choice, {label}, still applies to your chats. <link>Change it under Settings › Appearance</link>."
   },
   "appearance": {
     "display": {
       "title": "Display",
-      "description": "Applied to this browser as soon as you change it, and remembered for you everywhere you sign in."
+      "description": "Remembered for you everywhere you sign in."
     },
     "answers": {
       "title": "Answers",
-      "description": "How Launchstack answers you in chat when no agent is picked. Yours alone: nobody else's answers change."
+      "description": "Yours alone: nobody else's answers change."
     }
   },
   "archive": {
@@ -373,7 +409,7 @@
     "purged": "The retention window removed {count, plural, one {# item} other {# items}} older than {days} days when this page loaded.",
     "retention": {
       "title": "Retention",
-      "description": "What the trash empties on its own. Retired agents and archived channels are never removed automatically."
+      "description": "Retired agents and archived channels are never removed automatically."
     },
     "putAway": {
       "title": "Put away",
@@ -382,7 +418,7 @@
     "search": "Search the archive",
     "selected": "{count} selected",
     "deleteForGood": "Delete for good",
-    "needsDelete": "Deleting for good needs documents.delete.",
+    "needsDelete": "Deleting for good takes a role with “Delete documents and versions”.",
     "notDeletable": "Agents and channels cannot be deleted for good.",
     "loading": "Loading the archive…",
     "noMatch": "Nothing matches.",
@@ -408,12 +444,12 @@
     },
     "access": {
       "read": "Search and read",
-      "readWrite": "Search, read and save conversations"
+      "readWrite": "Search, read, save conversations and add documents"
     },
     "copy": "Copy {label}",
     "copyFailed": "Couldn't copy. Select the text and copy it yourself.",
     "badge": {
-      "write": "Read and save",
+      "write": "Read, save and add",
       "read": "Read only"
     },
     "tabs": {
@@ -432,7 +468,7 @@
       "step1": "In Claude (claude.ai or the desktop app), open <menu>Customize › Connectors › Add custom connector</menu> and paste the server URL.",
       "step2": "Choose <menu>Sign in now</menu>, and for the OAuth client pick <menu>Use Claude''s published identity</menu> (<menu>Register automatically</menu> also works).",
       "note1": "Free plans can add one custom connector. On Team and Enterprise, an Owner first adds it under <menu>Organization settings › Connectors › Add › Custom</menu>; then each member connects from Customize › Connectors.",
-      "note2": "For a script or a shared setup, choose No sign-in and add the request header <code>{header}</code> instead. Claude still marks that option beta for some organizations."
+      "note2": "For a script or a shared setup, choose No sign-in and add the request header <code>{header}</code> instead."
     },
     "chatgpt": {
       "step1": "In ChatGPT, open <menu>Settings › Apps & Connectors › Advanced settings</menu> and turn on <menu>Developer mode</menu>.",
@@ -440,8 +476,8 @@
       "note": "Which plans get developer mode, and whether a workspace admin has to turn it on and publish the connector, is set by OpenAI and changes; check OpenAI’s developer-mode help page for your plan."
     },
     "gemini": {
-      "step1Admin": "Create an OAuth client in Settings › Integrations, under OAuth clients for assistants. It gives you a client ID and secret, and the URLs and scopes to paste.",
-      "step1Member": "A LaunchStack admin creates an OAuth client in Settings › Integrations. It gives them a client ID and secret, and the URLs and scopes to paste.",
+      "step1Admin": "Create an OAuth client in Workspace › Integrations, under OAuth clients for assistants. It gives you a client ID and secret, and the URLs and scopes to paste.",
+      "step1Member": "A LaunchStack admin creates an OAuth client in Workspace › Integrations. It gives them a client ID and secret, and the URLs and scopes to paste.",
       "step2": "A Google Cloud admin opens <menu>Gemini Enterprise › Data stores › Create data store › Custom MCP Server</menu>, chooses OAuth 2.0, pastes the server URL, authorization URL, token URL, client ID, client secret and scopes, and ticks <menu>Enable PKCE Support</menu>. Without PKCE, LaunchStack refuses the sign-in.",
       "step3": "Each person then signs in to LaunchStack from Gemini and picks this workspace.",
       "note": "Google blocks custom MCP data stores by default: an organization policy admin has to override that policy and allow LaunchStack’s domain as an egress destination. Whoever creates the data store needs the Discovery Engine Editor role."
@@ -471,8 +507,8 @@
       "whatItCan": "What it can do",
       "whatKeyCan": "What the key can do",
       "readDetail": "Search the workspace and open the documents you can see.",
-      "writeDetail": "Also save an assistant's conversation into the workspace as a document.",
-      "noSave": "Saving conversations needs permission to add documents, which your role doesn't include.",
+      "writeDetail": "Also save an assistant's conversations, and add documents to folders you can edit.",
+      "noSave": "Saving conversations and adding documents need permission to add documents, which your role doesn't include.",
       "submit": "Create key"
     },
     "creating": "Creating…",
@@ -482,14 +518,14 @@
     "disconnectedAssistant": "Disconnected {name}",
     "section": {
       "title": "Assistants (MCP)",
-      "description": "Let Claude, ChatGPT and Gemini search this workspace and save conversations into it. Each connection acts as you, in this workspace only, and sees only what you can."
+      "description": "Let Claude, ChatGPT and Gemini search this workspace, save conversations into it and add documents to folders you can edit. Each connection acts as you, in this workspace only, and sees only what you can."
     },
     "serverUrl": "Server URL",
     "pasteIt": "Paste it into the assistant. It sends you here to sign in and asks which workspace to use.",
     "connectTitle": "Connect an assistant",
     "connected": {
       "title": "Connected assistants",
-      "description": "Assistants you have signed in to this workspace. Revoking one cuts it off at its next request; what it already saved stays.",
+      "description": "Revoking one cuts it off at its next request; what it already saved or added stays.",
       "none": "No assistants connected yet.",
       "connectedAt": "Connected {when}",
       "connected": "Connected",
@@ -510,11 +546,30 @@
       "disconnect": "Disconnect {name}?",
       "thisAssistant": "this assistant",
       "keyBody": "Anything using this key stops working at its next request. This can't be undone.",
-      "connectionBody": "It loses access to this workspace at its next request. Conversations it already saved stay. You can connect it again any time.",
+      "connectionBody": "It loses access to this workspace at its next request. Conversations it saved and documents it added stay. You can connect it again any time.",
       "revokeKeyLabel": "Revoke key"
     }
   },
   "integrations": {
+    "microsoft365": {
+      "description": "Files and folders picked from OneDrive and SharePoint in Add source stay in sync. What syncs is listed here. LaunchStack only reads: nothing is changed in Microsoft 365.",
+      "actions": "Microsoft 365 actions",
+      "connectMenu": "Connect Microsoft 365…",
+      "setupLabel": "Microsoft 365 files",
+      "setup": "Set <code>MICROSOFT_OAUTH_CLIENT_ID</code> and <code>MICROSOFT_OAUTH_CLIENT_SECRET</code> (an Entra app registration with the <code>Files.Read.All</code> and <code>Sites.Read.All</code> permissions) plus <code>EMBEDDING_SECRETS_KEY</code> to enable this.",
+      "adminOnly": "The Microsoft 365 connection is managed by people who manage this workspace's connections.",
+      "account": "Workspace account",
+      "connectedAs": "Connected as <code>{email}</code>.",
+      "revokedAs": "Access for <code>{email}</code> was revoked or has expired. Reconnect to keep syncing.",
+      "unknown": "unknown",
+      "notConnected": "No Microsoft account is connected for this workspace yet.",
+      "reconnect": "Reconnect",
+      "connect": "Connect Microsoft 365",
+      "confirmTitle": "Disconnect Microsoft 365 from this workspace?",
+      "confirmBody": "Syncing stops and the list of what was picked is removed. Documents already imported are kept. LaunchStack deletes its stored access. Microsoft gives an app no way to withdraw the permission itself, so it stays listed in the Microsoft account until someone removes it there.",
+      "disconnected": "Microsoft 365 disconnected. LaunchStack deleted its stored access. The permission stays listed in the Microsoft account until it is removed there.",
+      "disconnectFailed": "Could not disconnect Microsoft 365"
+    },
     "checking": "Checking configuration…",
     "reconnectMenu": "Reconnect…",
     "disconnectMenu": "Disconnect…",
@@ -522,7 +577,7 @@
     "removing": "Removing…",
     "listSeparator": ", ",
     "drive": {
-      "description": "Files and folders picked from Google Drive in Add source stay in sync; what syncs is listed here. Linking also lets PDFs and Word documents be edited with real tools — Google Docs for Word files, any Drive app or Drive for Desktop for PDFs — and settled edits sync back as document versions.",
+      "description": "Files and folders picked from Google Drive in Add source stay in sync. Linked Word files can be edited in Google Docs, and PDFs in any Drive app or Drive for Desktop; settled edits sync back as document versions.",
       "actions": "Google Drive actions",
       "connectMenu": "Connect Google Drive…",
       "linking": "Drive linking",
@@ -550,13 +605,13 @@
     "disconnectFailedToast": "Could not disconnect {label}",
     "connections": {
       "title": "Workspace connections",
-      "description": "Accounts this workspace has connected. Connecting happens in the documents workspace under Add source → Connect; tokens are encrypted at rest and never leave the server.",
+      "description": "Connect accounts from Add source → Connect.",
       "checking": "Checking connections…",
       "noneAvailable": "Nothing connected yet. Available on this server: {list}.",
       "noClients": "No provider OAuth clients are configured. Set the client-id / client-secret pairs described in <code>.env.example</code> (Workspace connections block) plus <code>EMBEDDING_SECRETS_KEY</code>.",
       "actionsFor": "Actions for {label}",
       "connected": "connected",
-      "personal": "your mailbox, private to you",
+      "personal": "yours, private to you",
       "connectedBy": "connected by {who}",
       "confirmTitle": "Disconnect {label} from this workspace?",
       "confirmBody": "The connection is removed and its access revoked. To connect again, use Add source → Connect."
@@ -572,14 +627,13 @@
     },
     "setup": {
       "title": "Slack app setup",
-      "description": "Two things to configure on the Slack side, once per workspace.",
       "step1": "Point <strong>Event Subscriptions</strong> at <code>{url}</code>.",
       "step2": "Subscribe to <code>message.channels</code>, plus <code>message.groups</code> for private channels.",
       "step3": "Invite the bot to the channel, then paste that channel id when starting a meeting."
     },
     "controls": {
       "title": "In-channel controls",
-      "description": "What someone can type in Slack to steer a running meeting. Prefixed with ! rather than / so no extra Slack app configuration is needed."
+      "description": "What someone can type in Slack to steer a running meeting."
     },
     "hub": {
       "title": "Meeting hub",
@@ -599,32 +653,7 @@
       "error": "Couldn't connect OpenRouter. Try again, or use an API key instead."
     },
     "endpointFailedStatus": "Couldn't read your model setup ({status}).",
-    "endpointFailed": "Couldn't read your model setup.",
-    "embedding": {
-      "title": "Embedding key",
-      "description": "Optional. An OpenAI-compatible key for the vectors behind semantic search, sent only to the endpoint it belongs to. Without one, embeddings run on the server's key.",
-      "loadFailed": "Something went wrong loading the embedding key.",
-      "saveFailed": "Couldn't save the embedding key.",
-      "saved": "Embedding key saved.",
-      "removeFailed": "Couldn't remove the embedding key.",
-      "removed": "Removed. Embeddings run on the server's key again.",
-      "loading": "Loading the embedding key…",
-      "keyEnding": "Key ending <mono>{last4}</mono>",
-      "usingServerKey": "Using the server’s key.",
-      "yourKey": "Your key",
-      "notSet": "Not set",
-      "indexOtherProvider": "This workspace’s index embeds with <mono>{model}</mono> on {provider}, which doesn’t use an OpenAI-compatible key.",
-      "indexModel": "This workspace’s index embeds with <mono>{model}</mono> ({dimension} dimensions), so the endpoint has to serve that model.",
-      "noEndpoint": "The saved key has no endpoint URL, so embedding with it will fail until one is set. Enter the endpoint URL and the key together, then save.",
-      "keyLabel": "Embedding API key",
-      "keepHint": "Leave blank to keep the saved key.",
-      "serverHint": "Leave blank to use the server's key.",
-      "keepPlaceholder": "Leave blank to keep the key ending {last4}",
-      "endpointLabel": "Embeddings endpoint URL",
-      "endpointHint": "The OpenAI-compatible embeddings endpoint this key belongs to. The key is only sent here; changing the address means entering the key again.",
-      "confirmTitle": "Remove the embedding key?",
-      "confirmDescription": "The saved key and its endpoint are deleted, and embeddings run on the server's key again. Documents already indexed stay searchable."
-    }
+    "endpointFailed": "Couldn't read your model setup."
   },
   "labs": {
     "title": "Experiments",
@@ -643,16 +672,16 @@
     "reading": "Reading…",
     "server": {
       "title": "Server default",
-      "description": "The models this server runs any workspace on that hasn't brought its own. One AI endpoint serves every route; its address and credential stay on the server.",
-      "usesOwn": "This workspace runs on its own model, set up in Bring your own keys, so the server default below isn’t used.",
-      "ownNoModel": "This workspace’s own API key has no model chosen yet, so it still runs on the server default. Choose one in Bring your own keys.",
+      "description": "The models this server runs any workspace on that hasn't brought its own.",
+      "usesOwn": "This workspace runs on its own model, set up in API keys, so the server default below isn’t used.",
+      "ownNoModel": "This workspace’s own API key has no model chosen yet, so it still runs on the server default. Choose one in API keys.",
       "fixFile": "{error} Fix the file named by <code>CHAT_MODELS_CONFIG</code> and re-read.",
       "readingConfig": "Reading the configuration…",
       "fileNote": "Models are set in the server’s chat model file, named by <code>CHAT_MODELS_CONFIG</code>. Edit that file and restart to change a model; nothing here writes to it."
     },
     "routes": {
       "title": "Routes",
-      "description": "A route is a capability the app asks for. A route with no explicit model inherits default when default can serve it.",
+      "description": "A route with no explicit model inherits default when default can serve it.",
       "route": "Route",
       "model": "Model",
       "assignment": "Assignment",
@@ -662,7 +691,6 @@
     },
     "declared": {
       "title": "Declared models",
-      "description": "What each configured model is declared to do. A preset is a verified catalog entry; an override is the operator's own word, taken as given.",
       "behaviourFrom": "Behaviour from",
       "preset": "a verified preset",
       "override": "the configuration file (operator override)",
@@ -674,6 +702,36 @@
       "limits": "Limits",
       "context": "{count} context",
       "output": "{count} output"
+    },
+    "webSearch": {
+      "title": "Web search",
+      "description": "The engine every feature searches the web with: Ask, competitor analysis, grant search, document research, trend search and Prospects.",
+      "on": "On",
+      "pickedSetting": "Chosen with <code>SEARCH_PROVIDER</code>.",
+      "pickedAuto": "The first configured engine; set <code>SEARCH_PROVIDER</code> to choose.",
+      "pickedRetired": "<code>SEARCH_PROVIDER={requested}</code> is no longer a choice, so this is the first configured engine. Set <code>SEARCH_PROVIDER</code> to an engine below to choose.",
+      "setting": "Setting",
+      "webNews": "Web and news",
+      "webNewsEverywhere": "Web and news search for every feature.",
+      "companies": "Companies",
+      "companiesIndexed": "Company search and lookalikes in Prospects.",
+      "companiesByWebSearch": "Prospects finds companies through ordinary web search; lookalikes need {engines}.",
+      "missingCredentials": "<code>SEARCH_PROVIDER={requested}</code> needs <code>{credential}</code>. Web search is off until it’s set.",
+      "unknownProvider": "<code>SEARCH_PROVIDER={requested}</code> isn’t a search engine, so web search is off. Set it to one of <code>{values}</code>.",
+      "notConfigured": "Web search is off: no engine is configured. To turn it on, set <code>SEARCH_PROVIDER</code> to one of the engines below and give it that engine’s setting on the server, then restart.",
+      "engines": {
+        "title": "Engines",
+        "description": "Set SEARCH_PROVIDER to one of these values in the server’s environment, along with that engine’s setting. Unset, the first configured engine in this order is used.",
+        "engine": "Engine",
+        "needs": "Needs",
+        "status": "On this server",
+        "webNews": "Web and news search",
+        "webNewsCompanies": "Web, news and company search, with lookalikes",
+        "inUse": "In use",
+        "configured": "Configured",
+        "chosenMissing": "Chosen, not set",
+        "notSet": "Not set"
+      }
     }
   },
   "oauthClients": {
@@ -763,6 +821,7 @@
       "resent": "{actor} resent the invitation to {target}",
       "invitationRevoked": "{actor} revoked the invitation to {target}",
       "invitationAccepted": "{actor} accepted an invitation to join",
+      "invitationDeclined": "{actor} declined an invitation to join",
       "joinLinkCreated": "{actor} created a join link",
       "joinLinkCreatedFor": "{actor} created a join link for {role}s",
       "joinLinkRequiresApproval": "{actor} made a join link require approval",
@@ -800,6 +859,9 @@
       "grantChanged": "{actor} changed {who} to {level} on the {kind, select, folder {folder} other {document}} {target}",
       "grantRemoved": "{actor} removed {who}''s access to the {kind, select, folder {folder} other {document}} {target}",
       "documentDeleted": "{actor} deleted the document {target}",
+      "publicLinkCreated": "{actor} made a public link to the document {target}",
+      "publicLinkUpdated": "{actor} changed the public link to the document {target}",
+      "publicLinkRevoked": "{actor} turned off the public link to the document {target}",
       "connectorConnected": "{actor} connected {provider}",
       "connectorDisconnected": "{actor} disconnected {provider}",
       "settingReset": "{actor} reset “{label}” to inherit",
@@ -827,7 +889,8 @@
         },
         "invitation": {
           "resent": "Invitation · resent",
-          "revoked": "Invitation · revoked"
+          "revoked": "Invitation · revoked",
+          "declined": "Invitation · declined"
         },
         "joinLink": {
           "created": "Join link · created",
@@ -861,7 +924,10 @@
           "grantAdded": "Document · grant added",
           "grantChanged": "Document · grant changed",
           "grantRemoved": "Document · grant removed",
-          "deleted": "Document · deleted"
+          "deleted": "Document · deleted",
+          "publicLinkCreated": "Document · public link made",
+          "publicLinkUpdated": "Document · public link changed",
+          "publicLinkRevoked": "Document · public link turned off"
         },
         "connector": {
           "connected": "Connector · connected",
@@ -874,6 +940,20 @@
           "restored": "Archive · restored",
           "deleted": "Archive · deleted"
         }
+      },
+      "workspaceRenamed": "{actor} renamed the workspace to “{name}”",
+      "workspaceRenamedAndChanged": "{actor} renamed the workspace to “{name}” and changed its {fields}",
+      "workspaceChanged": "{actor} changed the workspace's {fields}",
+      "workspaceFields": {
+        "name": "name",
+        "slug": "URL",
+        "description": "description",
+        "industry": "industry",
+        "teamSize": "team size",
+        "swatch": "colour",
+        "auditRetentionDays": "audit log retention",
+        "separator": ", ",
+        "list": "{rest} and {last}"
       }
     },
     "auditTab": {
@@ -883,7 +963,6 @@
         "title": "The audit log is not part of your role",
         "body": "Ask an admin for the “Read the audit log” permission if you need it."
       },
-      "description": "Who changed what, newest first: roles, memberships, invitations, groups, and folder access. Filter by action or date, or export the current view.",
       "exportCsv": "Export CSV",
       "action": "Action",
       "allActions": "All actions",
@@ -960,7 +1039,7 @@
         "saveFailed": "The group wasn't saved.",
         "newTitle": "New group",
         "renameTitle": "Rename group",
-        "newDescription": "A name, and optionally a line on who belongs in it. Add people after creating it.",
+        "newDescription": "Add people after creating it.",
         "renameDescription": "Folders shared with this group keep their access under the new name.",
         "namePlaceholder": "Finance",
         "description": "Description <optional>(optional)</optional>",
@@ -978,8 +1057,7 @@
         "body": "Ask an admin to invite people or to give your role the “Send invitations” permission."
       },
       "intro": {
-        "title": "Invitations",
-        "description": "Share one invite link to bring people in, or invite someone by email. Both hand out a role you choose. Invitations expire; links can be reset or turned off."
+        "title": "Invitations"
       },
       "loading": "Loading invitations…",
       "form": {
@@ -1033,6 +1111,7 @@
         "pending": "Pending",
         "accepted": "Accepted",
         "revoked": "Revoked",
+        "declined": "Declined",
         "expired": "Expired"
       },
       "more": {
@@ -1147,7 +1226,7 @@
       },
       "intro": {
         "title": "Members",
-        "description": "Everyone in the workspace, with the role that decides what they can do. Approve people who joined with a link, change roles, or suspend access without removing anyone."
+        "description": "Approve people who joined with a link, change roles, or suspend access without removing anyone."
       },
       "counts": {
         "label": "Member counts",
@@ -1192,8 +1271,7 @@
       "deleted": "{name} deleted.",
       "deleteFailed": "The role wasn't deleted.",
       "intro": {
-        "title": "Roles",
-        "description": "A role is a named set of permissions. The built-in ones cover most workspaces; add a custom role when a job needs a different mix — reviewers who can read and upload but never delete, say."
+        "title": "Roles"
       },
       "newRole": "New role",
       "loading": "Loading roles…",
@@ -1234,7 +1312,7 @@
         "newTitle": "New role",
         "editTitle": "Edit {name}",
         "roleFallback": "role",
-        "description": "Tick what people with this role may do. You can only hand out permissions you hold yourself; owner-only ones stay with the Owner.",
+        "description": "You can only hand out permissions you hold yourself; owner-only ones stay with the Owner.",
         "namePlaceholder": "Legal reviewer",
         "descriptionLabel": "Description <optional>(optional)</optional>",
         "descriptionPlaceholder": "Reads and comments, never deletes",
@@ -1258,8 +1336,7 @@
       }
     },
     "settingsCard": {
-      "title": "Workspace settings",
-      "description": "Policy that applies to everyone in this workspace."
+      "title": "Workspace settings"
     },
     "ui": {
       "statusActive": "Active",
@@ -1282,7 +1359,6 @@
     "loadFailed": "Could not load.",
     "outside": {
       "title": "Outside services",
-      "description": "Computed from this deployment's configuration. No credential is read to build this list.",
       "checking": "Checking configuration…",
       "deploymentAnalyticsOn": "This is a <strong>{mode, select, cloud {hosted} other {self-hosted}}</strong> deployment. Page views count toward the hosted product's usage analytics unless you opt out below.",
       "deploymentAnalyticsOff": "This is a <strong>{mode, select, cloud {hosted} other {self-hosted}}</strong> deployment. Nothing phones home: there is no product analytics script on this instance.",
@@ -1298,7 +1374,7 @@
       },
       "embedding": {
         "label": "Embeddings",
-        "note": "Every chunk of every indexed document is sent to be embedded. Companies with their own key or an Ollama endpoint override this per workspace."
+        "note": "Every chunk of every indexed document is sent to be embedded. A workspace that saved its own embedding key or endpoint earlier keeps using it instead."
       },
       "rerank": {
         "label": "Reranking",
@@ -1309,8 +1385,24 @@
         "note": "Runs only when entity extraction is turned on for a document."
       },
       "ocr": {
-        "provider": "Scanned pages go to the {provider} provider through the document converter.",
-        "native": "Native PDF extraction only; nothing leaves the server."
+        "none": "No OCR service is configured: PDFs are read from their own text layer and images with Tesseract, both on this server. Nothing leaves it, and scanned pages come out blank.",
+        "scope": {
+          "all": "Every PDF and image is read with OCR.",
+          "scans": "Images and scanned PDFs are read with OCR; a PDF with its own text layer is read from it on this server.",
+          "picked": "Images, and PDFs someone picks a provider for, are read with OCR; other PDFs are read from their own text layer on this server."
+        },
+        "engines": {
+          "azure": "Azure Document Intelligence",
+          "docling": "Docling on this deployment",
+          "landingAi": "Landing AI",
+          "datalab": "Datalab"
+        },
+        "chain": "{lead} reads every page.",
+        "chainWithFallback": "{lead} reads every page; if it fails, it hands off to {rest}, in that order.",
+        "listJoin": ", then ",
+        "lastResort": "The PDF's own text layer is the last resort, and a scan none of them can read is retried rather than indexed blank.",
+        "retryOnly": "A scan none of them can read is retried rather than indexed blank.",
+        "note": "{scope} {chain} {end}"
       },
       "transcription": {
         "label": "Transcription",
@@ -1329,6 +1421,9 @@
       "notion": {
         "note": "Reads only the pages picked on Notion's consent screen. Nothing is written to Notion."
       },
+      "microsoft365": {
+        "note": "Reads only the OneDrive and SharePoint files and folders picked in Add source. Nothing is written to Microsoft 365."
+      },
       "secEdgar": {
         "label": "Investor search",
         "note": "Only the words and state typed into Find investors. Never document text."
@@ -1336,23 +1431,22 @@
     },
     "kept": {
       "title": "What is kept",
-      "description": "Retention windows live where they are set; this is the summary.",
       "audit": {
         "label": "Audit log",
         "keptForever": "Kept forever",
         "days": "{days} days",
-        "detail": "Set under People and access. <link>Change it</link>."
+        "detail": "Set under Workspace › People and access. <link>Change it</link>."
       },
       "trash": {
         "label": "Trash",
         "keptUntilDeleted": "Kept until deleted by hand",
         "emptiedAfter": "Emptied after {days} days",
-        "detail": "Trashed maps and artifacts. Set under Archive and retention. <link>Change it</link>."
+        "detail": "Trashed maps and artifacts. Set under Workspace › Archive. <link>Change it</link>."
       },
       "credentials": {
-        "label": "Embedding credentials",
+        "label": "Stored credentials",
         "okLabel": "Encrypted at rest",
-        "detail": "Per-workspace keys are encrypted with EMBEDDING_SECRETS_KEY and only ever shown as their last four characters."
+        "detail": "API keys, connector tokens and app passwords a workspace saves are encrypted and never shown in full."
       }
     },
     "choices": {
@@ -1377,7 +1471,6 @@
     "resetFailed": "Could not reset.",
     "section": {
       "title": "Profile",
-      "loadingDescription": "How you appear to the people you work with.",
       "description": "Yours in every workspace you belong to. A workspace can show a different photo, name or title — see below."
     },
     "changePhoto": "Change photo",
@@ -1492,26 +1585,6 @@
       "purchased": "Purchased"
     },
     "models": {
-      "title": "AI model usage",
-      "description": "Every call this workspace made to an AI model, from every feature, counted from the provider's own report. Separate from the balance below, which only some features draw on.",
-      "ownEndpoint": "{calls} of these calls went to the model endpoint this workspace brought itself. Its own provider bills them.",
-      "tokens": "Model tokens in the last {days} days",
-      "split": "{input} in · {output} out · {calls} calls",
-      "cost": "Model cost",
-      "costPriced": "From the price set for each model.",
-      "costFallback": "Models without a set price are counted at {price} per 1M.",
-      "costPartial": "{priced} of {calls} calls have a model price; the rest aren't counted.",
-      "costNone": "No price is set for these models. Set a price below to estimate.",
-      "efficiency": "Cache and reasoning",
-      "cached": "Input from cache",
-      "reasoning": "Reasoning tokens",
-      "nothing": "No model calls in this window.",
-      "feature": "Feature",
-      "route": "Model route",
-      "calls": "Calls",
-      "input": "Input",
-      "output": "Output",
-      "costColumn": "Cost",
       "features": {
         "ask": "Ask",
         "mcp": "Assistants (MCP)",
@@ -1523,13 +1596,16 @@
         "distribution": "Distribution research",
         "proposals": "Proposals",
         "scenarios": "Scenarios",
+        "extraction": "Extract",
+        "mindmap": "Mindmap",
         "trends": "Trend search",
         "predictiveAnalysis": "Predictive analysis",
         "repoExplainer": "Repo explainer",
         "meetings": "Meetings",
         "vantage": "Vantage",
         "companyProfile": "Company profile",
-        "ingestion": "Document processing"
+        "ingestion": "Document processing",
+        "scheduledJobs": "Scheduled jobs"
       },
       "routes": {
         "default": "Standard",
@@ -1541,9 +1617,10 @@
     },
     "burn": {
       "title": "Burn by day",
-      "description": "Tokens drawn from the balance, by what drew them. Hover a day for the breakdown; the table below carries the same numbers.",
+      "description": "Tokens drawn from the balance, by what drew them. Embeddings count in chat-token equivalents.",
       "lastDays": "Last {days} days",
-      "nothing": "Nothing drew on the balance in this window."
+      "nothing": "Nothing drew on the balance in this window.",
+      "window": "Time window"
     },
     "byService": {
       "title": "By service",
@@ -1554,8 +1631,7 @@
       "empty": "Nothing in this window."
     },
     "pricing": {
-      "title": "Pricing and warnings",
-      "description": "The numbers above exist to inform these two."
+      "title": "Pricing and warnings"
     },
     "recent": {
       "title": "Recent ledger entries",
@@ -1564,6 +1640,61 @@
       "what": "What",
       "amount": "Amount",
       "balanceAfter": "Balance after"
+    },
+    "members": {
+      "title": "AI limits per person",
+      "serverCap": "This server caps each person at {limit} tokens a month across all their workspaces, on the server's own models. Whoever runs the server sets it; it can't be changed here.",
+      "serverCapNotHere": "This server caps each person at {limit} tokens a month on its own models. It doesn't apply here: this workspace runs on its own model.",
+      "loadFailed": "Couldn't load the AI limits per person.",
+      "loadFailedStatus": "Couldn't load the AI limits per person ({status}).",
+      "empty": "No members to show yet.",
+      "person": "Person",
+      "used": "Used this month",
+      "limit": "Monthly limit",
+      "progress": "Of the limit",
+      "actions": "Actions",
+      "you": "(you)",
+      "noLimit": "No limit",
+      "exactTokens": "{value} tokens",
+      "progressLabel": "{name}: {percent}% of the limit used",
+      "source": {
+        "default": "Workspace default",
+        "member": "Set for them",
+        "server": "Server cap · {used} used across workspaces"
+      },
+      "editLimit": "Edit limit",
+      "editLimitFor": "Edit the AI limit for {name}",
+      "period": "Counted since {start}. Limits reset on {date}.",
+      "unattributed": "Not tied to a person: {tokens} tokens this month, from background work and from before use was counted per person.",
+      "dialog": {
+        "title": "AI limit for {name}",
+        "description": "What they may use in this workspace a month. Resets on the 1st (UTC).",
+        "choiceLabel": "Limit",
+        "default": "Workspace default ({limit} tokens)",
+        "defaultNone": "Workspace default (no limit)",
+        "none": "No limit",
+        "custom": "Custom",
+        "customLabel": "Tokens a month",
+        "customInvalid": "Enter a whole number of tokens, 1 or more.",
+        "serverStillApplies": "The server's cap of {limit} tokens a month still applies.",
+        "saved": "AI limit saved for {name}.",
+        "saveFailed": "Couldn't save the limit.",
+        "saveFailedStatus": "Couldn't save the limit ({status})."
+      }
+    },
+    "kinds": {
+      "title": "By kind",
+      "chat": "Chat",
+      "embedding": "Embeddings",
+      "search": "Web search",
+      "chatDetail": "{input} in · {output} out · {calls, plural, one {# call} other {# calls}}",
+      "embeddingDetail": "{tokens} tokens embedded",
+      "searchDetail": "{searches, plural, one {# search} other {# searches}}",
+      "searchPagesDetail": "{searches, plural, one {# search} other {# searches}} · {pages, plural, one {# page} other {# pages}} read",
+      "none": "None in this window",
+      "rates": "Converted by price. In this window a million embedded tokens counted as {embedding} on average, and one web search as {search}. A standard chat token is priced at {price} per 1M today.",
+      "item": "{label} {value}",
+      "splitLabel": "Made up of"
     }
   },
   "workspaceModel": {
@@ -1594,7 +1725,7 @@
         "note": "Uses Anthropic's OpenAI-compatible API. A Claude Pro or Max plan can't be used here; it needs an API key."
       },
       "openrouter": {
-        "note": "One account, hundreds of models, billed to your OpenRouter credits."
+        "note": "Billed to your OpenRouter credits."
       },
       "custom": {
         "label": "Other OpenAI-compatible",
@@ -1617,7 +1748,7 @@
     "disconnectFailed": "Couldn't disconnect.",
     "section": {
       "title": "API key",
-      "description": "Optional. Run this workspace's AI on your own provider account: chat, drafting, meetings and background work use it, and your provider bills you directly instead of using LaunchStack credits. Without one, the workspace runs on the server's default models."
+      "description": "Run this workspace's AI on your own provider account: chat, drafting, meetings and background work use it, and your provider bills you directly instead of using LaunchStack credits. Without one, the workspace runs on the server's default models."
     },
     "checking": "Checking for a model of your own…",
     "connectOpenRouter": "Connect OpenRouter",
@@ -1648,7 +1779,8 @@
       "offNoReason": "Off: the main model doesn't reason",
       "lastChangedBy": "Last changed by {who}, {when}",
       "lastChanged": "Last changed {when}",
-      "chooseFirst": "Choose a model first."
+      "chooseFirst": "Choose a model first.",
+      "price": "{input} in, {output} out per 1M tokens"
     },
     "testingShort": "Testing…",
     "test": "Test",
@@ -1656,7 +1788,9 @@
     "problems": {
       "badId": "That doesn't look like a model id. Copy it exactly as your provider lists it, with no spaces.",
       "needsReasoning": "Only a reasoning model can take this work. Tick “Reasons step by step”, or leave it empty.",
-      "needsVision": "Only a model that reads images can take this work. Tick “Reads images”, or leave it empty."
+      "needsVision": "Only a model that reads images can take this work. Tick “Reads images”, or leave it empty.",
+      "pricePair": "Give both an input and an output price, or leave both empty.",
+      "priceRange": "A price is a number from 0 to {max, number}, in US dollars per 1M tokens."
     },
     "blockers": {
       "address": "the address",
@@ -1689,7 +1823,7 @@
       "listedNone": "The server listed no models. Type the id instead.",
       "listed": "{count} models listed. Pick one as you type, or type any id.",
       "listFailedSuffix": "{message} You can still type a model id.",
-      "listOptional": "Optional: list what your account can reach. Some servers don’t list their models; you can always type an id.",
+      "listOptional": "You can always type a model id instead.",
       "moreModels": "Use different models for some work",
       "moreHint": "Leave one empty and that work uses the main model.",
       "testConnection": "Test connection",
@@ -1700,12 +1834,18 @@
       "readsImages": "Reads images",
       "reasons": "Reasons step by step (reasoning model)",
       "followsSchema": "Follows a JSON schema",
-      "structuredHint": "Structured output (response_format: json_schema). On for most OpenAI, Gemini and OpenRouter models; off for Claude through Anthropic’s compatible API. When it’s off, LaunchStack asks for JSON in the prompt instead."
+      "structuredHint": "Structured output (response_format: json_schema). On for most OpenAI, Gemini and OpenRouter models; off for Claude through Anthropic’s compatible API. When it’s off, LaunchStack asks for JSON in the prompt instead.",
+      "price": "Price per 1M tokens",
+      "priceInput": "Input",
+      "priceOutput": "Output",
+      "priceUnit": "$",
+      "priceHint": "What your provider charges, in US dollars. Used to show cost and to weigh this model against others in usage and limits. Left blank, its tokens count one for one."
     }
   },
   "server": {
     "errors": {
       "unknownSetting": "Unknown setting \"{key}\"",
+      "betaAppsOff": "This app is still being built, and beta apps are off in this workspace. Someone who manages the workspace can turn them on in Workspace › Labs.",
       "folderScopeNeedsPath": "A folder scope needs a folder path",
       "scopeNotAllowed": "\"{key}\" cannot be set at the {scope} scope",
       "settingNeedsPermission": "Changing \"{label}\" needs {permission}",
@@ -1752,7 +1892,11 @@
       "keyRevokeFailed": "Could not revoke the key.",
       "accessKeyLimit": "You can hold at most {max} access keys in a workspace.",
       "oauthClientLimit": "A workspace can hold at most {max} OAuth clients.",
-      "chatModelsUnreadable": "The chat model configuration could not be read. The server log has the details."
+      "chatModelsUnreadable": "The chat model configuration could not be read. The server log has the details.",
+      "listSessionsFailed": "Couldn't load your sessions.",
+      "endCurrentSession": "To end this browser's session, sign out.",
+      "sessionNotFound": "That session has already ended.",
+      "endSessionFailed": "Couldn't end that session."
     },
     "models": {
       "enterAddress": "Enter the address of your model endpoint.",
@@ -1772,12 +1916,19 @@
       "notModelId": "\"{id}\" doesn't look like a model id. Copy it exactly as your provider lists it.",
       "visionModel": "The model for images has to be one that reads images.",
       "reasoningModel": "The model for reasoning has to be one that reasons.",
+      "pricePair": "Give \"{id}\" both an input and an output price, or leave both empty.",
+      "priceRange": "Prices for \"{id}\" have to be between 0 and {max} US dollars per 1M tokens.",
       "invalidSetup": "That isn't a valid model setup.",
       "saveFailed": "Couldn't save the model setup.",
       "chooseModel": "Choose a model to test.",
       "testFailed": "Couldn't run the test.",
       "enterEndpointFirst": "Enter the endpoint address first.",
-      "listFailed": "Couldn't list the models."
+      "listFailed": "Couldn't list the models.",
+      "offeredTooMany": "Offer at most {max} models in Ask.",
+      "offeredNoName": "Give \"{id}\" a name people will see.",
+      "offeredNameTooLong": "Keep the name for \"{id}\" to {max} characters.",
+      "offeredSameName": "Two models are called \"{label}\". Give each its own name.",
+      "offeredNeedsModel": "Choose the main model in API keys before offering models in Ask."
     },
     "photo": {
       "empty": "That file is empty.",
@@ -1799,8 +1950,69 @@
       "proposalsRewrite": "Proposals: rewrite",
       "proposalsReview": "Proposals: review",
       "scenarioInterview": "Scenario \"{title}\": interview",
-      "scenarioUnit": "Scenario \"{title}\" ({unit})",
+      "scenarioUnit": "Scenario \"{title}\" ({unit, select, ontology {evidence types} graph {evidence map} other {{unit}}})",
       "scenarioRound": "Scenario \"{title}\" (round {round})"
+    },
+    "workspaceDetails": {
+      "notFound": "This workspace no longer exists.",
+      "urlTaken": "Another workspace already uses that URL. Try a different one."
+    }
+  },
+  "workspaceTab": {
+    "title": "Workspace",
+    "about": "API keys, models and spending are in Models & usage. Your own account, theme and shortcuts are in Settings.",
+    "groups": {
+      "basics": "Basics",
+      "setup": "Setup",
+      "data": "Data"
+    },
+    "screens": {
+      "general": "General",
+      "people": "People and access",
+      "company": "Company profile",
+      "agents": "Agents",
+      "integrations": "Integrations",
+      "archive": "Archive",
+      "labs": "Labs"
+    }
+  },
+  "general": {
+    "readOnly": "Changing these takes a role that manages the workspace's settings.",
+    "loadFailedStatus": "Couldn't load the workspace's details ({status}).",
+    "offline": "Couldn't reach the server. Check your connection and try again.",
+    "saveFailedStatus": "Couldn't save ({status}).",
+    "saveOffline": "Couldn't reach the server. Nothing was saved.",
+    "saved": "Workspace details saved",
+    "name": {
+      "label": "Name",
+      "description": "Shown in the sidebar, the workspace picker and invitations.",
+      "missing": "Give the workspace a name."
+    },
+    "slug": {
+      "label": "URL",
+      "description": "How the workspace is listed when you switch between workspaces. It must be unique on this server; nothing else links to it.",
+      "checking": "Checking…",
+      "invalid": "At least two characters: lowercase letters, numbers and dashes.",
+      "available": "Available",
+      "taken": "Taken — try a different URL."
+    },
+    "description": {
+      "label": "Description",
+      "description": "One sentence on what the company does. It helps the assistant.",
+      "placeholder": "We turn scattered context into a knowledge graph for AI workflows."
+    },
+    "industry": {
+      "label": "Industry",
+      "placeholder": "e.g. Logistics software"
+    },
+    "teamSize": {
+      "label": "Team size",
+      "count": "{count, plural, one {Just one person} other {About # people}}"
+    },
+    "colour": {
+      "label": "Colour",
+      "description": "The workspace's mark in the sidebar and the workspace picker.",
+      "swatch": "Colour {n}"
     }
   }
 }

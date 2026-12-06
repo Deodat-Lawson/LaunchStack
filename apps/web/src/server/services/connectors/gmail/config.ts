@@ -31,6 +31,9 @@ export const GMAIL_SCOPES = [GMAIL_READONLY_SCOPE, "openid", "email"];
 /** Every member's mailbox folder nests under this restricted root. */
 export const GMAIL_ROOT_FOLDER = "Gmail";
 
+// What counts as a member's mailbox folder (never handed on) is asked of
+// `../mailboxes.ts`, which knows every mail provider's root, this one included.
+
 function flagEnabled(raw: string | undefined): boolean {
     return raw === "true" || raw === "1";
 }

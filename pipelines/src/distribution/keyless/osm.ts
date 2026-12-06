@@ -6,6 +6,8 @@
  * time and modest timeouts; this adapter does exactly that.
  */
 import type { PartnerKind } from "../types";
+import { cosine, type EmbedTexts } from "../semantic";
+import type { OsmCategory } from "./taginfo";
 import { escapeRegExp, overpassAreas } from "./geo";
 
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
@@ -18,193 +20,81 @@ export const OVERPASS_MIRRORS = [
 export const KEYLESS_USER_AGENT =
     "LaunchStack-Prospects/0.1 (+https://github.com/Deodat-Lawson/LaunchStack)";
 
-/** Overpass tag selectors for the kinds of organisation a category names. */
-const TAG_RULES: Array<{ match: RegExp; selectors: string[] }> = [
-    {
-        match: /coffee|roast|koffie|kaffee|espresso|barista/i,
-        selectors: ['["shop"="coffee"]', '["craft"="coffee_roaster"]', '["cuisine"="coffee_shop"]'],
-    },
-    {
-        match: /bak(er|ery|kerij)|bread|brood|bäck|pastry|patiss/i,
-        selectors: ['["shop"="bakery"]', '["craft"="bakery"]', '["shop"="pastry"]'],
-    },
-    { match: /\btea\b|thee\b/i, selectors: ['["shop"="tea"]'] },
-    {
-        match: /wine|wijn|wein|spirits|liquor|beer|brew|distill/i,
-        selectors: [
-            '["shop"="wine"]',
-            '["shop"="alcohol"]',
-            '["craft"="brewery"]',
-            '["craft"="winery"]',
-            '["craft"="distillery"]',
-        ],
-    },
-    {
-        match: /deli|delicatess|fine food|specialty food|speciality food|gourmet|cheese|kaas|käse|organic|\bbio\b|health food/i,
-        selectors: [
-            '["shop"="deli"]',
-            '["shop"="cheese"]',
-            '["shop"="health_food"]',
-            '["shop"="organic"]',
-            '["shop"="farm"]',
-        ],
-    },
-    {
-        match: /grocer|supermarket|food retail|convenience|minimarket/i,
-        selectors: ['["shop"="supermarket"]', '["shop"="greengrocer"]', '["shop"="convenience"]'],
-    },
-    {
-        match: /restaurant|hospitality|horeca|caf[eé]|\bbar\b|catering|bistro/i,
-        selectors: ['["amenity"="restaurant"]', '["amenity"="cafe"]', '["amenity"="bar"]'],
-    },
-    {
-        match: /hotel|hostel|accommodation|guest ?house|b&b/i,
-        selectors: ['["tourism"="hotel"]', '["tourism"="guest_house"]', '["tourism"="hostel"]'],
-    },
-    {
-        match: /cosmetic|beauty|skin ?care|salon|hairdress|barber|nail/i,
-        selectors: ['["shop"="cosmetics"]', '["shop"="beauty"]', '["shop"="hairdresser"]'],
-    },
-    {
-        match: /fashion|apparel|clothing|boutique|kleding|\bmode\b|garment|footwear|shoe/i,
-        selectors: ['["shop"="clothes"]', '["shop"="boutique"]', '["shop"="shoes"]'],
-    },
-    {
-        match: /furniture|interior|home ?ware|meubel|möbel|decor/i,
-        selectors: [
-            '["shop"="furniture"]',
-            '["shop"="interior_decoration"]',
-            '["shop"="houseware"]',
-        ],
-    },
-    {
-        match: /sport|outdoor|bike|bicycle|cycl|fitness equipment/i,
-        selectors: ['["shop"="sports"]', '["shop"="bicycle"]', '["shop"="outdoor"]'],
-    },
-    { match: /\bpet|dog|cat food|dieren|tierbedarf/i, selectors: ['["shop"="pet"]'] },
-    {
-        match: /electronic|computer|hardware store|phone|gadget/i,
-        selectors: ['["shop"="electronics"]', '["shop"="computer"]', '["shop"="mobile_phone"]'],
-    },
-    {
-        match: /pharma|health|clinic|medical|dental|physio|care home/i,
-        selectors: [
-            '["amenity"="pharmacy"]',
-            '["amenity"="clinic"]',
-            '["amenity"="dentist"]',
-            '["healthcare"~"."]',
-        ],
-    },
-    {
-        match: /book|stationery|toy|gift/i,
-        selectors: [
-            '["shop"="books"]',
-            '["shop"="stationery"]',
-            '["shop"="toys"]',
-            '["shop"="gift"]',
-        ],
-    },
-    {
-        match: /garden|plant|florist|flower|nursery/i,
-        selectors: ['["shop"="garden_centre"]', '["shop"="florist"]'],
-    },
-    {
-        match: /logistic|warehous|fulfil|3pl|distribution cent|freight|shipping|storage|courier|parcel/i,
-        selectors: [
-            '["office"="logistics"]',
-            '["building"="warehouse"]',
-            '["industrial"="warehouse"]',
-            '["office"="courier"]',
-        ],
-    },
-    {
-        match: /manufactur|factory|fabriek|fabrik|industrial|producer|\bplant\b|machin|engineering/i,
-        selectors: ['["man_made"="works"]', '["industrial"="factory"]', '["office"="engineer"]'],
-    },
-    {
-        match: /wholesale|groothandel|großhandel|grossist|cash ?& ?carry/i,
-        selectors: ['["shop"="wholesale"]', '["shop"="trade"]'],
-    },
-    {
-        match: /import|distribut|trading|\bhandel\b/i,
-        selectors: ['["office"="company"]', '["shop"="wholesale"]'],
-    },
-    {
-        match: /software|saas|\btech\b|startup|agency|consult|\bit\b|digital|design studio/i,
-        selectors: ['["office"="it"]', '["office"="company"]', '["office"="advertising_agency"]'],
-    },
-    {
-        match: /school|education|training|university|academy/i,
-        selectors: [
-            '["amenity"="school"]',
-            '["amenity"="university"]',
-            '["amenity"="college"]',
-            '["office"="educational_institution"]',
-        ],
-    },
-    {
-        match: /gym|fitness|yoga|wellness|spa\b|pilates/i,
-        selectors: [
-            '["leisure"="fitness_centre"]',
-            '["leisure"="sports_centre"]',
-            '["shop"="massage"]',
-        ],
-    },
-    {
-        match: /\bcar\b|auto|garage|dealer|vehicle|motor/i,
-        selectors: ['["shop"="car"]', '["shop"="car_repair"]', '["shop"="car_parts"]'],
-    },
-    {
-        match: /construct|build|contractor|architect|plumb|electric|roof|hvac|install/i,
-        selectors: [
-            '["office"="construction_company"]',
-            '["craft"="electrician"]',
-            '["craft"="plumber"]',
-            '["office"="architect"]',
-            '["craft"="hvac"]',
-        ],
-    },
-    {
-        match: /\blaw\b|legal|attorney|advoca|notar/i,
-        selectors: ['["office"="lawyer"]', '["office"="notary"]'],
-    },
-    {
-        match: /account|\btax\b|bookkeep|financ|insur|bank/i,
-        selectors: [
-            '["office"="accountant"]',
-            '["office"="financial"]',
-            '["office"="insurance"]',
-            '["office"="financial_advisor"]',
-        ],
-    },
-    {
-        match: /real ?estate|property|makelaar|immobil|estate agent/i,
-        selectors: ['["office"="estate_agent"]'],
-    },
-    {
-        match: /farm|agri|nursery|greenhouse|kwekerij|landwirt/i,
-        selectors: [
-            '["shop"="farm"]',
-            '["landuse"="farmyard"]["name"]',
-            '["man_made"="greenhouse"]["name"]',
-        ],
-    },
-];
-
 // A plain key filter; a regex over keys is what makes a country-wide query time out.
 const WEBSITE_FILTER = '["website"]';
-const MAX_SELECTORS = 4;
+/** Tag selectors one segment is searched by, best first. */
+export const MAX_SELECTORS = 4;
 
-/** Tag selectors for a list of category words; empty when nothing is recognised. */
-export function tagSelectorsFor(keywords: readonly string[]): string[] {
-    const text = keywords.join(" ");
-    const out: string[] = [];
-    for (const rule of TAG_RULES) {
-        if (rule.match.test(text))
-            for (const s of rule.selectors) if (!out.includes(s)) out.push(s);
-        if (out.length >= MAX_SELECTORS) break;
+let categoryVectors: { key: string; vectors: number[][] } | null = null;
+
+/**
+ * The OpenStreetMap categories closest in meaning to who the segment sells
+ * to, best first. A category must sit nearer the brief than the best match
+ * does to an unrelated brief would — in practice: keep those within reach of
+ * the best one (the gap a real second category shows), never a long tail.
+ */
+export async function chooseOsmCategories(
+    embed: EmbedTexts,
+    brief: string,
+    vocabulary: readonly OsmCategory[],
+    max = MAX_SELECTORS
+): Promise<string[]> {
+    if (vocabulary.length === 0) return [];
+    const descriptions = vocabulary.map(c => c.description);
+    const key = descriptions.join("|");
+    if (categoryVectors?.key !== key) {
+        categoryVectors = { key, vectors: await embed(descriptions) };
     }
-    return out.slice(0, MAX_SELECTORS);
+    const [query] = await embed([brief]);
+    if (!query) return [];
+    const scored = vocabulary
+        .map((c, i) => ({
+            selector: c.selector,
+            score: cosine(query, categoryVectors!.vectors[i] ?? []),
+        }))
+        .sort((a, b) => b.score - a.score);
+    const best = scored[0]?.score ?? 0;
+    const spread = best - (scored[Math.min(scored.length - 1, 20)]?.score ?? 0);
+    // Within half the spread between the best and the 20th: the categories that
+    // stand out from the pack, not the pack itself.
+    return scored
+        .filter(c => c.score >= best - spread / 2)
+        .slice(0, max)
+        .map(c => c.selector);
+}
+
+/** Forget the cached category vectors (tests; a changed embedding model). */
+export function resetOsmCategoryVectors(): void {
+    categoryVectors = null;
+}
+
+/**
+ * Without an embedder: the categories whose description shares a word with
+ * the segment's. A plain fallback over the same vocabulary — no hand-written
+ * rules — used only when no embedding model is configured.
+ */
+export function tagSelectorsFor(
+    keywords: readonly string[],
+    vocabulary: readonly OsmCategory[]
+): string[] {
+    const words = new Set(
+        keywords
+            .flatMap(k => k.toLowerCase().split(/[^\p{L}\p{N}]+/u))
+            .filter(w => w.length >= 3)
+            .map(w => w.replace(/(ies|es|s)$/, ""))
+    );
+    if (words.size === 0) return [];
+    const scored = vocabulary
+        .map(c => {
+            const own = c.description
+                .toLowerCase()
+                .split(/[^\p{L}\p{N}]+/u)
+                .map(w => w.replace(/(ies|es|s)$/, ""));
+            return { selector: c.selector, hits: own.filter(w => words.has(w)).length };
+        })
+        .filter(c => c.hits > 0)
+        .sort((a, b) => b.hits - a.hits);
+    return scored.slice(0, MAX_SELECTORS).map(c => c.selector);
 }
 
 /** A case-insensitive Overpass regex over names, from the significant words in the keywords. */
@@ -225,19 +115,23 @@ export interface OverpassRequest {
     /** City or region name; null for the whole country (or the top cities of a large one). */
     region?: string | null;
     keywords: readonly string[];
-    /** Pre-computed selectors; defaults to tagSelectorsFor(keywords). */
+    /** Tag selectors chosen for the segment; none → match names only. */
     selectors?: readonly string[];
     limit?: number;
     timeoutSeconds?: number;
+    /**
+     * Ask for every named place with the tags, not the first `limit` that
+     * carry a website: the whole population in one answer. Websites are then
+     * read from the tags (`website` or `contact:website`) on our side.
+     */
+    all?: boolean;
 }
 
 export function buildOverpassQuery(
     area: { country: string; city: string | null },
     req: OverpassRequest
 ): string {
-    const selectors = (
-        req.selectors?.length ? [...req.selectors] : tagSelectorsFor(req.keywords)
-    ).slice(0, MAX_SELECTORS);
+    const selectors = [...(req.selectors ?? [])].slice(0, MAX_SELECTORS);
     const nameRegex = nameRegexFor(req.keywords);
     const timeout = req.timeoutSeconds ?? 20;
     const limit = req.limit ?? 40;
@@ -249,7 +143,8 @@ export function buildOverpassQuery(
         );
         scope = "(area.c)(area.r)";
     }
-    const statements: string[] = selectors.map(s => `nwr${scope}${s}${WEBSITE_FILTER};`);
+    const tagFilter = req.all ? '["name"]' : WEBSITE_FILTER;
+    const statements: string[] = selectors.map(s => `nwr${scope}${s}${tagFilter};`);
     // A name match is cheap inside a city and acceptable in a small country;
     // it is what finds "Nordlager Fulfilment" when no tag says fulfilment.
     if (nameRegex && (area.city || selectors.length === 0)) {
@@ -257,7 +152,13 @@ export function buildOverpassQuery(
     }
     if (statements.length === 0)
         statements.push(`nwr${scope}["office"="company"]${WEBSITE_FILTER};`);
-    return `[out:json][timeout:${timeout}];\n${areaDefs.join("\n")}\n(\n  ${statements.join("\n  ")}\n);\nout center ${limit};`;
+    // `out tags center` prints ids, tags and one position per element, and no
+    // member lists: all a place needs. A node gets its own position (the
+    // server prints it with any geometry word, though the manual's wording
+    // suggests otherwise), a way or relation the centre of its box. A whole
+    // answer in which an element comes without one is refused in `readArea`.
+    const out = req.all ? "out tags center;" : `out center ${limit};`;
+    return `[out:json][timeout:${timeout}];\n${areaDefs.join("\n")}\n(\n  ${statements.join("\n  ")}\n);\n${out}`;
 }
 
 export interface OsmPlace {
@@ -283,7 +184,15 @@ interface OverpassElement {
     tags?: Record<string, string>;
 }
 
-const CATEGORY_KEYS = [
+/** Where an element is: a node's own position, or the centre a way or relation was given. */
+function positionOf(el: OverpassElement): { lat: number; lng: number } | null {
+    const lat = el.lat ?? el.center?.lat;
+    const lng = el.lon ?? el.center?.lon;
+    return typeof lat === "number" && typeof lng === "number" ? { lat, lng } : null;
+}
+
+/** Tag keys that say what a place is; kept on a place as "key=value". */
+export const CATEGORY_KEYS = [
     "shop",
     "amenity",
     "office",
@@ -299,8 +208,11 @@ const CATEGORY_KEYS = [
 
 export function mapOverpassElements(
     elements: OverpassElement[],
-    area: { country: string; city: string | null }
+    area: { country: string; city: string | null },
+    /** `distinct: false` keeps every element, also branches that share one website. */
+    options: { distinct?: boolean } = {}
 ): OsmPlace[] {
+    const distinct = options.distinct !== false;
     const out: OsmPlace[] = [];
     const seen = new Set<string>();
     for (const el of elements) {
@@ -309,10 +221,12 @@ export function mapOverpassElements(
         if (!name) continue;
         const rawSite = tags.website ?? tags["contact:website"] ?? null;
         const website = rawSite ? normalizeWebsite(rawSite) : null;
-        const lat = el.lat ?? el.center?.lat;
-        const lng = el.lon ?? el.center?.lon;
-        if (lat === undefined || lng === undefined) continue;
-        const key = website ?? `${name.toLowerCase()}|${lat.toFixed(3)}`;
+        const position = positionOf(el);
+        if (!position) continue;
+        const { lat, lng } = position;
+        const key = distinct
+            ? (website ?? `${name.toLowerCase()}|${lat.toFixed(3)}`)
+            : `${el.type}/${el.id}`;
         if (seen.has(key)) continue;
         seen.add(key);
         const address = [
@@ -337,7 +251,8 @@ export function mapOverpassElements(
     return out;
 }
 
-function normalizeWebsite(raw: string): string | null {
+/** A website tag as a URL: the first of several, a scheme added, null when it is not one. */
+export function normalizeWebsite(raw: string): string | null {
     const first = raw.split(/[;\s]+/)[0]!.trim();
     if (!first) return null;
     const withScheme = /^https?:\/\//i.test(first) ? first : `https://${first}`;
@@ -356,6 +271,14 @@ export interface OverpassClientOptions {
     /** Instances to try in order; defaults to OVERPASS_MIRRORS. */
     urls?: readonly string[];
     userAgent?: string;
+    /** Give up on one instance after this long; none by default. */
+    timeoutMs?: number;
+    /**
+     * Refuse an answer that cannot be the whole population: one the server
+     * says it cut short, even when it holds elements, and one in which an
+     * element comes without a position.
+     */
+    wholeAnswer?: boolean;
 }
 
 interface OverpassResponse {
@@ -365,6 +288,42 @@ interface OverpassResponse {
 }
 
 async function requestArea(
+    url: string,
+    query: string,
+    options: OverpassClientOptions
+): Promise<OverpassElement[]> {
+    const timed = withTimeout(options.signal, options.timeoutMs);
+    try {
+        return await readArea(url, query, { ...options, signal: timed.signal });
+    } finally {
+        timed.clear();
+    }
+}
+
+/** The caller's signal, also aborted after `timeoutMs` when one is given. */
+export function withTimeout(
+    signal: AbortSignal | undefined,
+    timeoutMs: number | undefined
+): { signal: AbortSignal | undefined; clear: () => void } {
+    if (timeoutMs === undefined) return { signal, clear: () => undefined };
+    const controller = new AbortController();
+    const onAbort = () => controller.abort(signal?.reason);
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(
+        () => controller.abort(new Error(`no answer after ${Math.round(timeoutMs / 1000)} s`)),
+        timeoutMs
+    );
+    return {
+        signal: controller.signal,
+        clear: () => {
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", onAbort);
+        },
+    };
+}
+
+async function readArea(
     url: string,
     query: string,
     options: OverpassClientOptions
@@ -395,8 +354,29 @@ async function requestArea(
     }
     const json = (await response.json()) as OverpassResponse;
     const elements = json.elements ?? [];
-    if (elements.length === 0 && json.remark && /timed out|error/i.test(json.remark))
-        throw new Error(`Overpass remark: ${json.remark.slice(0, 120)}`);
+    // A remark is the server saying the answer is not what was asked for,
+    // most often cut short by its time or memory limit. With some elements
+    // that is fine for a sample; for "every place" any remark refuses it.
+    const remark = json.remark?.trim();
+    if (
+        remark &&
+        (options.wholeAnswer ||
+            (elements.length === 0 && /timed out|out of memory|error/i.test(remark)))
+    )
+        throw new Error(`Overpass remark: ${remark.slice(0, 120)}`);
+    // Everything an area query returns can be placed, and the query asks for
+    // one position per element: a node has its own, a way has nodes, and a
+    // relation is only returned through a node or way member inside the
+    // area. An element that comes without a position says this instance
+    // printed something else than was asked, and each such place would be
+    // dropped as unplaceable: for "every place" that is no answer either.
+    if (options.wholeAnswer) {
+        const unplaced = elements.filter(el => positionOf(el) === null).length;
+        if (unplaced > 0)
+            throw new Error(
+                `Overpass answer without positions: ${unplaced} of ${elements.length} elements`
+            );
+    }
     return elements;
 }
 
@@ -433,6 +413,86 @@ export async function searchOverpass(
     }
     if (places.length === 0 && lastError) throw lastError;
     return places.slice(0, req.limit ?? 40);
+}
+
+export interface OverpassAttempt {
+    host: string;
+    ok: boolean;
+    ms: number;
+    /** "731 elements", or why the instance did not answer. */
+    detail: string;
+}
+
+export interface OverpassAreaAnswer {
+    /** True when an instance answered; false when every one failed or time ran out. */
+    answered: boolean;
+    /** Named places in the area, with and without a website. */
+    places: OsmPlace[];
+    attempts: OverpassAttempt[];
+}
+
+/**
+ * Every named place with the tags in one area, in one request: the instances
+ * are tried in turn until one answers or `deadline` passes. It never throws:
+ * an unanswered area is a result, because the caller falls back to the sweep.
+ */
+export async function fetchOverpassArea(
+    area: { country: string; city: string | null },
+    req: OverpassRequest,
+    options: OverpassClientOptions & {
+        /** Clock time (ms) after which no further instance is tried. */
+        deadline?: number;
+        now?: () => number;
+    } = {}
+): Promise<OverpassAreaAnswer> {
+    const now = options.now ?? Date.now;
+    const query = buildOverpassQuery(area, { ...req, all: true });
+    const attempts: OverpassAttempt[] = [];
+    for (const url of options.urls ?? OVERPASS_MIRRORS) {
+        if (options.signal?.aborted) break;
+        const left = options.deadline === undefined ? undefined : options.deadline - now();
+        if (left !== undefined && left <= 0) break;
+        const timeoutMs =
+            left === undefined
+                ? options.timeoutMs
+                : Math.min(left, options.timeoutMs ?? Number.POSITIVE_INFINITY);
+        const host = hostOfUrl(url);
+        const started = now();
+        try {
+            const elements = await requestArea(url, query, {
+                ...options,
+                timeoutMs,
+                wholeAnswer: true,
+            });
+            attempts.push({
+                host,
+                ok: true,
+                ms: now() - started,
+                detail: `${elements.length} elements`,
+            });
+            return {
+                answered: true,
+                places: mapOverpassElements(elements, area, { distinct: false }),
+                attempts,
+            };
+        } catch (error) {
+            attempts.push({
+                host,
+                ok: false,
+                ms: now() - started,
+                detail: (error instanceof Error ? error.message : String(error)).slice(0, 120),
+            });
+        }
+    }
+    return { answered: false, places: [], attempts };
+}
+
+function hostOfUrl(url: string): string {
+    try {
+        return new URL(url).hostname;
+    } catch {
+        return url;
+    }
 }
 
 /** Food service and shops that sell to the public: a retailer for a segment's purposes. */

@@ -32,11 +32,24 @@ import { brandSyncInsightsCron } from "~/server/inngest/functions/brandSyncInsig
 import { proposalsRunJob } from "~/server/inngest/functions/proposalsRun";
 import { scenarioRunJob } from "~/server/inngest/functions/scenarioRun";
 import {
+    scenarioRunV2Job,
+    scenarioRunV2Reconciler,
+} from "~/server/inngest/functions/scenarioRunV2";
+import { extractionRunJob } from "~/server/inngest/functions/extractionRun";
+import { marketingRunJob } from "~/server/inngest/functions/marketingRun";
+import {
     googleDriveSyncCron,
     googleDriveSyncJob,
 } from "~/server/inngest/functions/googleDriveSync";
 import { gmailSyncCron, gmailSyncJob } from "~/server/inngest/functions/gmailSync";
 import { notionSyncCron, notionSyncJob } from "~/server/inngest/functions/notionSync";
+import {
+    microsoft365SyncCron,
+    microsoft365SyncJob,
+} from "~/server/inngest/functions/microsoft365Sync";
+import { outlookSyncCron, outlookSyncJob } from "~/server/inngest/functions/outlookSync";
+import { assistantConversationFollowUpJob } from "~/server/inngest/functions/assistantConversationFollowUp";
+import { schedulerChildTaskJob, schedulerRunJob } from "~/server/inngest/functions/schedulerRun";
 
 export function createInngestHandler() {
     return serve({
@@ -61,11 +74,22 @@ export function createInngestHandler() {
             gmailSyncCron,
             notionSyncJob,
             notionSyncCron,
+            microsoft365SyncJob,
+            microsoft365SyncCron,
+            outlookSyncJob,
+            outlookSyncCron,
             distributionRunJob,
             brandPublishDueCron,
             brandSyncInsightsCron,
             proposalsRunJob,
             scenarioRunJob,
+            scenarioRunV2Job,
+            scenarioRunV2Reconciler,
+            extractionRunJob,
+            marketingRunJob,
+            assistantConversationFollowUpJob,
+            schedulerRunJob,
+            schedulerChildTaskJob,
         ],
     });
 }

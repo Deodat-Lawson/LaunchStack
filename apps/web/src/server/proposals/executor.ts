@@ -24,6 +24,7 @@ import { copy, type Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { hasTokens } from "~/lib/credits";
 import { resolveMemberContext } from "~/lib/require-workspace-context";
+import { assertWithinAiAllowance } from "~/server/ai-usage/refusal";
 import { isMeteringEnforced } from "~/server/deployment";
 import { inngest } from "~/server/inngest/client";
 
@@ -101,6 +102,9 @@ export async function startProposalRun(args: StartRunArgs): Promise<RunRecord> {
         kind === "programs"
             ? (args.input.programs?.programIds.length ?? 1)
             : (args.sectionLabels?.length ?? 1);
+    // The run is never stopped once queued, so a person at their AI limit is
+    // refused here (a 429 from the shared route handler).
+    await assertWithinAiAllowance(args.companyId, args.userId);
     if (isMeteringEnforced()) {
         const required = creditsFor(kind, units);
         if (!(await hasTokens(args.companyId, required)))
@@ -122,8 +126,10 @@ export async function startProposalRun(args: StartRunArgs): Promise<RunRecord> {
     }
     after(async () => {
         try {
-            // Resolve the stored writer inside the workspace's current model scope.
-            await withWorkspaceChatModels(args.companyId, "proposals", () =>
+            // Count usage to the persisted writer while deferred work resolves
+            // their current membership and document scope inside the callback.
+            const aiUse = { feature: "proposals", userId: run.userId, enforce: false } as const;
+            await withWorkspaceChatModels(args.companyId, aiUse, () =>
                 executeProposalRunForMember(run.id, args.companyId)
             );
         } catch (error) {

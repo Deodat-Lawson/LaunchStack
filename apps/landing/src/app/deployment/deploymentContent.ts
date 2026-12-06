@@ -22,10 +22,16 @@ export type Guide = {
     sources: GuideLink[];
 };
 const source = (label: string, path: string): GuideLink => ({ label, href: sourceUrl(path) });
-const guideLink = (label: string, id: string): GuideLink => ({
-    label,
-    href: `/deployment?section=${id}`,
-});
+
+/**
+ * Every guide is its own static page. The first one is the guide's front page
+ * at /deployment; each of the others lives at /deployment/<id>. The older
+ * /deployment?section=<id> links are forwarded here (see legacySection.ts).
+ */
+export const GUIDE_INDEX_ID = "main";
+export const guideHref = (id: string): string =>
+    id === GUIDE_INDEX_ID ? "/deployment" : `/deployment/${id}`;
+const guideLink = (label: string, id: string): GuideLink => ({ label, href: guideHref(id) });
 
 export const GUIDES: Guide[] = [
     {
@@ -180,9 +186,9 @@ export const GUIDES: Guide[] = [
             {
                 title: "Build the public site for your origins",
                 body: [
-                    "NEXT_PUBLIC_* variables are bundled at build time. The current landing Dockerfile does not consume build arguments for its origins; runtime environment entries in the production overlay cannot rewrite account links already in the browser bundle. Add the following to its builder stage before the build command, then pass matching build.args on the landing service.",
+                    "NEXT_PUBLIC_* variables are bundled at build time. The public site is a static export: the landing image builds its pages once and serves them as files with Caddy, so no runtime environment entry can rewrite an account link afterwards. The landing Dockerfile takes both origins as build arguments in its builder stage, shown below; to change an origin, rebuild the landing service.",
                 ],
-                code: "ARG NEXT_PUBLIC_SITE_URL\nARG NEXT_PUBLIC_APP_URL\nENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL\nENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL",
+                code: 'ARG NEXT_PUBLIC_SITE_URL=""\nARG NEXT_PUBLIC_APP_URL=""\nENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL\nENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL',
                 file: "apps/landing/Dockerfile · builder stage",
                 links: [
                     guideLink("Public-site build commands", "vercel"),
@@ -195,10 +201,10 @@ export const GUIDES: Guide[] = [
             {
                 title: "Set landing build arguments",
                 body: [
-                    "Extend the same operator override with the landing service below. Use the same origins for the build and runtime settings.",
+                    "The production overlay passes both arguments, derived from DOMAIN, as shown below. To serve the public site or the product from another origin, set them on the landing service in the same operator override and rebuild it. There are no runtime settings to keep in step.",
                 ],
                 code: "  landing:\n    build:\n      args:\n        NEXT_PUBLIC_SITE_URL: https://home.${DOMAIN}\n        NEXT_PUBLIC_APP_URL: https://${DOMAIN}",
-                file: "docker-compose.operator.yml · under services",
+                file: "docker-compose.prod.yml · landing service",
             },
             {
                 title: "Start and check the merged stack",
@@ -312,7 +318,7 @@ export const GUIDES: Guide[] = [
                 title: "Supporting capabilities and workspace settings",
                 body: [
                     "AI_BASE_URL + AI_API_KEY provide a global endpoint pair for non-chat capabilities. Per-capability EMBEDDING_*, RERANK_*, NER_*, and TRANSCRIPTION_* API pairs can override it. Keep each key paired with its intended endpoint.",
-                    "Workspace Settings → Models shows the resolved chat models and routes as a read-only view. Settings → Processing manages workspace embedding settings. EMBEDDING_SECRETS_KEY must contain 32 random bytes encoded as base64 to encrypt workspace provider credentials. Preserve that key across restarts and restores.",
+                    "Workspace › Models shows the resolved chat models and routes as a read-only view; Workspace › Bring your own keys is where a workspace brings its own model endpoint and API key, or connects OpenRouter. Embeddings use the server's EMBEDDING_* settings; there is no per-workspace embedding screen. EMBEDDING_SECRETS_KEY must contain 32 random bytes encoded as base64 to encrypt workspace provider credentials. Preserve that key across restarts and restores.",
                 ],
                 note: "GOOGLE_MODEL is not the chat model selector. Use the mounted YAML. Do not replace the embedding index just to change the chat model.",
             },
@@ -376,9 +382,9 @@ export const GUIDES: Guide[] = [
         title: "Accounts & access",
         group: "Configure",
         summary:
-            "Configure the built-in Better Auth accounts, public origins, and optional social sign-in.",
+            "Configure the built-in Better Auth accounts, public origins, and optional sign-in with Google, GitHub, Microsoft or your own identity provider.",
         keywords:
-            "authentication better auth secret login signup google github oauth origins clerk",
+            "authentication better auth secret login signup google github microsoft entra azure ad oauth oidc sso single sign-on okta keycloak authentik authelia zitadel origins clerk",
         blocks: [
             {
                 title: "Required account configuration",
@@ -393,10 +399,48 @@ export const GUIDES: Guide[] = [
             {
                 title: "Optional social sign-in",
                 body: [
-                    "AUTH_GOOGLE_CLIENT_ID / AUTH_GOOGLE_CLIENT_SECRET enable Google sign-in. AUTH_GITHUB_CLIENT_ID / AUTH_GITHUB_CLIENT_SECRET enable GitHub sign-in. Register the callback URLs required by the configured Better Auth provider on your public origin.",
+                    "Each provider gets a button on the sign-in, invitation and join pages once both its client ID and secret are set, and appears under Settings › Account so people can connect it to an existing account. Register its callback on BETTER_AUTH_URL.",
                     "Sign-in OAuth and workspace connections use different configuration names. A working Google login does not configure a Google Drive connection.",
                 ],
+                rows: [
+                    {
+                        name: "Google",
+                        detail: "AUTH_GOOGLE_CLIENT_ID / AUTH_GOOGLE_CLIENT_SECRET. Callback: /api/auth/callback/google",
+                    },
+                    {
+                        name: "GitHub",
+                        detail: "AUTH_GITHUB_CLIENT_ID / AUTH_GITHUB_CLIENT_SECRET. Callback: /api/auth/callback/github",
+                    },
+                    {
+                        name: "Microsoft",
+                        detail: "AUTH_MICROSOFT_CLIENT_ID / AUTH_MICROSOFT_CLIENT_SECRET. Callback: /api/auth/callback/microsoft",
+                    },
+                    {
+                        name: "Your identity provider (OIDC)",
+                        detail: "AUTH_OIDC_ISSUER / AUTH_OIDC_CLIENT_ID / AUTH_OIDC_CLIENT_SECRET. Callback: /api/auth/callback/oidc",
+                    },
+                ],
                 links: [guideLink("Workspace connection setup", "connections")],
+            },
+            {
+                title: "Microsoft work, school and personal accounts",
+                body: [
+                    "Register an app in Microsoft Entra ID with a Web redirect URI of BETTER_AUTH_URL/api/auth/callback/microsoft and create a client secret. Sign-in asks only for openid, profile and email: no Microsoft Graph permissions.",
+                    "AUTH_MICROSOFT_TENANT_ID decides who can sign in: common (the default) takes any Microsoft account, organizations only work and school accounts, consumers only personal accounts, and a tenant ID only that organization. Set AUTH_MICROSOFT_AUTHORITY for a national cloud, such as https://login.chinacloudapi.cn or https://login.microsoftonline.us.",
+                ],
+                code: "AUTH_MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000000\nAUTH_MICROSOFT_CLIENT_SECRET=replace-with-the-client-secret-value\nAUTH_MICROSOFT_TENANT_ID=common",
+                file: ".env",
+                note: "Under Token configuration, add the verified_primary_email and verified_secondary_email optional claims to the ID token. Microsoft only confirms an address through them. An unconfirmed address can't join an account that already uses it; the person is told to sign in another way. The claims cover work and school accounts; a personal account Microsoft doesn't confirm can still sign up and sign in, just not join an existing account.",
+            },
+            {
+                title: "Your own identity provider (OIDC)",
+                body: [
+                    "Point LaunchStack at any OpenID Connect provider: Okta, Microsoft Entra ID, Google Workspace, Keycloak, Authentik, Authelia, Zitadel or Pocket ID. Create a confidential web client with the redirect URI BETTER_AUTH_URL/api/auth/callback/oidc and the scopes openid, email and profile.",
+                    "AUTH_OIDC_ISSUER is the issuer URL, the one /.well-known/openid-configuration lives under. AUTH_OIDC_NAME labels the button (Continue with Acme SSO); it defaults to SSO. Sign-in uses PKCE and checks the ID token against the issuer's published keys.",
+                ],
+                code: "AUTH_OIDC_ISSUER=https://id.example.com/realms/acme\nAUTH_OIDC_CLIENT_ID=launchstack\nAUTH_OIDC_CLIENT_SECRET=replace-with-the-client-secret\nAUTH_OIDC_NAME=Acme SSO",
+                file: ".env",
+                note: "LaunchStack trusts the provider's email_verified claim. A sign-in whose address the provider marks verified takes over an unconfirmed LaunchStack account with that address, so connect only a provider that confirms the addresses people sign in with.",
             },
             {
                 title: "Deployment mode",
@@ -473,19 +517,20 @@ export const GUIDES: Guide[] = [
             {
                 title: "Document parsing and OCR",
                 body: [
-                    "OCR_DEFAULT_PROVIDER selects the parser. Local Compose defaults to DOCLING, which needs --profile ocr. Cloud options include AZURE, LANDING_AI, and DATALAB; set the selected provider's credentials on both app and worker.",
+                    "OCR is on by default whenever an engine can run: every PDF and image goes to the first one in this order: Azure Document Intelligence when it is configured, then Docling while docling-serve is running (--profile ocr), then Landing AI and Datalab if configured. An engine that fails hands the document to the next one, and the PDF's own text layer is the last resort. A scan, or a PDF with scanned pages, keeps the error and is retried instead of being indexed blank. With no engine configured, PDFs are read from their text layer for free. Set provider credentials on both app and worker.",
+                    "OCR_DEFAULT_PROVIDER is optional: leave it empty for that automatic order, or name a provider to try it first. NATIVE_PDF makes the text layer the default. OCR_PDF_STRATEGY=text-layer-first opts out of OCR for every PDF: a PDF with its own text layer is read from it, and only scans go to OCR.",
                 ],
                 rows: [
                     {
                         name: "AZURE",
-                        detail: "AZURE_DOC_INTELLIGENCE_ENDPOINT + AZURE_DOC_INTELLIGENCE_KEY.",
+                        detail: "AZURE_DOC_INTELLIGENCE_ENDPOINT + AZURE_DOC_INTELLIGENCE_KEY. Use a paid S0 resource: the free F0 tier reads only the first two pages of each document. AZURE_DOC_INTELLIGENCE_MODEL=prebuilt-read reads text only for about a seventh of the layout model's price. Longer PDFs go in 2,000-page ranges, and throttling (429) and 5xx answers are retried.",
+                    },
+                    {
+                        name: "DOCLING",
+                        detail: "Local Docling service through the document converter; enable the ocr profile. Used only while docling-serve answers its health check.",
                     },
                     { name: "LANDING_AI", detail: "LANDING_AI_API_KEY." },
                     { name: "DATALAB", detail: "DATALAB_API_KEY." },
-                    {
-                        name: "DOCLING",
-                        detail: "Local Docling service through the document converter; enable the ocr profile.",
-                    },
                 ],
                 note: "Use DOCUMENT_CONVERTER_URL for the current conversion service. OCR_WORKER_URL is obsolete; OCR_ROUTER_URL is a deprecated fallback.",
             },
@@ -572,11 +617,19 @@ export const GUIDES: Guide[] = [
                         detail: "The Google OAuth pair plus GMAIL_CONNECTOR_ENABLED=true. Uses a separate mailbox grant and the shared Google callback; reads mail without sending or deleting it.",
                     },
                     {
+                        name: "Microsoft 365 (OneDrive and SharePoint)",
+                        detail: "MICROSOFT_OAUTH_CLIENT_ID + MICROSOFT_OAUTH_CLIENT_SECRET from one Microsoft Entra app registration, separate from the AUTH_MICROSOFT_* sign-in app. Callback: /api/connectors/microsoft/oauth/callback. Delegated Microsoft Graph permissions: Files.Read.All, Sites.Read.All, offline_access, openid, email, profile. MICROSOFT_OAUTH_TENANT_ID limits connections to one organisation; it defaults to common. Reads files without changing or deleting them.",
+                    },
+                    {
+                        name: "Outlook · opt-in",
+                        detail: "The Microsoft OAuth pair plus OUTLOOK_CONNECTOR_ENABLED=true, with the delegated Mail.Read permission added to the same app registration. Each member connects their own mailbox through the shared Microsoft callback; reads mail without sending or deleting it.",
+                    },
+                    {
                         name: "Drive folder import · opt-in",
                         detail: "GOOGLE_DRIVE_FOLDER_ACCESS_ENABLED=true lets an admin add read-only Drive access after connecting (Allow folder access), so a picked or pasted folder imports with its subfolders, including folders shared with the account and shared drives. Connecting itself asks only for the files picked one by one, so it never shows Google's unverified-app warning; only allowing folder access does, until the app is verified. Without the flag, only files picked one by one can be imported. The connection belongs to the workspace, so once folder access is allowed every admin can import from the connected account's whole Drive, and the short-lived token the Google Picker receives in the browser can read all of it.",
                     },
                 ],
-                note: "Gmail uses the restricted gmail.readonly scope, and Drive folder import the restricted drive.readonly scope. Prepare the Google consent screen and the verification or internal-app setup before enabling either for users.",
+                note: "Gmail uses the restricted gmail.readonly scope, and Drive folder import the restricted drive.readonly scope. Prepare the Google consent screen and the verification or internal-app setup before enabling either for users. For Microsoft 365, Sites.Read.All needs an administrator's consent in most tenants, and tenants that restrict user consent need the same for Mail.Read: grant admin consent in your own directory, or expect each customer's administrator to approve the app the first time someone there connects.",
             },
             {
                 title: "Google Picker and linked editing",
@@ -611,13 +664,32 @@ export const GUIDES: Guide[] = [
         summary:
             "Enable supporting capabilities as you need them, without treating every integration as a setup requirement.",
         keywords:
-            "optional search exa serper langchain langsmith tracing images campaigns email sending collaboration slack",
+            "optional search web search search_provider exa serper brave tavily searxng company search lookalikes langchain langsmith tracing images campaigns email sending collaboration slack",
         blocks: [
             {
                 title: "Web research",
                 body: [
-                    "SEARCH_PROVIDER selects exa, serper, fallback, or parallel. Supply EXA_API_KEY and/or SERPER_API_KEY for the chosen strategy. Forward settings absent from the Compose allowlist to the processes that use them.",
+                    "One setting, SEARCH_PROVIDER, picks the engine for every web search: Ask's search_web tool, Prospects, competitor analysis, grant search, document research, predictive analysis, and trend search. Each engine needs one credential, listed below. Settings › Models shows the active engine.",
+                    "Leave SEARCH_PROVIDER unset or empty and the first engine with a credential wins, in the order exa, serper, brave, tavily, searxng. Name an engine and only that engine is used: if its credential is missing, web search is off and the reason is logged, never a silent switch to another engine. The old values fallback and parallel are treated as unset.",
+                    "Only Exa has a company index. With Exa active, Prospects searches it for companies and offers lookalikes; with any other engine, Prospects finds companies through ordinary web search and lookalikes are off.",
                 ],
+                rows: [
+                    {
+                        name: "exa",
+                        detail: "EXA_API_KEY. About $7 per 1,000 searches, and new Exa accounts get $10 of free credit each month. The only engine with company search and lookalikes.",
+                    },
+                    {
+                        name: "serper",
+                        detail: "SERPER_API_KEY. Google results through serper.dev.",
+                    },
+                    { name: "brave", detail: "BRAVE_SEARCH_API_KEY. The Brave Search API." },
+                    { name: "tavily", detail: "TAVILY_API_KEY." },
+                    {
+                        name: "searxng",
+                        detail: "SEARXNG_URL, the base URL of a SearXNG instance with JSON output enabled. Free and self-hosted: start the bundled one with --profile search and set SEARXNG_URL=http://searxng:8080. Set SEARXNG_SECRET for production.",
+                    },
+                ],
+                note: "SearXNG asks public search engines from your server's address, and they may rate-limit or CAPTCHA a busy instance, which then returns fewer results or none. Use a keyed engine for steady traffic.",
             },
             {
                 title: "Image generation",
@@ -736,9 +808,10 @@ export const GUIDES: Guide[] = [
                 title: "Deploy the public website",
                 body: [
                     "Create a separate Next.js project rooted at apps/landing. It needs public site and app origins, and does not need your database or provider secrets. Set both origins before building so sign-in links and metadata point to the correct hosts.",
+                    "The build is a static export: it writes the whole site to apps/landing/out as plain files, with no server to run. Host that directory on anything that serves /pricing from pricing.html; apps/landing/Caddyfile holds the rules the repository's own image uses. The start command serves the same files on port 3001 for a local check.",
                 ],
                 code: "NEXT_PUBLIC_SITE_URL=https://home.example.com NEXT_PUBLIC_APP_URL=https://workspace.example.com pnpm --filter @launchstack/landing build\npnpm --filter @launchstack/landing start",
-                file: "Equivalent public-site build and start commands",
+                file: "Public-site build, then a local preview",
                 note: "On Vercel, set these values in the project's environment settings and redeploy. Changing a NEXT_PUBLIC_* value at runtime does not update an existing browser bundle.",
             },
             {

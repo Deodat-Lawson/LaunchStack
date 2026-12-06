@@ -153,6 +153,11 @@ export const config = {
             "<rootDir>/../../packages/orchestration/src/pipeline-events.ts",
         "^@launchstack/orchestration/(.*)$": "<rootDir>/../../packages/orchestration/src/$1",
         "^@launchstack/collab$": "<rootDir>/../../packages/collab/src/index.ts",
+        "^@launchstack/scheduler$": "<rootDir>/../../packages/scheduler/src/index.ts",
+        "^@launchstack/scheduler/schema$": "<rootDir>/../../packages/scheduler/src/schema.ts",
+        "^@launchstack/scheduler/schedule$":
+            "<rootDir>/../../packages/scheduler/src/schedule/index.ts",
+        "^@launchstack/scheduler/testing$": "<rootDir>/../../packages/scheduler/src/testing.ts",
         "^@launchstack/simulation$": "<rootDir>/../../packages/simulation/src/index.ts",
         "^@launchstack/editing$": "<rootDir>/../../packages/editing/src/index.ts",
         "^@launchstack/editing/wire$": "<rootDir>/../../packages/editing/src/wire.ts",
@@ -166,6 +171,9 @@ export const config = {
             "<rootDir>/../../pipelines/src/proposals/accelerators/index.ts",
         "^@launchstack/pipelines/accelerators/(.*)$":
             "<rootDir>/../../pipelines/src/proposals/accelerators/$1",
+        // The one subpath whose file is named differently (see pipelines/package.json exports).
+        "^@launchstack/pipelines/scenarios/v2/db$":
+            "<rootDir>/../../pipelines/src/scenarios/v2/store.ts",
         "^@launchstack/pipelines/(.*)$": "<rootDir>/../../pipelines/src/$1",
         "\\.(css|less|scss|sass)$": "<rootDir>/__mocks__/styleMock.js",
     },

@@ -27,6 +27,14 @@ interface OutboundService {
     sends: "document-text" | "metadata" | "none";
     enabled: boolean;
     note: string;
+    /** OCR only: which PDFs are read with OCR, and the engines in the order tried. */
+    ocr?: OcrPlan;
+}
+
+/** Mirrors `OcrPlan` in server/settings/privacy.ts. */
+interface OcrPlan {
+    scope: "none" | "all" | "scans" | "picked";
+    order: string[];
 }
 
 interface PrivacyOverview {
@@ -55,19 +63,51 @@ const SERVICE_KEYS = {
     slack: "slack",
     drive: "drive",
     notion: "notion",
+    "microsoft-365": "microsoft365",
     "sec-edgar": "secEdgar",
 } as const;
 type ServiceKey = (typeof SERVICE_KEYS)[keyof typeof SERVICE_KEYS];
 
 /** Services whose name is a brand, said the same in every language. */
-const BRAND_SERVICES = new Set<ServiceKey>(["ocr", "slack", "drive", "notion"]);
+const BRAND_SERVICES = new Set<ServiceKey>(["ocr", "slack", "drive", "notion", "microsoft365"]);
 
 // The server writes these in English; they are recognised here so the
 // reader's language can say them. Anything else is shown as it came.
 const AI_LOCAL = "Runs on this deployment's own servers.";
 const AI_THIRD_PARTY = "Sent to a third-party AI model provider.";
-const OCR_PROVIDER = /^Scanned pages go to the (.+) provider through the document converter\.$/;
-const OCR_NATIVE = "Native PDF extraction only; nothing leaves the server.";
+
+/** Catalogue keys for the OCR engines the server names in its plan. */
+const OCR_ENGINE_KEYS: Record<string, "azure" | "docling" | "landingAi" | "datalab"> = {
+    AZURE: "azure",
+    DOCLING: "docling",
+    LANDING_AI: "landingAi",
+    DATALAB: "datalab",
+};
+
+/**
+ * The OCR note in the reader's language, from the server's plan: which PDFs
+ * go to OCR, the engines in order, and what happens when none can read a
+ * page. The English the server also sends is for API callers.
+ */
+export function ocrNote(t: PrivacyT, plan: OcrPlan): string {
+    if (plan.scope === "none") return t("services.ocr.none");
+    const engines = plan.order.map(id => {
+        const key = OCR_ENGINE_KEYS[id];
+        return key ? t(`services.ocr.engines.${key}`) : id;
+    });
+    const [lead, ...rest] = engines;
+    const chain =
+        rest.length > 0
+            ? t("services.ocr.chainWithFallback", {
+                  lead: lead ?? "",
+                  rest: rest.join(t("services.ocr.listJoin")),
+              })
+            : t("services.ocr.chain", { lead: lead ?? "" });
+    // Only text-layer-first skips the text-layer fallback; a PDF someone picks
+    // a provider for still gets it (processor.ts sets nativeFallback).
+    const end = plan.scope === "scans" ? t("services.ocr.retryOnly") : t("services.ocr.lastResort");
+    return t("services.ocr.note", { scope: t(`services.ocr.scope.${plan.scope}`), chain, end });
+}
 
 /** A service's name and note in the reader's language. */
 function serviceCopy(t: PrivacyT, service: OutboundService): { label: string; note: string } {
@@ -85,12 +125,7 @@ function serviceCopy(t: PrivacyT, service: OutboundService): { label: string; no
     }
     let shown: string;
     if (key === "ocr") {
-        const provider = OCR_PROVIDER.exec(note)?.[1];
-        shown = provider
-            ? t("services.ocr.provider", { provider })
-            : note === OCR_NATIVE
-              ? t("services.ocr.native")
-              : note;
+        shown = service.ocr ? ocrNote(t, service.ocr) : note;
     } else {
         shown = t(`services.${key}.note` as never);
     }
@@ -127,7 +162,7 @@ export function PrivacySection(_: SettingsSectionProps) {
         <>
             {error && <StatusNote tone="danger">{error}</StatusNote>}
 
-            <Section title={t("outside.title")} description={t("outside.description")}>
+            <Section title={t("outside.title")}>
                 <Card>
                     {!overview ? (
                         <StatusNote tone="muted" style={{ marginBottom: 0 }}>
@@ -173,7 +208,7 @@ export function PrivacySection(_: SettingsSectionProps) {
                 </Card>
             </Section>
 
-            <Section title={t("kept.title")} description={t("kept.description")}>
+            <Section title={t("kept.title")}>
                 <Card>
                     <StatusRow
                         label={t("kept.audit.label")}

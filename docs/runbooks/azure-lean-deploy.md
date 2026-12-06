@@ -31,7 +31,7 @@ below use these names.
 | SSH | `ssh <ADMIN_USER>@<PUBLIC_IP>` |
 | Open ports | 22, 80, 443 (Azure NSG) — nothing else is reachable from outside |
 | Stack location | `/home/<ADMIN_USER>/LaunchStack` |
-| OCR | `<DOCINTEL_NAME>` — Azure Document Intelligence, S0 (pay per page), see [OCR](#ocr-azure-document-intelligence) |
+| OCR | `<DOCINTEL_NAME>` — Azure Document Intelligence, S0 (pay per page). It reads every PDF and image; there is no docling-serve on this VM, so the fallback is the PDF's own text layer — see [OCR](#ocr-azure-document-intelligence) |
 | Secrets | Key Vault `<VAULT_NAME>` |
 | Backups | Storage account `<BACKUP_ACCOUNT>`, container `db-backups`, 30-day retention |
 
@@ -94,10 +94,13 @@ az vm list-skus -l eastus2 --resource-type virtualMachines --query \
   "[?!restrictions[0]].name" -o tsv | sort -u
 ```
 
-Then provision OCR (S0) and the backup storage account. Use S0, not the free
-F0 tier: F0 analyzes only the **first two pages** of each document, so a
-scanned book (or, with `OCR_PDF_STRATEGY=provider-first`, any book) would be
-indexed as two pages.
+Then provision OCR (S0) and the backup storage account. Use **S0**, not the
+free F0 tier: Azure reads every PDF and image, and F0 analyzes only the
+**first two pages of each document** (and 500 pages a month) — it looks like it
+works on a short test file and silently truncates everything real. The worker
+falls back to a PDF's own text layer when that holds more, but a scanned book
+is indexed as two pages. The production resource was moved F0 → S0 on
+2026-10-17.
 
 ```bash
 az provider register --namespace Microsoft.CognitiveServices   # once per subscription
@@ -163,11 +166,16 @@ three):
 **Lean-stack specifics:**
 
 ```bash
-OCR_DEFAULT_PROVIDER=AZURE
+# OCR: with the endpoint and key set, every PDF and image is read by Azure
+# first (provider-first, the default; Docling next, then the text layer).
+# Pinning OCR_DEFAULT_PROVIDER=AZURE is optional and changes nothing here. The
+# VM runs no docling-serve, so a failed Azure read falls back to the PDF's text
+# layer — a scan keeps the error and is retried; Docling as the fallback needs
+# `--profile ocr` (see "Scaling up later").
 AZURE_DOC_INTELLIGENCE_ENDPOINT=https://<name>.cognitiveservices.azure.com/
 AZURE_DOC_INTELLIGENCE_KEY=<key>          # az cognitiveservices account keys list
 # Optional, see "OCR: Azure Document Intelligence" below:
-# OCR_PDF_STRATEGY=provider-first           # every PDF through Azure (default: text layer first)
+# OCR_PDF_STRATEGY=text-layer-first         # only scans through Azure (default: every PDF)
 # AZURE_DOC_INTELLIGENCE_MODEL=prebuilt-read  # text-only, ~1/7 the price (default: prebuilt-layout)
 
 # SSRF allowlists must include the public files origin, or the document
@@ -176,6 +184,10 @@ CONVERTER_ALLOWED_FETCH_ORIGINS=http://app:3000,http://seaweedfs:8333,https://fi
 ADEU_ALLOWED_FETCH_ORIGINS=http://app:3000,http://seaweedfs:8333,https://files.$DOMAIN
 
 DEPLOYMENT_MODE=self-hosted
+
+# Optional: in-app bug reports and feature requests. Off until someone triages.
+# FEEDBACK_ADMIN_EMAILS=you@example.com
+# FEEDBACK_WEBHOOK_URL=https://hooks.slack.com/services/…   # one line per new report
 ```
 
 **Inngest runs on the VM.** The two Inngest keys above drive a self-hosted
@@ -252,7 +264,9 @@ curl -s -X POST http://127.0.0.1:8288/v0/gql -H 'content-type: application/json'
 
 The last command should print `"name":"pdr-ai"`, `"url":"http://worker:8020/api/inngest"`,
 `"connected":true` and `"error":null` within a minute of the worker becoming
-healthy. More checks are in [Background jobs](#background-jobs-self-hosted-inngest).
+healthy. On a fresh install the boot sync registers every function; after an
+update, re-sync by hand as shown in [Deploying updates](#deploying-updates).
+More checks are in [Background jobs](#background-jobs-self-hosted-inngest).
 
 Then in a browser:
 
@@ -281,6 +295,38 @@ ssh <ADMIN_USER>@<PUBLIC_IP> 'cd LaunchStack && git pull && \
 services when their sources changed. After changing `.env`, add
 `--force-recreate app worker` — Compose does not restart containers for env
 changes on its own.
+
+**Then re-sync the worker's functions with Inngest.** Once the new worker is
+healthy, have it register itself, and check the server's list:
+
+```bash
+docker exec pdr_ai_v2-worker node -e "fetch('http://localhost:8020/api/inngest',{method:'PUT'}).then(r=>r.text()).then(console.log)"
+# {"message":"Successfully registered","modified":true}   ← the server's list was stale and is now current
+# {"message":"Successfully registered","modified":false}  ← it was already current
+
+curl -s -X POST http://127.0.0.1:8288/v0/gql -H 'content-type: application/json' \
+  -d '{"query":"{ apps { url error connected functionCount functions { slug } } }"}'
+```
+
+Expect `"url":"http://worker:8020/api/inngest"`, `"connected":true`,
+`"error":null`, and the slug of every function the release added
+(`pdr-ai-<function id>`). The 60-second poll alone can leave new functions
+unregistered for good, and their events then trigger nothing; see
+[Background jobs](#background-jobs-self-hosted-inngest).
+
+**Releases whose migration changes an index the running app writes through**
+need the app and worker stopped first, or the old containers fail those
+writes until they are replaced. `notion_per_user_connections` is one: it
+narrows the per-member connection index to Gmail, and the old app's Gmail
+connect no longer matches it (a Notion connect from the old app would also
+be stored without an owner). For such a release:
+
+```bash
+C="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env"
+$C pull app worker && $C stop app worker && $C up -d --build
+```
+
+`up` runs `migrate` to completion before it starts the new app and worker.
 
 ---
 
@@ -330,29 +376,36 @@ dashes, so the reverse mapping is unambiguous.
 
 ## OCR: Azure Document Intelligence
 
-Three settings decide how documents are read. All three are plain `.env`
-values (stored in Key Vault like the rest, see
-[Secrets](#secrets-azure-key-vault)); none is a default baked into the
-repository, so a self-hosted install keeps the free text-layer path unless
-its operator opts in.
+OCR is on whenever an engine can run: the Azure endpoint and key alone make
+Azure read every PDF and image. Three optional settings change that. All
+three are plain `.env` values (stored in Key Vault like the rest, see
+[Secrets](#secrets-azure-key-vault)). With no OCR engine configured at all,
+PDFs are read from their own text layer, free, and scanned pages come out
+blank.
 
 | Variable | Values | Effect |
 |---|---|---|
-| `OCR_DEFAULT_PROVIDER` | `AZURE` (lean stack), `DOCLING`, `LANDING_AI`, `DATALAB`, `NATIVE_PDF` | Which OCR service reads documents that need OCR. |
-| `OCR_PDF_STRATEGY` | `text-layer-first` (default), `provider-first` | `text-layer-first` reads a PDF's own text when it has one, free and in seconds, and sends only scans to OCR. `provider-first` sends **every** PDF to the provider. |
+| `OCR_DEFAULT_PROVIDER` | unset (lean stack), `AZURE`, `DOCLING`, `LANDING_AI`, `DATALAB`, `NATIVE_PDF` | Unset, documents go to the first engine that can run, in the order Azure → Docling (only while docling-serve answers) → Landing AI → Datalab. A pinned engine goes first when it can run. `NATIVE_PDF` keeps PDFs on their text layer unless someone picks a provider. |
+| `OCR_PDF_STRATEGY` | `provider-first` (default), `text-layer-first` | `provider-first` sends **every** PDF to that engine, so tables, multi-column layouts, and scanned pages inside otherwise digital PDFs are read properly. `text-layer-first` opts out: a PDF's own text is read when it has one, free and in seconds, and only scans go to OCR. |
 | `AZURE_DOC_INTELLIGENCE_MODEL` | `prebuilt-layout` (default), `prebuilt-read` | Layout adds tables and reading order. Read is text only and costs about a seventh as much. |
 
-Choose `provider-first` when documents carry tables or multi-column layouts,
-or scanned pages inside otherwise digital PDFs, that a text layer reads
-poorly. Each PDF then costs Azure pages and takes a minute or two instead of
+Choose `text-layer-first` when cost or speed matters more than layout: under
+the default each PDF costs Azure pages and takes a minute or two instead of
 seconds.
 
-**Fallback (`provider-first`).** If Azure fails, the worker reads the PDF's own text layer
-instead (`NATIVE_PDF`), so the document still indexes. A scanned PDF has no
-text layer, so for a scan the Azure error stands and the outbox retries it
-(see [`docs/runbooks/outbox.md`](./outbox.md)). The worker logs
-`[Normalize] AZURE failed, reading the PDF's text layer instead: …` whenever it
-falls back.
+**Fallback.** If Azure fails, the worker tries the next engine that can run
+(Docling, once `--profile ocr` runs docling-serve and it answers), then reads
+the PDF's own text layer (`NATIVE_PDF`), so the document still indexes. A
+scanned PDF has no text layer, so for a scan the error stands and the outbox
+retries it (see [`docs/runbooks/outbox.md`](./outbox.md)). A PDF with some
+scanned pages (an image, no text) is retried too, unless every engine refused
+the file outright (Azure: 400, 413, 415); then its text layer is indexed
+without those pages. Under `text-layer-first` a PDF reaches OCR only because
+its text layer was not enough, so there is no text-layer fallback: the error
+stands. The worker logs `[Normalize] AZURE failed: …` for each engine that
+fails and `… reading the PDF's text layer instead: …` when it falls back, and
+the document's `ocr_metadata.ocrRouting` records the provider routing chose,
+the one that read it, and every attempt with its error.
 
 **Before falling back, the adapter retries.** A 429 or 5xx on submit is retried
 up to four times, waiting as long as Azure's `Retry-After` asks (otherwise 2, 5,
@@ -393,6 +446,13 @@ New uploads use it; documents already indexed keep the text they were read
 with until they are re-uploaded.
 
 ```bash
+# Documents a different provider read than the one routing chose, and why
+docker exec pdr_ai_v2-postgres psql -U postgres -d pdr_ai_v2 -c \
+  "SELECT id, ocr_provider, ocr_metadata->'ocrRouting'->>'requestedProvider' AS requested,
+          ocr_metadata->'ocrRouting'->'attempts' AS attempts
+   FROM pdr_ai_v2_document WHERE ocr_metadata->'ocrRouting'->>'fellBack' = 'true'
+   ORDER BY id DESC LIMIT 20"
+
 # Which provider read recent documents (NATIVE_PDF = text layer, AZURE = OCR)
 docker exec pdr_ai_v2-postgres psql -U postgres -d pdr_ai_v2 -c \
   "SELECT created_at::date, payload->'payload'->>'provider' AS provider, count(*),
@@ -407,8 +467,11 @@ docker exec pdr_ai_v2-postgres psql -U postgres -d pdr_ai_v2 -c \
 
 Members connect Notion from **Add source › Notion**: one click, Notion's own
 consent screen (with Notion's page picker), and the picked pages sync into
-`Notion/<workspace>` every 15 minutes. For that button to work, the
-deployment needs one **public** Notion connection. This is a one-time setup.
+`Notion/<workspace>` every 15 minutes. Each connection belongs to the member
+who made it, as with Gmail: anyone who can add files may connect, only they
+see the connection, and its folder is private to them until they share it.
+For that button to work, the deployment needs one **public** Notion
+connection. This is a one-time setup.
 Design notes: [`docs/design/notion-connector.md`](../design/notion-connector.md).
 
 1. **Create the connection.** At
@@ -438,8 +501,9 @@ Design notes: [`docs/design/notion-connector.md`](../design/notion-connector.md)
    ```
 
 3. **Deploy and load it on the VM.** The code ships in the images, and the
-   `notion_connector` migration applies through the one-shot `migrate`
-   service as usual:
+   `notion_connector` and `notion_per_user_connections` migrations apply
+   through the one-shot `migrate` service (stop the app and worker first the
+   first time — see [Deploying updates](#deploying-updates)):
 
    ```bash
    cd LaunchStack && git pull
@@ -471,6 +535,9 @@ Design notes: [`docs/design/notion-connector.md`](../design/notion-connector.md)
 | "The sync was requested … still hasn't started" | The worker or Inngest is down; see [Background jobs](#background-jobs-self-hosted-inngest). |
 | Card says access was revoked | The member removed LaunchStack in Notion, or the grant expired. **Reconnect** on the card. |
 | Some pages are missing | Only pages shared with the connection sync. **Choose pages** on the card reopens Notion's picker. |
+| "That Notion account is already connected by someone else" | Another member already connected with that Notion login. Connect with your own Notion account. The member who connected it can disconnect it from Add source › Notion. Removing a member from the workspace deletes and revokes their Notion and Gmail connections. |
+| A teammate can't see my Notion pages | They are in your private `Notion/<workspace>` folder. Share the folder with them. |
+| Card says "Paused: you can no longer add files" | Your role lost upload access. An admin can give it back; until then you can still disconnect. |
 
 Obsidian needs no setup: **Add source › Obsidian** imports a vault in the
 browser, and nothing leaves the deployment.
@@ -553,10 +620,16 @@ How it fits together:
   the same two values, in signed mode (`INNGEST_DEV` empty,
   `INNGEST_BASE_URL=http://inngest:8288`). A request with any other key gets
   a 401.
-- **Registration is automatic.** The server syncs
-  `http://worker:8020/api/inngest` at boot and re-checks every 60 seconds, so
-  new or changed functions in a worker redeploy are live within a minute. There
-  is nothing to register by hand, and Caddy no longer routes `/api/inngest`.
+- **Registration happens at boot; re-sync after every deploy.** The server
+  syncs `http://worker:8020/api/inngest` when it starts and polls it every 60
+  seconds (`--poll-interval=60`), but the poll does not reliably pick up new
+  functions from a redeployed worker. On 2026-11-14 the worker restarted with
+  17 new functions and the server kept listing the old 29 for over five
+  minutes, so Extract, Scenarios v2 and the Microsoft 365 syncs could never
+  have been triggered. Ask the worker to register itself after each deploy
+  (see [Deploying updates](#deploying-updates)). It is idempotent, and
+  `INNGEST_SERVE_HOST` makes it register `http://worker:8020` whichever
+  address the request came in on. Caddy does not route `/api/inngest`.
 - **Isolation.** The server and its Redis sit on their own Docker network
   (`inngest`) shared only with `app`, `worker` and `db`. Gotenberg and the
   document services, which fetch user-supplied URLs, cannot resolve it.
@@ -808,17 +881,20 @@ alive, or rewrite `document_versions.url` if you migrate before real traffic.
 
 - **Whisper back on-box:** `--profile whisper` plus
   `TRANSCRIPTION_PROVIDER=sidecar`. Budget ~1.5 GB.
-- **Docling back on-box:** `--profile ocr` plus `OCR_DEFAULT_PROVIDER=DOCLING`
-  and `DOCLING_SERVE_URL=http://docling-serve:5001`. Budget ~1.2 GB. Without
-  Docling (the lean default, `DOCLING_SERVE_URL` empty), complex PDFs go to the
-  OCR provider and the worker converts Word, PowerPoint, and Excel files itself
-  with mammoth/SheetJS. Before this was the default, the converter pointed at a
-  `docling-serve` that was not running, and every Office upload failed with
-  `docling-serve request failed: fetch failed`.
+- **Docling back on-box:** `--profile ocr` plus
+  `DOCLING_SERVE_URL=http://docling-serve:5001`. Once docling-serve answers
+  its health check the converter offers it as Azure's fallback automatically;
+  set `OCR_DEFAULT_PROVIDER=DOCLING` only to make it read first. Budget
+  ~1.2 GB. Without Docling (the lean default, `DOCLING_SERVE_URL` empty),
+  scans go to Azure alone and the worker converts Word, PowerPoint, and Excel
+  files itself with mammoth/SheetJS. Before this was the default, the
+  converter pointed at a `docling-serve` that was not running, and every
+  Office upload failed with `docling-serve request failed: fetch failed`.
 - Either one needs a bigger VM first: stop it, `az vm resize -g <RESOURCE_GROUP>
   -n <VM_NAME> --size Standard_D4as_v7` (16 GB), start it.
 - **Document Intelligence** on F0 (only an older install would still be on it)
-  analyzes two pages per document. Upgrade in place:
+  analyzes two pages per document and caps at 500 pages/month. Upgrade in
+  place (done for production on 2026-10-17):
   `az cognitiveservices account update -n <DOCINTEL_NAME> -g <RESOURCE_GROUP> --sku S0`.
   On S0, a sustained burst of 429s means the 15-per-second submit limit; raise
   it with a support request ("Quota or usage validation").
@@ -889,7 +965,7 @@ to that error at call time.
 | Managed disk (64 GB StandardSSD) | ~$5 |
 | Static public IP | ~$4 |
 | Backup storage (Cool, small) | ~$1 |
-| Document Intelligence S0 | per page OCR'd: $10 per 1,000 (layout) or $1.50 per 1,000 (read) |
+| Document Intelligence S0 | per page OCR'd: $10 per 1,000 (layout) or $1.50 per 1,000 (read) — every PDF and image is read by default, so it scales with pages ingested |
 | **Total** | **~$72 + OCR pages** |
 
 After a month of stable running, a 1-year reservation or savings plan takes the
@@ -901,18 +977,26 @@ enough to cover this for over a year.
 
 ## Relationship to Vercel
 
-`apps/landing` (the marketing site) is a separate application with no deploy
-pipeline in this repo, and it is deliberately **not** part of a self-hosted
-deployment. Keeping it on Vercel is the intended split:
+Nothing in this stack runs on Vercel. `apps/landing` (the marketing site) is a
+separate application built as a static export: the overlay's `landing` service
+builds it on the VM (`apps/landing/Dockerfile`) into a Caddy image that holds
+only the exported files, with no Node process, and `docker/Caddyfile.prod`
+serves it at `home.$DOMAIN`. `home.<ip>.sslip.io` resolves like the other two
+names; with your own domain it needs its own A record.
 
-- `example.com` → landing site on Vercel
-- `app.example.com` → this stack on the Azure VM
+- `home.app.example.com` → landing site, the `landing` container on this VM
+- `app.example.com` → the app on this VM
 
-Point the landing site's sign-in links at the app with `NEXT_PUBLIC_APP_URL`,
-and set `LANDING_PUBLIC_URL` on the app to the landing origin (a runtime
-variable, so the CI-built image picks it up; `NEXT_PUBLIC_SITE_URL` would
-need a rebuild). On a self-hosted instance `/` redirects to `/signin`, so the app never tries to serve
-marketing pages itself.
+The site's two origins are fixed when it is built: the overlay passes
+`NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL` as build arguments, so
+changing one means `up -d --build landing`. The app finds the site through
+`LANDING_PUBLIC_URL` (a runtime variable, so the CI-built image picks it up;
+the overlay defaults it to `https://home.$DOMAIN`). To host the site somewhere
+else instead, build it with those two variables set, serve `apps/landing/out`
+from a static host that maps `/pricing` to `pricing.html`
+(`apps/landing/Caddyfile` has the rules), and point `LANDING_PUBLIC_URL` at it.
+On a self-hosted instance `/` redirects to `/signin`, so the app never tries to
+serve marketing pages itself.
 
 Running `apps/web` **on** Vercel is a different architecture, not a config flag:
 Postgres, the S3 endpoint, and all three compute services would have to be

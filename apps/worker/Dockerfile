@@ -19,6 +19,7 @@ COPY patches ./patches
 COPY apps/web/package.json ./apps/web/package.json
 COPY apps/worker/package.json ./apps/worker/package.json
 COPY packages/runtime/package.json ./packages/runtime/
+COPY packages/scheduler/package.json ./packages/scheduler/
 COPY packages/evidence/package.json ./packages/evidence/
 COPY packages/store/package.json ./packages/store/
 COPY packages/llm/package.json ./packages/llm/

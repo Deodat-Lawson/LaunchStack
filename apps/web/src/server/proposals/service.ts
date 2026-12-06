@@ -504,9 +504,16 @@ export async function exportApplication(
         throw fail("nothingWritten", 409, { code: "nothing_written" });
     const exportedAt = new Date();
     const creationKey = makeApplicationCreationKey(record.id, exportedAt);
-    if (!(await canExportApplication({ ...ctx, creationKey, sections })))
+    if (
+        !(await canExportApplication({
+            ...ctx,
+            creationKey,
+            requestDocumentId: record.requestDocumentId,
+            sections,
+        }))
+    )
         throw new ProposalsError(
-            "This application cannot be exported safely with its current citations and access settings",
+            "Check source access and destination sharing, or redraft answers with unknown sources, before exporting",
             403,
             { code: "export_audience_denied" }
         );

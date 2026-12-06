@@ -30,6 +30,8 @@ interface Props {
     versionId: number | null;
     /** Called after any CRUD success so the caller can refresh surrounding UI. */
     onChanged?: () => void;
+    /** A new draft supersedes any passage the viewer previously navigated to. */
+    onDraftStart?: () => void;
     /**
      * When set, the panel switches into "new note" draft mode with this anchor
      * pre-populated — used by the PDF viewer when the user highlights text and
@@ -74,6 +76,12 @@ interface Props {
      * makes the pairing work in both directions rather than only outward.
      */
     activeNoteId?: number | null;
+    /**
+     * Changed by the document when it changed the notes itself — a
+     * highlight made, recoloured or removed in the page — so the list
+     * fetches them again.
+     */
+    refreshKey?: number;
 }
 
 /** Trimmed text, or null when there is none worth searching for. */
@@ -87,11 +95,13 @@ export function DocumentNotesPanel({
     documentId,
     versionId,
     onChanged,
+    onDraftStart,
     prefilledAnchor,
     prefilledText,
     onNoteClick,
     onDeleted,
     activeNoteId = null,
+    refreshKey,
 }: Props) {
     const t = useTranslations("notes.panel");
     const [notes, setNotes] = useState<DocumentNote[]>([]);
@@ -102,6 +112,8 @@ export function DocumentNotesPanel({
     /** The note a delete has been asked for, pending the confirm dialog. */
     const [pendingDelete, setPendingDelete] = useState<DocumentNote | null>(null);
     const activeCardRef = useRef<HTMLDivElement | null>(null);
+    const onDraftStartRef = useRef(onDraftStart);
+    onDraftStartRef.current = onDraftStart;
 
     const ordered = useMemo(() => orderNotesForReading(notes), [notes]);
 
@@ -136,10 +148,19 @@ export function DocumentNotesPanel({
         void fetchNotes();
     }, [fetchNotes]);
 
+    // The first value is the mount, which the fetch above already covers.
+    const seenRefreshKey = useRef(refreshKey);
+    useEffect(() => {
+        if (seenRefreshKey.current === refreshKey) return;
+        seenRefreshKey.current = refreshKey;
+        void fetchNotes();
+    }, [refreshKey, fetchNotes]);
+
     // Open the editor automatically when the parent hands us a selection
     // captured from the PDF viewer.
     useEffect(() => {
         if (!prefilledAnchor) return;
+        onDraftStartRef.current?.();
         setDraft({
             id: "new",
             title: "",
@@ -155,6 +176,7 @@ export function DocumentNotesPanel({
 
     useEffect(() => {
         if (!prefilledText) return;
+        onDraftStartRef.current?.();
         setDraft({
             ...EMPTY_DRAFT,
             id: "new",
@@ -169,6 +191,7 @@ export function DocumentNotesPanel({
     }, [prefilledText]);
 
     const startNewDraft = () => {
+        onDraftStart?.();
         setDraft({ ...EMPTY_DRAFT, id: "new" });
         setError(null);
     };
@@ -176,7 +199,12 @@ export function DocumentNotesPanel({
     const startEditDraft = (note: DocumentNote) => {
         const anchor = note.anchor as NoteAnchorLite | null;
         const primary = anchor?.primary as
-            | { kind?: string; page?: number; quads?: Array<[number, number, number, number]> }
+            | {
+                  kind?: string;
+                  page?: number;
+                  quads?: Array<[number, number, number, number]>;
+                  color?: unknown;
+              }
             | undefined;
         setDraft({
             id: note.id,
@@ -192,6 +220,8 @@ export function DocumentNotesPanel({
             anchorQuote: anchor?.quote?.exact ?? "",
             anchorPage: primaryPageOfAnchor(anchor)?.toString() ?? "",
             anchorQuads: Array.isArray(primary?.quads) ? primary.quads : [],
+            // A highlight keeps its colour through an edit.
+            anchorColor: typeof primary?.color === "string" ? primary.color : undefined,
         });
         setError(null);
     };

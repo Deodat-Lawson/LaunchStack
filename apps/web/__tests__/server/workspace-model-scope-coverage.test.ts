@@ -54,7 +54,7 @@ const SCANNED = [
  * entity extraction) from the same scope.
  */
 const CHAT_CALL =
-    /\b(resolveConfiguredChatModel|resolveConfiguredChatRoute|resolveChatModel|resolveChatRoute|generateStructured|invokeToolStructured|invokeStructured|getConfiguredPublicChatConfig|getPublicChatConfig|getChatModelsConfig|describeChatError|resolveAuxiliaryModel)\s*\(/;
+    /\b(resolveConfiguredChatModel|resolveConfiguredChatRoute|resolveChatModel|resolveAgentChatModel|resolveChatRoute|generateStructured|invokeToolStructured|invokeStructured|getConfiguredPublicChatConfig|getPublicChatConfig|getChatModelsConfig|describeChatError|resolveAuxiliaryModel)\s*\(/;
 
 type Coverage =
     /** Runs only inside these entry points, each of which enters the workspace's scope. */
@@ -67,7 +67,8 @@ type Coverage =
 const API = "apps/web/src/app/api";
 const JOBS = "apps/web/src/server/inngest/functions";
 
-const MARKETING_RUN = `${API}/marketing-pipeline/route.ts`;
+/** The post writer runs off the request: the executor enters the scope in after() and on the worker. */
+const MARKETING_RUN = "apps/web/src/server/marketing/executor.ts";
 const MARKETING_EVALUATE = `${API}/marketing-pipeline/evaluate/route.ts`;
 const MARKETING_REFINE = `${API}/marketing-pipeline/refine/route.ts`;
 /** Every route that drafts an email template (generateTemplate / prepareEmailCampaign). */
@@ -101,14 +102,21 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         "GET: the picker's routes for the caller's workspace; signed out gets the deployment's"
     ),
     [
+        "apps/web/src/server/chat-source-data.ts",
+        {
+            scopedBy: [`${API}/agents/documentQ&A/AIChat/query/route.ts`],
+            note: "ask_each's per-source reads, resolved during the answer's tool loop",
+        },
+    ],
+    [
         "apps/web/src/server/ask-starters/index.ts",
         { scopedBy: [`${API}/ask/starters/route.ts`], note: "GET /api/ask/starters" },
     ],
     [
         "apps/web/src/server/assistant-conversations/follow-up-model.ts",
         {
-            scopedBy: [`${API}/mcp/route.ts`],
-            note: "save_conversation over MCP; the follow-up runs in after(), which keeps the scope",
+            scopedBy: [`${API}/mcp/route.ts`, `${JOBS}/assistantConversationFollowUp.ts`],
+            note: "save_conversation over MCP; the follow-up runs in after() (which keeps the scope) or on the worker, scoped inside the generate step",
         },
     ],
 
@@ -126,16 +134,6 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
             note: "route POST; the job's run-analysis step with the document's company",
         },
     ]),
-
-    // --- Document drafting ------------------------------------------------
-    self(`${API}/document-generator/generate/route.ts`, "POST body after auth"),
-    self(`${API}/document-generator/grammar/route.ts`, "POST body after auth"),
-    self(`${API}/document-generator/initialize/route.ts`, "POST body after auth"),
-    self(
-        `${API}/document-generator/legal-chat/route.ts`,
-        "POST: legalChat() in scope, its catch too, so failures are worded for the right endpoint"
-    ),
-    self(`${API}/document-generator/outline/route.ts`, "POST body after auth"),
 
     // --- Notes, meetings, company profile, Vantage --------------------------
     [
@@ -182,6 +180,14 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         { scopedBy: [`${JOBS}/founderWeeklyReview.ts`], note: "generation job, step generate" },
     ],
     self(`${JOBS}/repoExplainerJob.ts`, "step explain, under the event's company"),
+
+    [
+        "packages/scheduler/src/agent.ts",
+        {
+            scopedBy: [`${JOBS}/schedulerRun.ts`],
+            note: "a scheduled run's agent phases: the plan and finish steps of scheduler-run and the execute step of scheduler-child-task, each under the run's company",
+        },
+    ],
 
     // --- Document ingestion (resolveAuxiliaryModel) ---------------------------
     [
@@ -253,6 +259,13 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         { scopedBy: [CLIENT_PROSPECTOR_JOB], note: "run-pipeline step" },
     ],
     [
+        "pipelines/src/distribution/judge.ts",
+        {
+            scopedBy: [DISTRIBUTION_JOB, "apps/web/src/server/prospects/keyless-run.ts"],
+            note: "the shortlist's fit check, inside the prepare step or the keyless run's scope",
+        },
+    ],
+    [
         "pipelines/src/distribution/plan.ts",
         { scopedBy: [DISTRIBUTION_JOB], note: "prepareRun in the prepare step" },
     ],
@@ -293,6 +306,20 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         },
     ],
     [
+        "apps/web/src/server/mindmap/generate.ts",
+        {
+            scopedBy: [`${API}/mindmaps/generate/route.ts`, `${API}/mindmaps/expand/route.ts`],
+            note: "Generate with AI and Expand with AI: POST body after auth, counted as the mindmap feature",
+        },
+    ],
+    [
+        "apps/web/src/server/extraction/documents.ts",
+        {
+            scopedBy: ["apps/web/src/server/extraction/executor.ts", `${JOBS}/extractionRun.ts`],
+            note: "the engine's extract and vision ports: inline tables scope each unit in driveTable (after()); the worker scopes inside each unit step",
+        },
+    ],
+    [
         "pipelines/src/repo-explainer/llm.ts",
         { scopedBy: [`${API}/repo-explainer/route.ts`], note: "POST body after auth" },
     ],
@@ -310,7 +337,14 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
     // --- Deliberately unscoped ----------------------------------------------
     [
         "apps/web/src/server/settings/models.ts",
-        { unscoped: "Settings › Models shows the deployment's default models" },
+        { unscoped: "Models & usage › Models shows the deployment's default models" },
+    ],
+    [
+        "apps/web/src/server/workspace-models/scope.ts",
+        {
+            unscoped:
+                "describes each model a workspace offers in Ask by passing that model's own config (loadWorkspaceOfferedModels); never reads the ambient scope",
+        },
     ],
     [
         "apps/web/src/server/workspace-models/probe.ts",
@@ -414,8 +448,18 @@ const NO_MODEL_CALL: Record<string, string> = {
             "reads and edits prospect rows or answers 409; the service reaches the email pipeline only for draftOutreach (prospects/outreach)",
         ])
     ),
+    [`${API}/marketing-pipeline/runs/route.ts`]:
+        "POST only queues a post-writer run (the executor scopes it in after() or on the worker); the barrel import is for its input schema",
     [`${API}/client-prospector/route.ts`]:
         "POST only queues client-prospector/run.requested (the job scopes run-pipeline); the barrel import is for its input schema",
+    [`${API}/scenarios/route.ts`]:
+        "POST accepts a run and hands it to startV2Run (the v2 executor scopes each unit in after(), the worker inside scenarioRunV2); GET lists rows. The v2 service reaches the model only through the evidence module's barrel import",
+    [`${API}/scenarios/[id]/provenance/route.ts`]:
+        "reads a finished run's manifest, spec and graph snapshot; the barrel import behind the evidence module is for buildEvidence and types",
+    [`${API}/scenarios/[id]/trace/route.ts`]:
+        "reads a run's recorded trace and progress rows; nothing is generated",
+    [`${API}/scenarios/[id]/replay/route.ts`]:
+        "replayRun re-derives rounds from stored checkpoints and reports modelCalls: 0; no model is called",
     [`${API}/trend-search/route.ts`]:
         "POST only queues trend-search/run.requested (the job scopes run-pipeline); the barrel import is for its input schema",
     [`${API}/distribution/runs/route.ts`]:
@@ -424,8 +468,6 @@ const NO_MODEL_CALL: Record<string, string> = {
         "sample and keyless runs use fixture or keyless ports (no model); live runs queue distribution/run.requested, whose steps scope",
     [`${API}/company/onboarding/route.ts`]:
         "saves profile facts; the reassembly it asks for enters the scope itself in company-profile/service's after()",
-    [`${API}/document-generator/research/route.ts`]:
-        "takes getEmbeddings from the Q&A services barrel; Exa, arXiv and retrieval only, no chat model",
     [`${API}/email-campaigns/[campaignId]/route.ts`]: "getCampaign reads rows",
     [`${API}/email-campaigns/[campaignId]/approve/route.ts`]:
         "approveEmailCampaign records a human approval of an existing version; nothing is generated",
@@ -443,6 +485,10 @@ const NO_MODEL_CALL: Record<string, string> = {
         "loadOverview reads rows; only prepareWeek (vantage/agendas) resolves a model",
     [`${API}/vantage/triage/route.ts`]:
         "loadTriage reads rows; only prepareWeek (vantage/agendas) resolves a model",
+    [`${API}/accelerators/programs/[id]/similar/route.ts`]:
+        "loadSimilarCompanies reads the stored org profile and past companies and embeds the profile with the env-configured embedding endpoint; no chat model",
+    "apps/worker/src/main.ts":
+        "builds the scheduler to run its loop (tick, dispatch outbox, reconciler): SQL and event sends only. A run's agent phases execute in schedulerRun's steps, which enter the scope",
 };
 
 /**

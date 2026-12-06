@@ -1,10 +1,12 @@
 import { SHORTCUT_COMMANDS_BY_ID, formatKeys } from "~/lib/shortcuts/commands";
 import { useMemo, type ComponentType } from "react";
 import { useTranslations } from "next-intl";
+import type { OfferedModelPick } from "~/lib/ai/model-picks";
 import type { Permission } from "~/lib/authz/permissions";
 import type { ChatPassage } from "~/lib/chat-passages";
-import type { ChatCreatedSource } from "~/lib/chat-turns";
+import type { ChatCreatedSource, ChatTurnStep } from "~/lib/chat-turns";
 import type { SourceProcessingView } from "~/lib/source-progress";
+import type { SourceExternalLink } from "~/lib/source-external-link";
 // Icons: lucide-react for glyphs, ~/components/icons/brand for brand marks.
 import {
     AppWindow as IconArtifact,
@@ -13,21 +15,24 @@ import {
     Network as IconMindmap,
     AudioLines as IconAudio,
     Zap as IconBolt,
+    Briefcase as IconWorkspace,
     Building2 as IconBuilding,
     ChartColumn as IconChart,
     File as IconFile,
+    FilePen as IconFilePen,
     Folder as IconFolder,
     Globe as IconGlobe,
     HandCoins as IconInvestors,
+    KeyRound as IconKey,
     PenLine as IconProposals,
     Rocket as IconAccelerators,
     Link as IconLink,
     Megaphone as IconMegaphone,
+    MessageSquareText as IconFeedback,
     ClipboardList as IconPaste,
-    Pen as IconPen,
     Settings as IconSettings,
     Shield as IconShield,
-    Sparkles as IconSparkle,
+    Table2 as IconExtract,
     Users as IconUsers,
     UsersRound as IconTeam,
     Video as IconVideo,
@@ -35,12 +40,13 @@ import {
     Workflow as IconWorkflow,
 } from "lucide-react";
 import {
-    IconGoogleDocs,
     IconDropbox,
     IconDrive,
     IconGithub,
     IconGmail,
+    IconMicrosoft,
     IconNotion,
+    IconOutlook,
     IconObsidian,
     IconSlack,
     IconYoutube,
@@ -56,6 +62,7 @@ export type SourceTypeId =
     | "github"
     | "notion"
     | "gmail"
+    | "outlook"
     | "drive"
     | "slack"
     | "dropbox"
@@ -78,6 +85,7 @@ export const SOURCE_META: Record<SourceTypeId, SourceMeta> = {
     github: { label: "GitHub", Icon: IconGithub, color: "oklch(0.35 0.01 280)" },
     notion: { label: "Notion", Icon: IconNotion, color: "oklch(0.35 0.01 280)" },
     gmail: { label: "Gmail", Icon: IconGmail, color: "oklch(0.55 0.18 25)" },
+    outlook: { label: "Outlook", Icon: IconOutlook, color: "oklch(0.55 0.15 250)" },
     drive: { label: "Drive", Icon: IconDrive, color: "oklch(0.6 0.15 140)" },
     slack: { label: "Slack", Icon: IconSlack, color: "oklch(0.55 0.17 330)" },
     dropbox: { label: "Dropbox", Icon: IconDropbox, color: "oklch(0.55 0.17 240)" },
@@ -197,10 +205,18 @@ export interface WorkspaceSource {
     pending?: boolean;
     /** Limited to people with an explicit grant, not the whole workspace. */
     restricted?: boolean;
+    /** It has a live public link anyone can open without signing in (ADR-016). */
+    publicLink?: boolean;
     /** The caller's access; absent for rows the server has not described (staged uploads, older servers). */
     access?: ItemAccessView;
     /** Who added it, when a person did. */
     addedBy?: SourceAddedBy | null;
+    /**
+     * Where it opens outside LaunchStack: its origin (Drive, Notion, the
+     * website…) or the stored file in a browser tab. Absent for mindmaps,
+     * staged uploads and rows from an older server.
+     */
+    externalLink?: SourceExternalLink | null;
 }
 
 export interface WorkspaceFolder {
@@ -260,11 +276,19 @@ export interface ThreadMessage {
     id?: string;
     createdAt?: string;
     status?: "streaming" | "complete" | "stopped" | "error";
+    /**
+     * Why a failed answer was refused, when the server said: at an AI limit
+     * (`ai_allowance_reached`) a retry cannot succeed, so none is offered.
+     * Kept in memory only; the session store does not carry it.
+     */
+    failureCode?: "ai_allowance_reached";
     stage?: string;
     reasoning?: string;
-    /** When the last reasoning arrived, from the start of the turn: how long it thought. */
-    thoughtMs?: number;
     elapsedMs?: number;
+    /** The answer's work, shown in its thinking trace. */
+    steps?: ChatTurnStep[];
+    /** Time from the send to the answer's first word ("Thought for 4s"). */
+    thoughtMs?: number;
     send?: ComposerSend;
     role: "user" | "assistant";
     text: string;
@@ -313,10 +337,13 @@ export interface ComposerSend {
     /** The agent this turn is addressed to; null = the workspace's default assistant. */
     agentKey: string | null;
     modelRoute?: "default" | "fast" | "reasoning" | "vision";
+    /** An offered workspace model answering on the main route (`~/lib/ai/model-picks`). */
+    modelKey?: string;
     reasoningEffort?: string;
     chatMode?: "default" | "plan";
     followUp?: "queue" | "interrupt";
-    modelRoutes?: ("default" | "fast" | "reasoning" | "vision")[];
+    /** Compare mode: routes, and `model:<key>` picks, answered side by side. */
+    modelRoutes?: ("default" | "fast" | "reasoning" | "vision" | OfferedModelPick)[];
     threadRefs?: string[];
     /** Passages selected in a document and asked about; never pasted into `text`. */
     passages?: ChatPassage[];
@@ -350,12 +377,15 @@ export interface DemotedFeature {
     label: string;
     Icon: ComponentType<IconProps>;
     kbd?: string;
-    desc: string;
+    /** The row's second line; left out where it would only repeat the label. */
+    desc?: string;
     href: string;
+    /** Permission the row's action needs; without it the row is left out. */
+    requires?: Permission;
 }
 
 /**
- * Quick links for the ⌘K command palette (draft, rewrite, notebooks, etc.).
+ * Quick links for the ⌘K command palette (knowledge, workflows, notebooks, etc.).
  * Each links to a real employer route.
  */
 export const DEMOTED_FEATURES: readonly DemotedFeature[] = [
@@ -388,27 +418,11 @@ export const DEMOTED_FEATURES: readonly DemotedFeature[] = [
         href: "/employer/documents?feature=team",
     },
     {
-        id: "draft",
-        label: "Draft",
-        Icon: IconPen,
-        kbd: formatKeys(SHORTCUT_COMMANDS_BY_ID.get("feature.draft")!.defaultKeys),
-        desc: "Generate a new document with AI",
-        href: "/employer/documents?feature=draft",
-    },
-    {
-        id: "rewrite",
-        label: "Rewrite",
-        Icon: IconSparkle,
-        kbd: formatKeys(SHORTCUT_COMMANDS_BY_ID.get("feature.rewrite")!.defaultKeys),
-        desc: "Improve existing content",
-        href: "/employer/documents?feature=rewrite",
-    },
-    {
+        // A "coming soon" pane: nothing to describe yet.
         id: "workflows",
         label: "Workflows",
         Icon: IconWorkflow,
         kbd: formatKeys(SHORTCUT_COMMANDS_BY_ID.get("feature.workflows")!.defaultKeys),
-        desc: "Automate recurring tasks across your sources",
         href: "/employer/documents?feature=workflows",
     },
     {
@@ -438,7 +452,7 @@ export const DEMOTED_FEATURES: readonly DemotedFeature[] = [
         id: "growth",
         label: "Growth",
         Icon: IconGrowth,
-        desc: "Brand and Prospects in one app: schedule and publish posts, find the companies that would buy, run the deals",
+        desc: "Prospects and Brand (beta) in one app: find the companies that would buy, run the deals, schedule and publish posts",
         href: "/employer/documents?feature=growth",
     },
     {
@@ -470,6 +484,13 @@ export const DEMOTED_FEATURES: readonly DemotedFeature[] = [
         href: "/employer/documents?feature=scenarios",
     },
     {
+        id: "extract",
+        label: "Extract",
+        Icon: IconExtract,
+        desc: "Pull the same fields out of many files into one table",
+        href: "/employer/documents?feature=extract",
+    },
+    {
         id: "proposals",
         label: "Proposals",
         Icon: IconProposals,
@@ -498,11 +519,47 @@ export const DEMOTED_FEATURES: readonly DemotedFeature[] = [
         href: "/employer/documents?feature=audit",
     },
     {
-        id: "analytics",
-        label: "Analytics",
+        id: "usage",
+        label: "Models & usage",
         Icon: IconChart,
-        desc: "Documents, queries, and activity",
-        href: "/employer/settings#analytics",
+        desc: "Your numbers, and for admins the workspace's and each person's, its models and API keys",
+        href: "/employer/documents?feature=usage",
+    },
+    {
+        // A screen of Models & usage (`TOOL_ALIASES`): balance, pricing and limits.
+        id: "spending",
+        label: "Spending and limits",
+        Icon: IconChart,
+        desc: "The balance, what each service cost, pricing and per-person AI limits",
+        href: "/employer/documents?feature=usage&at=%2Fspending",
+        requires: "analytics.view",
+    },
+    // Screens of the Workspace tab. Each id is a `TOOL_ALIASES` entry, which
+    // is how picking the row opens the tab on its screen; the href is the
+    // same place as a link.
+    {
+        id: "workspace",
+        label: "Workspace",
+        Icon: IconWorkspace,
+        desc: "Its name and URL, people and access, company profile, agents and integrations",
+        href: "/employer/documents?feature=workspace",
+    },
+    {
+        // A screen of the Workspace tab, so "rename" or "colour" finds it.
+        id: "workspace-general",
+        label: "Rename the workspace",
+        Icon: IconWorkspace,
+        desc: "Name, URL, description, industry, team size and colour",
+        href: "/employer/documents?feature=workspace&at=%2Fgeneral",
+        // Everyone may read General; only those who can change it are offered a rename.
+        requires: "settings.manage",
+    },
+    {
+        id: "settings",
+        label: "Settings",
+        Icon: IconSettings,
+        desc: "Yours alone: account, appearance, shortcuts and privacy",
+        href: "/employer/documents?feature=settings",
     },
     {
         // Not `team`: that is the Team app above, and the palette keys and
@@ -511,14 +568,13 @@ export const DEMOTED_FEATURES: readonly DemotedFeature[] = [
         label: "People and access",
         Icon: IconUsers,
         desc: "Roles, invitations, join links, audit",
-        href: "/employer/settings#people",
+        href: "/employer/documents?feature=workspace&at=%2Fpeople",
     },
     {
         id: "profile",
         label: "Company profile",
         Icon: IconBuilding,
-        desc: "AI-extracted company intel",
-        href: "/employer/settings#company",
+        href: "/employer/documents?feature=workspace&at=%2Fcompany",
     },
     {
         // Not `agents`: that is the Agents app above, and the palette keys
@@ -527,14 +583,18 @@ export const DEMOTED_FEATURES: readonly DemotedFeature[] = [
         label: "Agents & nodes",
         Icon: IconUsers,
         desc: "The meeting roster, and the machines that run it",
-        href: "/employer/settings#agents",
+        href: "/employer/documents?feature=workspace&at=%2Fagents",
     },
     {
-        id: "deploy",
-        label: "Self-host / BYOK",
-        Icon: IconBolt,
-        desc: "Vercel, Docker, your own keys",
-        href: "/employer/settings#byok",
+        // A screen of Models & usage (`TOOL_ALIASES`), offered to whoever may
+        // see the `byok` section (`models.manage`). The palette also finds a
+        // row by its id, so "byok" finds this one, and its English
+        // description keeps the old name findable.
+        id: "byok",
+        label: "API keys",
+        Icon: IconKey,
+        desc: "Bring your own keys: an API key or OpenRouter account for the workspace's AI, in Models & usage",
+        href: "/employer/documents?feature=usage&at=%2Fkeys",
     },
 ] as const;
 
@@ -548,7 +608,8 @@ export interface StudioFeature {
     id: string;
     label: string;
     Icon: ComponentType<IconProps>;
-    desc: string;
+    /** What the app is for: the picker's second line, a tab's tooltip. */
+    desc?: string;
     /**
      * The link that opens this app's tab — "Open in a new browser tab" uses
      * it. Always `/employer/documents?feature=<id>` (or a deep link into the
@@ -570,6 +631,13 @@ export interface StudioFeature {
      * Unset, nothing is said.
      */
     deniedNote?: string;
+    /**
+     * Still being built. Shown only while the workspace's beta switch
+     * (`labs.betaApps`, Workspace › Labs) is on, and drawn with a Beta badge
+     * then; its APIs refuse while it is off (`~/server/beta-apps`). Checked
+     * with the permission through `useStudioAccess().canOpen`.
+     */
+    beta?: boolean;
 }
 
 export interface StudioGroup {
@@ -593,7 +661,10 @@ export const STUDIO_GROUPS: readonly StudioGroup[] = [
                 id: "knowledge",
                 label: "Knowledge",
                 Icon: IconFolder,
-                desc: "Browse, filter, and grow everything the workspace can cite",
+                // Files still on their way in (uploading, waiting, being
+                // read and indexed) sit at the top. Opens by itself when you
+                // add something.
+                desc: "Browse, filter, and grow everything the workspace can cite — and watch new files being read and indexed",
             },
             {
                 id: "meetings",
@@ -628,13 +699,16 @@ export const STUDIO_GROUPS: readonly StudioGroup[] = [
         features: [
             {
                 // The whole growth motion in one tab, with its screens in a
-                // rail inside it: Brand (compose, schedule, calendar,
-                // campaigns, accounts) and Prospects (segment, companies,
-                // people, deals, runs, sources).
+                // rail inside it: Prospects (segment, companies, people,
+                // deals, runs, sources) and Brand (compose, schedule,
+                // calendar, campaigns, accounts). Not beta as a whole:
+                // Prospects is for every workspace, while Brand is a place
+                // still being built inside it (`~/lib/tool-app/beta-places`)
+                // that shows only with beta apps on.
                 id: "growth",
                 label: "Growth",
                 Icon: IconGrowth,
-                desc: "Make the company known and find the companies that will buy — Brand schedules and publishes across networks, Prospects finds buyers with cited profiles and runs the deals",
+                desc: "Find the companies that will buy and make the company known — Prospects finds buyers with cited profiles and runs the deals, Brand (beta) schedules and publishes across networks",
                 href: "/employer/documents?feature=growth",
             },
             {
@@ -673,6 +747,7 @@ export const STUDIO_GROUPS: readonly StudioGroup[] = [
                 Icon: IconVantage,
                 desc: "Every week: the decisions that matter, an agenda where every claim cites its source, and follow-through on what was agreed — with a triage view for the program",
                 href: "/employer/documents?feature=vantage",
+                beta: true,
             },
             {
                 // A simulated social network: people built from the
@@ -685,16 +760,15 @@ export const STUDIO_GROUPS: readonly StudioGroup[] = [
                 href: "/employer/documents?feature=scenarios",
             },
             {
-                id: "draft",
-                label: "Templated Drafts",
-                Icon: IconPen,
-                desc: "Generate new docs from templates tuned to your sources",
-            },
-            {
-                id: "rewrite",
-                label: "Rewrite",
-                Icon: IconSparkle,
-                desc: "Improve existing prose with a diff-first rewrite",
+                // Batch extraction: the same fields read out of many
+                // documents into one table, each value with its quote and
+                // page. The tables, the form and a table are screens inside
+                // its tab.
+                id: "extract",
+                label: "Extract",
+                Icon: IconExtract,
+                desc: "Pull the same fields out of many files into one table",
+                href: "/employer/documents?feature=extract",
             },
         ],
     },
@@ -702,27 +776,39 @@ export const STUDIO_GROUPS: readonly StudioGroup[] = [
         id: "management",
         label: "Management",
         features: [
-            // Processing, agents and nodes, integrations and the company profile
-            // are sections of one Settings surface — see `SettingsHub`; `metadata`
-            // survives as an id so old deep links open the right section.
-            // Analytics is not one of them: it has its own pane and its own
-            // permission, and Settings' `#analytics` only forwards to this tab.
+            // Two kinds of settings, two tabs. Workspace is everything about
+            // the workspace, with its screens across the top
+            // (`WorkspaceTool`); Settings is yours alone (`SettingsHub`).
+            // Every old `/employer/settings#…` link lands on the right one
+            // (`~/lib/settings/surfaces`). Usage is neither: everyone sees
+            // their own numbers there, and `analytics.view` the workspace's.
             //
-            // Ungated: everyone has an account, a theme and shortcuts to set,
-            // and the account menu offers Settings to everyone. Each section
-            // carries its own gate (`SETTINGS_SECTION_ACCESS`).
+            // Both ungated: everyone has an account, a theme and shortcuts to
+            // set, and may read the workspace's name and policy. Each
+            // section carries its own gate (`SETTINGS_SECTION_ACCESS`).
+            {
+                id: "workspace",
+                label: "Workspace",
+                Icon: IconWorkspace,
+                desc: "The workspace's name and details, its people and access, company profile, agents, integrations and archive",
+                href: "/employer/documents?feature=workspace",
+            },
             {
                 id: "settings",
                 label: "Settings",
                 Icon: IconSettings,
-                desc: "Your account, appearance and shortcuts; the workspace's people, processing, agents and integrations",
+                desc: "Your account, appearance, shortcuts and privacy",
             },
             {
-                id: "analytics",
-                label: "Analytics",
+                // Models & usage — Cursor's team dashboard for a workspace:
+                // your own numbers and the models you can pick for everyone;
+                // the workspace's and each person's for `analytics.view`; the
+                // API keys for `models.manage`. Its screens are across the
+                // top (`UsageTool`).
+                id: "usage",
+                label: "Models & usage",
                 Icon: IconChart,
-                desc: "Documents, queries, and activity across the workspace",
-                requires: "analytics.view",
+                desc: "The workspace's API keys and the models people can pick, who is active, what they ask and add, the AI it takes and what it costs — and your own numbers",
             },
         ],
     },
@@ -740,10 +826,11 @@ export const STUDIO_FEATURES_BY_ID: Record<string, StudioFeature> = STUDIO_GROUP
 
 /**
  * Panes that are no longer Studio entries but are still reachable by link:
- * `?feature=metadata` from an old bookmark, and `workflows`, which keeps a
- * pane, a palette row and the `feature.workflows` shortcut but no picker tile. Each
- * renders a real pane; a tab needs a label and an icon, so
- * `resolveStudioFeature` has to be able to name them.
+ * the mindmap editor, and `workflows`, which keeps a pane, a palette row and
+ * the `feature.workflows` shortcut but no picker tile. Each renders a real
+ * pane; a tab needs a label and an icon, so `resolveStudioFeature` has to be
+ * able to name them. (`?feature=metadata` from an old bookmark is a screen
+ * of the Workspace tab now — `TOOL_ALIASES`.)
  */
 const LINK_ONLY_FEATURES: Record<string, StudioFeature> = {
     // A map is a source, not a tool: it is made from Add knowledge (the
@@ -762,13 +849,17 @@ const LINK_ONLY_FEATURES: Record<string, StudioFeature> = {
         id: "workflows",
         label: "Workflows",
         Icon: IconWorkflow,
-        desc: "Automate recurring tasks across your sources",
     },
-    metadata: {
-        id: "metadata",
-        label: "Company profile",
-        Icon: IconBuilding,
-        desc: "What the workspace knows about your company",
+    // Bug reports and feature requests while the product is in testing. Not
+    // a picker tile: whether an instance takes reports at all is the
+    // operator's setting (`FEEDBACK_ADMIN_EMAILS`), not a permission, so it
+    // is reached from the Feedback button, the account menu and ⌘K instead.
+    feedback: {
+        id: "feedback",
+        label: "Feedback",
+        Icon: IconFeedback,
+        desc: "Bugs you reported, the shared board of feature requests, and the team's replies",
+        href: "/employer/documents?feature=feedback",
     },
 };
 
@@ -790,9 +881,11 @@ export function demotedFeatureHref(id: string): string | undefined {
 }
 
 /**
- * Settings is a Studio app, so a link into it opens the tab rather than
- * leaving the workspace. Answers the section a `/employer/settings#…` link
- * names ("" when it names none), or undefined for a link anywhere else.
+ * Settings is a Studio app, so a link into it opens a tab rather than
+ * leaving the workspace — Settings, or the Workspace tab for what moved
+ * there (`settingsDestination` decides). Answers the hash a
+ * `/employer/settings#…` link carries ("" when it names none), or undefined
+ * for a link anywhere else.
  */
 export function settingsSectionOf(href: string): string | undefined {
     const url = new URL(href, "http://workspace.invalid");
@@ -812,8 +905,9 @@ export const ADD_TABS: { group: string; items: AddSourceTab[] }[] = [
     {
         // Authoring, not ingesting: these hand the user somewhere to write
         // rather than asking for a file. A mindmap becomes citable once it is
-        // published back here; a Google Doc is citable from the moment it is
-        // created and re-syncs as it is edited; pasted text is a note.
+        // published back here; a File is written in LaunchStack's editor or
+        // in Google Docs, and is citable from the moment it is created and
+        // re-reads as it is edited; pasted text is a note.
         group: "Create",
         items: [
             {
@@ -823,10 +917,10 @@ export const ADD_TABS: { group: string; items: AddSourceTab[] }[] = [
                 desc: "Diagram it, then cite it",
             },
             {
-                id: "google-doc",
-                label: "Google Doc",
-                Icon: IconGoogleDocs,
-                desc: "Write it in Google Docs",
+                id: "file",
+                label: "File",
+                Icon: IconFilePen,
+                desc: "Write it here or in Google Docs",
             },
             {
                 id: "paste",
@@ -863,7 +957,21 @@ export const ADD_TABS: { group: string; items: AddSourceTab[] }[] = [
     {
         group: "Connect",
         items: [
+            {
+                // The workspace's Microsoft 365 files: browsed or pasted as a
+                // link, into the folder the destination bar shows.
+                id: "microsoft-365",
+                label: "OneDrive and SharePoint",
+                Icon: IconMicrosoft,
+                desc: "Files and folders stay in sync",
+            },
             { id: "gmail", label: "Gmail", Icon: IconGmail, desc: "Your mailbox, private to you" },
+            {
+                id: "outlook",
+                label: "Outlook",
+                Icon: IconOutlook,
+                desc: "Your mailbox, private to you",
+            },
             { id: "notion", label: "Notion", Icon: IconNotion, desc: "Pick pages or databases" },
             {
                 id: "obsidian",
@@ -957,6 +1065,7 @@ const TOOL_REGISTRY_KEYS = {
     accelerators: "accelerators",
     vantage: "vantage",
     scenarios: "scenarios",
+    extract: "extract",
 } as const;
 
 const STUDIO_APP_MESSAGE_KEYS = {
@@ -966,13 +1075,27 @@ const STUDIO_APP_MESSAGE_KEYS = {
     agents: "agents",
     team: "team",
     investors: "investors",
-    draft: "draft",
-    rewrite: "rewrite",
+    workspace: "workspace",
     settings: "settings",
-    analytics: "analytics",
+    usage: "usage",
     mindmap: "mindmap",
     workflows: "workflows",
-    metadata: "metadata",
+    feedback: "feedback",
+} as const;
+
+/** Workflows has a name but nothing to describe: its pane is a placeholder. */
+const STUDIO_APP_DESCRIPTION_KEYS = {
+    chat: "chat",
+    knowledge: "knowledge",
+    meetings: "meetings",
+    agents: "agents",
+    team: "team",
+    investors: "investors",
+    workspace: "workspace",
+    settings: "settings",
+    usage: "usage",
+    mindmap: "mindmap",
+    feedback: "feedback",
 } as const;
 
 const STUDIO_DENIED_NOTE_KEYS = { team: "team" } as const;
@@ -992,10 +1115,10 @@ export function studioFeatureLabel(
 export function studioFeatureDescription(
     text: StudioText,
     feature: Pick<StudioFeature, "id" | "desc">
-): string {
+): string | undefined {
     const tool = lookup(TOOL_REGISTRY_KEYS, feature.id);
     if (tool) return text.tools(`${tool}.description`);
-    const key = lookup(STUDIO_APP_MESSAGE_KEYS, feature.id);
+    const key = lookup(STUDIO_APP_DESCRIPTION_KEYS, feature.id);
     return key ? text.workspace(`studioApps.${key}.description`) : feature.desc;
 }
 
@@ -1024,8 +1147,6 @@ const PALETTE_LINK_LABEL_KEYS = {
     meetings: "meetings",
     agents: "agents",
     team: "team",
-    draft: "draft",
-    rewrite: "rewrite",
     workflows: "workflows",
     mindmap: "mindmap",
     artifacts: "artifacts",
@@ -1034,21 +1155,48 @@ const PALETTE_LINK_LABEL_KEYS = {
     prospects: "prospects",
     investors: "investors",
     audit: "audit",
-    analytics: "analytics",
+    usage: "usage",
+    spending: "spending",
+    workspace: "workspace",
+    "workspace-general": "workspaceGeneral",
+    settings: "settings",
     "people-access": "peopleAccess",
     profile: "profile",
     "agents-nodes": "agentsNodes",
-    deploy: "deploy",
+    byok: "byok",
 } as const;
 
-/** Every palette row has a description of its own — the tools' rows included. */
+/**
+ * The rows with a second line, the tools' rows included. Draft, Rewrite and
+ * Company profile have none (theirs only repeated the name), nor does
+ * Workflows, whose pane is a placeholder.
+ */
 const PALETTE_LINK_DESCRIPTION_KEYS = {
-    ...PALETTE_LINK_LABEL_KEYS,
+    knowledge: "knowledge",
+    meetings: "meetings",
+    agents: "agents",
+    team: "team",
+    mindmap: "mindmap",
+    artifacts: "artifacts",
+    "agent-sessions": "agentSessions",
+    brand: "brand",
+    prospects: "prospects",
+    investors: "investors",
+    audit: "audit",
+    usage: "usage",
+    spending: "spending",
+    workspace: "workspace",
+    "workspace-general": "workspaceGeneral",
+    settings: "settings",
+    "people-access": "peopleAccess",
+    "agents-nodes": "agentsNodes",
+    byok: "byok",
     growth: "growth",
     proposals: "proposals",
     accelerators: "accelerators",
     vantage: "vantage",
     scenarios: "scenarios",
+    extract: "extract",
 } as const;
 
 /** A ⌘K quick link's name (`DEMOTED_FEATURES`); a tool's row says the tool's own name. */
@@ -1066,7 +1214,7 @@ export function demotedFeatureLabel(
 export function demotedFeatureDescription(
     text: StudioText,
     feature: Pick<DemotedFeature, "id" | "desc">
-): string {
+): string | undefined {
     const key = lookup(PALETTE_LINK_DESCRIPTION_KEYS, feature.id);
     return key ? text.workspace(`paletteLinks.${key}.description`) : feature.desc;
 }

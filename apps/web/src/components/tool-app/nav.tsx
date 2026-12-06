@@ -400,6 +400,7 @@ const TOOL_REGISTRY_KEYS = {
     accelerators: "accelerators",
     vantage: "vantage",
     scenarios: "scenarios",
+    extract: "extract",
     "knowledge-graph": "knowledgeGraph",
     "repo-explainer": "repoExplainer",
 } as const;

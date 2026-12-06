@@ -9,13 +9,13 @@ import React, {
     useState,
 } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { displayFolderPath, folderLeafName, isUnfiledFolder } from "~/lib/folders/path";
+import { folderLeafName, isUnfiledFolder } from "~/lib/folders/path";
 import { useRouter } from "next/navigation";
 import {
-    Zap as IconBolt,
     Check as IconCheck,
     Folder as IconFolder,
     Loader2,
+    PenLine,
     X as IconX,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,12 +34,18 @@ import {
 } from "./DriveSource";
 import { useDriveSource } from "./useDriveSource";
 import { GmailConnectPanel } from "./GmailConnectPanel";
+import { Microsoft365SourcePanel } from "./Microsoft365Source";
 import { NotionConnectPanel } from "./NotionConnectPanel";
+import { OutlookConnectPanel } from "./OutlookConnectPanel";
 import { ObsidianImportPanel } from "./ObsidianImportPanel";
-import { registerDocument, sourceUploadErrorMessage, uploadFileToStorage } from "./sourceUpload";
+import { startFileUploads, startLinkTask } from "./processing/uploadTasks";
 import { DOCUMENT_LIMITS } from "~/lib/constants";
 import { detectSourceType } from "@launchstack/conversion/types";
 import { ArtifactImportPanel } from "./ArtifactImportPanel";
+import { GenerateDiagramForm } from "./GenerateDiagramForm";
+import { IconGoogleDocs } from "~/components/icons/brand";
+import { Label } from "~/components/ui/label";
+import { createFile } from "./fileEditing";
 // Metadata only: the Create panel posts a `templateId` and the Mindmap editor
 // builds the document on open, so the shape library never enters this bundle.
 import dynamic from "next/dynamic";
@@ -76,7 +82,7 @@ import type { IconProps } from "~/components/icons/types";
  * the right panel hosts the active tab. Above every tab's content sits the
  * destination bar (`AddDestinationBar`): the folder it goes to and who will
  * be able to open it, so neither is a surprise after the upload. Tabs that
- * always file in one place (Coding sessions, Gmail) show that place;
+ * always file in one place (Coding sessions, Gmail, Outlook) show that place;
  * connectors that add nothing to a folder show no bar.
  *
  * Backend integration is kept unchanged:
@@ -92,17 +98,24 @@ import type { IconProps } from "~/components/icons/types";
  *   - Mindmap: `/api/mindmaps` → the workspace opens the new map's editor in
  *     place; it is a source from the moment it exists and citable once
  *     published.
- *   - Google Doc: `/api/google-docs` → creates a native Doc in the workspace's
- *     Drive and opens it in a new tab; the source exists here immediately and
- *     the Drive reconciler folds later edits back in. The tab is hidden unless
+ *   - File: written one of two ways. "Write it here" posts `/api/files`, which
+ *     makes a Markdown file in the folder; the workspace opens it in the
+ *     viewer's editor. "Write it in Google Docs" posts `/api/google-docs`,
+ *     which creates a native Doc in the workspace's Drive and opens it in a
+ *     new tab; the source exists here immediately and the Drive reconciler
+ *     folds later edits back in. That option is shown only when
  *     `/api/connectors/google` reports the feature enabled.
- *   - Connectors: Slack/GitHub/Notion start the workspace OAuth flow at
- *     `/api/connectors/<provider>/oauth/start`. Notion has its own panel
+ *   - Connectors: Slack/GitHub start the workspace OAuth flow at
+ *     `/api/connectors/<provider>/oauth/start`. Notion uses the same route
+ *     but the connection is the member's own; it has its own panel
  *     (NotionConnectPanel): the pages picked on Notion's consent screen sync
- *     into `Notion/<workspace>`. Gmail has its own panel
+ *     into `Notion/<workspace>`, private to them. Gmail has its own panel
  *     (GmailConnectPanel): the connection is the member's own, started at
  *     `/api/connectors/google/oauth/start?provider=gmail`, and its mail lands
- *     in a folder only they can see. Dropbox remains a coming-soon CTA.
+ *     in a folder only they can see. Outlook is the same, with its own
+ *     panel (OutlookConnectPanel) and Microsoft's door,
+ *     `/api/connectors/microsoft/oauth/start?provider=outlook`. Dropbox
+ *     remains a coming-soon CTA.
  *   - Obsidian: ObsidianImportPanel reads a vault (folder or .zip) in the
  *     browser and posts its notes to `/api/connectors/obsidian/import`; they
  *     land in `Obsidian/<vault>`, private to the importer.
@@ -132,6 +145,14 @@ export interface AddSourceModalProps {
     accessVersion?: number;
     /** Called after any successful ingest so the workspace can refresh its list. */
     onUploaded: () => void;
+    /**
+     * Something was handed to the Processing queue — files whose bytes are
+     * still going up, a link the server is fetching, a Drive, Gmail or
+     * Obsidian import. The dialog closes; the workspace opens the Processing
+     * tab, which shows each one's progress from here on. Not called for what
+     * is made rather than added (a mindmap, a new file or Google Doc).
+     */
+    onQueued?: () => void;
     /** Create a folder; may resolve to the path it really got ("Name (2)"). */
     onCreateFolder?: (name: string) => void | Promise<string | null | void>;
     /**
@@ -150,6 +171,12 @@ export interface AddSourceModalProps {
      */
     onMindmapCreated?: (mindmapId: number) => void;
     /**
+     * A file was made to be written in LaunchStack's editor. The workspace
+     * opens it with the editor showing; without a handler the dialog just
+     * closes and the list refreshes.
+     */
+    onFileCreated?: (documentId: number) => void;
+    /**
      * What the Coding sessions tab does with a session once it is a source:
      * refresh the library after an import, open one, or continue it in chat.
      * Without these the browser falls back to navigating.
@@ -161,7 +188,7 @@ export interface AddSourceModalProps {
     };
 }
 
-/** Shape of GET /api/connectors/google — gates the Create → Google Doc tab. */
+/** Shape of GET /api/connectors/google — gates Create → File's Google Docs option. */
 interface GoogleConnectionStatus {
     enabled: boolean;
     connected: boolean;
@@ -169,41 +196,7 @@ interface GoogleConnectionStatus {
     connectUrl?: string;
 }
 
-/** Which half of a file's trip is running: the bytes, or registering it (which transcribes a recording). */
-type UploadPhase = "uploading" | "processing";
-
 type ModalTranslator = ReturnType<typeof useTranslations<"sources.addSourceModal">>;
-
-async function uploadAndRegisterAll(params: {
-    files: File[];
-    category: string;
-    onProgress?: (completed: number, total: number) => void;
-    onPhase?: (file: File, phase: UploadPhase) => void;
-    /** Why a file did not make it, in the reader's words. */
-    describeError: (err: unknown, file: File) => string;
-}): Promise<{ successes: number; errors: string[] }> {
-    let successes = 0;
-    const errors: string[] = [];
-    for (let i = 0; i < params.files.length; i++) {
-        const file = params.files[i]!;
-        try {
-            params.onPhase?.(file, "uploading");
-            const up = await uploadFileToStorage(file);
-            params.onPhase?.(file, "processing");
-            await registerDocument({
-                file,
-                url: up.url,
-                provider: up.provider,
-                category: params.category,
-            });
-            successes++;
-        } catch (err) {
-            errors.push(params.describeError(err, file));
-        }
-        params.onProgress?.(i + 1, params.files.length);
-    }
-    return { successes, errors };
-}
 
 /** "512 B", "48 KB", "3.2 MB", "1.05 GB" — the number in the reader's format. */
 function useFormatSize(): (bytes: number) => string {
@@ -225,13 +218,6 @@ function useFormatSize(): (bytes: number) => string {
         },
         [t, format]
     );
-}
-
-/** "Uploaded 3 files to Q4 planning / Pricing", or "… (no folder)" — a "done" toast. */
-function uploadedToast(t: ModalTranslator, count: number, category: string): string {
-    return isUnfiledFolder(category)
-        ? t("uploadedNoFolder", { count })
-        : t("uploadedTo", { count, folder: displayFolderPath(category) });
 }
 
 function extOf(filename: string): string {
@@ -262,7 +248,7 @@ function extColor(ext: string): string {
 /** Tabs that add to the folder the person picks — the destination bar offers the picker. */
 const PICKS_FOLDER = new Set([
     "mindmap",
-    "google-doc",
+    "file",
     "paste",
     "files",
     "folder",
@@ -271,13 +257,16 @@ const PICKS_FOLDER = new Set([
     "url",
     "youtube",
     "artifact",
+    // OneDrive and SharePoint: what is picked lands in the chosen folder.
+    "microsoft-365",
 ]);
 
 /**
  * Tab ids that moved. Google Drive was a Connect tab; a link to it (a
  * bookmark, an old reconnect link) opens Files, where Drive is picked now.
+ * Google Doc became File, which writes it here or in Google Docs.
  */
-const TAB_ALIASES: Record<string, string> = { drive: "files" };
+const TAB_ALIASES: Record<string, string> = { drive: "files", "google-doc": "file" };
 
 function openingTab(initialTab: string | undefined): string {
     if (!initialTab) return "files";
@@ -292,13 +281,13 @@ const FIXED_DESTINATIONS: Record<string, string> = {
 
 /**
  * Who sees what the fixed-destination connectors file, known by rule:
- * Gmail's folder is per mailbox and its owner's alone (ADR-014); the Notion
+ * a Gmail or Outlook folder is per mailbox and its owner's alone (ADR-014); the Notion
  * sync files each connected workspace in `Notion/<workspace>` and an Obsidian
  * vault in `Obsidian/<vault>`, both created private to whoever added them.
  */
 function fixedAudience(
     t: ModalTranslator,
-    connector: "gmail" | "notion" | "obsidian"
+    connector: "gmail" | "outlook" | "notion" | "obsidian"
 ): AudienceSummary {
     return {
         tone: "private",
@@ -310,7 +299,7 @@ function fixedAudience(
 /** Each Add a source tab's key in `sources.addSourceModal.tabs`. */
 const TAB_KEYS = {
     mindmap: "mindmap",
-    "google-doc": "googleDoc",
+    file: "file",
     paste: "paste",
     files: "files",
     folder: "folder",
@@ -319,7 +308,9 @@ const TAB_KEYS = {
     url: "url",
     youtube: "youtube",
     artifact: "artifact",
+    "microsoft-365": "microsoft365",
     gmail: "gmail",
+    outlook: "outlook",
     notion: "notion",
     obsidian: "obsidian",
     slack: "slack",
@@ -364,11 +355,13 @@ export function AddSourceModal({
     onShareFolder,
     accessVersion = 0,
     onUploaded,
+    onQueued,
     onCreateFolder,
     initialTab,
     initialUrl,
     initialText,
     onMindmapCreated,
+    onFileCreated,
     sessions,
 }: AddSourceModalProps) {
     const t = useTranslations("sources.addSourceModal");
@@ -403,8 +396,9 @@ export function AddSourceModal({
     }, [open, onClose]);
 
     // Drive-linked files are dark by default. Rather than show a permanently
-    // greyed tab on every deployment that has not enabled them, ask once per
-    // opening and leave the tab out until we know it is available.
+    // greyed option on every deployment that has not enabled them, ask once
+    // per opening and leave File's Google Docs option out until we know it is
+    // available.
     useEffect(() => {
         if (!open) return;
         let cancelled = false;
@@ -425,13 +419,27 @@ export function AddSourceModal({
 
     if (!open) return null;
 
-    const groups = googleStatus?.enabled
-        ? ADD_TABS
-        : ADD_TABS.map(g => ({ ...g, items: g.items.filter(i => i.id !== "google-doc") }));
+    const groups = ADD_TABS;
     const allTabs: AddSourceTab[] = groups.flatMap(g => g.items);
     const active = allTabs.find(item => item.id === tab) ?? allTabs[0]!;
 
+    /** Added: it is on its way in, and Knowledge’s In progress section follows it. */
     const handleUploaded = () => {
+        onUploaded();
+        onQueued?.();
+        onClose();
+    };
+    /** Made, not added: a new Google Doc opens as a source, not as a queue entry. */
+    const handleCreated = () => {
+        onUploaded();
+        onClose();
+    };
+    /** A file to write here: the workspace opens it in the editor. */
+    const handleFileCreated = (documentId: number) => {
+        if (onFileCreated) {
+            onFileCreated(documentId);
+            return;
+        }
         onUploaded();
         onClose();
     };
@@ -439,8 +447,15 @@ export function AddSourceModal({
     let panel: React.ReactNode = null;
     if (tab === "mindmap") {
         panel = <MindmapPanel folder={folder} onCreated={onMindmapCreated} />;
-    } else if (tab === "google-doc") {
-        panel = <GoogleDocPanel folder={folder} status={googleStatus} onCreated={handleUploaded} />;
+    } else if (tab === "file") {
+        panel = (
+            <FilePanel
+                folder={folder}
+                googleStatus={googleStatus}
+                onFileCreated={handleFileCreated}
+                onGoogleDocCreated={handleCreated}
+            />
+        );
     } else if (tab === "files") {
         panel = (
             <FilesPanel
@@ -485,8 +500,18 @@ export function AddSourceModal({
         );
     } else if (tab === "youtube") {
         panel = <YouTubePanel userId={userId} category={folder} onUploaded={handleUploaded} />;
+    } else if (tab === "microsoft-365") {
+        panel = (
+            <Microsoft365SourcePanel
+                destination={folder}
+                onAdded={handleUploaded}
+                onSynced={onUploaded}
+            />
+        );
     } else if (tab === "gmail") {
-        panel = <GmailConnectPanel tab={active} />;
+        panel = <GmailConnectPanel tab={active} onImported={handleUploaded} />;
+    } else if (tab === "outlook") {
+        panel = <OutlookConnectPanel tab={active} onImported={handleUploaded} />;
     } else if (tab === "notion") {
         panel = <NotionConnectPanel tab={active} />;
     } else if (tab === "obsidian") {
@@ -558,6 +583,15 @@ export function AddSourceModal({
                 mode="fixed"
                 value={t("fixedDestination.gmail")}
                 fixedAudience={fixedAudience(t, "gmail")}
+                {...barProps}
+            />
+        );
+    } else if (active.id === "outlook") {
+        destination = (
+            <AddDestinationBar
+                mode="fixed"
+                value={t("fixedDestination.outlook")}
+                fixedAudience={fixedAudience(t, "outlook")}
                 {...barProps}
             />
         );
@@ -679,6 +713,9 @@ const NO_ACCESS: Readonly<Record<string, ItemAccessView>> = {};
 // Create → Mindmap
 // ---------------------------------------------------------------------------
 
+/** `busy` while the AI is drawing rather than a template opening. */
+const AI_BUSY = "\u0000ai";
+
 /**
  * Creating a mindmap does not ingest anything: it makes the row and opens the
  * editor in place. Only the template id is posted — the editor owns the
@@ -720,6 +757,15 @@ function MindmapPanel({
 
     return (
         <div>
+            <GenerateDiagramForm
+                folder={folder}
+                disabled={busy !== null && busy !== AI_BUSY}
+                onBusyChange={generating => setBusy(generating ? AI_BUSY : null)}
+                onCreated={id => {
+                    if (onCreated) onCreated(id);
+                    else router.push(`/employer/documents?source=m${id}&edit=1`);
+                }}
+            />
             <p style={{ fontSize: 13, color: "var(--ink-3)", marginBottom: 14, lineHeight: 1.55 }}>
                 {t("intro")}
             </p>
@@ -805,60 +851,59 @@ function MindmapPanel({
 }
 
 // ---------------------------------------------------------------------------
-// Create → Google Doc
+// Create → File
 // ---------------------------------------------------------------------------
 
 /**
- * Creates a real Google Doc in the workspace's Drive and opens it in a new
- * tab. Unlike the Mindmap path, the source exists in LaunchStack immediately —
- * seeded with its title — and the Drive reconciler folds later edits back in
- * as new versions, so we stay put rather than navigating away.
+ * A file to write, two ways. "Write it here" makes a Markdown file in the
+ * folder and hands it to the workspace, which opens it in the viewer's editor
+ * — the source exists, and becomes citable, from the start. "Write it in
+ * Google Docs" makes a native Doc in the workspace's Drive and opens it in a
+ * new tab; the Drive reconciler folds later edits back in as new versions, so
+ * we stay put rather than navigating away. That option needs the deployment to
+ * have Drive-linked files on, and a Google account connected for the
+ * workspace — without one it offers the connection instead.
  */
-function GoogleDocPanel({
+function FilePanel({
     folder,
-    status,
-    onCreated,
+    googleStatus,
+    onFileCreated,
+    onGoogleDocCreated,
 }: {
     folder: string;
-    status: GoogleConnectionStatus | null;
-    onCreated: () => void;
+    googleStatus: GoogleConnectionStatus | null;
+    onFileCreated: (documentId: number) => void;
+    onGoogleDocCreated: () => void;
 }) {
-    const t = useTranslations("sources.addSourceModal.googleDoc");
-    const tc = useTranslations("common");
+    const t = useTranslations("sources.addSourceModal.file");
     const [title, setTitle] = useState("");
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState<null | "here" | "google">(null);
+    const google = googleStatus?.enabled ? googleStatus : null;
 
-    if (status && !status.connected) {
-        return (
-            <div>
-                <p
-                    style={{
-                        fontSize: 13,
-                        color: "var(--ink-3)",
-                        marginBottom: 14,
-                        lineHeight: 1.55,
-                    }}
-                >
-                    {t.rich("connectIntro", {
-                        b: chunks => <strong style={{ color: "var(--ink-2)" }}>{chunks}</strong>,
-                    })}
-                </p>
-                <Button
-                    onClick={() => {
-                        window.location.href =
-                            status.connectUrl ?? "/api/connectors/google/oauth/start";
-                    }}
-                >
-                    {t("connectGoogle")}
-                </Button>
-            </div>
-        );
-    }
+    const writeHere = async () => {
+        if (busy) return;
+        setBusy("here");
+        try {
+            const made = await createFile(
+                { title: title.trim() || undefined, folder },
+                t("here.createFailed")
+            );
+            onFileCreated(made.documentId);
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : t("here.createFailed"));
+            setBusy(null);
+        }
+    };
 
-    const create = async () => {
+    const writeInGoogleDocs = async () => {
+        if (busy || !google) return;
+        if (!google.connected) {
+            window.location.href = google.connectUrl ?? "/api/connectors/google/oauth/start";
+            return;
+        }
         // Open the tab synchronously so popup blockers allow it, then point it.
         const newTab = window.open("", "_blank");
-        setBusy(true);
+        setBusy("google");
         try {
             const res = await fetch("/api/google-docs", {
                 method: "POST",
@@ -869,99 +914,130 @@ function GoogleDocPanel({
             if (!res.ok) throw new Error(body.message ?? `HTTP ${res.status}`);
             if (body.url && newTab) newTab.location.href = body.url;
             else newTab?.close();
-            toast.success(t("created"));
-            onCreated();
+            toast.success(t("google.created"));
+            onGoogleDocCreated();
         } catch (err) {
             newTab?.close();
-            toast.error(err instanceof Error ? err.message : t("createFailed"));
-            setBusy(false);
+            toast.error(err instanceof Error ? err.message : t("google.createFailed"));
+            setBusy(null);
         }
     };
 
     return (
-        <div>
-            <p style={{ fontSize: 13, color: "var(--ink-3)", marginBottom: 14, lineHeight: 1.55 }}>
-                {status?.accountEmail ? t("introAs", { email: status.accountEmail }) : t("intro")}
-            </p>
+        <div className="flex flex-col gap-3">
+            <p className="text-ink-3 text-[13px] leading-relaxed">{t("intro")}</p>
 
-            <label
-                style={{
-                    display: "block",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: "var(--ink-2)",
-                    marginBottom: 6,
-                }}
-            >
-                {tc("fields.title")}
-                <input
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor="add-file-title" className="text-ink-2 text-xs font-semibold">
+                    {t("titleLabel")}
+                </Label>
+                <Input
+                    id="add-file-title"
                     value={title}
                     onChange={e => setTitle(e.target.value)}
                     placeholder={t("untitled")}
                     maxLength={200}
-                    disabled={busy}
+                    disabled={busy !== null}
                     onKeyDown={e => {
-                        if (e.key === "Enter" && !busy) void create();
+                        if (e.key === "Enter") void writeHere();
                     }}
-                    style={{
-                        display: "block",
-                        width: "100%",
-                        marginTop: 6,
-                        padding: "8px 10px",
-                        borderRadius: 8,
-                        border: "1px solid var(--line)",
-                        background: "var(--panel)",
-                        color: "var(--ink)",
-                        fontSize: 13,
-                        fontWeight: 400,
-                    }}
+                    className="text-[13px]"
                 />
-            </label>
+            </div>
 
-            <button
-                disabled={busy}
-                onClick={() => void create()}
-                style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: 10,
-                    width: "100%",
-                    marginTop: 12,
-                    padding: "10px 12px",
-                    borderRadius: 10,
-                    border: "1px solid var(--line)",
-                    background: busy ? "var(--accent-soft)" : "var(--panel)",
-                    textAlign: "left",
-                    cursor: busy ? "wait" : "pointer",
-                }}
-            >
-                <span style={{ fontSize: 18, lineHeight: 1.2 }} aria-hidden>
-                    📄
-                </span>
-                <span style={{ minWidth: 0 }}>
-                    <span
-                        style={{
-                            display: "block",
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: "var(--ink)",
-                        }}
-                    >
-                        {t("blank")}
-                    </span>
-                    <span
-                        style={{
-                            display: "block",
-                            fontSize: 11.5,
-                            color: "var(--ink-3)",
-                            lineHeight: 1.4,
-                        }}
-                    >
-                        {busy ? t("creating") : t("opensInNewTab")}
-                    </span>
-                </span>
-            </button>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <FileOption
+                    icon={<PenLine className="text-brand-ink size-[18px]" />}
+                    title={t("here.title")}
+                    desc={busy === "here" ? t("here.creating") : t("here.desc")}
+                    busy={busy === "here"}
+                    disabled={busy !== null}
+                    onClick={() => void writeHere()}
+                    testId="add-file-here"
+                />
+                {google && (
+                    <FileOption
+                        icon={<IconGoogleDocs size={18} />}
+                        title={t("google.title")}
+                        desc={
+                            busy === "google"
+                                ? t("google.creating")
+                                : !google.connected
+                                  ? t.rich("google.connectDesc", {
+                                        b: chunks => (
+                                            <strong className="text-ink-2">{chunks}</strong>
+                                        ),
+                                    })
+                                  : google.accountEmail
+                                    ? t("google.descAs", { email: google.accountEmail })
+                                    : t("google.desc")
+                        }
+                        busy={busy === "google"}
+                        disabled={busy !== null}
+                        onClick={() => void writeInGoogleDocs()}
+                        footer={
+                            !google.connected ? (
+                                <span className="text-brand-ink mt-1.5 block text-xs font-semibold">
+                                    {t("google.connectGoogle")}
+                                </span>
+                            ) : null
+                        }
+                        testId="add-file-google"
+                    />
+                )}
+            </div>
         </div>
+    );
+}
+
+function FileOption({
+    icon,
+    title,
+    desc,
+    busy,
+    disabled,
+    onClick,
+    footer,
+    testId,
+}: {
+    icon: React.ReactNode;
+    title: string;
+    desc: React.ReactNode;
+    busy: boolean;
+    disabled: boolean;
+    onClick: () => void;
+    footer?: React.ReactNode;
+    testId: string;
+}) {
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={onClick}
+            data-testid={testId}
+            aria-busy={busy || undefined}
+            className={cn(
+                // A card, not a pill: two lines of text that wrap, aligned left.
+                // min-w-0 lets the card shrink to its grid column instead of
+                // spilling out of it when the Google account's address is long.
+                "border-line h-auto min-w-0 items-start justify-start gap-3 whitespace-normal rounded-[10px] p-3 text-left font-normal",
+                "hover:border-brand hover:bg-brand-soft/40",
+                busy ? "bg-brand-soft cursor-wait disabled:opacity-100" : "bg-panel",
+                disabled && !busy && "opacity-60"
+            )}
+        >
+            <span className="bg-panel-2 flex size-8 shrink-0 items-center justify-center rounded-lg">
+                {busy ? <Loader2 className="text-brand-ink size-4 animate-spin" /> : icon}
+            </span>
+            <span className="min-w-0">
+                <span className="text-ink block text-[13px] font-semibold">{title}</span>
+                <span className="text-ink-3 block text-[11.5px] leading-snug [overflow-wrap:anywhere]">
+                    {desc}
+                </span>
+                {footer}
+            </span>
+        </Button>
     );
 }
 
@@ -1036,13 +1112,10 @@ function BrowseOrDrive({
 function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanelProps) {
     const t = useTranslations("sources.addSourceModal");
     const tc = useTranslations("common");
-    const tu = useTranslations("sources.sourceUpload");
     const formatSize = useFormatSize();
     const max = DOCUMENT_LIMITS.MAX_FILE_SIZE_MB;
     const [dragging, setDragging] = useState(false);
     const [staged, setStaged] = useState<File[]>([]);
-    const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-    const [phase, setPhase] = useState<{ file: File; phase: UploadPhase } | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const IconEl = KIND_ICON[kind];
 
@@ -1076,45 +1149,22 @@ function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanel
 
     const removeStaged = (i: number) => setStaged(prev => prev.filter((_, idx) => idx !== i));
 
-    const submit = async () => {
+    // The bytes go up after the dialog has closed: Knowledge’s In progress section shows
+    // each file's upload, then its processing, stage by stage.
+    const submit = () => {
         if (!userId) {
             toast.error(t("signInUpload"));
             return;
         }
         if (staged.length === 0) return;
-        setProgress({ done: 0, total: staged.length });
-        try {
-            const result = await uploadAndRegisterAll({
-                files: staged,
-                category,
-                onProgress: (done, total) => setProgress({ done, total }),
-                onPhase: (file, next) => setPhase({ file, phase: next }),
-                describeError: (err, file) =>
-                    sourceUploadErrorMessage(err, tu, t("uploadFailed", { name: file.name })),
-            });
-            if (result.errors.length > 0) {
-                toast.error(t("filesFailed", { count: result.errors.length }), {
-                    description: result.errors.slice(0, 2).join(" · "),
-                });
-            }
-            // Only clear the staged list (and close via onUploaded) when something
-            // actually made it up — if every file failed, keep the list so the user
-            // can retry without re-picking.
-            if (result.successes > 0) {
-                toast.success(uploadedToast(t, result.successes, category));
-                setStaged([]);
-                onUploaded();
-            }
-        } finally {
-            setProgress(null);
-            setPhase(null);
-        }
+        startFileUploads(staged.map(file => ({ file, category })));
+        setStaged([]);
+        onUploaded();
     };
 
-    const busy = progress !== null;
-    const transcribing =
-        phase?.phase === "processing" &&
-        detectSourceType(phase.file.type || undefined, phase.file.name) === "audio";
+    const hasRecording = staged.some(
+        file => detectSourceType(file.type || undefined, file.name) === "audio"
+    );
 
     return (
         <div>
@@ -1162,14 +1212,14 @@ function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanel
                 </div>
                 {kind === "files" ? (
                     <BrowseOrDrive
-                        busy={busy}
+                        busy={false}
                         onBrowse={() => inputRef.current?.click()}
                         destination={category}
                         onDriveAdded={onUploaded}
                         onDriveSynced={onSynced}
                     />
                 ) : (
-                    <Button type="button" onClick={() => inputRef.current?.click()} disabled={busy}>
+                    <Button type="button" onClick={() => inputRef.current?.click()}>
                         {t(`files.${kind}.browse`)}
                     </Button>
                 )}
@@ -1182,24 +1232,6 @@ function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanel
                     onChange={e => addFiles(e.target.files)}
                 />
             </div>
-            {kind === "files" && (
-                <div
-                    style={{
-                        marginTop: 16,
-                        padding: "12px 14px",
-                        background: "var(--line-2)",
-                        borderRadius: 8,
-                        fontSize: 12,
-                        color: "var(--ink-3)",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 10,
-                    }}
-                >
-                    <IconBolt size={14} />
-                    <span>{t("ocrNote")}</span>
-                </div>
-            )}
 
             {staged.length > 0 && (
                 <div style={{ marginTop: 16 }}>
@@ -1263,7 +1295,6 @@ function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanel
                                     </div>
                                     <button
                                         onClick={() => removeStaged(i)}
-                                        disabled={busy}
                                         title={tc("actions.remove")}
                                         style={{
                                             color: "var(--ink-3)",
@@ -1280,23 +1311,17 @@ function FilesPanel({ kind, userId, category, onUploaded, onSynced }: FilesPanel
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-3">
                         <div className="text-ink-3 min-w-0 flex-1 text-[11px]" aria-live="polite">
-                            {busy && progress
-                                ? transcribing && phase
-                                    ? t("transcribing", { name: phase.file.name })
-                                    : t("uploadingProgress", {
-                                          current: Math.min(progress.done + 1, progress.total),
-                                          total: progress.total,
-                                      })
-                                : t("readyToUpload", { count: staged.length })}
+                            {t("readyToUpload", { count: staged.length })}
+                            {" — "}
+                            {hasRecording
+                                ? t("handoff.followAlongRecording")
+                                : t("handoff.followAlong")}
                         </div>
                         <Button
                             className="shrink-0"
-                            onClick={() => {
-                                void submit();
-                            }}
-                            disabled={busy || staged.length === 0}
+                            onClick={submit}
+                            disabled={staged.length === 0}
                         >
-                            {busy && <Loader2 className="animate-spin" aria-hidden />}
                             {isUnfiledFolder(category)
                                 ? t("uploadButton", { count: staged.length })
                                 : t("uploadButtonTo", {
@@ -1347,13 +1372,10 @@ function FolderPanel({
     const t = useTranslations("sources.addSourceModal");
     const ts = useTranslations("sources");
     const tc = useTranslations("common");
-    const tu = useTranslations("sources.sourceUpload");
     const formatSize = useFormatSize();
     const [picked, setPicked] = useState<PickedFolder | null>(null);
     const [name, setName] = useState("");
     const [excluded, setExcluded] = useState<Set<string>>(new Set());
-    const [busy, setBusy] = useState(false);
-    const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const drive = useDriveSource({ onSynced });
 
@@ -1392,51 +1414,17 @@ function FolderPanel({
     const plan = planFolderUpload(ts, destination, name, included.map(relativePathOf));
     const blocked = plan.problems.length > 0;
 
-    const submit = async () => {
+    const submit = () => {
         if (!userId) {
             toast.error(t("signInUpload"));
             return;
         }
         if (included.length === 0 || blocked) return;
-        setBusy(true);
-        setProgress({ done: 0, total: included.length });
-        let successes = 0;
-        const errors: string[] = [];
-        try {
-            for (let i = 0; i < included.length; i++) {
-                const file = included[i]!;
-                try {
-                    const up = await uploadFileToStorage(file);
-                    await registerDocument({
-                        file,
-                        url: up.url,
-                        provider: up.provider,
-                        category: plan.paths[i]!,
-                    });
-                    successes++;
-                } catch (err) {
-                    errors.push(
-                        sourceUploadErrorMessage(err, tu, t("uploadFailed", { name: file.name }))
-                    );
-                }
-                setProgress({ done: i + 1, total: included.length });
-            }
-            if (errors.length > 0) {
-                toast.error(t("filesFailed", { count: errors.length }), {
-                    description: errors.slice(0, 2).join(" · "),
-                });
-            }
-            // Same retry affordance as FilesPanel: keep the picked folder staged
-            // when nothing uploaded so the user can retry.
-            if (successes > 0) {
-                toast.success(uploadedToast(t, successes, plan.root));
-                setPicked(null);
-                onUploaded();
-            }
-        } finally {
-            setBusy(false);
-            setProgress(null);
-        }
+        // Every file keeps the subfolder it had on disk; Knowledge’s In progress section
+        // follows them up and through processing.
+        startFileUploads(included.map((file, i) => ({ file, category: plan.paths[i]! })));
+        setPicked(null);
+        onUploaded();
     };
 
     if (!picked) {
@@ -1493,13 +1481,7 @@ function FolderPanel({
                         })}
                     </div>
                 </div>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPicked(null)}
-                    disabled={busy}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={() => setPicked(null)}>
                     {tc("actions.change")}
                 </Button>
             </div>
@@ -1512,7 +1494,6 @@ function FolderPanel({
                 <Input
                     value={name}
                     onChange={e => setName(e.target.value)}
-                    disabled={busy}
                     aria-invalid={blocked || undefined}
                     className="h-8 flex-1 text-[13px]"
                 />
@@ -1553,7 +1534,6 @@ function FolderPanel({
                                 type="checkbox"
                                 checked={included_}
                                 onChange={() => toggle(key)}
-                                disabled={busy}
                                 style={{ accentColor: "var(--accent)" }}
                             />
                             <div
@@ -1593,18 +1573,8 @@ function FolderPanel({
             </div>
 
             <div className="mt-3 flex items-center justify-between gap-3">
-                <div className="text-ink-3 text-[11px]">
-                    {busy && progress
-                        ? t("uploadingProgress", { current: progress.done, total: progress.total })
-                        : t("folder.hiddenExcluded")}
-                </div>
-                <Button
-                    type="button"
-                    disabled={busy || included.length === 0 || blocked}
-                    onClick={() => {
-                        void submit();
-                    }}
-                >
+                <div className="text-ink-3 text-[11px]">{t("folder.hiddenExcluded")}</div>
+                <Button type="button" disabled={included.length === 0 || blocked} onClick={submit}>
                     {name.trim()
                         ? t("folder.addFilesTo", { count: included.length, folder: name.trim() })
                         : t("folder.addFiles", { count: included.length })}
@@ -1628,16 +1598,12 @@ interface TextPanelProps {
 
 function PastePanel({ userId, category, onUploaded, initialText }: TextPanelProps) {
     const t = useTranslations("sources.addSourceModal");
-    const tc = useTranslations("common");
-    const tu = useTranslations("sources.sourceUpload");
     const [title, setTitle] = useState("");
     const [text, setText] = useState(initialText ?? "");
     useEffect(() => {
         if (initialText) setText(initialText);
     }, [initialText]);
-    const [busy, setBusy] = useState(false);
-
-    const submit = async () => {
+    const submit = () => {
         if (!userId) {
             toast.error(t("paste.signIn"));
             return;
@@ -1651,31 +1617,10 @@ function PastePanel({ userId, category, onUploaded, initialText }: TextPanelProp
             .slice(0, 100);
         const filename = `${sanitized || "note"}.md`;
         const file = new File([trimmed], filename, { type: "text/markdown" });
-        setBusy(true);
-        try {
-            const up = await uploadFileToStorage(file);
-            await registerDocument({
-                file,
-                url: up.url,
-                provider: up.provider,
-                category,
-            });
-            toast.success(
-                isUnfiledFolder(category)
-                    ? t("paste.addedNoFolder", { title: safeTitle })
-                    : t("paste.addedTo", {
-                          title: safeTitle,
-                          folder: displayFolderPath(category),
-                      })
-            );
-            setTitle("");
-            setText("");
-            onUploaded();
-        } catch (err) {
-            toast.error(sourceUploadErrorMessage(err, tu, t("paste.saveFailed")));
-        } finally {
-            setBusy(false);
-        }
+        startFileUploads([{ file, category }]);
+        setTitle("");
+        setText("");
+        onUploaded();
     };
 
     return (
@@ -1684,7 +1629,6 @@ function PastePanel({ userId, category, onUploaded, initialText }: TextPanelProp
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 placeholder={t("paste.titlePlaceholder")}
-                disabled={busy}
                 style={{
                     width: "100%",
                     padding: "10px 14px",
@@ -1702,7 +1646,6 @@ function PastePanel({ userId, category, onUploaded, initialText }: TextPanelProp
             <textarea
                 value={text}
                 onChange={e => setText(e.target.value)}
-                disabled={busy}
                 placeholder={t("paste.textPlaceholder")}
                 style={{
                     width: "100%",
@@ -1732,21 +1675,19 @@ function PastePanel({ userId, category, onUploaded, initialText }: TextPanelProp
                     {t("chars", { count: text.length })}
                 </div>
                 <button
-                    disabled={busy || !text.trim()}
-                    onClick={() => {
-                        void submit();
-                    }}
+                    disabled={!text.trim()}
+                    onClick={submit}
                     style={{
-                        background: busy || !text.trim() ? "var(--line)" : "var(--accent)",
-                        color: busy || !text.trim() ? "var(--ink-3)" : "white",
+                        background: !text.trim() ? "var(--line)" : "var(--accent)",
+                        color: !text.trim() ? "var(--ink-3)" : "white",
                         padding: "8px 16px",
                         borderRadius: 8,
                         fontSize: 13,
                         fontWeight: 600,
-                        cursor: busy || !text.trim() ? "not-allowed" : "pointer",
+                        cursor: !text.trim() ? "not-allowed" : "pointer",
                     }}
                 >
-                    {busy ? tc("status.saving") : t("paste.add")}
+                    {t("paste.add")}
                 </button>
             </div>
         </div>
@@ -1763,38 +1704,45 @@ function UrlPanel({ userId, category, onUploaded, initialUrl }: TextPanelProps) 
     useEffect(() => {
         if (initialUrl) setUrl(initialUrl);
     }, [initialUrl]);
-    const [busy, setBusy] = useState(false);
-
-    const submit = async () => {
+    // The page is fetched after the dialog closes; Knowledge’s In progress section shows
+    // the fetch, then the page's processing. A crawl (`/**`) queues its
+    // pages as it finds them.
+    const submit = () => {
         if (!userId) {
             toast.error(t("signIn"));
             return;
         }
         const trimmed = url.trim();
         if (!trimmed) return;
-        setBusy(true);
-        try {
-            const res = await fetch("/api/upload/website", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ url: trimmed, category }),
-            });
-            const data = (await res.json().catch(() => ({}))) as {
-                success?: boolean;
-                error?: string;
-                message?: string;
-            };
-            if (!res.ok) {
-                throw new Error(data.error ?? t("indexFailed"));
-            }
-            toast.success(data.message ?? t("queued"));
-            setUrl("");
-            onUploaded();
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : t("fetchFailed"));
-        } finally {
-            setBusy(false);
+        if (!/^https?:\/\/\S+\.\S+/i.test(trimmed)) {
+            toast.error(t("notAWebAddress"), { description: t("notAWebAddressHint") });
+            return;
         }
+        const crawl = trimmed.endsWith("/**");
+        startLinkTask({
+            name: trimmed,
+            category,
+            work: crawl ? "startingCrawl" : "fetchingPage",
+            run: async () => {
+                const res = await fetch("/api/upload/website", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url: trimmed, category }),
+                });
+                const data = (await res.json().catch(() => ({}))) as {
+                    error?: string;
+                    message?: string;
+                    jobId?: string;
+                };
+                if (!res.ok) throw new Error(data.error ?? t("indexFailed"));
+                return {
+                    jobIds: data.jobId ? [data.jobId] : [],
+                    note: data.jobId ? null : (data.message ?? t("queued")),
+                };
+            },
+        });
+        setUrl("");
+        onUploaded();
     };
 
     return (
@@ -1807,7 +1755,6 @@ function UrlPanel({ userId, category, onUploaded, initialUrl }: TextPanelProps) 
                     value={url}
                     onChange={e => setUrl(e.target.value)}
                     placeholder="https://example.com/article"
-                    disabled={busy}
                     style={{
                         flex: 1,
                         padding: "10px 14px",
@@ -1822,21 +1769,19 @@ function UrlPanel({ userId, category, onUploaded, initialUrl }: TextPanelProps) 
                     onBlur={e => (e.target.style.borderColor = "var(--line)")}
                 />
                 <button
-                    disabled={busy || !url.trim()}
-                    onClick={() => {
-                        void submit();
-                    }}
+                    disabled={!url.trim()}
+                    onClick={submit}
                     style={{
-                        background: busy || !url.trim() ? "var(--line)" : "var(--accent)",
-                        color: busy || !url.trim() ? "var(--ink-3)" : "white",
+                        background: !url.trim() ? "var(--line)" : "var(--accent)",
+                        color: !url.trim() ? "var(--ink-3)" : "white",
                         padding: "10px 18px",
                         borderRadius: 8,
                         fontSize: 13,
                         fontWeight: 600,
-                        cursor: busy || !url.trim() ? "not-allowed" : "pointer",
+                        cursor: !url.trim() ? "not-allowed" : "pointer",
                     }}
                 >
-                    {busy ? t("fetching") : t("fetch")}
+                    {t("fetch")}
                 </button>
             </div>
             <div
@@ -1869,42 +1814,45 @@ function YouTubePanel({ userId, category, onUploaded }: TextPanelProps) {
     const t = useTranslations("sources.addSourceModal.youtube");
     const [videoUrl, setVideoUrl] = useState("");
     const [title, setTitle] = useState("");
-    const [busy, setBusy] = useState(false);
-
-    const submit = async () => {
+    // Downloading and transcribing happen after the dialog closes; the
+    // Knowledge tab shows them, then the transcript's processing.
+    const submit = () => {
         if (!userId) {
             toast.error(t("signIn"));
             return;
         }
         const trimmed = videoUrl.trim();
         if (!trimmed) return;
-        setBusy(true);
-        try {
-            const res = await fetch("/api/upload/video-url", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    videoUrl: trimmed,
-                    category,
-                    title: title.trim() || undefined,
-                }),
-            });
-            const data = (await res.json().catch(() => ({}))) as {
-                details?: string;
-                document?: { title?: string };
-            };
-            if (!res.ok) {
-                throw new Error(data.details ?? t("processFailed"));
-            }
-            toast.success(t("transcribed", { title: data.document?.title ?? t("videoFallback") }));
-            setVideoUrl("");
-            setTitle("");
-            onUploaded();
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : t("processFailed"));
-        } finally {
-            setBusy(false);
+        if (!/^https?:\/\/\S+\.\S+/i.test(trimmed)) {
+            toast.error(t("notAVideoLink"), { description: t("notAVideoLinkHint") });
+            return;
         }
+        startLinkTask({
+            name: title.trim() || trimmed,
+            category,
+            work: "downloadingVideo",
+            run: async () => {
+                const res = await fetch("/api/upload/video-url", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        videoUrl: trimmed,
+                        category,
+                        title: title.trim() || undefined,
+                    }),
+                });
+                const data = (await res.json().catch(() => ({}))) as {
+                    error?: string;
+                    details?: string;
+                    jobId?: string;
+                };
+                if (!res.ok) throw new Error(data.details ?? data.error ?? t("processFailed"));
+                return { jobIds: data.jobId ? [data.jobId] : [] };
+            },
+        });
+        setVideoUrl("");
+        setTitle("");
+        onUploaded();
     };
 
     return (
@@ -1917,7 +1865,6 @@ function YouTubePanel({ userId, category, onUploaded }: TextPanelProps) {
                     value={videoUrl}
                     onChange={e => setVideoUrl(e.target.value)}
                     placeholder="https://youtube.com/watch?v=…"
-                    disabled={busy}
                     style={{
                         flex: 1,
                         padding: "10px 14px",
@@ -1936,7 +1883,6 @@ function YouTubePanel({ userId, category, onUploaded }: TextPanelProps) {
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 placeholder={t("titlePlaceholder")}
-                disabled={busy}
                 style={{
                     width: "100%",
                     padding: "10px 14px",
@@ -1953,21 +1899,19 @@ function YouTubePanel({ userId, category, onUploaded }: TextPanelProps) {
             />
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <button
-                    disabled={busy || !videoUrl.trim()}
-                    onClick={() => {
-                        void submit();
-                    }}
+                    disabled={!videoUrl.trim()}
+                    onClick={submit}
                     style={{
-                        background: busy || !videoUrl.trim() ? "var(--line)" : "var(--accent)",
-                        color: busy || !videoUrl.trim() ? "var(--ink-3)" : "white",
+                        background: !videoUrl.trim() ? "var(--line)" : "var(--accent)",
+                        color: !videoUrl.trim() ? "var(--ink-3)" : "white",
                         padding: "10px 18px",
                         borderRadius: 8,
                         fontSize: 13,
                         fontWeight: 600,
-                        cursor: busy || !videoUrl.trim() ? "not-allowed" : "pointer",
+                        cursor: !videoUrl.trim() ? "not-allowed" : "pointer",
                     }}
                 >
-                    {busy ? t("transcribing") : t("transcribe")}
+                    {t("transcribe")}
                 </button>
             </div>
         </div>
@@ -1977,7 +1921,7 @@ function YouTubePanel({ userId, category, onUploaded }: TextPanelProps) {
 // ---------------------------------------------------------------------------
 // Connect panel. Slack / GitHub connect via workspace OAuth (management role
 // required, tokens live server-side only); the rest are coming-soon CTAs.
-// Gmail and Notion have panels of their own; Drive is picked from Files.
+// Gmail, Outlook and Notion have panels of their own; Drive is picked from Files.
 // ---------------------------------------------------------------------------
 
 interface ConnectPanelProps {
@@ -2036,6 +1980,7 @@ function useConnectorsOverview(enabled: boolean) {
 /** What each connector gives, as keys in `sources.addSourceModal.connect.perks`. */
 const PROVIDER_PERKS = {
     gmail: ["gmailLabels", "gmailPrivate", "gmailResync", "gmailAttachments"],
+    outlook: ["outlookFolders", "outlookPrivate", "outlookResync", "outlookAttachments"],
     slack: ["slackMirror", "slackNotAdded", "slackExport"],
     github: ["githubRepoExplainer", "githubNotSynced", "githubZip"],
     dropbox: ["dropboxFolders", "dropboxAllTypes", "dropboxShared"],

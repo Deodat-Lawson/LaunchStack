@@ -18,7 +18,7 @@
     },
     "guest": {
       "label": "访客",
-      "description": "只能看到自己被添加进的文件夹。"
+      "description": "只能看到共享给自己的内容。"
     }
   },
   "permissions": {
@@ -45,11 +45,14 @@
     "settings": {
       "manage": "工作区设置、处理流程、公司资料和智能体名册（添加、停用、自主程度、工具、节点）"
     },
+    "models": {
+      "manage": "接入工作区自己的 API 密钥，选择工作区使用的模型以及大家在“提问”中可选的模型，并查看每个模型的用量"
+    },
     "connectors": {
       "manage": "连接和断开 Google Drive、Slack、GitHub 以及智能体连接器"
     },
     "analytics": {
-      "view": "统计看板和单个文档的统计数据"
+      "view": "工作区的用量和花费，按成员和按文档查看"
     },
     "audit": {
       "view": "查看审计日志"
@@ -104,6 +107,8 @@
       "limited": "<person>{actor}</person> 限制了 <target>{name}</target> 的可见范围",
       "removedFrom": "<person>{actor}</person> 将 {names} 从 <target>{name}</target> 中移除",
       "changedAudience": "<person>{actor}</person> 更改了 <target>{name}</target> 的可见范围",
+      "publicLinkOn": "<person>{actor}</person> 为 <target>{name}</target> 创建了公开链接",
+      "publicLinkOff": "<person>{actor}</person> 关闭了 <target>{name}</target> 的公开链接",
       "forked": "<person>{actor}</person> 在新对话中继续了 <target>{name}</target>",
       "other": "<person>{actor}</person> {verb} <target>{name}</target>"
     },
@@ -132,7 +137,7 @@
     "subFiltered": "{shown} / {count, plural, other {# 个群组}}",
     "filterPlaceholder": "筛选群组",
     "newGroup": "新建群组",
-    "empty": "还没有群组。有了群组，就能一步共享给多个人。",
+    "empty": "还没有群组。",
     "noMatch": "没有与“{query}”匹配的群组。",
     "members": "{count, plural, other {# 名成员}}",
     "madeByYou": "由你创建"
@@ -199,22 +204,23 @@
   },
   "inviteDialog": {
     "invalidEmail": "请输入完整的邮箱地址，例如 ada@example.com。",
-    "sentToast": "已向 {email} 发送邀请",
     "sendError": "邀请未能发送。",
     "sentTitle": "邀请已发送",
-    "sentBody": "已向 {email} 发送了一封含链接的邮件。如果这里未配置邮件服务，请自行把这个链接发给对方。",
+    "sentBody": "已向 {email} 发送了含链接的邮件。",
+    "notEmailedTitle": "邀请已创建",
+    "notEmailedBody": "未发送邮件。请自行把这个链接发给 {email}。",
     "linkLabel": "邀请链接",
     "copyLink": "复制链接",
     "inviteAnother": "再邀请一位",
     "title": "邀请成员",
-    "description": "对方会收到一封邮件，通过其中的链接以你选择的角色加入。",
+    "description": "对方会收到一个链接，以你选择的角色加入。",
     "chooseRole": "选择角色",
     "sending": "正在发送…",
     "send": "发送邀请"
   },
   "tool": {
     "title": "团队",
-    "about": "工作区里有谁、你用来共享的群组，以及大家最近的动态。角色、邀请、加入链接和审计日志在“设置 › 成员与访问权限”中。",
+    "about": "角色、邀请、加入链接和审计日志在“工作区 › 成员与权限”中。",
     "nav": {
       "people": "成员",
       "groups": "群组",
@@ -232,7 +238,7 @@
   },
   "activityScreen": {
     "title": "动态",
-    "sub": "谁添加、共享、移动、重命名或删除了什么。这里只显示你能打开的内容。",
+    "sub": "这里只显示你能打开的内容。",
     "filterPlaceholder": "筛选动态",
     "whose": "谁的动态",
     "everyone": "所有人",
@@ -298,7 +304,6 @@
       "title": "共享“{name}”",
       "descriptionFolder": "文件夹内的所有内容都沿用文件夹的共享设置，除非单独设置了共享。",
       "descriptionChat": "你添加的人可以阅读这个对话，并以自己的身份继续对话。",
-      "descriptionDocument": "谁可以打开这个文件。",
       "loading": "正在加载访问权限…",
       "readOnly": "你可以查看谁有访问权限，但不能修改。请联系有管理权限的人。",
       "makeGroup": "将这 {count} 人建为群组…",
@@ -313,7 +318,45 @@
       "noOne": "还没有添加任何人。",
       "general": "常规访问权限",
       "restrictedOption": "仅限有访问权限的人",
-      "addedBy": "由 {name} 添加"
+      "addedBy": "由 {name} 添加",
+      "publicLink": {
+        "title": "公开链接",
+        "explainer": "任何拿到链接的人无需登录即可查看此文件，AI 智能体也能读取。",
+        "appliesNow": "对链接的更改会立即生效。",
+        "loading": "正在加载公开链接…",
+        "loadError": "无法加载公开链接。",
+        "create": "创建公开链接",
+        "creating": "正在创建…",
+        "urlLabel": "公开链接地址",
+        "copy": "复制链接",
+        "copyForAi": "复制给 AI",
+        "copyForAiHint": "复制此链接的纯文本（Markdown）版本，供 AI 智能体读取。",
+        "copied": "链接已复制",
+        "copiedForAi": "已复制供 AI 智能体读取的纯文本链接",
+        "copyError": "无法复制。请选中地址后手动复制。",
+        "expires": "过期时间",
+        "expiryNever": "永不过期",
+        "expiry7": "7 天后",
+        "expiry30": "30 天后",
+        "expiryOn": "{date}",
+        "expiresOn": "将于 {date} 过期。",
+        "allowDownload": "允许下载",
+        "turnOff": "关闭链接",
+        "turningOff": "正在关闭…",
+        "confirmTitle": "关闭公开链接？",
+        "confirmDescription": "链接会立即失效，所有拿到它的人都将无法再打开。之后新建的链接会是不同的地址。",
+        "created": "已创建“{name}”的公开链接",
+        "turnedOff": "已关闭“{name}”的公开链接",
+        "expiryUpdated": "链接将于 {date} 过期",
+        "expiryRemoved": "链接不再过期",
+        "downloadOn": "拿到链接的人可以下载“{name}”",
+        "downloadOff": "拿到链接的人不能再下载“{name}”",
+        "changeError": "公开链接未能更改。",
+        "readOnly": "只有能管理此文件的人才能更改它的公开链接。",
+        "noLinkReadOnly": "只有能管理此文件的人才能创建公开链接。",
+        "off": "此工作区已关闭公开链接。所有者或管理员可以在<link>工作区 › 成员与权限</link>中开启。",
+        "offWithLink": "此工作区已关闭公开链接，因此这个链接目前无法打开。所有者或管理员可以在<link>工作区 › 成员与权限</link>中开启。"
+      }
     },
     "picker": {
       "searchError": "搜索失败。",
@@ -381,14 +424,14 @@
     "copyFailed": "无法复制",
     "find": {
       "title": "寻找投资人",
-      "sub": "正在募集新基金的风投机构——刚完成募资的基金即将开始投资。",
+      "sub": "正在募集新基金的风投机构。",
       "focusPlaceholder": "关注领域——气候、医疗、金融科技…",
       "focusLabel": "关注领域：基金名称中的关键词",
       "stateLabel": "基金所在州",
       "anywhere": "不限地区",
       "withinLabel": "申报时间",
       "spvs": "包括单笔交易 SPV 和联合投资",
-      "sourceNote": "数据来自 SEC Form D 申报——公开信息，无需账号。"
+      "sourceNote": "数据来自 SEC Form D 申报。"
     },
     "draftIntro": "起草介绍信",
     "copyIntro": "复制介绍信提示词",
@@ -435,6 +478,7 @@
       "invitationTokenRequired": "需要提供邀请令牌",
       "invitationUsed": "这份邀请已被使用过。",
       "invitationRevoked": "这份邀请已被撤销。",
+      "invitationDeclined": "你已拒绝这份邀请。如需加入，请让邀请你的人重新发送。",
       "invitationExpired": "这份邀请已过期，请让对方重新邀请你。",
       "invitationOtherEmail": "这份邀请是发给另一个邮箱地址的。",
       "groupCreatorOrAdmin": "只有这个群组的创建者或管理员可以修改它。",
@@ -474,7 +518,10 @@
       "roleNameTaken": "已存在同名的角色。",
       "roleHoldsPermissionsYouLack": "这个角色含有你没有的权限。",
       "roleStillHeld": "仍有 {count, plural, other {# 名成员}}持有这个角色。请选择要把他们移到哪个角色。",
-      "chooseDifferentRole": "请选择另一个角色来安置这些成员。"
+      "chooseDifferentRole": "请选择另一个角色来安置这些成员。",
+      "publicLinksOff": "此工作区已关闭公开链接。管理工作区的人可以在“工作区 › 成员与权限”中开启。",
+      "cannotChangePublicLink": "只有能管理此文件的人才能生成或更改它的公开链接。",
+      "noPublicLink": "此文件没有公开链接。"
     }
   }
 }

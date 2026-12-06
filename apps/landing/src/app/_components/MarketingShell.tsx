@@ -63,7 +63,12 @@ export function MarketingShell({
                 </Link>
                 <div className={styles.navLinks}>
                     {navLinks.map(l => (
-                        <Link key={l.href} href={l.href}>
+                        // The guide is not prefetched: see LandingClient.
+                        <Link
+                            key={l.href}
+                            href={l.href}
+                            prefetch={l.href === "/deployment" ? false : undefined}
+                        >
                             {l.label}
                         </Link>
                     ))}
@@ -148,7 +153,9 @@ function MarketingFooter() {
                         <Link href="/pricing">Pricing</Link>
                     </li>
                     <li>
-                        <Link href="/deployment">Deployment</Link>
+                        <Link href="/deployment" prefetch={false}>
+                            Deployment
+                        </Link>
                     </li>
                     <li>
                         <a href={SIGN_UP_URL} rel="noopener">
@@ -171,7 +178,9 @@ function MarketingFooter() {
                         </a>
                     </li>
                     <li>
-                        <Link href="/deployment">Self-host guide</Link>
+                        <Link href="/deployment" prefetch={false}>
+                            Self-host guide
+                        </Link>
                     </li>
                     <li>
                         <a

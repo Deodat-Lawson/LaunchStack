@@ -5,6 +5,15 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { eq, count } from "drizzle-orm";
 import { users, userCompanyMemberships } from "~/server/db/schema";
 import { getSessionFromHeaders } from "~/server/auth";
+import { isAddAccountMode } from "~/lib/auth/device-accounts";
+import { clientIpKey, createRateLimiter } from "~/lib/rate-limiter";
+import { localeOfRequest } from "~/i18n/server";
+import { translatorFor } from "~/i18n/translate";
+import {
+    PUBLIC_LINK_PAGE_HEADERS,
+    isPublicLinkPath,
+    publicLinkMarkdownRewrite,
+} from "~/lib/public-link-paths";
 
 // Same matching semantics as the Clerk helper this file used to import:
 // a literal path, or a "(.*)"-suffixed prefix (which, like path-to-regexp,
@@ -69,6 +78,10 @@ const isPublicApiRoute = createRouteMatcher([
     // the route authenticates every request itself and answers 401 with the
     // RFC 9728 challenge that tells an assistant how to sign in.
     "/api/mcp",
+    // Where a CLI assistant sends a file's bytes after `start_upload`. No
+    // session or bearer: the one-time secret in the path is the credential,
+    // checked by the route; filing the file still takes an authenticated call.
+    "/api/mcp/uploads/(.*)",
     // Prometheus scrapes without a session; the route requires
     // Authorization: Bearer $METRICS_SCRAPE_TOKEN (fail-closed in production).
     "/api/metrics",
@@ -82,6 +95,10 @@ const isPublicApiRoute = createRouteMatcher([
     "/api/collab/hub(.*)",
     // Slack Events API verifies the signing secret on the raw body.
     "/api/collab/slack/events",
+    // Public links (ADR-016): anyone holding the token reads that one file.
+    // The token is the credential; every route resolves it through
+    // resolvePublicLink and answers the same 404 for a dead one.
+    "/api/s/(.*)",
     // Clicked from a mail client, which has no session — the route's own
     // docblock says so. Without this entry the /api/* default-deny below
     // answered every unsubscribe click with a JSON 401, which is also an
@@ -94,6 +111,13 @@ const isPublicApiRoute = createRouteMatcher([
 const isAuthRedirectRoute = createRouteMatcher(["/", "/signup", "/signin"]);
 
 const isEmployeePath = (pathname: string) => pathname.startsWith("/employee");
+
+/** A public link's page, per visitor: the same budget as its read routes (ADR-016). */
+const publicLinkPageLimit = createRateLimiter({
+    maxRequests: 300,
+    windowMs: 15 * 60 * 1000,
+    keyGenerator: clientIpKey,
+});
 
 // The employee area is gone: one app, and what a person can do is decided by
 // their membership's permissions, not by which URL prefix they were sent to.
@@ -193,6 +217,35 @@ export default async function middleware(req: NextRequest) {
             return;
         }
 
+        // A public link as Markdown, for an agent; the page itself needs no session.
+        const markdown = publicLinkMarkdownRewrite(pathname, req.headers.get("accept"));
+        if (markdown) {
+            return NextResponse.rewrite(new URL(markdown, req.url));
+        }
+        // The page itself: no sign-in, and the same never-indexed, never-cached,
+        // never-a-Referer headers as its API routes.
+        if (isPublicLinkPath(pathname)) {
+            // Each visitor's own budget, as for the link's API routes: a page
+            // view reads the file and renders its text.
+            const budget = await publicLinkPageLimit(req);
+            if (!budget.allowed) {
+                const t = translatorFor(localeOfRequest(req), "publicShare.server");
+                return new NextResponse(t("tooMany"), {
+                    status: 429,
+                    headers: {
+                        ...PUBLIC_LINK_PAGE_HEADERS,
+                        "Content-Type": "text/plain; charset=utf-8",
+                        "Retry-After": String(budget.retryAfter ?? 60),
+                    },
+                });
+            }
+            const page = NextResponse.next();
+            for (const [key, value] of Object.entries(PUBLIC_LINK_PAGE_HEADERS)) {
+                page.headers.set(key, value);
+            }
+            return page;
+        }
+
         // Join links used to be `/signup?code=…`; links already shared still
         // say that. The join page is where a code is handled now, for anyone,
         // signed in or not — it keeps the code across sign-in and sign-up,
@@ -225,6 +278,20 @@ export default async function middleware(req: NextRequest) {
             const signin = new URL("/signin", req.url);
             signin.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
             return NextResponse.redirect(signin);
+        }
+
+        // "Add another account": a signed-in person signs in (or up) as
+        // someone else and stays signed in as themselves (see
+        // ~/server/auth/device-sessions). Without the flag the routing below
+        // sends them back to their workspace, which is right for a plain
+        // /signin; with it they need the form. Checked before the membership
+        // lookup so a person with no active workspace can add one too.
+        if (
+            userId &&
+            (pathname === "/signin" || pathname === "/signup") &&
+            isAddAccountMode(req.nextUrl.searchParams)
+        ) {
+            return;
         }
 
         // Route authenticated users based on their DB role + status

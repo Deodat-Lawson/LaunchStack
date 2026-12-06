@@ -7,8 +7,14 @@ import { V, v } from "~/i18n/validation";
 import { zodErrorText } from "~/i18n/zod";
 import type { Locale } from "~/i18n/locales";
 import { AGENT_STYLE_IDS } from "~/lib/agents/definition";
+import {
+    MODEL_KEY_PATTERN,
+    OFFERED_MODEL_PICK_PATTERN,
+    type OfferedModelPick,
+} from "~/lib/ai/model-picks";
 import { ARTIFACT_TYPES, MAX_ARTIFACT_BYTES } from "~/lib/artifact-content";
 import { MAX_PASSAGES, MAX_PASSAGE_CHARS, MAX_PASSAGE_TITLE_CHARS } from "~/lib/chat-passages";
+import { MAX_TURN_STEPS } from "~/lib/chat-turns";
 import { MAX_SESSION_APPEND, MAX_SESSION_MESSAGE_CHARS } from "~/lib/workspace-history";
 import {
     FOLDER_VISIBILITIES,
@@ -103,8 +109,19 @@ const aiPersonaOptions = [
     "legal-expert",
     "math-reasoning",
 ] as const;
+const AttachmentUrlSchema = z.union([
+    z.string().url(V.attachmentUrlInvalid),
+    // A strict end assertion also rejects the trailing newline that `$` permits;
+    // ids beyond safe integers are not file ids anywhere else either.
+    z
+        .string()
+        .regex(/^\/api\/files\/\d+(?![\s\S])/, V.attachmentUrlInvalid)
+        .refine(url => Number.isSafeInteger(Number(url.slice("/api/files/".length))), {
+            message: V.attachmentUrlInvalid,
+        }),
+]);
 const AttachmentPayloadSchema = z.object({
-    url: z.string().url(V.attachmentUrlInvalid),
+    url: AttachmentUrlSchema,
     name: z.string().min(1).max(512),
     mimeType: z.string().min(1).max(256),
     kind: z.enum(["image", "text"]),
@@ -132,12 +149,41 @@ export const QuestionSchema = z
         // the sidebar. The route handler verifies every ID belongs to the caller's
         // company before running the multi-doc search.
         selectedDocumentIds: z.array(z.number().int().positive()).optional(),
+        /**
+         * What each source chip in the question points at: its ref (the
+         * source id the transcript stores, `d12` or `m7`) and the document it
+         * maps to. The route admits a document only through the caller's
+         * scope; this just names it (server/chat-mentions.ts).
+         */
+        sourceMentions: z
+            .array(
+                z.object({
+                    ref: z.string().min(1).max(64),
+                    documentId: z.number().int().positive(),
+                })
+            )
+            .max(100)
+            .optional(),
         enableWebSearch: z.boolean().optional().default(false),
         aiPersona: z.enum(aiPersonaOptions).optional(),
         aiModel: z.string().min(1).optional(),
         provider: z.string().min(1).optional(),
         conversationHistory: z.string().max(120_000).optional(),
+        /**
+         * The person's own earlier messages in this chat, apart from the
+         * transcript above. `fetch_page` reads links from these and the
+         * question only (server/chat-web-tools.ts).
+         */
+        priorQuestions: z.array(z.string().max(4_000)).max(20).optional(),
+        /** Who wrote the question when the app did (a plan to carry out): its links open nothing. */
+        questionOrigin: z.enum(["attachment", "plan-implementation"]).optional(),
         modelRoute: z.enum(["default", "fast", "reasoning", "vision"]).optional(),
+        /**
+         * One of the models the workspace offers in Ask, by its key
+         * (`~/lib/ai/model-picks`). It answers on the main route in place of
+         * the workspace's main model; the route refuses a key it doesn't offer.
+         */
+        modelKey: z.string().regex(MODEL_KEY_PATTERN).optional(),
         reasoningEffort: z.string().min(1).max(64).optional(),
         chatMode: z.enum(["default", "plan"]).optional().default("default"),
         stream: z.boolean().optional().default(false),
@@ -179,12 +225,16 @@ export const QuestionSchema = z
             searchScope: data.searchScope ?? "document",
             archiveName: data.archiveName,
             selectedDocumentIds: data.selectedDocumentIds,
+            sourceMentions: data.sourceMentions,
             enableWebSearch: data.enableWebSearch ?? false,
             aiPersona: data.aiPersona ?? "general",
             aiModel: data.aiModel,
             provider: data.provider,
             conversationHistory: data.conversationHistory,
+            priorQuestions: data.priorQuestions,
+            questionOrigin: data.questionOrigin,
             modelRoute: data.modelRoute,
+            modelKey: data.modelKey,
             reasoningEffort: data.reasoningEffort,
             chatMode: data.chatMode,
             stream: data.stream,
@@ -406,6 +456,11 @@ export const AcceptInvitationSchema = z
     .refine(v => v.token !== undefined || v.invitationId !== undefined, {
         message: V.tokenOrInvitation,
     });
+
+/** The invited person turning an invitation down, from their workspace list. */
+export const DeclineInvitationSchema = z.object({
+    invitationId: PositiveIdSchema,
+});
 
 export const CreateJoinLinkSchema = z.object({
     role: RoleSlugSchema,
@@ -820,13 +875,10 @@ export const UpdateArtifactSchema = z
 // ---------------------------------------------------------------------------
 
 /**
- * One stored turn. `citations` and `attachments` travel as opaque JSON: they
- * are the UI's own render payload (`ThreadReference`, `EphemeralAttachment`),
- * replayed verbatim when the session is reopened, and pinning their shape here
- * would mean a schema change every time a citation gains a field. They are
- * bounded instead of parsed — an array cap plus the text cap is what keeps a
- * session row from becoming a dumping ground.
+ * Stored attachments retain their render payload, but must expose a URL so
+ * the repository can authorize every reference before persisting it.
  */
+const SessionAttachmentSchema = z.object({ url: z.string().min(1).max(4096) }).passthrough();
 export const ChatSendPayloadSchema = z.object({
     recallText: z.string().max(120_000).optional(),
     origin: z.enum(["user", "attachment", "plan-implementation"]).optional(),
@@ -842,7 +894,7 @@ export const ChatSendPayloadSchema = z.object({
                     .number()
                     .nonnegative()
                     .max(50 * 1024 * 1024),
-                url: z.string().url().max(4096),
+                url: z.string().max(4096).pipe(AttachmentUrlSchema),
                 kind: z.enum(["image", "text"]),
             })
         )
@@ -851,11 +903,19 @@ export const ChatSendPayloadSchema = z.object({
     thinking: z.boolean(),
     agentKey: z.string().max(64).nullable(),
     modelRoute: z.enum(["default", "fast", "reasoning", "vision"]).optional(),
+    /** An offered workspace model answering in place of the route's (`~/lib/ai/model-picks`). */
+    modelKey: z.string().regex(MODEL_KEY_PATTERN).optional(),
     reasoningEffort: z.string().max(64).optional(),
     chatMode: z.enum(["default", "plan"]).optional(),
     followUp: z.enum(["queue", "interrupt"]).optional(),
+    /** Compare mode: the routes, and `model:<key>` picks, to answer side by side. */
     modelRoutes: z
-        .array(z.enum(["default", "fast", "reasoning", "vision"]))
+        .array(
+            z.union([
+                z.enum(["default", "fast", "reasoning", "vision"]),
+                z.string().regex(OFFERED_MODEL_PICK_PATTERN) as z.ZodType<OfferedModelPick>,
+            ])
+        )
         .max(4)
         .optional(),
     threadRefs: z.array(z.string().min(1).max(64)).max(20).optional(),
@@ -897,8 +957,9 @@ export const SessionMessageSchema = z.object({
     role: z.enum(["user", "assistant"]),
     text: z.string().max(MAX_SESSION_MESSAGE_CHARS),
     refs: z.array(z.string().max(64)).max(200).optional(),
-    citations: z.array(z.unknown()).max(20).optional(),
-    attachments: z.array(z.unknown()).max(100).optional(),
+    // One per cited source: an answer about every attached file cites each one.
+    citations: z.array(z.unknown()).max(100).optional(),
+    attachments: z.array(SessionAttachmentSchema).max(100).optional(),
     model: z.string().max(120).nullable().optional(),
     tokens: z.number().int().nonnegative().nullable().optional(),
     /** Agent handle that produced (assistant) or was addressed by (user) the turn. */
@@ -912,8 +973,21 @@ export const SessionMessageSchema = z.object({
             id: z.string().max(128).optional(),
             status: z.enum(["complete", "stopped", "error"]).optional(),
             reasoning: z.string().max(MAX_SESSION_MESSAGE_CHARS).optional(),
-            thoughtMs: z.number().nonnegative().optional(),
             elapsedMs: z.number().nonnegative().optional(),
+            steps: z
+                .array(
+                    z.object({
+                        id: z.string().min(1).max(64),
+                        label: z.string().max(500),
+                        detail: z.string().max(500).optional(),
+                        state: z.enum(["active", "done"]),
+                        startMs: z.number().nonnegative().optional(),
+                        endMs: z.number().nonnegative().optional(),
+                    })
+                )
+                .max(MAX_TURN_STEPS)
+                .optional(),
+            thoughtMs: z.number().nonnegative().optional(),
             send: ChatSendPayloadSchema.optional(),
             tokenBreakdown: z
                 .object({
@@ -928,13 +1002,23 @@ export const SessionMessageSchema = z.object({
                 .optional(),
             createdSources: z
                 .array(
-                    z.object({
-                        documentId: z.number().int().positive(),
-                        title: z.string().max(300),
-                        folder: z.string().max(300),
-                    })
+                    z.union([
+                        z.object({
+                            kind: z.literal("document").optional(),
+                            documentId: z.number().int().positive(),
+                            title: z.string().max(300),
+                            folder: z.string().max(300),
+                        }),
+                        z.object({
+                            kind: z.literal("diagram"),
+                            mindmapId: z.number().int().positive(),
+                            title: z.string().max(300),
+                            folder: z.string().max(300),
+                            edited: z.boolean().optional(),
+                        }),
+                    ])
                 )
-                .max(5)
+                .max(8)
                 .optional(),
         })
         .optional(),

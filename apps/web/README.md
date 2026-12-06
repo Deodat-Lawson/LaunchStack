@@ -97,9 +97,6 @@ entries with `IconComponent` from `~/components/icons/types`.
 
 - `public/brand/` — logo exports (`logo.svg`); the canonical in-app mark is
   the `LaunchstackMark` component — keep the two in sync.
-- `public/templates/*.docx` — **live production data**, resolved at runtime
-  by `pipelines/src/legal-templates/template-service.ts` via
-  `process.cwd()`. Do not move or rename without fixing that coupling.
 - Anything a component imports goes through the bundler, not `public/`.
 
 ## Route areas with their own README
@@ -201,8 +198,8 @@ the next visit.
   nested pages, so it keeps `external: true` and Studio navigates to it.
 - **Every id the shell can open must resolve** through `resolveStudioFeature`,
   because a tab needs a label and an icon. Panes reachable only by link —
-  Workflows, Analytics, Company profile — are named there rather than in
-  `STUDIO_GROUPS`, which keeps them out of the picker but able to open. A
+  Workflows, Mindmap — are named there rather than in `STUDIO_GROUPS`, which
+  keeps them out of the picker but able to open. A
   source opened to the side is a tab too, under the `source:` prefix.
 - **Chrome lives in the first pane's strip, not in a pane.** The first pane in
   reading order is always the top-left one. The workspace's controls go there

@@ -59,9 +59,6 @@ export interface RetrieveArgs {
     scope: DocumentScope;
 }
 
-/** The locked finalization transaction; metering SQL must not acquire another connection. */
-export type ProposalDebitExecutor = Pick<DbClient, "select" | "insert" | "update">;
-
 /** Prepared output commits beside the credit debit under the claimed run's lock. */
 export interface PreparedProposalRun {
     summary: RunSummary;
@@ -69,6 +66,9 @@ export interface PreparedProposalRun {
     description: string;
     commit(executor: ProposalDebitExecutor): Promise<void>;
 }
+
+/** The locked finalization transaction; metering SQL must not acquire another connection. */
+export type ProposalDebitExecutor = Pick<DbClient, "select" | "insert" | "update">;
 
 export interface ProposalPorts {
     identity(companyId: number): Promise<CompanyIdentity>;

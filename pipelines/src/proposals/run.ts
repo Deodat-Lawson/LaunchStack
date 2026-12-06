@@ -45,14 +45,14 @@ import {
     MAX_REQUEST_CHARS,
 } from "./stages";
 import { wordCount } from "./text";
-import {
-    type LibraryItemRecord,
-    type RunInput,
-    type RunKind,
-    type RunRecord,
-    type RunStep,
-    type RunSummary,
-    type SectionRecord,
+import type {
+    LibraryItemRecord,
+    RunInput,
+    RunKind,
+    RunRecord,
+    RunStep,
+    RunSummary,
+    SectionRecord,
 } from "./types";
 
 export interface ProposalRunContext {

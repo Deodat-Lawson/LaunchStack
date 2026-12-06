@@ -98,3 +98,6 @@ apps/web/playwright-report/
 # Accelerator scraper cache and local interpreter. Not catalogue data.
 fixtures/accelerators/.http-cache/
 services/accelerator-scraper/.venv/
+
+# Tesseract.js downloads language data into the working directory at run time.
+*.traineddata

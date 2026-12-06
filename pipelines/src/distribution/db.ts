@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { InferInsertModel } from "drizzle-orm";
 
 import { getDb } from "@launchstack/store/client";
@@ -14,7 +14,9 @@ import type { ResolvedOrg } from "@launchstack/tools/org-resolver";
 import { normalizeDomain, normalizeOrgName } from "@launchstack/tools/org-resolver";
 
 import {
+    dealStageHistory,
     distributionAgreements,
+    distributionFitVerdicts,
     distributionPrograms,
     distributionRuns,
     partnerEvidence,
@@ -29,7 +31,18 @@ import {
     type PartnerRelationshipRow,
     type RelationshipEventRow,
 } from "./schema";
-import { assertTransition, isPastCandidate, STALE_AFTER_DAYS, STAGE_ORDER } from "./stages";
+import { companyText } from "./semantic";
+import { KEPT_VERDICT_DAYS } from "./shortlist";
+import {
+    assertTransition,
+    fitDecision,
+    IN_MOTION_STAGES,
+    isPastCandidate,
+    STALE_AFTER_DAYS,
+    STAGE_ORDER,
+    StageTransitionError,
+} from "./stages";
+import { MAX_LOOKALIKE_SEEDS, WON_STAGES } from "./types";
 import type {
     AgreementInput,
     AgreementRecord,
@@ -71,6 +84,8 @@ function toProgram(row: DistributionProgramRow): ProgramRecord {
         partnerKinds: (row.partnerKinds ?? []) as PartnerKind[],
         constraints: row.constraints ?? null,
         knownPartnerDomains: row.knownPartnerDomains ?? [],
+        customerDomains: row.customerDomains ?? [],
+        intent: row.intent ?? "partners",
         status: row.status,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt ?? null,
@@ -112,6 +127,8 @@ function toOrg(row: PartnerOrgRow): PartnerOrgRecord {
         categories: row.categories ?? [],
         sizeBand: row.sizeBand ?? null,
         description: row.description ?? null,
+        imageUrl: row.imageUrl ?? null,
+        iconUrl: row.iconUrl ?? null,
         kgEntityId: row.kgEntityId ?? null,
         firstSeenRunId: row.firstSeenRunId ?? null,
         lastEnrichedAt: row.lastEnrichedAt ?? null,
@@ -195,6 +212,11 @@ function toAgreement(row: DistributionAgreementRow): AgreementRecord {
 
 // ─── Programs ────────────────────────────────────────────────────────────────
 
+/** Normalised, de-duplicated domains; entries that are not a domain are dropped. */
+function normalizeDomains(values: readonly string[]): string[] {
+    return [...new Set(values.map(d => normalizeDomain(d)).filter((d): d is string => Boolean(d)))];
+}
+
 export async function createProgram(args: {
     companyId: bigint;
     userId: string;
@@ -214,9 +236,9 @@ export async function createProgram(args: {
             targetTerritories: args.input.targetTerritories,
             partnerKinds: args.input.partnerKinds,
             constraints: args.input.constraints ?? null,
-            knownPartnerDomains: args.input.knownPartnerDomains
-                .map(d => normalizeDomain(d))
-                .filter((d): d is string => Boolean(d)),
+            knownPartnerDomains: normalizeDomains(args.input.knownPartnerDomains),
+            customerDomains: normalizeDomains(args.input.customerDomains ?? []),
+            intent: args.input.intent ?? "partners",
         })
         .returning();
     if (!row) throw new Error("Failed to create distribution program");
@@ -257,11 +279,11 @@ export async function updateProgram(
     if (patch.targetTerritories !== undefined) values.targetTerritories = patch.targetTerritories;
     if (patch.partnerKinds !== undefined) values.partnerKinds = patch.partnerKinds;
     if (patch.constraints !== undefined) values.constraints = patch.constraints ?? null;
-    if (patch.knownPartnerDomains !== undefined) {
-        values.knownPartnerDomains = patch.knownPartnerDomains
-            .map(d => normalizeDomain(d))
-            .filter((d): d is string => Boolean(d));
-    }
+    if (patch.knownPartnerDomains !== undefined)
+        values.knownPartnerDomains = normalizeDomains(patch.knownPartnerDomains);
+    if (patch.customerDomains !== undefined)
+        values.customerDomains = normalizeDomains(patch.customerDomains);
+    if (patch.intent !== undefined) values.intent = patch.intent;
     if (patch.status !== undefined) values.status = patch.status;
     if (Object.keys(values).length === 0) return getProgram(id, companyId);
     const [row] = await db
@@ -465,6 +487,32 @@ export async function listOrgsByIds(
     return rows.map(toOrg);
 }
 
+/** Companies with a website and no pictures, not checked since `checkedBefore`; newest first. */
+export async function listOrgsMissingPictures(
+    companyId: bigint,
+    options: { limit: number; checkedBefore: Date }
+): Promise<PartnerOrgRecord[]> {
+    const db = getDb();
+    const rows = await db
+        .select()
+        .from(partnerOrgs)
+        .where(
+            and(
+                eq(partnerOrgs.companyId, companyId),
+                isNotNull(partnerOrgs.domain),
+                isNull(partnerOrgs.imageUrl),
+                isNull(partnerOrgs.iconUrl),
+                or(
+                    isNull(partnerOrgs.picturesCheckedAt),
+                    lt(partnerOrgs.picturesCheckedAt, options.checkedBefore)
+                )
+            )
+        )
+        .orderBy(desc(partnerOrgs.createdAt))
+        .limit(options.limit);
+    return rows.map(toOrg);
+}
+
 export async function updateOrg(
     id: string,
     companyId: bigint,
@@ -473,6 +521,9 @@ export async function updateOrg(
             InferInsertModel<typeof partnerOrgs>,
             | "sizeBand"
             | "description"
+            | "imageUrl"
+            | "iconUrl"
+            | "picturesCheckedAt"
             | "roles"
             | "categories"
             | "kgEntityId"
@@ -642,7 +693,7 @@ export async function upsertCandidateRelationships(args: {
             });
             continue;
         }
-        const unengaged = rows.find(r => r.stage === "candidate" || r.stage === "researched");
+        const unengaged = rows.find(r => r.stage === "lead");
         if (unengaged && unengaged.kind !== item.kind && !rows.some(r => r.kind === item.kind)) {
             await db
                 .update(partnerRelationships)
@@ -650,8 +701,14 @@ export async function upsertCandidateRelationships(args: {
                 .where(eq(partnerRelationships.id, unengaged.id));
         }
     }
-    if (inserts.length > 0)
-        await db.insert(partnerRelationships).values(inserts).onConflictDoNothing();
+    if (inserts.length > 0) {
+        const created = await db
+            .insert(partnerRelationships)
+            .values(inserts)
+            .onConflictDoNothing()
+            .returning();
+        await openFirstStints(created);
+    }
     const rows = await db
         .select()
         .from(partnerRelationships)
@@ -822,7 +879,6 @@ export async function setResearchResult(
         fitBreakdown: FitBreakdown;
         riskFlags: string[];
         screening: ScreeningState;
-        stage: RelationshipStage;
     }
 ): Promise<RelationshipRecord | null> {
     const db = getDb();
@@ -835,8 +891,8 @@ export async function setResearchResult(
             fitBreakdown: result.fitBreakdown,
             riskFlags: result.riskFlags,
             screening: result.screening,
-            stage: result.stage,
-            stageChangedAt: new Date(),
+            // Research does not move the deal: it is still a lead, and its time
+            // in Lead keeps counting from when it was found.
             lastActivityAt: new Date(),
         })
         .where(and(eq(partnerRelationships.id, id), eq(partnerRelationships.companyId, companyId)))
@@ -851,7 +907,11 @@ export async function listExclusions(
 ): Promise<{ domains: string[]; keys: string[] }> {
     const db = getDb();
     const program = await getProgram(programId, companyId);
-    const domains = new Set<string>(program?.knownPartnerDomains ?? []);
+    // Customers the program names are lookalike seeds, never prospects.
+    const domains = new Set<string>([
+        ...(program?.knownPartnerDomains ?? []),
+        ...(program?.customerDomains ?? []),
+    ]);
     const keys = new Set<string>();
     const rows = await db
         .select({
@@ -870,12 +930,296 @@ export async function listExclusions(
         );
     for (const row of rows) {
         const engaged =
-            isPastCandidate(row.stage) || row.source === "import" || row.stage === "declined";
+            isPastCandidate(row.stage) || row.source === "import" || row.stage === "lost";
         if (!engaged) continue;
         if (row.domain) domains.add(row.domain);
         keys.add(row.resolveKey);
     }
     return { domains: [...domains], keys: [...keys] };
+}
+
+/**
+ * Domains of the program's won deals, most recently won first: with the
+ * customers the program names, the companies lookalike search starts from.
+ */
+export async function listWonDomains(
+    companyId: bigint,
+    programId: string,
+    limit = MAX_LOOKALIKE_SEEDS
+): Promise<string[]> {
+    const db = getDb();
+    const rows = await db
+        .select({ domain: partnerOrgs.domain })
+        .from(partnerRelationships)
+        .innerJoin(partnerOrgs, eq(partnerOrgs.id, partnerRelationships.orgId))
+        .where(
+            and(
+                eq(partnerRelationships.companyId, companyId),
+                eq(partnerRelationships.programId, programId),
+                inArray(partnerRelationships.stage, [...WON_STAGES]),
+                isNotNull(partnerOrgs.domain)
+            )
+        )
+        .orderBy(desc(partnerRelationships.stageChangedAt))
+        // One organisation can hold a won deal in two kinds; read enough to fill the cap.
+        .limit(limit * 2);
+    return [...new Set(rows.map(r => r.domain).filter((d): d is string => Boolean(d)))].slice(
+        0,
+        limit
+    );
+}
+
+// ─── Fit verdicts ────────────────────────────────────────────────────────────
+
+export interface FitVerdictInput {
+    resolveKey: string;
+    name: string;
+    /** The company's listing in its own words (./semantic's companyText), as a ranking reads it. */
+    text: string;
+    fit: boolean;
+    reason?: string | null;
+}
+
+/**
+ * Keep what the fit check said, one row per company and segment; the newest
+ * verdict replaces the one before it. What research found outranks a look at
+ * the listing: a later listing verdict for the same segment leaves a research
+ * verdict in place, for as long as that verdict still answers for the company
+ * (./shortlist's standingVerdict: a no always, a yes for KEPT_VERDICT_DAYS).
+ * A yes from research past that age is one a run asks about again, so what it
+ * then hears about the listing is kept in its place.
+ */
+export async function saveFitVerdicts(args: {
+    companyId: bigint;
+    programId: string;
+    runId: string | null;
+    basis: "listing" | "research";
+    /** ./shortlist's segmentKey of what the run asked the fit check. */
+    segmentKey: string;
+    verdicts: readonly FitVerdictInput[];
+}): Promise<void> {
+    // One statement may not touch a row twice: the last verdict on a company wins.
+    const byKey = new Map(args.verdicts.map(v => [v.resolveKey, v]));
+    if (byKey.size === 0) return;
+    const db = getDb();
+    const judgedAt = new Date();
+    /** A yes from research judged before this no longer answers for its company. */
+    const yesStandsFrom = new Date(judgedAt.getTime() - KEPT_VERDICT_DAYS * 24 * 60 * 60 * 1000);
+    const rows = [...byKey.values()].map(v => ({
+        companyId: args.companyId,
+        programId: args.programId,
+        resolveKey: v.resolveKey,
+        name: v.name.slice(0, 512),
+        text: v.text.slice(0, 2_000),
+        fit: v.fit,
+        reason: v.reason ? v.reason.slice(0, 600) : null,
+        basis: args.basis,
+        segmentKey: args.segmentKey,
+        runId: args.runId,
+        judgedAt,
+    }));
+    const CHUNK = 200;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+        await db
+            .insert(distributionFitVerdicts)
+            .values(rows.slice(i, i + CHUNK))
+            .onConflictDoUpdate({
+                target: [
+                    distributionFitVerdicts.companyId,
+                    distributionFitVerdicts.programId,
+                    distributionFitVerdicts.resolveKey,
+                ],
+                set: {
+                    name: sql`excluded.name`,
+                    text: sql`excluded.text`,
+                    fit: sql`excluded.fit`,
+                    reason: sql`excluded.reason`,
+                    basis: sql`excluded.basis`,
+                    segmentKey: sql`excluded.segment_key`,
+                    runId: sql`excluded.run_id`,
+                    judgedAt: sql`excluded.judged_at`,
+                },
+                setWhere: sql`not (${distributionFitVerdicts.basis} = 'research' and excluded.basis = 'listing' and ${distributionFitVerdicts.segmentKey} = excluded.segment_key and (not ${distributionFitVerdicts.fit} or ${distributionFitVerdicts.judgedAt} >= ${yesStandsFrom.toISOString()}::timestamptz))`,
+            });
+    }
+}
+
+/** A verdict as it was kept, for a later run to weigh before it asks again. */
+export interface KeptFitVerdict {
+    resolveKey: string;
+    /** The listing the verdict was kept with, in the company's own words. */
+    text: string;
+    fit: boolean;
+    reason: string | null;
+    /** `listing`: given on the listing. `research`: given on what research found. */
+    basis: "listing" | "research";
+    judgedAt: Date;
+}
+
+/** Resolve keys per query: far below the driver's limit on a statement's values. */
+const KEPT_VERDICT_KEYS = 500;
+
+/**
+ * The fit check's kept verdicts on these companies for the question a run
+ * asks, at most one per company. Whether a verdict still answers for its
+ * company is not decided here (./shortlist's standingVerdict).
+ *
+ * A company a person has already decided on in this program (qualified,
+ * pursued, won or not a fit: ./stages' fitDecision) gets none. Their decision
+ * outranks the fit check's, as in listFitExamples, so the fit check's old
+ * verdict must not answer for it; such a company is asked about as it always
+ * was. A run meets few of them: one a person has pursued or turned down is
+ * not gathered again (listExclusions).
+ */
+export async function listKeptVerdicts(args: {
+    companyId: bigint;
+    programId: string;
+    /** ./shortlist's segmentKey of what the run asks: verdicts on another question are left out. */
+    segmentKey: string;
+    resolveKeys: readonly string[];
+}): Promise<KeptFitVerdict[]> {
+    const keys = [...new Set(args.resolveKeys)];
+    const db = getDb();
+    const out: KeptFitVerdict[] = [];
+    for (let i = 0; i < keys.length; i += KEPT_VERDICT_KEYS) {
+        const chunk = keys.slice(i, i + KEPT_VERDICT_KEYS);
+        const deals = await db
+            .select({ resolveKey: partnerOrgs.resolveKey, stage: partnerRelationships.stage })
+            .from(partnerRelationships)
+            .innerJoin(partnerOrgs, eq(partnerOrgs.id, partnerRelationships.orgId))
+            .where(
+                and(
+                    eq(partnerRelationships.companyId, args.companyId),
+                    eq(partnerRelationships.programId, args.programId),
+                    inArray(partnerOrgs.resolveKey, chunk)
+                )
+            );
+        const decided = new Set(
+            deals.filter(deal => fitDecision(deal.stage) !== null).map(deal => deal.resolveKey)
+        );
+        const rows = await db
+            .select({
+                resolveKey: distributionFitVerdicts.resolveKey,
+                text: distributionFitVerdicts.text,
+                fit: distributionFitVerdicts.fit,
+                reason: distributionFitVerdicts.reason,
+                basis: distributionFitVerdicts.basis,
+                judgedAt: distributionFitVerdicts.judgedAt,
+            })
+            .from(distributionFitVerdicts)
+            .where(
+                and(
+                    eq(distributionFitVerdicts.companyId, args.companyId),
+                    eq(distributionFitVerdicts.programId, args.programId),
+                    eq(distributionFitVerdicts.segmentKey, args.segmentKey),
+                    inArray(distributionFitVerdicts.resolveKey, chunk)
+                )
+            );
+        out.push(...rows.filter(row => !decided.has(row.resolveKey)));
+    }
+    return out;
+}
+
+/** A verdict a run starts from. */
+export interface FitExample {
+    resolveKey: string;
+    /** The company's listing in its own words. */
+    text: string;
+    good: boolean;
+    /** Whose verdict: a person's handling of the deal, or the fit check's. */
+    source: "person" | "research" | "listing";
+}
+
+/**
+ * Verdicts one run reads: enough to learn from, bounded so a run's start stays
+ * a handful of embedding calls (./semantic embeds 64 texts a call, so seven).
+ */
+const FIT_EXAMPLES = 400;
+
+/**
+ * What is already known about who fits a segment, for the next run's ranking
+ * to start from: people's own decisions on its deals (qualified, pursued or
+ * won is a yes; not a fit is a no), then the fit check's stored verdicts for
+ * the question this run asks, newest first. A person's decision replaces the
+ * fit check's on the same company, and counts whatever the segment said when
+ * it was made: a person judged the company, not a wording.
+ */
+export async function listFitExamples(args: {
+    companyId: bigint;
+    programId: string;
+    /**
+     * ./shortlist's segmentKey of what the run asks: the fit check's verdicts
+     * on another wording, area or kind of buyer are left out.
+     */
+    segmentKey: string;
+    limit?: number;
+}): Promise<FitExample[]> {
+    const limit = args.limit ?? FIT_EXAMPLES;
+    const db = getDb();
+    const deals = await db
+        .select({
+            stage: partnerRelationships.stage,
+            resolveKey: partnerOrgs.resolveKey,
+            name: partnerOrgs.name,
+            categories: partnerOrgs.categories,
+            description: partnerOrgs.description,
+        })
+        .from(partnerRelationships)
+        .innerJoin(partnerOrgs, eq(partnerOrgs.id, partnerRelationships.orgId))
+        .where(
+            and(
+                eq(partnerRelationships.companyId, args.companyId),
+                eq(partnerRelationships.programId, args.programId)
+            )
+        )
+        .orderBy(desc(partnerRelationships.stageChangedAt));
+    const out = new Map<string, FitExample>();
+    for (const row of deals) {
+        const good = fitDecision(row.stage);
+        // An organisation with deals in two kinds: its most recently moved one speaks.
+        if (good === null || out.has(row.resolveKey)) continue;
+        if (out.size >= limit) break;
+        out.set(row.resolveKey, {
+            resolveKey: row.resolveKey,
+            text: companyText({
+                name: row.name,
+                categories: row.categories ?? [],
+                description: row.description,
+            }),
+            good,
+            source: "person",
+        });
+    }
+    if (out.size < limit) {
+        const stored = await db
+            .select({
+                resolveKey: distributionFitVerdicts.resolveKey,
+                text: distributionFitVerdicts.text,
+                fit: distributionFitVerdicts.fit,
+                basis: distributionFitVerdicts.basis,
+            })
+            .from(distributionFitVerdicts)
+            .where(
+                and(
+                    eq(distributionFitVerdicts.companyId, args.companyId),
+                    eq(distributionFitVerdicts.programId, args.programId),
+                    eq(distributionFitVerdicts.segmentKey, args.segmentKey)
+                )
+            )
+            .orderBy(desc(distributionFitVerdicts.judgedAt), desc(distributionFitVerdicts.id))
+            .limit(limit);
+        for (const row of stored) {
+            if (out.size >= limit) break;
+            if (out.has(row.resolveKey)) continue;
+            out.set(row.resolveKey, {
+                resolveKey: row.resolveKey,
+                text: row.text,
+                good: row.fit,
+                source: row.basis,
+            });
+        }
+    }
+    return [...out.values()];
 }
 
 // ─── Events and transitions ──────────────────────────────────────────────────
@@ -964,34 +1308,148 @@ export async function transitionStage(args: {
     });
     const db = getDb();
     const now = new Date();
-    const [row] = await db
-        .update(partnerRelationships)
-        .set({
-            stage: args.to,
-            stageChangedAt: now,
-            lastActivityAt: now,
-            ownerUserId,
-            nextAction,
-            ...(args.nextActionAt !== undefined ? { nextActionAt: args.nextActionAt } : {}),
-        })
-        .where(
-            and(
-                eq(partnerRelationships.id, args.relationshipId),
-                eq(partnerRelationships.companyId, args.companyId)
+    // The stage, its history and its event land together or not at all: a
+    // stage without its stint would make time-in-stage lie.
+    const row = await db.transaction(async tx => {
+        const [updated] = await tx
+            .update(partnerRelationships)
+            .set({
+                stage: args.to,
+                stageChangedAt: now,
+                lastActivityAt: now,
+                ownerUserId,
+                nextAction,
+                ...(args.nextActionAt !== undefined ? { nextActionAt: args.nextActionAt } : {}),
+            })
+            .where(
+                and(
+                    eq(partnerRelationships.id, args.relationshipId),
+                    eq(partnerRelationships.companyId, args.companyId),
+                    // Nobody moved it since we read it; otherwise the history forks.
+                    eq(partnerRelationships.stage, current.stage)
+                )
             )
-        )
-        .returning();
-    if (!row) throw new Error("Relationship not found");
-    await addEvent({
-        companyId: args.companyId,
-        relationshipId: args.relationshipId,
-        type: "stage_changed",
-        payload: { from: current.stage, to: args.to },
-        actorUserId: args.actorUserId,
-        occurredAt: now,
-        touch: false,
+            .returning();
+        if (!updated)
+            throw new StageTransitionError(
+                "stage_changed_concurrently",
+                "Someone else moved this deal just now. Reload and try again."
+            );
+        const closed = await tx
+            .update(dealStageHistory)
+            .set({ exitedAt: now })
+            .where(
+                and(
+                    eq(dealStageHistory.relationshipId, args.relationshipId),
+                    isNull(dealStageHistory.exitedAt)
+                )
+            )
+            .returning({ id: dealStageHistory.id });
+        if (closed.length === 0) {
+            // A deal from before the history table that the migration did not
+            // see (none should exist): record what we know of its last stint.
+            await tx.insert(dealStageHistory).values({
+                companyId: args.companyId,
+                relationshipId: args.relationshipId,
+                stage: current.stage,
+                enteredAt: current.stageChangedAt,
+                exitedAt: now,
+            });
+        }
+        await tx.insert(dealStageHistory).values({
+            companyId: args.companyId,
+            relationshipId: args.relationshipId,
+            stage: args.to,
+            enteredAt: now,
+            actorUserId: args.actorUserId,
+        });
+        await tx.insert(relationshipEvents).values({
+            companyId: args.companyId,
+            relationshipId: args.relationshipId,
+            type: "stage_changed",
+            payload: { from: current.stage, to: args.to },
+            actorUserId: args.actorUserId,
+            occurredAt: now,
+        });
+        return updated;
     });
     return toRelationship(row);
+}
+
+/** The opening stint of newly created deals: in their first stage since creation. */
+async function openFirstStints(rows: readonly PartnerRelationshipRow[]): Promise<void> {
+    if (rows.length === 0) return;
+    await getDb()
+        .insert(dealStageHistory)
+        .values(
+            rows.map(r => ({
+                companyId: r.companyId,
+                relationshipId: r.id,
+                stage: r.stage,
+                enteredAt: r.createdAt,
+            }))
+        )
+        .onConflictDoNothing();
+}
+
+export interface StageDuration {
+    /** Median days of finished stints in this stage; null with none finished. */
+    medianDays: number | null;
+    /** Finished stints the median is over. */
+    completed: number;
+    /** Deals in this stage right now. */
+    open: number;
+    /** How long the deals there right now have been there (median days); null with none. */
+    openMedianDays: number | null;
+}
+
+/**
+ * How long deals sit in each stage, from the stage history: finished stints
+ * and the ones still running. Scoped to one segment (program).
+ */
+export async function stageDurations(
+    companyId: bigint,
+    programId: string,
+    now = new Date()
+): Promise<Partial<Record<RelationshipStage, StageDuration>>> {
+    const db = getDb();
+    const days = sql<number>`extract(epoch from (coalesce(${dealStageHistory.exitedAt}, ${now.toISOString()}::timestamptz) - ${dealStageHistory.enteredAt})) / 86400.0`;
+    const rows = await db
+        .select({
+            stage: dealStageHistory.stage,
+            completed: sql<number>`count(*) filter (where ${dealStageHistory.exitedAt} is not null)::int`,
+            open: sql<number>`count(*) filter (where ${dealStageHistory.exitedAt} is null)::int`,
+            medianDays: sql<
+                number | null
+            >`percentile_cont(0.5) within group (order by ${days}) filter (where ${dealStageHistory.exitedAt} is not null)`,
+            openMedianDays: sql<
+                number | null
+            >`percentile_cont(0.5) within group (order by ${days}) filter (where ${dealStageHistory.exitedAt} is null)`,
+        })
+        .from(dealStageHistory)
+        .innerJoin(
+            partnerRelationships,
+            eq(partnerRelationships.id, dealStageHistory.relationshipId)
+        )
+        .where(
+            and(
+                eq(dealStageHistory.companyId, companyId),
+                eq(partnerRelationships.programId, programId)
+            )
+        )
+        .groupBy(dealStageHistory.stage);
+    const round = (v: number | string | null) =>
+        v === null ? null : Math.round(Number(v) * 10) / 10;
+    const out: Partial<Record<RelationshipStage, StageDuration>> = {};
+    for (const row of rows) {
+        out[row.stage] = {
+            medianDays: round(row.medianDays),
+            completed: Number(row.completed),
+            open: Number(row.open),
+            openMedianDays: round(row.openMedianDays),
+        };
+    }
+    return out;
 }
 
 // ─── Import ──────────────────────────────────────────────────────────────────
@@ -1044,6 +1502,7 @@ export async function importPartners(args: {
             .returning();
         if (inserted) {
             created += 1;
+            await openFirstStints([inserted]);
             const record = toRelationship(inserted);
             out.push(record);
             await addEvent({
@@ -1170,15 +1629,9 @@ export interface DashboardData {
     coverage: CoverageCell[];
     coveredCells: number;
     targetedCells: number;
+    /** Median days of finished stints per stage, from the stage history. */
     medianDaysInStage: Partial<Record<RelationshipStage, number>>;
     attention: PartnerListItem[];
-}
-
-function median(values: number[]): number | undefined {
-    if (values.length === 0) return undefined;
-    const sorted = [...values].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
 export async function getDashboard(companyId: bigint, programId: string): Promise<DashboardData> {
@@ -1187,20 +1640,12 @@ export async function getDashboard(companyId: bigint, programId: string): Promis
     const items = await listPartners(companyId, { programId, limit: 500, orderBy: "activity" });
 
     const counts = Object.fromEntries(
-        STAGE_ORDER.concat(["declined", "dormant"]).map(s => [s, 0])
+        STAGE_ORDER.concat(["lost", "nurture"]).map(s => [s, 0])
     ) as Record<RelationshipStage, number>;
     for (const item of items) counts[item.relationship.stage] += 1;
 
-    const funnelStages: RelationshipStage[] = [
-        "candidate",
-        "contacted",
-        "in_conversation",
-        "qualified",
-        "negotiating",
-        "contracted",
-        "active",
-    ];
-    // Cumulative funnel: a relationship at "qualified" has also passed "contacted".
+    const funnelStages: RelationshipStage[] = STAGE_ORDER;
+    // Cumulative funnel: a deal at "meeting" has also passed "contacted".
     const funnel = funnelStages.map((stage, index) => ({
         stage,
         count: items.filter(item => {
@@ -1211,9 +1656,7 @@ export async function getDashboard(companyId: bigint, programId: string): Promis
 
     const now = new Date();
     const weekAhead = new Date(now.getTime() + 7 * 86_400_000);
-    const inPipeline = items.filter(i =>
-        ["contacted", "in_conversation", "qualified", "negotiating"].includes(i.relationship.stage)
-    ).length;
+    const inPipeline = items.filter(i => IN_MOTION_STAGES.includes(i.relationship.stage)).length;
     const stale = items.filter(i => i.stale).length;
     const dueThisWeek = items.filter(
         i => i.relationship.nextActionAt && i.relationship.nextActionAt <= weekAhead
@@ -1267,10 +1710,9 @@ export async function getDashboard(companyId: bigint, programId: string): Promis
             cellMap.set(key, cell);
         }
         const stage = item.relationship.stage;
-        if (stage === "contracted" || stage === "active") cell.covered += 1;
-        else if (["contacted", "in_conversation", "qualified", "negotiating"].includes(stage))
-            cell.inPipeline += 1;
-        else if (stage === "candidate" || stage === "researched") cell.candidates += 1;
+        if (stage === "won") cell.covered += 1;
+        else if (IN_MOTION_STAGES.includes(stage)) cell.inPipeline += 1;
+        else if (stage === "lead" || stage === "qualified") cell.candidates += 1;
     }
     const coverage = [...cellMap.values()].sort(
         (a, b) => a.country.localeCompare(b.country) || a.kind.localeCompare(b.kind)
@@ -1278,41 +1720,11 @@ export async function getDashboard(companyId: bigint, programId: string): Promis
     const targetedCells = coverage.filter(c => c.targeted).length;
     const coveredCells = coverage.filter(c => c.targeted && c.covered > 0).length;
 
-    // Median days per stage, from stage_changed events (momentum, not inventory).
-    const relationshipIds = items.map(i => i.relationship.id);
+    // Time in stage, from the stage history (finished stints and running ones).
+    const durations = await stageDurations(companyId, programId, now);
     const medianDaysInStage: Partial<Record<RelationshipStage, number>> = {};
-    if (relationshipIds.length > 0) {
-        const events = await db
-            .select()
-            .from(relationshipEvents)
-            .where(
-                and(
-                    eq(relationshipEvents.companyId, companyId),
-                    eq(relationshipEvents.type, "stage_changed"),
-                    inArray(relationshipEvents.relationshipId, relationshipIds)
-                )
-            )
-            .orderBy(asc(relationshipEvents.relationshipId), asc(relationshipEvents.occurredAt));
-        const durations = new Map<RelationshipStage, number[]>();
-        let prev: RelationshipEventRow | null = null;
-        for (const event of events) {
-            if (prev && prev.relationshipId === event.relationshipId) {
-                const stage = (prev.payload as { to?: RelationshipStage }).to;
-                if (stage) {
-                    const days =
-                        (event.occurredAt.getTime() - prev.occurredAt.getTime()) / 86_400_000;
-                    const list = durations.get(stage) ?? [];
-                    list.push(days);
-                    durations.set(stage, list);
-                }
-            }
-            prev = event;
-        }
-        for (const [stage, list] of durations) {
-            const m = median(list);
-            if (m !== undefined) medianDaysInStage[stage] = Math.round(m * 10) / 10;
-        }
-    }
+    for (const [stage, d] of Object.entries(durations) as Array<[RelationshipStage, StageDuration]>)
+        if (d.medianDays !== null) medianDaysInStage[stage] = d.medianDays;
 
     const attention = items
         .filter(

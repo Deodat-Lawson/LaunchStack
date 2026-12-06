@@ -5,9 +5,11 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import {
+    ExternalLink,
     Folder as IconFolder,
     PanelRightClose,
     Pencil,
+    RefreshCw,
     Sparkles,
     Trash2,
     Upload,
@@ -17,7 +19,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { useAuth } from "~/lib/auth-client";
 import { usePeople } from "~/lib/profile/use-people";
-import { IconDrive } from "~/components/icons/brand";
+import { GoogleDriveLogo } from "~/components/icons/brand";
 import {
     GoogleDriveBanner,
     setDriveBarHidden,
@@ -32,10 +34,13 @@ import { openMindmapDocument } from "../_mindmap/lib/open";
 import type { MindmapDoc } from "../_mindmap/model/types";
 import type { RevisionRow } from "../_mindmap/ui/HistoryPanel";
 import { isMindmapSource } from "./sourceApi";
+import { canEditFileHere } from "./fileEditing";
+import { hasUnsavedEdits } from "./unsavedEdits";
 import { canChangeSource, canDeleteSource } from "./sourceContextMenu";
 import { audienceLabel } from "./railSections";
 import { useContextTarget } from "~/components/context-menu";
 import { copyText } from "~/lib/context-menu";
+import { isFromClaude } from "~/lib/artifact-document";
 import {
     buildDocumentMenuItems,
     buildVersionMenuItems,
@@ -50,10 +55,29 @@ import {
     type WorkspaceTranslator,
 } from "./types";
 import { DocumentViewerHeader, type HeaderAction } from "./DocumentViewerHeader";
+import {
+    downloadStoredFile,
+    driveLinkKey,
+    externalLinkHint,
+    externalLinkLabel,
+    externalLinkPlace,
+    openExternalLink,
+    opensAnApp,
+    useDriveChangedOutsideLink,
+} from "./externalLink";
 import { DocumentNotesPanel, type PrefilledAnchor } from "~/components/notes/DocumentNotesPanel";
 import type { DocumentNote } from "~/server/db/schema";
 import { getDocumentDisplayType } from "../types/document";
-import type { PdfAnchorCapture, PdfNoteLite } from "~/components/notes/PdfViewerWithNotes";
+import type {
+    PdfAnchorCapture,
+    PdfHighlightCapture,
+    PdfNoteLite,
+} from "~/components/notes/PdfViewerWithNotes";
+import {
+    HIGHLIGHT_TAG,
+    highlightColorOf,
+    type HighlightColor,
+} from "~/components/notes/_shared/highlight";
 
 const PdfViewerWithNotes = dynamic(
     () => import("~/components/notes/PdfViewerWithNotes").then(m => m.PdfViewerWithNotes),
@@ -70,6 +94,11 @@ const FullDocumentViewer = dynamic(
     () => import("~/app/employer/documents/components/DocumentViewer").then(m => m.DocumentViewer),
     { ssr: false }
 );
+
+// The editor (TipTap and its tables) loads when someone presses Edit.
+const FileEditor = dynamic(() => import("./FileEditor").then(m => m.FileEditor), {
+    ssr: false,
+});
 
 // The canvas bundle is only worth paying for when a map is actually opened.
 const MindmapPreview = dynamic(
@@ -116,8 +145,20 @@ export interface DocumentViewerProps {
      */
     onAskAboutPassage?: (source: WorkspaceSource, selection: PassageSelection) => void;
     onVersionChanged?: () => void;
+    /**
+     * Read the file again and embed it with the workspace's current model,
+     * as a new version of the same file. Absent for someone who may not
+     * re-run processing; a mindmap re-embeds by publishing again.
+     */
+    onReembed?: (source: WorkspaceSource) => Promise<void>;
     /** Mindmaps only: leave the preview for the editor. */
     onEdit?: (source: WorkspaceSource) => void;
+    /**
+     * Open straight into the file editor — a file just made to be written
+     * here. Read once: `onEditRequestHandled` lets the shell forget it.
+     */
+    editRequested?: boolean;
+    onEditRequestHandled?: () => void;
     /** Mindmaps only: the citable copy was created or updated. */
     onPublished?: () => void;
     /** Mindmaps only: open straight into the branch-by-branch presenter. */
@@ -287,8 +328,11 @@ export function DocumentViewer({
     onAskAbout,
     onAskAboutPassage,
     onVersionChanged,
+    onReembed,
     onEdit,
     onPublished,
+    editRequested = false,
+    onEditRequestHandled,
 }: DocumentViewerProps) {
     const router = useRouter();
     const t = useTranslations("workspace");
@@ -298,6 +342,8 @@ export function DocumentViewer({
     const tSourceMenu = useTranslations("sources.contextMenu");
     const tMindmapErrors = useTranslations("mindmap.errors");
     const tDrive = useTranslations("sources.googleDriveBanner");
+    const tEditor = useTranslations("viewers.fileEditor");
+    const tOutside = useTranslations("sources.externalLink");
     const driveLinkSummary = useDriveLinkSummary();
     /** A new map's starter text, read by the fetch without making it re-run. */
     const starter = useTranslations("mindmap.starter");
@@ -360,6 +406,7 @@ export function DocumentViewer({
     const [previewNonce, setPreviewNonce] = useState(0);
     const shownVersionRef = useRef<number | null>(null);
     const [uploadState, setUploadState] = useState<UploadState>({ phase: "idle" });
+    const [reembedding, setReembedding] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [sidebarTab, setSidebarTab] = useState<"versions" | "notes">("versions");
     /**
@@ -432,6 +479,23 @@ export function DocumentViewer({
     const driveBarHidden = useDriveBarHidden();
     const driveLink = drive.status?.link ?? null;
     /**
+     * Where this opens outside LaunchStack — its origin, or the stored file.
+     * A Drive copy linked or unlinked here changes it, so the server's word
+     * after that comes first; then the fetched row; the rail's row stands
+     * in until that arrives. A map has none: it is drawn here, and its
+     * published copy is a by-product.
+     */
+    const relinkedOutsideLink = useDriveChangedOutsideLink(
+        driveDocumentId,
+        driveLinkKey(drive.status),
+        fullDoc
+    );
+    const outsideLink = isMindmap
+        ? null
+        : relinkedOutsideLink !== undefined
+          ? relinkedOutsideLink
+          : (fullDoc?.externalLink ?? source.externalLink ?? null);
+    /**
      * Bring the rail into view for something that happens in it — a new
      * note's draft, a pin's card. Not remembered: it is shown for this, and
      * the reader's own choice stands for the next document.
@@ -443,17 +507,35 @@ export function DocumentViewer({
     const [pdfNotes, setPdfNotes] = useState<DocumentNote[]>([]);
     const [notesNonce, setNotesNonce] = useState(0);
     const [pdfAnchorDraft, setPdfAnchorDraft] = useState<PrefilledAnchor | null>(null);
-    const [pdfScrollToNoteId, setPdfScrollToNoteId] = useState<number | null>(null);
+    const [pdfNoteRequest, setPdfNoteRequest] = useState<{ id: number; nonce: number } | null>(
+        null
+    );
+    const pdfScrollToNoteId = pdfNoteRequest?.id ?? null;
+    const pdfNoteNonce = useRef(0);
+    const requestPdfNote = useCallback((id: number) => {
+        pdfNoteNonce.current += 1;
+        setPdfNoteRequest({ id, nonce: pdfNoteNonce.current });
+    }, []);
     /**
      * A note click locates its passage by text, the same way a citation does.
      * Kept separate from the `highlight` prop so a later citation click wins:
      * the prop is the shell's intent, this is the panel's.
      */
     const [noteHighlight, setNoteHighlight] = useState<CitationHighlight | null>(null);
+    const [dismissedHighlightNonce, setDismissedHighlightNonce] = useState<number | null>(null);
+    const activeHighlight = highlight?.nonce === dismissedHighlightNonce ? null : highlight;
+    const dismissPreviousNavigation = useCallback(() => {
+        setNoteHighlight(null);
+        setPdfNoteRequest(null);
+        setDismissedHighlightNonce(highlight?.nonce ?? null);
+    }, [highlight?.nonce]);
 
     // A new citation from the shell supersedes whatever note was being shown.
     useEffect(() => {
-        if (highlight) setNoteHighlight(null);
+        if (highlight) {
+            setNoteHighlight(null);
+            setPdfNoteRequest(null);
+        }
     }, [highlight]);
     /** A passage handed to the notes panel by the context menu, as a new note's body. */
     const [noteSeed, setNoteSeed] = useState<string | null>(null);
@@ -462,6 +544,23 @@ export function DocumentViewer({
     const titleInputRef = useRef<HTMLInputElement>(null);
 
     const isPdf = fullDoc !== null && getDocumentDisplayType(fullDoc) === "pdf";
+
+    /**
+     * The file editor, in place of the preview. Markdown, plain text and Word
+     * (a Drive-linked Doc is a Word file here) for whoever can edit the file;
+     * the server converts and writes the new version. A file made to be
+     * written here opens in it before its first read has finished.
+     */
+    const [editingFile, setEditingFile] = useState(false);
+    const canEditFile = canEditFileHere(source, fullDoc);
+    useEffect(() => {
+        setEditingFile(false);
+    }, [source.id]);
+    useEffect(() => {
+        if (!editRequested) return;
+        if (!isMindmap && persisted && editable) setEditingFile(true);
+        onEditRequestHandled?.();
+    }, [editRequested, isMindmap, persisted, editable, onEditRequestHandled]);
 
     // Fetch the underlying document so the inline preview can render PDFs,
     // audio, DOCX, etc. via the full viewer — same endpoint the standalone
@@ -582,6 +681,93 @@ export function DocumentViewer({
         };
     }, [source.documentId, isPdf, notesNonce]);
 
+    /**
+     * Highlights are notes (see `_shared/highlight`), saved through the notes
+     * API. The page shows the change at once; the list is fetched again
+     * after, for the saved row and for the Notes panel.
+     */
+    const createHighlight = useCallback(
+        async (capture: PdfHighlightCapture) => {
+            if (!source.documentId) return;
+            const anchor = {
+                type: "pdf" as const,
+                primary: {
+                    kind: "pdf" as const,
+                    page: capture.page,
+                    quads: capture.quads,
+                    color: capture.color,
+                },
+                quote: { exact: capture.quote.exact },
+            };
+            const optimistic = {
+                id: -Date.now(),
+                title: null,
+                content: capture.quote.exact,
+                tags: [HIGHLIGHT_TAG],
+                anchor,
+                anchorStatus: "resolved",
+            } as unknown as DocumentNote;
+            setPdfNotes(prev => [...prev, optimistic]);
+            try {
+                const res = await fetch("/api/notes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        documentId: String(source.documentId),
+                        ...(activeVersionId !== null ? { versionId: activeVersionId } : {}),
+                        // The passage is the highlight's text: it is what
+                        // the Notes panel lists and what search finds.
+                        content: capture.quote.exact,
+                        anchor,
+                        anchorStatus: "resolved",
+                        tags: [HIGHLIGHT_TAG],
+                    }),
+                });
+                if (!res.ok) throw new Error(String(res.status));
+            } catch {
+                toast.error(t("documentViewer.highlightFailed"));
+            }
+            setNotesNonce(n => n + 1);
+        },
+        [source.documentId, activeVersionId, t]
+    );
+
+    const recolorHighlight = useCallback(
+        async (noteId: number, color: HighlightColor) => {
+            const note = pdfNotes.find(n => n.id === noteId);
+            const anchor = note?.anchor as { primary?: Record<string, unknown> } | null;
+            if (!note || !anchor?.primary) return;
+            const next = { ...anchor, primary: { ...anchor.primary, color } };
+            setPdfNotes(prev => prev.map(n => (n.id === noteId ? { ...n, anchor: next } : n)));
+            try {
+                const res = await fetch(`/api/notes/${noteId}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ anchor: next }),
+                });
+                if (!res.ok) throw new Error(String(res.status));
+            } catch {
+                toast.error(t("documentViewer.highlightFailed"));
+            }
+            setNotesNonce(n => n + 1);
+        },
+        [pdfNotes, t]
+    );
+
+    const removeHighlight = useCallback(
+        async (noteId: number) => {
+            setPdfNotes(prev => prev.filter(n => n.id !== noteId));
+            try {
+                const res = await fetch(`/api/notes/${noteId}`, { method: "DELETE" });
+                if (!res.ok) throw new Error(String(res.status));
+            } catch {
+                toast.error(t("documentViewer.highlightRemoveFailed"));
+            }
+            setNotesNonce(n => n + 1);
+        },
+        [t]
+    );
+
     // When the PDF viewer captures a selection, pop the notes panel open so
     // the user can type the body without hunting for the sidebar. Switching
     // the tab is not enough in a narrow column — beside the chat, where Ask AI
@@ -641,9 +827,20 @@ export function DocumentViewer({
         return () => clearTimeout(t);
     }, [dirty, saveTitle]);
 
+    /**
+     * Leaving for the full-page viewer takes an open file editor with it,
+     * and a client-side move never fires beforeunload: with unsaved edits it
+     * stops and asks first.
+     */
+    const [leavingFor, setLeavingFor] = useState<string | null>(null);
+    const leaveFor = (href: string) => {
+        if (hasUnsavedEdits(source.documentId)) setLeavingFor(href);
+        else router.push(href);
+    };
+
     const previewVersion = (versionId: number) => {
         if (!source.documentId) return;
-        router.push(`/employer/documents/viewer?docId=${source.documentId}&versionId=${versionId}`);
+        leaveFor(`/employer/documents/viewer?docId=${source.documentId}&versionId=${versionId}`);
     };
 
     const refreshVersions = useCallback(async () => {
@@ -655,6 +852,16 @@ export function DocumentViewer({
         setActiveVersionId(data.currentVersionId);
         setExpectedMime(data.fileType);
     }, [source.documentId]);
+
+    // A run started from somewhere else — Re-embed in the rail's menu, an
+    // upload in another tab — makes a new current version while this is
+    // open; the source's status moving is the sign, so the list follows it.
+    const seenIndexStatus = useRef(source.indexStatus);
+    useEffect(() => {
+        if (seenIndexStatus.current === source.indexStatus) return;
+        seenIndexStatus.current = source.indexStatus;
+        if (!isMindmap) void refreshVersions();
+    }, [source.indexStatus, isMindmap, refreshVersions]);
 
     // The first current version is the one the preview opened with; a later
     // one means the file changed underneath it.
@@ -825,25 +1032,29 @@ export function DocumentViewer({
             return;
         }
         if (!source.documentId) return;
-        router.push(`/employer/documents/viewer?docId=${source.documentId}`);
+        leaveFor(`/employer/documents/viewer?docId=${source.documentId}`);
     };
 
     const notesAvailable = !isMindmap || Boolean(source.documentId);
-    const addNote = useCallback((text: string) => {
-        setSidebarTab("notes");
-        // In a PDF the selection carries its page and quads: anchor the note
-        // there, exactly as the viewer's own "+ Note" button would.
-        const anchored = pdfSelection.current;
-        if (anchored && anchored.quote.exact === text) {
-            setPdfAnchorDraft({
-                page: anchored.page,
-                quads: anchored.quads,
-                quote: anchored.quote,
-            });
-            return;
-        }
-        setNoteSeed(text);
-    }, []);
+    const addNote = useCallback(
+        (text: string) => {
+            dismissPreviousNavigation();
+            setSidebarTab("notes");
+            // In a PDF the selection carries its page and quads: anchor the note
+            // there, exactly as the viewer's own "+ Note" button would.
+            const anchored = pdfSelection.current;
+            if (anchored && anchored.quote.exact === text) {
+                setPdfAnchorDraft({
+                    page: anchored.page,
+                    quads: anchored.quads,
+                    quote: anchored.quote,
+                });
+                return;
+            }
+            setNoteSeed(text);
+        },
+        [dismissPreviousNavigation]
+    );
 
     /**
      * The whole viewer is one right-click target; version rows and note
@@ -863,6 +1074,9 @@ export function DocumentViewer({
                     persisted,
                     editable,
                     originalUrl: fullDoc?.url ?? null,
+                    outside: outsideLink
+                        ? { link: outsideLink, label: externalLinkLabel(tOutside, outsideLink) }
+                        : null,
                 },
                 {
                     onAskAbout: () => onAskAbout(source),
@@ -878,8 +1092,10 @@ export function DocumentViewer({
                                   "noopener,noreferrer"
                               )
                         : undefined,
+                    onOpenOutside: openExternalLink,
+                    // Saves it: "Open file" is the one that opens it in a tab.
                     onDownload: () => {
-                        if (fullDoc?.url) window.open(fullDoc.url, "_blank", "noopener,noreferrer");
+                        if (fullDoc?.url) downloadStoredFile(fullDoc.url);
                     },
                     onCopyLink: () => {
                         const link = `${window.location.origin}/employer/documents?source=${encodeURIComponent(source.id)}`;
@@ -913,8 +1129,38 @@ export function DocumentViewer({
               ? "var(--accent)"
               : "var(--ok)";
 
+    const reembed = useCallback(async () => {
+        if (!onReembed || reembedding) return;
+        setReembedding(true);
+        try {
+            await onReembed(source);
+            await refreshVersions();
+        } finally {
+            setReembedding(false);
+        }
+    }, [onReembed, reembedding, source, refreshVersions]);
+    const reembedRunning = reembedding || source.indexStatus === "processing";
+
     /** The header's buttons, in the order they give way when room runs out. */
     const headerActions: HeaderAction[] = [
+        // The file's own words, edited here; while the editor is open its
+        // toolbar has Save and Done, so the header does not repeat it.
+        ...(canEditFile && !editingFile
+            ? [
+                  {
+                      id: "edit-file",
+                      label: tc("actions.edit"),
+                      icon: <Pencil className="size-3.5" />,
+                      onSelect: () => setEditingFile(true),
+                      tone: "primary" as const,
+                      hint:
+                          driveLink?.status === "linked"
+                              ? t("documentViewer.editLinkedHint")
+                              : undefined,
+                      testId: "viewer-edit-file",
+                  },
+              ]
+            : []),
         // A draft someone can only view opens here and nowhere else: its
         // folder gives them no edit, so the editor would refuse every save.
         ...(isMindmap && onEdit && editable
@@ -968,12 +1214,29 @@ export function DocumentViewer({
                       onSelect: () => onRestrictAccess(source),
                       disabled: !persisted,
                       // Who can open it now, on hover: "Only you", "Shared with 3"…
-                      hint: source.access
+                      // A live public link outranks them all (ADR-016).
+                      hint: source.publicLink
                           ? t("documentViewer.shareHint", {
-                                audience: audienceLabel(source.access, null, tAudience),
+                                audience: t("documentViewer.anyoneWithLink"),
                             })
-                          : tc("actions.share"),
+                          : source.access
+                            ? t("documentViewer.shareHint", {
+                                  audience: audienceLabel(source.access, null, tAudience),
+                              })
+                            : tc("actions.share"),
                       testId: "viewer-share",
+                  },
+              ]
+            : []),
+        ...(outsideLink
+            ? [
+                  {
+                      id: "outside",
+                      label: externalLinkLabel(tOutside, outsideLink),
+                      icon: <ExternalLink className="size-3.5" />,
+                      onSelect: () => openExternalLink(outsideLink),
+                      hint: externalLinkHint(tOutside, outsideLink),
+                      testId: "viewer-open-outside",
                   },
               ]
             : []),
@@ -982,7 +1245,9 @@ export function DocumentViewer({
                   {
                       id: "drive",
                       label: driveBarHidden ? tDrive("show") : tDrive("hide"),
-                      icon: <IconDrive size={14} />,
+                      // Drive's own mark, as on the bar it shows and hides:
+                      // the line glyph read as a hexagon, not as Drive.
+                      icon: <GoogleDriveLogo size={14} />,
                       onSelect: () => setDriveBarHidden(!driveBarHidden),
                       iconOnly: true,
                       tone: driveBarHidden ? undefined : ("on" as const),
@@ -994,6 +1259,24 @@ export function DocumentViewer({
                               : tDrive("showHint")
                           : tDrive("hideToggleHint"),
                       testId: "viewer-drive-toggle",
+                  },
+              ]
+            : []),
+        ...(onReembed && !isMindmap
+            ? [
+                  {
+                      id: "reembed",
+                      label: tSourceMenu("reembed"),
+                      icon: <RefreshCw className="size-3.5" />,
+                      onSelect: () => void reembed(),
+                      iconOnly: true,
+                      disabled: !persisted || !editable || reembedRunning,
+                      hint: !editable
+                          ? t("common.viewOnly")
+                          : reembedRunning
+                            ? tSourceMenu("reembedRunning")
+                            : t("documentViewer.reembedHint"),
+                      testId: "viewer-reembed",
                   },
               ]
             : []),
@@ -1067,7 +1350,13 @@ export function DocumentViewer({
                 }
                 meta={
                     <>
-                        <span>{sourceTypeLabel(tSourceTypes, sourceType)}</span>
+                        <span>
+                            {sourceType === "artifact" &&
+                            fullDoc &&
+                            !isFromClaude(fullDoc.ocrMetadata)
+                                ? tSourceTypes("sandboxedPage")
+                                : sourceTypeLabel(tSourceTypes, sourceType)}
+                        </span>
                         <span>·</span>
                         {addedLine ? (
                             <span className="truncate" data-testid="viewer-added-by">
@@ -1183,6 +1472,21 @@ export function DocumentViewer({
                                 {t("common.opening")}
                             </div>
                         )
+                    ) : editingFile && source.documentId ? (
+                        <FileEditor
+                            documentId={source.documentId}
+                            onExit={() => setEditingFile(false)}
+                            onSaved={() => {
+                                // The new version moves the preview and the
+                                // rail on; the list re-reads its status. A
+                                // Drive-linked save also synced the link, so
+                                // its line's "last synced" moves on too.
+                                void refreshVersions();
+                                if (driveDocumentId !== null) void drive.refresh();
+                                onVersionChanged?.();
+                            }}
+                            onNewerVersion={() => void refreshVersions()}
+                        />
                     ) : source.pending ? (
                         <div
                             style={{
@@ -1212,22 +1516,47 @@ export function DocumentViewer({
                                 <PdfViewerWithNotes
                                     url={fullDoc.url}
                                     notes={toPdfNoteLites(pdfNotes)}
-                                    citationHighlight={noteHighlight ?? highlight ?? null}
+                                    citationHighlight={noteHighlight ?? activeHighlight ?? null}
                                     scrollToNoteId={pdfScrollToNoteId}
+                                    scrollToNoteNonce={pdfNoteRequest?.nonce}
                                     onCreateAnchoredNote={anchor => {
+                                        dismissPreviousNavigation();
                                         setPdfAnchorDraft({
                                             page: anchor.page,
                                             quads: anchor.quads,
                                             quote: anchor.quote,
                                         });
                                     }}
+                                    onCreateHighlight={
+                                        source.documentId
+                                            ? capture => void createHighlight(capture)
+                                            : undefined
+                                    }
+                                    onRecolorHighlight={(id, color) =>
+                                        void recolorHighlight(id, color)
+                                    }
+                                    onRemoveHighlight={id => void removeHighlight(id)}
+                                    downloadUrl={fullDoc.url}
+                                    downloadName={pdfFileName(source.title)}
+                                    // Where the reader was, per document and
+                                    // version: a long book opens where it
+                                    // was left.
+                                    persistKey={
+                                        source.documentId
+                                            ? `${source.documentId}:${activeVersionId ?? "current"}`
+                                            : undefined
+                                    }
                                     onAskAi={
                                         onAskAboutPassage
-                                            ? selection => onAskAboutPassage(source, selection)
+                                            ? selection => {
+                                                  dismissPreviousNavigation();
+                                                  onAskAboutPassage(source, selection);
+                                              }
                                             : undefined
                                     }
                                     onNotePinClick={id => {
-                                        setPdfScrollToNoteId(id);
+                                        dismissPreviousNavigation();
+                                        requestPdfNote(id);
                                         setSidebarTab("notes");
                                         // A pin opens its card, so the rail
                                         // holding it has to be showing.
@@ -1235,6 +1564,7 @@ export function DocumentViewer({
                                     }}
                                     onSelectionDraft={draft => {
                                         pdfSelection.current = draft;
+                                        if (draft) dismissPreviousNavigation();
                                     }}
                                 />
                             ) : (
@@ -1249,7 +1579,7 @@ export function DocumentViewer({
                                     <FullDocumentViewer
                                         document={fullDoc}
                                         minimal
-                                        highlight={highlight ?? null}
+                                        highlight={activeHighlight ?? null}
                                     />
                                 </div>
                             )}
@@ -1386,8 +1716,12 @@ export function DocumentViewer({
                             <DocumentNotesPanel
                                 documentId={source.documentId ? String(source.documentId) : null}
                                 versionId={activeVersionId}
+                                // A highlight made in the page is a note
+                                // too; the list follows it.
+                                refreshKey={notesNonce}
                                 prefilledAnchor={pdfAnchorDraft}
                                 prefilledText={noteSeed}
+                                onDraftStart={dismissPreviousNavigation}
                                 // Set by a card click and by a pin click in
                                 // the page, so the open card and the shown
                                 // passage always name the same note.
@@ -1398,6 +1732,7 @@ export function DocumentViewer({
                                     setNoteSeed(null);
                                 }}
                                 onNoteClick={({ id, page, quote, located }) => {
+                                    dismissPreviousNavigation();
                                     // A note made from a selection knows where
                                     // it is, and its own pin already draws the
                                     // passage — scroll there. Searching for the
@@ -1406,7 +1741,7 @@ export function DocumentViewer({
                                     // line entirely.
                                     if (located) {
                                         setNoteHighlight(null);
-                                        setPdfScrollToNoteId(id);
+                                        requestPdfNote(id);
                                     } else if (quote) {
                                         // No position: agent-captured notes store
                                         // page 1 with no quads, so the quote is
@@ -1416,9 +1751,9 @@ export function DocumentViewer({
                                             page: null,
                                             nonce: Date.now(),
                                         });
-                                        setPdfScrollToNoteId(id);
+                                        requestPdfNote(id);
                                     } else if (page !== null) {
-                                        setPdfScrollToNoteId(id);
+                                        requestPdfNote(id);
                                     }
                                 }}
                                 onDeleted={id => {
@@ -1427,7 +1762,7 @@ export function DocumentViewer({
                                     // marking a passage nothing annotates.
                                     if (id !== pdfScrollToNoteId) return;
                                     setNoteHighlight(null);
-                                    setPdfScrollToNoteId(null);
+                                    setPdfNoteRequest(null);
                                 }}
                             />
                         </div>
@@ -1444,19 +1779,10 @@ export function DocumentViewer({
                                         letterSpacing: "0.08em",
                                         color: "var(--ink-3)",
                                         textTransform: "uppercase",
-                                    }}
-                                >
-                                    {t("documentViewer.versionHistory")}
-                                </div>
-                                <div
-                                    style={{
-                                        fontSize: 11,
-                                        color: "var(--ink-3)",
-                                        marginTop: 2,
                                         marginBottom: 10,
                                     }}
                                 >
-                                    {t("documentViewer.uploadedRevisions")}
+                                    {t("documentViewer.versionHistory")}
                                 </div>
 
                                 <input
@@ -1566,8 +1892,19 @@ export function DocumentViewer({
                                         {t("documentViewer.noVersions")}
                                     </div>
                                 )}
-                                {versions.map(v => {
+                                {versions.map((v, index) => {
                                     const active = v.id === activeVersionId;
+                                    // Newest first: the version below is the
+                                    // one this replaced. The same file means
+                                    // it was read again, not replaced.
+                                    const previous = versions[index + 1];
+                                    const note =
+                                        v.changelog ??
+                                        (previous && previous.url === v.url
+                                            ? t("documentViewer.reembeddedFrom", {
+                                                  number: previous.versionNumber,
+                                              })
+                                            : null);
                                     return (
                                         <VersionTarget
                                             key={v.id}
@@ -1655,15 +1992,9 @@ export function DocumentViewer({
                                                         {humanDate(v.createdAt)}
                                                     </span>
                                                 </div>
-                                                {v.changelog && (
-                                                    <div
-                                                        style={{
-                                                            fontSize: 11,
-                                                            color: "var(--ink-3)",
-                                                            lineHeight: 1.4,
-                                                        }}
-                                                    >
-                                                        {v.changelog}
+                                                {note && (
+                                                    <div className="text-ink-3 text-[11px] leading-[1.4]">
+                                                        {note}
                                                     </div>
                                                 )}
                                             </button>
@@ -1758,12 +2089,48 @@ export function DocumentViewer({
                                         </span>
                                     }
                                 />
+                                {outsideLink && (
+                                    <MetaRow
+                                        label={tOutside("detailsLabel")}
+                                        value={
+                                            <a
+                                                href={outsideLink.url}
+                                                // An app link is handed over in place; a
+                                                // new tab would sit blank behind the app.
+                                                target={
+                                                    opensAnApp(outsideLink) ? undefined : "_blank"
+                                                }
+                                                rel="noopener noreferrer"
+                                                title={externalLinkHint(tOutside, outsideLink)}
+                                                data-testid="viewer-outside-link"
+                                                className="text-brand-ink inline-flex min-w-0 max-w-[200px] items-center gap-1 hover:underline"
+                                            >
+                                                <span className="truncate">
+                                                    {externalLinkPlace(tOutside, outsideLink)}
+                                                </span>
+                                                <ExternalLink className="size-3 shrink-0" />
+                                            </a>
+                                        }
+                                    />
+                                )}
                                 <MetaRow
                                     label={t("documentViewer.metaIndexed")}
                                     value={
-                                        <span style={{ color: "var(--ok)" }}>
-                                            {t("documentViewer.readyToQuery")}
-                                        </span>
+                                        // What the file's current version can do now:
+                                        // a re-embed or a new version is processing.
+                                        source.indexStatus === "processing" ? (
+                                            <span className="text-ink-3">
+                                                {t("documentViewer.indexProcessing")}
+                                            </span>
+                                        ) : source.indexStatus === "failed" ? (
+                                            <span className="text-danger-ink">
+                                                {t("documentViewer.indexFailed")}
+                                            </span>
+                                        ) : (
+                                            <span style={{ color: "var(--ok)" }}>
+                                                {t("documentViewer.readyToQuery")}
+                                            </span>
+                                        )
                                     }
                                 />
                             </div>
@@ -1772,6 +2139,25 @@ export function DocumentViewer({
                 </aside>
             </div>
 
+            <ConfirmDialog
+                open={leavingFor !== null}
+                onOpenChange={next => {
+                    if (next) return;
+                    setLeavingFor(null);
+                    // Staying to edit: the rail goes back to the version the
+                    // editor holds, not the one that was clicked.
+                    void refreshVersions();
+                }}
+                layerClassName="z-[90]"
+                title={tEditor("discardTitle")}
+                description={tEditor("discardBody")}
+                confirmLabel={tEditor("discardConfirm")}
+                onConfirm={() => {
+                    const href = leavingFor;
+                    setLeavingFor(null);
+                    if (href) router.push(href);
+                }}
+            />
             <ConfirmDialog
                 open={confirming !== null}
                 onOpenChange={next => {
@@ -1984,8 +2370,10 @@ type MindmapErrorTranslator = ReturnType<typeof useTranslations<"mindmap.errors"
 
 /**
  * Project a list of server-side `documentNotes` rows down to the minimal
- * shape the PDF overlay needs. Only notes with a `pdf` primary anchor can
- * render as pins; the rest show up in the sidebar list only.
+ * shape the PDF overlay needs. Only notes with a `pdf` primary anchor can be
+ * placed; the rest show up in the sidebar list only. A note with no quads
+ * (one a new version moved, or an agent captured) keeps its quote, and the
+ * viewer places it by finding that.
  */
 function toPdfNoteLites(notes: DocumentNote[]): PdfNoteLite[] {
     return notes
@@ -2003,16 +2391,24 @@ function toPdfNoteLites(notes: DocumentNote[]): PdfNoteLite[] {
             const page = typeof anchor.primary.page === "number" ? anchor.primary.page : null;
             if (page === null) return null;
             const quads = Array.isArray(anchor.primary.quads) ? anchor.primary.quads : [];
-            if (quads.length === 0) return null;
+            const quote = anchor.quote?.exact?.trim();
+            if (quads.length === 0 && !quote) return null;
             const lite: PdfNoteLite = {
                 id: n.id,
                 title: n.title ?? null,
                 page,
                 quads,
-                quote: anchor.quote?.exact,
+                quote,
                 anchorStatus: (n.anchorStatus ?? "resolved") as "resolved" | "drifted" | "orphaned",
+                highlight: highlightColorOf(n),
             };
             return lite;
         })
         .filter((x): x is PdfNoteLite => x !== null);
+}
+
+/** The name a downloaded PDF is saved under: its title, with the extension it needs. */
+function pdfFileName(title: string): string {
+    const name = title.trim() || "document";
+    return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
 }

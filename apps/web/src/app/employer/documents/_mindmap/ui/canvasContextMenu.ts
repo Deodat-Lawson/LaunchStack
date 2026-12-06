@@ -1,6 +1,6 @@
 import { tidyMenuItems, type ActionMenuItem } from "~/components/ui/action-menu";
 import {
-    addChildTopic,
+    addConnected,
     addSiblingTopic,
     applySwatch,
     clearWaypoints,
@@ -31,6 +31,7 @@ import {
     isTopicShape,
     nodeById,
     topicParent,
+    worksAsFlow,
 } from "../model/doc";
 import { SWATCHES } from "../model/palette";
 import { SHAPE_CATEGORIES, SHAPES } from "../model/shapes";
@@ -49,6 +50,8 @@ import { categoryName, shapeName, swatchName, type MindmapT } from "./EditorCont
 export interface CanvasMenuExtras {
     /** Take a topic's text to the chat — present only inside the workspace. */
     onAskAboutNode?: (text: string) => void;
+    /** Have the workspace's model suggest subtopics for a topic. */
+    onExpandWithAi?: (nodeId: string) => void;
 }
 
 /**
@@ -114,6 +117,7 @@ function focusTier(
               pick("ask"),
               addChild,
               addSibling,
+              pick("expand-ai"),
               pick("colour"),
               pick("collapse"),
               pick("duplicate"),
@@ -252,13 +256,24 @@ function buildEverything(
                 onSelect: () => extras.onAskAboutNode?.(text),
             });
         }
+        if (extras.onExpandWithAi && isTopicShape(singleNode.shape) && singleNode.text.trim()) {
+            items.push({
+                type: "item",
+                id: "expand-ai",
+                label: t("contextMenu.expandWithAi"),
+                icon: "brain",
+                onSelect: () => extras.onExpandWithAi?.(singleNode.id),
+            });
+        }
         items.push({
             type: "item",
             id: "add-child",
-            label: t("contextMenu.addChild"),
+            label: worksAsFlow(state.doc.settings.kind)
+                ? t("contextMenu.addConnected")
+                : t("contextMenu.addChild"),
             icon: "plus",
             shortcut: "⇥",
-            onSelect: () => addChildTopic(store, singleNode.id),
+            onSelect: () => addConnected(store, singleNode.id),
         });
         if (hasChildren) {
             items.push(

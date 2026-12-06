@@ -27,6 +27,10 @@ export interface PaneTab {
     label: string;
     Icon: ComponentType<IconProps>;
     desc?: string;
+    /** A live count beside the name — Knowledge's files still on their way in. */
+    count?: number;
+    /** `danger` when something in that count needs attention. */
+    countTone?: "active" | "danger";
 }
 
 export interface StudioTabsProps {
@@ -270,6 +274,10 @@ export function StudioTabs({
         <Tabs
             value={activeId}
             onValueChange={onSelect}
+            // Restoring focus after opening a source or closing a menu must
+            // not reopen the previously focused tab. Selection belongs to an
+            // explicit click or Enter/Space; arrows only move keyboard focus.
+            activationMode="manual"
             // Pointer down rather than click: the column should be current
             // before whatever was clicked acts on it.
             onPointerDownCapture={onFocus}
@@ -464,9 +472,9 @@ export function StudioTabs({
                                                         event.key === "ArrowRight")
                                                 ) {
                                                     event.preventDefault();
-                                                    // Radix moves selection on
-                                                    // bare arrows; a reorder
-                                                    // must not also navigate.
+                                                    // Radix moves focus on bare
+                                                    // arrows; a reorder must
+                                                    // keep focus on this tab.
                                                     event.stopPropagation();
                                                     moveByKeyboard(
                                                         tab,
@@ -492,6 +500,25 @@ export function StudioTabs({
                                         >
                                             <Icon size={13} />
                                             <span className="truncate">{tab.label}</span>
+                                            {tab.count ? (
+                                                <span
+                                                    data-testid="tab-count"
+                                                    aria-label={t(
+                                                        tab.countTone === "danger"
+                                                            ? "studioTabs.countAttention"
+                                                            : "studioTabs.countActive",
+                                                        { count: tab.count }
+                                                    )}
+                                                    className={cn(
+                                                        "inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums leading-none",
+                                                        tab.countTone === "danger"
+                                                            ? "bg-danger text-white"
+                                                            : "bg-brand-soft text-brand-ink"
+                                                    )}
+                                                >
+                                                    {tab.count}
+                                                </span>
+                                            ) : null}
                                         </TabsTrigger>
                                         <Button
                                             variant="ghost"

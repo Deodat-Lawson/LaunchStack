@@ -42,7 +42,7 @@ const rel = (over: Partial<RelationshipRecord> = {}): RelationshipRecord => ({
     orgId: "org-1",
     kind: "distributor",
     territory: { country: "NL" },
-    stage: "candidate",
+    stage: "lead",
     fitScore: 72,
     fitRationale: null,
     fitBreakdown: null,
@@ -72,6 +72,7 @@ const program: ProgramRecord = {
     partnerKinds: ["distributor", "retailer"],
     constraints: null,
     knownPartnerDomains: ["a.test", "b.test"],
+    customerDomains: ["delta.example"],
     status: "active",
     createdByUserId: "u1",
     createdAt: new Date("2026-09-01T00:00:00Z"),
@@ -128,10 +129,37 @@ const run = (over: Partial<RunRecord>): RunRecord => ({
     ...over,
 });
 
+/** A completed run whose shortlist went through the fit check. */
+const fitChecked = (
+    startedFrom: number,
+    over: { checked?: number; known?: number; rejected?: number; incomplete?: boolean } = {}
+): RunRecord =>
+    run({
+        summary: {
+            ...run({}).summary!,
+            fitCheck: {
+                checked: 34,
+                rounds: 4,
+                rejected: 9,
+                learning: true,
+                startedFrom,
+                ...over,
+            },
+        },
+    });
+
 describe("adapter copies say their English field exactly", () => {
     it("for a run's steps, figures and caps", () => {
         for (const dto of [
             toRunDto(run({})),
+            toRunDto(fitChecked(0)),
+            toRunDto(fitChecked(35)),
+            toRunDto(fitChecked(1)),
+            toRunDto(fitChecked(0, { checked: 10, incomplete: true })),
+            toRunDto(fitChecked(2, { checked: 0, incomplete: true })),
+            toRunDto(fitChecked(18, { checked: 5, known: 12, rejected: 1 })),
+            toRunDto(fitChecked(18, { checked: 0, known: 17, rejected: 2 })),
+            toRunDto(fitChecked(18, { checked: 0, known: 12, incomplete: true })),
             toRunDto(run({ status: "enriching", summary: null }), {
                 profiled: 1,
                 shortlisted: 3,
@@ -160,12 +188,13 @@ describe("adapter copies say their English field exactly", () => {
 
     it("for every stage move's reason", () => {
         for (const stage of [
-            "candidate",
+            "lead",
             "contacted",
+            "proposal",
             "negotiating",
-            "contracted",
-            "declined",
-            "dormant",
+            "won",
+            "lost",
+            "nurture",
         ] as const) {
             for (const hasAgreement of [true, false]) {
                 for (const move of allowedMoves(rel({ stage }), hasAgreement)) {
@@ -191,14 +220,29 @@ describe("adapter copies say their English field exactly", () => {
             ],
             countries: ["NL", "DE", "GB"],
         });
-        for (const row of sourceRows(
-            { web: true, place: false, trade: false, screening: true },
-            null
-        )) {
-            expect(en(row.labelCopy)).toBe(row.label);
-            expect(en(row.descriptionCopy)).toBe(row.description);
-            expect(en(row.costCopy)).toBe(row.cost);
-        }
+        // Every engine state words the same in English as the row's own text.
+        for (const [web, lookalike, engine] of [
+            [true, true, "Exa"],
+            [true, false, "SearXNG"],
+            [false, false, null],
+        ] as const)
+            for (const row of sourceRows(
+                {
+                    web,
+                    lookalike,
+                    engine,
+                    webRequires: "SEARCH_PROVIDER",
+                    lookalikeRequires: "EXA_API_KEY",
+                    place: false,
+                    trade: false,
+                    screening: true,
+                },
+                null
+            )) {
+                expect(en(row.labelCopy)).toBe(row.label);
+                expect(en(row.descriptionCopy)).toBe(row.description);
+                expect(en(row.costCopy)).toBe(row.cost);
+            }
     });
 
     it("for timeline lines, why-fit lines and people", () => {
@@ -208,7 +252,7 @@ describe("adapter copies say their English field exactly", () => {
             { type: "reply_logged", payload: {} },
             { type: "document_shared", payload: { title: "Deck" } },
             { type: "agreement_signed", payload: {} },
-            { type: "imported", payload: { stage: "active" } },
+            { type: "imported", payload: { stage: "won" } },
             { type: "imported", payload: {} },
         ].map(
             (e, i) =>
@@ -269,7 +313,7 @@ describe("in Chinese", () => {
         expect(zh(sources.labelCopy)).toBe("来源");
         expect(zh(sources.detailCopy)).toBe("已完成 1/2");
         expect(sources.children!.map(c => zh(c.labelCopy))).toEqual([
-            "公开目录（YC）",
+            "网页搜索",
             "OpenStreetMap",
             "贸易数据",
         ]);
@@ -282,13 +326,143 @@ describe("in Chinese", () => {
         expect(sourceDetailCopy("Exa returned 500")).toBeNull();
     });
 
+    it("words the fit check under the shortlist", () => {
+        const row = (startedFrom: number) =>
+            toRunDto(fitChecked(startedFrom)).steps.find(s => s.id === "shortlist")!.children![0]!;
+        expect(zh(row(0).labelCopy)).toBe("匹配度检查");
+        expect(zh(row(0).detailCopy)).toBe("已读 34 家，排除 9 家");
+        expect(row(0).rightCopy).toBeNull();
+        expect(zh(row(35).rightCopy)).toBe("此前 35 条判断");
+        // English counts one verdict as one.
+        expect(en(row(35).rightCopy)).toBe("35 earlier verdicts");
+        expect(en(row(1).rightCopy)).toBe("1 earlier verdict");
+        expect(zh(row(1).rightCopy)).toBe("此前 1 条判断");
+    });
+
+    it("words a fit check that did not have to ask about every company", () => {
+        const row = (over: Parameters<typeof fitChecked>[1]) =>
+            toRunDto(fitChecked(18, over)).steps.find(s => s.id === "shortlist")!.children![0]!;
+        const again = row({ checked: 5, known: 12, rejected: 1 });
+        expect(en(again.detailCopy)).toBe("5 read, 12 known, 1 turned away");
+        expect(zh(again.detailCopy)).toBe("已读 5 家，已知 12 家，排除 1 家");
+        // No room on the row for the count of earlier verdicts as well.
+        expect(again.rightCopy).toBeNull();
+        const all = row({ checked: 0, known: 17, rejected: 2 });
+        expect(en(all.detailCopy)).toBe("0 read, 17 known, 2 turned away");
+        expect(zh(all.detailCopy)).toBe("已读 0 家，已知 17 家，排除 2 家");
+        // It broke off after kept verdicts had already answered for some.
+        const stopped = row({ checked: 0, known: 12, incomplete: true });
+        expect(en(stopped.detailCopy)).toBe("stopped after 0 read, 12 known");
+        expect(zh(stopped.detailCopy)).toBe("已读 0 家、已知 12 家后中断");
+        const later = row({ checked: 10, known: 3, incomplete: true });
+        expect(en(later.detailCopy)).toBe("stopped after 10 read, 3 known");
+        expect(zh(later.detailCopy)).toBe("已读 10 家、已知 3 家后中断");
+    });
+
+    it("words a fit check that broke off", () => {
+        const row = (checked: number) =>
+            toRunDto(
+                run({
+                    summary: {
+                        ...run({}).summary!,
+                        fitCheck: {
+                            checked,
+                            rounds: checked > 0 ? 1 : 0,
+                            rejected: 0,
+                            learning: true,
+                            startedFrom: 0,
+                            incomplete: true,
+                        },
+                    },
+                })
+            ).steps.find(s => s.id === "shortlist")!.children![0]!;
+        expect(en(row(10).detailCopy)).toBe("stopped after 10 read");
+        expect(zh(row(10).detailCopy)).toBe("已读 10 家后中断");
+        expect(en(row(0).detailCopy)).toBe("could not run");
+        expect(zh(row(0).detailCopy)).toBe("未能运行");
+    });
+
+    it("words the lookalike source and its details", () => {
+        const dto = toRunDto(
+            run({
+                options: { maxCandidates: 25, mode: "live" },
+                summary: {
+                    ...run({}).summary!,
+                    sources: [
+                        {
+                            source: "lookalike",
+                            queries: 2,
+                            results: 9,
+                            status: "ok",
+                            detail: "from 2 customers",
+                        },
+                        { source: "web", queries: 4, results: 30, status: "ok" },
+                    ],
+                },
+            })
+        );
+        const children = dto.steps.find(s => s.id === "sources")!.children!;
+        expect(children.map(c => zh(c.labelCopy))).toEqual(["相似公司", "网页搜索"]);
+        expect(zh(children[0]!.detailCopy)).toBe("来自 2 个客户");
+        expect(dto.summary!.sources[0]!.sourceId).toBe("live:lookalike");
+
+        for (const detail of [
+            "needs Exa as the search engine",
+            "no customers yet",
+            "from 1 customer",
+            "from 3 customers",
+            "2 of 5 customers failed",
+        ]) {
+            expect(en(sourceDetailCopy(detail))).toBe(detail);
+        }
+        expect(zh(sourceDetailCopy("needs Exa as the search engine"))).toBe(
+            "需要将搜索引擎设为 Exa"
+        );
+        // Runs recorded before the engine became a setting read the same way.
+        expect(en(sourceDetailCopy("needs EXA_API_KEY"))).toBe("needs Exa as the search engine");
+        expect(zh(sourceDetailCopy("no customers yet"))).toBe("还没有客户");
+        // The free place search's "not the whole territory yet", as the pipeline writes it.
+        expect(en(sourceDetailCopy("more places on the next run"))).toBe(
+            "more places on the next run"
+        );
+        expect(zh(sourceDetailCopy("more places on the next run"))).toBe("下次运行会找到更多地点");
+        expect(en(sourceDetailCopy("not every place could be listed"))).toBe(
+            "not every place could be listed"
+        );
+        expect(zh(sourceDetailCopy("not every place could be listed"))).toBe("未能列出所有地点");
+        expect(zh(sourceDetailCopy("2 of 5 customers failed"))).toBe("5 个客户中有 2 个查询失败");
+
+        const rows = sourceRows(
+            {
+                web: true,
+                lookalike: true,
+                engine: "Exa",
+                webRequires: "SEARCH_PROVIDER",
+                lookalikeRequires: "EXA_API_KEY",
+                place: false,
+                trade: false,
+                screening: false,
+            },
+            null
+        );
+        const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+        expect(zh(byId.web!.labelCopy)).toBe("公司搜索（Exa）");
+        expect(zh(byId.lookalike!.labelCopy)).toBe("相似公司");
+    });
+
+    it("words the customers field", () => {
+        const field = segmentFields(program).find(f => f.key === "seedDomains")!;
+        expect(zh(field.labelCopy)).toBe("类似这些客户");
+        expect(field.sourcesCopy?.map(zh)).toEqual(["来自计划 · 客户"]);
+    });
+
     it("words why a stage move is refused", () => {
         const reasons = Object.fromEntries(
-            allowedMoves(rel({ stage: "candidate" }), false).map(m => [m.stage, zh(m.reasonCopy)])
+            allowedMoves(rel({ stage: "lead" }), false).map(m => [m.stage, zh(m.reasonCopy)])
         );
         expect(reasons.lead).toBe("当前阶段");
-        expect(reasons.proposal).toBe("此工作区暂未启用该阶段");
-        expect(reasons.qualified).toBe("请先移至“已联系”");
+        expect(reasons.proposal).toBe("请先移至“已确认”");
+        expect(reasons.qualified).toBeNull();
         expect(reasons.contacted).toBe("需要指定负责人");
         expect(reasons.lost).toBeNull();
     });
@@ -320,7 +494,7 @@ describe("route errors", () => {
         let refused: unknown;
         try {
             assertTransition({
-                from: "researched",
+                from: "lead",
                 to: "contacted",
                 context: { ownerUserId: null, nextAction: null, hasAgreement: false },
             });

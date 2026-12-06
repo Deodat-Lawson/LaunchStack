@@ -18,6 +18,7 @@
     },
     "privateEmptyHint": "Files you add start here. Share them when you're ready.",
     "onlyPeopleWithAccess": "Only people with access",
+    "publicLinkOn": "Public link on",
     "you": "you",
     "addedBy": "Added by {name}",
     "addedByWhen": "Added by {name} · {added}",
@@ -56,6 +57,7 @@
     "clearFilters": "Clear filters",
     "selectedCount": "{count} selected",
     "askAboutThese": "Ask about these",
+    "extractFields": "Extract fields",
     "loading": "Loading your knowledge…",
     "gridView": "grid view",
     "listView": "list view",
@@ -88,13 +90,17 @@
       "connect": "Connect"
     },
     "tabs": {
+      "microsoft365": {
+        "label": "OneDrive and SharePoint",
+        "desc": "Files and folders stay in sync"
+      },
       "mindmap": {
         "label": "Mindmap",
         "desc": "Diagram it, then cite it"
       },
-      "googleDoc": {
-        "label": "Google Doc",
-        "desc": "Write it in Google Docs"
+      "file": {
+        "label": "File",
+        "desc": "Write it here or in Google Docs"
       },
       "paste": {
         "label": "Paste text",
@@ -132,6 +138,10 @@
         "label": "Gmail",
         "desc": "Your mailbox, private to you"
       },
+      "outlook": {
+        "label": "Outlook",
+        "desc": "Your mailbox, private to you"
+      },
       "notion": {
         "label": "Notion",
         "desc": "Pick pages or databases"
@@ -160,6 +170,7 @@
     "mindmapAudienceNote": "This applies to the published copy, the one the workspace can cite.",
     "fixedDestination": {
       "gmail": "Gmail/your mailbox",
+      "outlook": "Outlook/your mailbox",
       "notion": "Notion/your workspace",
       "obsidian": "Obsidian/your vault"
     },
@@ -167,6 +178,10 @@
       "gmail": {
         "headline": "Only you",
         "detail": "Mail lands in your own Gmail folder. Nobody else in the workspace can open it."
+      },
+      "outlook": {
+        "headline": "Only you",
+        "detail": "Mail lands in your own Outlook folder. Nobody else in the workspace can open it."
       },
       "notion": {
         "headline": "Only you, until you share it",
@@ -194,19 +209,45 @@
       "createFailed": "Couldn't create that mindmap",
       "intro": "Draw it here, then make it citable when it is ready.",
       "untitled": "Untitled mindmap",
-      "openingEditor": "Opening the editor…"
+      "openingEditor": "Opening the editor…",
+      "generate": {
+        "label": "Describe it and AI draws it",
+        "placeholder": "e.g. How a customer refund works, from the request to the payout",
+        "kindLabel": "Diagram type",
+        "kinds": {
+          "auto": "Any type",
+          "mindmap": "Mind map",
+          "flowchart": "Flowchart",
+          "org_chart": "Org chart",
+          "tree": "Tree"
+        },
+        "generate": "Generate",
+        "drawing": "Drawing…",
+        "hint": "Or start from a template below.",
+        "drawingHint": "Drawing your diagram. This takes a few seconds.",
+        "failed": "Couldn't draw that. Try again."
+      }
     },
-    "googleDoc": {
-      "connectIntro": "Connect a Google account for this workspace and new documents will be created in its Drive, in a <b>LaunchStack</b> folder.",
-      "connectGoogle": "Connect Google",
-      "created": "Created in Google Docs",
-      "createFailed": "Couldn't create that document",
-      "intro": "Write it in Google Docs. It shows up here right away, and edits sync back as new versions your workspace can cite.",
-      "introAs": "Write it in Google Docs as {email}. It shows up here right away, and edits sync back as new versions your workspace can cite.",
+    "file": {
+      "titleLabel": "Title",
       "untitled": "Untitled document",
-      "blank": "Blank document",
-      "creating": "Creating in Google Docs…",
-      "opensInNewTab": "Opens in a new tab"
+      "intro": "Give it a title, then choose where to write it.",
+      "here": {
+        "title": "Write it here",
+        "desc": "In LaunchStack's editor. Saved as a Markdown file in this folder, and citable once it's read.",
+        "creating": "Opening the editor…",
+        "createFailed": "Couldn't create that file"
+      },
+      "google": {
+        "title": "Write it in Google Docs",
+        "desc": "Opens in a new tab. Edits sync back here as new versions.",
+        "descAs": "As {email}. Opens in a new tab, and edits sync back here as new versions.",
+        "connectDesc": "Connect a Google account for this workspace and new documents will be created in its Drive, in a <b>LaunchStack</b> folder.",
+        "connectGoogle": "Connect Google",
+        "creating": "Creating in Google Docs…",
+        "created": "Created in Google Docs",
+        "createFailed": "Couldn't create that document"
+      }
     },
     "files": {
       "files": {
@@ -229,7 +270,6 @@
     "tooBigMany": "{count} files are over the {max} MB limit",
     "tooBigOneDetail": "It's {size}. Split it or export it at a lower quality.",
     "tooBigItem": "{name} ({size})",
-    "ocrNote": "OCR runs automatically on scanned PDFs and images.",
     "transcribing": "Transcribing {name}… a long recording takes a few minutes; keep this open.",
     "uploadingProgress": "Uploading {current} / {total}…",
     "readyToUpload": "{count, plural, one {# file ready to upload} other {# files ready to upload}}",
@@ -263,7 +303,9 @@
       "intro": "Paste any URL. We'll crawl the main content and strip the chrome.",
       "fetching": "Fetching…",
       "fetch": "Fetch",
-      "tip": "Tip: add <code>/**</code> to a URL to recursively crawl a subtree."
+      "tip": "Tip: add <code>/**</code> to a URL to recursively crawl a subtree.",
+      "notAWebAddress": "That isn't a web address",
+      "notAWebAddressHint": "Paste a link that starts with https://"
     },
     "youtube": {
       "signIn": "Sign in to transcribe videos",
@@ -273,7 +315,9 @@
       "intro": "Paste a YouTube URL. We'll pull the transcript and timestamps.",
       "titlePlaceholder": "Custom title (optional)",
       "transcribing": "Transcribing…",
-      "transcribe": "Transcribe"
+      "transcribe": "Transcribe",
+      "notAVideoLink": "That isn't a video link",
+      "notAVideoLinkHint": "Paste a link that starts with https://"
     },
     "connect": {
       "title": "Connect {name}",
@@ -294,6 +338,10 @@
         "gmailPrivate": "Private to you — lands in your own folder",
         "gmailResync": "Re-syncs every 15 minutes, read-only",
         "gmailAttachments": "PDF and Office attachments included",
+        "outlookFolders": "Pick mail folders or Outlook searches",
+        "outlookPrivate": "Private to you. It lands in your own folder",
+        "outlookResync": "Syncs again every 15 minutes, read-only",
+        "outlookAttachments": "PDF and Office attachments included",
         "slackMirror": "Mirrors agent meetings into a Slack channel",
         "slackNotAdded": "Messages and files aren't added to your sources",
         "slackExport": "To search Slack, upload an export's JSON files",
@@ -304,6 +352,10 @@
         "dropboxAllTypes": "All file types indexed",
         "dropboxShared": "Shared folders supported"
       }
+    },
+    "handoff": {
+      "followAlong": "follow along in Knowledge",
+      "followAlongRecording": "recordings are transcribed first; follow along in Knowledge"
     }
   },
   "addDestinationBar": {
@@ -368,6 +420,17 @@
     "syncNow": "Sync now",
     "cardTitle": "Synced from Google Drive",
     "notConnected": "Nothing syncs from Google Drive yet. Pick files from Drive in Add source › Files, or a folder in Add source › Folder, and they’re listed here."
+  },
+  "deletedHere": {
+    "title": "DELETED HERE ({count})",
+    "body": "{provider, select, notion {These pages stay deleted here: syncing leaves them out. Nothing was changed in Notion.} microsoft365 {These files stay deleted here: syncing leaves them out. Nothing was changed in OneDrive or SharePoint.} other {These files stay deleted here: syncing leaves them out. Nothing was changed in Google Drive.}}",
+    "syncAgain": "Sync again",
+    "syncAgainAria": "Sync {name} again",
+    "syncAllAgain": "Sync all {count} again",
+    "othersMore": "{count, plural, one {And # more, deleted by someone else.} other {And # more, deleted by other people.}}",
+    "othersOnly": "{count, plural, one {# deleted by someone else.} other {# deleted by other people.}}",
+    "restored": "{provider, select, notion {{count, plural, =0 {Nothing to bring back.} one {# page will sync again.} other {# pages will sync again.}}} other {{count, plural, =0 {Nothing to bring back.} one {# file will sync again.} other {# files will sync again.}}}}",
+    "restoreFailed": "Sync again didn't go through. Try again."
   },
   "driveSource": {
     "chooseFiles": "From Google Drive",
@@ -442,6 +505,67 @@
     "syncNow": "Sync now",
     "disconnectConfirm": "Disconnect? Imported emails are kept."
   },
+  "outlookConnect": {
+    "checking": "Checking Outlook…",
+    "loadError": "Could not load your Outlook connection. Try again in a moment.",
+    "retry": "Try again",
+    "notEnabledTitle": "Outlook is not enabled on this server",
+    "notEnabledAdmin": "Set <code>OUTLOOK_CONNECTOR_ENABLED=true</code> next to <code>MICROSOFT_OAUTH_CLIENT_ID</code> and <code>MICROSOFT_OAUTH_CLIENT_SECRET</code>, and give the Microsoft app registration the delegated <code>Mail.Read</code> permission. The steps are in <code>.env.example</code> under “Microsoft 365”.",
+    "notEnabledMember": "Ask whoever runs LaunchStack to turn on the Outlook connector. Nothing needs changing on your side.",
+    "notEnabledStillConnected": "{account} was connected before the connector was turned off. Nothing new syncs. You can still disconnect it.",
+    "connectTitle": "Connect your Outlook",
+    "connectBody": "Read-only. Pick mail folders or searches afterwards. Conversations land in a folder only you can see.",
+    "connectButton": "Connect Outlook",
+    "reconnectTitle": "Reconnect your Outlook",
+    "reconnectBody": "Microsoft access was revoked or expired. Connect again to resume syncing.",
+    "reconnectBodyDetail": "Microsoft access was revoked or expired ({detail}). Connect again to resume syncing.",
+    "reconnectButton": "Reconnect Outlook",
+    "noPermission": "Your role can’t add sources to this workspace, so it can’t connect a mailbox. Ask an admin for upload access.",
+    "noPermissionConnected": "Your role can no longer add sources to this workspace, so syncing is paused. You can still disconnect.",
+    "syncedTo": "Synced conversations go to <b>{folder}</b>, a folder only you can see. Every 15 minutes, read-only.",
+    "lastSyncFailed": "Last sync failed: {error}",
+    "lastRun": "Last run: {conversations, plural, one {# conversation} other {# conversations}} and {attachments, plural, one {# attachment} other {# attachments}} imported, {unchanged} unchanged, {failed} failed.",
+    "lastRunDeltaExpired": "Last run: {conversations, plural, one {# conversation} other {# conversations}} and {attachments, plural, one {# attachment} other {# attachments}} imported, {unchanged} unchanged, {failed} failed. Outlook’s change history had expired, so every chosen folder was checked again.",
+    "syncedHeading": "Syncing from Outlook ({count})",
+    "nothingSelected": "Nothing chosen yet. Choose mail folders or add a search to start syncing.",
+    "kindFolder": "Folder",
+    "kindSearch": "Search",
+    "stopSyncing": "Stop syncing {name}. Imported mail is kept.",
+    "removeFailed": "Could not remove that from the sync",
+    "chooseFolders": "Choose folders",
+    "chooseFoldersTitle": "Choose mail folders to sync",
+    "chooseFoldersHint": "A folder syncs its own mail. Tick the folders inside it too if you want them.",
+    "loadingFolders": "Loading folders…",
+    "noFolders": "No mail folders found in this mailbox.",
+    "foldersLoadFailed": "Could not load your mail folders. Try reconnecting Outlook.",
+    "expandFolder": "Show folders inside {name}",
+    "collapseFolder": "Hide folders inside {name}",
+    "alreadySyncing": "syncing",
+    "addFolders": "{count, plural, =0 {Add folders} one {Add # folder} other {Add # folders}}",
+    "foldersAdded": "{count, plural, one {# folder added} other {# folders added}}. Syncing now.",
+    "foldersAddedNoSync": "{count, plural, one {# folder added} other {# folders added}}, but the sync could not start.",
+    "saveSelectionFailed": "Could not save the selection",
+    "searchPlaceholder": "Outlook search, e.g. from:investor@fund.com subject:contract",
+    "searchAria": "Outlook search to sync",
+    "searchHint": "Uses Outlook’s own search words, such as from:, subject: and hasattachments:true.",
+    "addSearch": "Add search",
+    "searchAdded": "Search added. Syncing now.",
+    "searchAddedNoSync": "Search added, but the sync could not start.",
+    "saveSearchFailed": "Could not save the search",
+    "syncNow": "Sync now",
+    "syncing": "Syncing…",
+    "starting": "Starting…",
+    "syncRequested": "Sync requested",
+    "syncStartFailed": "Could not start the sync",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect Outlook?",
+    "disconnectBody": "LaunchStack deletes its saved access to {account} and stops syncing. Mail already imported stays in your folder. Microsoft keeps LaunchStack in your account’s list of apps until you remove it there.",
+    "disconnectAccountFallback": "your mailbox",
+    "disconnected": "Outlook disconnected. Imported mail was kept.",
+    "disconnectedRemoveApp": "LaunchStack deleted its saved access. To remove it from your Microsoft account too, open My Apps (work or school) or your Microsoft account’s app permissions.",
+    "openMicrosoftApps": "Open My Apps",
+    "disconnectFailed": "Could not disconnect Outlook"
+  },
   "notionConnect": {
     "perks": {
       "pick": "Pick pages and databases on Notion's own consent screen",
@@ -461,7 +585,6 @@
     "disconnected": "{name} disconnected. Pages already synced were kept.",
     "disconnectFailed": "Could not disconnect {name}",
     "revoked": "Access was revoked — reconnect to keep syncing",
-    "connectedBy": "connected by {name}",
     "reconnect": "Reconnect",
     "syncNow": "Sync now",
     "choosePages": "Choose pages",
@@ -469,10 +592,13 @@
     "connectTitle": "Connect Notion",
     "oneClick": "One-click OAuth, revoke anytime.",
     "checking": "Checking Notion…",
-    "forbidden": "Connecting Notion is for workspace admins. Ask one to connect it; the pages they pick will show up in Sources.",
+    "forbidden": "Connecting Notion needs permission to add files to this workspace. Ask a workspace admin for it.",
     "loadError": "Could not load the Notion connection. Try again in a moment.",
     "notConfigured": "Notion is not configured on this server. Whoever runs LaunchStack needs to add NOTION_OAUTH_CLIENT_ID and NOTION_OAUTH_CLIENT_SECRET — the steps are in .env.example.",
-    "connectAnother": "Connect another Notion workspace"
+    "connectAnother": "Connect another Notion workspace",
+    "paused": {
+      "noUpload": "Paused: you can no longer add files in this workspace. Ask an admin for upload access."
+    }
   },
   "obsidianImport": {
     "noNotes": "No Markdown notes found in that pick. Choose the vault's own folder.",
@@ -519,7 +645,7 @@
     "readFailed": "Couldn't read \"{title}\" (HTTP {status})",
     "archiveFailed": "Added \"{title}\", but couldn't archive the old copy",
     "itemFailed": "\"{title}\" failed",
-    "movedToast": "{count, plural, one {# artifact added to \"{folder}\". The old copies are in Settings → Archive.} other {# artifacts added to \"{folder}\". The old copies are in Settings → Archive.}}",
+    "movedToast": "{count, plural, one {# artifact added to \"{folder}\". The old copies are in Workspace › Archive.} other {# artifacts added to \"{folder}\". The old copies are in Workspace › Archive.}}",
     "modeAria": "How to bring the artifact in",
     "pasteCode": "Paste code",
     "uploadFile": "Upload a file",
@@ -535,7 +661,7 @@
     "tooBig": "Over 10 MB — too large for one artifact",
     "chars": "{count} chars",
     "addAsSource": "Add as source",
-    "legacy": "<b>{count, plural, one {# artifact from before} other {# artifacts from before}}</b> they were sources. Add them to “{folder}” to search and cite them; the old copies move to Settings → Archive.",
+    "legacy": "<b>{count, plural, one {# artifact from before} other {# artifacts from before}}</b> they were sources. Add them to “{folder}” to search and cite them; the old copies move to Workspace › Archive.",
     "movingProgress": "{done} of {total}",
     "addIt": "Add it as a source",
     "addAll": "Add all {count} as sources"
@@ -620,7 +746,14 @@
       "private": "Only you",
       "shared": "Shared",
       "workspace": "Everyone in the workspace"
-    }
+    },
+    "ariaMade": "Made in your workspace",
+    "diagramsCount": "{count, plural, one {Drew # diagram} other {Drew # diagrams}}",
+    "changedCount": "{count, plural, one {Changed # diagram} other {Changed # diagrams}}",
+    "mixedCount": "{count, plural, one {Made or changed # item} other {Made or changed # items}}",
+    "diagramMade": "Diagram · {place}",
+    "diagramChanged": "Changed · {place}",
+    "openDiagram": "Open {title}"
   },
   "failure": {
     "categories": {
@@ -712,7 +845,8 @@
     "contactUs": "Contact us about this error",
     "details": "Details",
     "jobId": "Job ID",
-    "retryAria": "Retry processing {title}"
+    "retryAria": "Retry processing {title}",
+    "reportProblem": "Report this problem"
   },
   "folderIssues": {
     "required": "Folder name is required.",
@@ -772,6 +906,8 @@
     "copyTitle": "Copy title",
     "copyLink": "Copy link",
     "share": "Share…",
+    "reembed": "Re-embed",
+    "reembedRunning": "This source is already being processed.",
     "delete": "Delete…",
     "openFolder": "Open folder",
     "newSourceInFolder": "New source in this folder…",
@@ -797,6 +933,33 @@
     "deleteSelection": "{count, plural, one {Delete # source…} other {Delete # sources…}}",
     "deleteSelectionSome": "{count, plural, one {Delete {movable} of # source…} other {Delete {movable} of # sources…}}"
   },
+  "externalLink": {
+    "openGoogleDrive": "Open in Google Drive",
+    "openOneDrive": "Open in OneDrive",
+    "openSharePoint": "Open in SharePoint",
+    "openNotion": "Open in Notion",
+    "openGmail": "Open in Gmail",
+    "openOutlook": "Open in Outlook",
+    "openObsidian": "Open in Obsidian",
+    "openGithub": "Open on GitHub",
+    "openYoutube": "Open on YouTube",
+    "openClaude": "Open on claude.ai",
+    "openWeb": "Open original",
+    "openFile": "Open file",
+    "hintSite": "Opens {host} in a new tab",
+    "hintObsidian": "Opens this note in your Obsidian vault",
+    "hintFile": "Opens the file itself in a new browser tab",
+    "detailsLabel": "Opens in",
+    "placeGoogleDrive": "Google Drive",
+    "placeOneDrive": "OneDrive",
+    "placeSharePoint": "SharePoint",
+    "placeNotion": "Notion",
+    "placeGmail": "Gmail",
+    "placeOutlook": "Outlook",
+    "placeObsidian": "Obsidian",
+    "placeYoutube": "YouTube",
+    "placeFile": "Your browser"
+  },
   "connectorSync": {
     "syncing": "Syncing…",
     "starting": "Starting sync…",
@@ -814,12 +977,108 @@
     "deleteDocument": "Failed to delete document",
     "stillAdding": "This source is still being added",
     "nothingToRetry": "This source has nothing to retry",
-    "retry": "Couldn't retry processing"
+    "retry": "Couldn't retry processing",
+    "nothingToReembed": "This source has nothing to re-embed",
+    "reembed": "Couldn't re-embed this source"
   },
   "sourceUpload": {
     "withReason": "{name}: {reason}",
     "uploadFailed": "{name}: upload failed (HTTP {status})",
-    "registerFailed": "{name}: couldn't be added (HTTP {status})"
+    "registerFailed": "{name}: couldn't be added (HTTP {status})",
+    "connectionLost": "{name}: the connection dropped during the upload"
+  },
+  "microsoft365Source": {
+    "title": "OneDrive and SharePoint",
+    "subtitle": "Add files and folders from Microsoft 365. They stay in sync.",
+    "perks": {
+      "pick": "Browse your OneDrive and your SharePoint sites, or paste a link",
+      "sync": "What you add stays in sync, about every 15 minutes",
+      "readOnly": "Read only. LaunchStack never changes anything in Microsoft 365"
+    },
+    "checking": "Checking Microsoft 365…",
+    "loadError": "Could not load the Microsoft 365 connection. Try again in a moment.",
+    "forbidden": "OneDrive and SharePoint are connected for the whole workspace, so only people who manage connections can add from them. Ask a workspace admin to connect Microsoft 365 or to add the files you need.",
+    "notConfigured": "Microsoft 365 is not configured on this server. Whoever runs LaunchStack needs to set <code>MICROSOFT_OAUTH_CLIENT_ID</code>, <code>MICROSOFT_OAUTH_CLIENT_SECRET</code> and <code>EMBEDDING_SECRETS_KEY</code>. The steps are in <code>.env.example</code>.",
+    "connect": "Connect Microsoft 365",
+    "connectHint": "Microsoft asks you to sign in and allow LaunchStack to read files. Your organisation may need an administrator to approve this first.",
+    "reconnectTitle": "Reconnect Microsoft 365",
+    "reconnectBody": "Microsoft access was revoked or has expired. Connect again to keep syncing. What was picked is kept.",
+    "reconnect": "Reconnect Microsoft 365",
+    "connectedAs": "Connected as {account}",
+    "connectedFallback": "Connected to Microsoft 365",
+    "browse": "Browse",
+    "browseHint": "Pick from your OneDrive or from a SharePoint site.",
+    "pasteLinkLabel": "Or paste a OneDrive or SharePoint link",
+    "add": "Add",
+    "adding": "Adding…",
+    "notMicrosoftLink": "That isn't a OneDrive or SharePoint link. In OneDrive or SharePoint, use Share, then Copy link.",
+    "linkHintAccount": "Works for any file or folder {account} can open, including ones shared with it.",
+    "linkHintThis": "Works for any file or folder this account can open, including ones shared with it.",
+    "addedOne": "Adding “{name}” from Microsoft 365. It shows up in a moment and stays in sync.",
+    "addedFolder": "Adding the folder “{name}” from Microsoft 365. It fills in over the next minute and stays in sync.",
+    "addedMany": "Adding {count} items from Microsoft 365. They show up in a moment and stay in sync.",
+    "addFailed": "Couldn’t add that from Microsoft 365",
+    "syncLater": "Added. The sync hasn’t started yet. It runs on its own shortly.",
+    "destinationHint": "Files go to the folder shown above. A folder you add is rebuilt inside it, subfolders included.",
+    "manageHint": "To see what syncs, stop syncing something or disconnect, open Settings, then Integrations.",
+    "browser": {
+      "title": "Add from Microsoft 365",
+      "description": "Choose files or folders. A folder brings in everything inside it, and files added to it later.",
+      "myOneDrive": "My OneDrive",
+      "sites": "SharePoint sites",
+      "searchSites": "Search SharePoint sites",
+      "search": "Search",
+      "location": "Location",
+      "loading": "Loading…",
+      "loadFailed": "Could not load this. Try again.",
+      "retry": "Try again",
+      "emptyFolder": "This folder is empty.",
+      "noSites": "No sites found.",
+      "noLibraries": "This site has no document libraries.",
+      "truncated": "Showing the first {count} items. To add something further down, paste its link instead.",
+      "unsupported": "This file type can't be read",
+      "selectItem": "Select {name}",
+      "openItem": "Open {name}",
+      "site": "Site",
+      "library": "Document library",
+      "selected": "{count, plural, =0 {Nothing selected} other {# selected}}",
+      "limit": "You can add up to {max} at a time.",
+      "addSelected": "{count, plural, =0 {Add} other {Add #}}",
+      "clear": "Clear selection"
+    }
+  },
+  "microsoft365Sync": {
+    "cardTitle": "Synced from OneDrive and SharePoint",
+    "checking": "Checking Microsoft 365…",
+    "notConnected": "Nothing syncs from OneDrive or SharePoint yet. Connect Microsoft 365 in Add source, under OneDrive and SharePoint. What you pick there is listed here.",
+    "reconnectTitle": "Reconnect Microsoft 365",
+    "reconnectBody": "Microsoft access was revoked or has expired. Connect again to keep syncing. What was picked is kept.",
+    "lastSyncFailed": "Last sync failed: {error}",
+    "lastRun": "Last run: {stored} imported, {unchanged} unchanged, {failed} failed.",
+    "empty": "Nothing came in from {names}. Microsoft lists {count, plural, one {it} other {them}} as empty.",
+    "accessLost": "{count, plural, one {# item} other {# items}} can no longer be opened. They were deleted, or are no longer shared with the connected account.",
+    "truncated": "The last sync reached its file limit, so some files were left out.",
+    "syncedTitle": "SYNCED ({count})",
+    "nothingYet": "Nothing yet. Pick files or a folder in Add source, under OneDrive and SharePoint.",
+    "stopSyncingTitle": "Stop syncing (keeps imported documents)",
+    "stopSyncingAria": "Stop syncing {name}",
+    "stopFailed": "Could not stop syncing that. Try again.",
+    "syncing": "Syncing…",
+    "starting": "Starting…",
+    "syncNow": "Sync now",
+    "syncRequested": "Sync requested",
+    "syncStartFailed": "Could not start the sync",
+    "destination": {
+      "inFolder": "In {path}",
+      "inPrivateFolder": "In a private folder of whoever picked it",
+      "inDefault": "In Microsoft 365",
+      "becomesFolder": "Becomes its own folder on the next sync"
+    },
+    "names": {
+      "one": "“{name}”",
+      "two": "“{first}” and “{second}”",
+      "more": "“{first}”, “{second}” and {count} more"
+    }
   },
   "sourceTypes": {
     "doc": "File",
@@ -828,6 +1087,7 @@
     "github": "GitHub",
     "notion": "Notion",
     "gmail": "Gmail",
+    "outlook": "Outlook",
     "drive": "Drive",
     "slack": "Slack",
     "dropbox": "Dropbox",
@@ -835,6 +1095,7 @@
     "youtube": "YouTube",
     "paste": "Note",
     "mindmap": "Mindmap",
+    "sandboxedPage": "Sandboxed page",
     "artifact": "Claude artifact"
   },
   "domains": {
@@ -886,6 +1147,7 @@
       "trackViewFailed": "Unable to track document view",
       "processingStatusFailed": "Failed to fetch processing status",
       "retryFailed": "Could not retry processing",
+      "reembedFailed": "Could not re-embed this source",
       "storageReadFailed": "Failed to retrieve document from storage",
       "serveDocumentFailed": "Failed to serve document",
       "noExtractedText": "No extracted text available for this document. It may still be processing.",
@@ -910,6 +1172,11 @@
       "alreadyRunning": "This source is already being processed.",
       "noJob": "This source has no processing to retry."
     },
+    "reembed": {
+      "alreadyRunning": "This source is already being processed.",
+      "noFile": "This source has no stored file to read again.",
+      "archive": "An archive is split into the files inside it. Re-embed those files instead."
+    },
     "folders": {
       "pathRequired": "A folder path is required.",
       "bothPathsRequired": "Both the current and the new folder path are required.",
@@ -921,6 +1188,28 @@
       "noEditAccessThat": "You do not have edit access to that folder.",
       "notManager": "You do not manage this folder.",
       "noEditAccessDestination": "You do not have edit access to the folder you are moving it into."
+    },
+    "microsoft": {
+      "notConfigured": "Microsoft 365 is not configured on this server. Set MICROSOFT_OAUTH_CLIENT_ID, MICROSOFT_OAUTH_CLIENT_SECRET and EMBEDDING_SECRETS_KEY."
+    },
+    "microsoft365": {
+      "notConnected": "No Microsoft 365 connection.",
+      "connectFirst": "Connect Microsoft 365 first.",
+      "revoked": "Microsoft access was revoked. Reconnect first.",
+      "invalidBody": "Invalid request body.",
+      "syncStarted": "Sync started.",
+      "itemAdded": "\"{name}\" added.",
+      "itemsAdded": "{count} items added.",
+      "itemNotFound": "The connected Microsoft account can't open that item. It may have been deleted or is no longer shared.",
+      "itemUnsupported": "That item is not a file or a folder, so it can't be added.",
+      "selectionUpdated": "Selection updated. Already-imported documents were kept.",
+      "browseInvalid": "That is not something the browser can open.",
+      "browseNotFound": "The connected Microsoft account can't open that. It may have been deleted or is no longer shared.",
+      "libraryFallback": "Documents",
+      "myOneDrive": "My OneDrive",
+      "linkNotFound": "{account} can't open that link. Ask its owner to share it with {account}, then paste it again.",
+      "linkNotFoundAccount": "The connected Microsoft account can't open that link. Ask its owner to share it with that account, then paste it again.",
+      "linkUnsupported": "\"{name}\" is not a file or a folder, so it can't be added."
     },
     "drive": {
       "notEnabled": "Google Drive linking is not enabled on this deployment.",
@@ -987,7 +1276,10 @@
       "obsidianNeedsUpload": "Importing notes needs permission to add documents.",
       "driveConnectsElsewhere": "Google Drive connects via /api/connectors/google/oauth/start.",
       "gmailConnectsElsewhere": "Gmail connects via /api/connectors/google/oauth/start?provider=gmail.",
-      "unknownProvider": "Unknown connector provider: {provider}"
+      "outlookConnectsElsewhere": "Outlook connects via /api/connectors/microsoft/oauth/start?provider=outlook.",
+      "unknownProvider": "Unknown connector provider: {provider}",
+      "deletedDriveNotionOnly": "Deleted files are tracked only for google-drive and notion.",
+      "deletedRestored": "{count, plural, =0 {Nothing to bring back.} one {# file will come back on the next sync.} other {# files will come back on the next sync.}}"
     },
     "gmail": {
       "notConfigured": "The Gmail connector is not enabled on this server. Set GMAIL_CONNECTOR_ENABLED=true, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET and EMBEDDING_SECRETS_KEY.",
@@ -1004,6 +1296,15 @@
         "starred": "Starred",
         "important": "Important"
       }
+    },
+    "outlook": {
+      "notConfigured": "The Outlook connector is not enabled on this server. Set OUTLOOK_CONNECTOR_ENABLED=true, MICROSOFT_OAUTH_CLIENT_ID, MICROSOFT_OAUTH_CLIENT_SECRET and EMBEDDING_SECRETS_KEY.",
+      "connectFirst": "Connect Outlook first.",
+      "accessRevoked": "Outlook access was revoked. Reconnect first.",
+      "disconnected": "Outlook disconnected. LaunchStack deleted its saved access and stopped syncing; mail already imported was kept in your folder. Microsoft still lists LaunchStack among your account's apps: to remove it there too, open https://myapps.microsoft.com (work or school) or https://account.live.com/consent/Manage (personal).",
+      "pickSomething": "Pick at least one mail folder or search to sync.",
+      "itemsAdded": "{count, plural, one {# item added.} other {# items added.}}",
+      "selectionUpdated": "Selection updated. Mail already imported was kept."
     }
   }
 }

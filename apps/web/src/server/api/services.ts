@@ -116,27 +116,6 @@ export const TOOL_SERVICES: readonly ServiceDefinition[] = [
         notes: "Backend and background job complete; no UI exists yet.",
     },
     {
-        id: "legal",
-        tier: "tool",
-        summary: "Generate legal documents from templates and redline existing ones.",
-        scope: "workspace",
-        feature: "@launchstack/pipelines/legal-templates",
-        routes: ["legal"],
-        notes:
-            "The legal-specific half of document-generator (legal-generate, legal-chat) " +
-            "belongs here rather than in the general drafting tool.",
-    },
-    {
-        id: "document-generator",
-        tier: "tool",
-        summary: "Draft, outline, research and export a long-form document.",
-        scope: "workspace",
-        routes: ["document-generator"],
-        notes:
-            "General-purpose drafting. Its legal-* routes are legal's; splitting them is " +
-            "what makes both surfaces coherent.",
-    },
-    {
         id: "predictive-analysis",
         tier: "tool",
         summary: "Identify documents a set of sources implies but does not contain.",
@@ -249,6 +228,16 @@ export const TOOL_SERVICES: readonly ServiceDefinition[] = [
         notes: "Runs are private to their creator until shared with the workspace; evidence from files a shared reader can't open is redacted for them. Runs execute after the response in the web process (resuming on poll after a restart) or, with SCENARIOS_EXECUTOR=worker, one Inngest step per round. Brand's /api/brand/post-tests routes use the same service.",
     },
     {
+        id: "extraction",
+        tier: "tool",
+        summary:
+            "Read the same fields out of many documents into one table: a row per document, a cell per field, each value with the sentence and page it came from. Exports to CSV and XLSX; the chat can answer from a saved table.",
+        scope: "workspace",
+        feature: "@launchstack/pipelines/extraction",
+        routes: ["extraction"],
+        notes: "Tables are private to their creator until shared with the workspace; a row whose document the reader can't open is withheld. Documents are read under the creator's access, re-checked on every read. Runs execute after the response in the web process (resuming on poll after a restart) or, with EXTRACTION_EXECUTOR=worker, as Inngest steps. Image files whose text lacks a field are read once more by a vision-capable model.",
+    },
+    {
         id: "mindmaps",
         tier: "tool",
         summary: "Collaborative canvas: draw a map, share it, publish a revision.",
@@ -319,6 +308,16 @@ export const PLATFORM_SERVICES: readonly ServiceDefinition[] = [
             "RPC-style routes that shadow the documents resource. `google-docs` is the odd one " +
             "— it authors a new source in Drive rather than accepting bytes — but it lands in " +
             "the same document store, so it belongs here rather than with the connectors.",
+    },
+    {
+        id: "public-links",
+        tier: "platform",
+        summary: "Open one file from its public link, without signing in (ADR-016).",
+        scope: "unscoped",
+        routes: ["s"],
+        unscopedRoutes: {
+            "s/*": "Public: whoever holds the link reads that one file. The token in the path is the credential, resolved by resolvePublicLink; making and changing links is under workspace/documents.",
+        },
     },
     {
         id: "retrieval",
@@ -442,15 +441,44 @@ export const SYSTEM_SERVICES: readonly ServiceDefinition[] = [
         notes:
             "`settings` is the one write path (registry-validated, permission-gated, audited). " +
             "`settings/models`, `settings/usage`, `settings/privacy` and `settings/archive` are " +
-            "overviews computed for the panel. The Account section's profile is the `workspace` " +
-            "service's `profile` routes.",
+            "overviews computed for the panel. The one other write is " +
+            "`settings/usage/members/[userId]`, a person's AI limit (settings.manage, audited), " +
+            "which is a row of its own rather than a registry value. The Account section's " +
+            "profile is the `workspace` service's `profile` routes.",
+    },
+    {
+        id: "usage",
+        tier: "system",
+        summary:
+            "The Usage tab: who is active, what they asked, added and opened, and the AI it took — for the workspace, a group or one person, by UTC day.",
+        scope: "workspace",
+        routes: ["usage"],
+        notes:
+            "Read-only rollups over what is already recorded (`ai_usage_daily`, Ask turns, " +
+            "`workspace_activity`, `document_views`); ~/server/usage. `usage/summary`, " +
+            "`usage/people`, `usage/activity` and `usage/documents` need analytics.view; " +
+            "`usage/me` answers any member with their own numbers and the workspace median, " +
+            "never anyone else's. The Spending screen's ledger is `settings/usage`.",
+    },
+    {
+        id: "feedback",
+        tier: "system",
+        summary:
+            "In-app bug reports and feature requests, triaged by the instance's operators (FEEDBACK_ADMIN_EMAILS).",
+        scope: "unscoped",
+        routes: ["feedback"],
+        unscopedRoutes: {
+            "feedback/*":
+                "Instance-wide: filed from anywhere, the workspace picker included; triagers are operators, not a workspace role. The reporter's active workspace is recorded when there is one.",
+        },
     },
     {
         id: "platform-ops",
         tier: "system",
-        summary: "Health, metrics, runtime configuration, and usage accounting.",
+        summary:
+            "Health, metrics, runtime configuration, and usage accounting, including each person's own AI allowance.",
         scope: "mixed",
-        routes: ["health", "metrics", "config", "credits"],
+        routes: ["health", "metrics", "config", "credits", "ai-allowance"],
         unscopedRoutes: {
             health: "Liveness probe.",
             metrics: "Prometheus scrape, authenticated by bearer token.",

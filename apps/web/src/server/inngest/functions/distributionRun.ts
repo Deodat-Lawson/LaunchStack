@@ -8,9 +8,12 @@
  */
 import {
     DistributionRunEventDataSchema,
+    createDbPlacePoolStore,
     createDefaultPorts,
+    createKeylessPorts,
     enrichCandidate,
     failRun,
+    fillPicturesAfterRun,
     finalizeRun,
     prepareRun,
     type EnrichCandidateResult,
@@ -20,6 +23,8 @@ import {
 import { inngest } from "../client";
 import { uploadFile } from "~/lib/storage";
 import { debitTokens } from "~/lib/credits";
+import { canPublishToSources } from "~/server/prospects/keyless-run";
+import { prospectEmbedder, prospectFitJudge } from "~/server/prospects/matching";
 import { processDocumentUpload } from "~/server/services/document-upload";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 
@@ -33,12 +38,21 @@ function toErrorMessage(error: unknown): string {
     }
 }
 
+/** Candidates researched at once in a live run (a model call and page reads each). */
+const ENRICH_PARALLEL = 5;
+
 export const distributionRunJob = inngest.createFunction(
     {
         id: "distribution-run",
         name: "Distribution Discovery Run",
         retries: 1,
-        concurrency: [{ key: "event.data.companyId", limit: 2 }, { limit: 8 }],
+        // Inngest counts running steps, not runs: two runs per workspace, each
+        // researching ENRICH_PARALLEL companies at once. At "2" a single run
+        // only ever researched two companies at a time.
+        concurrency: [
+            { key: "event.data.companyId", limit: 2 * ENRICH_PARALLEL },
+            { limit: 4 * ENRICH_PARALLEL },
+        ],
         onFailure: async ({ error, event }) => {
             const parsed = DistributionRunEventDataSchema.safeParse(event.data.event.data);
             if (!parsed.success) {
@@ -86,11 +100,23 @@ export const distributionRunJob = inngest.createFunction(
         // createDefaultPorts resolves its models when called, and a step body runs
         // outside the handler's async context: each step that builds ports or
         // calls a model enters the workspace's models itself.
+        const aiUse = { feature: "distribution", userId: data.userId, enforce: false } as const;
         const inWorkspace = <T>(work: () => Promise<T>) =>
-            withWorkspaceChatModels(companyId, "distribution", work);
-        const ports = () =>
-            createDefaultPorts({
+            withWorkspaceChatModels(companyId, aiUse, work);
+        const ports = async () => {
+            const embed = await prospectEmbedder(companyId);
+            // Same job, same steps; what differs is where companies come from.
+            if (data.mode === "keyless")
+                return createKeylessPorts({
+                    publishDossier: canPublishToSources() ? publishDossier : null,
+                    debitCredits: null,
+                    embed,
+                    judgeFit: await prospectFitJudge(companyId),
+                    placePools: createDbPlacePoolStore(),
+                });
+            return createDefaultPorts({
                 publishDossier,
+                embed,
                 debitCredits: async ({ amount, description, referenceId }) => {
                     await debitTokens({
                         companyId,
@@ -101,22 +127,42 @@ export const distributionRunJob = inngest.createFunction(
                     });
                 },
             });
+        };
 
         const startedAtIso = await step.run("start", async () => new Date().toISOString());
 
         const prepared = await step.run("prepare", () =>
-            inWorkspace(() => prepareRun(ctx, ports()))
+            inWorkspace(async () => prepareRun(ctx, await ports()))
         );
 
+        // Candidates are researched ENRICH_PARALLEL at a time: each is a model
+        // and a few page reads (~30s), so one by one a 25-company run took
+        // over ten minutes. Step ids stay `enrich-<index>`, so a retried run
+        // replays finished candidates instead of researching them again.
+        const ids = prepared.candidateRelationshipIds;
         const results: EnrichCandidateResult[] = [];
-        for (const [index, relationshipId] of prepared.candidateRelationshipIds.entries()) {
-            const result = await step.run(`enrich-${index}`, () =>
-                inWorkspace(() =>
-                    enrichCandidate(ctx, ports(), { relationshipId, profile: prepared.profile })
-                )
+        for (let start = 0; start < ids.length; start += ENRICH_PARALLEL) {
+            const group = ids.slice(start, start + ENRICH_PARALLEL);
+            results.push(
+                ...(await Promise.all(
+                    group.map((relationshipId, offset) =>
+                        step.run(`enrich-${start + offset}`, () =>
+                            inWorkspace(async () =>
+                                enrichCandidate(ctx, await ports(), {
+                                    relationshipId,
+                                    profile: prepared.profile,
+                                })
+                            )
+                        )
+                    )
+                ))
             );
-            results.push(result);
         }
+
+        // A picture for every company saved, not only the ones researched.
+        await step.run("pictures", () =>
+            inWorkspace(async () => fillPicturesAfterRun(ctx, await ports()))
+        );
 
         const summary = await step.run("finalize", () =>
             finalizeRun(ctx, prepared, results, new Date(startedAtIso))

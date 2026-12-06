@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import {
     Folder,
     FolderOpen,
+    Globe,
     Lock,
     Plus,
     ChevronLeft as IconChevronLeft,
@@ -29,7 +30,7 @@ import {
 import { ShortcutHint, type ShortcutHints, withShortcut } from "./ShortcutHint";
 
 import { LaunchstackMark } from "~/app/_components/LaunchstackLogo";
-import { LandingLogoLink } from "~/components/LandingLogoLink";
+import { LogoLink } from "~/components/LogoLink";
 import {
     UNFILED_FOLDER,
     buildFolderTree,
@@ -56,6 +57,7 @@ import {
     buildSourceMenuItems,
     canChangeSource,
 } from "./sourceContextMenu";
+import { useOpenOutside } from "./externalLink";
 import {
     RAIL_SECTION_ORDER,
     audienceLabel,
@@ -70,6 +72,7 @@ import {
     type WorkspaceFolder,
     type WorkspaceSource,
 } from "./types";
+import { useFolderCollapse } from "./useFolderCollapse";
 
 /** What is being dragged over the rail: a source into a folder, or a folder into a folder. */
 type RailDrag = { kind: "source"; id: string } | { kind: "folder"; path: string };
@@ -103,6 +106,24 @@ function AudienceGlyph({ glyph, className }: { glyph: Glyph; className?: string 
             className={cn("text-ink-3 inline-flex shrink-0 items-center", className)}
         >
             <Icon className="size-2.5" aria-hidden />
+        </span>
+    );
+}
+
+/**
+ * The file opens for anyone with its public link (ADR-016): a globe beside
+ * the audience glyph, worded for screen readers and on hover.
+ */
+function PublicLinkGlyph({ label }: { label: string }) {
+    return (
+        <span
+            role="img"
+            aria-label={label}
+            title={label}
+            data-public-link
+            className="text-ink-3 inline-flex shrink-0 items-center"
+        >
+            <Globe className="size-2.5" aria-hidden />
         </span>
     );
 }
@@ -292,6 +313,7 @@ function SourceRow({
                             {source.title}
                         </span>
                         {glyph && <AudienceGlyph glyph={glyph} />}
+                        {source.publicLink && <PublicLinkGlyph label={t("publicLinkOn")} />}
                     </div>
                     {(visibleTags.length > 0 || failed || (source.gaps?.length ?? 0) > 0) && (
                         <div className="text-ink-3 mt-px flex items-center gap-1 overflow-hidden whitespace-nowrap text-[11px]">
@@ -590,6 +612,12 @@ export interface SourceRailProps {
      * the caller can edit the file — the same gate as uploading a new version.
      */
     onRetrySource?: (source: WorkspaceSource) => Promise<void>;
+    /**
+     * Read a file again and embed it with the workspace's current model —
+     * the source menu's Re-embed. Same gate as Retry; the menu disables it
+     * on a file the caller can only view.
+     */
+    onReembedSource?: (source: WorkspaceSource) => void;
     /** Delete several at once — the multi-selection menu's Delete. */
     onDeleteSources?: (sources: WorkspaceSource[]) => void;
     /** Open the Add dialog with this folder pre-selected. */
@@ -642,6 +670,8 @@ export interface SourceRailProps {
     workspaceName?: string | null;
     /** The signed-in person's auth id: their own files read "Added by you". */
     selfAuthId?: string | null;
+    /** Member + workspace key for remembering which folders are collapsed on this device. */
+    storageScope?: string | null;
     /**
      * The library is still loading: draw no sections yet, so the rail never
      * flashes "Files you add start here" over a library that has files.
@@ -913,6 +943,7 @@ export function SourceRail({
     onRestrictAccess,
     onDeleteSource,
     onRetrySource,
+    onReembedSource,
     onDeleteSources,
     onAddToFolder,
     activeFolder,
@@ -932,17 +963,19 @@ export function SourceRail({
     onRevealed,
     workspaceName,
     selfAuthId,
+    storageScope,
     loading = false,
 }: SourceRailProps) {
     const t = useTranslations("sources.sourceRail");
     const tr = useTranslations("sources.railCommands");
     const tm = useTranslations("sources.contextMenu");
+    const openOutside = useOpenOutside();
     const ta = useTranslations("sources.audience");
     const [tab, setTab] = useState<RailTab>("sources");
     const tabReady = useRef(false);
     const [search, setSearch] = useState("");
     const [searchFocus, setSearchFocus] = useState(false);
-    const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+    const [collapsed, setCollapsed] = useFolderCollapse(storageScope);
     const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
     const [drag, setDrag] = useState<RailDrag | null>(null);
     /** Sources picked up with "Cut", waiting for "Paste" on a folder. */
@@ -1133,6 +1166,7 @@ export function SourceRail({
                         );
                     }
                 },
+                onOpenOutside: openOutside,
                 onShowInKnowledge: onOpenKnowledge ? () => onOpenKnowledge() : undefined,
                 onRename: onRenameSource,
                 onMoveToFolder,
@@ -1146,11 +1180,13 @@ export function SourceRail({
                     );
                 },
                 onRestrictAccess,
+                onReembed: onReembedSource,
                 onDelete: onDeleteSource,
             });
         },
         [
             tm,
+            openOutside,
             sources,
             folders,
             selected,
@@ -1161,6 +1197,7 @@ export function SourceRail({
             onRenameSource,
             onMoveToFolder,
             onRestrictAccess,
+            onReembedSource,
             onDeleteSource,
             onDeleteSources,
         ]
@@ -1432,13 +1469,15 @@ export function SourceRail({
                     the empty space between them part of the link. The name
                     yields before that control is pushed past the sidebar's
                     edge. */}
-                <LandingLogoLink className="mr-auto flex min-w-0 items-center gap-[9px]">
+                <LogoLink signedIn className="mr-auto flex min-w-0 items-center gap-[9px]">
                     <LaunchstackMark size={22} title={logoLabel} />
                     <span className="min-w-0 truncate text-[13px] font-bold tracking-[-0.01em]">
                         {logoLabel}
                     </span>
-                </LandingLogoLink>
-                {inbox && <InboxBell onOpenTarget={inboxOpen} />}
+                </LogoLink>
+                {inbox && (
+                    <InboxBell onOpenTarget={inboxOpen} onOpenFeedback={inbox.onOpenFeedback} />
+                )}
                 {onClose && (
                     <button
                         onClick={onClose}

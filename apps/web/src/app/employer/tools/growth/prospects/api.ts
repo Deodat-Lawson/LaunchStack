@@ -137,8 +137,13 @@ export interface CompanyRow {
     archetype: string;
     /** The profile's first sentence, for triage without opening. */
     why: string;
+    /** The company's own share image and icon, from its homepage (https); null before research. */
+    imageUrl?: string | null;
+    iconUrl?: string | null;
     fit: number | null;
     fitThreshold: number;
+    /** Why the fit check ruled it out (its score is then 0); null when it was not. */
+    ruledOut?: string | null;
     stage: SalesStage;
     staleDays: number | null;
     people: number;
@@ -323,12 +328,30 @@ export interface OutreachResult {
 }
 
 export interface NewSegmentInput {
+    /**
+     * "partners" (default): buyers of what you sell. "companies": companies
+     * matching a description, held in `offering`.
+     */
+    intent?: "partners" | "companies";
     name: string;
-    /** What you sell, in your words. */
+    /** What you sell, in your words; for "companies", the description of the companies wanted. */
     offering: string;
+    /** Who buys it: the kinds of companies to look for ("restaurants", "coffee roasters"). */
     industries: string[];
     /** ISO-3166 alpha-2 codes. */
-    countries: string[];
+    countries?: string[];
+    /** Places as people write them: "Baltimore, MD, USA", "Netherlands". */
+    places?: string[];
+}
+
+/** A first segment drafted from the company's own profile, for the setup form. */
+export interface SegmentSuggestion {
+    /** The company's description, as a start for "what you sell". */
+    offering: string;
+    /** Where the company is ("Baltimore, United States"), the default place to look. */
+    place: string | null;
+    /** What the draft came from, so the form can say so. */
+    basis: { profile: boolean; headquarters: boolean };
 }
 
 // ─── Client ─────────────────────────────────────────────────────────────────
@@ -398,6 +421,8 @@ export const prospectsApi = {
             method: "POST",
             body: JSON.stringify(input),
         }),
+    segmentSuggestion: () =>
+        call<{ suggestion: SegmentSuggestion }>("/api/prospects/segments/suggestion"),
     patchSegment: (id: string, fields: Record<string, string | string[]>) =>
         call<{ segment: SegmentDto }>(`/api/prospects/segments/${id}`, {
             method: "PATCH",

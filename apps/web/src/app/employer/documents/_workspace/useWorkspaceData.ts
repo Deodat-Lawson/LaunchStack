@@ -21,6 +21,7 @@ import {
 } from "~/lib/media-document";
 import { mediaEmbedFor } from "~/lib/media-embed";
 import type { SourceProcessingView } from "~/lib/source-progress";
+import { isSourceExternalLink } from "~/lib/source-external-link";
 import { nextSourcePollDelay, processingActivity } from "./sourcePolling";
 import type {
     ItemAccessView,
@@ -163,12 +164,14 @@ export function mapDocument(doc: DocumentRow, labels: SourceRowLabels): Workspac
         tags: [],
         domain: "General",
         restricted: doc.restricted === true,
+        publicLink: doc.publicLink === true,
         access: doc.access ?? undefined,
         addedBy: doc.addedBy ?? null,
         citability: mediaOriginal ? "none" : undefined,
         indexStatus: mediaOriginal ? undefined : documentIndexStatus(doc),
         errorMessage: mediaOriginal ? undefined : documentIndexError(doc),
         processing: mediaOriginal ? undefined : (doc.processing ?? null),
+        externalLink: isSourceExternalLink(doc.externalLink) ? doc.externalLink : null,
     };
 }
 
@@ -224,6 +227,8 @@ export function mapMindmap(
         indexStatus: publishedDocument ? documentIndexStatus(publishedDocument) : undefined,
         errorMessage: publishedDocument ? documentIndexError(publishedDocument) : undefined,
         processing: publishedDocument?.processing ?? undefined,
+        // A public link belongs to the published copy (ADR-016).
+        publicLink: publishedDocument?.publicLink === true,
     };
 }
 

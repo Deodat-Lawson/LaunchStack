@@ -39,6 +39,9 @@ export * from "./types";
 export { COMPANY_CONTEXT_MODELS } from "./models";
 export { COMPANY_CONTEXT_PROMPT_VERSION } from "./prompts";
 
+/** The name a missing company row reads as. */
+const UNKNOWN_COMPANY_NAME = "Unknown Company";
+
 const DIFFERENTIATOR_QUERY_PARTS = [
     "unique strengths",
     "competitive advantages",
@@ -77,7 +80,7 @@ export async function getCompanyIdentity(args: {
             .limit(8);
 
         const value: CompanyIdentity = {
-            name: companyRow?.name ?? "Unknown Company",
+            name: companyRow?.name ?? UNKNOWN_COMPANY_NAME,
             description: companyRow?.description ?? "",
             industry: companyRow?.industry ?? "",
             numberOfEmployees: companyRow?.numberOfEmployees ?? null,
@@ -325,8 +328,8 @@ export function formatMetadataContext(md: CompanyMetadataJSON): string {
     return parts.join("\n");
 }
 
-/** Read the company_metadata row and format it; null when no row exists. */
-async function buildMetadataContext(companyId: number): Promise<string | null> {
+/** The company_metadata JSON; null when no row exists. */
+async function readCompanyMetadata(companyId: number): Promise<CompanyMetadataJSON | null> {
     const db = getDb();
     const [row] = await db
         .select({ metadata: companyMetadata.metadata })
@@ -334,8 +337,140 @@ async function buildMetadataContext(companyId: number): Promise<string | null> {
         .where(eq(companyMetadata.companyId, BigInt(companyId)))
         .limit(1);
 
-    if (!row?.metadata) return null;
-    return formatMetadataContext(row.metadata);
+    return row?.metadata ?? null;
+}
+
+/** Read the company_metadata row and format it; null when no row exists. */
+async function buildMetadataContext(companyId: number): Promise<string | null> {
+    const metadata = await readCompanyMetadata(companyId);
+    return metadata ? formatMetadataContext(metadata) : null;
+}
+
+// ============================================================================
+// The company profile as statements a claim can be checked against
+// ============================================================================
+
+/**
+ * One statement the workspace makes about itself: a sentence of its
+ * description, its industry, a fact on its profile.
+ */
+export interface CompanyProfileLine {
+    /** Where in the profile it sits: "Company description", "Services & Products". */
+    label: string;
+    /** The statement itself, as recorded. */
+    text: string;
+}
+
+/** A longer statement is cut: one line is one thing to check a claim against. */
+const PROFILE_LINE_MAX_CHARS = 600;
+/** The whole profile a claim check reads; lines past it are left out. */
+const PROFILE_MAX_CHARS = 8_000;
+
+const COMPANY_SECTION = "Company";
+/** The `Key: value` rows formatMetadataContext writes under "=== Company ===". */
+const COMPANY_ROW = /^(Name|Summary|Description|Industry|Size|Founded|Headquarters): (.*)$/;
+/** Prose fields: checked sentence by sentence, so the claim's source is one sentence. */
+const PROSE_LABELS = new Set(["Company description", "Summary", "Description"]);
+
+/**
+ * Split prose into sentences (Latin and CJK stops). A stop followed by a
+ * lower-case word ("e.g. the importer") does not end a sentence.
+ */
+function sentences(text: string): string[] {
+    return text
+        .replace(/\s+/g, " ")
+        .trim()
+        .split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}"'“‘(\[])|(?<=[。！？])\s*/u)
+        .map(s => s.trim())
+        .filter(Boolean);
+}
+
+/**
+ * What the workspace says about itself, as lines: the company row (name,
+ * description, industry, headcount — the identity block of
+ * `buildCompanyKnowledgeContext`) and every section `formatMetadataContext`
+ * writes from the company profile (the same confidence gate, so a claim check
+ * reads exactly the facts the generator's DNA was built from). Document
+ * categories are folder names, not statements, and are left out.
+ *
+ * Pure — exported for tests. Empty when the profile says nothing beyond the
+ * company's name.
+ */
+export function formatCompanyProfileLines(
+    identity: CompanyIdentity,
+    metadata: CompanyMetadataJSON | null
+): CompanyProfileLine[] {
+    const raw: CompanyProfileLine[] = [];
+    const add = (label: string, value: string | null | undefined) => {
+        const text = value?.replace(/\s+/g, " ").trim();
+        if (!text) return;
+        for (const part of PROSE_LABELS.has(label) ? sentences(text) : [text]) {
+            raw.push({ label, text: part });
+        }
+    };
+
+    add("Company description", identity.description);
+    add("Industry / sector", identity.industry);
+    add("Employee count range", identity.numberOfEmployees);
+
+    if (metadata) {
+        let section = COMPANY_SECTION;
+        let label = COMPANY_SECTION;
+        for (const line of formatMetadataContext(metadata).split("\n")) {
+            const heading = /^=== (.+) ===$/.exec(line);
+            if (heading) {
+                section = heading[1]!;
+                label = section;
+                continue;
+            }
+            const row = section === COMPANY_SECTION ? COMPANY_ROW.exec(line) : null;
+            if (row) {
+                label = row[1]!;
+                // The company's name is context for the reader, not a statement.
+                if (label !== "Name") add(label, row[2]);
+                continue;
+            }
+            add(label === "Name" ? COMPANY_SECTION : label, line.replace(/^- /, ""));
+        }
+    }
+
+    const lines: CompanyProfileLine[] = [];
+    const seen = new Set<string>();
+    let chars = 0;
+    for (const line of raw) {
+        const text =
+            line.text.length > PROFILE_LINE_MAX_CHARS
+                ? `${line.text.slice(0, PROFILE_LINE_MAX_CHARS - 1).trimEnd()}…`
+                : line.text;
+        const key = text.toLowerCase();
+        if (seen.has(key)) continue;
+        if (chars + text.length > PROFILE_MAX_CHARS) break;
+        seen.add(key);
+        chars += text.length;
+        lines.push({ label: line.label, text });
+    }
+    if (lines.length === 0) return [];
+
+    const name = identity.name.trim();
+    return name && name !== UNKNOWN_COMPANY_NAME
+        ? [{ label: "Company name", text: name }, ...lines]
+        : lines;
+}
+
+/**
+ * Read the company profile as lines (see `formatCompanyProfileLines`). Pass a
+ * pre-fetched `identity` to skip the identity read. A company with no profile
+ * row still has its description and industry.
+ */
+export async function getCompanyProfileLines(args: {
+    companyId: number;
+    identity?: CompanyIdentity;
+}): Promise<CompanyProfileLine[]> {
+    const [identity, metadata] = await Promise.all([
+        args.identity ?? getCompanyIdentity({ companyId: args.companyId }).then(r => r.data),
+        readCompanyMetadata(args.companyId),
+    ]);
+    return formatCompanyProfileLines(identity, metadata);
 }
 
 // ============================================================================

@@ -27,6 +27,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A private application tracker: priority, status, notes, next action, tasks
     and the deadline planned against. Nothing is filled in or submitted for you.
 
+- **Self-host installer** - run your own instance on a machine that has only
+  Docker: `curl … | bash`, then `launchstack setup`
+  - The wizard asks for the address, a chat key and an embeddings key,
+    generates every secret, and starts a production-shaped stack from published
+    images (automatic HTTPS for a domain or a bare public IP)
+  - `launchstack doctor` names a misconfiguration and its fix before anything
+    starts, then probes each running service with the credentials it was given
+  - `launchstack update`, `backup` and `restore`; installs stay on a pinned
+    release until updated
+  - Published images now include the migration job, the document converter
+    and the Word editing service; each version tag ships a self-host bundle
+  - Guide: `docs/self-hosting.md`
+
 - **Watch and listen to media sources** - audio and video play in the source
   viewer, opened from the recording or from its transcript
   - Video plays in the browser's player; audio in a themed deck (play, skip
@@ -182,6 +195,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   provenance fails closed. Group/role membership coincidence is not treated
   as a durable audience guarantee, and later ACL changes do not synchronize
   previously exported copies.
+  Export checks also include complete generated-answer dependencies and the
+  request Source, even without visible citations. Legacy model answers whose
+  complete dependencies are unknown need a fresh draft before publication;
+  manually written answers remain exportable.
 - A fresh checkout's `next dev --turbo` answered 500 on every route,
   `/api/auth/*` included, whenever Google Fonts served its extensionless
   `l/font?kit=…&skey=…` URLs, which Next 15.5 rejects; the same response failed

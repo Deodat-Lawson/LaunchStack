@@ -22,22 +22,50 @@ export const PARTNER_KINDS = [
 export const PartnerKindSchema = z.enum(PARTNER_KINDS);
 export type PartnerKind = z.infer<typeof PartnerKindSchema>;
 
+/**
+ * A deal's stage, stored in the words the screens use. Until 2026-10 the
+ * table held an older partner vocabulary (candidate, researched,
+ * in_conversation, contracted, active, declined, dormant) and the Prospects
+ * adapter translated on every read; Proposal had no stored stage at all.
+ * Migration 20261024..._sales_stage_vocabulary rewrote existing rows; see
+ * LEGACY_STAGE_MAP for how each old value landed.
+ */
 export const RELATIONSHIP_STAGES = [
-    "candidate",
-    "researched",
-    "contacted",
-    "in_conversation",
+    "lead",
     "qualified",
+    "contacted",
+    "meeting",
+    "proposal",
     "negotiating",
-    "contracted",
-    "active",
-    "declined",
-    "dormant",
+    "won",
+    "lost",
+    "nurture",
 ] as const;
 export const RelationshipStageSchema = z.enum(RELATIONSHIP_STAGES);
 export type RelationshipStage = z.infer<typeof RelationshipStageSchema>;
 
-export const TERMINAL_STAGES: ReadonlySet<RelationshipStage> = new Set(["declined", "dormant"]);
+export const TERMINAL_STAGES: ReadonlySet<RelationshipStage> = new Set(["lost", "nurture"]);
+
+/**
+ * How the retired vocabulary maps onto the stored one — the same mapping the
+ * screens applied before, now applied once to the data by the migration.
+ * Kept for the migration's tests and for anyone reading old event payloads.
+ */
+export const LEGACY_STAGE_MAP: Readonly<Record<string, RelationshipStage>> = {
+    candidate: "lead",
+    researched: "lead",
+    contacted: "contacted",
+    in_conversation: "meeting",
+    qualified: "qualified",
+    negotiating: "negotiating",
+    contracted: "won",
+    active: "won",
+    declined: "lost",
+    dormant: "nurture",
+};
+
+/** Stages Prospects shows as a won deal: the program's customers. */
+export const WON_STAGES: readonly RelationshipStage[] = ["won"];
 
 export const RELATIONSHIP_EVENT_TYPES = [
     "stage_changed",
@@ -101,6 +129,20 @@ export type Territory = z.infer<typeof TerritorySchema>;
 
 // ─── Program ─────────────────────────────────────────────────────────────────
 
+/** Customers a program can name as lookalike seeds. */
+export const MAX_CUSTOMER_DOMAINS = 25;
+/** Seeds one run searches lookalikes for (each is a description plus a company search). */
+export const MAX_LOOKALIKE_SEEDS = 5;
+
+/**
+ * What a segment is for. `partners`: businesses that would buy, stock or
+ * resell what the seller offers (the original Prospects question).
+ * `companies`: companies that match a description, Apollo-style — each is
+ * judged on how well it matches, not on whether it would buy.
+ */
+export const PROGRAM_INTENTS = ["partners", "companies"] as const;
+export type ProgramIntent = (typeof PROGRAM_INTENTS)[number];
+
 export const ProgramInputSchema = z.object({
     name: z.string().min(1).max(256),
     /** What is being distributed, in the tenant's words. */
@@ -116,6 +158,13 @@ export const ProgramInputSchema = z.object({
     constraints: z.string().max(4000).optional().nullable(),
     /** Domains of partners the tenant already works with — excluded from discovery. */
     knownPartnerDomains: z.array(z.string().min(3).max(256)).max(500).default([]),
+    /**
+     * Domains of customers the tenant names ("customers like these"): they
+     * seed lookalike searches and are never prospected themselves.
+     */
+    customerDomains: z.array(z.string().min(3).max(256)).max(MAX_CUSTOMER_DOMAINS).default([]),
+    /** See PROGRAM_INTENTS. For `companies`, `offering` holds the description of the companies wanted. */
+    intent: z.enum(PROGRAM_INTENTS).default("partners"),
 });
 export type ProgramInput = z.infer<typeof ProgramInputSchema>;
 
@@ -136,6 +185,8 @@ export interface ProgramRecord {
     partnerKinds: PartnerKind[];
     constraints: string | null;
     knownPartnerDomains: string[];
+    customerDomains: string[];
+    intent: ProgramIntent;
     status: "active" | "archived";
     createdAt: Date;
     updatedAt: Date | null;
@@ -157,8 +208,8 @@ export const RunOptionsSchema = z.object({
      * pipeline end to end and for exploring the UI with realistic data.
      */
     /**
-     * `keyless` runs the same stages over public, free sources (OpenStreetMap,
-     * the YC directory) and reads each candidate's website with a page
+     * `keyless` runs the same stages over public, free places (OpenStreetMap)
+     * and reads each candidate's website with a page
      * profiler instead of a model: no API key of any kind.
      */
     mode: z.enum(["live", "fixture", "keyless"]).default("live"),
@@ -189,12 +240,47 @@ export const DiscoveryPlanSchema = z.object({
 });
 export type DiscoveryPlan = z.infer<typeof DiscoveryPlanSchema>;
 
+/**
+ * The gather stage's sources. `lookalike` is companies like the program's
+ * customers (its won deals and the customers it names), from Exa.
+ */
+export const SOURCE_IDS = ["web", "place", "trade", "lookalike"] as const;
+
 export interface SourceCount {
-    source: "web" | "place" | "trade";
+    source: (typeof SOURCE_IDS)[number];
     queries: number;
     results: number;
     status: "ok" | "degraded" | "skipped" | "failed";
     detail?: string;
+}
+
+/** What the fit check of a run's candidates came to. */
+export interface FitCheckSummary {
+    /** Companies the fit check was asked about. */
+    checked: number;
+    /**
+     * Companies whose turn came and who were not asked about: an earlier run's
+     * kept verdict still answered for them (./shortlist's standingVerdict).
+     * Absent when there were none, and on runs from before kept verdicts were
+     * taken as answers.
+     */
+    known?: number;
+    /** Rounds of asking. The fit check makes one model call per twenty companies of a round. */
+    rounds: number;
+    /**
+     * Companies judged not to buy this, or to be elsewhere: by this run's
+     * checks, or by a kept verdict that answered for them.
+     */
+    rejected: number;
+    /** The ranking re-ranked who was left after every round (./learn). */
+    learning: boolean;
+    /** Verdicts known before the first round: earlier runs' and people's decisions. */
+    startedFrom: number;
+    /**
+     * The check broke off on an error before the shortlist was full: the
+     * places it left open went to the next companies down the ranking, unchecked.
+     */
+    incomplete?: boolean;
 }
 
 export interface RunSummary {
@@ -213,6 +299,8 @@ export interface RunSummary {
     warnings: string[];
     tokens: { input: number; output: number; total: number };
     wallMs?: number;
+    /** Absent on runs without a fit check, and on runs from before it was counted. */
+    fitCheck?: FitCheckSummary;
 }
 
 export interface RunRecord {
@@ -234,6 +322,8 @@ export interface RunRecord {
 
 /** Inngest payload — bigint serialised as string. */
 export const DistributionRunEventDataSchema = z.object({
+    /** `keyless` runs on public sources and the page profiler; absent means live. */
+    mode: z.enum(["live", "keyless"]).optional(),
     runId: z.string(),
     programId: z.string(),
     companyId: z.string(),
@@ -260,6 +350,9 @@ export interface PartnerOrgRecord {
     categories: string[];
     sizeBand: string | null;
     description: string | null;
+    /** The homepage's own share image and icon; absent before research reads it. */
+    imageUrl?: string | null;
+    iconUrl?: string | null;
     kgEntityId: number | null;
     firstSeenRunId: string | null;
     lastEnrichedAt: Date | null;
@@ -467,7 +560,7 @@ export const ImportPartnerRowSchema = z.object({
     country: z.string().max(64).optional().nullable(),
     kind: PartnerKindSchema,
     territoryCountry: z.string().length(2).optional().nullable(),
-    stage: RelationshipStageSchema.default("active"),
+    stage: RelationshipStageSchema.default("won"),
     ownerUserId: z.string().max(256).optional().nullable(),
 });
 export type ImportPartnerRow = z.infer<typeof ImportPartnerRowSchema>;

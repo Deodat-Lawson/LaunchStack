@@ -15,6 +15,7 @@ FROM base AS deps
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .pnpmfile.cjs ./
 COPY patches ./patches/
 COPY packages/runtime/package.json ./packages/runtime/
+COPY packages/scheduler/package.json ./packages/scheduler/
 COPY packages/evidence/package.json ./packages/evidence/
 COPY packages/store/package.json ./packages/store/
 COPY packages/llm/package.json ./packages/llm/
@@ -55,6 +56,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Force standalone on Linux (the Next config already enables it on non-
 # Windows, but being explicit keeps the Docker path deterministic).
 ENV STANDALONE_BUILD=1
+# `next build` peaks above Node's default ~2GB heap and aborts with "heap
+# out of memory" on some runs. Builder stage only; the runner stage starts
+# from a fresh image and does not inherit it.
+ENV NODE_OPTIONS=--max-old-space-size=8192
 
 
 RUN --mount=type=cache,id=nextjs-cache,target=/app/apps/web/.next/cache \
@@ -77,6 +82,12 @@ FROM deps AS migrate
 COPY packages/store/drizzle ./packages/store/drizzle
 COPY packages/store/scripts ./packages/store/scripts
 COPY apps/web/drizzle ./apps/web/drizzle
+# The deployment preflight (`launchstack doctor`, `pnpm deploy:check`) rides in
+# this image because it is the one-shot container that already sits on the
+# Compose network with the configuration loaded and the `postgres` driver
+# installed. Placed beside migrate.mjs so it resolves that driver the same way:
+#   docker compose run --rm --no-deps -T migrate node scripts/deploy-check.mjs --probe
+COPY apps/web/scripts/deploy-check.mjs ./packages/store/scripts/deploy-check.mjs
 
 WORKDIR /app/packages/store
 # Engine set first, then product: product migrations carry foreign keys into
@@ -127,5 +138,12 @@ EXPOSE 3000
 
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
+
+# The commit this image was built from, for /api/health's `version` and the
+# app version stamped on feedback reports. CI passes `github.sha`; a local
+# build without it says "unknown", as the health route always has. Declared
+# last so a new commit invalidates no earlier layer.
+ARG GIT_COMMIT_SHA=unknown
+ENV GIT_COMMIT_SHA=$GIT_COMMIT_SHA
 
 CMD ["node", "server.js"]

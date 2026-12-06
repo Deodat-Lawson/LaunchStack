@@ -3,9 +3,11 @@
  * next/font files, and without `fonts` it renders its bundled Noto Sans
  * Regular — no bold, and not the product typeface. Satori takes TTF/OTF/WOFF,
  * not the variable woff2 the app self-hosts, so the cards fetch Inter's
- * static TTF instances from Google Fonts at request time. Any failure yields
- * `undefined` and the card still renders in the bundled face; a failure is not
- * memoised, so the next request retries.
+ * static TTF instances from Google Fonts while `next build` renders them (the
+ * cards are static files, drawn once per build). Any failure yields
+ * `undefined` and the card still renders in the bundled face, with a warning
+ * in the build log: a build that cannot reach Google ships that card until
+ * the next build. A failure is not memoised, so the next card retries.
  */
 type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600 | 700; style: "normal" };
 
@@ -39,7 +41,12 @@ let cached: Promise<OgFont[] | undefined> | undefined;
 
 export function ogFonts(): Promise<OgFont[] | undefined> {
     cached ??= load().then(fonts => {
-        if (!fonts) cached = undefined;
+        if (!fonts) {
+            cached = undefined;
+            console.warn(
+                "og-fonts: could not load Inter from Google Fonts; this social card uses the fallback face."
+            );
+        }
         return fonts;
     });
     return cached;

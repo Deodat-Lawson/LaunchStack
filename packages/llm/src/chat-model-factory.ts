@@ -276,6 +276,8 @@ export interface ResolveChatModelOptions {
     timeoutMs?: number;
     /** Retries after a failed attempt; see the transport for the defaults. */
     maxRetries?: number;
+    /** Wait past Node's five-minute fetch limit when `timeoutMs` is longer (see long-wait-fetch.ts). */
+    longWait?: boolean;
     config?: ChatModelsConfig;
 }
 
@@ -337,6 +339,7 @@ export function resolveChatModel(options: ResolveChatModelOptions = {}): Resolve
             streaming: options.streaming,
             timeoutMs: options.timeoutMs,
             maxRetries: options.maxRetries,
+            longWait: options.longWait,
             requestPatch: reasoning.requestPatch,
             // Captured now, in the scope that chose this configuration, so the
             // calls are counted against the same unit of work.
@@ -383,4 +386,22 @@ export function describeChatError(
     const config = scope?.config ?? (scope?.error ? undefined : configSlot.get());
     if (!config) return null;
     return describeChatEndpointError(error, config.endpoint, modelId);
+}
+
+/**
+ * A model for an agent loop with function tools. A model that does not declare
+ * native tool calling but offers a `none` effort asks for it outright: some
+ * deployments (see config/chat-models) refuse tools alongside any reasoning,
+ * and apply an effort of their own when a request names none.
+ */
+export function resolveAgentChatModel(options: ResolveChatModelOptions = {}): ResolvedChatModel {
+    const resolved = resolveChatModel(options);
+    const { reasoning, nativeStructuredOutput } = resolved.behavior;
+    const needsEffortOff =
+        reasoning.mode === "effort" &&
+        reasoning.levels.none !== undefined &&
+        !nativeStructuredOutput.includes("tool-calling");
+    return needsEffortOff
+        ? resolveChatModel({ ...options, reasoningControl: { enabled: true, effort: "none" } })
+        : resolved;
 }

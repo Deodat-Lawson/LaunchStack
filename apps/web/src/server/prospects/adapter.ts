@@ -3,9 +3,10 @@
  * records (programs, partner organisations, relationships, evidence, runs) to
  * the Prospects contract in `~/app/employer/tools/growth/prospects/api`.
  *
- * This is the bridge until the pipeline reframe lands. It never invents data
+ * Stages are stored in the funnel's own words (lead … won, lost, nurture),
+ * so a deal's stage passes straight through. It never invents data
  * the backend does not have: people are the dossier's public mailboxes,
- * sources are the three the gather stage really has, and figures the backend
+ * sources are the ones the gather stage really has, and figures the backend
  * cannot attribute are null rather than zero.
  *
  * Every sentence it writes goes out twice: the English field API readers
@@ -13,9 +14,18 @@
  * reader's language.
  */
 import type { PartnerListItem } from "@launchstack/pipelines/distribution/db";
-import { ALLOWED_TRANSITIONS, stageRequirements } from "@launchstack/pipelines/distribution/stages";
 import {
+    ALLOWED_TRANSITIONS,
+    IN_MOTION_STAGES,
+    STAGE_ORDER,
+    stageRequirements,
+} from "@launchstack/pipelines/distribution/stages";
+import {
+    MAX_CUSTOMER_DOMAINS,
+    RELATIONSHIP_STAGES,
     RUN_STATUSES,
+    SOURCE_IDS,
+    TERMINAL_STAGES,
     type EvidenceRecord,
     type PartnerOrgRecord,
     type ProgramRecord,
@@ -23,8 +33,11 @@ import {
     type RelationshipRecord,
     type RelationshipStage,
     type RunRecord,
+    type RunSummary,
     type SourceCount,
 } from "@launchstack/pipelines/distribution/types";
+import { normalizeDomain } from "@launchstack/tools/org-resolver";
+import type { SearchSetupView } from "@launchstack/tools/web-research";
 
 import type {
     Claim,
@@ -57,31 +70,15 @@ const DAY = 86_400_000;
 
 // ── Stages ────────────────────────────────────────────────────────────────
 
-export const SALES_STAGES: SalesStage[] = [
-    "lead",
-    "qualified",
-    "contacted",
-    "meeting",
-    "proposal",
-    "negotiating",
-    "won",
-    "lost",
-    "nurture",
-];
+/** The stored stages are the sales stages; this fails to compile if they drift apart. */
+const SAME_VOCABULARY: [SalesStage] extends [RelationshipStage]
+    ? [RelationshipStage] extends [SalesStage]
+        ? true
+        : never
+    : never = true;
+void SAME_VOCABULARY;
 
-/** The pipeline's ten relationship stages folded onto the sales funnel. */
-export const SALES_OF: Record<RelationshipStage, SalesStage> = {
-    candidate: "lead",
-    researched: "lead",
-    qualified: "qualified",
-    contacted: "contacted",
-    in_conversation: "meeting",
-    negotiating: "negotiating",
-    contracted: "won",
-    active: "won",
-    declined: "lost",
-    dormant: "nurture",
-};
+export const SALES_STAGES: SalesStage[] = [...RELATIONSHIP_STAGES];
 
 const STAGE_WORD: Record<SalesStage, string> = {
     lead: "Lead",
@@ -95,43 +92,13 @@ const STAGE_WORD: Record<SalesStage, string> = {
     nurture: "Nurture",
 };
 
-const IN_MOTION = new Set<SalesStage>(["contacted", "meeting", "proposal", "negotiating"]);
-
-/** Which relationship stage a sales-stage move lands on, from where the deal is now. */
-export function relationshipTarget(
-    current: RelationshipStage,
-    to: SalesStage
-): RelationshipStage | null {
-    switch (to) {
-        case "lead":
-            return (
-                (["researched", "candidate"] as const).find(s =>
-                    ALLOWED_TRANSITIONS[current].includes(s)
-                ) ?? null
-            );
-        case "qualified":
-            return "qualified";
-        case "contacted":
-            return "contacted";
-        case "meeting":
-            return "in_conversation";
-        case "negotiating":
-            return "negotiating";
-        case "won":
-            return "contracted";
-        case "lost":
-            return "declined";
-        case "nurture":
-            return "dormant";
-        case "proposal":
-            return null;
-    }
-}
+const IN_MOTION = new Set<SalesStage>(IN_MOTION_STAGES);
 
 export const REQUIREMENT_WORDS: Record<string, string> = {
     owner_required: "Needs an owner",
     next_action_required: "Needs a next step",
     agreement_required: "Needs an agreement recorded in Distribution",
+    stage_changed_concurrently: "Someone else moved this deal just now",
 };
 
 /** A stage requirement in plain words, as a copy; null for a code without words. */
@@ -143,6 +110,8 @@ export function requirementCopy(code: string): Copy | null {
             return copy("growth.server.requirements.nextActionRequired");
         case "agreement_required":
             return copy("growth.server.requirements.agreementRequired");
+        case "stage_changed_concurrently":
+            return copy("growth.server.requirements.changedConcurrently");
         default:
             return null;
     }
@@ -154,21 +123,21 @@ export function moveRefusal(
     hasAgreement: boolean,
     to: SalesStage
 ): { reason: string; copy: Copy | null } | null {
-    const current = SALES_OF[rel.stage];
+    const current = rel.stage;
     if (to === current)
         return { reason: "Current stage", copy: copy("growth.server.moves.currentStage") };
-    if (to === "proposal")
-        return {
-            reason: "Not a stage in this workspace yet",
-            copy: copy("growth.server.moves.notAStage"),
-        };
-    const target = relationshipTarget(rel.stage, to);
-    if (!target || !ALLOWED_TRANSITIONS[rel.stage].includes(target)) {
+    if (!ALLOWED_TRANSITIONS[current].includes(to)) {
         if (current === "won")
             return { reason: "Won deals stay won", copy: copy("growth.server.moves.wonStaysWon") };
-        const nextForward = ALLOWED_TRANSITIONS[rel.stage]
-            .map(s => SALES_OF[s])
-            .find(s => s !== current && s !== "lost" && s !== "nurture");
+        const rank = STAGE_ORDER.indexOf(current);
+        if (rank >= 0 && STAGE_ORDER.includes(to) && STAGE_ORDER.indexOf(to) < rank)
+            return {
+                reason: "Move back one stage at a time",
+                copy: copy("growth.server.moves.backOneStage"),
+            };
+        const nextForward = ALLOWED_TRANSITIONS[current].find(
+            s => STAGE_ORDER.indexOf(s) > rank && !TERMINAL_STAGES.has(s)
+        );
         return nextForward
             ? {
                   reason: `Move to ${STAGE_WORD[nextForward]} first`,
@@ -179,7 +148,7 @@ export function moveRefusal(
                   copy: copy("growth.server.moves.notAvailableFrom", { stage: current }),
               };
     }
-    const missing = stageRequirements(target, {
+    const missing = stageRequirements(to, {
         ownerUserId: rel.ownerUserId,
         nextAction: rel.nextAction,
         hasAgreement,
@@ -253,7 +222,7 @@ export function isExcluded(
     rel: Pick<RelationshipRecord, "stage">,
     excludedDomains: ReadonlySet<string>
 ): boolean {
-    return rel.stage === "declined" && org.domain !== null && excludedDomains.has(org.domain);
+    return rel.stage === "lost" && org.domain !== null && excludedDomains.has(org.domain);
 }
 
 // ── Evidence and claims ───────────────────────────────────────────────────
@@ -593,9 +562,12 @@ export function toCompanyRow(item: PartnerListItem, ctx: RowContext): CompanyRow
         sizeBand: org.sizeBand,
         archetype: rel.dossier?.roles.join(", ") ?? rel.kind,
         why: whyOf(item),
+        imageUrl: org.imageUrl ?? null,
+        iconUrl: org.iconUrl ?? null,
         fit: rel.fitScore,
         fitThreshold: FIT_THRESHOLD,
-        stage: SALES_OF[rel.stage],
+        ruledOut: rel.fitBreakdown?.excludedBecause ?? null,
+        stage: rel.stage,
         staleDays: staleDays(item, ctx.now),
         people,
         lastActivityAt: iso(rel.lastActivityAt),
@@ -658,7 +630,7 @@ export function toDeal(
     return {
         id: rel.id,
         companyId: rel.id,
-        stage: SALES_OF[rel.stage],
+        stage: rel.stage,
         ownerName: owner,
         ownerIsViewer: rel.ownerUserId !== null && rel.ownerUserId === viewerId,
         ownerInitials: owner ? (owner === "You" ? "ME" : initials(owner)) : null,
@@ -797,6 +769,16 @@ export function segmentFields(program: ProgramRecord): SegmentField[] {
             sourcesCopy: [fieldSource("territories")],
         },
         {
+            // The key the Segment screen (and the dev harness) shows as domains.
+            key: "seedDomains",
+            label: "Customers like these",
+            value: program.customerDomains,
+            sources: program.customerDomains.length > 0 ? ["from the program · customers"] : [],
+            editable: true,
+            labelCopy: fieldLabel("seedDomains"),
+            sourcesCopy: program.customerDomains.length > 0 ? [fieldSource("customers")] : [],
+        },
+        {
             key: "disqualifiers",
             label: "Not a fit",
             value: program.constraints ?? "",
@@ -838,6 +820,37 @@ export function toSegment(
     };
 }
 
+/** Labels of letters, digits and inner hyphens; a top-level domain of two or more letters. */
+const DOMAIN_SHAPE =
+    /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/;
+
+/** A company website as typed ("https://www.Acme.com/about", "acme.com") to its domain. */
+export function customerDomainOf(input: string): string | null {
+    const domain = normalizeDomain(input);
+    return domain && DOMAIN_SHAPE.test(domain) ? domain : null;
+}
+
+/**
+ * The "Customers like these" list as entered: each entry (or several in one,
+ * split on commas and spaces) to a bare domain, each once, in order. What is
+ * not a website comes back in `invalid` as typed; more than the cap is
+ * `tooMany`.
+ */
+export function parseCustomerDomains(values: readonly string[]): {
+    domains: string[];
+    invalid: string[];
+    tooMany: boolean;
+} {
+    const domains: string[] = [];
+    const invalid: string[] = [];
+    for (const entry of values.flatMap(v => v.split(/[\s,，、;]+/)).filter(Boolean)) {
+        const domain = customerDomainOf(entry);
+        if (!domain) invalid.push(entry);
+        else if (!domains.includes(domain)) domains.push(domain);
+    }
+    return { domains, invalid, tooMany: domains.length > MAX_CUSTOMER_DOMAINS };
+}
+
 export function joinNatural(items: string[]): string {
     if (items.length <= 1) return items.join("");
     return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
@@ -846,24 +859,71 @@ export function joinNatural(items: string[]): string {
 // ── Sources (what the gather stage really has) ────────────────────────────
 
 export interface SourceAvailability {
+    /**
+     * Company discovery through the server's search engine (SEARCH_PROVIDER):
+     * its company index where it has one (Exa), else ordinary web search.
+     */
     web: boolean;
+    /** Lookalikes of the segment's customers: needs an engine with a company index (Exa). */
+    lookalike: boolean;
+    /** The search engine's name ("Exa", "SearXNG"); null when web search is off. */
+    engine: string | null;
+    /** The setting that turns web search on: the chosen engine's missing key, or SEARCH_PROVIDER. */
+    webRequires: string;
+    /** The setting that brings lookalikes: EXA_API_KEY, or SEARCH_PROVIDER=exa while another engine is named. */
+    lookalikeRequires: string;
     place: boolean;
     trade: boolean;
     screening: boolean;
 }
 
+/**
+ * The search half of `SourceAvailability`, from the server's search setup
+ * (`describeSearchSetup`). Each row names the one setting that would turn it
+ * on: a named engine missing its key needs that key, not SEARCH_PROVIDER; a
+ * name that isn't an engine needs a valid one; and while SEARCH_PROVIDER names
+ * another engine, an Exa key alone never brings lookalikes back.
+ */
+export function searchSourceAvailability(
+    setup: SearchSetupView
+): Pick<SourceAvailability, "web" | "lookalike" | "engine" | "webRequires" | "lookalikeRequires"> {
+    const web = setup.provider !== null;
+    const exaKey = setup.providers.some(p => p.id === "exa" && p.configured);
+    const otherEngineNamed = setup.source === "setting" && setup.requested !== "exa";
+    return {
+        web,
+        lookalike: setup.capabilities.companies,
+        engine: web ? setup.label : null,
+        webRequires:
+            setup.problem === "missing-credentials" && setup.credential
+                ? setup.credential
+                : setup.problem === "unknown-provider"
+                  ? `SEARCH_PROVIDER=${setup.providers.map(p => p.id).join("|")}`
+                  : "SEARCH_PROVIDER",
+        // Unset, Exa comes first, so its key is enough.
+        lookalikeRequires: !otherEngineNamed
+            ? "EXA_API_KEY"
+            : exaKey
+              ? "SEARCH_PROVIDER=exa"
+              : "SEARCH_PROVIDER=exa + EXA_API_KEY",
+    };
+}
+
 const SOURCE_LABEL: Record<SourceCount["source"], string> = {
     web: "Web search",
+    lookalike: "Lookalikes",
     place: "Places",
     trade: "Trade data",
 };
 const KEYLESS_LABEL: Record<SourceCount["source"], string> = {
-    web: "Public directories (YC)",
+    web: "Web search",
+    lookalike: "Lookalikes",
     place: "OpenStreetMap",
     trade: "Trade data",
 };
 const FIXTURE_LABEL: Record<SourceCount["source"], string> = {
     web: "Sample web search",
+    lookalike: "Lookalikes",
     place: "Sample places",
     trade: "Sample trade data",
 };
@@ -898,12 +958,29 @@ const SOURCE_DETAIL: Record<string, Copy> = {
     "no place queries planned": copy("growth.server.sources.details.noPlaceQueries"),
     "place search not configured": copy("growth.server.sources.details.placeNotConfigured"),
     "trade data not configured": copy("growth.server.sources.details.tradeNotConfigured"),
+    "needs Exa as the search engine": copy("growth.server.sources.details.lookalikeNeedsExa"),
+    // Runs recorded before the search engine became a setting.
+    "needs EXA_API_KEY": copy("growth.server.sources.details.lookalikeNeedsExa"),
+    "no customers yet": copy("growth.server.sources.details.noCustomersYet"),
+    // The free place search keeps what it has asked: its pool is not complete yet.
+    "more places on the next run": copy("growth.server.sources.details.morePlacesNextRun"),
+    // …or it is not complete and no free server is left to ask.
+    "not every place could be listed": copy("growth.server.sources.details.notEveryPlace"),
 };
 
 export function sourceDetailCopy(detail: string | null | undefined): Copy | null {
     if (!detail) return null;
     const fixed = SOURCE_DETAIL[detail];
     if (fixed) return fixed;
+    const from = /^from (\d+) customers?$/.exec(detail);
+    if (from)
+        return copy("growth.server.sources.details.fromCustomers", { count: Number(from[1]) });
+    const seedsFailed = /^(\d+) of (\d+) customers failed$/.exec(detail);
+    if (seedsFailed)
+        return copy("growth.server.sources.details.customersFailed", {
+            failed: seedsFailed[1]!,
+            total: seedsFailed[2]!,
+        });
     const failed = /^(\d+) (queries|territories) failed$/.exec(detail);
     if (failed)
         return copy(
@@ -915,13 +992,16 @@ export function sourceDetailCopy(detail: string | null | undefined): Copy | null
     return null;
 }
 
-const rowCopy = (id: string, field: "label" | "description") =>
-    copy(`growth.server.sources.rows.${id}.${field}` as Copy["key"]);
+const rowCopy = (id: string, field: "label" | "description", values?: Record<string, string>) =>
+    copy(`growth.server.sources.rows.${id}.${field}` as Copy["key"], values);
 const costCopy = (cost: "free" | "creditsPerRun" | "included" | "providerRates") =>
     copy(`growth.server.sources.costs.${cost}`);
 
 export function sourceRows(avail: SourceAvailability, latest: RunRecord | null): SourceRow[] {
     const mode = latest?.options.mode ?? null;
+    // Which web row: the engine's company index, its plain web search, or off.
+    const webCopyId = !avail.web ? "webOff" : avail.lookalike ? "web" : "webSearch";
+    const engine = avail.engine ?? "";
     const yieldFor = (id: SourceCount["source"], forMode: RunRecord["options"]["mode"]) => {
         const s = latest?.summary?.sources.find(x => x.source === id);
         if (!latest || mode !== forMode || !s || s.status === "skipped") return null;
@@ -939,7 +1019,7 @@ export function sourceRows(avail: SourceAvailability, latest: RunRecord | null):
             label: "OpenStreetMap",
             kind: "api",
             description:
-                "Organisations with a website, by country or city and by what they are. Free, no key; used whenever no search provider is configured.",
+                "Real places with a website — shops, cafés, workshops, offices — in each city or country, of the kinds closest in meaning to who you sell to. Free, no key; used whenever no search provider is configured.",
             enabled: true,
             available: true,
             requires: null,
@@ -948,30 +1028,37 @@ export function sourceRows(avail: SourceAvailability, latest: RunRecord | null):
             lastYield: yieldFor("place", "keyless"),
         },
         {
-            id: "yc",
-            label: "Y Combinator directory",
-            kind: "api",
-            description:
-                "Active YC companies in the segment's countries whose blurb matches its words. Free, no key.",
-            enabled: true,
-            available: true,
-            requires: null,
-            cost: "free",
-            locked: true,
-            lastYield: yieldFor("web", "keyless"),
-        },
-        {
             id: "web",
-            label: "Web search",
+            label: !avail.web
+                ? "Web search"
+                : avail.lookalike
+                  ? `Company search (${engine})`
+                  : `Web search (${engine})`,
             kind: "api",
-            description:
-                "Exa or Serper search for organisations in each territory; needs a model for the research agent.",
+            description: !avail.web
+                ? "Companies found through the server's web search engine. Needs a model for the research agent."
+                : avail.lookalike
+                  ? `${engine}'s company index: the homepages of companies matching each query in each territory. Needs a model for the research agent.`
+                  : `${engine} web search: the site of each result stands for a company. A company index and lookalikes need Exa as the search engine. Needs a model for the research agent.`,
             enabled: avail.web,
             available: avail.web,
-            requires: "EXA_API_KEY or SERPER_API_KEY",
+            requires: avail.webRequires,
             cost: "credits per run",
             locked: true,
             lastYield: yieldFor("web", "live"),
+        },
+        {
+            id: "lookalike",
+            label: "Lookalikes",
+            kind: "api",
+            description:
+                "Companies like your customers: the ones you list on the segment and your won deals, up to five per run, from the search engine's company index (Exa). Customers are never prospected themselves.",
+            enabled: avail.lookalike,
+            available: avail.lookalike,
+            requires: avail.lookalikeRequires,
+            cost: "credits per run",
+            locked: true,
+            lastYield: yieldFor("lookalike", "live"),
         },
         {
             id: "place",
@@ -1029,12 +1116,16 @@ export function sourceRows(avail: SourceAvailability, latest: RunRecord | null):
         included: "included",
         "provider rates": "providerRates",
     };
-    return rows.map(row => ({
-        ...row,
-        labelCopy: rowCopy(row.id, "label"),
-        descriptionCopy: rowCopy(row.id, "description"),
-        costCopy: costCopy(COST[row.cost]!),
-    }));
+    return rows.map(row => {
+        const copyId = row.id === "web" ? webCopyId : row.id;
+        const values = row.id === "web" && avail.web ? { engine } : undefined;
+        return {
+            ...row,
+            labelCopy: rowCopy(copyId, "label", values),
+            descriptionCopy: rowCopy(copyId, "description", values),
+            costCopy: costCopy(COST[row.cost]!),
+        };
+    });
 }
 
 export function toYield(s: SourceCount, mode: RunRecord["options"]["mode"] = "live"): SourceYield {
@@ -1074,7 +1165,7 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
     const summary = run.summary;
     const sourceChildren: RunStep[] = (
         summary?.sources ??
-        (["web", "place", "trade"] as const).map(source => ({
+        SOURCE_IDS.map(source => ({
             source,
             queries: 0,
             results: 0,
@@ -1105,6 +1196,63 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
     const sourcesOk = summary?.sources.filter(s => s.status === "ok").length ?? 0;
     const sourcesRun = summary?.sources.filter(s => s.status !== "skipped").length ?? 0;
     const profileTotal = run.candidateOrgIds?.length ?? run.options.maxCandidates;
+    // What filling the shortlist cost: the companies the fit check read, the
+    // companies it did not have to read because an earlier run's verdict still
+    // answered for them ("known"), and the verdicts the ranking already knew
+    // when it started. "Known" is said only when there were any, so a first
+    // run reads as it always did. A check that broke off says so instead of
+    // showing a tick. Every text stays short: the run sheet is 460px wide and
+    // a row is one line. With "known" in it the row has no room left for the
+    // note on the right (measured in the sheet: "5 read, 12 known, 1 turned
+    // away" is cut off beside "18 earlier verdicts"), so that note is left out
+    // then: "known" already says earlier verdicts were used.
+    const fitCheckStep = (fit: NonNullable<RunSummary["fitCheck"]>): RunStep => {
+        const stopped = fit.incomplete === true;
+        const known = fit.known ?? 0;
+        const startedFrom = known > 0 ? 0 : fit.startedFrom;
+        return {
+            id: "fit-check",
+            label: "Fit check",
+            detail: !stopped
+                ? known > 0
+                    ? `${fit.checked} read, ${known} known, ${fit.rejected} turned away`
+                    : `${fit.checked} read, ${fit.rejected} turned away`
+                : known > 0
+                  ? `stopped after ${fit.checked} read, ${known} known`
+                  : fit.checked > 0
+                    ? `stopped after ${fit.checked} read`
+                    : "could not run",
+            status: stopped ? "failed" : "done",
+            right:
+                startedFrom > 0
+                    ? `${startedFrom} earlier verdict${startedFrom === 1 ? "" : "s"}`
+                    : null,
+            labelCopy: stepLabel("fitCheck"),
+            detailCopy: !stopped
+                ? known > 0
+                    ? copy("growth.server.runs.fitReadKnown", {
+                          checked: n(fit.checked),
+                          known: n(known),
+                          rejected: n(fit.rejected),
+                      })
+                    : copy("growth.server.runs.fitRead", {
+                          checked: n(fit.checked),
+                          rejected: n(fit.rejected),
+                      })
+                : known > 0
+                  ? copy("growth.server.runs.fitStoppedKnown", {
+                        checked: n(fit.checked),
+                        known: n(known),
+                    })
+                  : fit.checked > 0
+                    ? copy("growth.server.runs.fitStopped", { checked: n(fit.checked) })
+                    : copy("growth.server.runs.fitNotRun"),
+            rightCopy:
+                startedFrom > 0
+                    ? copy("growth.server.runs.fitStartedFrom", { count: startedFrom })
+                    : null,
+        };
+    };
     const steps: RunStep[] = [
         {
             id: "segment",
@@ -1148,6 +1296,7 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
             rightCopy: summary?.excluded
                 ? copy("growth.server.runs.excluded", { count: n(summary.excluded) })
                 : null,
+            ...(summary?.fitCheck ? { children: [fitCheckStep(summary.fitCheck)] } : {}),
         },
         {
             id: "profiles",

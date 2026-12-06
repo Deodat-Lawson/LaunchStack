@@ -362,23 +362,36 @@ company its area score and is where research looks for its places. The fit
 check after research asks about every area of the run, as the look at the
 listings does. A lead an earlier run filed keeps the area it was filed under.
 
-1. Open Prospects with no program: the rail says "No segment"; New segment
-   (segment switcher → New segment) asks for a name, what you sell,
-   industries and two-letter countries and creates the program.
-2. Runs → switch on **Sample data** → Find companies. The run completes
+1. Open Prospects with no program: the rail says "No segment" and Home offers
+   a box, "Who you sell to", for a text that says who buys, plus "Use a Chat
+   answer" (recent Chat answers to pick from) and "Fill in the fields
+   yourself" (a name, what you sell, industries and two-letter countries, as
+   before). The segment switcher's New segment offers the same in a dialog.
+   Read it opens **New segments**: one row per kind of buyer, with Where, What
+   you sell and Not a fit shared by all of them. Places are checked as you add
+   them; one that shares nothing with what was typed (try "fda") is flagged,
+   and Create waits until it is used or removed. A name the workspace already
+   has starts unticked. Create makes the ticked rows together, and each then
+   offers Find companies. A text that names no buyers says so and offers the
+   fields. Without a model, Read it says no model is set up and offers the
+   fields, with no Retry.
+2. In Chat, a finished answer has **Make segments**: Growth opens beside Chat
+   on New segments, drafted from that answer, and names the question it
+   answered. "Fill in the fields yourself" and back keeps it as that answer.
+3. Runs → switch on **Sample data** → Find companies. The run completes
    inline; the sheet shows Sources (web ok, trade ok, places skipped),
    Shortlist, Profiles n of n, People skipped ("arrives with people lookup").
    Companies fills with the fixture organisations; each opens to a cited
    profile (dossier facts with superscripts to the evidence list).
-3. Stage rules are the Distribution ones in plain words: Contacted needs an
+4. Stage rules are the Distribution ones in plain words: Contacted needs an
    owner ("Take it"), Meeting needs a next step, Won needs an agreement
    recorded in Distribution; Proposal is disabled ("Not a stage in this
    workspace yet").
-4. Add to outreach (Companies bulk bar, or a company page's "Draft to the
+5. Add to outreach (Companies bulk bar, or a company page's "Draft to the
    public inbox") drafts a campaign in Email and logs a note on the deal.
-5. Exclude adds the domain to the program's exclusion list and parks the
+6. Exclude adds the domain to the program's exclusion list and parks the
    deal as Not a fit; the Excluded view lists it; Include again reverses.
-6. Live runs need the same keys and credits as Distribution and are queued
+7. Live runs need the same keys and credits as Distribution and are queued
    to the worker; the Runs table and the rail indicator poll until done.
 
 **Preview harness** `/dev/growth/prospects` (add `?reset=1` to start over) mounts
@@ -429,7 +442,12 @@ counts, and the segment switcher (the second segment is a draft).
 10. **Sources**: switches per platform; Glassdoor is disabled with "Needs
     SERPER_API_KEY". Turn OpenStreetMap on and start a run: it now appears in
     the step list. The rail's Sources count follows the switches.
-11. **Themes**: the harness follows `data-theme` on `<html>`; check both.
+11. **New segments** (`/dev/growth/prospects/new`): no model is called. "Use a
+    Chat answer" lists two answers from one chat. The one about who buys
+    drafts four PickBot segments with places and Not a fit; the pricing one
+    names no buyers and says so. Type "fda" in Where to see a flagged place.
+    Any other text is read with a crude "sells to …" rule.
+12. **Themes**: the harness follows `data-theme` on `<html>`; check both.
 
 Design rules for the surface are in
 `apps/web/src/app/employer/tools/prospects/DESIGN.md`. The simulator's rules

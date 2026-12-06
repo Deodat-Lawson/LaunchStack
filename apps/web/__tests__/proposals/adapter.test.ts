@@ -10,7 +10,7 @@ import {
     toApplicationRow,
     toEvidenceDto,
     toRunDto,
-} from "~/server/proposals/adapter";
+} from "./legacy/adapter";
 import type {
     ApplicationRecord,
     RunRecord,

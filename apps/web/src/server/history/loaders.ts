@@ -27,14 +27,13 @@ import type { Locale } from "~/i18n/locales";
 import { translatorFor } from "~/i18n/translate";
 import type { HistoryEntry, HistoryStatus } from "~/lib/workspace-history";
 import { db } from "~/server/db";
+import { grantsRequest } from "~/server/proposals/client";
 import {
     clientProspectorJobs,
     distributionPrograms,
     distributionRuns,
     emailCampaigns,
     founderWeeklyReviewRuns,
-    proposalApplications,
-    proposalRuns,
     repoExplainerJobs,
     repoWorkspaces,
     trendSearchJobs,
@@ -43,6 +42,7 @@ import {
 
 export interface HistoryLoaderContext {
     companyId: bigint;
+    role: string;
     /** Auth subject id. Only the chat loader narrows by it; runs are workspace-wide. */
     userId: string;
     /** Per-loader row cap, before the merge trims to the request's limit. */
@@ -78,6 +78,7 @@ export interface HistoryLoader {
 
 export interface HistoryRemoveContext {
     companyId: bigint;
+    role: string;
     userId: string;
 }
 
@@ -420,15 +421,26 @@ const vantageLoader: HistoryLoader = {
 /** Each run kind's name, as its key in `workspace.server.history`. */
 const PROPOSAL_RUN_TITLE = {
     funders: "funderSearch",
+    qualify: "grantQualification",
     extract: "requirements",
     draft: "drafts",
     rewrite: "rewrite",
     review: "review",
 } as const;
 
+interface GrantsHistoryRow {
+    id: string;
+    kind: string;
+    status: string;
+    applicationId: string | null;
+    applicationTitle: string | null;
+    headline: string | null;
+    at: string;
+}
+
 const proposalsLoader: HistoryLoader = {
     kind: "proposals",
-    async load({ companyId, limit, locale }) {
+    async load({ companyId, userId, role, limit, locale }) {
         const t = historyWords(locale);
         const runTitle = (kind: string): string => {
             const key = (
@@ -439,23 +451,15 @@ const proposalsLoader: HistoryLoader = {
             )[kind];
             return key ? t(key) : kind;
         };
-        const rows = await db
-            .select({
-                id: proposalRuns.id,
-                kind: proposalRuns.kind,
-                status: proposalRuns.status,
-                applicationId: proposalRuns.applicationId,
-                applicationTitle: proposalApplications.title,
-                summary: proposalRuns.summary,
-                createdAt: proposalRuns.createdAt,
-                completedAt: proposalRuns.completedAt,
-                updatedAt: proposalRuns.updatedAt,
-            })
-            .from(proposalRuns)
-            .leftJoin(proposalApplications, eq(proposalRuns.applicationId, proposalApplications.id))
-            .where(eq(proposalRuns.companyId, companyId))
-            .orderBy(desc(proposalRuns.createdAt))
-            .limit(limit);
+        const response = await grantsRequest(
+            { orgId: String(companyId), userId, role },
+            "GET",
+            "/history",
+            {},
+            { limit: String(limit) }
+        );
+        if (!response.ok) throw new Error(`Grants history returned ${response.status}`);
+        const { rows } = (await response.json()) as { rows: GrantsHistoryRow[] };
 
         return rows.map(row => ({
             id: `proposals:${row.id}`,
@@ -464,22 +468,36 @@ const proposalsLoader: HistoryLoader = {
             title: row.applicationTitle
                 ? `${runTitle(row.kind)} — ${row.applicationTitle}`
                 : runTitle(row.kind),
-            subtitle: oneLine(row.summary?.headline) ?? t("proposals"),
-            status: normalizeStatus(row.status, { done: ["completed"] }),
-            at: activityAt(row.completedAt, row.updatedAt, row.createdAt),
+            subtitle: oneLine(row.headline) ?? t("proposals"),
+            status: normalizeStatus(row.status, {
+                done: ["completed"],
+                queued: ["queued", "waiting"],
+            }),
+            at: row.at,
             href: row.applicationId
                 ? `/employer/tools/proposals/write/${row.applicationId}`
-                : row.kind === "funders"
+                : row.kind === "funders" || row.kind === "qualify"
                   ? "/employer/tools/proposals/funders"
                   : "/employer/tools/proposals",
         }));
     },
-    async remove({ companyId }, refId) {
-        const deleted = await db
-            .delete(proposalRuns)
-            .where(and(eq(proposalRuns.id, refId), eq(proposalRuns.companyId, companyId)))
-            .returning({ id: proposalRuns.id });
-        return deleted.length > 0;
+    async remove({ companyId, userId, role }, refId) {
+        const response = await grantsRequest(
+            { orgId: String(companyId), userId, role },
+            "DELETE",
+            `/history/${encodeURIComponent(refId)}`,
+            {},
+            {}
+        );
+        if (response.status === 404) return false;
+        if (response.status === 409) {
+            throw Object.assign(new Error("An active Grants run cannot be removed"), {
+                code: "run_active",
+                status: 409,
+            });
+        }
+        if (!response.ok) throw new Error(`Grants history returned ${response.status}`);
+        return true;
     },
 };
 

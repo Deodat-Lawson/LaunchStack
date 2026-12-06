@@ -183,9 +183,9 @@ export const TOOL_SERVICES: readonly ServiceDefinition[] = [
         summary:
             "Write grant and funding proposals from what the workspace's sources prove: an organisation profile, funders that fit, the call turned into a checklist, each answer drafted from evidence, a review pass, and reusable answers.",
         scope: "workspace",
-        feature: "@launchstack/pipelines/proposals",
-        routes: ["proposals"],
-        notes: "Runs are the unit of background work (profile, funders, extract, draft, rewrite, review) and list in the History feed. Claimed here when Vantage landed beside it; the Proposals PR had left its routes unclaimed.",
+        feature: "services/grants",
+        routes: ["proposals", "internal/grants-platform"],
+        notes: "The Python service owns Grants records, runs and eligibility reviews. Its private adapter resolves workspace access, models, retrieval and document publication.",
     },
     {
         id: "vantage",

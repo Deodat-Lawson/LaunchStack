@@ -9,7 +9,6 @@
 import { after } from "next/server";
 
 import {
-    executeProposalRun,
     failProposalRun,
     queueProposalRun,
     PROPOSAL_CREDITS,
@@ -17,18 +16,16 @@ import {
     type RunKind,
     type RunRecord,
 } from "@launchstack/pipelines/proposals";
-import { getRun } from "@launchstack/pipelines/proposals/db";
 
 import { copy, type Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { hasTokens } from "~/lib/credits";
-import { resolveMemberContext } from "~/lib/require-workspace-context";
 import { assertWithinAiAllowance } from "~/server/ai-usage/refusal";
 import { isMeteringEnforced } from "~/server/deployment";
 import { inngest } from "~/server/inngest/client";
 
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
-import { createProposalPorts } from "./ports";
+import { executeProposalRunForMember } from "~/server/proposals/legacy-executor";
 
 export type ProposalsExecutor = "inline" | "worker";
 
@@ -62,24 +59,6 @@ export interface StartRunArgs {
     kind: RunKind;
     input: RunInput;
     sectionLabels?: string[];
-}
-
-/**
- * Resolve the persisted writer at execution time, not when the run is queued.
- * Both schedulers call this inside their deferred body under their model scope.
- */
-export async function executeProposalRunForMember(
-    runId: string,
-    companyId: bigint
-): Promise<RunRecord> {
-    const run = await getRun(runId, companyId);
-    if (!run) throw new Error("Run not found");
-    if (run.status !== "queued") return run;
-    const ctx = { runId, companyId, userId: run.userId };
-    const member = await resolveMemberContext(run.userId, companyId);
-    if (!member) throw new Error("The run's writer is no longer an active workspace member.");
-    const scope = await member.documentScope();
-    return executeProposalRun({ ...ctx, scope }, createProposalPorts(companyId));
 }
 
 /** Queue a run and hand it to the executor. Returns the queued row at once. */

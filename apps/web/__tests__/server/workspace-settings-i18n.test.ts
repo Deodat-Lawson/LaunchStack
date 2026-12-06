@@ -200,7 +200,7 @@ describe("the workspace-model sentences", () => {
 
 describe("history rows a loader names itself", () => {
     const loader = (kind: string) => PIPELINE_LOADERS.find(l => l.kind === kind)!;
-    const ctx = { companyId: BigInt(5), userId: "user-a", limit: 10 };
+    const ctx = { companyId: BigInt(5), userId: "user-a", role: "member", limit: 10 };
     const at = new Date("2026-10-20T10:00:00Z");
 
     it("keep their English by default and follow the reader's language", async () => {

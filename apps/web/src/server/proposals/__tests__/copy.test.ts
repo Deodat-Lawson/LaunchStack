@@ -16,9 +16,9 @@ import {
 
 import type { Copy } from "~/i18n/copy";
 import { englishCopy, wordCopy } from "~/i18n/translate";
-import { toApplicationDetail, toRunDto } from "~/server/proposals/adapter";
-import { ProposalsError } from "~/server/proposals/service";
-import { InsufficientCreditsError } from "~/server/proposals/executor";
+import { toApplicationDetail, toRunDto } from "../../../../__tests__/proposals/legacy/adapter";
+import { ProposalsError } from "../../../../__tests__/proposals/legacy/service";
+import { InsufficientCreditsError } from "../../../../__tests__/proposals/legacy/executor";
 
 jest.mock("~/server/db", () => ({ db: {} }));
 jest.mock("~/lib/storage", () => ({ uploadFile: jest.fn() }));

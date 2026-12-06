@@ -1,7 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 
 import { findDocumentByCreationKey } from "@launchstack/orchestration";
-import type { SectionRecord } from "@launchstack/pipelines/proposals/types";
 import { category, document } from "@launchstack/store/schema";
 
 import { normalizeRoleSlug } from "~/lib/authz/permissions";
@@ -15,14 +14,12 @@ import { resolveMemberContext } from "~/lib/require-workspace-context";
 import { db } from "~/server/db";
 import { documentGrants, documentSettings, folderGrants, folderSettings } from "~/server/db/schema";
 
-export const PROPOSALS_EXPORT_CATEGORY = "Proposals";
-
 interface ExportAudienceInput {
     companyId: bigint;
     userId: string;
     creationKey: string;
-    requestDocumentId: number | null;
-    sections: readonly SectionRecord[];
+    category: string;
+    sourceDocumentIds: readonly number[];
 }
 
 interface Audience {
@@ -67,41 +64,8 @@ function audienceIsSubset(destination: Audience, source: Audience): boolean {
  * implications are deliberately not inferred. Later independent ACL changes
  * are not synchronized with an already-published copy.
  */
-export async function canExportApplication(input: ExportAudienceInput): Promise<boolean> {
-    const sourceIds = new Set<number>();
-    const addSource = (id: number | null): boolean => {
-        if (id === null || !Number.isSafeInteger(id) || id <= 0) return false;
-        sourceIds.add(id);
-        return true;
-    };
-    // Request-derived summaries, questions and checklist text are rendered too.
-    if (input.requestDocumentId !== null && !addSource(input.requestDocumentId)) return false;
-    for (const section of input.sections) {
-        if (!section.draft?.trim()) continue;
-        const meta = section.draftMeta;
-        // Generation can use uncited retrieval, profile and library inputs.
-        // A legacy model answer with no complete dependency list is not proven
-        // safe to publish. Manual answers need no fabricated model provenance.
-        if (
-            meta?.sourceDocumentIds === undefined &&
-            (meta?.modelId ||
-                meta?.promptVersion ||
-                meta?.draftedAt ||
-                (meta?.libraryItemIds?.length ?? 0) > 0)
-        )
-            return false;
-        for (const id of meta?.sourceDocumentIds ?? []) {
-            if (!addSource(id)) return false;
-        }
-        for (const n of section.draftMeta?.cites ?? []) {
-            // Match renderApplicationMarkdown: an unresolved citation is not
-            // rendered; uncited evidence and unwritten sections are omitted.
-            const evidence = section.draftMeta?.evidence.find(item => item.n === n);
-            if (!evidence) continue;
-            if (!addSource(evidence.documentId)) return false;
-        }
-    }
-
+export async function canPublishSources(input: ExportAudienceInput): Promise<boolean> {
+    const sourceIds = new Set(input.sourceDocumentIds);
     const [member, existingDestination] = await Promise.all([
         resolveMemberContext(input.userId, input.companyId),
         findDocumentByCreationKey(input.companyId, input.creationKey),
@@ -111,7 +75,7 @@ export async function canExportApplication(input: ExportAudienceInput): Promise<
     if (
         existingDestination
             ? !scopeAllowsDocument(scope, existingDestination)
-            : !scopeAllowsCategory(scope, PROPOSALS_EXPORT_CATEGORY)
+            : !scopeAllowsCategory(scope, input.category)
     )
         return false;
     if (sourceIds.size === 0) return true;
@@ -234,7 +198,7 @@ export async function canExportApplication(input: ExportAudienceInput): Promise<
     };
 
     const destination = audienceFor(
-        existingDestination?.category ?? PROPOSALS_EXPORT_CATEGORY,
+        existingDestination?.category ?? input.category,
         existingDestination?.id
     );
     if (!destination) return false;

@@ -44,7 +44,8 @@
     "extract": "Reading the request",
     "draft": "Drafting",
     "rewrite": "Rewriting",
-    "review": "Reviewing"
+    "review": "Reviewing",
+    "qualify": "Assessing eligibility"
   },
   "rewritePreset": {
     "tighten": "Tighten to the limit",
@@ -106,7 +107,8 @@
       "funders": "Funders found",
       "extract": "Requirements read",
       "draft": "Drafts written",
-      "review": "Review done"
+      "review": "Review done",
+      "qualify": "Eligibility assessment complete"
     },
     "failed": "The run failed",
     "liveHint": "You can close this and keep working.",
@@ -267,7 +269,8 @@
       "saved": "Funder saved",
       "failed": "Could not add the funder",
       "submit": "Save funder"
-    }
+    },
+    "qualify": "Assess eligibility"
   },
   "library": {
     "title": "Answers worth",
@@ -537,5 +540,21 @@
       "optional": "Optional: {question}",
       "optionalLimit": "Optional: {question} ({limit} words)"
     }
+  },
+  "reviewGate": {
+    "chooseRun": "Open a run to see its results or review a decision.",
+    "history": "Recent runs",
+    "empty": "No runs yet",
+    "revision": "Assessment {revision}",
+    "deadline": "Decision due {date}",
+    "feedback": "Revision feedback",
+    "approve": "Approve and open draft",
+    "revise": "Request revision",
+    "decline": "Decline",
+    "eligible": "Eligible for drafting",
+    "ineligible": "Eligibility unconfirmed",
+    "waiting": "Awaiting decision",
+    "failed": "Could not save the decision",
+    "historyError": "Could not load runs"
   }
 }

@@ -66,6 +66,8 @@ const isPublicApiRoute = createRouteMatcher([
     "/api/webhooks(.*)",
     // Authenticated by the Inngest signing key.
     "/api/inngest",
+    // This private RPC verifies the per-install Grants service credential itself.
+    "/api/internal/grants-platform",
     // Pre-auth join UX: an invitation or join link is previewed (workspace
     // name, role) before the person has an account. Neither route consumes
     // anything; accepting requires a session.

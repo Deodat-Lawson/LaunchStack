@@ -47,6 +47,7 @@ outright, since nothing was ever published under the old names.
 | `packages/tools`                      | TS library (publishable) | Shared, contract-typed capabilities the verticals compose (company-context, grounded-retrieval, brand-voice, persona, web-research, social-publish, platform-profiles, content-scoring, claim-evidence, stage-runner). Tools may import bricks up to `retrieval`, never a vertical.                       |
 | `packages/design-tokens`              | CSS (private)            | The design contract: primitives feeding semantic tokens, one file, no build step.                                                                                                                                                                                                                      |
 | `pipelines/`                          | TS library (publishable) | **The compositions tier** — the verticals (marketing, email, founder-weekly-review, company-metadata, client-prospector, trend-search, connectors, repo-explainer, repo-workspace, distribution, proposals, vantage) + the product schema they own. May import any brick; bricks must not import compositions.                                        |
+| `services/grants` | Python/FastAPI | Grants records, eligibility reviews and durable background workflows. The web app supplies authenticated access to shared platform services. |
 | `services/document-converter`         | Node/Express           | Routing decisions, vision classification, PDF page rendering, docling-backed parsing → typed `EvidenceDocument`. Replaced `ocr-router` + `ocr-worker` (ADR-004).                                                                                                                                       |
 | `services/transcription`              | Python/FastAPI         | Whisper + yt-dlp → timestamped transcripts.                                                                                                                                                                                                                                                            |
 | `services/adeu-ai-docs-editing`       | Python/FastAPI         | The authoritative Word-editing service (ADR-007): tracked changes, review-item enumeration, review actions, CriticMarkup preview, diffing. Backs the in-app Word editor.                                                                                                                               |
@@ -173,7 +174,7 @@ Two different things share that list, and their scopes differ on purpose:
   is copied into a second table: history is a *read* over the rows the verticals
   already own, so it can never drift from them.
 
-Grants runs (`proposal_runs`) join the same feed through their own loader.
+Grants runs (`proposal_runs`) join the same feed through a loader backed by the Python service’s scoped History projection.
 
 `apps/web/src/lib/workspace-history.ts` is the shared contract — the entry
 shape, four normalized statuses, date grouping, all pure and both-sides.

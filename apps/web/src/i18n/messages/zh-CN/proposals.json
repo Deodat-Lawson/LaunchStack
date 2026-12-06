@@ -44,7 +44,8 @@
     "extract": "正在读取征集要求",
     "draft": "正在起草",
     "rewrite": "正在改写",
-    "review": "正在审阅"
+    "review": "正在审阅",
+    "qualify": "评估资格"
   },
   "rewritePreset": {
     "tighten": "精简到字数限制内",
@@ -106,7 +107,8 @@
       "funders": "已找到资助方",
       "extract": "已读取要求",
       "draft": "草稿已写好",
-      "review": "审阅完成"
+      "review": "审阅完成",
+      "qualify": "资格评估完成"
     },
     "failed": "运行失败",
     "liveHint": "你可以关闭此窗口继续工作。",
@@ -267,7 +269,8 @@
       "saved": "资助方已保存",
       "failed": "无法添加资助方",
       "submit": "保存资助方"
-    }
+    },
+    "qualify": "评估资格"
   },
   "library": {
     "title": "值得复用的",
@@ -537,5 +540,21 @@
       "optional": "可选：{question}",
       "optionalLimit": "可选：{question}（{limit} 词）"
     }
+  },
+  "reviewGate": {
+    "chooseRun": "打开运行以查看结果或审核决定。",
+    "history": "最近的运行",
+    "empty": "尚无运行",
+    "revision": "第 {revision} 次评估",
+    "deadline": "决定截止于 {date}",
+    "feedback": "修订意见",
+    "approve": "批准并创建草稿",
+    "revise": "要求修订",
+    "decline": "拒绝",
+    "eligible": "符合起草条件",
+    "ineligible": "资格尚未确认",
+    "waiting": "等待决定",
+    "failed": "无法保存决定",
+    "historyError": "无法加载运行"
   }
 }

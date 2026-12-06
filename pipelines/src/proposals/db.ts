@@ -777,6 +777,8 @@ export async function noteLibraryUses(companyId: bigint, ids: string[]): Promise
 // ─── Runs ────────────────────────────────────────────────────────────────────
 
 const expiredRunCondition = sql`${proposalRuns.startedAt} < clock_timestamp() - interval '15 minutes'`;
+// Pre-cutover deliveries may only act on runs that their executor created.
+const legacyRun = sql`${proposalRuns.input}->>'workflowVersion' IS NULL`;
 const freshRunCondition = sql`not (${expiredRunCondition})`;
 const expiredRunError = "The run timed out after 15 minutes. Start a new run to try again.";
 const expiredRunPatch = {
@@ -809,6 +811,7 @@ async function expireRuns(companyId: bigint, id?: string): Promise<void> {
         .where(
             and(
                 eq(proposalRuns.companyId, companyId),
+                legacyRun,
                 id !== undefined ? eq(proposalRuns.id, id) : undefined,
                 eq(proposalRuns.status, "running"),
                 expiredRunCondition
@@ -898,6 +901,7 @@ export async function claimRun(companyId: bigint, id: string): Promise<RunRecord
             and(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
+                legacyRun,
                 eq(proposalRuns.status, "queued")
             )
         )
@@ -914,6 +918,7 @@ export async function isRunActive(companyId: bigint, id: string): Promise<boolea
             and(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
+                legacyRun,
                 eq(proposalRuns.status, "running"),
                 freshRunCondition
             )
@@ -935,6 +940,7 @@ export async function updateRunSteps(
             and(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
+                legacyRun,
                 eq(proposalRuns.status, "running"),
                 freshRunCondition
             )
@@ -958,7 +964,7 @@ export async function completeRun(
         const [row] = await tx
             .select()
             .from(proposalRuns)
-            .where(and(eq(proposalRuns.id, id), eq(proposalRuns.companyId, companyId)))
+            .where(and(eq(proposalRuns.id, id), eq(proposalRuns.companyId, companyId), legacyRun))
             .for("update");
         if (!row) return null;
         if (row.status !== "running") return toRun(row);
@@ -972,6 +978,7 @@ export async function completeRun(
                 and(
                     eq(proposalRuns.id, id),
                     eq(proposalRuns.companyId, companyId),
+                    legacyRun,
                     eq(proposalRuns.status, "running"),
                     expiredRunCondition
                 )
@@ -993,6 +1000,7 @@ export async function completeRun(
                 and(
                     eq(proposalRuns.id, id),
                     eq(proposalRuns.companyId, companyId),
+                    legacyRun,
                     eq(proposalRuns.status, "running")
                 )
             )
@@ -1024,6 +1032,7 @@ export async function failRun(
             and(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
+                legacyRun,
                 eq(proposalRuns.status, expectedStatus)
             )
         )
@@ -1034,7 +1043,7 @@ export async function failRun(
 export async function deleteRun(companyId: bigint, id: string): Promise<boolean> {
     const deleted = await getDb()
         .delete(proposalRuns)
-        .where(and(eq(proposalRuns.id, id), eq(proposalRuns.companyId, companyId)))
+        .where(and(eq(proposalRuns.id, id), eq(proposalRuns.companyId, companyId), legacyRun))
         .returning({ id: proposalRuns.id });
     return deleted.length > 0;
 }

@@ -13,7 +13,7 @@ import {
     newSection,
     patchSection,
     type ProposalsCtx,
-} from "~/server/proposals/service";
+} from "./legacy/service";
 
 import {
     createFounderWeeklyReviewTestDatabase,
@@ -29,7 +29,7 @@ jest.mock("~/server/db", () => ({
 }));
 // These unused dispatch/storage boundaries otherwise load the job and upload
 // runtimes. The service, adapter, pipeline persistence and SQL remain real.
-jest.mock("~/server/proposals/executor", () => ({ startProposalRun: jest.fn() }));
+jest.mock("./legacy/executor", () => ({ startProposalRun: jest.fn() }));
 jest.mock("~/lib/storage", () => ({ uploadFile: jest.fn() }));
 jest.mock("~/server/services/document-upload", () => ({
     processDocumentUpload: jest.fn(),

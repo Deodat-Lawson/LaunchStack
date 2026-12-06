@@ -34,6 +34,10 @@
 # about providers, storage, or service endpoints.
 x-shared-env: &shared-env
   DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@db:5432/pdr_ai_v2
+  GRANTS_API_URL: http://grants-api:8030
+  GRANTS_SERVICE_TOKEN: ${GRANTS_SERVICE_TOKEN:-}
+  GRANTS_GOV_API_URL: ${GRANTS_GOV_API_URL:-}
+  GRANTS_GOV_ENABLED: ${GRANTS_GOV_ENABLED:-1}
   # Anyone running this Compose stack is self-hosting. Declared on the shared
   # anchor so the app and the worker cannot disagree about metering — they
   # boot through the same composition root and would misbehave in different
@@ -471,7 +475,7 @@ services:
       # First alternative is Gotenberg's own default (block file: outside its
       # /tmp working dir) — overriding the flag replaces it, so it is repeated.
       - >-
-        --chromium-deny-list=^file:(?!//\/tmp/).*|^https?://(?:[^/]*@)?(?:localhost|127\.[0-9.]+|0\.0\.0\.0|10\.[0-9.]+|172\.(?:1[6-9]|2[0-9]|3[01])\.[0-9.]+|192\.168\.[0-9.]+|169\.254\.[0-9.]+|\[::1\]|db|seaweedfs|app|worker|transcription|adeu-docs-editing|document-converter|docling-serve|searxng|inngest-dev|inngest|inngest-redis|gotenberg|neo4j|scenario-graph)(?::[0-9]+)?(?:/.*)?$$
+        --chromium-deny-list=^file:(?!//\/tmp/).*|^https?://(?:[^/]*@)?(?:localhost|127\.[0-9.]+|0\.0\.0\.0|10\.[0-9.]+|172\.(?:1[6-9]|2[0-9]|3[01])\.[0-9.]+|192\.168\.[0-9.]+|169\.254\.[0-9.]+|\[::1\]|grants-api|grants-worker|db|seaweedfs|app|worker|transcription|adeu-docs-editing|document-converter|docling-serve|searxng|inngest-dev|inngest|inngest-redis|gotenberg|neo4j|scenario-graph)(?::[0-9]+)?(?:/.*)?$$
     environment:
       GOTENBERG_API_BASIC_AUTH_USERNAME: launchstack
       GOTENBERG_API_BASIC_AUTH_PASSWORD: ${GOTENBERG_SERVICE_PASSWORD:-pdr_local_gotenberg_key}
@@ -589,6 +593,29 @@ services:
 
   # The sole durable workflow coordinator (ADR-003): outbox consumer +
   # Inngest serve endpoint. The app accepts commands; this executes them.
+  grants-api:
+    build: ./services/grants
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@db:5432/pdr_ai_v2
+      GRANTS_SERVICE_TOKEN: ${GRANTS_SERVICE_TOKEN:-}
+      GRANTS_PLATFORM_URL: http://app:3000
+
+  grants-worker:
+    build: ./services/grants
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@db:5432/pdr_ai_v2
+      GRANTS_SERVICE_TOKEN: ${GRANTS_SERVICE_TOKEN:-}
+      GRANTS_PLATFORM_URL: http://app:3000
+    command: ["python", "-m", "grants.worker"]
+
   worker:
     build:
       context: .

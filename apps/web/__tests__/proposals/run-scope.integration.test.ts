@@ -47,8 +47,8 @@ import {
     users,
 } from "~/server/db/schema";
 import { proposalsRunJob } from "~/server/inngest/functions/proposalsRun";
-import { startProposalRun, type ProposalsExecutor } from "~/server/proposals/executor";
-import { newLibraryItem, patchSection, saveSectionToLibrary } from "~/server/proposals/service";
+import { startProposalRun, type ProposalsExecutor } from "./legacy/executor";
+import { newLibraryItem, patchSection, saveSectionToLibrary } from "./legacy/service";
 import { createAppRagPort } from "~/server/rag/port";
 import * as workspaceModels from "~/server/workspace-models/scope";
 

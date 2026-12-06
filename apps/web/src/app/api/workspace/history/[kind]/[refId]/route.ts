@@ -17,6 +17,7 @@ import { isHistoryKind } from "~/lib/workspace-history";
 import { requireWorkspaceContext } from "~/lib/require-workspace-context";
 import { serverError } from "~/lib/validation";
 import { deleteHistoryEntry } from "~/server/history";
+import { isStatusCarryingError } from "~/server/api/responses";
 import { requestTranslator } from "~/i18n/server";
 
 export const runtime = "nodejs";
@@ -46,6 +47,7 @@ export async function DELETE(
         const deleted = await deleteHistoryEntry({
             companyId: ctx.data.companyId,
             userId: ctx.data.authUserId,
+            role: ctx.data.role,
             kind,
             refId: decoded,
         });
@@ -59,6 +61,12 @@ export async function DELETE(
         }
         return NextResponse.json({ success: true });
     } catch (error) {
+        if (isStatusCarryingError(error) && error.code === "run_active") {
+            return NextResponse.json(
+                { error: t("activeGrantsRun"), code: error.code },
+                { status: error.status }
+            );
+        }
         console.error("[workspace/history] delete failed:", error);
         return serverError(t("deleteItemFailed"));
     }

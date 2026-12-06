@@ -38,12 +38,13 @@ export type RequirementKind =
     | "deadline"
     | "budget";
 export type FindingSeverity = "blocker" | "warning" | "note";
-export type RunKind = "funders" | "extract" | "draft" | "rewrite" | "review";
+export type RunKind = "funders" | "extract" | "draft" | "rewrite" | "review" | "qualify";
 export type RewritePreset = "tighten" | "specific" | "plainer" | "stronger" | "custom";
-export type RunStatus = "queued" | "running" | "completed" | "failed";
+export type RunStatus = "queued" | "running" | "waiting" | "completed" | "failed";
 export type StepStatus = "waiting" | "running" | "done" | "failed" | "skipped";
 
 export interface EvidenceDto {
+    versionId?: number;
     n: number;
     documentId: number | null;
     title: string;
@@ -175,7 +176,24 @@ export interface RunStepDto {
     detailCopy?: Copy;
 }
 
+export type ReviewDecision = "approve" | "revise" | "decline";
+export interface AssessmentRequest {
+    id: string;
+    revision: number;
+    deadline: string;
+    choices: ReviewDecision[];
+    decision: ReviewDecision | null;
+    canDecide: boolean;
+    assessment: {
+        eligible: boolean;
+        summary: string;
+        findings: { condition: string; status: string; reason: string; cites: number[] }[];
+        citations: EvidenceDto[];
+    };
+}
+
 export interface RunDto {
+    reviewRequest?: AssessmentRequest;
     id: string;
     kind: RunKind;
     status: RunStatus;
@@ -361,6 +379,18 @@ export const proposalsApi = {
         ),
     findFunders: (input: FunderSearchInput = {}) =>
         call<{ run: RunDto }>("/api/proposals/funders/search", post(input)),
+    qualify: (id: string) => call<{ run: RunDto }>(`/api/proposals/funders/${id}/qualify`, post()),
+    decide: (
+        id: string,
+        requestId: string,
+        revision: number,
+        decision: ReviewDecision,
+        feedback: string
+    ) =>
+        call<{ run: RunDto }>(
+            `/api/proposals/runs/${id}/decisions`,
+            post({ requestId, revision, decision, feedback })
+        ),
     addFunder: (input: NewFunderInput) =>
         call<{ funder: FunderRow }>("/api/proposals/funders", post(input)),
     setFunderStatus: (id: string, status: FunderStatus) =>

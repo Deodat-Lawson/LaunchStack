@@ -68,6 +68,7 @@ export interface RagSearchResult {
 }
 
 export interface RagSearchMetadata {
+    versionId?: number;
     chunkId?: number;
     page?: number;
     documentId?: number;

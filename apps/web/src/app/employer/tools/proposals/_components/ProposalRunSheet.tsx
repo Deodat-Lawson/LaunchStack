@@ -17,6 +17,8 @@ import { cn } from "~/lib/utils";
 import { useToolFormat } from "~/lib/tools/format";
 import { runIsLive, useProposals } from "../_lib/context";
 import { useCopyText } from "~/lib/tools/copyText";
+import { ReviewGate } from "./ReviewGate";
+import { RunHistoryList } from "./RunHistory";
 import type { RunStepDto } from "../api";
 
 function StepIcon({ status }: { status: RunStepDto["status"] }) {
@@ -65,11 +67,12 @@ function StepIcon({ status }: { status: RunStepDto["status"] }) {
  */
 export function ProposalRunSheet() {
     const t = useTranslations("proposals.runSheet");
+    const tg = useTranslations("proposals.reviewGate");
     const tKind = useTranslations("proposals.runKind");
     const tc = useTranslations("common");
     const format = useToolFormat();
     const say = useCopyText();
-    const { activeRun, runSheetOpen, closeRunSheet, href } = useProposals();
+    const { activeRun, runSheetView, closeRunSheet, href } = useProposals();
     const run = activeRun;
     const headline = run?.headline != null ? say(run.headlineCopy, run.headline) : null;
     const runError = run?.error != null ? say(run.errorCopy, run.error) : null;
@@ -78,7 +81,7 @@ export function ProposalRunSheet() {
         ? format.duration(new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime())
         : null;
     return (
-        <Sheet open={runSheetOpen} onOpenChange={open => !open && closeRunSheet()}>
+        <Sheet open={runSheetView !== null} onOpenChange={open => !open && closeRunSheet()}>
             {/* Mounted in the tab (the frame's overlay), so `w-full` is the
                 tab's width. The cap stays an `sm:` variant on purpose: it
                 has to replace the kit's own `sm:max-w-sm`, which a container
@@ -86,22 +89,27 @@ export function ProposalRunSheet() {
             <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[440px]">
                 <SheetHeader className="px-6 pb-2 pt-6">
                     <SheetTitle className="text-ink text-lg font-semibold tracking-[-0.02em]">
-                        {!run
-                            ? t("noRun")
-                            : run.status === "completed"
-                              ? // A rewrite has no title of its own once done.
-                                run.kind === "rewrite"
-                                  ? tc("status.done")
-                                  : t(`doneTitle.${run.kind}`)
-                              : run.status === "failed"
-                                ? t("failed")
-                                : tKind(run.kind)}
+                        {runSheetView === "history"
+                            ? tg("history")
+                            : !run
+                              ? t("noRun")
+                              : run.status === "completed"
+                                ? // A rewrite has no title of its own once done.
+                                  run.kind === "rewrite"
+                                    ? tc("status.done")
+                                    : t(`doneTitle.${run.kind}`)
+                                : run.status === "failed"
+                                  ? t("failed")
+                                  : tKind(run.kind)}
                     </SheetTitle>
                     <SheetDescription className="text-ink-3 text-[13px]">
-                        {headline ?? (live ? t("liveHint") : (runError ?? ""))}
+                        {runSheetView === "history"
+                            ? tg("chooseRun")
+                            : (headline ?? (live ? t("liveHint") : (runError ?? "")))}
                     </SheetDescription>
                 </SheetHeader>
-                {run && (
+                {runSheetView === "history" && <RunHistoryList />}
+                {runSheetView === "detail" && run && (
                     <div className="px-6 pb-6">
                         <div className="border-line-2 mt-2 border-t">
                             {run.steps.map(step => (
@@ -125,6 +133,13 @@ export function ProposalRunSheet() {
                                 </div>
                             ))}
                         </div>
+                        {run.reviewRequest && (
+                            <ReviewGate
+                                key={run.reviewRequest.id}
+                                runId={run.id}
+                                request={run.reviewRequest}
+                            />
+                        )}
                         {run.status === "failed" && runError && (
                             <p role="alert" className="text-danger mt-3 text-[13px]">
                                 {runError}
@@ -132,7 +147,13 @@ export function ProposalRunSheet() {
                         )}
                         <div className="text-ink-3 mt-3 flex items-center justify-between text-xs tabular-nums">
                             <span>
-                                {elapsed ? `${elapsed}` : live ? t("running") : ""}
+                                {elapsed
+                                    ? `${elapsed}`
+                                    : run.status === "waiting"
+                                      ? tg("waiting")
+                                      : live
+                                        ? t("running")
+                                        : ""}
                                 {run.credits > 0
                                     ? ` · ${t("credits", { credits: run.credits })}`
                                     : ""}

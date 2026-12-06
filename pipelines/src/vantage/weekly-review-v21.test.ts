@@ -9,6 +9,7 @@ import { RATED_CRITERIA, type ValidationJudge, type Judgment } from "./validatio
 import { evaluateVantage } from "./validation/evaluate";
 import { outputUnits } from "./validation/input";
 import * as evaluationInputModule from "./validation/input";
+import { fitWeeklyReview } from "./weekly-review-fit";
 import {
     WeeklyReviewDiagnosticError,
     weeklyReviewDiagnosticSnapshot,
@@ -160,6 +161,28 @@ describe("canonical V2.1 contract and admission", () => {
         else if (kind === "input") f.derivation!.inputs[0]!.value = 99000;
         else f.derivation!.inputs[0]!.ref = "doc:other@v1";
         expect(() => validateWeeklyReviewV21(r, input())).toThrow();
+    });
+    it.each([
+        [6, 3, "difference", "−3"],
+        [5, 5, "difference", "TBD"],
+        [120, 3, "sum", "12 of 3 accounts"],
+    ] as const)("rejects and drops the audit derivation %s,%s %s %s", (a, b, op, value) => {
+        const r = report();
+        const i = input();
+        i.sources[0]!.text += ` Exact operands ${a} and ${b}.`;
+        r.keyFigures[0]!.value = value;
+        r.keyFigures[0]!.derivation = {
+            op,
+            inputs: [
+                { ref, value: a },
+                { ref, value: b },
+            ],
+        };
+        expect(() => validateWeeklyReviewV21(r, i)).toThrow("invalid_numeric_derivation");
+        const fitted = fitWeeklyReview(r, i);
+        expect((fitted.result as WeeklyReviewV21).keyFigures).toEqual([]);
+        expect(fitted.record.counts.invalid_numeric_derivation).toBe(1);
+        expect(() => validateWeeklyReviewV21(fitted.result, i)).not.toThrow();
     });
     it.each(["proposedOwner", "proposedDue", "helpRequested"] as const)(
         "rejects unsupported %s",

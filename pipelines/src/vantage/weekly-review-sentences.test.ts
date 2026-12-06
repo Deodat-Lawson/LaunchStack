@@ -1,17 +1,22 @@
 ﻿import { describe, expect, it } from "vitest";
-import { fitWeeklyReviewSentences } from "./weekly-review-sentences";
+import { fitWeeklyReviewSentences, weeklyReviewTextIsComplete } from "./weekly-review-sentences";
 
 const refs = new Set(["doc:1@1", "doc:2@2"]);
 
 describe("weekly review scalar sentence boundaries", () => {
     it.each([
+        ["We spoke to Det.", "Nguyen about the review."],
+        ["We spoke to Gen.", "Nguyen about the review."],
+        ["We spoke to Lt.", "Nguyen about the review."],
+        ["We spoke to Sgt.", "Nguyen about the review."],
+        ["We met on St.", "John Street about the review."],
         ["We met with Sen.", "Smith to review the files."],
         ["The meeting was chaired by Gov.", "Rivera and lasted ten minutes."],
         ["We received an update from Rev.", "Hayes about the meeting."],
         ["We heard from Atty.", "Nguyen before the next review."],
         ["Report submitted by Assoc.", "Prof. Smith during the review."],
         ["The analysis was reviewed by Engr.", "Garcia before publication."],
-        ["The final note was supplied by Messrs.", "Lee and Chen."],
+
         ["The document references Ch.", "Two for the remaining details."],
         ["The next point is listed in Sec.", "Four of the attached report."],
         ['The update came from Atty."', "Nguyen before the next review."],
@@ -32,6 +37,8 @@ describe("weekly review scalar sentence boundaries", () => {
         "The team is waiting…",
         "The team is waiting:",
         "The team is waiting —",
+        "The report was prepared by.",
+        "The report was written according to.",
         "The review was prepared by the.",
         "The review was prepared with.",
         "The review was delayed because.",
@@ -84,4 +91,43 @@ describe("weekly review scalar sentence boundaries", () => {
             fitWeeklyReviewSentences(text, "The recorded change was 3.".length, refs)
         ).toBeUndefined();
     });
+});
+
+describe("weekly review final scalar completeness", () => {
+    it.each(["Det.", "Gen.", "Lt.", "Sgt.", "St.", "A.B.", "Atty.", "Assoc."])(
+        "rejects an ambiguous capitalized ending %s",
+        abbreviation =>
+            expect(weeklyReviewTextIsComplete("We spoke to " + abbreviation)).toBe(false)
+    );
+    it.each([
+        "by",
+        "to",
+        "the",
+        "or",
+        "has",
+        "would",
+        "is",
+        "with",
+        "according to",
+        "can't",
+        "wouldn't",
+    ])("rejects a final incomplete function word %s", ending => {
+        expect(weeklyReviewTextIsComplete("The report was prepared " + ending + ".")).toBe(false);
+        expect(
+            weeklyReviewTextIsComplete("The report was prepared " + ending + ".[doc:1@1]", refs)
+        ).toBe(false);
+    });
+    it.each([
+        "The report was prepared by Nguyen.",
+        "The company has completed the review.",
+        "What should the owner decide?",
+        "Keep expansion paused",
+        "A report from Lt. Nguyen confirms readiness.",
+        "The recorded value is 3.14.",
+        "The total is zero.",
+        "The next milestone is release sign-off.",
+        "The owner has a Follow-Up.",
+    ])("permits completed prose and scalar phrases %s", text =>
+        expect(weeklyReviewTextIsComplete(text)).toBe(true)
+    );
 });

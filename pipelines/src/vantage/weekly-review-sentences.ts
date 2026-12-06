@@ -3,91 +3,44 @@ const citationGroups =
     /\[\[([^\[\]]+)\]\]|\[([^\[\]]+)\]|(?<![\p{L}\p{N}_:@/\-])(?:doc|unit|company):[\p{L}\p{N}_:@/\-]+(?![\p{L}\p{N}_:@/\-]|\.[\p{L}\p{N}_:@/\-])/gu;
 const trailingClosers = /[\p{Pe}\p{Pf}"']+$/u;
 const terminal = /\p{Sentence_Terminal}$/u;
-// ICU can split an abbreviation from its name. Suppress these boundaries even
-// at an apparent sentence end, where keeping the prefix would be uncertain.
-const suppressedAbbreviations = new Set([
-    "adm",
-    "amb",
-    "apt",
-    "asst",
-    "assoc",
-    "atty",
-    "ave",
-    "bldg",
-    "brig",
-    "bros",
-    "capt",
-    "ch",
-    "chap",
-    "cmdr",
-    "col",
-    "comm",
-    "corp",
-    "cpl",
-    "dept",
-    "dist",
-    "dr",
-    "e.g",
-    "ed",
-    "eds",
-    "engr",
-    "eq",
-    "eqs",
-    "esq",
-    "etc",
-    "ex",
-    "fig",
-    "figs",
-    "gen",
-    "gov",
-    "hon",
-    "i.e",
-    "inc",
-    "jr",
-    "ltd",
-    "lt",
-    "maj",
-    "messrs",
-    "mfg",
-    "mme",
-    "mmes",
-    "mr",
-    "mrs",
-    "ms",
-    "msgr",
-    "mx",
-    "no",
-    "nos",
-    "p",
-    "pp",
-    "a.m",
-    "p.m",
-    "pres",
-    "prof",
-    "pt",
-    "pts",
-    "ref",
-    "refs",
-    "rep",
-    "reps",
-    "rev",
-    "rt",
-    "sec",
-    "secs",
-    "sen",
-    "sens",
-    "sgt",
-    "sr",
-    "st",
-    "supt",
-    "univ",
-    "vol",
-    "vols",
-    "vs",
-]);
+// A short capitalized token is ambiguous even when ICU reports a break.
+// Count letters across internal periods so initials follow the same rule.
+const shortCapitalizedToken = /(?:^|[^\p{L}.'\u2019\u2010\u2011-])([\p{Lu}][\p{L}.]*)\.$/u;
 const ambiguousPeriod = /(?:(?:^|[^\p{L}])(?:\p{L}\.)*\p{L}|\.\.)\.$/iu;
-const incompleteEnding =
-    /\b(?:a|an|the|and|or|but|because|although|if|unless|until|whether|while|with|without|from|into|onto|of|to|via)\.$/iu;
+const incompleteLastWords = new Set(
+    (
+        "aboard about above across after against along alongside amid among around as at before behind below beneath beside besides between beyond by concerning considering despite down during except excluding following for from in including inside into like near of off on onto opposite outside over past per regarding round since than through throughout till to toward towards under underneath unlike until up upon versus via with within without " +
+        "a an the " +
+        "and or but nor yet so because although though if unless whether while whereas once lest " +
+        "am is are was were be being been have has had having do does did doing can could may might must shall should will would ought " +
+        "isn't aren't wasn't weren't hasn't haven't hadn't doesn't don't didn't can't couldn't mightn't mustn't shan't shouldn't won't wouldn't"
+    ).split(" ")
+);
+
+function ambiguousAbbreviation(text: string) {
+    const token = shortCapitalizedToken.exec(text)?.[1];
+    return token !== undefined && token.replaceAll(".", "").length <= 5;
+}
+
+/** Check terminal words without requiring labels and scalar phrases to be sentences. */
+export function weeklyReviewTextIsComplete(
+    text: string,
+    frozenRefs: ReadonlySet<string> = new Set()
+) {
+    const prose = knownCitations(text, frozenRefs)
+        .reduceRight(
+            (value, citation) => value.slice(0, citation.start) + value.slice(citation.end),
+            text
+        )
+        .trim()
+        .replace(trailingClosers, "")
+        .trim();
+    if (!prose || /(?:\.\.|\u2026|[:\u2014-])$/u.test(prose) || ambiguousAbbreviation(prose))
+        return false;
+    const lastWord =
+        /([\p{L}]+(?:['\u2019\u2010\u2011-][\p{L}]+)*)[\p{Sentence_Terminal}]*$/u.exec(prose)?.[1];
+    return !lastWord || !incompleteLastWords.has(lastWord.toLowerCase().replaceAll("\u2019", "'"));
+}
 const numberedMarker =
     /(?:^|[\r\n\u2028\u2029])\s*(?:(?:step|item)\s+)?\(?(?:\p{Nd}+(?:\.\p{Nd}+)*|[a-z])\)?[.)]$/iu;
 const lineBreak = /[\r\n\u2028\u2029]/u;
@@ -134,14 +87,12 @@ export function fitWeeklyReviewSentences(
         const segment = item.segment.trimEnd();
         const end = segment.replace(trailingClosers, "");
         const punctuation = item.index + segment.length;
-        const lastWord = /([\p{L}]+(?:\.[\p{L}]+)*)\.$/u.exec(end)?.[1]?.toLowerCase();
         const decimalContinuation =
             /\p{Nd}\.$/u.test(end) && /^\s*\p{Nd}/u.test(prose.slice(punctuation));
         if (
             !terminal.test(end) ||
             ambiguousPeriod.test(end) ||
-            suppressedAbbreviations.has(lastWord ?? "") ||
-            incompleteEnding.test(end) ||
+            !weeklyReviewTextIsComplete(end) ||
             numberedMarker.test(end) ||
             decimalContinuation
         )

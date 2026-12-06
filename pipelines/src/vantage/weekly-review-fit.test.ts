@@ -346,7 +346,7 @@ describe("deterministic weekly review fitting", () => {
     it.each([
         ["sum", 12, 3, "15", "99"],
         ["difference", 12, 3, "9", "15"],
-        ["ratio", 12, 3, "4", "400%"],
+        ["ratio", 12, 3, "4", "4%"],
         ["count", 12, 3, "2", "15"],
     ])(
         "drops an incorrect %s result while retaining the supported one",

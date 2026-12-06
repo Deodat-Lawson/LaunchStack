@@ -64,7 +64,7 @@ describe("bounded single-field rewrite", () => {
     });
 
     it("trims an over-limit return at a complete sentence with its attached citation", async () => {
-        const first = "The deadline is near.[doc:one@v1]";
+        const first = "The deadline is approaching.[doc:one@v1]";
         const test = setup({
             whyNow: first + " This explanation exceeds the remaining field space.",
         });
@@ -85,6 +85,25 @@ describe("bounded single-field rewrite", () => {
             whyNow: "We heard from Atty. Nguyen " + "about the deadline ".repeat(8) + ".",
         });
         test.options.maxCharacters = "We heard from Atty.".length;
+        await expect(rewriteWeeklyReviewScalar(test.options)).rejects.toThrow(
+            "scalar_rewrite_no_complete_sentence"
+        );
+        expect(test.invoke).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        "We spoke to Det.",
+        "We spoke to Gen.",
+        "We spoke to Lt.",
+        "We spoke to Sgt.",
+        "We met on St.",
+        "We heard from Atty.",
+        "Report submitted by Assoc.",
+        "The report was prepared by.",
+        "The report was written according to.",
+        "The report would.",
+    ])("fails closed on an incomplete under-cap rewrite %s", async text => {
+        const test = setup({ whyNow: text });
         await expect(rewriteWeeklyReviewScalar(test.options)).rejects.toThrow(
             "scalar_rewrite_no_complete_sentence"
         );

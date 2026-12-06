@@ -126,7 +126,7 @@ describe("bounded single-field rewrite", () => {
         );
         await vi.advanceTimersByTimeAsync(test.options.timeoutMs);
         await pending;
-        const limits = test.invoke.mock.calls[0]![3] as unknown as { signal: AbortSignal };
+        const limits = test.invoke.mock.calls[0]![3] as { signal: AbortSignal };
         expect(limits.signal.aborted).toBe(true);
         expect(test.invoke).toHaveBeenCalledTimes(1);
         expect(vi.getTimerCount()).toBe(0);

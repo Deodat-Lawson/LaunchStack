@@ -8,6 +8,32 @@
 jest.mock("~/server/db", () => ({ db: {} }));
 
 import { FolderError, descendantPattern, escapeLikeLiteral } from "~/server/folders";
+import { canonicalFolderRows } from "~/lib/folders/canonical";
+
+describe("canonicalFolderRows", () => {
+    it("uses the lowest ID per accepted path independently of row order", () => {
+        const rows = [
+            { id: 9, name: "Plans", restricted: true },
+            { id: 8, name: "Archive", restricted: false },
+            { id: 2, name: "Plans", restricted: false },
+            { id: 1, name: " Plans ", restricted: true },
+        ];
+        const expected = [
+            { id: 8, name: "Archive", restricted: false },
+            { id: 2, name: "Plans", restricted: false },
+        ];
+        expect(canonicalFolderRows(rows)).toEqual(expected);
+        expect(canonicalFolderRows([...rows].reverse())).toEqual(expected);
+    });
+    it("keeps the raw identity of a legacy-only alias for the server to reject safely", () => {
+        expect(
+            canonicalFolderRows([
+                { id: 1, name: " Plans " },
+                { id: 2, name: " Plans " },
+            ])
+        ).toEqual([{ id: 1, name: " Plans " }]);
+    });
+});
 
 describe("escapeLikeLiteral", () => {
     it("escapes percent, underscore, and backslash", () => {

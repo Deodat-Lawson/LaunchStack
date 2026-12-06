@@ -73,7 +73,11 @@ jest.mock("~/lib/storage", () => ({
     },
 }));
 
-const mockCategories = [{ id: 1, name: "General" }];
+const mockCategories = [
+    { id: 9, name: "General" },
+    { id: 4, name: "Archive" },
+    { id: 1, name: "General" },
+];
 const mockCompany = [{ id: 1, name: "TestCo", useUploadThing: false }];
 
 /**
@@ -199,6 +203,10 @@ describe("Feature: local-s3-migration, Property 11: Bootstrap API storage provid
                         new Request("http://localhost/api/employer/upload/bootstrap")
                     );
                     const body = await response.json();
+                    expect(body.categories).toEqual([
+                        { id: "4", name: "Archive", restricted: false },
+                        { id: "1", name: "General", restricted: false },
+                    ]);
 
                     // Must not be an error
                     expect(body.error).toBeUndefined();

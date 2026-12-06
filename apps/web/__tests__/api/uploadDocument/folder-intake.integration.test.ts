@@ -8,7 +8,8 @@ import * as workspaceContext from "~/lib/require-workspace-context";
 import * as audioTranscription from "@launchstack/conversion/audio-transcription";
 import { uploadFile } from "~/lib/storage";
 import { folderGrants, folderSettings, userCompanyMemberships, users } from "~/server/db/schema";
-import { createFolder, deleteFolder, renameFolder } from "~/server/folders";
+import { createFolder, deleteFolder, renameFolder, listFolders } from "~/server/folders";
+import { canonicalFolderRows } from "~/lib/folders/canonical";
 import * as creation from "~/server/services/document-creation";
 import type { Executor } from "~/server/workspace/db-types";
 import { createFolderAs } from "~/server/workspace/folder-actions";
@@ -289,6 +290,39 @@ describeDb("document upload placement and folder mutations", () => {
             expectedFolderId: made.categoryId!,
         });
         expect(response.status).toBe(202);
+    });
+
+    it("offers one canonical legacy duplicate and accepts it until a real folder change", async () => {
+        await fixture.db.insert(category).values({
+            companyId,
+            name: " Browser-duplicates/Evidence ",
+        });
+        const path = await restrictedNestedFolder("Browser-duplicates");
+        await fixture.db.insert(category).values({ companyId, name: path });
+        const rows = await fixture.db
+            .select({ id: category.id, name: category.name })
+            .from(category)
+            .where(eq(category.companyId, companyId))
+            .orderBy(sql`${category.id} DESC`);
+        const offered = canonicalFolderRows(rows).filter(row => row.name === path);
+        expect(offered).toHaveLength(1);
+        const expectedId = Math.min(...rows.filter(row => row.name === path).map(row => row.id));
+        expect(offered[0]!.id).toBe(expectedId);
+        const workspaceOffers = (await listFolders(companyId)).filter(row => row.path === path);
+        expect(workspaceOffers).toHaveLength(1);
+        expect(workspaceOffers[0]!.categoryId).toBe(expectedId);
+        const selection = { expectedFolderId: offered[0]!.id };
+        expect((await upload("duplicate-selected", path, "text/plain", selection)).status).toBe(
+            202
+        );
+        await mockRequestDb.run(mover.db, () => renameFolder(companyId, path, path + "-moved"));
+        const stale = await upload("duplicate-stale", path, "text/plain", selection);
+        expect(stale.status).toBe(409);
+        expect(await stale.json()).toMatchObject({ code: "folder_changed" });
+        expect(await mover.db.select().from(category).where(eq(category.name, path))).toEqual([]);
+        expect(
+            await mover.db.select().from(document).where(eq(document.title, "duplicate-stale"))
+        ).toEqual([]);
     });
 
     it("requires a selected legacy path without a category ID to still exist", async () => {

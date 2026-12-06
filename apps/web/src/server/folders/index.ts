@@ -11,6 +11,7 @@
  */
 
 import { folderSettings, mindmaps } from "~/server/db/schema";
+import { canonicalFolderRows } from "~/lib/folders/canonical";
 import { scopeAllowsCategory, type DocumentScope } from "~/lib/authz/scope-types";
 import { and, eq, inArray, like, or, sql } from "drizzle-orm";
 import { category, document } from "@launchstack/store/schema";
@@ -144,26 +145,21 @@ async function loadFolderTable(companyId: bigint) {
             ),
     ]);
 
+    // Use the same folder identity for access facts and for the picker.
     const persisted = new Map<string, number>();
-    for (const row of rows) persisted.set(normalizeFolderPath(row.name), Number(row.id));
+    for (const row of canonicalFolderRows(rows))
+        persisted.set(normalizeFolderPath(row.name), Number(row.id));
     const documentCounts = new Map<string, number>();
     for (const row of counts) {
         const path = normalizeFolderPath(row.path);
         documentCounts.set(path, (documentCounts.get(path) ?? 0) + Number(row.count));
     }
     const restrictedIds = new Set(restrictedRows.map(row => Number(row.categoryId)));
-    // The id the access rules read for a path: the first row, as
-    // `loadFolderLineage` takes it (the table has no unique (company, name)).
-    const idByPath = new Map<string, number>();
-    for (const row of [...rows].sort((a, b) => Number(a.id) - Number(b.id))) {
-        const path = normalizeFolderPath(row.name);
-        if (!idByPath.has(path)) idByPath.set(path, Number(row.id));
-    }
-    return { persisted, documentCounts, restrictedIds, idByPath };
+    return { persisted, documentCounts, restrictedIds };
 }
 
 function toRecords(table: Awaited<ReturnType<typeof loadFolderTable>>): FolderRecord[] {
-    const { persisted, documentCounts, restrictedIds, idByPath } = table;
+    const { persisted, documentCounts, restrictedIds } = table;
     const restrictedPaths = [...persisted.entries()]
         .filter(([, id]) => restrictedIds.has(id))
         .map(([path]) => path);
@@ -172,7 +168,7 @@ function toRecords(table: Awaited<ReturnType<typeof loadFolderTable>>): FolderRe
         path,
         documentCount: documentCounts.get(path) ?? 0,
         persisted: persisted.has(path),
-        categoryId: idByPath.get(path) ?? null,
+        categoryId: persisted.get(path) ?? null,
         // A restriction covers the folder and everything beneath it.
         restricted: restrictedPaths.some(restricted => isFolderOrDescendant(path, restricted)),
     }));
@@ -211,7 +207,7 @@ export async function listVisibleFolders(
             : all.filter(folder => scopeAllowsCategory(scope, folder.path));
     if (!subject) return visible;
     const facts = await loadFolderAccessFacts(companyId, {
-        idByPath: table.idByPath,
+        idByPath: table.persisted,
         restrictedIds: table.restrictedIds,
     });
     const access = classifyFolders(

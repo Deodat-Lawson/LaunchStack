@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import UploadForm, { type AvailableProviders } from "~/app/employer/upload/UploadForm";
+import { canonicalFolderRows } from "~/lib/folders/canonical";
 
 const CategoryManagement = dynamic(() => import("~/app/employer/upload/CategoryManagement"), {
     ssr: false,
@@ -18,7 +19,7 @@ interface Category {
 }
 
 type CategoryResponse = {
-    id: number;
+    id: { id: number } | null;
     success: boolean;
     name: string;
 };
@@ -74,7 +75,7 @@ export function UploadView({ onDocumentUploaded, embedded = false }: UploadViewP
             if (!res.ok) throw new Error("Failed to fetch upload bootstrap data");
 
             const data = (await res.json()) as UploadBootstrapResponse;
-            setCategories(data.categories);
+            setCategories(canonicalFolderRows(data.categories));
             setIsUploadThingConfigured(data.isUploadThingConfigured);
             setAvailableProviders(data.availableProviders);
             setStorageProvider(data.storageProvider);
@@ -107,11 +108,14 @@ export function UploadView({ onDocumentUploaded, embedded = false }: UploadViewP
                 if (!res.ok) throw new Error("Failed to create category");
 
                 const rawData = (await res.json()) as CategoryResponse;
-                if (rawData.success) {
-                    setCategories(prev => [
-                        ...prev,
-                        { id: rawData.id.toString(), name: rawData.name },
-                    ]);
+                if (rawData.success && rawData.id) {
+                    const categoryId = rawData.id.id;
+                    setCategories(prev =>
+                        canonicalFolderRows([
+                            ...prev,
+                            { id: categoryId.toString(), name: rawData.name },
+                        ])
+                    );
                     toast.success(t("categoryCreated", { name: rawData.name }));
                 } else {
                     toast.error(t("invalidCategory"));

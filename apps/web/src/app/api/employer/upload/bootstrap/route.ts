@@ -8,6 +8,7 @@ import { folderSettings } from "~/server/db/schema";
 import { resolveStorageBackend } from "~/lib/storage";
 import { requireWorkspacePermission } from "~/lib/require-workspace-context";
 import { ocrOverview, type OcrProviderAvailability } from "~/server/ocr-availability";
+import { canonicalFolderRows } from "~/lib/folders/canonical";
 
 type BootstrapCategory = {
     id: string;
@@ -64,7 +65,7 @@ export async function GET(request: Request) {
         ]);
 
         const response: UploadBootstrapResponse = {
-            categories: categoriesRaw.map(item => ({
+            categories: canonicalFolderRows(categoriesRaw).map(item => ({
                 id: String(item.id),
                 name: item.name,
                 restricted: item.restricted != null,

@@ -29,15 +29,25 @@ export async function POST(request: Request) {
 
         // The same create as `POST /api/folders`, with ADR-014's defaults.
         const created = await createFolderAs(ctx.data, validation.data.CategoryName);
-        const [row] = await db
-            .select({ id: category.id })
-            .from(category)
-            .where(and(eq(category.companyId, ctx.data.companyId), eq(category.name, created.path)))
-            .limit(1);
+        const categoryId =
+            created.categoryId ??
+            (
+                await db
+                    .select({ id: category.id })
+                    .from(category)
+                    .where(
+                        and(
+                            eq(category.companyId, ctx.data.companyId),
+                            eq(category.name, created.path)
+                        )
+                    )
+                    .orderBy(category.id)
+                    .limit(1)
+            )[0]?.id;
 
         return NextResponse.json({
             success: true,
-            id: row ? { id: Number(row.id) } : null,
+            id: categoryId === undefined ? null : { id: categoryId },
             name: created.path,
         });
     } catch (error: unknown) {

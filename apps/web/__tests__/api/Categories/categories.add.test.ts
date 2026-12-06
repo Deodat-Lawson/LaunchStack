@@ -24,7 +24,11 @@ jest.mock("~/server/workspace/folder-actions", () => ({ createFolderAs: jest.fn(
 
 jest.mock("~/server/db/index", () => ({
     db: {
-        select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 41 }] }) }) }),
+        select: () => ({
+            from: () => ({
+                where: () => ({ orderBy: () => ({ limit: async () => [{ id: 41 }] }) }),
+            }),
+        }),
     },
 }));
 
@@ -52,13 +56,27 @@ describe("POST /api/Categories/AddCategories", () => {
             path: "Plans",
             created: ["Plans"],
             renamedTo: null,
-            categoryId: 41,
+            categoryId: 17,
         });
 
         const res = await POST(request({ CategoryName: "Plans" }));
 
         expect(res.status).toBe(200);
         expect(createFolderAs).toHaveBeenCalledWith(expect.anything(), "Plans");
+        await expect(res.json()).resolves.toEqual({ success: true, id: { id: 17 }, name: "Plans" });
+    });
+
+    it("uses the canonical lookup for a folder that already existed", async () => {
+        mockCtx("member");
+        jest.mocked(createFolderAs).mockResolvedValue({
+            path: "Plans",
+            created: [],
+            renamedTo: null,
+            categoryId: null,
+        });
+
+        const res = await POST(request({ CategoryName: "Plans" }));
+
         await expect(res.json()).resolves.toEqual({ success: true, id: { id: 41 }, name: "Plans" });
     });
 

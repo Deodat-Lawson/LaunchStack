@@ -35,46 +35,65 @@ describeDb("mailbox cleanup and folder deletion lock order", () => {
         await fixture?.close();
     });
 
+    async function seedMailbox(label: string, path: string) {
+        const [workspace] = await fixture.db
+            .insert(company)
+            .values({ name: label, numberOfEmployees: "1" })
+            .returning();
+        const companyId = BigInt(workspace!.id);
+        await createFolder(companyId, path);
+        const [folder] = await fixture.db
+            .select()
+            .from(category)
+            .where(and(eq(category.companyId, companyId), eq(category.name, path)));
+        const [owner] = await fixture.db
+            .insert(users)
+            .values({
+                companyId,
+                name: label,
+                email: label + "@example.test",
+                userId: label,
+            })
+            .returning();
+        await fixture.db.insert(folderGrants).values({
+            companyId,
+            categoryId: BigInt(folder!.id),
+            principalType: "user",
+            principalId: owner!.id.toString(),
+            level: "manage",
+            grantedBy: label,
+        });
+        const [doc] = await fixture.db
+            .insert(document)
+            .values({
+                companyId,
+                category: path,
+                title: label,
+                url: "https://example.test/mail",
+            })
+            .returning();
+        return { companyId, path, folder: folder!, owner: owner!, doc: doc! };
+    }
+
+    async function waitForBlocker(waitingPid: number, blockingPid: number) {
+        const deadline = Date.now() + 8_000;
+        while (Date.now() < deadline) {
+            const [row] = await fixture.db.execute<{ blocked: boolean }>(
+                sql`SELECT ${blockingPid}::int = ANY(pg_blocking_pids(${waitingPid}::int)) AS blocked`
+            );
+            if (row!.blocked) return true;
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        return false;
+    }
+
     it.each(["offboarding", "late sweep"] as const)(
         "%s locks categories before waiting for a document and serializes a folder delete",
         async operation => {
-            const [workspace] = await fixture.db
-                .insert(company)
-                .values({ name: operation, numberOfEmployees: "1" })
-                .returning();
-            const companyId = BigInt(workspace!.id);
-            const path = "Gmail/owner@example.test";
-            await createFolder(companyId, path);
-            const [folder] = await fixture.db
-                .select()
-                .from(category)
-                .where(and(eq(category.companyId, companyId), eq(category.name, path)));
-            const [owner] = await fixture.db
-                .insert(users)
-                .values({
-                    companyId,
-                    name: operation,
-                    email: operation + "@example.test",
-                    userId: operation,
-                })
-                .returning();
-            await fixture.db.insert(folderGrants).values({
-                companyId,
-                categoryId: BigInt(folder!.id),
-                principalType: "user",
-                principalId: owner!.id.toString(),
-                level: "manage",
-                grantedBy: operation,
-            });
-            const [doc] = await fixture.db
-                .insert(document)
-                .values({
-                    companyId,
-                    category: path,
-                    title: operation,
-                    url: "https://example.test/mail",
-                })
-                .returning();
+            const { companyId, path, folder, owner, doc } = await seedMailbox(
+                operation,
+                "Gmail/owner@example.test"
+            );
             const holder = await fixture.createSession();
             const cleaner = await fixture.createSession();
             const deleter = await fixture.createSession();
@@ -92,33 +111,21 @@ describeDb("mailbox cleanup and folder deletion lock order", () => {
                 );
                 expect(holding!.pid).not.toBe(cleaning!.pid);
                 await holder.db.transaction(async tx => {
-                    await tx.select().from(document).where(eq(document.id, doc!.id)).for("update");
+                    await tx.select().from(document).where(eq(document.id, doc.id)).for("update");
                     cleanup = mockRequestDb.run(cleaner.db, () =>
                         operation === "offboarding"
                             ? cleaner.db.transaction(inner =>
-                                  closePersonalConnections(inner, companyId, BigInt(owner!.id))
+                                  closePersonalConnections(inner, companyId, BigInt(owner.id))
                               )
                             : sweepMailboxOfClosedConnection(companyId, 999999, path)
                     );
-                    const deadline = Date.now() + 8_000;
-                    let blocked = false;
-                    while (Date.now() < deadline) {
-                        const [row] = await fixture.db.execute<{ blocked: boolean }>(
-                            sql`SELECT ${holding!.pid}::int = ANY(pg_blocking_pids(${cleaning!.pid}::int)) AS blocked`
-                        );
-                        if (row!.blocked) {
-                            blocked = true;
-                            break;
-                        }
-                        await new Promise(resolve => setTimeout(resolve, 10));
-                    }
-                    expect(blocked).toBe(true);
+                    expect(await waitForBlocker(cleaning!.pid, holding!.pid)).toBe(true);
                     const probe = await tx
                         .transaction(inner =>
                             inner
                                 .select()
                                 .from(category)
-                                .where(eq(category.id, folder!.id))
+                                .where(eq(category.id, folder.id))
                                 .for("key share", { noWait: true })
                         )
                         .then(
@@ -130,19 +137,7 @@ describeDb("mailbox cleanup and folder deletion lock order", () => {
                     deletion = mockRequestDb
                         .run(deleter.db, () => deleteFolder(companyId, path))
                         .catch((error: unknown) => error);
-                    const deleteDeadline = Date.now() + 8_000;
-                    let deleteBlocked = false;
-                    while (Date.now() < deleteDeadline) {
-                        const [row] = await fixture.db.execute<{ blocked: boolean }>(
-                            sql`SELECT ${cleaning!.pid}::int = ANY(pg_blocking_pids(${deleting!.pid}::int)) AS blocked`
-                        );
-                        if (row!.blocked) {
-                            deleteBlocked = true;
-                            break;
-                        }
-                        await new Promise(resolve => setTimeout(resolve, 10));
-                    }
-                    expect(deleteBlocked).toBe(true);
+                    expect(await waitForBlocker(deleting!.pid, cleaning!.pid)).toBe(true);
                 });
                 expect(await cleanup).toMatchObject({ documents: 1, folders: 1 });
                 expect(await deletion).toBeInstanceOf(FolderError);
@@ -150,6 +145,72 @@ describeDb("mailbox cleanup and folder deletion lock order", () => {
             } finally {
                 await Promise.allSettled([cleanup, deletion]);
                 await Promise.all([holder.close(), cleaner.close(), deleter.close()]);
+            }
+        }
+    );
+    it.each(["offboarding", "late sweep"] as const)(
+        "folder delete commits before %s enters mailbox cleanup",
+        async operation => {
+            const { companyId, path, folder, owner, doc } = await seedMailbox(
+                "delete-first-" + operation,
+                "Gmail/delete-first@example.test"
+            );
+            const deleter = await fixture.createSession();
+            const cleaner = await fixture.createSession();
+            let entered!: () => void;
+            let release!: () => void;
+            const locked = new Promise<void>(resolve => {
+                entered = resolve;
+            });
+            const resume = new Promise<void>(resolve => {
+                release = resolve;
+            });
+            let deletion: Promise<unknown> | undefined;
+            let cleanup: Promise<unknown> | undefined;
+            try {
+                const [deleting] = await deleter.db.execute<{ pid: number }>(
+                    sql`SELECT pg_backend_pid() AS pid`
+                );
+                const [cleaning] = await cleaner.db.execute<{ pid: number }>(
+                    sql`SELECT pg_backend_pid() AS pid`
+                );
+                expect(deleting!.pid).not.toBe(cleaning!.pid);
+                deletion = mockRequestDb.run(deleter.db, () =>
+                    deleteFolder(companyId, path, async () => {
+                        // The real operation holds namespace, category and document locks here.
+                        entered();
+                        await resume;
+                    })
+                );
+                await Promise.race([
+                    locked,
+                    deletion.then(() => {
+                        throw new Error("Delete did not reach its lock barrier");
+                    }),
+                ]);
+                cleanup = mockRequestDb.run(cleaner.db, () =>
+                    operation === "offboarding"
+                        ? cleaner.db.transaction(tx =>
+                              closePersonalConnections(tx, companyId, BigInt(owner.id))
+                          )
+                        : sweepMailboxOfClosedConnection(companyId, 999999, path)
+                );
+                expect(await waitForBlocker(cleaning!.pid, deleting!.pid)).toBe(true);
+                release();
+                expect(await deletion).toMatchObject({ movedDocuments: 1, deletedFolders: 1 });
+                expect(await cleanup).toMatchObject({ documents: 0, folders: 0 });
+                const [remaining] = await fixture.db
+                    .select()
+                    .from(document)
+                    .where(eq(document.id, doc.id));
+                expect(remaining?.category).toBe("Gmail");
+                expect(
+                    await fixture.db.select().from(category).where(eq(category.id, folder.id))
+                ).toEqual([]);
+            } finally {
+                release();
+                await Promise.allSettled([deletion, cleanup]);
+                await Promise.all([deleter.close(), cleaner.close()]);
             }
         }
     );

@@ -19,6 +19,8 @@ import { and, eq, inArray, notInArray, or, sql, type AnyColumn, type SQL } from 
 
 import { category, document } from "@launchstack/store/schema";
 import { db } from "~/server/db";
+import { normalizeFolderPath } from "~/lib/folders/path";
+import { loadCanonicalFolderRows } from "~/server/workspace/folder-rows";
 import {
     documentGrants,
     documentSettings,
@@ -160,10 +162,24 @@ export async function resolveDocumentScope(subject: ScopeSubject): Promise<Docum
 
     const grantedCategories: string[] = [];
     const deniedCategories: string[] = [];
+    const aliases = restrictedFolders.filter(
+        folder => folder.name !== normalizeFolderPath(folder.name)
+    );
+    const canonicalAliases = new Set(
+        (
+            await loadCanonicalFolderRows(
+                db,
+                subject.companyId,
+                aliases.map(folder => normalizeFolderPath(folder.name))
+            )
+        ).map(folder => String(folder.id))
+    );
     for (const f of restrictedFolders) {
-        (grantedFolderIds.has(f.categoryId.toString()) ? grantedCategories : deniedCategories).push(
-            f.name
-        );
+        const paths = grantedFolderIds.has(f.categoryId.toString())
+            ? grantedCategories
+            : deniedCategories;
+        paths.push(f.name);
+        if (canonicalAliases.has(String(f.categoryId))) paths.push(normalizeFolderPath(f.name));
     }
 
     const allowedDocumentIds: number[] = [];
@@ -279,9 +295,23 @@ async function reachInGrants(
             .where(and(eq(documentGrants.companyId, companyId), reaches(documentGrants))),
     ]);
     const folders = new Set<string>();
+    const aliases = folderRows.filter(folder => folder.name !== normalizeFolderPath(folder.name));
+    const canonicalAliases = new Set(
+        (
+            await loadCanonicalFolderRows(
+                db,
+                companyId,
+                aliases.map(folder => normalizeFolderPath(folder.name))
+            )
+        ).map(folder => String(folder.id))
+    );
     for (const row of folderRows) {
         if (restricted.restrictedFolderIds.has(row.categoryId.toString())) continue;
-        if (principalMatches(row, principal)) folders.add(row.name);
+        if (principalMatches(row, principal)) {
+            folders.add(row.name);
+            if (canonicalAliases.has(String(row.categoryId)))
+                folders.add(normalizeFolderPath(row.name));
+        }
     }
     const documents = new Map<number, string | null>();
     for (const row of documentRows) {

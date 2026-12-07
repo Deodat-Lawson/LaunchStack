@@ -34,6 +34,7 @@ import {
 
 import { recordActivity } from "./activity";
 import { forbidden, notFound } from "./errors";
+import { loadCanonicalFolderRows } from "./folder-rows";
 import { notifyShared } from "./notifications";
 import {
     activeMemberPrincipals,
@@ -155,12 +156,8 @@ export async function getFolderAccess(
 }
 
 async function findFolderByPath(companyId: bigint, path: string): Promise<FolderRef | null> {
-    const [row] = await db
-        .select({ id: category.id, name: category.name })
-        .from(category)
-        .where(and(eq(category.companyId, companyId), eq(category.name, path)))
-        .limit(1);
-    return row ? { id: Number(row.id), name: row.name } : null;
+    const [row] = await loadCanonicalFolderRows(db, companyId, [path]);
+    return row ?? null;
 }
 
 /**

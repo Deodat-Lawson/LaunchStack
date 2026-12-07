@@ -12,8 +12,9 @@
 
 import { folderSettings, mindmaps } from "~/server/db/schema";
 import { canonicalFolderRows } from "~/lib/folders/canonical";
+import { loadCanonicalFolderRows } from "~/server/workspace/folder-rows";
 import { scopeAllowsCategory, type DocumentScope } from "~/lib/authz/scope-types";
-import { and, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, eq, like, or, sql } from "drizzle-orm";
 import { category, document } from "@launchstack/store/schema";
 
 import type { Copy } from "~/i18n/copy";
@@ -263,6 +264,22 @@ export async function lockFolderNamespace(tx: Tx, companyId: bigint, paths: stri
 /** A folder operation locks category rows in ID order, then documents in ID order, then ACL/default rows. */
 async function lockMutationCategories(tx: Tx, companyId: bigint, path: string, to?: string) {
     await lockFolderNamespace(tx, companyId, to ? [path, to] : [path]);
+    const rows = await tx
+        .select({ id: category.id, name: category.name })
+        .from(category)
+        .where(eq(category.companyId, companyId));
+    if (
+        canonicalFolderRows(rows).some(
+            row =>
+                row.name !== normalizeFolderPath(row.name) && isFolderOrDescendant(row.name, path)
+        )
+    ) {
+        // These mutations rewrite exact string prefixes. Rewriting documents
+        // without their canonical category could detach them from its ACL.
+        throw new FolderError("legacy_folder_path", 409, {
+            key: "sources.server.folders.legacyPathCannotChange",
+        });
+    }
     return tx
         .select({ name: category.name })
         .from(category)
@@ -286,12 +303,9 @@ async function lockMutationDocuments(tx: Tx, companyId: bigint, path: string) {
 async function ensureFolderRows(tx: Tx, companyId: bigint, path: string): Promise<string[]> {
     const wanted = [...folderAncestors(path), path];
     const present = new Set(
-        (
-            await tx
-                .select({ name: category.name })
-                .from(category)
-                .where(and(eq(category.companyId, companyId), inArray(category.name, wanted)))
-        ).map(row => normalizeFolderPath(row.name))
+        (await loadCanonicalFolderRows(tx, companyId, wanted)).map(row =>
+            normalizeFolderPath(row.name)
+        )
     );
     const missing = wanted.filter(candidate => !present.has(candidate));
     if (missing.length > 0) {
@@ -368,7 +382,7 @@ export async function renameFolder(
                 key: "sources.server.folders.notFound",
             });
         }
-        if (existing.has(to)) {
+        if (existing.has(to) || (await loadCanonicalFolderRows(tx, companyId, [to])).length) {
             throw new FolderError("folder_exists", 409, {
                 key: "sources.folderDialog.alreadyExists",
                 values: { name: to.split(FOLDER_SEPARATOR).pop() ?? to },

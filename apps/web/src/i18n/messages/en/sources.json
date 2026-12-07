@@ -1183,6 +1183,7 @@
       "bothPathsRequired": "Both the current and the new folder path are required.",
       "cycle": "A folder can't be moved into itself.",
       "notFound": "Folder not found.",
+      "legacyPathCannotChange": "This folder or one of its subfolders uses a legacy path and cannot be moved or deleted.",
       "unfiledCantMove": "\"{unfiled}\" can't be renamed or moved.",
       "unfiledCantDelete": "\"{unfiled}\" can't be deleted.",
       "nameTaken": "That name is already used. Try another.",

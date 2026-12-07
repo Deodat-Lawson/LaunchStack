@@ -25,7 +25,7 @@ describe("canonicalFolderRows", () => {
         expect(canonicalFolderRows(rows)).toEqual(expected);
         expect(canonicalFolderRows([...rows].reverse())).toEqual(expected);
     });
-    it("keeps the raw identity of a legacy-only alias for the server to reject safely", () => {
+    it("keeps the lowest ID when a normalized path has only legacy spellings", () => {
         expect(
             canonicalFolderRows([
                 { id: 1, name: " Plans " },

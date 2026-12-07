@@ -26,6 +26,7 @@ import {
     users,
 } from "~/server/db/schema";
 import { folderAncestors, normalizeFolderPath } from "~/lib/folders/path";
+import { canonicalFolderRows } from "~/lib/folders/canonical";
 
 import {
     documentAccessFrom,
@@ -210,15 +211,14 @@ export async function loadFolderAccessFacts(
             .where(eq(folderGrants.companyId, companyId)),
     ]);
 
-    let idByPath = known?.idByPath;
-    if (!idByPath) {
-        const map = new Map<string, number>();
-        for (const row of rows ?? []) {
-            const path = normalizeFolderPath(row.name);
-            if (!map.has(path)) map.set(path, Number(row.id));
-        }
-        idByPath = map;
-    }
+    const idByPath =
+        known?.idByPath ??
+        new Map(
+            canonicalFolderRows(rows ?? []).map(row => [
+                normalizeFolderPath(row.name),
+                Number(row.id),
+            ])
+        );
     const restrictedIds =
         known?.restrictedIds ?? new Set((restricted ?? []).map(r => Number(r.categoryId)));
     return { idByPath, restrictedIds, grantsByFolder: groupGrants(grants, "categoryId") };

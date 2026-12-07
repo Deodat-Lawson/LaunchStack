@@ -44,6 +44,7 @@ import {
 import { isPersonalMailboxPath } from "~/server/services/connectors/mailboxes";
 
 import type { Executor } from "./db-types";
+import { loadCanonicalFolderRows } from "./folder-rows";
 import { loadDocumentFacts, loadFolderLineage, type GrantFact } from "./item-access";
 
 /** The person a default is applied for. */
@@ -62,17 +63,8 @@ async function folderIdsByPath(
     companyId: bigint,
     paths: readonly string[]
 ): Promise<Map<string, bigint>> {
-    if (paths.length === 0) return new Map();
-    const rows = await executor
-        .select({ id: category.id, name: category.name })
-        .from(category)
-        .where(and(eq(category.companyId, companyId), inArray(category.name, [...paths])));
-    const out = new Map<string, bigint>();
-    for (const row of rows.sort((a, b) => a.id - b.id)) {
-        const key = normalizeFolderPath(row.name);
-        if (!out.has(key)) out.set(key, BigInt(row.id));
-    }
-    return out;
+    const rows = await loadCanonicalFolderRows(executor, companyId, paths);
+    return new Map(rows.map(row => [normalizeFolderPath(row.name), BigInt(row.id)]));
 }
 
 async function grantFolderManage(

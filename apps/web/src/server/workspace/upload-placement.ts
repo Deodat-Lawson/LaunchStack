@@ -10,7 +10,14 @@ import {
     uploadFolderChanged,
 } from "~/server/folders";
 import type { Tx } from "./db-types";
-import { accessSubject, folderAccessFrom, levelAtLeast, loadFolderLineage } from "./item-access";
+import { loadCanonicalFolderRows } from "./folder-rows";
+import {
+    accessSubject,
+    folderAccessFrom,
+    levelAtLeast,
+    loadFolderLineageFromRows,
+    type FolderFact,
+} from "./item-access";
 import { applyDocumentCreationDefaults, applyNewUploadTreeDefaults } from "./ownership";
 
 export interface UploadPlacement {
@@ -30,7 +37,7 @@ function accessDenied() {
 
 async function requireFolderEdit(
     actor: WorkspaceContext,
-    lineage: Awaited<ReturnType<typeof loadFolderLineage>>,
+    lineage: readonly FolderFact[],
     executor: Tx
 ) {
     const subject = await accessSubject(actor, executor);
@@ -53,26 +60,49 @@ export async function prepareUploadPlacement(
 ): Promise<UploadPlacement> {
     const path = normalizeFolderPath(rawPath);
     const paths = [...folderAncestors(path), path];
+    const lineagePaths = [...paths].reverse();
     const expectedPath = normalizeFolderPath(selection.expectedFolderPath ?? path);
+    const { expectedFolderId } = selection;
     const enforceSelection =
-        selection.expectedFolderId !== undefined ||
+        expectedFolderId !== undefined ||
         selection.expectedFolderPath !== undefined ||
         selection.expectExistingFolder === true;
     if (enforceSelection && !paths.includes(expectedPath)) throw uploadFolderChanged();
     // A legacy folder can exist solely through a descendant or document. Read
     // that evidence and the ACL lineage from the same preflight snapshot.
-    const { lineage, implicit, implied } = await db.transaction(
+    const { rows, lineage, implicit, implied } = await db.transaction(
         async tx => {
-            const lineage = await loadFolderLineage(actor.companyId, path, tx);
+            const selected =
+                expectedFolderId === undefined
+                    ? []
+                    : await tx
+                          .select({ id: category.id, name: category.name })
+                          .from(category)
+                          .where(
+                              and(
+                                  eq(category.companyId, actor.companyId),
+                                  eq(category.id, expectedFolderId)
+                              )
+                          );
+            if (
+                expectedFolderId !== undefined &&
+                (!selected[0] || normalizeFolderPath(selected[0].name) !== expectedPath)
+            )
+                throw uploadFolderChanged();
+            const rows = await loadCanonicalFolderRows(tx, actor.companyId, paths, selected);
+            const lineage = await loadFolderLineageFromRows(tx, lineagePaths, rows);
             const implicit = isUnfiledFolder(path)
                 ? []
                 : lineage.filter(folder => folder.categoryId === null).map(folder => folder.path);
             const implied = await folderPathsInUse(tx, actor.companyId, implicit, true);
+            // A stored legacy descendant also implies its normalized parents.
+            const impliedByRows = rows.flatMap(row => folderAncestors(row.name));
+            for (const parent of impliedByRows) implied.add(parent);
             if (enforceSelection) {
                 const selectedId = lineage.find(folder => folder.path === expectedPath)?.categoryId;
                 if (
-                    selection.expectedFolderId !== undefined
-                        ? selectedId !== selection.expectedFolderId
+                    expectedFolderId !== undefined
+                        ? selectedId !== expectedFolderId
                         : !isUnfiledFolder(expectedPath) &&
                           !selectedId &&
                           !implied.has(expectedPath)
@@ -80,37 +110,60 @@ export async function prepareUploadPlacement(
                     throw uploadFolderChanged();
             }
             await requireFolderEdit(actor, lineage, tx);
-            return { lineage, implicit, implied };
+            return { rows, lineage, implicit, implied };
         },
         { isolationLevel: "repeatable read", accessMode: "read only" }
     );
-    const newTree = implicit.includes(paths[0]!) && !implied.has(paths[0]!);
+    const root = paths[0]!;
+    const newTree = implicit.includes(root) && !implied.has(root);
 
     return {
         async beforeInsert(tx) {
-            // Existing paths use ordinary shared row locks. The extra namespace
-            // lock protects absent names while a new or legacy implied path is materialized.
-            if (implicit.length) await lockFolderNamespace(tx, actor.companyId, [path]);
-            const locked = await tx
-                .select({ id: category.id, name: category.name })
-                .from(category)
-                .where(and(eq(category.companyId, actor.companyId), inArray(category.name, paths)))
-                .orderBy(category.id)
-                .for("share");
-            // As in loadFolderLineage, the lowest ID governs legacy duplicate names.
+            // An absent exact name can gain a canonical row. Serialize guarded
+            // creators in that namespace before taking any category row locks.
+            if (implicit.length || rows.some(row => row.name !== normalizeFolderPath(row.name)))
+                await lockFolderNamespace(tx, actor.companyId, [path]);
+            // Include the submitted ID in the ordered lineage locks so a
+            // real rename or delete cannot race registration.
+            const locked = rows.length
+                ? await tx
+                      .select({ id: category.id, name: category.name })
+                      .from(category)
+                      .where(
+                          and(
+                              eq(category.companyId, actor.companyId),
+                              inArray(
+                                  category.id,
+                                  rows.map(row => row.id)
+                              )
+                          )
+                      )
+                      .orderBy(category.id)
+                      .for("share")
+                : [];
+            const lockedPaths = new Map(locked.map(row => [row.id, normalizeFolderPath(row.name)]));
             if (
-                (selection.expectedFolderId !== undefined &&
-                    !locked.some(
-                        row => row.id === selection.expectedFolderId && row.name === expectedPath
-                    )) ||
+                expectedFolderId !== undefined &&
+                lockedPaths.get(expectedFolderId) !== expectedPath
+            )
+                throw uploadFolderChanged();
+            const currentRows = await loadCanonicalFolderRows(tx, actor.companyId, paths, locked);
+            const currentIds = new Map(
+                currentRows.map(row => [normalizeFolderPath(row.name), row.id])
+            );
+            if (
                 lineage.some(
                     folder =>
-                        (locked.find(row => row.name === folder.path)?.id ?? null) !==
-                        folder.categoryId
+                        (currentIds.get(folder.path) ?? null) !== folder.categoryId ||
+                        (folder.categoryId !== null &&
+                            lockedPaths.get(folder.categoryId) !== folder.path)
                 )
             )
                 throw uploadFolderChanged();
             const currentImplied = await folderPathsInUse(tx, actor.companyId, implicit, true);
+            for (const row of locked) {
+                for (const parent of folderAncestors(row.name)) currentImplied.add(parent);
+            }
             if (implicit.some(p => currentImplied.has(p) !== implied.has(p)))
                 throw uploadFolderChanged();
 
@@ -118,7 +171,7 @@ export async function prepareUploadPlacement(
             if (!current || current.userPk !== actor.userPk) throw accessDenied();
             await requireFolderEdit(
                 current,
-                await loadFolderLineage(actor.companyId, path, tx),
+                await loadFolderLineageFromRows(tx, lineagePaths, locked),
                 tx
             );
             if (implicit.length) {

@@ -10,6 +10,7 @@ import { uploadFile } from "~/lib/storage";
 import { folderGrants, folderSettings, userCompanyMemberships, users } from "~/server/db/schema";
 import { createFolder, deleteFolder, renameFolder, listFolders } from "~/server/folders";
 import { canonicalFolderRows } from "~/lib/folders/canonical";
+import { normalizeFolderPath } from "~/lib/folders/path";
 import * as creation from "~/server/services/document-creation";
 import type { Executor } from "~/server/workspace/db-types";
 import { createFolderAs } from "~/server/workspace/folder-actions";
@@ -297,6 +298,9 @@ describeDb("document upload placement and folder mutations", () => {
             companyId,
             name: " Browser-duplicates/Evidence ",
         });
+        await fixture.db
+            .insert(category)
+            .values({ companyId, name: "Browser-duplicates/Evidence" });
         const path = await restrictedNestedFolder("Browser-duplicates");
         await fixture.db.insert(category).values({ companyId, name: path });
         const rows = await fixture.db
@@ -311,6 +315,12 @@ describeDb("document upload placement and folder mutations", () => {
         const workspaceOffers = (await listFolders(companyId)).filter(row => row.path === path);
         expect(workspaceOffers).toHaveLength(1);
         expect(workspaceOffers[0]!.categoryId).toBe(expectedId);
+        const duplicateId = rows.find(row => row.name === path && row.id !== expectedId)!.id;
+        const noncanonical = await upload("duplicate-other-id", path, "text/plain", {
+            expectedFolderId: duplicateId,
+        });
+        expect(noncanonical.status).toBe(409);
+        expect(await noncanonical.json()).toMatchObject({ code: "folder_changed" });
         const selection = { expectedFolderId: offered[0]!.id };
         expect((await upload("duplicate-selected", path, "text/plain", selection)).status).toBe(
             202
@@ -323,6 +333,173 @@ describeDb("document upload placement and folder mutations", () => {
         expect(
             await mover.db.select().from(document).where(eq(document.title, "duplicate-stale"))
         ).toEqual([]);
+    });
+
+    it.each(
+        ["spaces", "separators"].flatMap(spelling =>
+            (["rename", "delete", "replace"] as const).map(operation => ({ spelling, operation }))
+        )
+    )(
+        "accepts an unchanged legacy-only $spelling selection and rejects a later $operation",
+        async ({ spelling, operation }) => {
+            const parent = "Legacy-id-" + spelling + "-" + operation;
+            await createFolder(companyId, parent);
+            const storedName =
+                spelling === "spaces" ? ` ${parent} / Evidence  files ` : `${parent}//Evidence/`;
+            const path = normalizeFolderPath(storedName);
+            const [selected] = await fixture.db
+                .insert(category)
+                .values({ companyId, name: storedName })
+                .returning();
+            await fixture.db.insert(folderSettings).values({
+                companyId,
+                categoryId: BigInt(selected!.id),
+                visibility: "restricted",
+                updatedBy: "uploader",
+            });
+            await fixture.db.insert(folderGrants).values({
+                companyId,
+                categoryId: BigInt(selected!.id),
+                principalType: "user",
+                principalId: userPk.toString(),
+                level: "manage",
+                grantedBy: "uploader",
+            });
+            const choices = (await listFolders(companyId)).filter(row => row.path === path);
+            expect(choices).toHaveLength(1);
+            expect(choices[0]!.categoryId).toBe(selected!.id);
+            const selection = {
+                expectedFolderId: choices[0]!.categoryId!,
+                expectedFolderPath: path,
+                expectExistingFolder: true,
+            };
+            const acceptedTitle = parent + "-accepted";
+            expect((await upload(acceptedTitle, path, "text/plain", selection)).status).toBe(202);
+            const [saved] = await mover.db
+                .select({ category: document.category })
+                .from(document)
+                .where(eq(document.title, acceptedTitle));
+            expect(normalizeFolderPath(saved!.category)).toBe(path);
+            expect(await mover.db.select().from(category).where(eq(category.name, path))).toEqual(
+                []
+            );
+            // A path-only rewrite cannot move the raw category with the new
+            // document. It must leave both in place with the same audience.
+            await expect(renameFolder(companyId, path, path + "-moved")).rejects.toMatchObject({
+                code: "legacy_folder_path",
+            });
+            await expect(deleteFolder(companyId, path)).rejects.toMatchObject({
+                code: "legacy_folder_path",
+            });
+            const [stillFiled] = await mover.db
+                .select({ category: document.category })
+                .from(document)
+                .where(eq(document.title, acceptedTitle));
+            expect(stillFiled).toEqual(saved);
+
+            createLifecycle.mockImplementationOnce(async (params, tx) => {
+                // Commit the selected row's real change after preflight, through
+                // a separate backend, before registration takes its row locks.
+                await mover.db.transaction(async writer => {
+                    if (operation === "rename") {
+                        await writer
+                            .update(category)
+                            .set({ name: path + "-moved" })
+                            .where(eq(category.id, selected!.id));
+                    } else {
+                        await writer.delete(category).where(eq(category.id, selected!.id));
+                        if (operation === "replace")
+                            await writer.insert(category).values({ companyId, name: storedName });
+                    }
+                });
+                return realLifecycle(params, tx);
+            });
+            const rejectedTitle = parent + "-rejected";
+            const rejected = await upload(rejectedTitle, path, "text/plain", selection);
+            expect(rejected.status).toBe(409);
+            expect(await rejected.json()).toMatchObject({ code: "folder_changed" });
+            expect(await mover.db.select().from(category).where(eq(category.name, path))).toEqual(
+                []
+            );
+            expect(
+                await mover.db.select().from(document).where(eq(document.title, rejectedTitle))
+            ).toEqual([]);
+        }
+    );
+
+    it("keeps the canonical legacy ID when only its stored spelling changes", async () => {
+        const path = "Legacy alias";
+        const [first, second] = await fixture.db
+            .insert(category)
+            .values([
+                { companyId, name: " Legacy  alias " },
+                { companyId, name: "/Legacy alias/" },
+            ])
+            .returning();
+        const choices = (await listFolders(companyId)).filter(row => row.path === path);
+        expect(choices).toHaveLength(1);
+        expect(choices[0]!.categoryId).toBe(first!.id);
+        const stale = await upload("noncanonical-legacy-alias", path, "text/plain", {
+            expectedFolderId: second!.id,
+        });
+        expect(stale.status).toBe(409);
+        expect(await stale.json()).toMatchObject({ code: "folder_changed" });
+
+        createLifecycle.mockImplementationOnce(async (params, tx) => {
+            await mover.db
+                .update(category)
+                .set({ name: "Legacy   alias" })
+                .where(eq(category.id, first!.id));
+            return realLifecycle(params, tx);
+        });
+        const accepted = await upload("canonical-legacy-alias", path, "text/plain", {
+            expectedFolderId: first!.id,
+        });
+        expect(accepted.status).toBe(202);
+        expect(await mover.db.select().from(category).where(eq(category.name, path))).toEqual([]);
+    });
+
+    it("uses an existing legacy root for creation defaults and subsequent selections", async () => {
+        const path = "Legacy Root";
+        const storedName = " Legacy  Root ";
+        const [folder] = await fixture.db
+            .insert(category)
+            .values({ companyId, name: storedName })
+            .returning();
+        const response = await upload("legacy-root-file", path, "text/plain", {
+            expectedFolderId: folder!.id,
+        });
+        expect(response.status).toBe(202);
+        expect(await createFolderAs(mockActor, path)).toMatchObject({
+            created: [],
+            categoryId: folder!.id,
+        });
+        expect(await fixture.db.select().from(category).where(eq(category.name, path))).toEqual([]);
+    });
+
+    it("keeps the audience of a tree implied by a legacy-only selected descendant", async () => {
+        const root = "Legacy ancestor";
+        const path = root + "/Evidence";
+        const [folder] = await fixture.db
+            .insert(category)
+            .values({ companyId, name: " Legacy ancestor // Evidence " })
+            .returning();
+        const response = await upload("legacy-implied-parent-file", path, "text/plain", {
+            expectedFolderId: folder!.id,
+        });
+        expect(response.status).toBe(202);
+        const [materialized] = await fixture.db
+            .select()
+            .from(category)
+            .where(eq(category.name, root));
+        expect(materialized).toBeDefined();
+        expect(
+            await fixture.db
+                .select()
+                .from(folderSettings)
+                .where(eq(folderSettings.categoryId, BigInt(materialized!.id)))
+        ).toEqual([]);
+        expect(await fixture.db.select().from(category).where(eq(category.name, path))).toEqual([]);
     });
 
     it("requires a selected legacy path without a category ID to still exist", async () => {

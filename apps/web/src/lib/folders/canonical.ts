@@ -1,6 +1,6 @@
 import { compareFolderPaths, normalizeFolderPath } from "./path";
 
-/** Prefer exact canonical names, then the lowest ID used by the server's lookup. */
+/** For each normalized path, prefer exact spelling, then the lowest ID in that group. */
 export function canonicalFolderRows<T extends { id: number | string; name: string }>(
     rows: readonly T[]
 ): T[] {

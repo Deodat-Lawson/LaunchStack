@@ -24,7 +24,7 @@
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
-import { category, company, documentVersions } from "@launchstack/store/schema";
+import { company, documentVersions } from "@launchstack/store/schema";
 import { db } from "~/server/db";
 import {
     documentGrants,
@@ -44,6 +44,7 @@ import {
 import { folderAncestors, normalizeFolderPath } from "~/lib/folders/path";
 
 import type { Executor } from "./db-types";
+import { loadCanonicalFolderRows } from "./folder-rows";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -292,16 +293,17 @@ export async function loadFolderLineage(
 ): Promise<FolderFact[]> {
     const path = normalizeFolderPath(rawPath);
     const paths = [path, ...folderAncestors(path).reverse()];
-    const rows = await executor
-        .select({ id: category.id, name: category.name })
-        .from(category)
-        .where(and(eq(category.companyId, companyId), inArray(category.name, paths)));
-    // The category table has no unique (company, name); the first row wins.
-    const idByPath = new Map<string, number>();
-    for (const row of rows.sort((a, b) => a.id - b.id)) {
-        const key = normalizeFolderPath(row.name);
-        if (!idByPath.has(key)) idByPath.set(key, Number(row.id));
-    }
+    const rows = await loadCanonicalFolderRows(executor, companyId, paths);
+    return loadFolderLineageFromRows(executor, paths, rows);
+}
+
+/** Read audience facts for the already resolved folder identities. */
+export async function loadFolderLineageFromRows(
+    executor: Executor,
+    paths: readonly string[],
+    rows: readonly { id: number; name: string }[]
+): Promise<FolderFact[]> {
+    const idByPath = new Map(rows.map(row => [normalizeFolderPath(row.name), row.id]));
     const ids = [...idByPath.values()].map(id => BigInt(id));
     const [settings, grants] =
         ids.length === 0

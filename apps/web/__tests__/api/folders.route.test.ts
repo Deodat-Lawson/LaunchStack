@@ -56,11 +56,11 @@ jest.mock("~/server/workspace/activity", () => ({
 jest.mock("~/lib/authz/audit", () => ({
     recordAuditEvent: jest.fn().mockResolvedValue(undefined),
 }));
-// folder-actions looks a created folder's id up for the feed; no row here.
+// folder-actions resolves the folder ID for the feed; no row here.
 jest.mock("~/server/db", () => ({
     db: {
         select: () => ({
-            from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [] }) }) }),
+            from: () => ({ where: async () => [] }),
         }),
     },
 }));

@@ -408,4 +408,88 @@ describeDb("resolveDocumentScope (integration)", () => {
             "Plan",
         ]);
     });
+
+    it("preserves a canonical legacy folder audience on raw and normalized documents", async () => {
+        const { folderSettings, folderGrants } = await import("~/server/db/schema");
+        const [folder] = await test.db
+            .insert(category)
+            .values({
+                companyId: ids.companyId,
+                name: " Legacy // Private ",
+            })
+            .returning();
+        await test.db.insert(folderSettings).values({
+            companyId: ids.companyId,
+            categoryId: BigInt(folder!.id),
+            visibility: "restricted",
+            updatedBy: "auth_owner",
+        });
+        await test.db.insert(folderGrants).values({
+            companyId: ids.companyId,
+            categoryId: BigInt(folder!.id),
+            principalType: "user",
+            principalId: ids.financeMember.toString(),
+            level: "view",
+            grantedBy: "auth_owner",
+        });
+        await test.db.insert(document).values([
+            {
+                companyId: ids.companyId,
+                title: "Legacy raw",
+                url: "local://legacy-raw",
+                category: folder!.name,
+            },
+            {
+                companyId: ids.companyId,
+                title: "Legacy normalized",
+                url: "local://legacy-normalized",
+                category: "Legacy/Private",
+            },
+        ]);
+        const memberTitles = await visibleTitles(ids.member, "member");
+        expect(memberTitles).not.toContain("Legacy raw");
+        expect(memberTitles).not.toContain("Legacy normalized");
+        expect(await visibleTitles(ids.financeMember, "member")).toEqual(
+            expect.arrayContaining(["Legacy raw", "Legacy normalized"])
+        );
+    });
+
+    it("does not extend a noncanonical alias grant into a normalized restricted folder", async () => {
+        const { folderSettings, folderGrants } = await import("~/server/db/schema");
+        const [exact] = await test.db
+            .insert(category)
+            .values({
+                companyId: ids.companyId,
+                name: "Legacy/Private/Shared",
+            })
+            .returning();
+        const [alias] = await test.db
+            .insert(category)
+            .values({
+                companyId: ids.companyId,
+                name: " Legacy // Private / Shared ",
+            })
+            .returning();
+        await test.db.insert(folderSettings).values({
+            companyId: ids.companyId,
+            categoryId: BigInt(exact!.id),
+            visibility: "restricted",
+            updatedBy: "auth_owner",
+        });
+        await test.db.insert(folderGrants).values({
+            companyId: ids.companyId,
+            categoryId: BigInt(alias!.id),
+            principalType: "user",
+            principalId: ids.member.toString(),
+            level: "view",
+            grantedBy: "auth_owner",
+        });
+        await test.db.insert(document).values({
+            companyId: ids.companyId,
+            title: "Canonical private child",
+            url: "local://canonical-child",
+            category: "Legacy/Private/Shared",
+        });
+        expect(await visibleTitles(ids.member, "member")).not.toContain("Canonical private child");
+    });
 });

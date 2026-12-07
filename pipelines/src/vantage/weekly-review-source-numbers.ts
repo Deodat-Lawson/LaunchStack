@@ -10,9 +10,9 @@ const insensitiveWords = (words: string[]) =>
 type Unit = string;
 type Decimal = { coefficient: bigint; precision: number; unit: Unit; scale?: bigint };
 type Fraction = { numerator: bigint; denominator: bigint };
-const currency = String.raw`(?:\p{Sc}|(?:${currencyCodes})(?![\p{L}_]))`;
-const percentage = String.raw`(?:%|(?:${insensitiveWords(["percent", "pct"])})(?![\p{L}\p{N}_]))`;
-const scale = String.raw`(?:${insensitiveWords(["thousand", "million", "billion", "bn", "k", "m"])})(?![\p{L}\p{N}_])`;
+const currency = String.raw`(?:\p{Sc}|(?:${currencyCodes})(?![\p{L}]))`;
+const percentage = String.raw`(?:%|(?:${insensitiveWords(["percent", "pct"])})(?![\p{L}\p{N}]))`;
+const scale = String.raw`(?:${insensitiveWords(["thousand", "million", "billion", "bn", "k", "m"])})(?![\p{L}\p{N}])`;
 const digits = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+`;
 const numericValue = new RegExp(
     String.raw`^(?<open>\()?[ ]*(?<sign>[+\u2212-])?(?<currency>${currency})?[ ]*(?<digits>${digits})(?:[ ]*(?<scale>${scale}))?(?:[ ]*(?<percent>${percentage})|[ ]*(?<trailingCurrency>${currency}))?[ ]*(?<close>\))?$`,
@@ -21,7 +21,7 @@ const numericValue = new RegExp(
 // A source token spans the entire number, including accounting parentheses and
 // affixes. Malformed suffixes and adjacent arithmetic stay in the span so the
 // parser cannot mistake a valid-looking fragment for exact evidence.
-const sourceDigits = String.raw`(?:\d+(?:(?:[.,+/:\u2044\u2215]|[ ]+)\d+)*|\.\d+)`;
+const sourceDigits = String.raw`(?:\d+|\.\d+)(?:(?:[.,_+/:\u2044\u2215]|[ ]+)\d+)*`;
 const sourcePrefix = String.raw`(?:[+\u2212\p{Sc}-][ ]*|(?:${currencyCodes})[ ]*)*`;
 const rangeWords = insensitiveWords(["to", "through"]);
 const conjunction = insensitiveWords(["and"]);
@@ -34,56 +34,45 @@ const unsupportedUnits = insensitiveWords([
     "percentage point",
     "percentage points",
 ]);
-const sourceSuffix = String.raw`(?:[ ]*(?:${scale}|${percentage}|${currency}|(?:${unsupportedUnits})(?![\p{L}\p{N}_]))|(?!(?:${rangeWords}|${conjunction})(?![\p{L}_]))[\p{L}\p{N}_]+)*`;
+const sourceSuffix = String.raw`(?:[ ]*(?:${scale}|${percentage}|${currency}|(?:${unsupportedUnits})(?![\p{L}\p{N}]))|(?!(?:${rangeWords}|${conjunction})(?![\p{L}]))[\p{L}\p{N}]+)*`;
 const sourceNumber = String.raw`(?:\([ ]*)?${sourcePrefix}${sourceDigits}${sourceSuffix}(?:[ ]*\))?`;
 const sourceExpression = String.raw`${sourceNumber}(?:[ ]*[/\u2044\u2215\u00d7\u00b7*^][ ]*${sourceNumber})*`;
-const sourceValue = new RegExp(
-    String.raw`(?<![\p{L}\p{N}_,.+\u2212\p{Sc}(/:\p{Pd}\u2044\u2215])${sourceExpression}`,
-    "gu"
-);
-const followingValue = new RegExp(sourceExpression, "uy");
+const sourceValue = new RegExp(sourceExpression, "gu");
+const punctuation = String.raw`[^\p{L}\p{N}]*`;
 const rangeConnector = new RegExp(
-    String.raw`\s*(?:[\p{Pd}\u2212]|(?:${rangeWords})(?![\p{L}_]))\s*`,
-    "uy"
+    String.raw`^${punctuation}(?:[\p{Pd}\u2212/\u2044\u2215\u00d7\u00b7*^]|(?:${rangeWords})(?![\p{L}]))${punctuation}$`,
+    "u"
 );
-const betweenConnector = /\s*and(?![\p{L}_])\s*/iuy;
-const betweenPrefix = /(?<![\p{L}\p{N}_])between\s*$/iu;
+const betweenConnector = new RegExp(String.raw`^${punctuation}and${punctuation}$`, "iu");
+const betweenPrefix = new RegExp(String.raw`(?<![\p{L}\p{N}])between${punctuation}$`, "iu");
 const unsupportedContinuation = new RegExp(
-    String.raw`^(?:[\p{L}\p{N}_%]|[.,+/:\u2044\u2215]\d|[ ]+\d|[ ]*[\u00d7\u00b7*^/\u2044\u2215]|[ ]+(?:thousand|million|billion|trillion|basis points?|bps|per cent|percentage points?))`,
+    String.raw`^(?:[\p{L}\p{N}%]|[.,_+/:\u2044\u2215]\d|[ ]+\d|[ ]*[\u00d7\u00b7*^/\u2044\u2215]|[ ]+(?:thousand|million|billion|trillion|basis points?|bps|per cent|percentage points?))`,
     "iu"
 );
 
-function readSourceToken(text: string, pattern: RegExp) {
-    const match = pattern.exec(text);
-    return (
-        match && {
-            start: match.index,
-            end: pattern.lastIndex,
-            number: parseNumber(match[0]),
-        }
-    );
-}
-
-function connectedSourceEnd(
-    text: string,
-    token: NonNullable<ReturnType<typeof readSourceToken>>
-): number {
-    let nextEnd = token.end;
-    betweenConnector.lastIndex = token.end;
-    let conjunction = betweenConnector.exec(text);
-    if (conjunction && !betweenPrefix.test(text.slice(0, token.start))) conjunction = null;
-    // The connector is scoped to the gap between whole numeric tokens. A
-    // malformed endpoint still makes the compound span unsafe as exact evidence.
-    while (true) {
-        rangeConnector.lastIndex = nextEnd;
-        const connector = conjunction ?? rangeConnector.exec(text);
-        if (!connector) return nextEnd;
-        followingValue.lastIndex = connector.index + connector[0].length;
-        const next = readSourceToken(text, followingValue);
-        if (!next) return nextEnd;
-        nextEnd = next.end;
-        conjunction = null;
+function sourceTokens(text: string) {
+    // Discover every complete numeric-shaped span first. A disallowed word
+    // attachment can invalidate its own token without hiding a range endpoint.
+    const tokens = [...text.matchAll(sourceValue)].map(match => ({
+        start: match.index,
+        end: match.index + match[0].length,
+        prefixEnd: match.index + /^[^\p{L}\p{N}]*/u.exec(match[0])![0].length,
+        number: /[\p{L}\p{N}]$/u.test(text.slice(0, match.index))
+            ? undefined
+            : parseNumber(match[0]),
+        range: false,
+    }));
+    for (let index = 1; index < tokens.length; index++) {
+        const previous = tokens[index - 1]!;
+        const next = tokens[index]!;
+        // Include the next token's punctuation prefix because a hyphen range
+        // connector can otherwise look like the sign of its second endpoint.
+        const gap = text.slice(previous.end, next.prefixEnd);
+        const between =
+            betweenConnector.test(gap) && betweenPrefix.test(text.slice(0, previous.start));
+        if (rangeConnector.test(gap) || between) previous.range = next.range = true;
     }
+    return tokens;
 }
 
 function normalizeSpaces(text: string): string {
@@ -149,20 +138,11 @@ export function weeklyReviewSourceNumber(text: string, value: number): Decimal |
     if (!expected) return;
     const declared = decimalFraction(expected);
     const normalized = normalizeSpaces(text);
-    const tokens = new RegExp(sourceValue);
     let result: Decimal | undefined;
-    for (
-        let token = readSourceToken(normalized, tokens);
-        token;
-        token = readSourceToken(normalized, tokens)
-    ) {
-        const connectedEnd = connectedSourceEnd(normalized, token);
-        if (connectedEnd > token.end) {
-            tokens.lastIndex = connectedEnd;
-            continue;
-        }
+    for (const token of sourceTokens(normalized)) {
         const source = token.number;
-        if (!source || unsupportedContinuation.test(normalized.slice(token.end))) continue;
+        if (token.range || !source || unsupportedContinuation.test(normalized.slice(token.end)))
+            continue;
         const actual = decimalFraction(source);
         const absolute = actual.numerator < 0n ? -actual.numerator : actual.numerator;
         if (absolute > BigInt(Number.MAX_SAFE_INTEGER) * actual.denominator) continue;

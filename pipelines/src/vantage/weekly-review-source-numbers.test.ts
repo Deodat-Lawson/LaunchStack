@@ -163,6 +163,8 @@ describe("closed numeric grammar and arithmetic", () => {
         ["2026-12-06", -12],
         ["2026-12-06", 12],
         ["1,23", 123],
+        ["1_000", 1],
+        ["1_000", 0],
         ["3.5x", 3.5],
         ["3 basis points", 3],
         ["3 per cent", 3],
@@ -245,12 +247,74 @@ describe("closed numeric grammar and arithmetic", () => {
     const rangeConnectors = [
         ["en dash", "", "\u2013"],
         ["em dash", "", " \u2014 "],
+        ["nonbreaking hyphen", "", "\u2011"],
         ["hyphen", "", "-"],
         ["spaced hyphen", "", " - "],
+        ["minus connector", "", " \u2212 "],
         ["to", "", " to "],
         ["through", "", "\u00a0Through\u202f"],
         ["between and", "Between ", " and "],
+        ["fraction slash", "", "/"],
+        ["fraction solidus", "", "\u2044"],
+        ["division solidus", "", "\u2215"],
     ] as const;
+    const boundaryPunctuation = [
+        ...Array.from({ length: 94 }, (_, index) => String.fromCharCode(index + 33)).filter(
+            character => !/[\p{L}\p{N}]/u.test(character)
+        ),
+        "\u2013",
+        "\u2014",
+        "\u2011",
+        "\u2212",
+        "\u2018",
+        "\u2019",
+        "\u201c",
+        "\u201d",
+        "\u3001",
+        "\u3002",
+        "\uff1a",
+        "\uff1b",
+        "\u3010",
+        "\u3011",
+    ];
+    it.each(rangeConnectors)(
+        "excludes endpoints with punctuation boundaries around %s ranges",
+        (_name, prefix, join) => {
+            const orientations = rangeEndpointPairs.flatMap(pair => [pair, [...pair].reverse()]);
+            for (const [[left, leftValues], [right, rightValues]] of orientations) {
+                for (const mark of boundaryPunctuation) {
+                    for (const [leftPrefix, leftSuffix, rightPrefix, rightSuffix] of [
+                        [mark, "", "", ""],
+                        ["", mark, "", ""],
+                        [mark, mark, "", ""],
+                        ["", "", mark, ""],
+                        ["", "", "", mark],
+                        ["", "", mark, mark],
+                        [mark, mark, mark, mark],
+                    ]) {
+                        const source = `Forecast:${prefix}${leftPrefix}${left}${leftSuffix}${join}${rightPrefix}${right}${rightSuffix}.`;
+                        for (const value of [...leftValues, ...rightValues]) {
+                            expect(contains(source, value), `${source} supplies ${value}`).toBe(
+                                false
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    );
+    it("excludes an accounting range immediately after a colon", () => {
+        expect(contains("Forecast:($4) to ($3).", -4)).toBe(false);
+        expect(contains("Forecast:($4) to ($3).", -3)).toBe(false);
+    });
+    it.each([":", ";", ",", "[", "]", "{", "}", '"', "'", "|", "_", "!", "?", "\u2013", "\uff1a"])(
+        "recognizes an independent exact quantity at punctuation boundary %j",
+        mark => {
+            for (const text of [`Count${mark}3`, `Count ${mark}3`, `Count${mark}3${mark}`]) {
+                expect(contains(text, 3), text).toBe(true);
+            }
+        }
+    );
     it.each(rangeConnectors)(
         "excludes both parsed endpoints joined by %s",
         (_name, prefix, join) => {

@@ -227,6 +227,40 @@ test("the sidebar opens the week selected in This Week and marks the reader acti
 
 test.each([
     {
+        locale: "en",
+        guidance: "This saved brief can no longer be opened. Generate a new brief to continue.",
+        back: "Back to This week",
+    },
+    {
+        locale: "zh-CN",
+        guidance: "此简报已无法打开。请重新生成简报后继续。",
+        back: "返回本周",
+    },
+] as const)(
+    "an unreadable archived brief shows regeneration guidance in $locale",
+    async ({ locale, guidance, back }) => {
+        serve(acceptedBrief(), { code: "source_snapshot_regeneration_required", status: 409 });
+        const thisWeek = renderWithLocale(<ThisWeekScreen week={week} />, locale);
+        const previewAlert = await screen.findByRole("alert");
+        expect(previewAlert).toHaveTextContent(guidance);
+        expect(within(previewAlert).queryByRole("button")).not.toBeInTheDocument();
+        expect(screen.queryByText("Weekly launch approvals")).not.toBeInTheDocument();
+        thisWeek.unmount();
+
+        renderWithLocale(<WeeklyBriefScreen week={week} reportId={reportId} />, locale);
+        const readerAlert = await screen.findByRole("alert");
+        expect(readerAlert).toHaveTextContent(guidance);
+        expect(within(readerAlert).queryByRole("button")).not.toBeInTheDocument();
+        expect(screen.queryByRole("article")).not.toBeInTheDocument();
+        const returnLink = screen.getByRole("link", { name: back });
+        expect(
+            new URL(returnLink.getAttribute("href")!, "http://localhost").searchParams.get("at")
+        ).toBe("/?week=" + week);
+    }
+);
+
+test.each([
+    {
         code: "review_not_found",
         status: 404,
         message: "This report is no longer available in this workspace.",

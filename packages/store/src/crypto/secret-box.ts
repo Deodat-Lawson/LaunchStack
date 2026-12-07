@@ -70,6 +70,14 @@ export class CiphertextDecodeError extends Error {
     }
 }
 
+/** A complete envelope could not authenticate with the resolved key and context. */
+export class CiphertextAuthenticationError extends CiphertextDecodeError {
+    constructor() {
+        super("Ciphertext authentication failed");
+        this.name = "CiphertextAuthenticationError";
+    }
+}
+
 function resolveKey(version: number): Buffer {
     const ring = ringSlot.get();
     const raw = ring?.keys[version] ?? (version === CURRENT_KEY_VERSION ? keySlot.get() : null);
@@ -137,12 +145,8 @@ export function decryptSecret(ciphertext: string, context?: string): string {
     try {
         const decrypted = Buffer.concat([decipher.update(body), decipher.final()]);
         return decrypted.toString("utf8");
-    } catch (err) {
-        throw new CiphertextDecodeError(
-            err instanceof Error
-                ? `Failed to decrypt secret: ${err.message}`
-                : "Failed to decrypt secret"
-        );
+    } catch {
+        throw new CiphertextAuthenticationError();
     }
 }
 

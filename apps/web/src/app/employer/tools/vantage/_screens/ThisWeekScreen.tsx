@@ -238,7 +238,11 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                         {data.loadError ? (
                             <InlineError
                                 message={errorText(data.loadError)}
-                                onRetry={() => void data.reload()}
+                                onRetry={
+                                    data.loadError === "source_snapshot_regeneration_required"
+                                        ? undefined
+                                        : () => void data.reload()
+                                }
                             />
                         ) : null}
                         {data.contextError ? (

@@ -1,6 +1,7 @@
 import { createCipheriv } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+    CiphertextAuthenticationError,
     CiphertextDecodeError,
     configureSecretBox,
     decryptSecret,
@@ -34,13 +35,39 @@ describe("secret box persisted compatibility", () => {
         const { ciphertext } = encryptSecret("evidence", context);
         expect(decryptSecret(ciphertext, context)).toBe("evidence");
         expect(() => decryptSecret(ciphertext, "company:1/owner:2/run:4")).toThrow(
-            CiphertextDecodeError
+            CiphertextAuthenticationError
         );
+        expect(() => decryptSecret(ciphertext)).toThrow(CiphertextAuthenticationError);
         expect(() => decryptSecret(ciphertext)).toThrow(CiphertextDecodeError);
         const bytes = Buffer.from(ciphertext, "base64");
         bytes[0] = 3;
         expect(() => decryptSecret(bytes.toString("base64"), context)).toThrow(
             CiphertextDecodeError
+        );
+    });
+
+    it("distinguishes authentication failure from malformed envelopes and key configuration", () => {
+        configureSecretBox({ key: newKey });
+        const { ciphertext } = encryptSecret("saved-report", "report-context");
+        const malformed = Buffer.from(ciphertext, "base64");
+        malformed[0] = 3;
+        for (const value of ["short", malformed.toString("base64")]) {
+            let rejected: unknown;
+            try {
+                decryptSecret(value, "report-context");
+            } catch (error) {
+                rejected = error;
+            }
+            expect(rejected).toBeInstanceOf(CiphertextDecodeError);
+            expect(rejected).not.toBeInstanceOf(CiphertextAuthenticationError);
+        }
+        configureSecretBox({ key: "invalid-key" });
+        expect(() => decryptSecret(ciphertext, "report-context")).toThrow(CiphertextDecodeError);
+        configureSecretBox({ key: undefined });
+        expect(() => decryptSecret(ciphertext, "report-context")).toThrow(MissingSecretsKeyError);
+        configureSecretBox({ key: oldKey.toString("base64") });
+        expect(() => decryptSecret(ciphertext, "report-context")).toThrow(
+            CiphertextAuthenticationError
         );
     });
 

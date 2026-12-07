@@ -236,6 +236,9 @@ describe("canonical V2.1 contract and admission", () => {
         ["sum", "This is a 3-4 account range.", [3], "3", "unsupported_derivation_input"],
         ["sum", "This is a 3 – 4 account range.", [4], "4", "unsupported_derivation_input"],
         ["sum", "This is a 3 to 4 account range.", [3], "3", "unsupported_derivation_input"],
+        ["sum", "Forecast:($4) to ($3).", [-4], "($4)", "unsupported_derivation_input"],
+        ["sum", "Forecast:($4) to ($3).", [-3], "($3)", "unsupported_derivation_input"],
+        ["sum", "Balance:[$4].", [4], "$4", null],
         [
             "sum",
             "The balance forecast ranges from ($4) to ($3).",

@@ -8,7 +8,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { priceUsage, type ChatProviderAttemptUsageIdentity } from "@launchstack/llm";
 import { createSlot } from "@launchstack/runtime/slot";
-import { decryptSecret, encryptSecret } from "@launchstack/store/crypto";
+import {
+    CiphertextAuthenticationError,
+    decryptSecret,
+    encryptSecret,
+} from "@launchstack/store/crypto";
 import {
     calculateWeeklyReviewBudget,
     WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES,
@@ -764,12 +768,18 @@ export function createWeeklyReviewRepository(
         const row = await rowFor(query, actor, id);
         if (row.status !== "accepted") throw new WeeklyReviewConflict("review_not_accepted", 404);
         await authority(query, actor, dependenciesOf(row), phase);
-        const payload = parseStoredReport(
-            decryptSecret(
+        let plaintext: string;
+        try {
+            plaintext = decryptSecret(
                 String(row.ciphertext),
                 "vantage-report:" + actor.companyId + ":" + actor.userId + ":" + id
-            )
-        );
+            );
+        } catch (error) {
+            if (error instanceof CiphertextAuthenticationError)
+                throw new WeeklyReviewConflict(SOURCE_SNAPSHOT_REGENERATION_REQUIRED);
+            throw error;
+        }
+        const payload = parseStoredReport(plaintext);
         if (
             payload.id !== id ||
             payload.companyId !== actor.companyId ||

@@ -782,7 +782,7 @@
       "requiredContext": "Choose the required company documents in Context before generating a review.",
       "sourceAccess": "You can no longer open one of this report's sources. Ask the document owner for access.",
       "sourceChanged": "A source or your access has changed. Refresh and try again.",
-      "sourceSnapshotRegenerate": "This brief uses an older source snapshot. Generate a new brief to continue.",
+      "sourceSnapshotRegenerate": "This saved brief can no longer be opened. Generate a new brief to continue.",
       "sourceVersion": "A selected document version is no longer available. Update the selection in Context.",
       "companyAudience": "A required company document is not available to the whole workspace. Ask an administrator to review it.",
       "notAdmitted": "The new report did not pass quality checks, so your previous report is still shown.",

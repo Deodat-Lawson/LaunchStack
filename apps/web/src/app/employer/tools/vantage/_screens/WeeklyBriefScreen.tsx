@@ -67,7 +67,14 @@ export function WeeklyBriefScreen({
                     ) : null}
                 </div>
                 {loadError ? (
-                    <InlineError message={errorText(loadError)} onRetry={() => void reload()} />
+                    <InlineError
+                        message={errorText(loadError)}
+                        onRetry={
+                            loadError === "source_snapshot_regeneration_required"
+                                ? undefined
+                                : () => void reload()
+                        }
+                    />
                 ) : null}
                 {loading && !review ? (
                     <div aria-busy="true" className="space-y-4">

@@ -44,7 +44,6 @@ import {
 import { isPersonalMailboxPath } from "~/server/services/connectors/mailboxes";
 
 import type { Executor } from "./db-types";
-import { loadCanonicalFolderRows } from "./folder-rows";
 import { loadDocumentFacts, loadFolderLineage, type GrantFact } from "./item-access";
 
 /** The person a default is applied for. */
@@ -63,8 +62,17 @@ async function folderIdsByPath(
     companyId: bigint,
     paths: readonly string[]
 ): Promise<Map<string, bigint>> {
-    const rows = await loadCanonicalFolderRows(executor, companyId, paths);
-    return new Map(rows.map(row => [normalizeFolderPath(row.name), BigInt(row.id)]));
+    if (paths.length === 0) return new Map();
+    const rows = await executor
+        .select({ id: category.id, name: category.name })
+        .from(category)
+        .where(and(eq(category.companyId, companyId), inArray(category.name, [...paths])));
+    const out = new Map<string, bigint>();
+    for (const row of rows) {
+        const key = normalizeFolderPath(row.name);
+        if (!out.has(key)) out.set(key, BigInt(row.id));
+    }
+    return out;
 }
 
 async function grantFolderManage(
@@ -181,21 +189,48 @@ export async function applyDocumentCreationDefaults(
 ): Promise<void> {
     const newDocIds = docs.map(d => Number(d.id));
     for (const doc of docs) {
-        const id = BigInt(doc.id);
-        await grantDocumentManage(executor, owner, id);
-        if (isUnfiledFolder(doc.category)) {
-            await executor
-                .insert(documentSettings)
-                .values({
-                    documentId: id,
-                    companyId: owner.companyId,
-                    restricted: true,
-                    updatedBy: owner.authUserId,
-                })
-                .onConflictDoNothing();
-        } else {
+        await applyDocumentAccessDefaults(executor, owner, doc);
+        if (!isUnfiledFolder(doc.category)) {
             await claimNewFolderPath(executor, owner, normalizeFolderPath(doc.category), newDocIds);
         }
+    }
+}
+
+/** Assign access defaults without materializing any folder rows. */
+export async function applyDocumentAccessDefaults(
+    executor: Executor,
+    owner: OwnerRef,
+    doc: { id: number | bigint; category: string | null },
+    legacyFolderGrants?: readonly GrantFact[]
+): Promise<void> {
+    const id = BigInt(doc.id);
+    await grantDocumentManage(executor, owner, id);
+    if (legacyFolderGrants === undefined && !isUnfiledFolder(doc.category)) return;
+
+    await executor
+        .insert(documentSettings)
+        .values({
+            documentId: id,
+            companyId: owner.companyId,
+            restricted: true,
+            updatedBy: owner.authUserId,
+        })
+        .onConflictDoNothing();
+    const grants = mergeGrants(legacyFolderGrants ?? []);
+    if (grants.length) {
+        await executor
+            .insert(documentGrants)
+            .values(
+                grants.map(grant => ({
+                    companyId: owner.companyId,
+                    documentId: id,
+                    principalType: grant.principalType,
+                    principalId: grant.principalId,
+                    level: grant.level,
+                    grantedBy: grant.grantedBy ?? owner.authUserId,
+                }))
+            )
+            .onConflictDoNothing();
     }
 }
 

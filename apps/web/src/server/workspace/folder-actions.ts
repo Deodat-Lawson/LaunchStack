@@ -17,6 +17,9 @@
  * may since have been renamed or deleted.
  */
 
+import { and, eq } from "drizzle-orm";
+
+import { category } from "@launchstack/store/schema";
 import { recordAuditEvent } from "~/lib/authz/audit";
 import { scopeAllowsCategory } from "~/lib/authz/scope-types";
 import { folderLeafName, folderParentPath, normalizeFolderPath } from "~/lib/folders/path";
@@ -58,8 +61,12 @@ async function folderIdOf(
     companyId: bigint,
     path: string
 ): Promise<number | null> {
-    const [row] = await loadCanonicalFolderRows(executor, companyId, [path]);
-    return row?.id ?? null;
+    const [row] = await executor
+        .select({ id: category.id })
+        .from(category)
+        .where(and(eq(category.companyId, companyId), eq(category.name, path)))
+        .limit(1);
+    return row ? Number(row.id) : null;
 }
 
 /**
@@ -96,15 +103,15 @@ export async function createFolderAs(
     let categoryId: number | null = null;
     const result = await createFolder(ctx.companyId, path, async (tx, paths) => {
         await applyFolderCreationDefaults(tx, owner, paths);
-        const targetId = await folderIdOf(tx, ctx.companyId, path);
-        categoryId = targetId;
+        const [uploadFolder] = await loadCanonicalFolderRows(tx, ctx.companyId, [path]);
+        categoryId = uploadFolder?.id ?? null;
         if (paths.length > 0) {
             await recordActivity(tx, {
                 companyId: ctx.companyId,
                 actorUserId: ctx.authUserId,
                 verb: "created_folder",
                 targetType: "folder",
-                targetId,
+                targetId: await folderIdOf(tx, ctx.companyId, path),
                 targetLabel: folderLeafName(path),
                 targetPath: path,
             });

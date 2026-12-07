@@ -15,7 +15,7 @@
  * Gated like the other integration suites: runs only when
  * LAUNCHSTACK_TEST_DATABASE_URL (or DATABASE_URL) points at a local server.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { category, company } from "@launchstack/store/schema";
 import type { DbClient } from "@launchstack/store/client";
@@ -28,6 +28,33 @@ jest.mock("~/server/db", () => ({
         if (!mockActiveDb) throw new Error("test database not ready");
         return mockActiveDb;
     },
+}));
+jest.mock("~/server/engine", () => ({ getEngine: () => undefined }));
+jest.mock("~/env", () => ({ env: { server: {}, client: {} } }));
+jest.mock("~/server/services/connectors/gmail/connections", () => ({
+    getGmailAccessToken: jest.fn(async () => "fixture-access-token"),
+}));
+jest.mock("~/server/services/microsoft/connections", () => ({
+    getMicrosoftAccessToken: jest.fn(async () => "fixture-access-token"),
+    markMicrosoftConnectionRevoked: jest.fn(),
+}));
+jest.mock("~/server/services/connectors/gmail/sink", () => ({
+    createGmailSink: jest.fn(async () => ({
+        store: jest.fn(() => {
+            throw new Error("the empty mailbox has no items to store");
+        }),
+    })),
+    listKnownSourceIds: jest.fn(async () => []),
+    markMissingDocuments: jest.fn(),
+}));
+jest.mock("~/server/services/connectors/outlook/sink", () => ({
+    createOutlookSink: jest.fn(async () => ({
+        store: jest.fn(() => {
+            throw new Error("the empty mailbox has no items to store");
+        }),
+    })),
+    listKnownSourceIds: jest.fn(async () => []),
+    markMissingDocuments: jest.fn(),
 }));
 
 const describeDb =
@@ -178,4 +205,144 @@ describeDb("connector private folders (integration)", () => {
         expect(await visibleFolders("ben")).toContain("Shared");
         expect(await visibleFolders("ben")).not.toContain(claimed.path);
     });
+
+    it.each([
+        { provider: "gmail", root: "Gmail" },
+        { provider: "outlook", root: "Outlook" },
+    ] as const)(
+        "$provider sync creates exact mailbox rows beside legacy spellings and applies privacy settings",
+        async ({ provider, root }) => {
+            const {
+                connectorConnections,
+                folderGrants,
+                folderSettings,
+                gmailSyncScope,
+                gmailSyncState,
+                outlookSyncScope,
+                outlookSyncState,
+            } = await import("~/server/db/schema");
+            const accountEmail = `ada-${provider}@acme.test`;
+            const path = `${root}/${accountEmail}`;
+            const legacy = await test.db
+                .insert(category)
+                .values([
+                    { companyId, name: `${root} ` },
+                    { companyId, name: `${root} /${accountEmail} ` },
+                ])
+                .returning();
+            const [connection] = await test.db
+                .insert(connectorConnections)
+                .values({
+                    companyId,
+                    provider,
+                    providerAccountId: accountEmail,
+                    providerAccountEmail: accountEmail,
+                    grantedByUserId: pk.ada!,
+                    ownerUserId: pk.ada!,
+                    scopes: provider === "gmail" ? "gmail.readonly" : "Mail.Read",
+                    status: "active",
+                })
+                .returning();
+            const scope = provider === "gmail" ? gmailSyncScope : outlookSyncScope;
+            await test.db.insert(scope).values({
+                connectionId: connection!.id,
+                kind: provider === "gmail" ? "label" : "folder",
+                value: "inbox",
+                name: "Inbox",
+            });
+
+            const requestedPaths: string[] = [];
+            const realFetch = global.fetch;
+            global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+                const url = new URL(input instanceof Request ? input.url : String(input));
+                requestedPaths.push(url.pathname);
+                if (url.origin === "https://gmail.googleapis.com") {
+                    if (url.pathname.endsWith("/profile"))
+                        return Response.json({ emailAddress: accountEmail, historyId: "1" });
+                    if (url.pathname.endsWith("/labels"))
+                        return Response.json({ labels: [{ id: "inbox", name: "Inbox" }] });
+                    if (url.pathname.endsWith("/threads")) return Response.json({ threads: [] });
+                }
+                if (url.origin === "https://graph.microsoft.com") {
+                    if (url.pathname === "/v1.0/me")
+                        return Response.json({ id: accountEmail, mail: accountEmail });
+                    if (url.pathname === "/v1.0/me/mailFolders/inbox/messages/delta")
+                        return Response.json({
+                            value: [],
+                            "@odata.deltaLink": `${url.origin}${url.pathname}?cursor=1`,
+                        });
+                }
+                throw new Error(`Unexpected mailbox fixture request ${url.origin}${url.pathname}`);
+            });
+            try {
+                const result =
+                    provider === "gmail"
+                        ? await (
+                              await import("~/server/services/connectors/gmail/sync-service")
+                          ).runGmailSync(connection!.id)
+                        : await (
+                              await import("~/server/services/connectors/outlook/sync-service")
+                          ).runOutlookSync(connection!.id);
+                expect(result.outcome).toBe("synced");
+                expect(result).toMatchObject({ report: { discovered: 0, failed: [] } });
+            } finally {
+                global.fetch = realFetch;
+            }
+            expect(requestedPaths).toContain(
+                provider === "gmail"
+                    ? "/gmail/v1/users/me/threads"
+                    : "/v1.0/me/mailFolders/inbox/messages/delta"
+            );
+            const state = provider === "gmail" ? gmailSyncState : outlookSyncState;
+            const [completed] = await test.db
+                .select()
+                .from(state)
+                .where(eq(state.connectionId, connection!.id));
+            expect(completed).toMatchObject({ lastSyncStatus: "ok", syncLockedAt: null });
+
+            const exact = await test.db
+                .select()
+                .from(category)
+                .where(
+                    and(eq(category.companyId, companyId), inArray(category.name, [root, path]))
+                );
+            expect(exact.map(row => row.name).sort()).toEqual([root, path].sort());
+            const settings = await test.db
+                .select()
+                .from(folderSettings)
+                .where(
+                    inArray(
+                        folderSettings.categoryId,
+                        exact.map(row => BigInt(row.id))
+                    )
+                );
+            expect(settings).toHaveLength(2);
+            expect(settings.every(row => row.visibility === "restricted")).toBe(true);
+            const mailbox = exact.find(row => row.name === path)!;
+            const grants = await test.db
+                .select()
+                .from(folderGrants)
+                .where(eq(folderGrants.categoryId, BigInt(mailbox.id)));
+            expect(grants).toEqual([
+                expect.objectContaining({
+                    principalType: "user",
+                    principalId: pk.ada!.toString(),
+                    level: "manage",
+                    grantedBy: "auth_ada",
+                }),
+            ]);
+            expect(
+                await test.db
+                    .select()
+                    .from(category)
+                    .where(
+                        inArray(
+                            category.id,
+                            legacy.map(row => row.id)
+                        )
+                    )
+                    .orderBy(category.id)
+            ).toEqual(legacy);
+        }
+    );
 });

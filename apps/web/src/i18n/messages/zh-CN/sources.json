@@ -1183,7 +1183,6 @@
       "bothPathsRequired": "请同时提供当前文件夹路径和新的文件夹路径。",
       "cycle": "不能把文件夹移到它自身之中。",
       "notFound": "未找到该文件夹。",
-      "legacyPathCannotChange": "该文件夹或其子文件夹使用旧版路径，无法移动或删除。",
       "unfiledCantMove": "“{unfiled}”不能重命名或移动。",
       "unfiledCantDelete": "“{unfiled}”不能删除。",
       "nameTaken": "这个名称已被使用，请换一个。",

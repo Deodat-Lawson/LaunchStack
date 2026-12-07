@@ -151,9 +151,14 @@ export async function findWorkspacePassages(
     input: { query: string; topK: number; folder?: string },
     deps: WorkspaceSearchDeps = {}
 ): Promise<WorkspacePassage[]> {
-    const scope = await ctx.documentScope();
     const companyId = Number(ctx.companyId);
+    // The embedder lookup needs only the company, so it runs alongside the
+    // scope and readable-id reads instead of after them. Settled below; when
+    // nothing is readable its result (or failure) is simply not used.
+    const embedder = (deps.embeddingsFor ?? companyEmbeddings)(companyId);
+    embedder.catch(() => undefined);
 
+    const scope = await ctx.documentScope();
     const readable = await db
         .select({ id: document.id, title: document.title, category: document.category })
         .from(document)
@@ -166,7 +171,7 @@ export async function findWorkspacePassages(
     if (readable.length === 0) return [];
     const byId = new Map(readable.map(row => [Number(row.id), row]));
 
-    const { indexKey, embeddings } = await (deps.embeddingsFor ?? companyEmbeddings)(companyId);
+    const { indexKey, embeddings } = await embedder;
     const found = await multiDocEnsembleSearch(
         input.query,
         {

@@ -73,6 +73,58 @@ describe("focus", () => {
     });
 });
 
+describe("opening a label selects its words", () => {
+    const selection = (el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd];
+
+    it("so the next keys replace them: a new frame opens on its starter title", () => {
+        // What the Frame tool makes: a frame titled "Frame", its label open.
+        // The caret used to sit after the word, and typing a name gave
+        // "FrameFulfilment".
+        const frame = createNode({ shape: "frame", x: 10, y: 10, text: "Frame" });
+        const { store, view } = mountWith([frame]);
+        act(() => store.setEditing({ kind: "node", id: frame.id }));
+        const el = field(view.container);
+        expect(el.value).toBe("Frame");
+        expect(selection(el)).toEqual([0, 5]);
+    });
+
+    it("whatever the field held from the label edited before", () => {
+        // The field is reused from one label to the next. It selected what
+        // the last one left in it, so only a label reopened straight after
+        // being edited came up selected; any other came up with the caret at
+        // its end.
+        const a = createNode({ shape: "process", x: 10, y: 10, text: "Pick" });
+        const b = createNode({ shape: "process", x: 300, y: 10, text: "Send the invoice" });
+        const { store, view } = mountWith([a, b]);
+
+        act(() => store.setEditing({ kind: "node", id: a.id }));
+        expect(selection(field(view.container))).toEqual([0, 4]);
+        fireEvent.change(field(view.container), { target: { value: "Pick and pack" } });
+        act(() => store.setEditing(null));
+
+        act(() => store.setEditing({ kind: "node", id: b.id }));
+        expect(field(view.container).value).toBe("Send the invoice");
+        expect(selection(field(view.container))).toEqual([0, 16]);
+        act(() => store.setEditing(null));
+
+        act(() => store.setEditing({ kind: "node", id: a.id }));
+        expect(field(view.container).value).toBe("Pick and pack");
+        expect(selection(field(view.container))).toEqual([0, 13]);
+    });
+
+    it("and typing over them keeps only what was typed", () => {
+        const frame = createNode({ shape: "frame", x: 10, y: 10, text: "Frame" });
+        const { store, view } = mountWith([frame]);
+        act(() => store.setEditing({ kind: "node", id: frame.id }));
+        const el = field(view.container);
+        // What a browser does with a key pressed on a selection.
+        el.setRangeText("Fulfilment", el.selectionStart, el.selectionEnd, "end");
+        fireEvent.change(el, { target: { value: el.value } });
+        fireEvent.keyDown(el, { key: "Enter" });
+        expect(pageNodes(store).find(n => n.id === frame.id)?.text).toBe("Fulfilment");
+    });
+});
+
 describe("commit", () => {
     it("lands pending text when the session is ended from outside", () => {
         // Clicking the canvas clears `editing` at pointerdown, unmounting the

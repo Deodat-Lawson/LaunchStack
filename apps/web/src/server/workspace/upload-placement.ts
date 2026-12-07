@@ -17,8 +17,9 @@ import {
     levelAtLeast,
     loadFolderLineageFromRows,
     type FolderFact,
+    type GrantFact,
 } from "./item-access";
-import { applyDocumentCreationDefaults, applyNewUploadTreeDefaults } from "./ownership";
+import { applyDocumentAccessDefaults, applyNewUploadTreeDefaults } from "./ownership";
 
 export interface UploadPlacement {
     beforeInsert(tx: Tx): Promise<void>;
@@ -95,9 +96,6 @@ export async function prepareUploadPlacement(
                 ? []
                 : lineage.filter(folder => folder.categoryId === null).map(folder => folder.path);
             const implied = await folderPathsInUse(tx, actor.companyId, implicit, true);
-            // A stored legacy descendant also implies its normalized parents.
-            const impliedByRows = rows.flatMap(row => folderAncestors(row.name));
-            for (const parent of impliedByRows) implied.add(parent);
             if (enforceSelection) {
                 const selectedId = lineage.find(folder => folder.path === expectedPath)?.categoryId;
                 if (
@@ -116,6 +114,7 @@ export async function prepareUploadPlacement(
     );
     const root = paths[0]!;
     const newTree = implicit.includes(root) && !implied.has(root);
+    let legacyFolderGrants: GrantFact[] | undefined;
 
     return {
         async beforeInsert(tx) {
@@ -161,19 +160,24 @@ export async function prepareUploadPlacement(
             )
                 throw uploadFolderChanged();
             const currentImplied = await folderPathsInUse(tx, actor.companyId, implicit, true);
-            for (const row of locked) {
-                for (const parent of folderAncestors(row.name)) currentImplied.add(parent);
-            }
             if (implicit.some(p => currentImplied.has(p) !== implied.has(p)))
                 throw uploadFolderChanged();
 
             const current = await resolveMemberContext(actor.authUserId, actor.companyId, tx);
             if (!current || current.userPk !== actor.userPk) throw accessDenied();
-            await requireFolderEdit(
-                current,
-                await loadFolderLineageFromRows(tx, lineagePaths, locked),
-                tx
-            );
+            const lockedLineage = await loadFolderLineageFromRows(tx, lineagePaths, locked);
+            await requireFolderEdit(current, lockedLineage, tx);
+
+            // The shared scope resolver matches stored prefixes. A normalized
+            // upload path cannot inherit a restriction spelled only as a
+            // legacy alias, so carry that audience on this document.
+            const governingIndex = lockedLineage.findIndex(folder => folder.restricted);
+            const governing = lockedLineage[governingIndex];
+            const stored = locked.find(row => row.id === governing?.categoryId);
+            legacyFolderGrants =
+                stored && stored.name !== governing?.path
+                    ? lockedLineage.slice(0, governingIndex + 1).flatMap(folder => folder.grants)
+                    : undefined;
             if (implicit.length) {
                 // These new rows are locked by our inserts until commit. Existing
                 // implied folders retain their current audience and ownership.
@@ -189,7 +193,7 @@ export async function prepareUploadPlacement(
         async afterInsert(tx, doc) {
             if (normalizeFolderPath(doc.category) !== path) throw uploadFolderChanged();
             if (newTree) await applyNewUploadTreeDefaults(tx, actor, paths);
-            await applyDocumentCreationDefaults(tx, actor, [doc]);
+            await applyDocumentAccessDefaults(tx, actor, doc, legacyFolderGrants);
         },
     };
 }

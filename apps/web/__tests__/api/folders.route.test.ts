@@ -60,7 +60,7 @@ jest.mock("~/lib/authz/audit", () => ({
 jest.mock("~/server/db", () => ({
     db: {
         select: () => ({
-            from: () => ({ where: async () => [] }),
+            from: () => ({ where: () => ({ limit: async () => [] }) }),
         }),
     },
 }));
@@ -115,6 +115,7 @@ describe("/api/folders", () => {
             documentCount: 2,
             persisted: true,
             categoryId: 7,
+            uploadCategoryId: 3,
             restricted: false,
             access: {
                 audience: "workspace" as const,

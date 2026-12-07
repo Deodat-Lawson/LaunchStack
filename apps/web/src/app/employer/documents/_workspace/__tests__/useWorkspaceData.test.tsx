@@ -207,6 +207,39 @@ describe("useWorkspaceData", () => {
         expect(result.current.sources.map(s => s.id)).toEqual(["d1"]);
     });
 
+    it("retains the upload identity alongside the ordinary folder identity", async () => {
+        fetchMock.mockImplementation((input: RequestInfo | URL) => {
+            const url = urlOf(input);
+            const value = url.startsWith("/api/folders")
+                ? {
+                      data: {
+                          folders: [
+                              {
+                                  path: "Plans",
+                                  documentCount: 0,
+                                  persisted: true,
+                                  categoryId: 9,
+                                  uploadCategoryId: 2,
+                              },
+                          ],
+                      },
+                  }
+                : [];
+            return Promise.resolve({
+                ok: true,
+                status: 200,
+                json: () => Promise.resolve(value),
+            });
+        });
+
+        const { result } = renderHook(() => useWorkspaceData("user_1"));
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.folders.find(folder => folder.name === "Plans")).toMatchObject({
+            categoryId: 9,
+            uploadCategoryId: 2,
+        });
+    });
+
     describe("processing-source polling", () => {
         const documentRequests = jest.fn();
         const processingDocument = {

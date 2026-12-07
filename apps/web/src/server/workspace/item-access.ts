@@ -24,7 +24,7 @@
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
-import { company, documentVersions } from "@launchstack/store/schema";
+import { category, company, documentVersions } from "@launchstack/store/schema";
 import { db } from "~/server/db";
 import {
     documentGrants,
@@ -44,7 +44,6 @@ import {
 import { folderAncestors, normalizeFolderPath } from "~/lib/folders/path";
 
 import type { Executor } from "./db-types";
-import { loadCanonicalFolderRows } from "./folder-rows";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -293,7 +292,10 @@ export async function loadFolderLineage(
 ): Promise<FolderFact[]> {
     const path = normalizeFolderPath(rawPath);
     const paths = [path, ...folderAncestors(path).reverse()];
-    const rows = await loadCanonicalFolderRows(executor, companyId, paths);
+    const rows = await executor
+        .select({ id: category.id, name: category.name })
+        .from(category)
+        .where(and(eq(category.companyId, companyId), inArray(category.name, paths)));
     return loadFolderLineageFromRows(executor, paths, rows);
 }
 
@@ -303,7 +305,13 @@ export async function loadFolderLineageFromRows(
     paths: readonly string[],
     rows: readonly { id: number; name: string }[]
 ): Promise<FolderFact[]> {
-    const idByPath = new Map(rows.map(row => [normalizeFolderPath(row.name), row.id]));
+    // The shared exact-path lookup keeps its first row for existing duplicates.
+    // Upload callers pass the canonical rows they locked.
+    const idByPath = new Map<string, number>();
+    for (const row of rows) {
+        const path = normalizeFolderPath(row.name);
+        if (!idByPath.has(path)) idByPath.set(path, row.id);
+    }
     const ids = [...idByPath.values()].map(id => BigInt(id));
     const [settings, grants] =
         ids.length === 0

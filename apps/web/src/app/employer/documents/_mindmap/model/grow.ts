@@ -16,7 +16,7 @@
  * one undo step with the words (`commitNodeText` in commands.ts).
  */
 
-import { isContainer, shapeDef, shapeTextBox } from "./shapes";
+import { isContainer, labelIsCaption, shapeDef, shapeTextBox } from "./shapes";
 import { layoutText } from "./text";
 import type { DiagramNode, Rect } from "./types";
 
@@ -33,6 +33,9 @@ export function growsWithText(nd: DiagramNode): boolean {
     // A frame's or a lane's label is a title over its contents: the contents,
     // not the title, decide its size.
     if (isContainer(nd.shape)) return false;
+    // A label drawn outside its shape (under an actor's stick figure, under
+    // an interface's circle) is a caption: the figure is not sized by it.
+    if (labelIsCaption(nd.shape, nd.w, nd.h)) return false;
     return !nd.locked;
 }
 
@@ -41,13 +44,19 @@ export function growsWithText(nd: DiagramNode): boolean {
  * as `v` grows. Text boxes are monotone in their shape's size but not
  * always linear in it (a diamond's is half its width), so this searches
  * rather than inverting a formula per shape.
+ *
+ * Some text areas stop growing however big the shape gets: a class's or an
+ * entity's title band has a fixed height. More box buys such a label no
+ * room, so when nothing fits the answer is `lo`, the size it has. (It used
+ * to be wherever the search gave up, 79,000 times the size: one long title
+ * made the box millions of px tall.)
  */
 function smallestFitting(lo: number, fits: (v: number) => boolean): number {
     if (fits(lo)) return lo;
     let hi = Math.max(lo * 1.5, lo + 40);
     let guard = 0;
     while (!fits(hi) && guard++ < 24) hi *= 1.6;
-    if (!fits(hi)) return hi;
+    if (!fits(hi)) return lo;
     let low = lo;
     for (let i = 0; i < 24 && hi - low > 0.5; i++) {
         const mid = (low + hi) / 2;

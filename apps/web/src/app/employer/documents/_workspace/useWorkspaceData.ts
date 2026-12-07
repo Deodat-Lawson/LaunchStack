@@ -263,6 +263,8 @@ interface FolderRow {
     restricted?: boolean;
     /** The `category` row behind a persisted folder; null while the folder is only implied. */
     categoryId?: number | null;
+    /** Canonical destination identity for upload registration. */
+    uploadCategoryId?: number | null;
     /** The caller's access (ADR-014); absent from servers that predate it. */
     access?: ItemAccessView;
 }
@@ -462,6 +464,7 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
                 color: folderColor(folderLeafName(path)),
                 restricted: row?.restricted === true,
                 categoryId: row?.categoryId ?? null,
+                uploadCategoryId: row?.uploadCategoryId ?? null,
                 access: row?.access,
             };
         });

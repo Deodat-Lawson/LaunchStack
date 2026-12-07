@@ -226,6 +226,8 @@ export interface WorkspaceFolder {
     restricted?: boolean;
     /** The `category` row behind a persisted folder; null while only implied by its contents. */
     categoryId?: number | null;
+    /** Canonical destination identity for upload registration. */
+    uploadCategoryId?: number | null;
     /** The caller's access; absent for a folder only implied by what is in it. */
     access?: ItemAccessView;
 }

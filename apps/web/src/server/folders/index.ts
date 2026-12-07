@@ -12,9 +12,8 @@
 
 import { folderSettings, mindmaps } from "~/server/db/schema";
 import { canonicalFolderRows } from "~/lib/folders/canonical";
-import { loadCanonicalFolderRows } from "~/server/workspace/folder-rows";
 import { scopeAllowsCategory, type DocumentScope } from "~/lib/authz/scope-types";
-import { and, eq, like, or, sql } from "drizzle-orm";
+import { and, eq, inArray, like, or, sql } from "drizzle-orm";
 import { category, document } from "@launchstack/store/schema";
 
 import type { Copy } from "~/i18n/copy";
@@ -74,6 +73,8 @@ export interface FolderRecord {
     persisted: boolean;
     /** The `category` row behind a persisted folder; null while only implied. */
     categoryId: number | null;
+    /** The canonical row ID used only when registering an upload into this path. */
+    uploadCategoryId?: number | null;
     /** The folder, or an ancestor, is restricted to the people granted access. */
     restricted: boolean;
 }
@@ -146,21 +147,29 @@ async function loadFolderTable(companyId: bigint) {
             ),
     ]);
 
-    // Use the same folder identity for access facts and for the picker.
     const persisted = new Map<string, number>();
-    for (const row of canonicalFolderRows(rows))
-        persisted.set(normalizeFolderPath(row.name), Number(row.id));
+    for (const row of rows) persisted.set(normalizeFolderPath(row.name), Number(row.id));
+    const uploadIdsByPath = new Map(
+        canonicalFolderRows(rows).map(row => [normalizeFolderPath(row.name), Number(row.id)])
+    );
     const documentCounts = new Map<string, number>();
     for (const row of counts) {
         const path = normalizeFolderPath(row.path);
         documentCounts.set(path, (documentCounts.get(path) ?? 0) + Number(row.count));
     }
     const restrictedIds = new Set(restrictedRows.map(row => Number(row.categoryId)));
-    return { persisted, documentCounts, restrictedIds };
+    // The id the access rules read for a path: the first row, as
+    // `loadFolderLineage` takes it (the table has no unique (company, name)).
+    const idByPath = new Map<string, number>();
+    for (const row of [...rows].sort((a, b) => Number(a.id) - Number(b.id))) {
+        const path = normalizeFolderPath(row.name);
+        if (!idByPath.has(path)) idByPath.set(path, Number(row.id));
+    }
+    return { persisted, documentCounts, restrictedIds, idByPath, uploadIdsByPath };
 }
 
 function toRecords(table: Awaited<ReturnType<typeof loadFolderTable>>): FolderRecord[] {
-    const { persisted, documentCounts, restrictedIds } = table;
+    const { persisted, documentCounts, restrictedIds, uploadIdsByPath } = table;
     const restrictedPaths = [...persisted.entries()]
         .filter(([, id]) => restrictedIds.has(id))
         .map(([path]) => path);
@@ -170,6 +179,7 @@ function toRecords(table: Awaited<ReturnType<typeof loadFolderTable>>): FolderRe
         documentCount: documentCounts.get(path) ?? 0,
         persisted: persisted.has(path),
         categoryId: persisted.get(path) ?? null,
+        uploadCategoryId: uploadIdsByPath.get(path) ?? null,
         // A restriction covers the folder and everything beneath it.
         restricted: restrictedPaths.some(restricted => isFolderOrDescendant(path, restricted)),
     }));
@@ -208,7 +218,7 @@ export async function listVisibleFolders(
             : all.filter(folder => scopeAllowsCategory(scope, folder.path));
     if (!subject) return visible;
     const facts = await loadFolderAccessFacts(companyId, {
-        idByPath: table.persisted,
+        idByPath: table.idByPath,
         restrictedIds: table.restrictedIds,
     });
     const access = classifyFolders(
@@ -224,6 +234,22 @@ export async function listVisibleFolders(
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** Match the normalized paths offered by the folder list, including implied parents. */
+async function existingPaths(executor: Executor, companyId: bigint): Promise<Set<string>> {
+    const [folders, documents] = await Promise.all([
+        executor
+            .select({ path: category.name })
+            .from(category)
+            .where(eq(category.companyId, companyId)),
+        executor
+            .select({ path: document.category })
+            .from(document)
+            .where(eq(document.companyId, companyId))
+            .groupBy(document.category),
+    ]);
+    return new Set(expandFolderPaths([...folders, ...documents].map(row => row.path)));
+}
+
 /** Include paths implied by descendants, even when the path has no category row of its own. */
 export async function folderPathsInUse(
     executor: Executor,
@@ -232,19 +258,17 @@ export async function folderPathsInUse(
     includeDrafts = false
 ): Promise<Set<string>> {
     if (!paths.length) return new Set();
-    const drafts = includeDrafts
-        ? sql`OR EXISTS (SELECT 1 FROM ${mindmaps} WHERE ${mindmaps.companyId}=${companyId}
-                AND (${mindmaps.folder}=p.path OR ${mindmaps.folder} LIKE p.descendants))`
-        : sql.empty();
-    const rows = await executor.execute<{ path: string }>(sql`
-        SELECT p.path FROM unnest(${sql.param(paths)}::text[],
-            ${sql.param(paths.map(descendantPattern))}::text[]) AS p(path, descendants)
-        WHERE EXISTS (SELECT 1 FROM ${category} WHERE ${category.companyId}=${companyId}
-                  AND (${category.name}=p.path OR ${category.name} LIKE p.descendants))
-           OR EXISTS (SELECT 1 FROM ${document} WHERE ${document.companyId}=${companyId}
-                  AND (${document.category}=p.path OR ${document.category} LIKE p.descendants))
-           ${drafts}`);
-    return new Set(rows.map(row => row.path));
+    const [existing, drafts] = await Promise.all([
+        existingPaths(executor, companyId),
+        includeDrafts
+            ? executor
+                  .select({ path: mindmaps.folder })
+                  .from(mindmaps)
+                  .where(eq(mindmaps.companyId, companyId))
+            : Promise.resolve([]),
+    ]);
+    for (const path of expandFolderPaths(drafts.map(row => row.path))) existing.add(path);
+    return new Set(paths.filter(path => existing.has(path)));
 }
 
 /**
@@ -264,22 +288,6 @@ export async function lockFolderNamespace(tx: Tx, companyId: bigint, paths: stri
 /** A folder operation locks category rows in ID order, then documents in ID order, then ACL/default rows. */
 async function lockMutationCategories(tx: Tx, companyId: bigint, path: string, to?: string) {
     await lockFolderNamespace(tx, companyId, to ? [path, to] : [path]);
-    const rows = await tx
-        .select({ id: category.id, name: category.name })
-        .from(category)
-        .where(eq(category.companyId, companyId));
-    if (
-        canonicalFolderRows(rows).some(
-            row =>
-                row.name !== normalizeFolderPath(row.name) && isFolderOrDescendant(row.name, path)
-        )
-    ) {
-        // These mutations rewrite exact string prefixes. Rewriting documents
-        // without their canonical category could detach them from its ACL.
-        throw new FolderError("legacy_folder_path", 409, {
-            key: "sources.server.folders.legacyPathCannotChange",
-        });
-    }
     return tx
         .select({ name: category.name })
         .from(category)
@@ -303,9 +311,12 @@ async function lockMutationDocuments(tx: Tx, companyId: bigint, path: string) {
 async function ensureFolderRows(tx: Tx, companyId: bigint, path: string): Promise<string[]> {
     const wanted = [...folderAncestors(path), path];
     const present = new Set(
-        (await loadCanonicalFolderRows(tx, companyId, wanted)).map(row =>
-            normalizeFolderPath(row.name)
-        )
+        (
+            await tx
+                .select({ name: category.name })
+                .from(category)
+                .where(and(eq(category.companyId, companyId), inArray(category.name, wanted)))
+        ).map(row => normalizeFolderPath(row.name))
     );
     const missing = wanted.filter(candidate => !present.has(candidate));
     if (missing.length > 0) {
@@ -353,7 +364,8 @@ export async function renameFolder(
     rawFrom: string,
     rawTo: string,
     /**
-     * Runs after folder and document locks in the same transaction, with the normalized paths — ADR-014
+     * Runs after category locks and before document locks, with the normalized paths. It may
+     * materialize category rows and update folder access, but must not lock documents. ADR-014
      * uses it so a folder leaving the restricted folder it inherited from takes
      * that audience with it instead of becoming visible to everyone.
      */
@@ -375,27 +387,31 @@ export async function renameFolder(
     }
 
     return db.transaction(async tx => {
-        const folders = await lockMutationCategories(tx, companyId, from, to);
-        const existing = await folderPathsInUse(tx, companyId, [from, to]);
+        await lockMutationCategories(tx, companyId, from, to);
+        const existing = await existingPaths(tx, companyId);
         if (!existing.has(from)) {
             throw new FolderError("folder_not_found", 404, {
                 key: "sources.server.folders.notFound",
             });
         }
-        if (existing.has(to) || (await loadCanonicalFolderRows(tx, companyId, [to])).length) {
+        if (existing.has(to)) {
             throw new FolderError("folder_exists", 409, {
                 key: "sources.folderDialog.alreadyExists",
                 values: { name: to.split(FOLDER_SEPARATOR).pop() ?? to },
             });
         }
+        if (beforeMove) await beforeMove(tx, from, to);
         const parent = folderParentPath(to);
         if (parent) await ensureFolderRows(tx, companyId, parent);
-        // An implied source may need a row for its inherited audience. Create it
-        // in the folder-lock phase so the ACL callback never has to create one.
-        const impliedSource = !folders.some(folder => folder.name === from);
-        if (impliedSource) await tx.insert(category).values({ companyId, name: from });
+        // Main materializes the destination only when there is no source row
+        // to rename. Keep that creation in the category phase of the transaction.
+        const [sourceFolder] = await tx
+            .select({ id: category.id })
+            .from(category)
+            .where(categorySubtree(companyId, from))
+            .limit(1);
+        if (!sourceFolder) await ensureFolderRows(tx, companyId, to);
         const documentIds = await lockMutationDocuments(tx, companyId, from);
-        if (beforeMove) await beforeMove(tx, from, to);
 
         const renamed = await tx
             .update(category)
@@ -418,7 +434,7 @@ export async function renameFolder(
             from,
             to,
             movedDocuments: moved.length,
-            renamedFolders: renamed.length - Number(impliedSource),
+            renamedFolders: renamed.length,
         };
     });
 }
@@ -452,7 +468,7 @@ export async function deleteFolder(
 
     return db.transaction(async tx => {
         await lockMutationCategories(tx, companyId, path);
-        if (!(await folderPathsInUse(tx, companyId, [path])).has(path))
+        if (!(await existingPaths(tx, companyId)).has(path))
             throw new FolderError("folder_not_found", 404, {
                 key: "sources.server.folders.notFound",
             });

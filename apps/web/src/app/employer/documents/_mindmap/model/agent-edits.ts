@@ -65,6 +65,7 @@ import { layeredLayout, type LayeredDirection } from "./layered";
 import { sizeForLabel } from "./mermaid";
 import { nonEmpty } from "./strings";
 import { themeMode } from "./palette";
+import { labelIsCaption } from "./shapes";
 import { paintTopics } from "./theme";
 import { EditorStore } from "./store";
 import type { DiagramEdge, DiagramNode, DiagramPage, MindmapDoc, ShapeId } from "./types";
@@ -730,6 +731,8 @@ function addEdit(
 function growToLabel(store: EditorStore, id: string): void {
     const nd = nodeById(page(store), id);
     if (!nd?.text.trim()) return;
+    // A caption under a figure is not held by it (see `labelIsCaption`).
+    if (labelIsCaption(nd.shape, nd.w, nd.h)) return;
     const size = isTopicShape(nd.shape)
         ? topicSize(nd.shape, nd.data?.depth ?? 2, nd.text, nd.textStyle)
         : sizeForLabel(nd.shape, nd.text, nd.textStyle);

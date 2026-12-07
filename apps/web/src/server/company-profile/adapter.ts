@@ -9,8 +9,7 @@ import {
     READER_VERSION,
     isCounted,
     profileView,
-    type CompanyProfileSourceRow,
-    type ProfileDocument,
+    type DocumentSource,
     type ProfileRow,
 } from "@launchstack/pipelines/company-metadata";
 
@@ -33,8 +32,8 @@ export function sourceHref(documentId: number): string {
 
 export interface ProfileDtoInput {
     row: ProfileRow | null;
-    sources: CompanyProfileSourceRow[];
-    documents: ProfileDocument[];
+    /** The workspace's documents, each with its source row. */
+    documents: DocumentSource[];
     name: string;
     canEdit: boolean;
     /** Whether the viewer may open a document; their profile leaves the rest out. */
@@ -161,10 +160,9 @@ export function toCompanyProfileDto(input: ProfileDtoInput): CompanyProfileDto {
     const visibleDocs = input.documents.filter(d => input.canSee(d));
     const visibleIds = new Set(visibleDocs.map(d => d.id));
     const view = profileView(input.row?.metadata ?? null, { canSee: id => visibleIds.has(id) });
-    const byDocument = new Map(input.sources.map(s => [Number(s.documentId), s]));
 
     const sources: ProfileSourceDto[] = visibleDocs.map(doc => {
-        const row = byDocument.get(doc.id) ?? null;
+        const row = doc.source;
         const counted = row ? isCounted(row) : false;
         const reason = row?.reason ?? null;
         const error = row?.status === "failed" ? (row.error ?? "Reading it failed") : null;
@@ -192,7 +190,7 @@ export function toCompanyProfileDto(input: ProfileDtoInput): CompanyProfileDto {
         status === "ready" &&
         (metadata?.schema_version !== METADATA_SCHEMA_VERSION ||
             visibleDocs.some(doc => {
-                const row = byDocument.get(doc.id);
+                const row = doc.source;
                 return (
                     !row ||
                     row.readerVersion !== READER_VERSION ||

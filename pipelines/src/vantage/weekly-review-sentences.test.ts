@@ -1,5 +1,10 @@
 ﻿import { describe, expect, it } from "vitest";
-import { fitWeeklyReviewSentences, weeklyReviewTextIsComplete } from "./weekly-review-sentences";
+import {
+    fitWeeklyReviewSentences,
+    inspectWeeklyReviewSentenceFit,
+    weeklyReviewKnownInlineRefs,
+    weeklyReviewTextIsComplete,
+} from "./weekly-review-sentences";
 
 const refs = new Set(["doc:1@1", "doc:2@2"]);
 
@@ -138,19 +143,61 @@ describe("completion checks with inline markers", () => {
     const frozen = new Set([ref]);
     const remainder =
         "The following discussion " + "adds a separate decision for review ".repeat(8) + ".";
-    it.each(["[doc:1@1]", "[[doc:1@1]]", "doc:1@1", "<sup>[doc:1@1]</sup>"])(
-        "rejects dangling attribution before %s",
-        marker => {
-            const fragment = "The report was prepared by " + marker + ".";
-            expect(weeklyReviewTextIsComplete(fragment, frozen)).toBe(false);
-            expect(
-                fitWeeklyReviewSentences(fragment + " " + remainder, 160, frozen)
-            ).toBeUndefined();
-        }
-    );
+    const markers = [
+        "[doc:1@1]",
+        "[[doc:1@1]]",
+        "doc:1@1",
+        "<sup>[doc:1@1]</sup>",
+        "(doc:1@1)",
+        "([doc:1@1])",
+        "([[doc:1@1]])",
+        "( ([doc:1@1]) )",
+        "(doc:1@1, doc:2@2)",
+        "[doc:1@1](https://x.invalid)",
+        "[source](url)",
+        "[source](https://x.invalid/report_(final))",
+        "[source](https://x.invalid/report_(version_(final)))",
+        String.raw`[source](https://x.invalid/report_\(final\))`,
+    ];
+    it.each(markers)("rejects dangling attribution before %s", marker => {
+        const fragment = "The report was prepared by " + marker + ".";
+        expect(weeklyReviewTextIsComplete(fragment, frozen)).toBe(false);
+        expect(weeklyReviewTextIsComplete(fragment)).toBe(false);
+        expect(fitWeeklyReviewSentences(fragment + " " + remainder, 160, frozen)).toBeUndefined();
+    });
+    it.each(markers)("preserves complete prose and trim offsets with %s", marker => {
+        const first = "The report was prepared by counsel " + marker + ".";
+        const last = "Another proposal was discussed.[doc:2@2]";
+        expect(weeklyReviewTextIsComplete(first, refs)).toBe(true);
+        expect(fitWeeklyReviewSentences(first + " " + last, first.length, refs)).toEqual({
+            text: first,
+            dropped: 1,
+            removedRefs: ["doc:2@2"],
+        });
+    });
+    it("keeps frozen-ref attribution separate from display stripping", () => {
+        expect(
+            weeklyReviewKnownInlineRefs(
+                "([doc:1@1]) [doc:2@2](url) [doc:missing@1] [source](url)",
+                refs
+            )
+        ).toEqual(["doc:1@1", "doc:2@2"]);
+    });
     it("preserves a named attribution and its citation", () => {
         expect(
             weeklyReviewTextIsComplete("The report was prepared by **counsel** [doc:1@1].", frozen)
         ).toBe(true);
+        expect(weeklyReviewTextIsComplete("The report was prepared by (counsel).")).toBe(true);
+    });
+    it("preserves incomplete-link text when stripping display links", () => {
+        expect(weeklyReviewTextIsComplete("[source](url The report was prepared by.")).toBe(false);
+    });
+});
+
+it("preserves the rejection reason when Markdown hides an incomplete boundary", () => {
+    const before = "The report was prepared by [source](url).";
+    const after = "The owner " + "reviewed the material ".repeat(9) + "today.";
+    expect(inspectWeeklyReviewSentenceFit(before + " " + after, 160, new Set())).toEqual({
+        reason: "incomplete_ending",
     });
 });

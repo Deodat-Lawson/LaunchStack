@@ -1,44 +1,80 @@
 /** One closed numeric grammar shared by display, source evidence and repairs. */
-type Unit = "" | "$" | "€" | "£" | "¥" | "%";
-type Decimal = { coefficient: bigint; precision: number; unit: Unit };
+// Codes are distinct from symbols: USD and $ never imply a currency conversion.
+const currencyCodes = (Intl as typeof Intl & { supportedValuesOf(key: "currency"): string[] })
+    .supportedValuesOf("currency")
+    .join("|");
+const insensitiveWords = (words: string[]) =>
+    words
+        .map(word => word.replace(/[a-z]/g, letter => `[${letter}${letter.toUpperCase()}]`))
+        .join("|");
+type Unit = string;
+type Decimal = { coefficient: bigint; precision: number; unit: Unit; scale?: bigint };
 type Fraction = { numerator: bigint; denominator: bigint };
-const currency = String.raw`[$€£¥]`;
-const percentage = String.raw`(?:%|percent(?![\p{L}\p{N}_])|pct(?![\p{L}\p{N}_]))`;
+const currency = String.raw`(?:\p{Sc}|(?:${currencyCodes})(?![\p{L}_]))`;
+const percentage = String.raw`(?:%|(?:${insensitiveWords(["percent", "pct"])})(?![\p{L}\p{N}_]))`;
+const scale = String.raw`(?:${insensitiveWords(["thousand", "million", "billion", "bn", "k", "m"])})(?![\p{L}\p{N}_])`;
 const digits = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+`;
 const numericValue = new RegExp(
-    String.raw`^(?<open>\()?(?<sign>[+−-])?(?<currency>${currency})?[\t ]*(?<digits>${digits})(?:[\t ]*(?<percent>${percentage}))?(?<close>\))?$`,
+    String.raw`^(?<open>\()?[ ]*(?<sign>[+\u2212-])?(?<currency>${currency})?[ ]*(?<digits>${digits})(?:[ ]*(?<scale>${scale}))?(?:[ ]*(?<percent>${percentage})|[ ]*(?<trailingCurrency>${currency}))?[ ]*(?<close>\))?$`,
+    "u"
+);
+// Extraction deliberately admits more than parsing: invalid suffixes, fractions,
+// exponents and ranges must be consumed as a whole, never a valid numeric prefix.
+const sourceDigits = String.raw`(?:\d+(?:(?:[.,+\u2212/:\p{Pd}\u2044\u2215]|[ ]+)\d+)*|\.\d+)`;
+const sourcePrefix = String.raw`(?:[+\u2212\p{Sc}-][ ]*|(?:${currencyCodes})[ ]*)*`;
+const sourceSuffix = String.raw`(?:[ ]*(?:${scale}|${percentage}|${currency})|[\p{L}\p{N}_]+)*`;
+const sourceValue = new RegExp(
+    String.raw`(?<![\p{L}\p{N}_,.+\u2212\p{Sc}(/:\p{Pd}\u2044\u2215])(?:\([ ]*)?${sourcePrefix}${sourceDigits}${sourceSuffix}(?:[ ]*(?:[\p{Pd}\u2212/\u2044\u2215\u00d7\u00b7*^]|[Tt][Oo]\b)[ ]*${sourcePrefix}${sourceDigits}${sourceSuffix})*\)?`,
+    "gu"
+);
+const unsupportedContinuation = new RegExp(
+    String.raw`^(?:[\p{L}\p{N}_%]|[.,+\u2212/:\p{Pd}\u2044\u2215]\d|[ ]+\d|[ ]*(?:[\u00d7\u00b7*^/\u2044\u2215]|(?:to\b|[\p{Pd}\u2212])[ ]*[\p{Sc}+\u2212\d])|[ ]+(?:thousand|million|billion|trillion|basis points?|bps|per cent|percentage points?))`,
     "iu"
 );
-// Collect the entire numeric-looking span before parsing. Invalid grouping,
-// attached suffixes, double signs and date/range fragments cannot match inside it.
-const sourceValue = new RegExp(
-    String.raw`(?<![\p{L}\p{N}_,.+−$€£¥(/:-])(?:\([\t ]*)?(?:[+−$€£¥-][\t ]*)*(?:\d+(?:(?:[.,+−/:-]|[\t \u00a0\u202f]+)\d+)*|\.\d+)(?:[\t ]*${percentage}|[\p{L}\p{N}_]+)?\)?`,
-    "giu"
-);
-const unsupportedScale =
-    /^[\t ]+(?:thousand|million|billion|trillion|basis points?|bps|per cent|percentage points?)\b/iu;
+
+function normalizeSpaces(text: string): string {
+    return text.replace(/[\p{Zs}\t\ufeff]/gu, " ");
+}
 
 function parseNumber(text: string): Decimal | undefined {
-    const match = numericValue.exec(text.trim())?.groups;
+    const match = numericValue.exec(normalizeSpaces(text).trim())?.groups;
     if (
         !match ||
         Boolean(match.open) !== Boolean(match.close) ||
         (match.open && match.sign) ||
-        (match.currency && match.percent)
+        (match.currency && (match.percent || match.trailingCurrency))
     )
         return;
     const [integer = "", fraction = ""] = match.digits!.split(".");
     const magnitude = BigInt(integer.replaceAll(",", "") + fraction);
+    const marker = match.scale?.toLowerCase();
     return {
         coefficient:
-            match.open || match.sign === "-" || match.sign === "−" ? -magnitude : magnitude,
+            match.open || match.sign === "-" || match.sign === "\u2212" ? -magnitude : magnitude,
         precision: fraction.length,
-        unit: match.percent ? "%" : ((match.currency ?? "") as Unit),
+        unit: match.percent ? "%" : (match.currency ?? match.trailingCurrency ?? "").toUpperCase(),
+        ...(marker
+            ? {
+                  scale:
+                      marker === "k" || marker === "thousand"
+                          ? 1000n
+                          : marker === "m" || marker === "million"
+                            ? 1000000n
+                            : 1000000000n,
+              }
+            : {}),
     };
 }
 
 function decimalFraction(value: Decimal): Fraction {
-    return { numerator: value.coefficient, denominator: 10n ** BigInt(value.precision) };
+    return {
+        numerator: value.coefficient * (value.scale ?? 1n),
+        denominator: 10n ** BigInt(value.precision),
+    };
+}
+
+function equalFraction(a: Fraction, b: Fraction): boolean {
+    return a.numerator * b.denominator === b.numerator * a.denominator;
 }
 
 export function weeklyReviewDeclaredNumber(value: number): Decimal | undefined {
@@ -53,25 +89,28 @@ export function weeklyReviewDeclaredNumber(value: number): Decimal | undefined {
     };
 }
 
-/** Resolve the exact decimal and an unambiguous unit from this operand's frozen ref. */
+/** Resolve a literal mantissa or expanded amount only when its physical amount and tag agree. */
 export function weeklyReviewSourceNumber(text: string, value: number): Decimal | undefined {
     const expected = weeklyReviewDeclaredNumber(value);
     if (!expected) return;
     const declared = decimalFraction(expected);
+    const normalized = normalizeSpaces(text);
     let result: Decimal | undefined;
-    for (const token of text.matchAll(sourceValue)) {
+    for (const token of normalized.matchAll(sourceValue)) {
         const end = token.index + token[0].length;
-        if (
-            /^(?:[\p{L}\p{N}_%]|[.,+−/:-]\d|[\t \u00a0\u202f]+\d)/u.test(text.slice(end)) ||
-            unsupportedScale.test(text.slice(end))
-        )
-            continue;
+        if (unsupportedContinuation.test(normalized.slice(end))) continue;
         const source = parseNumber(token[0]);
         if (!source) continue;
         const actual = decimalFraction(source);
-        if (actual.numerator * declared.denominator !== declared.numerator * actual.denominator)
-            continue;
-        if (result && result.unit !== source.unit) return;
+        const absolute = actual.numerator < 0n ? -actual.numerator : actual.numerator;
+        if (absolute > BigInt(Number.MAX_SAFE_INTEGER) * actual.denominator) continue;
+        const literal = { numerator: source.coefficient, denominator: actual.denominator };
+        if (!equalFraction(actual, declared) && !equalFraction(literal, declared)) continue;
+        if (
+            result &&
+            (result.unit !== source.unit || !equalFraction(decimalFraction(result), actual))
+        )
+            return;
         result = source;
     }
     return result;
@@ -155,11 +194,18 @@ export function weeklyReviewDerivationMatches(
     if (!rendered) return false;
     const result = calculate(op, inputs, rendered.unit);
     if (!result) return false;
+    if (
+        rendered.scale &&
+        (op === "count" || (rendered.coefficient === 0n && result.numerator !== 0n))
+    )
+        return false;
     // Round half away from zero at the displayed precision, using exact fractions.
     const numerator = result.numerator * 10n ** BigInt(rendered.precision);
     const negative = numerator < 0n !== result.denominator < 0n;
     const absolute = numerator < 0n ? -numerator : numerator;
-    const divisor = result.denominator < 0n ? -result.denominator : result.denominator;
+    const divisor =
+        (result.denominator < 0n ? -result.denominator : result.denominator) *
+        (rendered.scale ?? 1n);
     const rounded = absolute / divisor + ((absolute % divisor) * 2n >= divisor ? 1n : 0n);
     return (negative ? -rounded : rounded) === rendered.coefficient;
 }

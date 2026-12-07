@@ -28,6 +28,29 @@ function ambiguousAbbreviation(text: string) {
     return token !== undefined && token.replaceAll(".", "").length <= 5;
 }
 
+function withoutMarkdownLinks(text: string) {
+    let prose = "";
+    let afterLink = 0;
+    // Keep complete inline links out of the lexical check, including plain
+    // display labels and destinations with balanced or escaped parentheses.
+    for (const match of text.matchAll(/\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\]\(/gu)) {
+        if (match.index < afterLink) continue;
+        let depth = 1;
+        let end = match.index + match[0].length;
+        for (; end < text.length && depth; end++) {
+            const char = text[end];
+            if (char === "\r" || char === "\n") break;
+            if (char === "\\") end++;
+            else if (char === "(") depth++;
+            else if (char === ")") depth--;
+        }
+        if (depth) continue;
+        prose += text.slice(afterLink, match.index);
+        afterLink = end;
+    }
+    return prose + text.slice(afterLink);
+}
+
 type SentenceRejection = Extract<
     WeeklyReviewScalarRejectionReason,
     "incomplete_ending" | "abbreviation_boundary"
@@ -37,12 +60,14 @@ export function weeklyReviewSentenceRejection(
     text: string,
     frozenRefs: ReadonlySet<string> = new Set()
 ): SentenceRejection | undefined {
-    const prose = knownCitations(text, frozenRefs)
+    const withoutLinks = withoutMarkdownLinks(text);
+    const prose = knownCitations(withoutLinks, frozenRefs)
         .reduceRight(
             (value, citation) => value.slice(0, citation.start) + value.slice(citation.end),
-            text
+            withoutLinks
         )
         .replace(inlineMarkers, "")
+        .replace(/\([\s,;|()]*\)/gu, "")
         .replace(/\s+([.!?。！？,;])(?=[\p{Pe}\p{Pf}"']*\s*$)/u, "$1")
         .trim()
         .replace(trailingClosers, "")
@@ -114,7 +139,7 @@ export function inspectWeeklyReviewSentenceFit(
             /\p{Nd}\.$/u.test(end) && /^\s*\p{Nd}/u.test(prose.slice(punctuation));
         const rejection = ambiguousPeriod.test(end)
             ? "abbreviation_boundary"
-            : weeklyReviewSentenceRejection(end);
+            : weeklyReviewSentenceRejection(text.slice(item.index, punctuation), frozenRefs);
         if (!terminal.test(end) || rejection || numberedMarker.test(end) || decimalContinuation) {
             if (rejection && punctuation <= limit && terminal.test(end))
                 rejectedBoundary ??= rejection;

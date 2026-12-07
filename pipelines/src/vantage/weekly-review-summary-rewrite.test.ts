@@ -155,10 +155,18 @@ describe("bounded single-field rewrite", () => {
     });
 });
 
-it.each(["", " The following discussion " + "adds another decision to review ".repeat(6) + "."])(
-    "rejects a cited incomplete attribution in a scalar rewrite",
-    trailing => {
-        const test = setup({ whyNow: "The report was prepared by [doc:one@v1]." + trailing });
+it.each(
+    ["[doc:one@v1]", "([doc:one@v1])", "(doc:one@v1)", "[source](https://source.invalid)"].flatMap(
+        marker =>
+            [
+                "",
+                " The following discussion " + "adds another decision to review ".repeat(6) + ".",
+            ].map(trailing => ({ marker, trailing }))
+    )
+)(
+    "rejects an incomplete scalar rewrite with $marker and trailing text $trailing",
+    ({ marker, trailing }) => {
+        const test = setup({ whyNow: "The report was prepared by " + marker + "." + trailing });
         test.options.maxCharacters = 160;
         return expect(rewriteWeeklyReviewScalar(test.options)).rejects.toThrow(
             "scalar_rewrite_no_complete_sentence"

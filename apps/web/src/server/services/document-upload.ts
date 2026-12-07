@@ -255,7 +255,7 @@ export async function processDocumentUpload({
         const audioKey = `${baseCreationKey}:audio-source`;
         const transcriptKey = `${baseCreationKey}:audio-transcript`;
         const createPair = async (tx?: Tx) => {
-            if (tx) await intake?.beforeInsert?.(tx, [audioKey, transcriptKey]);
+            if (tx) await intake?.beforeInsert?.(tx);
             const create = (params: CreateDocumentLifecycleParams) =>
                 tx ? createDocumentLifecycle(params, tx) : createDocumentLifecycle(params);
             const audioLifecycle = await create({
@@ -312,16 +312,17 @@ export async function processDocumentUpload({
                     embeddingIndexKey: resolvedEmbeddingIndexKey,
                 },
             });
+            const createdDocuments = createdDocumentsOf(audioLifecycle, transcriptLifecycle);
             if (tx && intake) {
                 // Acquire both document rows before touching grants, settings or the activity feed.
-                const reusedPair = !audioLifecycle.created && !transcriptLifecycle.created;
+                const newDocIds = createdDocuments.map(doc => doc.id);
                 for (const row of [audioLifecycle, transcriptLifecycle]) {
-                    if (row.created) await intake.afterInsert(tx, row.document);
+                    if (row.created) await intake.afterInsert(tx, row.document, newDocIds);
                     else
                         await intake.onReuse?.(
                             tx,
                             row.document,
-                            reusedPair && row === audioLifecycle
+                            newDocIds.length === 0 && row === audioLifecycle
                         );
                 }
             }
@@ -329,7 +330,7 @@ export async function processDocumentUpload({
                 ...toDocumentUploadResult(audioLifecycle, storageType, resolvedDocumentUrl),
                 jobId: transcriptLifecycle.jobId ?? "",
                 eventIds: transcriptLifecycle.eventIds,
-                createdDocuments: createdDocumentsOf(audioLifecycle, transcriptLifecycle),
+                createdDocuments,
             };
         };
         try {

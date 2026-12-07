@@ -228,37 +228,41 @@ export async function claimNewFolderPath(
     executor: Executor,
     owner: OwnerRef,
     path: string,
-    justAddedDocIds: readonly number[]
+    justAddedDocIds: readonly number[],
+    { lockOlderRows = false }: { lockOlderRows?: boolean } = {}
 ): Promise<boolean> {
     const segments = path.split(FOLDER_SEPARATOR);
     const top = segments[0]!;
     const known = await folderIdsByPath(executor, owner.companyId, [top]);
     if (known.has(top)) return false;
-    const [[other], [otherDraft]] = await Promise.all([
-        executor
-            .select({ id: document.id })
-            .from(document)
-            .where(
-                and(
-                    eq(document.companyId, owner.companyId),
-                    or(eq(document.category, top), like(document.category, descendantPattern(top))),
-                    justAddedDocIds.length > 0
-                        ? notInArray(document.id, [...justAddedDocIds])
-                        : undefined
-                )
+    const olderDocuments = executor
+        .select({ id: document.id })
+        .from(document)
+        .where(
+            and(
+                eq(document.companyId, owner.companyId),
+                or(eq(document.category, top), like(document.category, descendantPattern(top))),
+                justAddedDocIds.length > 0
+                    ? notInArray(document.id, [...justAddedDocIds])
+                    : undefined
             )
-            .limit(1),
-        executor
-            .select({ id: mindmaps.id })
-            .from(mindmaps)
-            .where(
-                and(
-                    eq(mindmaps.companyId, owner.companyId),
-                    or(eq(mindmaps.folder, top), like(mindmaps.folder, descendantPattern(top)))
-                )
+        )
+        .limit(1);
+    const olderDrafts = executor
+        .select({ id: mindmaps.id })
+        .from(mindmaps)
+        .where(
+            and(
+                eq(mindmaps.companyId, owner.companyId),
+                or(eq(mindmaps.folder, top), like(mindmaps.folder, descendantPattern(top)))
             )
-            .limit(1),
-    ]);
+        )
+        .limit(1);
+    // Keep the rows that justify skipping the private root until the upload
+    // commits. A row deleted while the locking read waits no longer qualifies.
+    const [[other], [otherDraft]] = lockOlderRows
+        ? [await olderDocuments.for("share"), await olderDrafts.for("share")]
+        : await Promise.all([olderDocuments, olderDrafts]);
     // An older implied folder — through documents or drafts filed in it —
     // keeps the audience it had.
     if (other || otherDraft) return false;

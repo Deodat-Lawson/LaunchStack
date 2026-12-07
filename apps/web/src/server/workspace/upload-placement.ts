@@ -9,16 +9,18 @@ import {
     lockFolderNamespace,
     uploadFolderChanged,
 } from "~/server/folders";
-import { findDocumentByCreationKey } from "~/server/services/document-creation";
-import { neverOwned } from "./added-documents";
 import type { Tx } from "./db-types";
 import { loadCanonicalFolderRows } from "./folder-rows";
 import { accessSubject, folderAccessFrom, levelAtLeast, loadFolderLineage } from "./item-access";
 import { applyDocumentAccessDefaults, claimNewFolderPath } from "./ownership";
 
 export interface UploadPlacement {
-    beforeInsert(tx: Tx, creationKeys: readonly string[]): Promise<number | undefined>;
-    afterInsert(tx: Tx, doc: { id: number; category: string | null }): Promise<void>;
+    beforeInsert(this: void, tx: Tx): Promise<void>;
+    afterInsert(
+        tx: Tx,
+        doc: { id: number; category: string | null },
+        newDocIds: readonly number[]
+    ): Promise<void>;
 }
 
 export interface UploadFolderSelection {
@@ -107,12 +109,11 @@ export async function prepareUploadPlacement(
         },
         { isolationLevel: "repeatable read", accessMode: "read only" }
     );
-    const root = paths[0]!;
     const lockIds = new Set(rows.map(row => row.id));
     if (expectedFolderId !== undefined) lockIds.add(expectedFolderId);
 
     return {
-        async beforeInsert(tx, creationKeys) {
+        async beforeInsert(tx) {
             // An absent exact name can gain a canonical row. Serialize guarded
             // creators in that namespace before taking any category row locks.
             if (implicit.length || rows.some(row => row.name !== normalizeFolderPath(row.name)))
@@ -167,22 +168,15 @@ export async function prepareUploadPlacement(
             const current = await resolveMemberContext(actor.authUserId, actor.companyId, tx);
             if (!current || current.userPk !== actor.userPk) throw accessDenied();
             await requireFolderEdit(current, rawPath, tx);
-
-            // Main claims a private tree only when the exact root is absent and
-            // the raw subtree has no older documents or drafts. Run its shared
-            // check before inserting new documents, under the namespace lock.
-            if (unfiled || locked.some(row => row.name === root)) return;
-            const existing = await Promise.all(
-                creationKeys.map(key => findDocumentByCreationKey(actor.companyId, key, tx))
-            );
-            const replay = existing.every(doc => doc !== null) ? existing[0] : undefined;
-            if (replay && !(await neverOwned(replay.id, tx))) return;
-            const claimed = await claimNewFolderPath(tx, actor, path, replay ? [replay.id] : []);
-            if (claimed) return replay?.id;
         },
-        async afterInsert(tx, doc) {
+        async afterInsert(tx, doc, newDocIds) {
             if (normalizeFolderPath(doc.category) !== path) throw uploadFolderChanged();
             await applyDocumentAccessDefaults(tx, actor, doc);
+            // All new rows in this upload share the destination. The folder
+            // namespace and existing category rows are already fenced.
+            if (!unfiled && doc.id === newDocIds[0]) {
+                await claimNewFolderPath(tx, actor, path, newDocIds, { lockOlderRows: true });
+            }
         },
     };
 }

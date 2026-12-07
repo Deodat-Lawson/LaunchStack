@@ -61,10 +61,9 @@ function hashCreationKey(rawCreationKey: string): string {
  */
 export async function findDocumentByCreationKey(
     companyId: bigint,
-    rawCreationKey: string,
-    executor: DbClient | Tx = getDb()
+    rawCreationKey: string
 ): Promise<Document | null> {
-    const [row] = await executor
+    const [row] = await getDb()
         .select()
         .from(document)
         .where(
@@ -119,8 +118,9 @@ function createDispatchRoutingOptions(params: {
 /** Optional placement policy for callers that attach an audience to new documents. */
 export interface DocumentIntake {
     /** Locks and validates placement before any document rows are locked. */
-    beforeInsert?: (tx: Tx, creationKeys: readonly string[]) => Promise<void>;
-    afterInsert: (tx: Tx, doc: Document) => Promise<void>;
+    beforeInsert?: (tx: Tx) => Promise<void>;
+    /** Compound uploads can provide the full set of newly inserted rows. */
+    afterInsert: (tx: Tx, doc: Document, newDocIds?: readonly number[]) => Promise<void>;
     onReuse?: (tx: Tx, doc: Document, repairDefaults?: boolean) => Promise<void>;
 }
 
@@ -364,7 +364,7 @@ export async function createDocumentLifecycle(
 
     const create = async (tx: Tx): Promise<TransactionLifecycle> => {
         // Placement locks precede document locks; both live until the outer commit.
-        await params.intake?.beforeInsert?.(tx, [rawCreationKey]);
+        await params.intake?.beforeInsert?.(tx);
         const [insertedDocument] = await tx
             .insert(document)
             .values({

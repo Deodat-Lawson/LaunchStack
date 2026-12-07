@@ -172,8 +172,8 @@ describe("POST /api/uploadDocument", () => {
         const beforeInsert = processDocumentUploadMock.mock.calls[0]![0].intake?.beforeInsert;
         expect(beforeInsert).toEqual(expect.any(Function));
         const tx = {} as Parameters<NonNullable<typeof beforeInsert>>[0];
-        await beforeInsert?.(tx, ["upload:/api/files/3"]);
-        expect(placement.beforeInsert).toHaveBeenCalledWith(tx, ["upload:/api/files/3"]);
+        await beforeInsert?.(tx);
+        expect(placement.beforeInsert).toHaveBeenCalledWith(tx);
     });
 
     it("leaves an ordinary upload unmarked", async () => {

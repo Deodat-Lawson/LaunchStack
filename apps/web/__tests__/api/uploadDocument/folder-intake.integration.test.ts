@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { configureDatabase, type DbClient } from "@launchstack/store/client";
 import { category, company, document } from "@launchstack/store/schema";
@@ -7,7 +7,15 @@ import { POST } from "~/app/api/uploadDocument/route";
 import * as workspaceContext from "~/lib/require-workspace-context";
 import * as audioTranscription from "@launchstack/conversion/audio-transcription";
 import { uploadFile } from "~/lib/storage";
-import { folderGrants, folderSettings, userCompanyMemberships, users } from "~/server/db/schema";
+import {
+    documentGrants,
+    documentSettings,
+    folderGrants,
+    folderSettings,
+    mindmaps,
+    userCompanyMemberships,
+    users,
+} from "~/server/db/schema";
 import { createFolder, deleteFolder, renameFolder, listFolders } from "~/server/folders";
 import { canonicalFolderRows } from "~/lib/folders/canonical";
 import { normalizeFolderPath } from "~/lib/folders/path";
@@ -15,6 +23,9 @@ import * as creation from "~/server/services/document-creation";
 import type { Executor } from "~/server/workspace/db-types";
 import { createFolderAs } from "~/server/workspace/folder-actions";
 import type { UploadFolderSelection } from "~/server/workspace/upload-placement";
+import { applyDocumentCreationDefaults } from "~/server/workspace/ownership";
+import { resolveDocumentScope } from "~/lib/authz/scope";
+import { scopeAllowsDocument } from "~/lib/authz/scope-types";
 
 import { createFounderWeeklyReviewTestDatabase } from "../../founderWeeklyReview/testDb";
 
@@ -693,6 +704,249 @@ describeDb("document upload placement and folder mutations", () => {
                     settings_xid: storedName ? null : transaction,
                     restricted: storedName ? null : true,
                 });
+            if (storedName) {
+                const root = await mover.db.execute<{
+                    root_xid: string;
+                    settings_xid: string;
+                    visibility: string;
+                }>(sql`SELECT c.xmin::text AS root_xid, s.xmin::text AS settings_xid,
+                              s.visibility
+                       FROM pdr_ai_v2_category c
+                       JOIN pdr_ai_v2_folder_settings s ON s.category_id=c.id
+                       WHERE c.company_id=${companyId}
+                         AND c.name=${normalizeFolderPath(storedName)}`);
+                expect(Array.from(root)).toEqual([
+                    {
+                        root_xid: transaction,
+                        settings_xid: transaction,
+                        visibility: "restricted",
+                    },
+                ]);
+            }
+        }
+    );
+
+    it.each(
+        (
+            [
+                { kind: "new", source: "document" },
+                { kind: "replay", source: "document" },
+                { kind: "new", source: "draft" },
+            ] as const
+        ).flatMap(scenario =>
+            (["before-check", "while-locked"] as const).map(timing => ({
+                ...scenario,
+                timing,
+            }))
+        )
+    )(
+        "keeps main's private-root defaults when an older $source is deleted $timing for $kind intake",
+        async ({ kind, source, timing }) => {
+            const root = "Delete-defaults-" + kind + "-" + source + "-" + timing;
+            const title = root + "-upload";
+            const [selected] = await fixture.db
+                .insert(category)
+                .values({ companyId, name: " " + root + " " })
+                .returning();
+            async function seedOlder(path: string) {
+                if (source === "draft") {
+                    const [row] = await fixture.db
+                        .insert(mindmaps)
+                        .values({
+                            companyId,
+                            title: path + "-older",
+                            folder: path + "/Existing",
+                            createdByUserId: "uploader",
+                            doc: {},
+                        })
+                        .returning({ id: mindmaps.id });
+                    return row!.id;
+                }
+                const [row] = await fixture.db
+                    .insert(document)
+                    .values({
+                        companyId,
+                        title: path + "-older",
+                        url: "local://" + path + "-older",
+                        category: path + "/Existing",
+                    })
+                    .returning({ id: document.id });
+                return row!.id;
+            }
+            async function deleteOlder(executor: Executor, id: number) {
+                if (source === "draft") return executor.delete(mindmaps).where(eq(mindmaps.id, id));
+                return executor.delete(document).where(eq(document.id, id));
+            }
+            const olderId = await seedOlder(root);
+            if (kind === "replay") {
+                await realLifecycle({
+                    companyId,
+                    userId: "uploader",
+                    title,
+                    category: root,
+                    url: "https://example.test/" + encodeURIComponent(title),
+                    creationKey: "upload:https://example.test/" + encodeURIComponent(title),
+                    mimeType: "text/plain",
+                });
+            }
+
+            // Use the ordinary shared defaults main calls after registration
+            // on equivalent data, with the older row present exactly when seen.
+            const controlRoot = root + "-control";
+            await fixture.db.insert(category).values({ companyId, name: " " + controlRoot + " " });
+            const controlOlderId = await seedOlder(controlRoot);
+            const [control] = await fixture.db
+                .insert(document)
+                .values({
+                    companyId,
+                    title: controlRoot + "-upload",
+                    url: "local://" + controlRoot + "-upload",
+                    category: controlRoot,
+                })
+                .returning();
+            if (timing === "before-check") await deleteOlder(fixture.db, controlOlderId);
+            await fixture.db.transaction(tx =>
+                applyDocumentCreationDefaults(tx, mockActor, [control!])
+            );
+            if (timing === "while-locked") await deleteOlder(fixture.db, controlOlderId);
+
+            const checked = barrier();
+            const release = barrier();
+            createLifecycle.mockImplementationOnce(async (params, tx) => {
+                const intake = params.intake;
+                if (!intake) throw Error("Upload did not supply a transactional placement check");
+                const pause = async () => {
+                    checked.resolve();
+                    await release.promise;
+                };
+                return realLifecycle(
+                    {
+                        ...params,
+                        intake: {
+                            ...intake,
+                            async afterInsert(...args) {
+                                if (timing === "before-check") await pause();
+                                await intake.afterInsert(...args);
+                                if (timing === "while-locked") await pause();
+                            },
+                            async onReuse(...args) {
+                                if (timing === "before-check") await pause();
+                                await intake.onReuse?.(...args);
+                                if (timing === "while-locked") await pause();
+                            },
+                        },
+                    },
+                    tx
+                );
+            });
+            const request = upload(title, root, "text/plain", {
+                expectedFolderId: selected!.id,
+            });
+            let deletion: Promise<unknown> | undefined;
+            try {
+                await Promise.race([
+                    checked.promise,
+                    request.then(() => {
+                        throw Error("Intake completed before the defaults barrier");
+                    }),
+                ]);
+                deletion = deleteOlder(mover.db, olderId);
+                if (timing === "before-check") {
+                    await deletion;
+                } else {
+                    const observer = await fixture.createSession();
+                    try {
+                        await Promise.race([
+                            waitForFolderWriter(observer.db),
+                            deletion.then(() => {
+                                throw Error("Deletion skipped the older-row lock");
+                            }),
+                        ]);
+                    } finally {
+                        await observer.close();
+                    }
+                }
+            } finally {
+                release.resolve();
+                await Promise.all([request, deletion]);
+            }
+            expect((await request).status).toBe(202);
+            const remaining =
+                source === "draft"
+                    ? await mover.db.select().from(mindmaps).where(eq(mindmaps.id, olderId))
+                    : await mover.db.select().from(document).where(eq(document.id, olderId));
+            expect(remaining).toEqual([]);
+            const [saved] = await fixture.db
+                .select({ id: document.id, category: document.category })
+                .from(document)
+                .where(and(eq(document.companyId, companyId), eq(document.title, title)));
+            expect(saved!.category).toBe(root);
+
+            const [reader] = await fixture.db
+                .insert(users)
+                .values({
+                    companyId,
+                    name: "Default reader",
+                    email: root + "@example.test",
+                    userId: root + "-reader",
+                })
+                .returning();
+            const scope = await resolveDocumentScope({
+                companyId,
+                userPk: BigInt(reader!.id),
+                role: "member",
+                permissions: new Set(["documents.read"]),
+            });
+            async function observedDefaults(row: { id: number; category: string | null }) {
+                const [folder] = await fixture.db
+                    .select({ id: category.id })
+                    .from(category)
+                    .where(
+                        and(eq(category.companyId, companyId), eq(category.name, row.category!))
+                    );
+                const [grants, settings, folderAccess, folderAudience] = await Promise.all([
+                    fixture.db
+                        .select({
+                            principalType: documentGrants.principalType,
+                            principalId: documentGrants.principalId,
+                            level: documentGrants.level,
+                        })
+                        .from(documentGrants)
+                        .where(eq(documentGrants.documentId, BigInt(row.id))),
+                    fixture.db
+                        .select({ restricted: documentSettings.restricted })
+                        .from(documentSettings)
+                        .where(eq(documentSettings.documentId, BigInt(row.id))),
+                    folder
+                        ? fixture.db
+                              .select({
+                                  principalType: folderGrants.principalType,
+                                  principalId: folderGrants.principalId,
+                                  level: folderGrants.level,
+                              })
+                              .from(folderGrants)
+                              .where(eq(folderGrants.categoryId, BigInt(folder.id)))
+                        : [],
+                    folder
+                        ? fixture.db
+                              .select({ visibility: folderSettings.visibility })
+                              .from(folderSettings)
+                              .where(eq(folderSettings.categoryId, BigInt(folder.id)))
+                        : [],
+                ]);
+                return {
+                    hasExactFolder: Boolean(folder),
+                    grants,
+                    settings,
+                    folderAccess,
+                    folderAudience,
+                    readable: scopeAllowsDocument(scope, row),
+                };
+            }
+            const observed = await observedDefaults(saved!);
+            expect(observed).toEqual(await observedDefaults(control!));
+            expect(observed.hasExactFolder).toBe(timing === "before-check");
+            expect(observed.readable).toBe(timing === "while-locked");
         }
     );
 

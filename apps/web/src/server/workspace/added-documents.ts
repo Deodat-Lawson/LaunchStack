@@ -60,27 +60,22 @@ export function recordUploadIntake(
     placement: UploadPlacement
 ): DocumentIntake {
     let announced = false;
-    let claimedFolderForReplay: number | undefined;
-    const afterInsert: DocumentIntake["afterInsert"] = async (tx, doc) => {
-        await placement.afterInsert(tx, doc);
+    const afterInsert: DocumentIntake["afterInsert"] = async (tx, doc, newDocIds = [doc.id]) => {
+        await placement.afterInsert(tx, doc, newDocIds);
         if (!announced) {
             await announceAdded(tx, actor, doc);
             announced = true;
         }
     };
     return {
-        async beforeInsert(tx, creationKeys) {
-            claimedFolderForReplay = await placement.beforeInsert(tx, creationKeys);
-        },
+        beforeInsert: placement.beforeInsert,
         afterInsert,
         async onReuse(tx, doc, repairDefaults = true) {
             if (normalizeFolderPath(doc.category) !== normalizeFolderPath(path))
                 throw uploadFolderChanged();
-            const interrupted = repairDefaults && (await neverOwned(doc.id, tx));
-            // A folder claim prepared before the document lock may only commit
-            // if this request still needs to finish the interrupted upload.
-            if (claimedFolderForReplay === doc.id && !interrupted) throw uploadFolderChanged();
-            if (interrupted) await afterInsert(tx, doc);
+            if (repairDefaults && (await neverOwned(doc.id, tx))) {
+                await afterInsert(tx, doc);
+            }
         },
     };
 }
@@ -143,7 +138,7 @@ const RETRY_WINDOW_MS = 15 * 60 * 1000;
  * settings of its own — its defaults never ran. Files from before ADR-014 have
  * none either; the time window keeps a retry from making one of those private.
  */
-export async function neverOwned(documentId: number, executor: Executor = db): Promise<boolean> {
+async function neverOwned(documentId: number, executor: Executor = db): Promise<boolean> {
     const key = BigInt(documentId);
     const [row] = await executor
         .select({ createdAt: document.createdAt })

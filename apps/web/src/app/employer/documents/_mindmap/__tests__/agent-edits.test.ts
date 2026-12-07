@@ -6,6 +6,7 @@ import {
     topicContext,
 } from "../model/agent-edits";
 import { activePage, graphIndex, nodeById, topicParent } from "../model/doc";
+import { createNode } from "../model/factory";
 import { flowchartLook, flowchartToSteps, newStepBox } from "../model/flowchart";
 import { buildDiagram } from "../model/generate";
 import { EditorStore } from "../model/store";
@@ -358,6 +359,26 @@ describe("runDiagramEdits on a mind map", () => {
         expect(renamed.text).toMatch(/^Private beta/);
         expect(renamed.h).toBeGreaterThanOrEqual(beta.h);
         expect(renamed.w).toBeGreaterThanOrEqual(beta.w);
+    });
+
+    test("renames an actor without resizing the figure: its label is a caption under it", () => {
+        // The rename used to make an 80 x 130 actor 176 x 158.
+        const doc = mindmap();
+        const actor = createNode({ shape: "uml-actor", x: 900, y: 40, text: "User" });
+        const withActor: MindmapDoc = {
+            ...doc,
+            pages: doc.pages.map(p =>
+                p.id === doc.activePageId ? { ...p, nodes: [...p.nodes, actor] } : p
+            ),
+        };
+        const next = activePage(
+            runDiagramEdits(withActor, [
+                { op: "rename", node: actor.id, text: "Customer service desk, weekdays only" },
+            ]).doc
+        );
+        const renamed = nodeById(next, actor.id)!;
+        expect(renamed.text).toBe("Customer service desk, weekdays only");
+        expect([renamed.w, renamed.h]).toEqual([actor.w, actor.h]);
     });
 
     test("moves a topic under another, and refuses a move under its own subtopic", () => {

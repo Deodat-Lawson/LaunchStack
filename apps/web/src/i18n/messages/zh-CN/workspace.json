@@ -556,6 +556,7 @@
       "branch": "从这里分支出新对话",
       "saveNote": "将回答保存为笔记",
       "saveSource": "将回答保存为来源",
+      "makeSegments": "生成细分市场",
       "saveTranscript": "将对话记录保存为来源",
       "nothingToSave": "暂无可保存的内容。",
       "askAboutThis": "就此提问",

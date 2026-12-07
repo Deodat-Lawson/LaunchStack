@@ -18,22 +18,28 @@ and opened, renamed, moved and deleted through the same controls.
 Everything a map opens is a tab of the workspace's centre, like any other
 source or Studio app.
 
-| Surface | Where                                                  | What it is                                                                                                  |
-| ------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Preview | A tab named after the map                              | The workspace viewer showing the live canvas read-only (`ui/MindmapPreview`), with **Edit**                 |
-| Editor  | The **Mindmap** tab, `?source=m<id>&edit=1` while open | `MindmapEditor` in the workspace's centre; the rail stays. One map at a time; never restored on reload      |
-| Create  | Sidebar → **Add knowledge → Mindmap**                  | Picks a template, creates the row, opens the editor in place                                                |
-| Create  | Studio → **Mindmap**                                   | Opens the Mindmap tab on its "New mindmap" page                                                             |
-| Link    | `/employer/documents?source=m<id>`                     | A way in, not an address: opens the preview tab and drops the param. `&present=1` opens it in the presenter |
+| Surface | Where                                                         | What it is                                                                                                  |
+| ------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Preview | A tab named after the map                                     | The workspace viewer showing the live canvas read-only (`ui/MindmapPreview`), with **Edit**                 |
+| Editor  | The same tab, in place of the preview; `?source=m<id>&edit=1` | `MindmapEditor` in the workspace's centre; the rail stays. One map at a time; never restored on reload      |
+| Create  | Sidebar → **Add knowledge → Mindmap**                         | Picks a template, creates the row, opens the map's tab in its editor                                        |
+| Create  | Studio → **Mindmap**                                          | Opens the Mindmap tab on its "New mindmap" page                                                             |
+| Link    | `/employer/documents?source=m<id>`                            | A way in, not an address: opens the preview tab and drops the param. `&present=1` opens it in the presenter |
 
-How you leave the editor decides what stays open. Its **Back** button saves,
-lets go of the map and brings the preview tab forward. The browser's back
-button also brings the preview forward but keeps the editor open in its tab
-behind, undo history and all, so a stray swipe costs nothing; closing the
-preview then shows the editor again, and closing the Mindmap tab lets go.
-With the Mindmap tab in front, ⌘K is the editor's palette, except while the
-focus is in the tab strip (where closing or picking a tab leaves it): the strip
-is the workspace's, so there ⌘K opens "Jump to anything".
+**Edit** turns the map's tab into its editor; it never opens another tab.
+How you leave the editor decides what stays mounted. Its **Back** button
+saves, lets go of the map and shows the preview in the same tab, read afresh.
+The browser's back button also shows the preview but parks the editor behind
+it, mounted and hidden, undo history and all, so a stray swipe costs nothing:
+**Edit** brings it back as it was, and the preview reads the map again when
+the parked editor's last save lands. Closing the tab lets go of both. With the
+editor in front, ⌘K is the editor's palette, except while the focus is in the
+tab strip (where closing or picking a tab leaves it): the strip is the
+workspace's, so there ⌘K opens "Jump to anything".
+
+`?source=` and `&edit=1` are written with `history.pushState`/`replaceState`,
+never `router.push`: a router navigation asks the server for the page again,
+through the auth middleware, and Edit and Back sat dead until it answered.
 
 `/employer/mindmap/[id]` survives only as a redirect for links shared before
 the move. The glue on the workspace side is `_workspace/useWorkspaceData`
@@ -144,7 +150,10 @@ of step):
   (Figma's and PowerPoint's rule). A double-click goes inside and selects the
   box; from there a click picks another member, and a double-click opens a
   label. The group follows a member that moves, grows or goes; an empty group
-  goes too.
+  goes too. So a group is made from a selection and never placed: the shape
+  stays in the registry (`paletteHidden`) but the library, "Change shape" and
+  the inspector's shape list do not offer it, and a library search for
+  "group" offers the frame.
 - A **frame** grows to hold a child that lands past its edge — added by
   Tab, the menu or the Steps panel, dropped, drawn, or dragged — and never
   shrinks on its own. Only at a commit: while a box is dragged the frame
@@ -159,6 +168,22 @@ of step):
   second click of that double-click has to land on the title).
   Tab never clones a frame or a group: on an empty frame it adds the first
   step inside, otherwise it does nothing.
+
+A **locked** shape (⌘L, the menu, the inspector) takes no pointer at all:
+presses fall through to whatever is under it, which is why people lock a
+backdrop, and why it cannot be selected on the canvas. Its padlock is the way
+back. With the Select tool the padlock is a button (`UnlockButton` in
+`ui/Canvas.tsx`, handled in `useCanvasInteractions`, `unlockNode` in
+`model/commands.ts`): a click unlocks the shape and selects it, as one undo
+step. It is a click and nothing else: pressed and released on the padlock
+with no key held. A press that ends anywhere else, a pan (Space, the middle
+or the right button), a right-click and a Ctrl-click leave the lock alone,
+and the second click of a double-click there does not go on to open the
+label. The target is painted with its shape, not with the chrome above
+everything, so a box lying over that corner takes the press instead. That is
+also why a locked group shows no padlock when one of its own boxes fills its
+corner: select the group by a click on a member and press ⌘L. The Outline
+panel's padlocks unlock from the list without selecting.
 
 ## Keyboard
 
@@ -196,6 +221,14 @@ character is also written in as a selected `seed`, so a delivery replaces it
 rather than doubling it, and a missing one (jsdom) still leaves it there. If
 focus ever slips out of an open field, the next character pulls it back in
 (`focusEditorField`) and Enter or Esc still finish the label.
+
+Opening a label any other way — a double-click, Enter, a frame fresh from the
+Frame tool — selects its words: typing replaces them, and an arrow key first
+adds to them. `TextEditorOverlay` writes the words into the field and selects
+them in the same layout pass. Selecting first selected whatever the last
+session had left in the field, and React's write of the new words then put
+the caret at their end, so only a label reopened straight after being edited
+came up selected.
 
 Every structural edit — add, outdent, reorder, delete — runs its auto-arrange
 pass inside `store.group`, so one ⌘Z takes back the edit and the layout
@@ -385,6 +418,17 @@ keeps its place on a flowchart's line; left/top-aligned text grows right and
 down — and a rotated box grows about its centre. A sticky note keeps its
 width and grows down (FigJam); frames and lanes are sized by their contents,
 not their titles.
+
+Two kinds of label do not size their shape. A caption drawn outside it (under
+an actor's stick figure, under an interface's circle, over a frame) is not
+the figure's business: `labelIsCaption` says which shapes those are, and
+typing (`growsWithText`), Fit to text (`fitToLabel`) and an agent's rename
+(`growToLabel`) all leave such a figure the size it is. And while typing, a
+text area that stops growing however big the shape gets (a class's or an
+entity's title band) leaves that side alone: the box widens for a long title
+but does not get taller, because more height buys the title no room.
+`smallestFitting` answers "nothing fits" with the size the box has; it used
+to answer with wherever its search gave up, which was millions of px.
 
 The text field previews it live (`previewTextGrowth`, transient) and
 `commitNodeText` lands words and size as **one** undo step: it rolls the

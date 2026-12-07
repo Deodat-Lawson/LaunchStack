@@ -71,6 +71,7 @@ import {
     SunMoon,
     Table,
     Tag,
+    Target,
     Terminal,
     Trash2,
     Undo2,
@@ -153,6 +154,8 @@ export const ACTION_MENU_ICONS = {
     bookmark: Bookmark,
     flag: Flag,
     bell: Bell,
+    // Growth: "Make segments" from a Chat answer.
+    target: Target,
     // Feedback: "Report a bug", "Request a feature".
     bug: Bug,
     idea: Lightbulb,

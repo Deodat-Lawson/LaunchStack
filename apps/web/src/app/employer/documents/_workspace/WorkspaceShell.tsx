@@ -15,6 +15,7 @@ import { PanelLeftOpen } from "lucide-react";
 import { useAuth, useUser } from "~/lib/auth-client";
 import { firstFilled } from "~/lib/profile/resolve";
 import { useMyProfile } from "~/lib/profile/use-my-profile";
+import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
 import { useRegisterActions } from "~/components/context-menu";
@@ -112,6 +113,13 @@ import {
     type WorkspaceTranslator,
 } from "./types";
 import { TOOL_ALIASES, movedToolScreen, toolTargetFromHref } from "~/lib/tool-app/locations";
+import { putHandoff } from "~/lib/tool-app/handoff";
+import {
+    SEGMENT_DRAFT_TOOL_ID,
+    canMakeSegmentsFrom,
+    segmentDraftFromThread,
+    segmentDraftLocation,
+} from "./segmentDraft";
 import { WORKSPACE_TOOL_ID, settingsDestination, workspaceHref } from "~/lib/settings/surfaces";
 import { useWorkspaceData } from "./useWorkspaceData";
 import { hasUnsavedEdits } from "./unsavedEdits";
@@ -189,12 +197,24 @@ const MOUNT_ON_FIRST_SHOW = new Set([
 ]);
 
 /**
- * Tabs a saved layout may bring back. The mindmap editor is left behind: it
- * edits one map, and which map is not part of the layout.
+ * Tabs a saved layout may bring back. Whether a map's tab was in its editor
+ * is not part of the layout: it comes back as the preview.
  */
 function isRestorableTab(id: string): boolean {
-    if (id === "mindmap") return false;
     return id.startsWith(SOURCE_TAB_PREFIX) || Boolean(resolveStudioFeature(id));
+}
+
+/**
+ * Change the workspace's own params (`?source=`, `&edit=1`) without a
+ * navigation. `router.push` would ask the server for the page again — through
+ * the auth middleware — and nothing on screen moves until it answers, so Edit
+ * and Back sat dead for as long as that took. The App Router picks up native
+ * history calls: `useSearchParams` follows, and the back button restores the
+ * entry without a request.
+ */
+function setWorkspaceUrl(href: string, mode: "push" | "replace"): void {
+    if (mode === "push") window.history.pushState(null, "", href);
+    else window.history.replaceState(null, "", href);
 }
 
 /**
@@ -349,7 +369,7 @@ export function WorkspaceShell() {
      * `?source=<id>` is a way in, not where an open source lives: a deep link,
      * a citation from another app, a shared present link. It opens the source
      * as a tab and leaves the URL. The exception is `&edit=1`, which names the
-     * mindmap the Mindmap tab is editing for as long as it is open — pushed,
+     * mindmap whose tab is showing its editor for as long as it does — pushed,
      * so the back button leaves the editor.
      */
     const sourceParam = searchParams.get("source");
@@ -404,7 +424,7 @@ export function WorkspaceShell() {
         },
         [searchParams]
     );
-    const closeSource = useCallback(() => router.push(sourceUrl(null)), [router, sourceUrl]);
+    const closeSource = useCallback(() => setWorkspaceUrl(sourceUrl(null), "push"), [sourceUrl]);
     const citationNonce = useRef(0);
     const [renameSource, setRenameSource] = useState<WorkspaceSource | null>(null);
     /** What the delete dialog is about: one source from its row, or a multi-selection. */
@@ -467,31 +487,40 @@ export function WorkspaceShell() {
         [layout, closeTabIn]
     );
     /**
-     * The map the Mindmap tab is editing. Held here rather than read off
-     * `?source=&edit=1` because the URL moves on while the tab stays open —
-     * previewing another source must not unmount a live editor.
+     * The map whose tab holds its editor: Edit turns the map's own tab into
+     * the editor rather than opening another. Held here rather than read off
+     * `?source=&edit=1` because the URL moves on while the editor stays
+     * mounted — previewing another source must not unmount a live editor,
+     * and the back button parks it behind the preview (below).
      */
     const [editedMindmapId, setEditedMindmapId] = useState<string | null>(null);
     const editedMindmap = sources.find(source => source.id === editedMindmapId);
-    /** `?source=…&edit=1` opens the map in the Mindmap tab and shows that tab. */
-    useEffect(() => {
-        if (!editing || editingSource?.id !== sourceParam) return;
-        setEditedMindmapId(sourceParam);
-        setActiveFeatureId("mindmap");
-    }, [editing, sourceParam, editingSource?.id, setActiveFeatureId]);
     /**
-     * The editor owns the keyboard only while its column is the focused one.
-     * Visible is not enough: with the map in one column and the chat in
-     * another, both are on screen, and the editor would otherwise eat Delete,
-     * the arrow keys and its single-letter tools while someone types next to
-     * it.
+     * The edited map's tab shows the editor while the URL names it with
+     * `&edit=1`; otherwise the editor is parked, mounted but hidden behind
+     * the map's preview, with its undo history.
      */
-    const mindmapGroupFocused = groupOf(layout, "mindmap")?.id === layout.activeGroupId;
-    const mindmapTabActive =
-        activeFeatureId === "mindmap" && mindmapGroupFocused && Boolean(editedMindmap?.mindmapId);
+    const editorInFront =
+        editing && editingSource?.id === editedMindmapId && Boolean(editedMindmap?.mindmapId);
+    const editorTabId = editedMindmapId ? tabIdOfSource(editedMindmapId) : null;
+    /**
+     * Saves the editor made while parked. Its preview is on screen then, and
+     * reads the row again on each one; in front, nothing shows the row.
+     */
+    const [parkedSaves, setParkedSaves] = useState(0);
+    const editorInFrontRef = useRef(editorInFront);
+    editorInFrontRef.current = editorInFront;
+    /**
+     * The editor owns the keyboard only while its column is the focused one
+     * and its tab is the one shown there. Visible is not enough: with the map
+     * in one column and the chat in another, both are on screen, and the
+     * editor would otherwise eat Delete, the arrow keys and its single-letter
+     * tools while someone types next to it.
+     */
+    const editorHasFocus = editorInFront && activeFeatureId === editorTabId;
     useEffect(() => {
-        editingRef.current = mindmapTabActive;
-    }, [mindmapTabActive]);
+        editingRef.current = editorHasFocus;
+    }, [editorHasFocus]);
 
     /**
      * Open a source the one way sources open: as a tab in the focused pane,
@@ -513,16 +542,24 @@ export function WorkspaceShell() {
     /** A source, or with `edit` a mindmap in its editor (which the URL still names). */
     const openSource = useCallback(
         (id: string, edit = false) => {
-            if (edit) router.push(sourceUrl(id, true));
+            if (edit) setWorkspaceUrl(sourceUrl(id, true), "push");
             else openSourceTab(id);
         },
-        [router, sourceUrl, openSourceTab]
+        [sourceUrl, openSourceTab]
     );
+    /** `?source=…&edit=1` opens the map's tab, in its editor. */
+    useEffect(() => {
+        if (!editing || !sourceParam || editingSource?.id !== sourceParam) return;
+        setEditedMindmapId(sourceParam);
+        openSourceTab(sourceParam);
+    }, [editing, sourceParam, editingSource?.id, openSourceTab]);
 
     /**
      * The browser's back button out of the editor's address shows the map's
-     * tab, with the editor kept in its own behind it. Closing the editor, or
-     * its Back button, lets go of the map first — those are not this.
+     * preview in its tab, with the editor parked behind it: a stray back
+     * swipe must not throw the undo history away, and Edit brings it back as
+     * it was. Closing the tab, or the editor's Back button, lets go of the
+     * map first — those are not this.
      */
     const editingIdRef = useRef<string | null>(null);
     useEffect(() => {
@@ -546,7 +583,7 @@ export function WorkspaceShell() {
             if (sourcesLoading) return;
             // The list is loaded and the id is not in it — trashed, or a bad link.
             setEditingSource(null);
-            router.replace(sourceUrl(null));
+            setWorkspaceUrl(sourceUrl(null), "replace");
             return;
         }
         // A draft the caller can only view opens in the viewer instead.
@@ -570,7 +607,7 @@ export function WorkspaceShell() {
         } else {
             openSourceTab(found.id);
         }
-        router.replace(sourceUrl(null));
+        setWorkspaceUrl(sourceUrl(null), "replace");
     }, [
         sourceParam,
         editParam,
@@ -579,7 +616,6 @@ export function WorkspaceShell() {
         findPageParam,
         sources,
         sourcesLoading,
-        router,
         sourceUrl,
         openSourceTab,
     ]);
@@ -1867,6 +1903,23 @@ export function WorkspaceShell() {
         },
         [compactViewport, canOpen, expandFeature, openBeside]
     );
+
+    /**
+     * "Make segments" on a Chat answer: Growth opens beside the chat on its
+     * New segments screen with the answer handed over in memory (never in
+     * the URL, which carries only the key). Offered only when Growth opens.
+     */
+    const canMakeSegments = canOpen(resolveStudioFeature(SEGMENT_DRAFT_TOOL_ID));
+    const makeSegmentsFrom = useCallback(
+        (index: number) => {
+            const draft = segmentDraftFromThread(thread, index);
+            if (!draft) return;
+            const key = putHandoff(draft);
+            requestToolLocation(SEGMENT_DRAFT_TOOL_ID, segmentDraftLocation(key));
+            openFeatureBeside(SEGMENT_DRAFT_TOOL_ID);
+        },
+        [thread, requestToolLocation, openFeatureBeside]
+    );
     paneVerbsRef.current = {
         split: () => splitPane("right"),
         splitDown: () => splitPane("down"),
@@ -1983,29 +2036,30 @@ export function WorkspaceShell() {
             // The editor reports what changed by unmounting, and a tab does
             // not unmount; refresh as it leaves instead, or the rail keeps
             // the pre-edit title.
-            if (activeFeatureId === "mindmap" && id !== "mindmap") void refresh();
+            if (editorHasFocus && id !== editorTabId) void refresh();
             if (id.startsWith(SOURCE_TAB_PREFIX)) {
                 setActiveFeatureId(id);
                 return;
             }
             expandFeature(id);
         },
-        [activeFeatureId, refresh, setActiveFeatureId, expandFeature]
+        [editorHasFocus, editorTabId, refresh, setActiveFeatureId, expandFeature]
     );
 
     /**
-     * The mindmap tab owns more than a pane: an edited map, and `&edit=1` in
-     * the URL. Every way of closing it has to let go of both — its own close,
-     * "close the others", "close everything to the right", and the keyboard.
+     * The tab of a map being edited owns more than a pane: the editor, and
+     * `&edit=1` in the URL while it is in front. Every way of closing it has
+     * to let go of both — its own close, "close the others", "close
+     * everything to the right", and the keyboard.
      */
     const releaseTabs = useCallback(
         (closing: string[]) => {
-            if (!closing.includes("mindmap")) return;
+            if (!editorTabId || !closing.includes(editorTabId)) return;
             setEditedMindmapId(null);
-            if (editing) closeSource();
+            if (editorInFront) closeSource();
             void refresh();
         },
-        [editing, closeSource, refresh]
+        [editorTabId, editorInFront, closeSource, refresh]
     );
 
     /** Which ids a verb is about to take out of a column. */
@@ -2311,6 +2365,18 @@ export function WorkspaceShell() {
             order: 12,
             appliesTo: target => target.kind === "chat-message",
             run: target => saveAnswerAsNote((target.data as { msg: ThreadMessage }).msg.text),
+        },
+        {
+            id: "chat.message.make-segments",
+            label: t("shell.actions.makeSegments"),
+            icon: "target",
+            // After "Save as note": ties keep registration order.
+            order: 12,
+            appliesTo: target =>
+                target.kind === "chat-message" &&
+                canMakeSegments &&
+                canMakeSegmentsFrom((target.data as { msg: ThreadMessage }).msg),
+            run: target => makeSegmentsFrom((target.data as { index: number }).index),
         },
         {
             id: "chat.message.save-source",
@@ -2904,6 +2970,10 @@ export function WorkspaceShell() {
                     if (MOUNT_ON_FIRST_SHOW.has(paneId) && !shownTools.current.has(paneId)) {
                         return null;
                     }
+                    const tabSourceId = sourceIdOfTab(paneId);
+                    /** This tab's map, when it is the one being edited. */
+                    const mapEditor =
+                        editedMindmap && editedMindmap.id === tabSourceId ? editedMindmap : null;
                     return paneId === "chat" ? (
                         <AskPanel
                             userProfile={me}
@@ -2997,6 +3067,7 @@ export function WorkspaceShell() {
                                 const message = thread[index];
                                 if (message) void saveAnswerAsNote(message.text);
                             }}
+                            onMakeSegments={canMakeSegments ? makeSegmentsFrom : undefined}
                             onImplementPlan={text => {
                                 startNewChat();
                                 void chatRuntime.submit({
@@ -3032,73 +3103,89 @@ export function WorkspaceShell() {
                             onChangeAgent={setComposerAgentKey}
                         />
                     ) : paneId.startsWith(SOURCE_TAB_PREFIX) ? (
-                        <EmbeddedSourcePane
-                            sourceId={sourceIdOfTab(paneId)}
-                            sources={sources}
-                            onClose={() => closeTab(paneId)}
-                            onRename={handleRenameSource}
-                            onDelete={source => void handleDeleteSource(source)}
-                            onRestrictAccess={openDocumentAccess}
-                            onAskAbout={handleAskAbout}
-                            onAskAboutPassage={askAboutPassage}
-                            onVersionChanged={() => void refresh()}
-                            onReembed={canRetrySources ? handleReembedSource : undefined}
-                            onEdit={source => openSource(source.id, true)}
-                            onPublished={() => void refresh()}
-                            highlight={
-                                sourceTabFocus?.sourceId === sourceIdOfTab(paneId)
-                                    ? (sourceTabFocus.highlight ?? null)
-                                    : null
-                            }
-                            present={
-                                sourceTabFocus?.sourceId === sourceIdOfTab(paneId) &&
-                                sourceTabFocus.present === true
-                            }
-                            onExitPresent={() =>
-                                setSourceTabFocus(prev =>
-                                    prev?.sourceId === sourceIdOfTab(paneId) ? null : prev
-                                )
-                            }
-                            editRequested={
-                                sourceTabFocus?.sourceId === sourceIdOfTab(paneId) &&
-                                sourceTabFocus.edit === true
-                            }
-                            onEditRequestHandled={() =>
-                                setSourceTabFocus(prev =>
-                                    prev?.sourceId === sourceIdOfTab(paneId) && prev.edit
-                                        ? null
-                                        : prev
-                                )
-                            }
-                        />
-                    ) : paneId === "mindmap" && editedMindmap?.mindmapId ? (
-                        // The editor stays mounted behind other tabs — that is
-                        // the point of tabs — so it is told when its column is
-                        // not the focused one rather than being torn down.
-                        <div className="h-full min-h-0">
-                            <MindmapEditorHost
-                                key={editedMindmap.mindmapId}
-                                mindmapId={editedMindmap.mindmapId}
-                                active={paneFocused}
-                                onBack={() => {
-                                    setEditedMindmapId(null);
-                                    // Leave the editor's address; the URL
-                                    // effect then shows the map in its tab.
-                                    router.push(sourceUrl(editedMindmap.id));
-                                }}
-                                onChanged={() => void refresh()}
-                                onAskAboutNode={text => {
-                                    // Pin the map, leave the editor, and start
-                                    // the question from the topic's text.
-                                    // The editor is already a tab of its own,
-                                    // so pin only — a preview beside it would
-                                    // show the same map twice.
-                                    pinSource(editedMindmap);
-                                    const passage = passageFromSource(editedMindmap, { text }, t);
-                                    if (passage) seedComposer("", "append", [passage]);
-                                }}
-                            />
-                        </div>
+                        <>
+                            {mapEditor?.mindmapId ? (
+                                // Edit turns the map's own tab into its editor.
+                                // Parked behind the preview by the back button,
+                                // it stays mounted, hidden, so Edit brings it
+                                // back with its undo history; like any tab, it
+                                // is told when it is not the one in focus.
+                                <div className={cn("h-full min-h-0", !editorInFront && "hidden")}>
+                                    <MindmapEditorHost
+                                        key={mapEditor.mindmapId}
+                                        mindmapId={mapEditor.mindmapId}
+                                        active={paneFocused && editorInFront}
+                                        onBack={() => {
+                                            // The tab shows the preview again,
+                                            // read afresh: Back saved first.
+                                            setEditedMindmapId(null);
+                                            closeSource();
+                                        }}
+                                        onChanged={() => void refresh()}
+                                        onSaved={() => {
+                                            if (!editorInFrontRef.current) {
+                                                setParkedSaves(count => count + 1);
+                                            }
+                                        }}
+                                        onAskAboutNode={text => {
+                                            // Pin the map and start the
+                                            // question from the topic's text.
+                                            // The map's tab is already open,
+                                            // so pin only.
+                                            pinSource(mapEditor);
+                                            const passage = passageFromSource(
+                                                mapEditor,
+                                                { text },
+                                                t
+                                            );
+                                            if (passage) seedComposer("", "append", [passage]);
+                                        }}
+                                    />
+                                </div>
+                            ) : null}
+                            {!(mapEditor && editorInFront) && (
+                                <EmbeddedSourcePane
+                                    sourceId={tabSourceId}
+                                    sources={sources}
+                                    onClose={() => closeTab(paneId)}
+                                    onRename={handleRenameSource}
+                                    onDelete={source => void handleDeleteSource(source)}
+                                    onRestrictAccess={openDocumentAccess}
+                                    onAskAbout={handleAskAbout}
+                                    onAskAboutPassage={askAboutPassage}
+                                    onVersionChanged={() => void refresh()}
+                                    onReembed={canRetrySources ? handleReembedSource : undefined}
+                                    onEdit={source => openSource(source.id, true)}
+                                    mindmapReload={mapEditor ? parkedSaves : 0}
+                                    onPublished={() => void refresh()}
+                                    highlight={
+                                        sourceTabFocus?.sourceId === tabSourceId
+                                            ? (sourceTabFocus.highlight ?? null)
+                                            : null
+                                    }
+                                    present={
+                                        sourceTabFocus?.sourceId === tabSourceId &&
+                                        sourceTabFocus.present === true
+                                    }
+                                    onExitPresent={() =>
+                                        setSourceTabFocus(prev =>
+                                            prev?.sourceId === tabSourceId ? null : prev
+                                        )
+                                    }
+                                    editRequested={
+                                        sourceTabFocus?.sourceId === tabSourceId &&
+                                        sourceTabFocus.edit === true
+                                    }
+                                    onEditRequestHandled={() =>
+                                        setSourceTabFocus(prev =>
+                                            prev?.sourceId === tabSourceId && prev.edit
+                                                ? null
+                                                : prev
+                                        )
+                                    }
+                                />
+                            )}
+                        </>
                     ) : (
                         <ExpandedFeatureView
                             featureId={paneId}
@@ -3415,6 +3502,7 @@ function EmbeddedSourcePane({
     onVersionChanged: () => void;
     onReembed?: (source: WorkspaceSource) => Promise<void>;
     onEdit: (source: WorkspaceSource) => void;
+    mindmapReload: number;
     onPublished: () => void;
     highlight: CitationHighlight | null;
     present: boolean;

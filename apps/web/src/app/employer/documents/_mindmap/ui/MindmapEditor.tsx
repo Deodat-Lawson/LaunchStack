@@ -112,9 +112,10 @@ export interface MindmapEditorProps {
     /** Display name used as the author on new comments. */
     author: string;
     /**
-     * False while the editor is mounted but off screen. A Studio tab keeps
-     * its panes mounted so drafts and undo survive a switch, which means a
-     * hidden editor is still listening on `window` unless it is told not to.
+     * False while the editor is mounted but off screen. A workspace tab keeps
+     * its pane mounted so drafts and undo survive a switch — and the map's
+     * preview can cover its parked editor — which means a hidden editor is
+     * still listening on `window` unless it is told not to.
      * Defaults to true for the standalone route and the read-only preview.
      */
     active?: boolean;
@@ -134,6 +135,12 @@ export interface MindmapEditorProps {
      * composer; the standalone route leaves it unset and the verb is absent.
      */
     onAskAboutNode?: (text: string) => void;
+    /**
+     * A save has landed: the row now holds what the editor shows. The
+     * workspace reads the map again for a preview on screen beside the
+     * editor — the one shown when the back button parks it.
+     */
+    onSaved?: () => void;
 }
 
 type LeftTab = "shapes" | "outline" | "comments" | "history";
@@ -173,8 +180,8 @@ export function MindmapEditor(props: MindmapEditorProps) {
      * Read by every window-level listener below. A ref, not the prop, because
      * the listeners are installed once and must see the current answer.
      *
-     * Two things make an editor inactive: its Studio tab is not the one on
-     * screen (`props.active`), or the focus sits in the tab strip itself —
+     * Two things make an editor inactive: it is not on screen in the focused
+     * tab (`props.active`), or the focus sits in the tab strip itself —
      * Delete there closes a tab and must not also delete the selected shapes.
      * The strip marks itself with `data-studio-tab-strip`; a bare
      * `[role="tablist"]` would also match the source rail's own section tabs.
@@ -233,6 +240,17 @@ export function MindmapEditor(props: MindmapEditorProps) {
     const getSvgElement = useCallback(() => stageRef.current?.querySelector("svg") ?? null, []);
 
     const autosave = useAutosave(store, props.mindmapId, props.initialRevision, getSvgElement);
+    const onSavedRef = useRef(props.onSaved);
+    onSavedRef.current = props.onSaved;
+    useEffect(() => {
+        let savedAt = store.getState().savedAt;
+        return store.subscribe(() => {
+            const next = store.getState().savedAt;
+            if (next === savedAt) return;
+            savedAt = next;
+            onSavedRef.current?.();
+        });
+    }, [store]);
     const presence = usePresence(store, props.mindmapId, props.author, autosave.revision);
 
     // A save made elsewhere — a colleague's, or the chat changing this map —

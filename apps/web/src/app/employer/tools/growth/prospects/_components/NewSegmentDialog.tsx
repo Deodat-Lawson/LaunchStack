@@ -1,9 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { useToolRouter } from "~/components/tool-app/nav";
+import { Button } from "~/components/ui/button";
 import {
     Dialog,
     DialogContent,
@@ -11,16 +13,22 @@ import {
     DialogHeader,
     DialogTitle,
 } from "~/components/ui/dialog";
+import type { SegmentDraftHandoff } from "~/lib/tool-app/handoff";
+import { useErrorText } from "~/lib/tools/errorText";
+import { cn } from "~/lib/utils";
 
 import { prospectsApi, type NewSegmentInput } from "../api";
-import { useErrorText } from "~/lib/tools/errorText";
 import { useProspects } from "../_lib/context";
+import { newSegmentsHref } from "../_lib/newSegments";
+import { PasteBox } from "./PasteBox";
 import { SegmentForm } from "./SegmentForm";
 
 /**
- * Another segment, from the switcher: the same three questions as the first
- * one on Home (who buys, where, what you sell), drafted from the company
- * profile, with places typed as people write them.
+ * More segments, from the switcher. It opens on the paste box: whatever
+ * already says who buys (a Chat answer, a page of a plan) is read into
+ * segments on the New segments review. "Fill in the fields yourself" is the
+ * three questions Home asks for a first segment, drafted from the company
+ * profile, for one segment typed by hand.
  */
 export function NewSegmentDialog({
     open,
@@ -30,9 +38,22 @@ export function NewSegmentDialog({
     onOpenChange: (open: boolean) => void;
 }) {
     const t = useTranslations("growth.prospects.newSegment");
+    const tp = useTranslations("growth.prospects.newSegments");
     const errorText = useErrorText();
+    const router = useToolRouter();
     const { reloadSegments, setSegmentId } = useProspects();
     const [busy, setBusy] = useState(false);
+    const [mode, setMode] = useState<"paste" | "form">("paste");
+    // What was in the box (and where it came from) when the reader chose the fields.
+    const [kept, setKept] = useState<SegmentDraftHandoff | null>(null);
+
+    // Every opening starts on an empty paste box. Reset on closing: the box
+    // isn't rendered while closed, so it mounts empty when the dialog opens.
+    useEffect(() => {
+        if (open) return;
+        setMode("paste");
+        setKept(null);
+    }, [open]);
 
     const submit = async (input: NewSegmentInput) => {
         setBusy(true);
@@ -49,22 +70,51 @@ export function NewSegmentDialog({
         }
     };
 
+    const paste = mode === "paste";
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className={cn(paste ? "sm:max-w-xl" : "sm:max-w-md")}>
                 <DialogHeader>
-                    <DialogTitle>{t("title")}</DialogTitle>
-                    <DialogDescription>{t("description")}</DialogDescription>
+                    <DialogTitle>{paste ? tp("title") : t("title")}</DialogTitle>
+                    <DialogDescription>
+                        {paste ? tp("pasteSub") : t("description")}
+                    </DialogDescription>
                 </DialogHeader>
-                {open && (
-                    <SegmentForm
-                        idPrefix="seg"
-                        submitLabel={t("create")}
-                        busy={busy}
-                        onSubmit={input => void submit(input)}
-                        autoFocus
-                    />
-                )}
+                {open &&
+                    (paste ? (
+                        <PasteBox
+                            autoFocus
+                            onRead={handoff => {
+                                router.push(newSegmentsHref(handoff));
+                                onOpenChange(false);
+                            }}
+                            initial={kept}
+                            onFillYourself={next => {
+                                setKept(next);
+                                setMode("form");
+                            }}
+                        />
+                    ) : (
+                        <div className="grid gap-3">
+                            <SegmentForm
+                                idPrefix="seg"
+                                submitLabel={t("create")}
+                                busy={busy}
+                                onSubmit={input => void submit(input)}
+                                autoFocus
+                            />
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                className="text-brand-ink h-auto justify-self-start px-0 text-[13px] font-normal"
+                                onClick={() => setMode("paste")}
+                            >
+                                {tp("pasteInstead")}
+                            </Button>
+                        </div>
+                    ))}
             </DialogContent>
         </Dialog>
     );

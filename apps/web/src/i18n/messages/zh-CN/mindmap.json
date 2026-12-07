@@ -867,7 +867,8 @@
   "canvas": {
     "frameTitle": "框架",
     "dropImage": "拖入图片",
-    "bendHint": "拖动可改走线 · 双击可删除此折点"
+    "bendHint": "拖动可改走线 · 双击可删除此折点",
+    "unlock": "解锁"
   },
   "viewer": {
     "opening": "正在打开…"

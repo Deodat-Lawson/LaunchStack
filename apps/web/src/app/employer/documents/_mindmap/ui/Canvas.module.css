@@ -39,3 +39,16 @@
     --paper-accent: var(--paper-dark-accent);
     --paper-warn: var(--paper-dark-warn);
 }
+
+/* A locked shape's padlock is a button (`UnlockButton` in Canvas.tsx): the
+   disc that comes up under the pointer says it can be pressed. Invisible at
+   rest, so a locked shape looks exactly as it did. */
+.unlock circle {
+    fill: var(--accent);
+    fill-opacity: 0;
+    transition: fill-opacity 120ms ease;
+}
+
+.unlock:hover circle {
+    fill-opacity: 0.18;
+}

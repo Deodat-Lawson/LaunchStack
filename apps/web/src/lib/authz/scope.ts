@@ -1,13 +1,13 @@
 /**
  * Resolves a person's `DocumentScope` and turns it into SQL.
  *
- * Three small indexed reads, only when a route reads documents, and only when
- * the workspace has at least one restricted folder or document:
- *
- *   1. the restricted folders and restricted documents of the workspace;
- *   2. the caller's group ids;
- *   3. the grants on those folders and documents whose principal is the
- *      caller, one of their groups, or their role.
+ * Five small indexed reads in one round, only when a route reads documents:
+ * the restricted folders and restricted documents of the workspace, the
+ * caller's group ids, and every folder and document grant that could reach
+ * the caller (to them, a group they are in, or any role). A grant on a
+ * restricted folder or document opens it; a grant anywhere else may reach
+ * into a place that only inherits a restriction. Which grants actually reach
+ * the caller (them, one of their groups, or their role) is decided in code.
  *
  * Nobody reads past a restriction by role (ADR-014): private means private,
  * Owners and Admins included. `folders.manage` governs workspace-wide folders;
@@ -76,8 +76,10 @@ export async function resolveDocumentScope(
     const role = normalizeRoleSlug(subject.role);
     const isGuest = role === "guest";
 
-    // 1. What is restricted in this workspace?
-    const [restrictedFolders, restrictedDocuments] = await Promise.all([
+    // 1. What is restricted in this workspace, which principals is the caller,
+    //    and which grants could reach them? One round: no read waits on
+    //    another (the grants query reads the caller's groups itself).
+    const [restrictedFolders, restrictedDocuments, groupRows, grantRows] = await Promise.all([
         executor
             .select({ categoryId: folderSettings.categoryId, name: category.name })
             .from(folderSettings)
@@ -98,68 +100,44 @@ export async function resolveDocumentScope(
                     eq(documentSettings.restricted, true)
                 )
             ),
+        executor
+            .select({ groupId: workspaceGroupMembers.groupId })
+            .from(workspaceGroupMembers)
+            .where(eq(workspaceGroupMembers.userId, subject.userPk)),
+        grantsThatCouldReach(subject.companyId, subject.userPk, executor),
     ]);
 
     if (!isGuest && restrictedFolders.length === 0 && restrictedDocuments.length === 0) {
         return SCOPE_EVERYTHING;
     }
 
-    // 2. Which principals is the caller?
-    const groupRows = await executor
-        .select({ groupId: workspaceGroupMembers.groupId })
-        .from(workspaceGroupMembers)
-        .where(eq(workspaceGroupMembers.userId, subject.userPk));
     const principal = {
         userPk: subject.userPk.toString(),
         groupIds: new Set(groupRows.map(g => g.groupId.toString())),
         role,
     };
 
-    // 3. Which grants reach the caller?
-    type FolderGrantRow = GrantRow & { categoryId: bigint };
-    type DocumentGrantRow = GrantRow & { documentId: bigint };
-    const folderIds = restrictedFolders.map(f => f.categoryId);
-    const documentIds = restrictedDocuments.map(d => d.documentId);
-    const [folderGrantRows, documentGrantRows] = await Promise.all([
-        folderIds.length === 0
-            ? Promise.resolve<FolderGrantRow[]>([])
-            : executor
-                  .select({
-                      categoryId: folderGrants.categoryId,
-                      principalType: folderGrants.principalType,
-                      principalId: folderGrants.principalId,
-                  })
-                  .from(folderGrants)
-                  .where(
-                      and(
-                          eq(folderGrants.companyId, subject.companyId),
-                          inArray(folderGrants.categoryId, folderIds)
-                      )
-                  ),
-        documentIds.length === 0
-            ? Promise.resolve<DocumentGrantRow[]>([])
-            : executor
-                  .select({
-                      documentId: documentGrants.documentId,
-                      principalType: documentGrants.principalType,
-                      principalId: documentGrants.principalId,
-                  })
-                  .from(documentGrants)
-                  .where(
-                      and(
-                          eq(documentGrants.companyId, subject.companyId),
-                          inArray(documentGrants.documentId, documentIds)
-                      )
-                  ),
-    ]);
-
+    // 2. Which grants reach the caller? On a restricted folder or document a
+    //    grant opens it. Anywhere else it is a reach-in candidate (step 3).
+    //    Every grant that could reach the caller is in `grantRows`, so these
+    //    are exactly the grants on the restricted items that do.
+    const restrictedFolderIds = new Set(restrictedFolders.map(f => f.categoryId.toString()));
+    const restrictedDocumentIds = new Set(restrictedDocuments.map(d => d.documentId.toString()));
     const grantedFolderIds = new Set<string>();
-    for (const g of folderGrantRows) {
-        if (principalMatches(g, principal)) grantedFolderIds.add(g.categoryId.toString());
+    const reachInFolders = new Set<string>();
+    for (const row of grantRows.folderRows) {
+        if (!principalMatches(row, principal)) continue;
+        const id = row.categoryId.toString();
+        if (restrictedFolderIds.has(id)) grantedFolderIds.add(id);
+        else reachInFolders.add(row.name);
     }
     const grantedDocumentIds = new Set<string>();
-    for (const g of documentGrantRows) {
-        if (principalMatches(g, principal)) grantedDocumentIds.add(g.documentId.toString());
+    const reachInDocuments = new Map<number, string | null>();
+    for (const row of grantRows.documentRows) {
+        if (!principalMatches(row, principal)) continue;
+        const id = row.documentId.toString();
+        if (restrictedDocumentIds.has(id)) grantedDocumentIds.add(id);
+        else reachInDocuments.set(Number(row.documentId), row.category);
     }
 
     const grantedCategories: string[] = [];
@@ -179,7 +157,7 @@ export async function resolveDocumentScope(
         ).push(Number(d.documentId));
     }
 
-    // 4. Reach-in grants (ADR-014): a person added to a folder or file that
+    // 3. Reach-in grants (ADR-014): a person added to a folder or file that
     //    only *inherits* a restriction — "Same as Q4 planning", plus Ada — sees
     //    it although they are not on the restricted folder's list. Only grants
     //    that change the answer are kept, so the scope grows with what was
@@ -199,20 +177,11 @@ export async function resolveDocumentScope(
               deniedDocumentIds,
               allowedDocumentIds,
           };
-    const reach = await reachInGrants(
-        subject.companyId,
-        principal,
-        {
-            restrictedFolderIds: new Set(folderIds.map(String)),
-            restrictedDocumentIds: new Set(documentIds.map(String)),
-        },
-        executor
-    );
-    for (const path of reach.folders) {
+    for (const path of reachInFolders) {
         if (!scopeAllowsCategory(interim, path)) grantedCategories.push(path);
     }
-    for (const doc of reach.documents) {
-        if (!scopeAllowsCategory(interim, doc.category ?? "")) allowedDocumentIds.push(doc.id);
+    for (const [id, folder] of reachInDocuments) {
+        if (!scopeAllowsCategory(interim, folder ?? "")) allowedDocumentIds.push(id);
     }
 
     if (isGuest) {
@@ -245,25 +214,26 @@ export async function resolveDocumentScope(
 }
 
 /**
- * Grants reaching the caller on folders and documents that are not
- * themselves restricted — the candidates for a reach-in exception.
+ * Every grant that could reach the caller, on any folder or document of the
+ * workspace, restricted or not: to them, to a group they are in, or to a role
+ * (which role is matched in code). The caller's groups are read here in SQL,
+ * so this need not wait for them. Like the restricted lists, it keeps only
+ * grants whose folder or document exists.
  */
-async function reachInGrants(
-    companyId: bigint,
-    principal: { userPk: string; groupIds: ReadonlySet<string>; role: string },
-    restricted: {
-        restrictedFolderIds: ReadonlySet<string>;
-        restrictedDocumentIds: ReadonlySet<string>;
-    },
-    executor: Executor
-): Promise<{ folders: string[]; documents: { id: number; category: string | null }[] }> {
-    const groupIds = [...principal.groupIds];
+async function grantsThatCouldReach(companyId: bigint, userPk: bigint, executor: Executor) {
     const reaches = (table: typeof folderGrants | typeof documentGrants) =>
         or(
-            and(eq(table.principalType, "user"), eq(table.principalId, principal.userPk)),
-            groupIds.length > 0
-                ? and(eq(table.principalType, "group"), inArray(table.principalId, groupIds))
-                : undefined,
+            and(eq(table.principalType, "user"), eq(table.principalId, userPk.toString())),
+            and(
+                eq(table.principalType, "group"),
+                inArray(
+                    table.principalId,
+                    executor
+                        .select({ id: sql<string>`${workspaceGroupMembers.groupId}::text` })
+                        .from(workspaceGroupMembers)
+                        .where(eq(workspaceGroupMembers.userId, userPk))
+                )
+            ),
             eq(table.principalType, "role")
         );
     const [folderRows, documentRows] = await Promise.all([
@@ -288,20 +258,7 @@ async function reachInGrants(
             .innerJoin(document, eq(document.id, documentGrants.documentId))
             .where(and(eq(documentGrants.companyId, companyId), reaches(documentGrants))),
     ]);
-    const folders = new Set<string>();
-    for (const row of folderRows) {
-        if (restricted.restrictedFolderIds.has(row.categoryId.toString())) continue;
-        if (principalMatches(row, principal)) folders.add(row.name);
-    }
-    const documents = new Map<number, string | null>();
-    for (const row of documentRows) {
-        if (restricted.restrictedDocumentIds.has(row.documentId.toString())) continue;
-        if (principalMatches(row, principal)) documents.set(Number(row.documentId), row.category);
-    }
-    return {
-        folders: [...folders],
-        documents: [...documents].map(([id, cat]) => ({ id, category: cat })),
-    };
+    return { folderRows, documentRows };
 }
 
 // ---------------------------------------------------------------------------

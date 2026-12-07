@@ -31,6 +31,7 @@ import { cn } from "~/lib/utils";
 import type { ItemAccessView } from "../types";
 import { keepOpenWhileTyping, PeopleInput, type PickedEntry } from "./PeopleInput";
 import { entryKey, preloadPrincipalDirectory, usePrincipalDirectory } from "./principalDirectory";
+import { handOverPicked, shareTargetKey } from "./shareStateCache";
 import { joinNames } from "./shareWords";
 
 export type RowShareTarget =
@@ -118,6 +119,7 @@ function ShareBoxBody({
         if (picked.length === 0) return;
         onShare(target, picked, level, access);
         onClose();
+        refocusRowShare(shareTargetKey(target));
     };
 
     const others = access?.people ?? [];
@@ -185,6 +187,8 @@ function ShareBoxBody({
                     size="sm"
                     className="text-ink-2 h-auto px-0"
                     onClick={() => {
+                        // The names picked so far go with it, still to be saved.
+                        handOverPicked(shareTargetKey(target), picked, level);
                         onClose();
                         onMoreSettings();
                     }}
@@ -197,6 +201,29 @@ function ShareBoxBody({
             </div>
         </form>
     );
+}
+
+/** Long enough for the server's answer to redraw the row too. */
+const REFOCUS_MS = 1500;
+
+/**
+ * Keyboard focus back on the row's share icon after a share. A folder shared
+ * out of Private moves to Shared — at once, and again when the server
+ * answers — and its row (with this icon) is drawn anew, so the icon focus
+ * would return to is gone: find the new one. Acts only while focus has
+ * nowhere else to be, and only for a moment.
+ */
+function refocusRowShare(key: string): void {
+    if (typeof window === "undefined") return;
+    const until = performance.now() + REFOCUS_MS;
+    const step = () => {
+        const active = document.activeElement;
+        if (!active || active === document.body || !active.isConnected) {
+            document.querySelector<HTMLElement>(`[data-row-share="${CSS.escape(key)}"]`)?.focus();
+        }
+        if (performance.now() < until) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
 }
 
 /**
@@ -245,6 +272,7 @@ export function RowShareButton({
                 <button
                     type="button"
                     data-testid={testId}
+                    data-row-share={shareTargetKey(target)}
                     aria-label={t("open", { name: target.name })}
                     title={t("openShort")}
                     onPointerEnter={() => void preloadPrincipalDirectory()}

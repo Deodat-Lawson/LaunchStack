@@ -13,7 +13,15 @@
  * branches on endpoints; chats only offer "Can view".
  */
 
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, {
+    useCallback,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import {
     Bot,
@@ -82,6 +90,10 @@ import {
     rebaseShareEdits,
     recallShareState,
     rememberShareState,
+    shareChangesNow,
+    shareTargetKey,
+    subscribeShareChanges,
+    takeHandOver,
 } from "./shareStateCache";
 
 // ---------------------------------------------------------------------------
@@ -727,9 +739,7 @@ function PublicLinkSection({
 
 const NOBODY: ReadonlySet<string> = new Set();
 
-function targetKey(target: ShareTarget): string {
-    return target.kind === "folder" ? `folder:${target.path}` : `${target.kind}:${target.id}`;
-}
+const targetKey = (target: ShareTarget): string => shareTargetKey(target);
 
 export function ShareDialog({
     target,
@@ -776,30 +786,71 @@ export function ShareDialog({
     const touched = useRef(false);
     /** Has this opening's fresh load landed? Save waits for it, so it never writes over what it hasn't seen. */
     const [current, setCurrent] = useState(false);
+    /** A share from the row on its way, or answered while this is open: hold Save, then read again. */
+    const rowChanges = useSyncExternalStore(
+        subscribeShareChanges,
+        shareChangesNow,
+        shareChangesNow
+    );
+    /** The opening the last load was for: the same one again is a re-read that keeps their changes. */
+    const openedFor = useRef<{ target: ShareTarget; use: ShareAdapter } | null>(null);
+    /** What their changes are relative to: the last state shown as loaded. */
+    const shownState = useRef<ShareState | null>(null);
 
     useEffect(() => {
-        if (!target || !use) return;
+        if (!target || !use) {
+            openedFor.current = null;
+            return;
+        }
         let cancelled = false;
         const key = targetKey(target);
-        // What was last loaded shows at once; the fresh answer replaces it.
-        const cached = adapter ? undefined : recallShareState<ShareState>(key);
-        const base = {
-            general: cached?.general ?? ("restricted" as const),
-            grants: cached?.grants ?? [],
-        };
-        touched.current = false;
+        const reread = openedFor.current?.target === target && openedFor.current.use === use;
+        openedFor.current = { target, use };
+        if (!reread) {
+            // What was last loaded shows at once; the fresh answer replaces it.
+            const cached = adapter ? undefined : recallShareState<ShareState>(key);
+            shownState.current = cached ?? null;
+            touched.current = false;
+            setLoading(!cached);
+            setError(null);
+            setSaved(cached ?? null);
+            setGeneral(cached?.general ?? "restricted");
+            setGrants(cached?.grants ?? []);
+            setGroupDraft(null);
+            // Names picked in the row's box before "More settings" come along.
+            const handOver = adapter ? undefined : takeHandOver<PickedEntry>(key);
+            if (handOver) {
+                touched.current = true;
+                setGrants(prev => [
+                    ...prev.filter(
+                        g =>
+                            !handOver.people.some(
+                                p =>
+                                    p.principalType === g.principalType &&
+                                    p.principalId === g.principalId
+                            )
+                    ),
+                    ...handOver.people.map(p => ({
+                        principalType: p.principalType,
+                        principalId: p.principalId,
+                        principalName: p.principalName,
+                        authUserId: p.authUserId ?? null,
+                        level: handOver.level,
+                    })),
+                ]);
+            }
+        }
         setCurrent(false);
-        setLoading(!cached);
-        setError(null);
-        setSaved(cached ?? null);
-        setGeneral(cached?.general ?? "restricted");
-        setGrants(cached?.grants ?? []);
-        setGroupDraft(null);
+        const base = {
+            general: shownState.current?.general ?? ("restricted" as const),
+            grants: shownState.current?.grants ?? [],
+        };
         void (async () => {
             try {
                 const state = await use.load(target);
                 if (cancelled) return;
                 if (!adapter) rememberShareState(key, state);
+                shownState.current = state;
                 setSaved(state);
                 if (touched.current) {
                     // They started before it landed: carry what they changed
@@ -824,7 +875,8 @@ export function ShareDialog({
         return () => {
             cancelled = true;
         };
-    }, [target, use, adapter, t]);
+        // `rowChanges.landed`: a share from the row answered — read again.
+    }, [target, use, adapter, t, rowChanges.landed]);
 
     /** While it loads, the row's word for it: managers can start adding people at once. */
     const canManage = saved?.canManage ?? target?.canManage ?? false;
@@ -925,8 +977,10 @@ export function ShareDialog({
         }
     };
 
+    const waiting = !current || rowChanges.inFlight > 0;
+
     const save = async () => {
-        if (!target || !saved || !use) return;
+        if (!target || !saved || !use || waiting) return;
         setSaving(true);
         setError(null);
         try {
@@ -980,7 +1034,9 @@ export function ShareDialog({
         >
             <DialogContent
                 onEscapeKeyDown={keepOpenWhileTyping}
-                className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-lg"
+                // Held from the top, not centred: the people list opening below
+                // the field grows it downward, so nothing moves under the pointer.
+                className="top-[6vh] max-h-[88vh] translate-y-0 grid-cols-[minmax(0,1fr)] overflow-y-auto sm:top-[10vh] sm:max-h-[80vh] sm:max-w-lg"
                 {...(target?.kind === "folder" || target?.kind === "chat"
                     ? {}
                     : { "aria-describedby": undefined })}
@@ -1308,7 +1364,7 @@ export function ShareDialog({
                             <Button
                                 ref={saveRef}
                                 onClick={() => void save()}
-                                disabled={!dirty || saving || loading || !current}
+                                disabled={!dirty || saving || loading || waiting}
                             >
                                 {saving ? tc("status.saving") : tc("actions.save")}
                             </Button>

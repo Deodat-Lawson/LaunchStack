@@ -5,7 +5,8 @@
  * Opening the dialog again shows the last copy at once while the fresh one
  * loads. Anything that changes who has access — a share from the row, its
  * Undo, the dialog's own Save — forgets every copy, because a folder's
- * change also changes what the files under it say.
+ * change also changes what the files under it say. A share from the row
+ * while the dialog is open makes it read again (`startShareChange`).
  */
 
 import type { GrantLevel, PrincipalType } from "~/lib/authz/permissions";
@@ -23,6 +24,13 @@ interface SideLike<G extends GrantLike> {
     grants: readonly G[];
 }
 
+/** One key per item, the same in the box and the dialog: "document:5", "folder:Launch". */
+export function shareTargetKey(
+    target: { kind: "folder"; path: string } | { kind: "document" | "chat"; id: number | string }
+): string {
+    return target.kind === "folder" ? `folder:${target.path}` : `${target.kind}:${target.id}`;
+}
+
 const copies = new Map<string, unknown>();
 
 export function rememberShareState<S>(key: string, state: S): void {
@@ -36,6 +44,84 @@ export function recallShareState<S>(key: string): S | undefined {
 /** Forget every copy: who has access changed somewhere. */
 export function forgetShareStates(): void {
     copies.clear();
+}
+
+// ---------------------------------------------------------------------------
+// Shares from the row while the dialog is open
+// ---------------------------------------------------------------------------
+
+/**
+ * Row shares and Undos on their way to the server, and how many have
+ * answered. An open dialog holds Save while one is on its way and reads
+ * again when one answers, so its Save never writes back a list the row has
+ * since changed.
+ */
+export interface ShareChanges {
+    inFlight: number;
+    landed: number;
+}
+
+let changes: ShareChanges = { inFlight: 0, landed: 0 };
+const listeners = new Set<() => void>();
+
+function publish(next: ShareChanges): void {
+    changes = next;
+    for (const listener of listeners) listener();
+}
+
+export function subscribeShareChanges(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+}
+
+export function shareChangesNow(): ShareChanges {
+    return changes;
+}
+
+/**
+ * A change of who has access is on its way. Call what this returns once the
+ * server has answered, either way: every remembered copy is forgotten and an
+ * open dialog reads again (an answer that failed may still have landed).
+ */
+export function startShareChange(): () => void {
+    publish({ ...changes, inFlight: changes.inFlight + 1 });
+    let finished = false;
+    return () => {
+        if (finished) return;
+        finished = true;
+        copies.clear();
+        publish({ inFlight: changes.inFlight - 1, landed: changes.landed + 1 });
+    };
+}
+
+// ---------------------------------------------------------------------------
+// "More settings" from the row's box
+// ---------------------------------------------------------------------------
+
+interface HandOver<P> {
+    people: readonly P[];
+    level: GrantLevel;
+    at: number;
+}
+
+/** A hand-over the dialog didn't take at once (it never opened) is dropped. */
+const HAND_OVER_MS = 5000;
+
+const handOvers = new Map<string, HandOver<unknown>>();
+
+/** The names picked in the row's box, for the dialog "More settings" opens next. */
+export function handOverPicked<P>(key: string, people: readonly P[], level: GrantLevel): void {
+    if (people.length === 0) handOvers.delete(key);
+    else handOvers.set(key, { people, level, at: Date.now() });
+}
+
+/** What the box handed over for `key`, once: taken, it is gone. */
+export function takeHandOver<P>(key: string): HandOver<P> | undefined {
+    const handOver = handOvers.get(key) as HandOver<P> | undefined;
+    handOvers.delete(key);
+    return handOver && Date.now() - handOver.at < HAND_OVER_MS ? handOver : undefined;
 }
 
 const RANK: Record<GrantLevel, number> = { view: 0, edit: 1, manage: 2 };

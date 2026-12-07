@@ -165,9 +165,24 @@ export function PeopleInput({
     };
     // New matches start at the best one, unless that one already has access:
     // then nothing is chosen, and Enter adds no one they didn't point at.
+    // Browsing with nothing typed starts with nothing chosen: ↓ or the
+    // pointer chooses.
     const matchKey = matches.map(m => entryKey(m.principalType, m.principalId)).join("|");
-    const topPickable = pickable(0);
+    const topPickable = typed && pickable(0);
     useEffect(() => setActive(topPickable ? 0 : -1), [query, matchKey, topPickable]);
+    /**
+     * Where the pointer last was. A row chooses on a real move only: when the
+     * list grows or scrolls under a pointer that stays put, the browser still
+     * reports it entering a row, and that row must not become the choice.
+     */
+    const lastPointer = useRef<{ x: number; y: number } | null>(null);
+    const pointAt = (i: number, e: React.PointerEvent) => {
+        const at = { x: e.clientX, y: e.clientY };
+        const was = lastPointer.current;
+        lastPointer.current = at;
+        if (!was || (was.x === at.x && was.y === at.y)) return;
+        if (i !== active) setActive(i);
+    };
     /** The next match that can be added, `step` (±1) from `from`, wrapping; -1 if none. */
     const nextPickable = (from: number, step: 1 | -1) => {
         const n = matches.length;
@@ -351,7 +366,7 @@ export function PeopleInput({
                                         aria-selected={i === active}
                                         aria-disabled={has || undefined}
                                         data-testid={`people-option-${key}`}
-                                        onMouseEnter={has ? undefined : () => setActive(i)}
+                                        onPointerMove={has ? undefined : e => pointAt(i, e)}
                                         onClick={has ? undefined : () => pick(m)}
                                         className={cn(
                                             "flex items-center gap-2 px-2.5 py-1.5 text-[13px]",

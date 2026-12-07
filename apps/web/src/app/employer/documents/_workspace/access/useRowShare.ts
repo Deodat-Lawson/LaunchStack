@@ -25,7 +25,7 @@ import type { ItemAccessView, ShareChange, ShareRows, SharePrincipalView } from 
 import type { PickedEntry } from "./PeopleInput";
 import type { RowShareHandler, RowShareTarget } from "./ShareBox";
 import { namesForToast, shareOutcome } from "./shareWords";
-import { forgetShareStates } from "./shareStateCache";
+import { startShareChange } from "./shareStateCache";
 
 /** How long the confirmation (and its Undo) stays up. */
 const UNDO_MS = 8000;
@@ -117,12 +117,14 @@ export function useRowShare({
                 action: { label: tc("actions.undo"), onClick: () => void undo() },
             });
 
+            // An open Share dialog holds Save until this answers, then reads again.
+            const finish = startShareChange();
             const done: Promise<ShareChange | null> = send(target, {
                 add: people.map(p => ({ ...refOf(p), level })),
             }).then(
                 change => {
                     patchAccess(change);
-                    forgetShareStates();
+                    finish();
                     onChanged?.(target);
                     const outcome = shareOutcome(
                         t,
@@ -150,6 +152,7 @@ export function useRowShare({
                     return change;
                 },
                 (err: unknown) => {
+                    finish();
                     putBack();
                     toast.error(errorMessage(err, t("box.shareFailed", { name: target.name })), {
                         id: toastId,
@@ -163,16 +166,18 @@ export function useRowShare({
             async function undo() {
                 const change = await done;
                 if (!change || (change.added.length === 0 && change.raised.length === 0)) return;
+                const finishUndo = startShareChange();
                 try {
                     const back = await send(target, {
                         remove: change.added.map(refOf),
                         set: change.raised.map(r => ({ ...refOf(r), level: r.from })),
                     });
                     patchAccess(back);
-                    forgetShareStates();
+                    finishUndo();
                     onChanged?.(target);
                     toast(t("box.undone"), { description: target.name });
                 } catch {
+                    finishUndo();
                     toast.error(t("box.undoFailed"));
                 }
             }

@@ -2,9 +2,15 @@ import type { GrantLevel } from "~/lib/authz/permissions";
 
 import {
     forgetShareStates,
+    handOverPicked,
     rebaseShareEdits,
     recallShareState,
     rememberShareState,
+    shareChangesNow,
+    shareTargetKey,
+    startShareChange,
+    subscribeShareChanges,
+    takeHandOver,
 } from "../access/shareStateCache";
 
 const person = (id: string, level: GrantLevel = "view") => ({
@@ -85,5 +91,48 @@ describe("the remembered copies", () => {
         forgetShareStates();
         expect(recallShareState("document:5")).toBeUndefined();
         expect(recallShareState("folder:Launch")).toBeUndefined();
+    });
+});
+
+describe("a share from the row on its way", () => {
+    it("is counted until it answers, then forgets every copy and says one landed", () => {
+        const heard = jest.fn();
+        const stop = subscribeShareChanges(heard);
+        const before = shareChangesNow();
+        rememberShareState("document:5", { general: "restricted" });
+
+        const finish = startShareChange();
+        expect(shareChangesNow()).toEqual({ inFlight: before.inFlight + 1, landed: before.landed });
+        expect(recallShareState("document:5")).toBeDefined();
+
+        finish();
+        finish(); // a second call changes nothing
+        expect(shareChangesNow()).toEqual({ inFlight: before.inFlight, landed: before.landed + 1 });
+        expect(recallShareState("document:5")).toBeUndefined();
+        expect(heard).toHaveBeenCalledTimes(2);
+        stop();
+    });
+});
+
+describe("names handed from the box to More settings", () => {
+    afterEach(() => jest.useRealTimers());
+
+    it("are taken once, by the dialog for the same item", () => {
+        const key = shareTargetKey({ kind: "document", id: 5 });
+        expect(key).toBe("document:5");
+        handOverPicked(key, [ADMIN], "edit");
+        expect(takeHandOver("folder:Launch")).toBeUndefined();
+        expect(takeHandOver(key)).toEqual(
+            expect.objectContaining({ people: [ADMIN], level: "edit" })
+        );
+        expect(takeHandOver(key)).toBeUndefined();
+    });
+
+    it("are dropped if no dialog takes them at once", () => {
+        jest.useFakeTimers();
+        const key = shareTargetKey({ kind: "folder", path: "Launch" });
+        handOverPicked(key, [ADMIN], "view");
+        jest.advanceTimersByTime(6000);
+        expect(takeHandOver(key)).toBeUndefined();
     });
 });

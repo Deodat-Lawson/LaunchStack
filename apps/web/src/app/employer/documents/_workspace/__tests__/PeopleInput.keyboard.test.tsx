@@ -6,7 +6,7 @@
  */
 
 import React, { useState } from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 
@@ -32,6 +32,11 @@ const fetchMock = jest.fn(async (url: string) => {
         json: async () => body,
     } as Response;
 });
+
+// jsdom has no PointerEvent: a MouseEvent carries the pointer's position.
+if (typeof window !== "undefined" && !window.PointerEvent) {
+    window.PointerEvent = class extends MouseEvent {} as unknown as typeof PointerEvent;
+}
 
 beforeEach(() => {
     fetchMock.mockClear();
@@ -136,6 +141,34 @@ describe("PeopleInput from the keyboard", () => {
         await user.keyboard("{ArrowDown}");
         expect(await screen.findAllByRole("option")).toHaveLength(4);
         expect(input).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("chooses no one when the list opens with nothing typed: Enter adds nobody, ↓ then Enter does", async () => {
+        const user = userEvent.setup();
+        render(<Field browse />);
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        await user.keyboard("{ArrowDown}");
+        const options = await screen.findAllByRole("option");
+        expect(options.filter(o => o.getAttribute("aria-selected") === "true")).toHaveLength(0);
+        await user.keyboard("{Enter}");
+        expect(picked()).toBe("");
+        await user.keyboard("{ArrowDown}{Enter}");
+        expect(picked()).toBe("Dev Admin");
+    });
+
+    it("doesn't choose a row that slides under a pointer that stays put", async () => {
+        const user = userEvent.setup();
+        render(<Field />);
+        await user.keyboard("Dev");
+        const [first, second] = await screen.findAllByRole("option");
+        expect(first).toHaveAttribute("aria-selected", "true");
+        // The list moved under a still pointer: the browser reports it over the second row.
+        fireEvent.pointerMove(second!, { clientX: 40, clientY: 60 });
+        fireEvent.pointerMove(second!, { clientX: 40, clientY: 60 });
+        expect(second).toHaveAttribute("aria-selected", "false");
+        // A real move chooses it.
+        fireEvent.pointerMove(second!, { clientX: 44, clientY: 62 });
+        expect(second).toHaveAttribute("aria-selected", "true");
     });
 
     it("lists someone who already has access as such, and Enter then adds no one, not the role below", async () => {

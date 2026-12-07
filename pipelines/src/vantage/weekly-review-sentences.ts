@@ -67,7 +67,7 @@ export function weeklyReviewSentenceRejection(
     frozenRefs: ReadonlySet<string> = new Set()
 ): SentenceRejection | undefined {
     const markedLinks = markMarkdownLinks(text.replaceAll(citationMarker, ""));
-    const prose = knownCitations(markedLinks, frozenRefs)
+    const prose = weeklyReviewInlineCitations(markedLinks, frozenRefs)
         .reduceRight(
             (value, citation) =>
                 value.slice(0, citation.start) + citationMarker + value.slice(citation.end),
@@ -95,7 +95,8 @@ export function weeklyReviewSentenceRejection(
 export function weeklyReviewTextIsComplete(text: string, frozenRefs?: ReadonlySet<string>) {
     return weeklyReviewSentenceRejection(text, frozenRefs) === undefined;
 }
-function knownCitations(text: string, frozenRefs: ReadonlySet<string>) {
+/** Locate exact frozen citation groups without interpreting the surrounding text. */
+export function weeklyReviewInlineCitations(text: string, frozenRefs: ReadonlySet<string>) {
     return [...text.matchAll(citationGroups)].flatMap(match => {
         const refs = (match[1] ?? match[2] ?? match[0]).trim().split(/[\s,;|]+/u);
         return refs.every(ref => frozenRefs.has(ref))
@@ -105,7 +106,7 @@ function knownCitations(text: string, frozenRefs: ReadonlySet<string>) {
 }
 
 export function weeklyReviewKnownInlineRefs(text: string, frozenRefs: ReadonlySet<string>) {
-    return knownCitations(text, frozenRefs).flatMap(citation => citation.refs);
+    return weeklyReviewInlineCitations(text, frozenRefs).flatMap(citation => citation.refs);
 }
 
 export function weeklyReviewStartsWithScopeQualifier(text: string): boolean {
@@ -126,7 +127,7 @@ export function inspectWeeklyReviewSentenceFit(
     | { fit?: never; reason: SentenceRejection | "over_limit"; guarded?: true } {
     // Keep UTF-16 offsets aligned with the original text while masking citation
     // groups, so citations cannot create cuts or masquerade as qualifier words.
-    const citations = knownCitations(text, frozenRefs);
+    const citations = weeklyReviewInlineCitations(text, frozenRefs);
     let prose = "";
     let afterCitation = 0;
     for (const citation of citations) {

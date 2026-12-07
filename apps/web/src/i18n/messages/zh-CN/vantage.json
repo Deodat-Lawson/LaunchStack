@@ -64,6 +64,7 @@
     },
     "nav": {
       "thisWeek": "本周",
+      "weeklyBrief": "每周简报",
       "context": "上下文",
       "commitments": "承诺",
       "evidence": "证据",
@@ -553,6 +554,16 @@
     }
   },
   "weeklyReview": {
+    "reading": {
+      "open": "阅读完整简报",
+      "back": "返回本周",
+      "print": "打印简报",
+      "summary": "摘要",
+      "figures": "关键数据",
+      "recommendation": "建议",
+      "emptyTitle": "本周暂无简报",
+      "emptyBody": "前往「本周」生成简报，或选择其他周。"
+    },
     "contextTitle": "上下文",
     "contextDescription": "确认你的职责，并选择每周回顾需要参考的文档。",
     "contextDisabled": "此工作区未启用每周回顾，暂时无法设置上下文。",

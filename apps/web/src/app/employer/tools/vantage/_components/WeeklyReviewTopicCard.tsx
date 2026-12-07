@@ -90,7 +90,7 @@ export function WeeklyReviewTopicCard({
                         {number}
                     </span>
                     <span className="min-w-0 flex-1 space-y-1">
-                        <span className={cn("block", open ? s.label : s.body)}>
+                        <span className={cn("line-clamp-2", open ? s.label : s.body)}>
                             {open ? topic.title : topic.decisionQuestion}
                         </span>
                         {!open && latest ? (

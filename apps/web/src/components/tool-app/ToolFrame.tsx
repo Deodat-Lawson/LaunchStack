@@ -35,6 +35,7 @@ import {
 import { SheetContainerProvider } from "~/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
+import { parseToolHref } from "~/lib/tool-app/locations";
 import { cn } from "~/lib/utils";
 
 import { useToolNav } from "./nav";
@@ -100,8 +101,9 @@ export interface ToolFrameProps {
 }
 
 function isActive(item: ToolNavItem, path: string): boolean {
-    if (item.exact) return path === item.to;
-    return path === item.to || path.startsWith(`${item.to}/`);
+    const itemPath = parseToolHref(item.to).path;
+    if (item.exact) return path === itemPath;
+    return path === itemPath || path.startsWith(`${itemPath}/`);
 }
 
 /** Focus the browser would ring: from the keyboard, not a click. */

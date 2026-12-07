@@ -237,7 +237,7 @@ describe("bounded Weekly Review compaction", () => {
     });
     it("does not let size violations hide an unsupported owner or schema error", () => {
         const before = report();
-        before.summary = "x".repeat(1201);
+        before.summary = "x".repeat(1601);
         before.topics[0]!.proposedOwner = "Invented person";
         expect(inspect(before)).toMatchObject({
             eligible: false,

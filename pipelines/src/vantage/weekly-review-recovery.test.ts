@@ -291,7 +291,7 @@ describe("bounded frozen-evidence recovery", () => {
     );
     it("regenerates after a schema-valid paid candidate exceeds the exact report byte budget", async () => {
         const oversized = candidate();
-        oversized.summary = "s".repeat(1200);
+        oversized.summary = "s".repeat(1600);
         oversized.topics = Array.from({ length: 3 }, (_, index) => ({
             ...candidate().topics[0]!,
             title: `Topic ${index}`,
@@ -299,7 +299,7 @@ describe("bounded frozen-evidence recovery", () => {
             conflicts: Array.from({ length: 4 }, () => ({ text: "c".repeat(600), refs: [ref] })),
             unknowns: Array.from({ length: 6 }, () => "u".repeat(300)),
             whyItMatters: "m".repeat(800),
-            whyNow: "n".repeat(160),
+            whyNow: "n".repeat(220),
             decisionQuestion: "q".repeat(500),
             rationale: "r".repeat(600),
             proposedNextStep: "p".repeat(600),

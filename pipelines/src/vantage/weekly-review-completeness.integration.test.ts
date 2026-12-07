@@ -44,7 +44,7 @@ describe("required scalar rewrite routing", () => {
             expect(fit.scalarRewriteFields).toEqual([
                 {
                     path: "$.topics[0].whyNow",
-                    limit: 160,
+                    limit: 220,
                     value: whyNow,
                     reason,
                 },

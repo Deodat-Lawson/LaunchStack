@@ -1,6 +1,14 @@
 "use client";
 
-import { CalendarCheck, ChartLine, Handshake, Inbox, LifeBuoy, ListChecks } from "lucide-react";
+import {
+    CalendarCheck,
+    ChartLine,
+    FileText,
+    Handshake,
+    Inbox,
+    LifeBuoy,
+    ListChecks,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
@@ -15,6 +23,7 @@ import { usePermissions } from "~/lib/use-permissions";
 import { vantagePath } from "./_lib/paths";
 import { VANTAGE_ROOTS, vantageScreenFor, type VantageScreen } from "./_lib/screens";
 import { ThisWeekScreen } from "./_screens/ThisWeekScreen";
+import { WeeklyBriefScreen } from "./_screens/WeeklyBriefScreen";
 import { ContextScreen } from "./_screens/ContextScreen";
 import { CommitmentsScreen } from "./_screens/CommitmentsScreen";
 import { EvidenceScreen } from "./_screens/EvidenceScreen";
@@ -44,13 +53,24 @@ export function VantageTool({ host }: { host?: ToolHost }) {
  */
 type FrameT = ReturnType<typeof useTranslations<"vantage.frame">>;
 
-function screenGroups(t: FrameT, admin: boolean): ToolNavGroup[] {
+function screenGroups(t: FrameT, admin: boolean, week: string | null): ToolNavGroup[] {
+    const weekQuery = week ? "?week=" + encodeURIComponent(week) : "";
     const groups: ToolNavGroup[] = [
         {
             id: "week",
             label: t("groups.week"),
             items: [
-                { to: vantagePath(""), label: t("nav.thisWeek"), icon: CalendarCheck, exact: true },
+                {
+                    to: vantagePath("/" + weekQuery),
+                    label: t("nav.thisWeek"),
+                    icon: CalendarCheck,
+                    exact: true,
+                },
+                {
+                    to: vantagePath("/weekly-brief" + weekQuery),
+                    label: t("nav.weeklyBrief"),
+                    icon: FileText,
+                },
                 { to: vantagePath("/context"), label: t("nav.context"), icon: ListChecks },
                 { to: vantagePath("/commitments"), label: t("nav.commitments"), icon: Handshake },
             ],
@@ -79,18 +99,21 @@ function VantageFrame() {
     const { path, search } = useToolNav();
     const { can, loaded } = usePermissions();
     const admin = can("settings.manage");
-    const groups = useMemo(() => screenGroups(t, admin), [t, admin]);
     const screen = vantageScreenFor(
         `${path}${search}`,
         admin ? "allowed" : loaded ? "denied" : "pending"
     );
+    const week = "week" in screen ? screen.week : null;
+    const groups = useMemo(() => screenGroups(t, admin, week), [t, admin, week]);
     return (
         <ToolFrame
             title="Vantage"
             mark={<VantageMark size={15} tile />}
             groups={groups}
             contentClassName={
-                screen.kind === "this-week" || screen.kind === "context"
+                screen.kind === "this-week" ||
+                screen.kind === "weekly-brief" ||
+                screen.kind === "context"
                     ? "min-h-full !p-0"
                     : undefined
             }
@@ -105,6 +128,14 @@ function Screen({ screen }: { screen: VantageScreen }) {
     switch (screen.kind) {
         case "this-week":
             return <ThisWeekScreen week={screen.week} />;
+        case "weekly-brief":
+            return (
+                <WeeklyBriefScreen
+                    key={`${screen.week ?? ""}:${screen.reportId ?? ""}`}
+                    week={screen.week}
+                    reportId={screen.reportId}
+                />
+            );
         case "context":
             return <ContextScreen week={screen.week} />;
         case "commitments":

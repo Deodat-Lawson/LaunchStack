@@ -55,7 +55,11 @@ type ContextState = {
  * replace a visible report until the server has returned an accepted result. */
 export function useWeeklyReviewData(
     week: string,
-    { includeReport = true }: { includeReport?: boolean } = {}
+    {
+        includeReport = true,
+        includeContext = true,
+        reportId,
+    }: { includeReport?: boolean; includeContext?: boolean; reportId?: string } = {}
 ) {
     const [reportState, setReportState] = useState<ReviewState>({
         enabled: null,
@@ -69,7 +73,7 @@ export function useWeeklyReviewData(
     const [contextState, setContextState] = useState<ContextState>({
         context: null,
         roleContext: null,
-        loading: true,
+        loading: includeContext,
         error: null,
     });
     const [generation, setGeneration] = useState<ReviewGeneration>(idleGeneration);
@@ -161,13 +165,13 @@ export function useWeeklyReviewData(
         ++operation.current;
         generating.current = null;
         setGeneration(idleGeneration());
-        void reloadContext();
-        void loadReport(undefined, true);
+        if (includeContext) void reloadContext();
+        void loadReport(reportId, true);
         return () => {
             mounted.current = false;
             invalidateRequests();
         };
-    }, [loadReport, reloadContext, invalidateRequests]);
+    }, [includeContext, reportId, loadReport, reloadContext, invalidateRequests]);
 
     const selectReport = useCallback(
         async (id: string) => {
@@ -179,10 +183,10 @@ export function useWeeklyReviewData(
 
     const reload = useCallback(async () => {
         await Promise.all([
-            loadReport(failedReport.current ?? reportState.review?.id),
-            reloadContext(),
+            loadReport(failedReport.current ?? reportState.review?.id ?? reportId),
+            includeContext ? reloadContext() : undefined,
         ]);
-    }, [loadReport, reloadContext, reportState.review?.id]);
+    }, [includeContext, loadReport, reloadContext, reportId, reportState.review?.id]);
 
     const generate = useCallback(async () => {
         if (

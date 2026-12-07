@@ -24,6 +24,7 @@ import { cn } from "~/lib/utils";
 import { useWeeklyReviewData } from "../_lib/useWeeklyReviewData";
 import { useWeeklyReviewErrorText, useWeeklyReviewFailureText } from "../_lib/weekly-review-errors";
 import { useVantageFormat } from "../_lib/format";
+import { weeklyBriefPath } from "../_lib/paths";
 import { WeeklyReviewTopicCard } from "../_components/WeeklyReviewTopicCard";
 import { ReviewCitationDialog } from "../_components/ReviewCitationDialog";
 import { ReviewCitationChips, reviewSources } from "../_components/ReviewCitationChips";
@@ -44,6 +45,11 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
     useEffect(() => {
         setWeek(normalizedWeek(initialWeek));
     }, [initialWeek]);
+    function moveWeek(days: number) {
+        const selected = addDays(week, days);
+        setWeek(selected);
+        nav?.navigate("?week=" + encodeURIComponent(selected), { replace: true });
+    }
     const data = useWeeklyReviewData(week);
     const { review, context, generation } = data;
     const latestRun = data.runs[0];
@@ -89,6 +95,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
     ) : (
         <a href={toolTabHref("vantage", contextHref)}>{t("openContext")}</a>
     );
+    const briefHref = review ? weeklyBriefPath(week, review.id) : null;
     async function record(topicId: string) {
         if (!review) return;
         const topic = review.report.topics.find(item => item.id === topicId);
@@ -140,7 +147,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                                     variant="ghost"
                                     size="icon"
                                     aria-label={t("founder.previousWeek")}
-                                    onClick={() => setWeek(previous => addDays(previous, -7))}
+                                    onClick={() => moveWeek(-7)}
                                 >
                                     <ChevronLeft aria-hidden="true" />
                                 </Button>
@@ -151,7 +158,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                                     variant="ghost"
                                     size="icon"
                                     aria-label={t("founder.nextWeek")}
-                                    onClick={() => setWeek(previous => addDays(previous, 7))}
+                                    onClick={() => moveWeek(7)}
                                 >
                                     <ChevronRight aria-hidden="true" />
                                 </Button>
@@ -288,10 +295,29 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                             <>
                                 <Card className={s.brief}>
                                     <p className={s.label}>{t("founder.briefLabel")}</p>
-                                    <h1 className={cn(s.title, s.prose)}>
+                                    <h1 className={cn(s.title, s.prose, "line-clamp-2")}>
                                         {review.report.headline}
                                     </h1>
-                                    <p className={s.prose}>{review.report.brief}</p>
+                                    <p className={cn(s.prose, "line-clamp-3")}>
+                                        {review.report.brief}
+                                    </p>
+                                    {briefHref ? (
+                                        <Button
+                                            asChild
+                                            variant="link"
+                                            className="h-auto self-start p-0"
+                                        >
+                                            {nav ? (
+                                                <ToolLink href={briefHref}>
+                                                    {t("reading.open")}
+                                                </ToolLink>
+                                            ) : (
+                                                <a href={toolTabHref("vantage", briefHref)}>
+                                                    {t("reading.open")}
+                                                </a>
+                                            )}
+                                        </Button>
+                                    ) : null}
                                     {review.evidence.judgeIndependent === false ? (
                                         <p role="status" className="text-warn-ink text-sm">
                                             {t("sharedJudgeTesting")}
@@ -312,7 +338,12 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                                             </Button>
                                         </CollapsibleTrigger>
                                         <CollapsibleContent className={s.accordionContent}>
-                                            <p className={cn(s.prose, "whitespace-pre-wrap pt-3")}>
+                                            <p
+                                                className={cn(
+                                                    s.prose,
+                                                    "line-clamp-4 whitespace-pre-wrap pt-3"
+                                                )}
+                                            >
                                                 {review.report.summary}
                                             </p>
                                         </CollapsibleContent>

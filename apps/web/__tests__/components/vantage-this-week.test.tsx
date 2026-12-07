@@ -277,6 +277,11 @@ test("summary is collapsed, caution omits zero and creation-off preserves histor
     expect(screen.queryByText("The longer summary")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Read summary" }));
     expect(screen.getByText("The longer summary")).toBeVisible();
+    expect(screen.getByText("The longer summary")).toHaveClass("line-clamp-4");
+    expect(screen.getByText("A calm weekly brief")).toHaveClass("line-clamp-3");
+    const fullBrief = screen.getByRole("link", { name: "Read full brief" });
+    const location = new URL(fullBrief.getAttribute("href")!, "http://localhost");
+    expect(location.searchParams.get("at")).toMatch(/^\/weekly-brief\?week=[^&]+&report=run-a$/);
     expect(card().getByRole("button", { name: /Why and evidence/ })).toHaveTextContent("1 unknown");
     expect(card().getByRole("button", { name: /Why and evidence/ })).not.toHaveTextContent(
         "0 conflicts"

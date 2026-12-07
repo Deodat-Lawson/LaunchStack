@@ -449,28 +449,28 @@ const manifest = {
     it.each([
         {
             title: "a settled same-field follow-up",
-            returnedLength: 1226,
+            returnedLength: 1626,
             followUpOf: 1,
             path: "$.summary",
             admit: true,
         },
         {
             title: "an unlinked result",
-            returnedLength: 1226,
+            returnedLength: 1626,
             followUpOf: undefined,
             path: "$.summary",
             admit: false,
         },
         {
             title: "a different field",
-            returnedLength: 1226,
+            returnedLength: 1626,
             followUpOf: 1,
             path: "$.brief",
             admit: false,
         },
         {
             title: "a length within the limit",
-            returnedLength: 1200,
+            returnedLength: 1600,
             followUpOf: 1,
             path: "$.summary",
             admit: false,
@@ -1071,7 +1071,7 @@ const manifest = {
         await expect(start(id)).rejects.toThrow("review_not_reserved");
     });
 
-    it("orders stage advances, accepts the exact settled Judge retry, and serializes later writers", async () => {
+    it("accepts the exact settled Judge retry, serializes later writers, and only serves the accepted report to its owner", async () => {
         const before = serializationFailures;
         const sourceText = "Approved synthetic weekly context.";
         const sourceHash = createHash("sha256").update(sourceText).digest("hex");
@@ -1266,6 +1266,10 @@ const manifest = {
         expect(restored).toMatchObject({ runId: id, replayed: false });
         expect(version).toBe(2);
         expect(await repository.active(actor, runManifest.week)).toBe(id);
+        await expect(repository.get(actor, id)).resolves.toMatchObject({ id, report });
+        await expect(
+            repository.get({ ...actor, userId: "same-workspace-colleague" }, id)
+        ).rejects.toMatchObject({ code: "review_not_found", status: 404 });
         const status = await repository.status(actor, id);
         expect(status).toMatchObject({
             status: "accepted",

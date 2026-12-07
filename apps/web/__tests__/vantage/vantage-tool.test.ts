@@ -15,6 +15,7 @@ describe("vantageScreenFor", () => {
     it.each([
         ["/", "this-week"],
         ["", "this-week"],
+        ["/weekly-brief", "weekly-brief"],
         ["/commitments", "commitments"],
         ["/evidence", "evidence"],
         ["/metrics", "metrics"],
@@ -29,7 +30,7 @@ describe("vantageScreenFor", () => {
         expect(vantageScreenFor("/commitments?view=all")).toEqual({ kind: "commitments" });
     });
 
-    it("opens only current review and Context paths and keeps the selected week", () => {
+    it("opens review, reader and Context paths and keeps the selected week and report", () => {
         expect(vantageScreenFor("/context?week=2026-10-05")).toEqual({
             kind: "context",
             week: "2026-10-05",
@@ -37,6 +38,11 @@ describe("vantageScreenFor", () => {
         expect(vantageScreenFor("/?week=2026-10-05")).toEqual({
             kind: "this-week",
             week: "2026-10-05",
+        });
+        expect(vantageScreenFor("/weekly-brief?week=2026-10-05&report=old-review")).toEqual({
+            kind: "weekly-brief",
+            week: "2026-10-05",
+            reportId: "old-review",
         });
         expect(vantageScreenFor("/agenda?week=2026-10-05")).toEqual({ kind: "not-found" });
         expect(VANTAGE_ROOTS).not.toContain("agenda");
@@ -77,7 +83,15 @@ describe("vantage paths inside the tab", () => {
     });
 
     it("are all the tab's own, so links stay inside it", () => {
-        for (const to of ["", "/context", "/commitments", "/evidence", "/metrics", "/program"]) {
+        for (const to of [
+            "",
+            "/weekly-brief",
+            "/context",
+            "/commitments",
+            "/evidence",
+            "/metrics",
+            "/program",
+        ]) {
             expect(isToolPath(vantagePath(to), VANTAGE_ROOTS)).toBe(true);
         }
         expect(isToolPath("/employer/documents?docId=12", VANTAGE_ROOTS)).toBe(false);
@@ -128,7 +142,14 @@ describe("the public Vantage entry points", () => {
         await expect(redirectFor(["context"], { week: "2026-10-05" })).resolves.toBe(
             "/employer/documents?feature=vantage&at=%2Fcontext%3Fweek%3D2026-10-05"
         );
-        for (const screen of ["context", "commitments", "evidence", "metrics", "program"]) {
+        for (const screen of [
+            "weekly-brief",
+            "context",
+            "commitments",
+            "evidence",
+            "metrics",
+            "program",
+        ]) {
             await expect(redirectFor([screen])).resolves.toBe(
                 `/employer/documents?feature=vantage&at=%2F${screen}`
             );

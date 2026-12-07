@@ -155,7 +155,7 @@ describe("deterministic weekly review fitting", () => {
     });
     it("keeps an unfitted topic available for rewrite alongside fitted topics", () => {
         const backed = topic([fact("Supported.", ["required"])]);
-        const oversized = { ...backed, whyNow: "x".repeat(161) };
+        const oversized = { ...backed, whyNow: "x".repeat(221) };
         const fit = fitWeeklyReview({ ...report(), topics: [oversized, backed] }, input);
         expect(fit.result).toMatchObject({ topics: [oversized, backed] });
         expect(fit.scalarRewriteFields).toMatchObject([
@@ -198,11 +198,11 @@ describe("deterministic weekly review fitting", () => {
         expect(JSON.stringify(sanitizeWeeklyReviewFitRecord(record))).not.toContain("private");
     });
     it("ranks blocked topics for rewrite without removing either candidate", () => {
-        const first = { ...topic(), title: "Ordinary", whyNow: "x".repeat(162) };
+        const first = { ...topic(), title: "Ordinary", whyNow: "x".repeat(222) };
         const second = {
             ...topic([fact("Named priority.", ["required"])]),
             title: "Priority",
-            whyNow: "y".repeat(163),
+            whyNow: "y".repeat(223),
         };
         const fit = fitWeeklyReview({ ...report(), topics: [first, second] }, input);
         expect(fit.result).toMatchObject({ topics: [first, second] });
@@ -278,7 +278,7 @@ describe("deterministic weekly review fitting", () => {
         const raw = {
             ...report(),
             headline: "h".repeat(121),
-            topics: [{ ...topic(), whyNow: "n".repeat(161) }],
+            topics: [{ ...topic(), whyNow: "n".repeat(221) }],
         };
         const fit = fitWeeklyReview(raw, input);
         expect(fit.requiredFields).toEqual(["$.headline", "$.topics[0].whyNow"]);
@@ -301,7 +301,7 @@ describe("deterministic weekly review fitting", () => {
             ],
         };
         const first = `Lead time improved [${firstRef}] by 0.5 days.[${firstRef}, ${secondRef}]`;
-        const following = `The backlog contains ${"an open shipment ".repeat(90)}[${droppedRef}]. [${droppedRef}]`;
+        const following = `The backlog contains ${"an open shipment ".repeat(105)}[${droppedRef}]. [${droppedRef}]`;
         const raw = { ...report(), summary: `${first}\n${following} Final fallback.` };
         const fit = fitWeeklyReview(raw, frozen);
         expect(fit.result).toEqual({ ...raw, summary: first });
@@ -407,7 +407,7 @@ describe("deterministic weekly review fitting", () => {
     });
 
     it("keeps ambiguous citation placement intact when queuing the summary", () => {
-        const summary = `Delivery completed. [[required]] The operator recorded ${"delivery details ".repeat(90)}at the depot.`;
+        const summary = `Delivery completed. [[required]] The operator recorded ${"delivery details ".repeat(100)}at the depot.`;
         const fit = fitWeeklyReview({ ...report(), summary }, input);
         expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(true);
         expect(fit.result).toMatchObject({ summary });

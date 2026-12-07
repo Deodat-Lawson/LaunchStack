@@ -10,3 +10,9 @@ export const VANTAGE_BASE = "";
 export function vantagePath(path = ""): string {
     return `${VANTAGE_BASE}${path}` || "/";
 }
+
+/** Open the exact accepted report shown in This Week, including historical versions. */
+export function weeklyBriefPath(week: string, reportId: string): string {
+    const query = new URLSearchParams({ week, report: reportId });
+    return vantagePath("/weekly-brief?" + query.toString());
+}

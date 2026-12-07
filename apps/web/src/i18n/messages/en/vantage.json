@@ -64,6 +64,7 @@
     },
     "nav": {
       "thisWeek": "This week",
+      "weeklyBrief": "Weekly brief",
       "context": "Context",
       "commitments": "Commitments",
       "evidence": "Evidence",
@@ -553,6 +554,16 @@
     }
   },
   "weeklyReview": {
+    "reading": {
+      "open": "Read full brief",
+      "back": "Back to This week",
+      "print": "Print brief",
+      "summary": "Summary",
+      "figures": "Key figures",
+      "recommendation": "Recommendation",
+      "emptyTitle": "No brief for this week",
+      "emptyBody": "Open This week to generate a brief or choose another week."
+    },
     "contextTitle": "Context",
     "contextDescription": "Review your role and choose the documents to bring into each weekly review.",
     "contextDisabled": "Context setup is unavailable while Weekly Review is disabled.",

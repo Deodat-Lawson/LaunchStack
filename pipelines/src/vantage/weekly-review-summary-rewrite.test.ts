@@ -51,6 +51,7 @@ describe("bounded single-field rewrite", () => {
         ];
         expect(messages[0]!.content).toContain("$.topics[0].whyNow");
         expect(messages[0]!.content).toContain("at most 50 characters");
+        expect(messages[0]!.content).toContain("For English, aim for 7 words or fewer");
         expect(messages[0]!.content).toContain(
             "The field currently contains " +
                 test.options.originalText.trim().length +
@@ -69,7 +70,7 @@ describe("bounded single-field rewrite", () => {
     });
 
     it("returns an already fitting rewrite unchanged", async () => {
-        const text = "A decision is due [doc:one@v1].";
+        const text = "A decision is due for each new site [doc:one@v1].";
         const test = setup({ whyNow: text });
         await expect(rewriteWeeklyReviewScalar(test.options)).resolves.toBe(text);
         expect(test.invoke).toHaveBeenCalledTimes(1);

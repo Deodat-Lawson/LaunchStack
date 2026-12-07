@@ -117,7 +117,8 @@ function createDispatchRoutingOptions(params: {
 
 /** Optional placement policy for callers that attach an audience to new documents. */
 export interface DocumentIntake {
-    beforeInsert?: (tx: Tx) => Promise<void>;
+    /** Validates placement and may supply the exact stored category. */
+    beforeInsert?: (tx: Tx) => Promise<string | void>;
     afterInsert: (tx: Tx, doc: Document) => Promise<void>;
     onReuse?: (tx: Tx, doc: Document, version: DocumentVersion) => Promise<void>;
 }
@@ -362,12 +363,12 @@ export async function createDocumentLifecycle(
 
     const create = async (tx: Tx): Promise<TransactionLifecycle> => {
         // Placement locks precede document locks; both live until the outer commit.
-        await params.intake?.beforeInsert?.(tx);
+        const storedCategory = await params.intake?.beforeInsert?.(tx);
         const [insertedDocument] = await tx
             .insert(document)
             .values({
                 url: params.url,
-                category: params.category,
+                category: storedCategory ?? params.category,
                 title: params.title,
                 companyId: params.companyId,
                 ocrEnabled: params.ocrEnabled ?? Boolean(processing),

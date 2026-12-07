@@ -253,14 +253,15 @@ export async function processDocumentUpload({
         // storage stay outside the transaction. Legacy callers keep their original lifecycle.
         let recordingToRemove: number | undefined;
         const createPair = async (tx?: Tx) => {
-            if (tx) await intake?.beforeInsert?.(tx);
+            const selectedCategory = tx ? await intake?.beforeInsert?.(tx) : undefined;
+            const storedCategory = selectedCategory ?? documentCategory;
             const create = (params: CreateDocumentLifecycleParams) =>
                 tx ? createDocumentLifecycle(params, tx) : createDocumentLifecycle(params);
             const audioLifecycle = await create({
                 companyId: user.companyId,
                 userId: user.userId,
                 title: documentName,
-                category: documentCategory,
+                category: storedCategory,
                 url: storedDocumentUrl,
                 creationKey: `${baseCreationKey}:audio-source`,
                 mimeType: mimeType ?? null,
@@ -295,7 +296,7 @@ export async function processDocumentUpload({
                 companyId: user.companyId,
                 userId: user.userId,
                 title: transcriptName,
-                category: documentCategory,
+                category: storedCategory,
                 url: textBlob.url,
                 processingUrl: textBlob.url,
                 creationKey: `${baseCreationKey}:audio-transcript`,

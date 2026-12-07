@@ -200,12 +200,11 @@ export async function applyDocumentCreationDefaults(
 export async function applyDocumentAccessDefaults(
     executor: Executor,
     owner: OwnerRef,
-    doc: { id: number | bigint; category: string | null },
-    legacyFolderGrants?: readonly GrantFact[]
+    doc: { id: number | bigint; category: string | null }
 ): Promise<void> {
     const id = BigInt(doc.id);
     await grantDocumentManage(executor, owner, id);
-    if (legacyFolderGrants === undefined && !isUnfiledFolder(doc.category)) return;
+    if (!isUnfiledFolder(doc.category)) return;
 
     await executor
         .insert(documentSettings)
@@ -216,22 +215,6 @@ export async function applyDocumentAccessDefaults(
             updatedBy: owner.authUserId,
         })
         .onConflictDoNothing();
-    const grants = mergeGrants(legacyFolderGrants ?? []);
-    if (grants.length) {
-        await executor
-            .insert(documentGrants)
-            .values(
-                grants.map(grant => ({
-                    companyId: owner.companyId,
-                    documentId: id,
-                    principalType: grant.principalType,
-                    principalId: grant.principalId,
-                    level: grant.level,
-                    grantedBy: grant.grantedBy ?? owner.authUserId,
-                }))
-            )
-            .onConflictDoNothing();
-    }
 }
 
 /**

@@ -1,6 +1,13 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { category } from "@launchstack/store/schema";
-import { folderAncestors, isUnfiledFolder, normalizeFolderPath } from "~/lib/folders/path";
+import {
+    MAX_FOLDER_PATH_CHARS,
+    folderAncestors,
+    folderIssueCopy,
+    folderParentPath,
+    isUnfiledFolder,
+    normalizeFolderPath,
+} from "~/lib/folders/path";
 import { resolveMemberContext, type WorkspaceContext } from "~/lib/require-workspace-context";
 import { db } from "~/server/db";
 import {
@@ -17,12 +24,11 @@ import {
     levelAtLeast,
     loadFolderLineageFromRows,
     type FolderFact,
-    type GrantFact,
 } from "./item-access";
 import { applyDocumentAccessDefaults, applyNewUploadTreeDefaults } from "./ownership";
 
 export interface UploadPlacement {
-    beforeInsert(tx: Tx): Promise<void>;
+    beforeInsert(tx: Tx): Promise<string>;
     afterInsert(tx: Tx, doc: { id: number; category: string | null }): Promise<void>;
 }
 
@@ -60,6 +66,7 @@ export async function prepareUploadPlacement(
     selection: UploadFolderSelection = {}
 ): Promise<UploadPlacement> {
     const path = normalizeFolderPath(rawPath);
+    const unfiled = isUnfiledFolder(path);
     const paths = [...folderAncestors(path), path];
     const lineagePaths = [...paths].reverse();
     const expectedPath = normalizeFolderPath(selection.expectedFolderPath ?? path);
@@ -69,6 +76,9 @@ export async function prepareUploadPlacement(
         selection.expectedFolderPath !== undefined ||
         selection.expectExistingFolder === true;
     if (enforceSelection && !paths.includes(expectedPath)) throw uploadFolderChanged();
+    // Unfiled is a virtual bucket. Validate a supplied legacy picker ID, but
+    // keep its row out of the loose upload's permissions.
+    const lookupPaths = unfiled && expectedFolderId === undefined ? [] : paths;
     // A legacy folder can exist solely through a descendant or document. Read
     // that evidence and the ACL lineage from the same preflight snapshot.
     const { rows, lineage, implicit, implied } = await db.transaction(
@@ -90,9 +100,9 @@ export async function prepareUploadPlacement(
                 (!selected[0] || normalizeFolderPath(selected[0].name) !== expectedPath)
             )
                 throw uploadFolderChanged();
-            const rows = await loadCanonicalFolderRows(tx, actor.companyId, paths, selected);
+            const rows = await loadCanonicalFolderRows(tx, actor.companyId, lookupPaths, selected);
             const lineage = await loadFolderLineageFromRows(tx, lineagePaths, rows);
-            const implicit = isUnfiledFolder(path)
+            const implicit = unfiled
                 ? []
                 : lineage.filter(folder => folder.categoryId === null).map(folder => folder.path);
             const implied = await folderPathsInUse(tx, actor.companyId, implicit, true);
@@ -107,14 +117,13 @@ export async function prepareUploadPlacement(
                 )
                     throw uploadFolderChanged();
             }
-            await requireFolderEdit(actor, lineage, tx);
+            await requireFolderEdit(actor, unfiled ? [] : lineage, tx);
             return { rows, lineage, implicit, implied };
         },
         { isolationLevel: "repeatable read", accessMode: "read only" }
     );
     const root = paths[0]!;
     const newTree = implicit.includes(root) && !implied.has(root);
-    let legacyFolderGrants: GrantFact[] | undefined;
 
     return {
         async beforeInsert(tx) {
@@ -146,7 +155,12 @@ export async function prepareUploadPlacement(
                 lockedPaths.get(expectedFolderId) !== expectedPath
             )
                 throw uploadFolderChanged();
-            const currentRows = await loadCanonicalFolderRows(tx, actor.companyId, paths, locked);
+            const currentRows = await loadCanonicalFolderRows(
+                tx,
+                actor.companyId,
+                lookupPaths,
+                locked
+            );
             const currentIds = new Map(
                 currentRows.map(row => [normalizeFolderPath(row.name), row.id])
             );
@@ -165,35 +179,43 @@ export async function prepareUploadPlacement(
 
             const current = await resolveMemberContext(actor.authUserId, actor.companyId, tx);
             if (!current || current.userPk !== actor.userPk) throw accessDenied();
-            const lockedLineage = await loadFolderLineageFromRows(tx, lineagePaths, locked);
+            const lockedLineage = unfiled
+                ? []
+                : await loadFolderLineageFromRows(tx, lineagePaths, locked);
             await requireFolderEdit(current, lockedLineage, tx);
 
-            // The shared scope resolver matches stored prefixes. A normalized
-            // upload path cannot inherit a restriction spelled only as a
-            // legacy alias, so carry that audience on this document.
-            const governingIndex = lockedLineage.findIndex(folder => folder.restricted);
-            const governing = lockedLineage[governingIndex];
-            const stored = locked.find(row => row.id === governing?.categoryId);
-            legacyFolderGrants =
-                stored && stored.name !== governing?.path
-                    ? lockedLineage.slice(0, governingIndex + 1).flatMap(folder => folder.grants)
-                    : undefined;
-            if (implicit.length) {
-                // These new rows are locked by our inserts until commit. Existing
-                // implied folders retain their current audience and ownership.
-                await tx
-                    .insert(category)
-                    .values(
-                        paths
-                            .filter(p => implicit.includes(p))
-                            .map(name => ({ companyId: actor.companyId, name }))
+            if (unfiled) return path;
+
+            // The read scope uses stored prefixes. Keep the locked destination's
+            // spelling, and extend an existing prefix when materializing children.
+            const storedNames = new Map(
+                locked.map(row => [normalizeFolderPath(row.name), row.name])
+            );
+            const newRows = [];
+            for (const candidate of paths) {
+                if (storedNames.has(candidate)) continue;
+                const parent = folderParentPath(candidate);
+                const storedParent = parent ? storedNames.get(parent) : undefined;
+                const name =
+                    parent && storedParent
+                        ? storedParent + candidate.slice(parent.length)
+                        : candidate;
+                if ([...name].length > MAX_FOLDER_PATH_CHARS)
+                    throw new FolderError(
+                        "invalid_folder",
+                        400,
+                        folderIssueCopy({ code: "pathTooLong", max: MAX_FOLDER_PATH_CHARS })
                     );
+                storedNames.set(candidate, name);
+                newRows.push({ companyId: actor.companyId, name });
             }
+            if (newRows.length) await tx.insert(category).values(newRows);
+            return storedNames.get(path)!;
         },
         async afterInsert(tx, doc) {
             if (normalizeFolderPath(doc.category) !== path) throw uploadFolderChanged();
             if (newTree) await applyNewUploadTreeDefaults(tx, actor, paths);
-            await applyDocumentAccessDefaults(tx, actor, doc, legacyFolderGrants);
+            await applyDocumentAccessDefaults(tx, actor, doc);
         },
     };
 }

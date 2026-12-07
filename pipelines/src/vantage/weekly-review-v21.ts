@@ -1072,6 +1072,9 @@ async function runWeeklyReviewV21Single(
         if (
             !inspection.eligible ||
             !fields.length ||
+            // Generic repair may select original sentences. Oversized prose
+            // must be handled only by the qualifier-preserving rewrite.
+            fitted?.scalarRewriteFields.length ||
             inspection.violations.some(
                 violation =>
                     !fields.some(

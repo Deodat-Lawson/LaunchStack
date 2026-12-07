@@ -815,6 +815,26 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(p.fetch).toHaveBeenCalledTimes(2);
         });
 
+        it("keeps generic citation compaction from shortening an unresolved summary", async () => {
+            const draft = report();
+            draft.summary =
+                "The migration is approved. " +
+                "That approval is limited to staging operations, including " +
+                "approval details ".repeat(72) +
+                "before launch.";
+            draft.topics[0]!.recommendation!.refs = ["doc:unfrozen@v1"];
+            const corrected = report();
+            corrected.summary = "The migration is approved.";
+            const p = compactionPorts(draft, corrected);
+            const judge = vi.spyOn(p.validationJudge, "evaluate");
+            await expect(runWeeklyReviewV21(topicInput(), p)).rejects.toThrow(
+                "report_schema_invalid"
+            );
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(p.authorizeCompaction).not.toHaveBeenCalled();
+            expect(judge).not.toHaveBeenCalled();
+        });
+
         it.each([
             ["A review was proposed.", "applied", "rewrite_applied"],
             ["The report was prepared by.", "failed", "dropped_rewrite_failed"],

@@ -1778,3 +1778,67 @@ The full web Jest run recorded **12,040 passed** and **8 skipped** across 888 pa
 One review was requested per cohort. Harborlight's Judge reported a missed critical expectation and below-threshold coverage before the final retry returned an invalid judgment. All 21 provider calls across both reviews returned HTTP 200. The two reviews added **$0.03411607** with no separate scoring calls. The cumulative ledger settled **$0.48233175** against the **$3** cap, with **$2.51766825** remaining and zero unresolved reservations.
 
 The serving demo resumed after a 4 minute 54 second ledger handoff. Port 3393 returned HTTP 200 at sign-in, with the worker ready on its original presentation database. The live review results above come from disposable fixtures on the merge build. Local receipts are under `test-output/dec07-main-merge` and `test-output/vantage-main-smoke/cohort`.
+
+## December 7 final audit fixes
+
+The branch started at audited commit `d56e271138ab489b7d24d75c7b121671fb19ffe7`. The live Mindmap test and its key-presence gate came from main. Commit `492fafbc94becb2a2de507b1a48e45eefcb5187c` requires the exact process flag `RUN_LIVE_EMBEDDING_EVAL=1` before the suite looks for credentials. The regression loads the actual suite in child Jest with a synthetic key and intercepts fetch. For both an unset flag and `0`, it observed zero requests and all three live cases skipped. The probe traps any attempted dotfile lookup. The prior audit's historical placeholder transport remains unverified. [Live suite](../../apps/web/__tests__/server/mindmap-embedding-quality.test.ts) · [Jest regression](../../apps/web/__tests__/server/mindmap-embedding-opt-in.test.ts)
+
+### Closed grammar for a derived figure
+
+- A token is one ASCII decimal. The integer is ungrouped or comma-grouped in threes. A decimal point requires fractional digits, and a leading point is allowed. No exponent, second numeric value, range, or implicit scale is supported.
+- The sign is an optional leading `+`, `-` or `−`. A single pair of accounting parentheses means negative and replaces the explicit sign. A currency symbol is one of `$`, `€`, `£` or `¥` before the digits. A percent marker is one of `%`, `percent` or `pct` after the digits, with case-insensitive words. A token cannot have both. Plain tokens carry no tagged unit.
+- The display must be the entire token. In frozen source prose, the same parser checks whole numeric spans. It excludes internal parts of malformed grouping, dates, ranges, attached suffixes and unsupported scale notation. The declared JSON number selects an exactly equal signed decimal in the cited source. A ref with multiple matching tokens that imply different tagged units is ambiguous. Supported numeric operands stay within the safe integer magnitude, and the token comparison keeps exact decimal precision.
+- Arithmetic uses integer coefficients and rational denominators. It rounds once, half away from zero, at the number of fractional digits shown. Signs, tagged units and rounded coefficients must agree. A ratio of 12 to 3 can render as `4` or `400%`, `400 percent` or `400 pct`. `4 percent` is invalid. A frozen `($3)` is a negative dollar amount, so `-$3` and `($3)` are equivalent.
+
+| Operation | Operand rule | Display rule |
+| --- | --- | --- |
+| Add (`sum`) | At least one operand, all with the same unit | Preserve that unit and show the sum. |
+| Subtract (`difference`) | At least one operand, all with the same unit | Preserve that unit and subtract subsequent operands from the first. |
+| Multiply (`multiply`) | Exactly two operands, at most one tagged | Preserve that operand’s unit, if present, and show the product. |
+| Divide (`divide` or legacy `ratio`) | Exactly two operands and nonzero divisor. Equal units cancel. A tagged dividend can also be divided by a plain divisor. | Show a unitless quotient or multiply it by 100 for a percent display. When only the dividend is tagged, preserve its unit and divide its displayed magnitude. |
+| Percent change (`percent_change`) | Exactly two operands in new, baseline order, same unit and nonzero baseline | Show 100 × (new − baseline) ÷ baseline as a percentage. |
+| Share (`share`) | Exactly two operands in part, whole order, same unit and nonzero whole | Show 100 × part ÷ whole as a percentage. |
+| Legacy count (`count`) | At least one source-backed operand | Show the number of operands as a plain number. |
+
+The fitter, final validator and compaction use the same parser and arithmetic. An invalid optional derivation drops with a fit reason. A retained figure with supported operands and an oversized required value uses the existing bounded scalar rewrite. Final validation rejects any invalid rewrite before the Judge. Unsupported or ambiguous evidence cannot be repaired by editing the display. Plain source language can still carry business meaning beyond the closed numeric token, such as the population being counted. That remains a grounding judgment. [Numeric parser and arithmetic](../../pipelines/src/vantage/weekly-review-source-numbers.ts) · [Fitter](../../pipelines/src/vantage/weekly-review-fit.ts) · [Validation and rewrite](../../pipelines/src/vantage/weekly-review-v21.ts)
+
+The completeness check removes citation and presentation markers before testing the terminal word. The prose form `The report was prepared by [doc:1@1].` now fails both fitting and rewrite. Known frozen refs still control citation ownership, and the existing abbreviation and final-word heuristics can still reject complete sentences. [Sentence check](../../pipelines/src/vantage/weekly-review-sentences.ts)
+
+### Offline verification
+
+The replay reused the prior corpus SHA-256 `3a41d367b601a4cb4a04e52eb230ccb83577f61435b9ebcdf1f13d557ddf0239`. It covered 40 requests, 32 stored accepted briefs with frozen inputs and 975 nonempty scalar fields. Eight failed requests had no draft text available. The stored briefs held 90 key figures, including three derivations.
+
+| Measure | Audited rules | New rules |
+| --- | ---: | ---: |
+| Complete fields flagged by the scalar screen | 0 | 0 |
+| Figures dropped by the fitter | 0 | 0 |
+| Stored briefs passing final validation | 32/32 | 32/32 |
+| Scalar rewrite requests in replay | 0 | 0 |
+
+The fitted briefs were identical across both runs. The archived reports are already accepted outputs, and the comparison has no raw drafts. The operation matrix covers the cases missing from the archive, with 4,000 seeded arithmetic checks and fixtures for the audit’s percent, accounting and citation examples. The replay made zero provider calls. Local receipts are in `test-output/strict-rules-dec07/offline-cohort-replay.json` and `offline-cohort-composition-548537dadeef.json`.
+
+
+The full pipeline suite passed 1,875 tests with 34 skipped. The focused web suites passed 39 tests and skipped the three live embedding cases. Jest exited on its own. Pipeline and web TypeScript checks, changed-file ESLint with the 10 GB heap and Prettier checks passed. The final smoke code was `548537dadeef1cb4040d4b3e35ba2c65ab55f2b2`. The last change before that run corrected the regression test fixture’s environment type and a type-only test import.
+
+### Live verification
+
+The production build on `548537dadeef1cb4040d4b3e35ba2c65ab55f2b2` generated all 216 pages. Authenticated preflight used new disposable databases restored from the same synthetic archives. The fixtures had all 206 Northstar and 13 Harborlight digests ready. Each cohort used its original archived week and the existing deployment routes. Each of the ten scheduled reviews ran once through the application. Admission was **4/5 Northstar and 4/5 Harborlight**. These runs did not include separate semantic scoring calls.
+
+| Review | Result | Duration | Settled spend |
+| --- | --- | ---: | ---: |
+| Northstar 1 | Admitted | 64.7 s | $0.01245535 |
+| Northstar 2 | Admitted | 61.2 s | $0.00907041 |
+| Northstar 3 | `scalar_rewrite_failed` | 43.1 s | $0.00504202 |
+| Northstar 4 | Admitted | 107.0 s | $0.01742187 |
+| Northstar 5 | Admitted | 62.4 s | $0.01003551 |
+| Harborlight 1 | Admitted | 93.9 s | $0.01117472 |
+| Harborlight 2 | Admitted | 52.6 s | $0.00639663 |
+| Harborlight 3 | `scalar_rewrite_failed` | 57.0 s | $0.00452800 |
+| Harborlight 4 | Admitted | 81.2 s | $0.01031336 |
+| Harborlight 5 | Admitted | 52.7 s | $0.00583646 |
+
+Northstar 3 had an over-cap `$.topics[0].whyNow` and Harborlight 3 an over-cap `$.keyFigures[2].label`. Both reached the bounded format-repair step and failed closed with `scalar_rewrite_failed`. Both provider responses arrived, and the content-free evidence does not identify a narrower rewrite rejection reason. Northstar 5 admitted after a successful `whyNow` rewrite.
+
+The ten reviews added **$0.09227433**. The existing ledger moved from $0.48233175 to **$0.57460608** settled under the $3 cap, with $2.42539392 remaining. The terminal receipt recorded zero unresolved reservations, budget refusals or ledger faults. The local per-run receipt is `test-output/strict-rules-dec07/cohort/batch-548537dadeef/batch-terminal.json`.
+
+The relay and ledger reconciled all 71 provider dispatches with no unsettled usage. The three rewrites included the successful Northstar case and the two failures above. Harborlight 4 admitted after one optional figure dropped for `unsupported_derivation_input`, the only numeric figure drop in the live journals. The original demo resumed on its existing database with sign-in HTTP 200 and the worker ready after the 713.7-second handoff.

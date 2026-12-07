@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-    WEEKLY_REVIEW_DERIVATION_OPS,
+    type WEEKLY_REVIEW_DERIVATION_OPS,
     weeklyReviewDerivationMatches as matches,
     weeklyReviewSourceContainsNumber as contains,
     weeklyReviewSourceNumber as parseSource,

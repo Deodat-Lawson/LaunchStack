@@ -35,7 +35,7 @@ require("jest").runCLI({
 it.each([undefined, "0"])(
     "makes no request with a usable-looking key and RUN_LIVE_EMBEDDING_EVAL=%s",
     flag => {
-        const env: NodeJS.ProcessEnv = {};
+        const env: NodeJS.ProcessEnv = { NODE_ENV: "test" };
         for (const key of [
             "PATH",
             "SystemRoot",

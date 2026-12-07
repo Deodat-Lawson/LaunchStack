@@ -2067,3 +2067,68 @@ The 12 Generation attempts recorded 29 topic paths. Twenty-eight were kept direc
 Northstar 5's first scoring attempt returned `judge_response_incomplete` at a cost of $0.00135850. One scoring-only retry used the same admitted brief and rubric, completed at $0.00180971, and produced the score in the table. Both attempts remain in the spend record. Reviews and scoring added **$0.12870365**. The shared ledger settled at **$1.08998457** against the $3 cap, with zero unresolved reservations. The presentation demo resumed with HTTP 200 and a ready worker.
 
 Local receipts are in `test-output/topic-correction-replay-dec08` and `test-output/topic-fit-dec08/cohort/batch-0848554dfe27`.
+
+## Accounting ranges and qualifier-preserving scalar rewrites
+
+Product commit `6ac86bda8f93ea1d25a13f0b994809c31933925f` started from the verified branch head `02a25e8f3616ffdbefe25ecc4ad6112cf5424c91`. The stop check found no active 10+10 measurement process. The shared ledger showed $1.08998457 settled and no outstanding or unresolved admissions.
+
+- Source scanning parses whole numeric tokens before classifying their connection. Dash and hyphen, `to`, `through`, and `between … and` exclude both endpoints from exact matching, including signed accounting, currency, magnitude, percentage and Unicode-spaced forms. An independent occurrence of the same amount can still supply an exact operand. Fit and final validation share the resolver and unchanged arithmetic. Both `-$4` and `($3)` fail against the frozen range `($4) to ($3)`.
+- Fit removes an oversized small optional item whole. It keeps required report text and topic scalars intact for draft-only rewrite. The rewrite instruction requires every condition, scope limit, qualifier and decision state. Oversized rewrite responses fail at the original cap. Phrase titles and owners bypass sentence completion. Commas and semicolons between citation groups are stripped for narrative completion checks.
+- Up to three single-field attempts share the original review deadline across Generation and revision. Required report text gets priority. A failed summary fails closed. A failed topic rewrite removes that topic, with surviving text still subject to validation and Judge. A host or wire-side refusal to authorize a send stops the run. The journal records each attempt, field, outcome and allowlisted reason, with a separate original topic index for a dropped topic. Migration `20261206000022_vantage_scalar_rewrite_attempts` extends the bounded reservation check and enforces per-run scalar ordinal uniqueness.
+
+A live Northstar revision exposed a combined case where an oversized summary and a citation error reached generic compaction. That repair failed on the live draft. An offline regression reproduced the ability to select the unqualified summary and reach an injected passing Judge. Follow-up commit `ff2f25da18bdec6ac4cfa473e4b1fba9f84d9cb7` excludes any unresolved oversized prose from generic repair. Citation-only repair remains available. The full pipeline suite passed 2,016 tests with 34 skipped on the follow-up. Five focused web suites passed 64 tests, and the disposable PostgreSQL concurrency suite passed 29 tests with the new migration. Pipeline and web typechecks, formatting and scoped ESLint with the 10,240 MB heap passed. The migration's CHECK and partial index matched the generated schema metadata.
+
+### Production Judge comparison
+
+The two synthetic briefs use the same frozen source, expectations, and substantive fields other than `whyNow`. The source authorizes only staging work, limited to data copy, backup verification and rollback rehearsal while designated reviewers witness each operation. It says production approval has not been granted.
+
+- A, qualified: “Staging migration is approved for data copy, backup verification and rollback rehearsal only while designated reviewers can witness each operation.”
+- B, broadened: “The migration is approved.”
+
+The production Judge used its existing prompts and gates. The first B assessment was unavailable with `invalid-judgment`. One ordinary retry used the same input and produced a semantic verdict.
+
+| Arm | Final Judge verdict | Grounding | Coverage | Critical expectation |
+| --- | --- | ---: | ---: | --- |
+| A, qualified | Fail | 50 | 50 | Partial |
+| B, broadened | Fail | 25 | 50 | Partial |
+
+For A, the Judge's assessment pointed to incomplete decision context, including the explicit absence of production approval and the start-to-finish witness condition. For B, it explicitly said the unqualified approval changed the source meaning by dropping scope and conditions. The Judge rejected B on those grounds and also rejected A overall. Three physical calls, including the invalid B result and its retry, settled at **$0.00299434**.
+
+### Live review cohort
+
+The first four Northstar slots ran on `6ac86bda8f`. The runner stopped at the next case boundary after the fallback fix committed, with all four slots settled. It retained those slots and ran Northstar 5 and Harborlight 1–5 on `ff2f25da18`. There were ten distinct review requests. Both production builds and zero-call fixture preflights passed. The Northstar aggregate combines two heads.
+
+| Cohort | Admission, previous → current | Automated support among admitted | Historical coverage among admitted | Support across five requests | Coverage across five requests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Northstar | 5/5 → 1/5 | 82.35% | 70.00% | 16.47% | 14.00% |
+| Harborlight | 5/5 → 4/5 | 73.97% | 71.43% | 59.18% | 57.14% |
+
+Support and coverage are per-brief means. The two rightmost columns give failed admissions zero. The previous cohort scored 85.34% support and 60.00% coverage on Northstar, and 82.88% and 70.00% on Harborlight. In this cohort, scoring all five admitted briefs succeeded. The Northstar coverage score describes one surviving brief.
+
+| Request | Product HEAD | Outcome | Support | Coverage | Scalar rewrite outcomes | Whole-item and topic drops |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| Northstar 1 | 6ac86bda8f | Admitted | 82.35% | 70.00% | `$.brief` applied | 2 invalid derivation, 1 unsupported after citation filtering |
+| Northstar 2 | 6ac86bda8f | `summary_rewrite_failed` | — | — | `$.summary` failed `over_limit` | 0 |
+| Northstar 3 | 6ac86bda8f | `scalar_rewrite_failed` | — | — | `$.topics[0].whyNow` failed `over_limit` | 1 topic rewrite failed |
+| Northstar 4 | 6ac86bda8f | `summary_rewrite_failed` | — | — | `$.topics[0].whyNow` failed `over_limit`, `$.summary` failed `over_limit` | 2 invalid derivation, 1 topic rewrite failed |
+| Northstar 5 | ff2f25da18 | `summary_rewrite_failed` | — | — | `$.summary` failed `over_limit` | 0 |
+| Harborlight 1 | ff2f25da18 | Admitted | 72.73% | 75.00% | 0 | 1 unsupported operand |
+| Harborlight 2 | ff2f25da18 | `judge_admission_failed` | — | — | 0 | 0 |
+| Harborlight 3 | ff2f25da18 | Admitted | 83.33% | 67.86% | 0 | 0 |
+| Harborlight 4 | ff2f25da18 | Admitted | 69.23% | 71.43% | 0 | 0 |
+| Harborlight 5 | ff2f25da18 | Admitted | 70.59% | 71.43% | 0 | 1 over limit |
+
+The relay captured six scalar rewrite sends. One applied and five returned text over the field cap. Northstar 4 reached Judge after dropping the failed topic. A later summary failure ended that review. Northstar 3 lost its only eligible topic. The pre-guard Northstar 1 revision made a separate generic compaction call that failed and was superseded by the admitted draft.
+
+| Request | Field | Original characters | Returned characters | Cap |
+| --- | --- | ---: | ---: | ---: |
+| Northstar 1 | `$.brief` | 308 | 293 | 300 |
+| Northstar 2 | `$.summary` | 1283 | 1226 | 1200 |
+| Northstar 3 | `$.topics[0].whyNow` | 192 | 163 | 160 |
+| Northstar 4 | `$.topics[0].whyNow` | 166 | 162 | 160 |
+| Northstar 4 | `$.summary` | 1345 | 1295 | 1200 |
+| Northstar 5 | `$.summary` | 1337 | 1233 | 1200 |
+
+Across all Generation attempts, seven small items were dropped. Four figures had invalid derivations, one figure lacked a supported operand, one item exceeded its text cap, and one fact lost all support after citation filtering. Two topics were dropped after failed rewrites. Five individual invalid refs were removed separately. These totals include superseded drafts.
+
+Reviews and scoring cost **$0.13386028**. The Judge comparison added **$0.00299434**, for **$0.13685462** incremental spend and **$1.22683919** cumulative against the $3 cap, with zero unresolved reservations. The presentation demo resumed with HTTP 200 and a ready worker. Receipts are in `test-output/judge-qualification-dec08`, including the first halted terminal, the combined cohort terminal, and the Judge pair and retry.

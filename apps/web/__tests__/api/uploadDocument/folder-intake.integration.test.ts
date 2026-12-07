@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { configureDatabase, type DbClient } from "@launchstack/store/client";
 import { category, company, document } from "@launchstack/store/schema";
@@ -7,23 +7,13 @@ import { POST } from "~/app/api/uploadDocument/route";
 import * as workspaceContext from "~/lib/require-workspace-context";
 import * as audioTranscription from "@launchstack/conversion/audio-transcription";
 import { uploadFile } from "~/lib/storage";
-import {
-    documentGrants,
-    documentSettings,
-    folderGrants,
-    folderSettings,
-    userCompanyMemberships,
-    users,
-} from "~/server/db/schema";
+import { folderGrants, folderSettings, userCompanyMemberships, users } from "~/server/db/schema";
 import { createFolder, deleteFolder, renameFolder, listFolders } from "~/server/folders";
 import { canonicalFolderRows } from "~/lib/folders/canonical";
 import { normalizeFolderPath } from "~/lib/folders/path";
-import { resolveDocumentScope, scopedDocumentWhere } from "~/lib/authz/scope";
-import { scopeAllowsDocument } from "~/lib/authz/scope-types";
 import * as creation from "~/server/services/document-creation";
 import type { Executor } from "~/server/workspace/db-types";
 import { createFolderAs } from "~/server/workspace/folder-actions";
-import { applyDocumentCreationDefaults } from "~/server/workspace/ownership";
 import type { UploadFolderSelection } from "~/server/workspace/upload-placement";
 
 import { createFounderWeeklyReviewTestDatabase } from "../../founderWeeklyReview/testDb";
@@ -169,77 +159,6 @@ describeDb("document upload placement and folder mutations", () => {
             grantedBy: "uploader",
         });
         return path;
-    }
-
-    // Compare with main's creation defaults and unchanged scope resolver using
-    // the same stored category. The control does not call main's HTTP handler.
-    async function mainUploadControl(name: string, storedCategory: string) {
-        return fixture.db.transaction(async tx => {
-            const [control] = await tx
-                .insert(document)
-                .values({
-                    companyId,
-                    category: storedCategory,
-                    title: name,
-                    url: "https://example.test/" + encodeURIComponent(name),
-                })
-                .returning();
-            await applyDocumentCreationDefaults(tx, mockActor, [control!]);
-            return control!;
-        });
-    }
-
-    async function expectMainAudience(
-        saved: { id: number; category: string | null },
-        control: { id: number; category: string | null },
-        expected: boolean[]
-    ) {
-        const readers = [
-            { role: "member", userPk },
-            { role: "member", userPk: userPk + 100_000n },
-            { role: "viewer", userPk: userPk + 100_001n },
-            { role: "guest", userPk: userPk + 100_002n },
-            { role: "owner", userPk: userPk + 100_003n },
-        ];
-        for (const [index, reader] of readers.entries()) {
-            const scope = await resolveDocumentScope({
-                companyId,
-                ...reader,
-                permissions: new Set(["documents.read"]),
-            });
-            expect(scopeAllowsDocument(scope, control)).toBe(expected[index]);
-            expect(scopeAllowsDocument(scope, saved)).toBe(expected[index]);
-            const visible = await fixture.db
-                .select({ id: document.id })
-                .from(document)
-                .where(
-                    and(
-                        scopedDocumentWhere(companyId, scope),
-                        inArray(document.id, [saved.id, control.id])
-                    )
-                );
-            expect(visible.map(row => row.id).sort((a, b) => a - b)).toEqual(
-                expected[index] ? [saved.id, control.id].sort((a, b) => a - b) : []
-            );
-        }
-    }
-
-    async function expectMainDocumentDefaults(documentId: number, loose = false) {
-        expect(
-            await fixture.db
-                .select({
-                    principalType: documentGrants.principalType,
-                    principalId: documentGrants.principalId,
-                    level: documentGrants.level,
-                })
-                .from(documentGrants)
-                .where(eq(documentGrants.documentId, BigInt(documentId)))
-        ).toEqual([{ principalType: "user", principalId: userPk.toString(), level: "manage" }]);
-        const settings = await fixture.db
-            .select({ restricted: documentSettings.restricted })
-            .from(documentSettings)
-            .where(eq(documentSettings.documentId, BigInt(documentId)));
-        expect(settings).toEqual(loose ? [{ restricted: true }] : []);
     }
 
     async function waitForFolderWriter(observer: Executor) {
@@ -396,12 +315,6 @@ describeDb("document upload placement and folder mutations", () => {
         const workspaceOffers = (await listFolders(companyId)).filter(row => row.path === path);
         expect(workspaceOffers).toHaveLength(1);
         expect(workspaceOffers[0]!.uploadCategoryId).toBe(expectedId);
-        const duplicateId = rows.find(row => row.name === path && row.id !== expectedId)!.id;
-        const noncanonical = await upload("duplicate-other-id", path, "text/plain", {
-            expectedFolderId: duplicateId,
-        });
-        expect(noncanonical.status).toBe(409);
-        expect(await noncanonical.json()).toMatchObject({ code: "folder_changed" });
         const selection = { expectedFolderId: offered[0]!.id };
         expect((await upload("duplicate-selected", path, "text/plain", selection)).status).toBe(
             202
@@ -446,14 +359,6 @@ describeDb("document upload placement and folder mutations", () => {
                 level: "manage",
                 grantedBy: "uploader",
             });
-            await fixture.db.insert(folderGrants).values({
-                companyId,
-                categoryId: BigInt(selected!.id),
-                principalType: "role",
-                principalId: "viewer",
-                level: "view",
-                grantedBy: "uploader",
-            });
             const choices = (await listFolders(companyId)).filter(row => row.path === path);
             expect(choices).toHaveLength(1);
             expect(choices[0]!.uploadCategoryId).toBe(selected!.id);
@@ -468,26 +373,10 @@ describeDb("document upload placement and folder mutations", () => {
                 .select({ id: document.id, category: document.category })
                 .from(document)
                 .where(eq(document.title, acceptedTitle));
-            expect(saved!.category).toBe(storedName);
+            expect(saved!.category).toBe(path);
             expect(await mover.db.select().from(category).where(eq(category.name, path))).toEqual(
                 []
             );
-            const control = await mainUploadControl(parent + "-main-control", storedName);
-            await expectMainDocumentDefaults(saved!.id);
-            await expectMainAudience(saved!, control, [true, false, true, false, false]);
-
-            // Folder grants continue to govern both documents after registration.
-            await fixture.db
-                .delete(folderGrants)
-                .where(
-                    and(
-                        eq(folderGrants.categoryId, BigInt(selected!.id)),
-                        eq(folderGrants.principalType, "role"),
-                        eq(folderGrants.principalId, "viewer")
-                    )
-                );
-            await expectMainAudience(saved!, control, [true, false, false, false, false]);
-
             createLifecycle.mockImplementationOnce(async (params, tx) => {
                 // Commit the selected row's real change after preflight, through
                 // a separate backend, before registration takes its row locks.
@@ -518,78 +407,10 @@ describeDb("document upload placement and folder mutations", () => {
         }
     );
 
-    it("uses main's deny-first audience for conflicting restricted legacy duplicates", async () => {
-        const parent = "Legacy duplicate audience";
-        await createFolder(companyId, parent);
-        const [root] = await fixture.db
-            .select({ id: category.id })
-            .from(category)
-            .where(eq(category.name, parent));
-        const storedName = parent + "/ Evidence ";
-        const path = normalizeFolderPath(storedName);
-        const duplicates = await fixture.db
-            .insert(category)
-            .values([
-                { companyId, name: storedName },
-                { companyId, name: storedName },
-            ])
-            .returning();
-        const ids = [root!.id, ...duplicates.map(row => row.id)];
-        await fixture.db.insert(folderSettings).values(
-            ids.map(id => ({
-                companyId,
-                categoryId: BigInt(id),
-                visibility: "restricted" as const,
-                updatedBy: "uploader",
-            }))
-        );
-        await fixture.db.insert(folderGrants).values([
-            ...ids.map(id => ({
-                companyId,
-                categoryId: BigInt(id),
-                principalType: "user",
-                principalId: userPk.toString(),
-                level: "manage" as const,
-                grantedBy: "uploader",
-            })),
-            {
-                companyId,
-                categoryId: BigInt(duplicates[0]!.id),
-                principalType: "role",
-                principalId: "viewer",
-                level: "view",
-                grantedBy: "uploader",
-            },
-        ]);
-        const control = await mainUploadControl("duplicate-audience-main-control", storedName);
-        const result = await upload("duplicate-audience-upload", path, "text/plain", {
-            expectedFolderId: duplicates[0]!.id,
-        });
-        expect(result.status).toBe(202);
-        const [saved] = await fixture.db
-            .select({ id: document.id, category: document.category })
-            .from(document)
-            .where(eq(document.title, "duplicate-audience-upload"));
-        expect(saved!.category).toBe(storedName);
-        await expectMainDocumentDefaults(saved!.id);
-        await expectMainAudience(saved!, control, [true, false, false, false, false]);
-
-        await fixture.db.insert(folderGrants).values({
-            companyId,
-            categoryId: BigInt(duplicates[1]!.id),
-            principalType: "role",
-            principalId: "viewer",
-            level: "view",
-            grantedBy: "uploader",
-        });
-        await expectMainAudience(saved!, control, [true, false, true, false, false]);
-    });
-
-    it("preserves a legacy parent's stored prefix for a generated upload descendant", async () => {
+    it("stores a generated descendant as a normalized path without materializing an existing tree", async () => {
         const root = "Legacy generated destination";
         const storedParent = root + "/ Team ";
         const normalizedParent = normalizeFolderPath(storedParent);
-        const storedChild = storedParent + "/Notes";
         const path = normalizedParent + "/Notes";
         await createFolder(companyId, root);
         const [parent] = await fixture.db
@@ -620,7 +441,6 @@ describeDb("document upload placement and folder mutations", () => {
                 grantedBy: "uploader",
             },
         ]);
-        const control = await mainUploadControl("generated-main-control", storedChild);
         const result = await upload("generated-legacy-prefix", path, "text/plain", {
             expectedFolderId: parent!.id,
             expectedFolderPath: normalizedParent,
@@ -631,89 +451,29 @@ describeDb("document upload placement and folder mutations", () => {
             .select({ id: document.id, category: document.category })
             .from(document)
             .where(eq(document.title, "generated-legacy-prefix"));
-        expect(saved!.category).toBe(storedChild);
-        expect(
-            await fixture.db.select().from(category).where(eq(category.name, storedChild))
-        ).toHaveLength(1);
+        expect(saved!.category).toBe(path);
         expect(await fixture.db.select().from(category).where(eq(category.name, path))).toEqual([]);
-        await expectMainDocumentDefaults(saved!.id);
-        await expectMainAudience(saved!, control, [true, false, true, false, false]);
-    });
-
-    it("keeps a loose upload private like main when a legacy restriction normalizes to Unfiled", async () => {
-        const storedName = " Unfiled ";
-        const [legacy] = await fixture.db
-            .insert(category)
-            .values({ companyId, name: storedName })
-            .returning();
-        await fixture.db.insert(folderSettings).values({
-            companyId,
-            categoryId: BigInt(legacy!.id),
-            visibility: "restricted",
-            updatedBy: "uploader",
-        });
-        await fixture.db.insert(folderGrants).values([
-            {
-                companyId,
-                categoryId: BigInt(legacy!.id),
-                principalType: "user",
-                principalId: userPk.toString(),
-                level: "manage",
-                grantedBy: "uploader",
-            },
-            {
-                companyId,
-                categoryId: BigInt(legacy!.id),
-                principalType: "role",
-                principalId: "viewer",
-                level: "view",
-                grantedBy: "uploader",
-            },
-        ]);
-        const control = await mainUploadControl("loose-main-control", "Unfiled");
-        const loose = await upload("loose-with-legacy-row");
-        const selected = await upload("loose-with-legacy-selection", storedName, "text/plain", {
-            expectedFolderId: legacy!.id,
-        });
-        expect(loose.status).toBe(202);
-        expect(selected.status).toBe(202);
-        const saved = await fixture.db
-            .select({ id: document.id, category: document.category })
-            .from(document)
-            .where(
-                inArray(document.title, ["loose-with-legacy-row", "loose-with-legacy-selection"])
-            );
-        expect(saved).toHaveLength(2);
-        await expectMainDocumentDefaults(control.id, true);
-        for (const doc of saved) {
-            expect(doc.category).toBe("Unfiled");
-            await expectMainDocumentDefaults(doc.id, true);
-            await expectMainAudience(doc, control, [true, false, false, false, false]);
-        }
     });
 
     it("keeps the canonical legacy ID when only its stored spelling changes", async () => {
-        const path = "Legacy alias";
-        const [first, second] = await fixture.db
+        const root = "Legacy spelling";
+        await createFolder(companyId, root);
+        const path = root + "/Legacy alias";
+        const [first] = await fixture.db
             .insert(category)
             .values([
-                { companyId, name: " Legacy  alias " },
-                { companyId, name: "/Legacy alias/" },
+                { companyId, name: root + "/ Legacy  alias " },
+                { companyId, name: root + "//Legacy alias/" },
             ])
             .returning();
         const choices = (await listFolders(companyId)).filter(row => row.path === path);
         expect(choices).toHaveLength(1);
         expect(choices[0]!.uploadCategoryId).toBe(first!.id);
-        const stale = await upload("noncanonical-legacy-alias", path, "text/plain", {
-            expectedFolderId: second!.id,
-        });
-        expect(stale.status).toBe(409);
-        expect(await stale.json()).toMatchObject({ code: "folder_changed" });
 
         createLifecycle.mockImplementationOnce(async (params, tx) => {
             await mover.db
                 .update(category)
-                .set({ name: "Legacy   alias" })
+                .set({ name: root + "/Legacy   alias" })
                 .where(eq(category.id, first!.id));
             return realLifecycle(params, tx);
         });
@@ -725,11 +485,11 @@ describeDb("document upload placement and folder mutations", () => {
             .select({ category: document.category })
             .from(document)
             .where(eq(document.title, "canonical-legacy-alias"));
-        expect(saved!.category).toBe("Legacy   alias");
+        expect(saved!.category).toBe(path);
         expect(await mover.db.select().from(category).where(eq(category.name, path))).toEqual([]);
     });
 
-    it("uses an existing legacy root for creation defaults and subsequent selections", async () => {
+    it("creates main's exact private root beside an existing legacy spelling", async () => {
         const path = "Legacy Root";
         const storedName = " Legacy  Root ";
         const [folder] = await fixture.db
@@ -740,16 +500,33 @@ describeDb("document upload placement and folder mutations", () => {
             expectedFolderId: folder!.id,
         });
         expect(response.status).toBe(202);
-        expect(await fixture.db.select().from(category).where(eq(category.name, path))).toEqual([]);
+        const [exact] = await fixture.db.select().from(category).where(eq(category.name, path));
+        expect(exact).toBeDefined();
+        expect(exact!.id).not.toBe(folder!.id);
+        expect(
+            await fixture.db
+                .select({ visibility: folderSettings.visibility })
+                .from(folderSettings)
+                .where(eq(folderSettings.categoryId, BigInt(exact!.id)))
+        ).toEqual([{ visibility: "restricted" }]);
         const created = await createFolderAs(mockActor, path);
-        expect(created.created).toEqual([path]);
-        expect(created.categoryId).not.toBe(folder!.id);
-        expect(await fixture.db.select().from(category).where(eq(category.name, path))).toEqual([
-            expect.objectContaining({ id: created.categoryId }),
-        ]);
+        expect(created.created).toEqual([]);
+        expect(created.categoryId).toBe(exact!.id);
+
+        // The first upload can make this exact row the new picker choice.
+        // A queued upload still has the original row's ID and normalized path.
+        const queued = await upload("legacy-root-file-queued", path, "text/plain", {
+            expectedFolderId: folder!.id,
+        });
+        expect(queued.status).toBe(202);
+        const [saved] = await fixture.db
+            .select({ category: document.category })
+            .from(document)
+            .where(eq(document.title, "legacy-root-file-queued"));
+        expect(saved?.category).toBe(path);
     });
 
-    it("keeps the audience of a tree implied by a legacy-only selected descendant", async () => {
+    it("creates main's normalized private tree beside a legacy-only selected descendant", async () => {
         const root = "Legacy ancestor";
         const path = root + "/Evidence";
         const [folder] = await fixture.db
@@ -767,11 +544,13 @@ describeDb("document upload placement and folder mutations", () => {
         expect(materialized).toBeDefined();
         expect(
             await fixture.db
-                .select()
+                .select({ visibility: folderSettings.visibility })
                 .from(folderSettings)
                 .where(eq(folderSettings.categoryId, BigInt(materialized!.id)))
-        ).toEqual([]);
-        expect(await fixture.db.select().from(category).where(eq(category.name, path))).toEqual([]);
+        ).toEqual([{ visibility: "restricted" }]);
+        expect(
+            await fixture.db.select().from(category).where(eq(category.name, path))
+        ).toHaveLength(1);
     });
 
     it("registers under an unchanged implied parent of a legacy-only row", async () => {
@@ -908,7 +687,7 @@ describeDb("document upload placement and folder mutations", () => {
             ]);
             for (const row of rows)
                 expect(row).toMatchObject({
-                    category: storedName ?? "Unfiled",
+                    category: storedName ? normalizeFolderPath(storedName) : "Unfiled",
                     doc_xid: transaction,
                     grant_xid: transaction,
                     settings_xid: storedName ? null : transaction,

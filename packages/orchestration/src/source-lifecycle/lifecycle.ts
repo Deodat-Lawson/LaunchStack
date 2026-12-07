@@ -61,9 +61,10 @@ function hashCreationKey(rawCreationKey: string): string {
  */
 export async function findDocumentByCreationKey(
     companyId: bigint,
-    rawCreationKey: string
+    rawCreationKey: string,
+    executor: DbClient | Tx = getDb()
 ): Promise<Document | null> {
-    const [row] = await getDb()
+    const [row] = await executor
         .select()
         .from(document)
         .where(
@@ -117,10 +118,10 @@ function createDispatchRoutingOptions(params: {
 
 /** Optional placement policy for callers that attach an audience to new documents. */
 export interface DocumentIntake {
-    /** Validates placement and may supply the exact stored category. */
-    beforeInsert?: (tx: Tx) => Promise<string | void>;
+    /** Locks and validates placement before any document rows are locked. */
+    beforeInsert?: (tx: Tx, creationKeys: readonly string[]) => Promise<void>;
     afterInsert: (tx: Tx, doc: Document) => Promise<void>;
-    onReuse?: (tx: Tx, doc: Document, version: DocumentVersion) => Promise<void>;
+    onReuse?: (tx: Tx, doc: Document, repairDefaults?: boolean) => Promise<void>;
 }
 
 export interface CreateDocumentLifecycleParams {
@@ -363,12 +364,12 @@ export async function createDocumentLifecycle(
 
     const create = async (tx: Tx): Promise<TransactionLifecycle> => {
         // Placement locks precede document locks; both live until the outer commit.
-        const storedCategory = await params.intake?.beforeInsert?.(tx);
+        await params.intake?.beforeInsert?.(tx, [rawCreationKey]);
         const [insertedDocument] = await tx
             .insert(document)
             .values({
                 url: params.url,
-                category: storedCategory ?? params.category,
+                category: params.category,
                 title: params.title,
                 companyId: params.companyId,
                 ocrEnabled: params.ocrEnabled ?? Boolean(processing),
@@ -479,7 +480,7 @@ export async function createDocumentLifecycle(
         }
 
         if (inserted) await params.intake?.afterInsert(tx, lifecycleDocument);
-        else await params.intake?.onReuse?.(tx, lifecycleDocument, lifecycleVersion);
+        else await params.intake?.onReuse?.(tx, lifecycleDocument);
 
         const lifecycleVersionId = BigInt(lifecycleVersion.id);
         const currentVersionId = lifecycleDocument.currentVersionId;

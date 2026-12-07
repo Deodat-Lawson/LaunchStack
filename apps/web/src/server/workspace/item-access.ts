@@ -296,21 +296,11 @@ export async function loadFolderLineage(
         .select({ id: category.id, name: category.name })
         .from(category)
         .where(and(eq(category.companyId, companyId), inArray(category.name, paths)));
-    return loadFolderLineageFromRows(executor, paths, rows);
-}
-
-/** Read audience facts for the already resolved folder identities. */
-export async function loadFolderLineageFromRows(
-    executor: Executor,
-    paths: readonly string[],
-    rows: readonly { id: number; name: string }[]
-): Promise<FolderFact[]> {
-    // The shared exact-path lookup keeps its first row for existing duplicates.
-    // Upload callers pass the canonical rows they locked.
+    // The category table has no unique (company, name); the first row wins.
     const idByPath = new Map<string, number>();
     for (const row of rows) {
-        const path = normalizeFolderPath(row.name);
-        if (!idByPath.has(path)) idByPath.set(path, row.id);
+        const key = normalizeFolderPath(row.name);
+        if (!idByPath.has(key)) idByPath.set(key, Number(row.id));
     }
     const ids = [...idByPath.values()].map(id => BigInt(id));
     const [settings, grants] =

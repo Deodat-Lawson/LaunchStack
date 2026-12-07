@@ -26,6 +26,7 @@ import type { DocumentIntake } from "~/server/services/document-creation";
 import { recordActivity } from "./activity";
 import type { Executor, Tx } from "./db-types";
 import { applyDocumentCreationDefaults } from "./ownership";
+import type { UploadPlacement } from "./upload-placement";
 
 /** The person a file was added by. */
 export interface AddedBy {
@@ -56,9 +57,10 @@ function announceAdded(tx: Tx, actor: AddedBy, doc: AddedDocument) {
 export function recordUploadIntake(
     actor: AddedBy,
     path: string | undefined,
-    placement: Required<Pick<DocumentIntake, "beforeInsert" | "afterInsert">>
+    placement: UploadPlacement
 ): DocumentIntake {
     let announced = false;
+    let claimedFolderForReplay: number | undefined;
     const afterInsert: DocumentIntake["afterInsert"] = async (tx, doc) => {
         await placement.afterInsert(tx, doc);
         if (!announced) {
@@ -67,15 +69,18 @@ export function recordUploadIntake(
         }
     };
     return {
-        beforeInsert: placement.beforeInsert,
+        async beforeInsert(tx, creationKeys) {
+            claimedFolderForReplay = await placement.beforeInsert(tx, creationKeys);
+        },
         afterInsert,
-        async onReuse(tx, doc, version) {
+        async onReuse(tx, doc, repairDefaults = true) {
             if (normalizeFolderPath(doc.category) !== normalizeFolderPath(path))
                 throw uploadFolderChanged();
-            // Finish an interrupted legacy upload only for its original uploader.
-            // The lifecycle holds the document lock, so concurrent retries converge.
-            if (version.uploadedBy === actor.authUserId && (await neverOwned(doc.id, tx)))
-                await afterInsert(tx, doc);
+            const interrupted = repairDefaults && (await neverOwned(doc.id, tx));
+            // A folder claim prepared before the document lock may only commit
+            // if this request still needs to finish the interrupted upload.
+            if (claimedFolderForReplay === doc.id && !interrupted) throw uploadFolderChanged();
+            if (interrupted) await afterInsert(tx, doc);
         },
     };
 }
@@ -138,7 +143,7 @@ const RETRY_WINDOW_MS = 15 * 60 * 1000;
  * settings of its own — its defaults never ran. Files from before ADR-014 have
  * none either; the time window keeps a retry from making one of those private.
  */
-async function neverOwned(documentId: number, executor: Executor = db): Promise<boolean> {
+export async function neverOwned(documentId: number, executor: Executor = db): Promise<boolean> {
     const key = BigInt(documentId);
     const [row] = await executor
         .select({ createdAt: document.createdAt })

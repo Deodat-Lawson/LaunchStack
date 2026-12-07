@@ -252,18 +252,19 @@ export async function processDocumentUpload({
         // The guarded upload publishes both rows together. Transcription and blob
         // storage stay outside the transaction. Legacy callers keep their original lifecycle.
         let recordingToRemove: number | undefined;
+        const audioKey = `${baseCreationKey}:audio-source`;
+        const transcriptKey = `${baseCreationKey}:audio-transcript`;
         const createPair = async (tx?: Tx) => {
-            const selectedCategory = tx ? await intake?.beforeInsert?.(tx) : undefined;
-            const storedCategory = selectedCategory ?? documentCategory;
+            if (tx) await intake?.beforeInsert?.(tx, [audioKey, transcriptKey]);
             const create = (params: CreateDocumentLifecycleParams) =>
                 tx ? createDocumentLifecycle(params, tx) : createDocumentLifecycle(params);
             const audioLifecycle = await create({
                 companyId: user.companyId,
                 userId: user.userId,
                 title: documentName,
-                category: storedCategory,
+                category: documentCategory,
                 url: storedDocumentUrl,
-                creationKey: `${baseCreationKey}:audio-source`,
+                creationKey: audioKey,
                 mimeType: mimeType ?? null,
                 ocrEnabled: false,
                 ocrProcessed: true,
@@ -296,10 +297,10 @@ export async function processDocumentUpload({
                 companyId: user.companyId,
                 userId: user.userId,
                 title: transcriptName,
-                category: storedCategory,
+                category: documentCategory,
                 url: textBlob.url,
                 processingUrl: textBlob.url,
-                creationKey: `${baseCreationKey}:audio-transcript`,
+                creationKey: transcriptKey,
                 mimeType: "text/plain",
                 ocrEnabled: true,
                 ocrProcessed: false,
@@ -313,9 +314,15 @@ export async function processDocumentUpload({
             });
             if (tx && intake) {
                 // Acquire both document rows before touching grants, settings or the activity feed.
+                const reusedPair = !audioLifecycle.created && !transcriptLifecycle.created;
                 for (const row of [audioLifecycle, transcriptLifecycle]) {
                     if (row.created) await intake.afterInsert(tx, row.document);
-                    else await intake.onReuse?.(tx, row.document, row.version);
+                    else
+                        await intake.onReuse?.(
+                            tx,
+                            row.document,
+                            reusedPair && row === audioLifecycle
+                        );
                 }
             }
             return {

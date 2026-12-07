@@ -224,7 +224,7 @@ export async function applyDocumentAccessDefaults(
  * and its ancestors, a manage grant for its creator, and a private top level —
  * instead of quietly appearing to the whole workspace. Returns whether it did.
  */
-async function claimNewFolderPath(
+export async function claimNewFolderPath(
     executor: Executor,
     owner: OwnerRef,
     path: string,
@@ -275,8 +275,7 @@ async function claimNewFolderPath(
     return true;
 }
 
-/** Called only when intake established a genuinely new top-level tree. */
-export async function applyNewUploadTreeDefaults(
+async function applyNewUploadTreeDefaults(
     executor: Executor,
     owner: OwnerRef,
     lineage: string[]

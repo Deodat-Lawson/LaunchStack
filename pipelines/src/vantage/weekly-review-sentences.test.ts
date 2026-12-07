@@ -122,6 +122,7 @@ describe("weekly review final scalar completeness", () => {
         "The company has completed the review.",
         "What should the owner decide?",
         "Keep expansion paused",
+        "Do not expand yet.",
         "A report from Lt. Nguyen confirms readiness.",
         "The recorded value is 3.14.",
         "The total is zero.",

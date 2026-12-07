@@ -11,7 +11,7 @@ const incompleteLastWords = new Set(
     (
         "aboard about above across after against along alongside amid among around as at before behind below beneath beside besides between beyond by concerning considering despite down during except excluding following for from in including inside into like near of off on onto opposite outside over past per regarding round since than through throughout till to toward towards under underneath unlike until up upon versus via with within without " +
         "a an the " +
-        "and or but nor yet so because although though if unless whether while whereas once lest " +
+        "and or but nor so because although though if unless whether while whereas once lest " +
         "am is are was were be being been have has had having do does did doing can could may might must shall should will would ought " +
         "isn't aren't wasn't weren't hasn't haven't hadn't doesn't don't didn't can't couldn't mightn't mustn't shan't shouldn't won't wouldn't"
     ).split(" ")

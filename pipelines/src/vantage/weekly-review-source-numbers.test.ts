@@ -376,3 +376,23 @@ describe("closed numeric grammar and arithmetic", () => {
         }
     });
 });
+
+it.each([
+    "sum",
+    "difference",
+    "multiply",
+    "divide",
+    "ratio",
+    "percent_change",
+    "share",
+    "count",
+] as const)("treats one cited amount as a direct quantity for %s", op => {
+    expect(check(op, [["Funding was $3 million.", 3]], "$3M")).toBe(true);
+    expect(check(op, [["Loss was ($3.125).", -3.125]], "($3.13)")).toBe(true);
+    expect(check(op, [["Share was 3%.", 3]], "3 percent")).toBe(true);
+    expect(check(op, [["Funding was $3 million.", 3]], "$3")).toBe(false);
+    expect(check(op, [["Funding was $3 million.", 3]], "3 million EUR")).toBe(false);
+    expect(check(op, [["Loss was ($3.125).", -3.125]], "$3.13")).toBe(false);
+    expect(check(op, [["Share was 3%.", 3]], "300%")).toBe(false);
+    expect(check(op, [["Total was 24 events.", 24]], "1")).toBe(false);
+});

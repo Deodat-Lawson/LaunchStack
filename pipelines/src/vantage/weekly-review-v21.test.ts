@@ -275,6 +275,81 @@ describe("canonical V2.1 contract and admission", () => {
         }
     );
 
+    it.each([
+        [
+            "All 24 simulated controller interruptions restored the departure ledger.",
+            24,
+            "24 interruptions",
+            true,
+            "invalid_numeric_derivation",
+        ],
+        [
+            "All 17 corridor accounts were amended.",
+            17,
+            "17 accounts",
+            false,
+            "invalid_numeric_derivation",
+        ],
+        [
+            "All 24 simulated controller interruptions restored the departure ledger.",
+            24,
+            "24 interruptions restored",
+            false,
+            "invalid_numeric_derivation",
+        ],
+        [
+            "The three organizations are already enabled.",
+            3,
+            "3",
+            false,
+            "unsupported_derivation_input",
+        ],
+        [
+            "All 24 simulated controller interruptions restored the departure ledger.",
+            24,
+            "24",
+            true,
+            "derivation_reference_mismatch",
+        ],
+        [
+            "All 24 simulated controller interruptions restored the departure ledger.",
+            24,
+            "24",
+            false,
+            null,
+        ],
+        ["All 17 corridor accounts were amended.", 17, "17", false, null],
+        ["There are 3 enabled organizations.", 3, "3", false, null],
+        [
+            "All 24 simulated controller interruptions restored the departure ledger.",
+            24,
+            "23",
+            false,
+            "invalid_numeric_derivation",
+        ],
+    ] as const)(
+        "keeps the numeric grammar and source binding for a direct quantity",
+        (source, operand, value, wrongRef, expected) => {
+            const r = report();
+            const i = input();
+            i.sources[0]!.text =
+                source + " Alice proposed review on 2026-11-10. Legal review requested.";
+            r.keyFigures[0]!.value = value;
+            r.keyFigures[0]!.derivation = {
+                op: "count",
+                inputs: [{ ref: wrongRef ? "doc:missing@1" : ref, value: operand }],
+            };
+            const fitted = fitWeeklyReview(r, i);
+            expect((fitted.result as WeeklyReviewV21).keyFigures).toHaveLength(expected ? 0 : 1);
+            if (wrongRef)
+                expect(() => validateWeeklyReviewV21(r, i)).toThrow(
+                    "derivation_reference_mismatch"
+                );
+            else if (expected) expect(() => validateWeeklyReviewV21(r, i)).toThrow(expected);
+            else expect(validateWeeklyReviewV21(r, i).keyFigures[0]!.value).toBe(value);
+        }
+    );
+
     it.each(["proposedOwner", "proposedDue", "helpRequested"] as const)(
         "rejects unsupported %s",
         field => {

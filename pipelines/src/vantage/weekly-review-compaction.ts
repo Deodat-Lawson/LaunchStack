@@ -16,6 +16,8 @@ import {
 } from "./weekly-review-source-numbers";
 
 export type WeeklyReviewCompactionClass = "schema_size" | "citation" | "derivation";
+import { weeklyReviewStartsWithScopeQualifier } from "./weekly-review-sentences";
+
 const count = z.number().int().min(0).max(100_000_000);
 const refShapeSchema = z.object({ count, lengths: z.array(count).max(64) }).strict();
 const scalarLengths = z
@@ -325,10 +327,7 @@ function clauses(text: string) {
     for (const sentence of sentences) {
         // Semicolon-linked clauses remain one sentence. A following restrictive
         // qualifier also stays with its antecedent, preserving approval scope.
-        const qualifier =
-            /^(?:only\b|unless\b|except\b|subject to\b|provided\b|conditional\b|conditioned\b|contingent\b|limited to\b|restricted to\b|pending\b|until\b|if\b|but\b|however\b|yet\b|although\b|without\b|for (?:staging|testing|internal|demo)\b|(?:this|that|it|the approval)\s+(?:is|remains|applies|requires|does|only|must|cannot)\b)/i.test(
-                sentence
-            );
+        const qualifier = weeklyReviewStartsWithScopeQualifier(sentence);
         if (qualifier && atomic.length) atomic[atomic.length - 1] += " " + sentence;
         else atomic.push(sentence);
     }

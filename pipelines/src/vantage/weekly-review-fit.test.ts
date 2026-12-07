@@ -197,6 +197,48 @@ describe("deterministic weekly review fitting", () => {
         ]);
     });
 
+    it("keeps an over-limit fact at a safe complete-sentence boundary", () => {
+        const first = "The shipment passed inspection [required].";
+        const longTail =
+            "The workers recorded " + "routine details ".repeat(42) + "afterward [other].";
+        const raw = {
+            ...report(),
+            topics: [topic([fact(first + " " + longTail, ["required", "other"])])],
+        };
+        const fit = fitWeeklyReview(raw, input);
+        expect((fit.result as typeof raw).topics[0]!.facts).toEqual([fact(first, ["required"])]);
+        expect(fit.scalarRewriteFields).toEqual([]);
+        expect(fit.record.dropped).toEqual([
+            { path: "$.topics[0].facts[0].refs", reason: "scalar_citations_dropped", count: 1 },
+            { path: "$.topics[0].facts[0].text", reason: "scalar_sentences_dropped", count: 1 },
+        ]);
+        expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
+    });
+    it("does not keep a fact if trimming would discard its scope qualifier or sole ref", () => {
+        const tail = "Only for " + "specified staging systems ".repeat(26) + "during this check.";
+        const orphan =
+            "The workers recorded " + "routine details ".repeat(42) + "afterward [other].";
+        const raw = {
+            ...report(),
+            topics: [
+                topic([
+                    fact("The release is approved. " + tail),
+                    fact("The shipment passed inspection. " + orphan),
+                    fact("Ready for scheduling."),
+                ]),
+            ],
+        };
+        const fit = fitWeeklyReview(raw, input);
+        expect((fit.result as typeof raw).topics[0]!.facts).toEqual([
+            fact("Ready for scheduling."),
+        ]);
+        expect(fit.record.fitRejections).toEqual([
+            { path: "$.topics[0].facts[0].text", reason: "over_limit" },
+            { path: "$.topics[0].facts[1].text", reason: "schema" },
+        ]);
+        expect(fit.scalarRewriteFields).toEqual([]);
+    });
+
     it("returns exact scalar paths for field repair and preserves the text", () => {
         const raw = {
             ...report(),

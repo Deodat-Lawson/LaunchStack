@@ -22,10 +22,10 @@ const scalarPath = new RegExp(
     String.raw`^\$\.(?:${reviewFields}|keyFigures${index}\.(?:${figureFields})|topics${index}\.(?:${topicFields}|recommendation\.(?:${recommendationFields})))$`
 );
 const scalarCitationPath = new RegExp(
-    String.raw`^\$\.(?:keyFigures${index}|topics${index}\.recommendation)\.refs$`
+    String.raw`^\$\.(?:keyFigures${index}|topics${index}\.(?:recommendation|(?:facts|conflicts)${index}))\.refs$`
 );
 const listScalarPath =
-    /^topics\[\d{1,6}\]\.(?:(?:facts|conflicts)\[\d{1,6}\]\.text|unknowns\[\d{1,6}\])$/;
+    /^(?:\$\.)?topics\[\d{1,6}\]\.(?:(?:facts|conflicts)\[\d{1,6}\]\.text|unknowns\[\d{1,6}\])$/;
 const listPath =
     /^(?:\$\.)?(?:topics|facts|conflicts|unknowns|keyFigures|headline|brief|summary|recommendation|refs)(?:\[\d{1,6}\]|\.(?:facts|conflicts|unknowns|keyFigures|recommendation|refs|text|description|title|call|because|wouldChangeIf))*$/;
 const object = (value: unknown): Record<string, unknown> | undefined =>
@@ -46,13 +46,11 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
             !item ||
             typeof item.path !== "string" ||
             item.path.length > 180 ||
-            !(
-                item.reason === "scalar_sentences_dropped"
-                    ? scalarPath
-                    : item.reason === "scalar_citations_dropped"
-                      ? scalarCitationPath
-                      : listPath
-            ).test(item.path) ||
+            !(item.reason === "scalar_sentences_dropped"
+                ? scalarPath.test(item.path) || listScalarPath.test(item.path)
+                : item.reason === "scalar_citations_dropped"
+                  ? scalarCitationPath.test(item.path)
+                  : listPath.test(item.path)) ||
             !reasons.has(item.reason as WeeklyReviewFitReason) ||
             !count(item.count) ||
             item.count === 0

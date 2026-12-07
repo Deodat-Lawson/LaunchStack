@@ -115,7 +115,8 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
     const planFields = (
         entry: Record<string, unknown>,
         path: string,
-        limits: Readonly<Record<string, number>>
+        limits: Readonly<Record<string, number>>,
+        keepScopeQualifiers = false
     ) => {
         let fitted = entry;
         const shortened: { path: string; dropped: number }[] = [];
@@ -127,7 +128,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             const fieldPath = path + "." + key;
             const attempt =
                 weeklyReviewScalarKind(key) === "sentence"
-                    ? inspectWeeklyReviewSentenceFit(value, limit, frozenRefs)
+                    ? inspectWeeklyReviewSentenceFit(value, limit, frozenRefs, keepScopeQualifiers)
                     : { reason: "over_limit" as const, fit: undefined };
             if (!attempt.fit) {
                 rejected.push({ path: fieldPath, limit, value, reason: attempt.reason });
@@ -252,22 +253,41 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         rawItems.forEach((value, index) => {
             const itemPath = path + "[" + index + "]";
             let entry = object(value);
-            const text = typeof value === "string" ? value : entry?.text;
-            if (
-                stringLimit !== undefined &&
-                typeof text === "string" &&
-                text.trim().length > stringLimit
-            ) {
-                drop(itemPath, "item_string_limit");
-                reject(typeof value === "string" ? itemPath : itemPath + ".text", "over_limit");
-                return;
-            }
             if (entry) {
                 entry = cleanRefs(entry, itemPath);
                 if (Array.isArray(entry.refs) && entry.refs.length === 0) {
                     drop(itemPath, "unsupported_item");
                     return;
                 }
+            }
+            if (stringLimit !== undefined) {
+                const fieldPath = "$." + itemPath;
+                if (typeof value === "string" && value.trim().length > stringLimit) {
+                    const attempt = inspectWeeklyReviewSentenceFit(
+                        value,
+                        stringLimit,
+                        frozenRefs,
+                        true
+                    );
+                    if (!attempt.fit) {
+                        drop(itemPath, "item_string_limit");
+                        reject(fieldPath, attempt.reason);
+                        return;
+                    }
+                    drop(fieldPath, "scalar_sentences_dropped", attempt.fit.dropped);
+                    value = attempt.fit.text;
+                } else if (entry) {
+                    const planned = planFields(entry, fieldPath, { text: stringLimit }, true);
+                    if (planned.rejected.length || planned.unfitWithoutReferences.length) {
+                        drop(itemPath, "item_string_limit");
+                        for (const field of planned.rejected) reject(field.path, field.reason);
+                        for (const path of planned.unfitWithoutReferences) reject(path, "schema");
+                        return;
+                    }
+                    entry = applyFields(planned, fieldPath);
+                }
+            }
+            if (entry) {
                 if (path === "keyFigures") {
                     const issue = derivationIssue(entry);
                     if (issue) {

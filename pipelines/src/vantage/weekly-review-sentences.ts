@@ -101,13 +101,20 @@ export function weeklyReviewKnownInlineRefs(text: string, frozenRefs: ReadonlySe
     return knownCitations(text, frozenRefs).flatMap(citation => citation.refs);
 }
 
+export function weeklyReviewStartsWithScopeQualifier(text: string): boolean {
+    return /^(?:only\b|unless\b|except\b|subject to\b|provided\b|conditional\b|conditioned\b|contingent\b|limited to\b|restricted to\b|pending\b|until\b|if\b|but\b|however\b|yet\b|although\b|without\b|for (?:staging|testing|internal|demo)\b|(?:this|that|it|the approval)\s+(?:is|remains|applies|requires|does|only|must|cannot)\b)/i.test(
+        text.trimStart()
+    );
+}
+
 type SentenceFit = { text: string; dropped: number; removedRefs: string[] };
 
 /** Keep the longest original prefix that ends at a complete sentence. */
 export function inspectWeeklyReviewSentenceFit(
     text: string,
     limit: number,
-    frozenRefs: ReadonlySet<string>
+    frozenRefs: ReadonlySet<string>,
+    keepScopeQualifiers = false
 ):
     | { fit: SentenceFit; reason?: never }
     | { fit?: never; reason: SentenceRejection | "over_limit" } {
@@ -146,7 +153,10 @@ export function inspectWeeklyReviewSentenceFit(
             continue;
         }
         sentence++;
-        const next = segments[index + 1]!.index;
+        const nextSegment = segments[index + 1]!;
+        if (keepScopeQualifiers && weeklyReviewStartsWithScopeQualifier(nextSegment.segment))
+            continue;
+        const next = nextSegment.index;
         const between = citations.filter(
             citation => citation.start >= punctuation && citation.end <= next
         );

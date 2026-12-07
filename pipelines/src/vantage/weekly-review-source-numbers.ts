@@ -154,18 +154,22 @@ function calculate(
 ): Fraction | undefined {
     const [first, second] = inputs;
     if (!first) return;
-    const values = inputs.map(decimalFraction);
-    const a = values[0]!;
+    const a = decimalFraction(first);
+    // A single cited quantity is an identity operation regardless of the label.
+    if (!second) return unit === first.unit ? a : undefined;
     if (op === "count")
         return unit === "" ? { numerator: BigInt(inputs.length), denominator: 1n } : undefined;
     if (op === "sum" || op === "difference") {
         if (unit !== first.unit || inputs.some(value => value.unit !== unit)) return;
-        return values
+        return inputs
             .slice(1)
-            .reduce((total, value) => combine(total, value, op === "sum" ? 1n : -1n), a);
+            .reduce(
+                (total, value) => combine(total, decimalFraction(value), op === "sum" ? 1n : -1n),
+                a
+            );
     }
-    if (!second || inputs.length !== 2) return;
-    const b = values[1]!;
+    if (inputs.length !== 2) return;
+    const b = decimalFraction(second);
     if (op === "multiply") {
         if ((first.unit && second.unit) || unit !== (first.unit || second.unit)) return;
         return { numerator: a.numerator * b.numerator, denominator: a.denominator * b.denominator };
@@ -196,7 +200,8 @@ export function weeklyReviewDerivationMatches(
     if (!result) return false;
     if (
         rendered.scale &&
-        (op === "count" || (rendered.coefficient === 0n && result.numerator !== 0n))
+        ((op === "count" && inputs.length > 1) ||
+            (rendered.coefficient === 0n && result.numerator !== 0n))
     )
         return false;
     // Round half away from zero at the displayed precision, using exact fractions.

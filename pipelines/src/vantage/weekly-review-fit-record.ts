@@ -1,4 +1,8 @@
-import type { WeeklyReviewFitRecord, WeeklyReviewFitReason } from "./weekly-review-fit";
+import {
+    WEEKLY_REVIEW_TOPIC_FIT_OUTCOMES,
+    type WeeklyReviewFitRecord,
+    type WeeklyReviewFitReason,
+} from "./weekly-review-fit";
 import { isWeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 
@@ -10,6 +14,8 @@ const reasons = new Set<WeeklyReviewFitReason>([
     "unsupported_derivation_input",
     "invalid_numeric_derivation",
     "topic_without_facts",
+    "topic_scalar_rewrite_failed",
+    "topic_scalar_rewrite_unavailable",
     "scalar_sentences_dropped",
     "scalar_citations_dropped",
 ]);
@@ -34,6 +40,7 @@ const object = (value: unknown): Record<string, unknown> | undefined =>
         : undefined;
 const count = (value: unknown): value is number =>
     typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000;
+const topicOutcomes = new Set<string>(WEEKLY_REVIEW_TOPIC_FIT_OUTCOMES);
 
 /** Rebuild only bounded structural diagnostics. Provider text never enters the journal. */
 export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRecord | undefined {
@@ -81,6 +88,24 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
                 ? [{ path: item.path, reason: item.reason }]
                 : [];
         });
+    const rawTopicFits = Array.isArray(source.topicFits) ? source.topicFits : [];
+    const topicFits: NonNullable<WeeklyReviewFitRecord["topicFits"]> = [];
+    for (const raw of rawTopicFits.slice(0, 512)) {
+        const item = object(raw);
+        if (
+            !item ||
+            !count(item.index) ||
+            typeof item.trimmed !== "boolean" ||
+            typeof item.outcome !== "string" ||
+            !topicOutcomes.has(item.outcome)
+        )
+            continue;
+        topicFits.push({
+            index: item.index,
+            trimmed: item.trimmed,
+            outcome: item.outcome as (typeof WEEKLY_REVIEW_TOPIC_FIT_OUTCOMES)[number],
+        });
+    }
     return {
         dropped,
         counts: totals,
@@ -88,8 +113,10 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
         truncated:
             source.truncated === true ||
             source.dropped.length > 512 ||
+            rawTopicFits.length > 512 ||
             (Array.isArray(source.fitRejections) && source.fitRejections.length > 512),
         ...(fitRejections.length ? { fitRejections } : {}),
+        ...(topicFits.length ? { topicFits } : {}),
         ...(scalarRewrite &&
         typeof scalarRewrite.path === "string" &&
         scalarRewrite.path.length <= 180 &&

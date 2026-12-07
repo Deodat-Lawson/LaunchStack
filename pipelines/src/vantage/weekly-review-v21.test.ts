@@ -776,6 +776,95 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(p.authorizeCompaction).not.toHaveBeenCalled();
         });
 
+        it("keeps a topic after trimming whyNow without a repair call", async () => {
+            const draft = report();
+            const first = "The recorded costs are now available.";
+            draft.topics[0]!.whyNow =
+                first +
+                " The operating team reviewed " +
+                "delivery requirements ".repeat(8) +
+                "today.";
+            const p = compactionPorts(draft, { whyNow: "unused" });
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.topics).toEqual([
+                { ...draft.topics[0], whyNow: first, id: "topic-0" },
+            ]);
+            expect(result.evidence.deterministicFit?.topicFits).toEqual([
+                { index: 0, trimmed: true, outcome: "kept" },
+            ]);
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(p.authorizeCompaction).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["A review was proposed.", "applied", "rewrite_applied"],
+            ["The report was prepared by.", "failed", "dropped_rewrite_failed"],
+        ] as const)(
+            "tries the topic rewrite before settling %s",
+            async (whyNow, status, outcome) => {
+                const draft = report();
+                const valid = { ...draft.topics[0]!, title: "Other eligible topic" };
+                draft.topics[0]!.whyNow = "x".repeat(161);
+                draft.topics.push(valid);
+                const p = compactionPorts(draft, { whyNow });
+                const judge = vi.spyOn(p.validationJudge, "evaluate");
+                const result = await runWeeklyReviewV21(topicInput(), p);
+                const reportTopics =
+                    status === "applied" ? [{ ...draft.topics[0]!, whyNow }, valid] : [valid];
+                expect(result.report.topics).toEqual(
+                    reportTopics.map((topic, index) => ({ ...topic, id: "topic-" + index }))
+                );
+                expect(result.evidence.deterministicFit?.topicFits).toEqual([
+                    { index: 0, trimmed: false, outcome },
+                    { index: 1, trimmed: false, outcome: "kept" },
+                ]);
+                expect(result.evidence.deterministicFit?.scalarRewrite).toEqual({
+                    path: "$.topics[0].whyNow",
+                    status,
+                    ...(status === "failed" ? { reason: "incomplete_ending" } : {}),
+                });
+                expect(p.fetch).toHaveBeenCalledTimes(2);
+                expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+                expect(judge).toHaveBeenCalledTimes(1);
+            }
+        );
+
+        it("keeps the single rewrite cap when two topic fields need separate repairs", async () => {
+            const draft = report();
+            draft.topics[0]!.whyNow = "x".repeat(161);
+            draft.topics.push({ ...draft.topics[0]!, title: "Second topic" });
+            const p = compactionPorts(draft, { whyNow: "A review was proposed." });
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.topics).toHaveLength(1);
+            expect(result.evidence.deterministicFit?.topicFits).toEqual([
+                { index: 0, trimmed: false, outcome: "rewrite_applied" },
+                { index: 1, trimmed: false, outcome: "dropped_rewrite_unavailable" },
+            ]);
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+        });
+
+        it("reserves a valid fallback when overflowing topics outrank it and the rewrite fails", async () => {
+            const draft = report();
+            const valid = { ...draft.topics[0]!, title: "Valid fourth topic", conflicts: [] };
+            draft.topics[0]!.whyNow = "x".repeat(161);
+            draft.topics.push(
+                { ...draft.topics[0]!, title: "Second blocked topic" },
+                { ...draft.topics[0]!, title: "Third blocked topic" },
+                valid
+            );
+            const p = compactionPorts(draft, { whyNow: "The report was prepared by." });
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.topics).toEqual([{ ...valid, id: "topic-0" }]);
+            expect(result.evidence.deterministicFit?.topicFits).toEqual([
+                { index: 0, trimmed: false, outcome: "dropped_rewrite_failed" },
+                { index: 1, trimmed: false, outcome: "dropped_rewrite_unavailable" },
+                { index: 2, trimmed: false, outcome: "dropped_array_limit" },
+                { index: 3, trimmed: false, outcome: "kept" },
+            ]);
+            expect(p.fetch).toHaveBeenCalledTimes(2);
+        });
+
         it("rewrites only an unsplittable summary with one draft-only model call", async () => {
             const draft = report();
             draft.summary = "UNSPLITTABLE ".repeat(110);

@@ -65,6 +65,7 @@ import { weeklyReviewCitationCounts } from "./weekly-review-citation-repair";
 import {
     applyWeeklyReviewScalarRewrite,
     fitWeeklyReview,
+    weeklyReviewScalarTopicIndex,
     type WeeklyReviewFitRecord,
     type WeeklyReviewFitResult,
 } from "./weekly-review-fit";
@@ -1162,12 +1163,12 @@ async function runWeeklyReviewV21Single(
         });
         return fitted.result;
     };
-    const recordFit = async () => {
+    const recordFit = async (checkEmpty = true) => {
         if (!fitted || deterministicFit) return;
         if (topic) await rememberGenerationShape(rawCandidate);
         deterministicFit = fitted.record;
         await ports.onDeterministicFit?.(deterministicFit);
-        if (fitted.emptyTopics) {
+        if (checkEmpty && fitted.emptyTopics) {
             await finishGeneration(["deterministic_fit_no_topics"]);
             throw new WeeklyReviewDiagnosticError("deterministic_fit_no_topics", {
                 stage: "generation_validation",
@@ -1179,21 +1180,87 @@ async function runWeeklyReviewV21Single(
     };
     const fitScalar = async () => {
         const candidate = fitted;
-        if (
-            !candidate?.scalarRewriteFields.length ||
-            !ports.compactionGeneration ||
-            !ports.authorizeCompaction
-        )
-            return;
+        if (!candidate?.scalarRewriteFields.length) return;
+        if (candidate.emptyTopics) await recordFit();
+        const blockers = new Map<number, number>();
+        let requiredScalars = 0;
+        for (const item of candidate.scalarRewriteFields) {
+            const index = weeklyReviewScalarTopicIndex(item.path);
+            if (index === undefined) requiredScalars++;
+            else blockers.set(index, (blockers.get(index) ?? 0) + 1);
+        }
         const field =
             candidate.scalarRewriteFields.find(item => item.path === "$.summary") ??
-            candidate.scalarRewriteFields[0]!;
+            candidate.scalarRewriteFields.find(item => {
+                const index = weeklyReviewScalarTopicIndex(item.path);
+                return index === undefined || blockers.get(index) === 1;
+            });
+        const targetIndex = field ? weeklyReviewScalarTopicIndex(field.path) : undefined;
+        const draft = candidate.result;
+        const withoutBlockedTopics = (raw: unknown, keep?: number): unknown => {
+            if (!blockers.size || !raw || typeof raw !== "object") return raw;
+            const report = raw as { topics?: unknown };
+            if (!Array.isArray(report.topics)) return raw;
+            return {
+                ...report,
+                topics: report.topics.filter((_, index) => keep === index || !blockers.has(index)),
+            };
+        };
+        const noteTopic = (
+            index: number,
+            outcome: NonNullable<WeeklyReviewFitRecord["topicFits"]>[number]["outcome"]
+        ) => {
+            const original = candidate.topicIndexes[index]!;
+            const fit = candidate.record.topicFits?.[original];
+            if (fit) fit.outcome = outcome;
+        };
+        const settleTopics = (keep?: number, failed?: number) => {
+            if (!blockers.size) return;
+            for (const index of blockers.keys()) {
+                if (index === keep) {
+                    noteTopic(index, "rewrite_applied");
+                    continue;
+                }
+                const didFail = index === failed;
+                noteTopic(
+                    index,
+                    didFail ? "dropped_rewrite_failed" : "dropped_rewrite_unavailable"
+                );
+                const reason = didFail
+                    ? "topic_scalar_rewrite_failed"
+                    : "topic_scalar_rewrite_unavailable";
+                const record = candidate.record;
+                record.counts[reason] = (record.counts[reason] ?? 0) + 1;
+                record.totalDropped++;
+                const path = `topics[${candidate.topicIndexes[index]}]`;
+                if (record.dropped.length < 512) record.dropped.push({ path, reason, count: 1 });
+                else record.truncated = true;
+            }
+            const retained = candidate.topicIndexes
+                .map((_, index) => index)
+                .filter(index => index === keep || !blockers.has(index));
+            candidate.result = withoutBlockedTopics(candidate.result, keep);
+            candidate.repairCandidate = withoutBlockedTopics(candidate.repairCandidate, keep);
+            candidate.emptyTopics = retained.length === 0;
+            candidate.topicIndexes = retained.map(index => candidate.topicIndexes[index]!);
+            candidate.scalarRewriteFields = candidate.scalarRewriteFields.filter(
+                item => weeklyReviewScalarTopicIndex(item.path) === undefined
+            );
+            candidate.requiredFields = candidate.requiredFields.flatMap(path => {
+                const index = weeklyReviewScalarTopicIndex(path);
+                if (index === undefined) return [path];
+                const next = retained.indexOf(index);
+                return next < 0 ? [] : [path.replace(/^\$\.topics\[\d+\]/, `$.topics[${next}]`)];
+            });
+        };
+        if (!field || !ports.compactionGeneration || !ports.authorizeCompaction) {
+            settleTopics();
+            return;
+        }
         const failureCode =
             field.path === "$.summary" ? "summary_rewrite_failed" : "scalar_rewrite_failed";
-        if (candidate.emptyTopics) await recordFit();
-        const draft = candidate.result;
         const inspection = inspectWeeklyReviewCompaction(
-            draft,
+            withoutBlockedTopics(draft, targetIndex),
             WeeklyReviewV21Schema,
             input.sources
         );
@@ -1205,8 +1272,10 @@ async function runWeeklyReviewV21Single(
                     !(targetProposal && code === "unsupported_proposal_detail") &&
                     !(targetFigureValue && code === "invalid_numeric_derivation")
             )
-        )
+        ) {
+            settleTopics();
             return;
+        }
         const failure = () =>
             new WeeklyReviewDiagnosticError(failureCode, {
                 stage: "generation_validation",
@@ -1215,14 +1284,9 @@ async function runWeeklyReviewV21Single(
                 ...repairDiagnostics(),
             });
         await finishGeneration(["generation_output_schema_invalid"]);
-        if (
-            !ports.compactionGeneration ||
-            !ports.authorizeCompaction ||
-            !draft ||
-            typeof draft !== "object" ||
-            candidate.scalarRewriteFields.length > 1 ||
-            !claimScalarRewrite()
-        ) {
+        if (requiredScalars > 1 || !claimScalarRewrite()) {
+            settleTopics();
+            if (targetIndex !== undefined) return;
             candidate.record.scalarRewrite = {
                 path: field.path,
                 status: "failed",
@@ -1238,6 +1302,46 @@ async function runWeeklyReviewV21Single(
             outcome: "attempted",
         };
         await ports.onCompaction?.(compactionRepair);
+        let patched: unknown;
+        const patchRecord = {
+            ...candidate.record,
+            counts: { ...candidate.record.counts },
+            dropped: [...candidate.record.dropped],
+        };
+        const noteRewriteFailure = async (
+            error: unknown,
+            ruleCodes: readonly WeeklyReviewRuleCode[],
+            after?: WeeklyReviewShape
+        ) => {
+            const reason = ruleCodes.some(
+                code =>
+                    code === "invalid_numeric_derivation" || code === "unsupported_derivation_input"
+            )
+                ? "numeric"
+                : weeklyReviewScalarRejection(error);
+            candidate.record.scalarRewrite = { path: field.path, status: "failed", reason };
+            if (field.path === "$.summary") candidate.record.summaryRewrite = "failed";
+            const deadlineExceeded =
+                error instanceof Error && error.message === "review_deadline_exceeded";
+            if (targetIndex !== undefined) {
+                if (authorizationFailure || deadlineExceeded)
+                    noteTopic(targetIndex, "rewrite_failed");
+                else settleTopics(undefined, targetIndex);
+            }
+            if ((authorizationFailure && ports.recovery) || deadlineExceeded) {
+                await recordFit(false);
+                throw authorizationFailure ?? error;
+            }
+            await recordFit(false);
+            compactionRepair = {
+                ...compactionRepair!,
+                ...(after ? { after } : {}),
+                outcome: "failed",
+            };
+            await ports.onCompaction?.(compactionRepair);
+            await finish("format_repair", ruleCodes, error);
+            return targetIndex !== undefined && !authorizationFailure && !candidate.emptyTopics;
+        };
         try {
             await prepareCall("format_repair", SCALAR_REWRITE_TIMEOUT_MS);
             if (ports.invoke) await authorize("format_repair");
@@ -1253,55 +1357,25 @@ async function runWeeklyReviewV21Single(
                 maxInputBytes: limits.generationInputBytes,
                 beforeDispatch: ports.invoke ? undefined : () => authorize("format_repair"),
             });
-            candidate.result = applyWeeklyReviewScalarRewrite(
+            patched = applyWeeklyReviewScalarRewrite(
                 draft,
                 field.path,
                 text,
                 new Set(input.sources.map(source => source.ref)),
-                candidate.record
+                patchRecord
             );
-            candidate.scalarRewriteFields = candidate.scalarRewriteFields.filter(
-                item => item !== field
-            );
-            candidate.requiredFields = candidate.requiredFields.filter(path => path !== field.path);
         } catch (error) {
-            candidate.record.scalarRewrite = {
-                path: field.path,
-                status: "failed",
-                reason: weeklyReviewScalarRejection(error),
-            };
-            if (field.path === "$.summary") candidate.record.summaryRewrite = "failed";
-            await recordFit();
-            if (authorizationFailure && ports.recovery) throw authorizationFailure;
-            if (error instanceof Error && error.message === "review_deadline_exceeded") throw error;
-            compactionRepair = { ...compactionRepair, outcome: "failed" };
-            await ports.onCompaction?.(compactionRepair);
-            await finish("format_repair", [failureCode], error);
+            if (await noteRewriteFailure(error, [failureCode])) return;
             throw failure();
         }
-        const after = weeklyReviewShape(candidate.result);
+        const projection = withoutBlockedTopics(patched, targetIndex);
+        const after = weeklyReviewShape(projection);
         try {
-            prepareCandidate(candidate.result);
+            prepareCandidate(projection);
         } catch (error) {
-            const rejectedRules = weeklyReviewDiagnosticSnapshot(error)?.ruleCodes ?? [];
-            candidate.record.scalarRewrite = {
-                path: field.path,
-                status: "failed",
-                reason: rejectedRules.some(
-                    code =>
-                        code === "invalid_numeric_derivation" ||
-                        code === "unsupported_derivation_input"
-                )
-                    ? "numeric"
-                    : weeklyReviewScalarRejection(error),
-            };
-            if (field.path === "$.summary") candidate.record.summaryRewrite = "failed";
-            await recordFit();
-            compactionRepair = { ...compactionRepair, after, outcome: "failed" };
-            await ports.onCompaction?.(compactionRepair);
             const snapshot = weeklyReviewDiagnosticSnapshot(error);
             const ruleCodes = snapshot?.ruleCodes ?? ["generation_validation_failed" as const];
-            await finish("format_repair", ruleCodes, error);
+            if (await noteRewriteFailure(error, ruleCodes, after)) return;
             throw new WeeklyReviewDiagnosticError(ruleCodes[0] ?? "generation_validation_failed", {
                 stage: snapshot?.stage ?? "generation_validation",
                 ruleCodes,
@@ -1309,6 +1383,13 @@ async function runWeeklyReviewV21Single(
                 ...repairDiagnostics(),
             });
         }
+        Object.assign(candidate.record, patchRecord);
+        candidate.result = patched;
+        candidate.scalarRewriteFields = candidate.scalarRewriteFields.filter(
+            item => item !== field
+        );
+        candidate.requiredFields = candidate.requiredFields.filter(path => path !== field.path);
+        settleTopics(targetIndex);
         candidate.record.scalarRewrite = { path: field.path, status: "applied" };
         if (field.path === "$.summary") candidate.record.summaryRewrite = "applied";
         await recordFit();

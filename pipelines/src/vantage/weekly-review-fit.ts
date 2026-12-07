@@ -18,6 +18,8 @@ export type WeeklyReviewFitReason =
     | "unsupported_derivation_input"
     | "invalid_numeric_derivation"
     | "topic_without_facts"
+    | "topic_scalar_rewrite_failed"
+    | "topic_scalar_rewrite_unavailable"
     | "scalar_sentences_dropped"
     | "scalar_citations_dropped";
 export interface WeeklyReviewFitRecord {
@@ -27,11 +29,31 @@ export interface WeeklyReviewFitRecord {
     truncated: boolean;
     summaryRewrite?: "applied" | "failed";
     fitRejections?: { path: string; reason: WeeklyReviewScalarRejectionReason }[];
+    topicFits?: WeeklyReviewTopicFit[];
     scalarRewrite?: {
         path: string;
         status: "applied" | "failed";
         reason?: WeeklyReviewScalarRejectionReason;
     };
+}
+export const WEEKLY_REVIEW_TOPIC_FIT_OUTCOMES = [
+    "kept",
+    "rewrite_applied",
+    "rewrite_failed",
+    "dropped_rewrite_failed",
+    "dropped_rewrite_unavailable",
+    "dropped_no_facts",
+    "dropped_array_limit",
+] as const;
+interface WeeklyReviewTopicFit {
+    index: number;
+    trimmed: boolean;
+    outcome: (typeof WEEKLY_REVIEW_TOPIC_FIT_OUTCOMES)[number];
+}
+
+export function weeklyReviewScalarTopicIndex(path: string): number | undefined {
+    const match = /^\$\.topics\[(\d+)\]\./.exec(path);
+    return match ? Number(match[1]) : undefined;
 }
 export interface WeeklyReviewFitInput {
     sources: readonly { ref: string; text: string; purpose: string }[];
@@ -48,6 +70,7 @@ export interface WeeklyReviewFitResult {
         reason: WeeklyReviewScalarRejectionReason;
     }[];
     emptyTopics: boolean;
+    topicIndexes: number[];
     repairCandidate?: unknown;
 }
 const object = (value: unknown): Record<string, unknown> | undefined =>
@@ -90,6 +113,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
     };
     const requiredFields: string[] = [];
     const scalarRewriteFields: WeeklyReviewFitResult["scalarRewriteFields"] = [];
+    let topicIndexes: number[] = [];
     const originalRecommendationRefs = new Map<object, unknown>();
     const sources = new Map(input.sources.map(source => [source.ref, source]));
     const frozenRefs = new Set(sources.keys());
@@ -119,34 +143,46 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         keepScopeQualifiers = false
     ) => {
         let fitted = entry;
-        const shortened: { path: string; dropped: number }[] = [];
+        const shortened: {
+            path: string;
+            dropped: number;
+            limit: number;
+            value: string;
+        }[] = [];
         const rejected: WeeklyReviewFitResult["scalarRewriteFields"] = [];
         const removedInlineRefs = new Set<string>();
         for (const [key, limit] of Object.entries(limits)) {
             const value = entry[key];
             if (typeof value !== "string" || value.trim().length <= limit) continue;
             const fieldPath = path + "." + key;
+            const sentence = weeklyReviewScalarKind(key) === "sentence";
             const attempt =
-                weeklyReviewScalarKind(key) === "sentence"
+                sentence || weeklyReviewScalarTopicIndex(fieldPath) !== undefined
                     ? inspectWeeklyReviewSentenceFit(value, limit, frozenRefs, keepScopeQualifiers)
                     : { reason: "over_limit" as const, fit: undefined };
             if (!attempt.fit) {
-                rejected.push({ path: fieldPath, limit, value, reason: attempt.reason });
+                rejected.push({
+                    path: fieldPath,
+                    limit,
+                    value,
+                    reason: sentence ? attempt.reason : "over_limit",
+                });
                 continue;
             }
             const fit = attempt.fit;
             if (fitted === entry) fitted = { ...entry };
             fitted[key] = fit.text;
-            shortened.push({ path: fieldPath, dropped: fit.dropped });
+            shortened.push({ path: fieldPath, dropped: fit.dropped, limit, value });
             for (const ref of fit.removedRefs) removedInlineRefs.add(ref);
         }
         let removedCitationCount = 0;
-        const unfitWithoutReferences: string[] = [];
+        const unfitWithoutReferences: WeeklyReviewFitResult["scalarRewriteFields"] = [];
         if (removedInlineRefs.size > 0 && Array.isArray(entry.refs)) {
             // Preserve refs used by sibling fields and derivations.
             const refs = refsAfterScalarRemoval(fitted, removedInlineRefs, frozenRefs)!;
             if (!refs.length && entry.refs.length) {
-                unfitWithoutReferences.push(...shortened.map(item => item.path));
+                for (const { path, limit, value } of shortened)
+                    unfitWithoutReferences.push({ path, limit, value, reason: "schema" });
                 return {
                     fitted: entry,
                     shortened: [],
@@ -169,8 +205,10 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             reject(field.path, field.reason);
         }
         for (const field of plan.unfitWithoutReferences) {
-            requiredFields.push(field);
-            reject(field, "schema");
+            requiredFields.push(field.path);
+            reject(field.path, field.reason);
+            if (weeklyReviewScalarTopicIndex(field.path) !== undefined)
+                scalarRewriteFields.push(field);
         }
         if (plan.removedCitationCount)
             drop(path + ".refs", "scalar_citations_dropped", plan.removedCitationCount);
@@ -230,19 +268,26 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         values: unknown[],
         maximum: number,
         path: string,
-        originalIndexes: readonly number[]
+        originalIndexes: readonly number[],
+        onDrop?: (index: number) => void,
+        preferred?: ReadonlySet<number>
     ) => {
         if (values.length <= maximum) return values;
         const selected = new Set(
             values
                 .map((value, index) => ({ index, value }))
-                .sort(byPriority)
+                .sort(
+                    (a, b) =>
+                        Number(preferred?.has(b.index) ?? false) -
+                            Number(preferred?.has(a.index) ?? false) || byPriority(a, b)
+                )
                 .slice(0, maximum)
                 .map(item => item.index)
         );
         return values.filter((_value, index) => {
             if (selected.has(index)) return true;
             drop(path + "[" + originalIndexes[index] + "]", "array_limit");
+            onDrop?.(originalIndexes[index]!);
             return false;
         });
     };
@@ -281,7 +326,8 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
                     if (planned.rejected.length || planned.unfitWithoutReferences.length) {
                         drop(itemPath, "item_string_limit");
                         for (const field of planned.rejected) reject(field.path, field.reason);
-                        for (const path of planned.unfitWithoutReferences) reject(path, "schema");
+                        for (const field of planned.unfitWithoutReferences)
+                            reject(field.path, field.reason);
                         return;
                     }
                     entry = applyFields(planned, fieldPath);
@@ -322,6 +368,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             record,
             requiredFields,
             scalarRewriteFields,
+            topicIndexes,
             emptyTopics: false,
         };
     const result = {
@@ -331,7 +378,12 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
     if (Array.isArray(result.topics)) {
         const topics: unknown[] = [];
         const originalIndexes: number[] = [];
+        const topicFits: WeeklyReviewTopicFit[] = [];
+        if (result.topics.length) record.topicFits = topicFits;
         result.topics.forEach((value, index) => {
+            const fit: WeeklyReviewTopicFit = { index, trimmed: false, outcome: "kept" };
+            if (topicFits.length < 512) topicFits.push(fit);
+            else record.truncated = true;
             const entry = object(value);
             if (!entry) {
                 topics.push(value);
@@ -347,6 +399,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             };
             if (Array.isArray(topic.facts) && topic.facts.length === 0) {
                 drop(path, "topic_without_facts");
+                fit.outcome = "dropped_no_facts";
                 return;
             }
             const recommendation = object(topic.recommendation);
@@ -357,49 +410,51 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             topics.push(topic);
             originalIndexes.push(index);
         });
-        // At least one topic must survive. An otherwise droppable topic with
-        // an unfit scalar must not use the sole review rewrite.
-        const candidates = topics.map((value, index) => {
-            const topic = object(value);
-            const path = "$.topics[" + originalIndexes[index] + "]";
-            const plans = topic ? [planFields(topic, path, WEEKLY_REVIEW_TEXT_LIMITS.topic)] : [];
-            const recommendation = object(topic?.recommendation);
-            if (recommendation)
-                plans.push(
+        const retained = new Set(originalIndexes);
+        const feasible = new Set<number>();
+        if (topics.length > 3) {
+            // Keep room for topics that already fit. At most one topic can
+            // consume the bounded rewrite, regardless of the priority ranks.
+            let slotAvailable = !scalarRewriteFields.length;
+            const ranked = topics.map((value, index) => ({ value, index })).sort(byPriority);
+            for (const { value, index } of ranked) {
+                const topic = object(value);
+                if (!topic) continue;
+                const path = `$.topics[${index}]`;
+                const scalar = planFields(topic, path, WEEKLY_REVIEW_TEXT_LIMITS.topic, true);
+                const recommendation = object(topic.recommendation);
+                const nested =
+                    recommendation &&
                     planFields(
                         recommendation,
                         path + ".recommendation",
-                        WEEKLY_REVIEW_TEXT_LIMITS.recommendation
-                    )
-                );
-            return {
-                index,
-                value,
-                path,
-                plans,
-                unfit: plans.some(
-                    plan => plan.rejected.length || plan.unfitWithoutReferences.length
-                ),
-            };
-        });
-        const best = candidates.every(candidate => candidate.unfit)
-            ? candidates.slice().sort(byPriority)[0]
-            : undefined;
-        const remaining = candidates.filter(candidate => {
-            if (!candidate.unfit || candidate === best) return true;
-            drop(candidate.path, "item_string_limit");
-            for (const plan of candidate.plans) {
-                for (const field of plan.rejected) reject(field.path, field.reason);
-                for (const path of plan.unfitWithoutReferences) reject(path, "schema");
+                        WEEKLY_REVIEW_TEXT_LIMITS.recommendation,
+                        true
+                    );
+                const blockers =
+                    scalar.rejected.length +
+                    scalar.unfitWithoutReferences.length +
+                    (nested ? nested.rejected.length + nested.unfitWithoutReferences.length : 0);
+                if (!blockers) feasible.add(index);
+                else if (blockers === 1 && slotAvailable) {
+                    feasible.add(index);
+                    slotAvailable = false;
+                }
             }
-            return false;
-        });
+        }
         result.topics = limitArray(
-            remaining.map(item => item.value),
+            topics,
             3,
             "topics",
-            remaining.map(item => originalIndexes[item.index]!)
+            originalIndexes,
+            index => {
+                retained.delete(index);
+                const fit = topicFits[index];
+                if (fit) fit.outcome = "dropped_array_limit";
+            },
+            feasible
         );
+        topicIndexes = [...retained];
     }
     let repairCandidate: unknown;
     if (Array.isArray(result.topics)) {
@@ -407,21 +462,21 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             const topic = object(value);
             if (!topic) return { fitted: value, repair: value };
             const path = "$.topics[" + index + "]";
-            const fittedTopic = applyFields(
-                planFields(topic, path, WEEKLY_REVIEW_TEXT_LIMITS.topic),
-                path
-            );
+            const fit = record.topicFits?.[topicIndexes[index]!];
+            const plan = planFields(topic, path, WEEKLY_REVIEW_TEXT_LIMITS.topic, true);
+            const fittedTopic = applyFields(plan, path);
+            if (fit && plan.shortened.length) fit.trimmed = true;
             const recommendation = object(topic.recommendation);
             if (!recommendation) return { fitted: fittedTopic, repair: fittedTopic };
             const recommendationPath = path + ".recommendation";
-            const fittedRecommendation = applyFields(
-                planFields(
-                    recommendation,
-                    recommendationPath,
-                    WEEKLY_REVIEW_TEXT_LIMITS.recommendation
-                ),
-                recommendationPath
+            const recommendationPlan = planFields(
+                recommendation,
+                recommendationPath,
+                WEEKLY_REVIEW_TEXT_LIMITS.recommendation,
+                true
             );
+            const fittedRecommendation = applyFields(recommendationPlan, recommendationPath);
+            if (fit && recommendationPlan.shortened.length) fit.trimmed = true;
             const fitted =
                 fittedRecommendation === recommendation
                     ? fittedTopic
@@ -443,12 +498,21 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
         result.topics = fittedTopics.map(topic => topic.fitted);
         if (fittedTopics.some(topic => topic.repair !== topic.fitted))
             repairCandidate = { ...result, topics: fittedTopics.map(topic => topic.repair) };
+        const ranks = new Map(
+            fittedTopics
+                .map(({ fitted: value }, index) => ({ value, index }))
+                .sort(byPriority)
+                .map(({ index }, rank) => [index, rank])
+        );
+        const rank = (path: string) => ranks.get(weeklyReviewScalarTopicIndex(path) ?? -1) ?? -1;
+        scalarRewriteFields.sort((a, b) => rank(a.path) - rank(b.path));
     }
     return {
         result,
         record,
         requiredFields,
         scalarRewriteFields,
+        topicIndexes,
         emptyTopics: Array.isArray(result.topics) && result.topics.length === 0,
         ...(repairCandidate ? { repairCandidate } : {}),
     };

@@ -69,6 +69,13 @@ describe("deterministic weekly review fitting", () => {
         expect((fit.result as typeof raw).topics[0]!.facts).toEqual(
             raw.topics[1]!.facts.slice(1, 7)
         );
+        expect(fit.record.topicFits).toEqual([
+            { index: 0, trimmed: false, outcome: "dropped_no_facts" },
+            { index: 1, trimmed: false, outcome: "kept" },
+            { index: 2, trimmed: false, outcome: "kept" },
+            { index: 3, trimmed: false, outcome: "kept" },
+            { index: 4, trimmed: false, outcome: "dropped_array_limit" },
+        ]);
     });
     it("prioritizes required and watched citations, then distinct refs, then source order", () => {
         const values = [
@@ -146,12 +153,14 @@ describe("deterministic weekly review fitting", () => {
         ]);
         expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
     });
-    it("drops a topic with an unfit field when enough topics survive", () => {
+    it("keeps an unfitted topic available for rewrite alongside fitted topics", () => {
         const backed = topic([fact("Supported.", ["required"])]);
         const oversized = { ...backed, whyNow: "x".repeat(161) };
         const fit = fitWeeklyReview({ ...report(), topics: [oversized, backed] }, input);
-        expect(fit.result).toMatchObject({ topics: [backed] });
-        expect(fit.scalarRewriteFields).toEqual([]);
+        expect(fit.result).toMatchObject({ topics: [oversized, backed] });
+        expect(fit.scalarRewriteFields).toMatchObject([
+            { path: "$.topics[0].whyNow", reason: "over_limit" },
+        ]);
         expect(fit.record.fitRejections).toEqual([
             { path: "$.topics[0].whyNow", reason: "over_limit" },
         ]);
@@ -176,14 +185,19 @@ describe("deterministic weekly review fitting", () => {
                 reason: "timeout",
                 text: "private",
             },
+            topicFits: [
+                { index: 0, trimmed: true, outcome: "rewrite_applied", text: "private" },
+                { index: 1, trimmed: false, outcome: "private" },
+            ],
         };
         expect(sanitizeWeeklyReviewFitRecord(record)).toMatchObject({
             fitRejections: [{ path: "$.keyFigures[0].label", reason: "over_limit" }],
             scalarRewrite: { path: "$.topics[0].whyNow", status: "failed", reason: "timeout" },
+            topicFits: [{ index: 0, trimmed: true, outcome: "rewrite_applied" }],
         });
         expect(JSON.stringify(sanitizeWeeklyReviewFitRecord(record))).not.toContain("private");
     });
-    it("retains one prioritized topic when all topics require a rewrite", () => {
+    it("ranks blocked topics for rewrite without removing either candidate", () => {
         const first = { ...topic(), title: "Ordinary", whyNow: "x".repeat(162) };
         const second = {
             ...topic([fact("Named priority.", ["required"])]),
@@ -191,9 +205,10 @@ describe("deterministic weekly review fitting", () => {
             whyNow: "y".repeat(163),
         };
         const fit = fitWeeklyReview({ ...report(), topics: [first, second] }, input);
-        expect(fit.result).toMatchObject({ topics: [second] });
+        expect(fit.result).toMatchObject({ topics: [first, second] });
         expect(fit.scalarRewriteFields).toMatchObject([
-            { path: "$.topics[0].whyNow", reason: "over_limit", value: second.whyNow },
+            { path: "$.topics[1].whyNow", reason: "over_limit", value: second.whyNow },
+            { path: "$.topics[0].whyNow", reason: "over_limit", value: first.whyNow },
         ]);
     });
 
@@ -297,6 +312,7 @@ describe("deterministic weekly review fitting", () => {
         const fit = fitWeeklyReview(raw, input);
         const result = fit.result as typeof raw;
         expect(result.topics[0]!.whyNow).toBe(first);
+        expect(fit.record.topicFits).toEqual([{ index: 0, trimmed: true, outcome: "kept" }]);
         expect(result.topics[0]!.facts[0]).toBe(item);
         expect(raw.topics[0]!.whyNow).toBe(whyNow);
         expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);

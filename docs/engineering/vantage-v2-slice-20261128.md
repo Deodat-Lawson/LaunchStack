@@ -2132,3 +2132,59 @@ The relay captured six scalar rewrite sends. One applied and five returned text 
 Across all Generation attempts, seven small items were dropped. Four figures had invalid derivations, one figure lacked a supported operand, one item exceeded its text cap, and one fact lost all support after citation filtering. Two topics were dropped after failed rewrites. Five individual invalid refs were removed separately. These totals include superseded drafts.
 
 Reviews and scoring cost **$0.13386028**. The Judge comparison added **$0.00299434**, for **$0.13685462** incremental spend and **$1.22683919** cumulative against the $3 cap, with zero unresolved reservations. The presentation demo resumed with HTTP 200 and a ready worker. Receipts are in `test-output/judge-qualification-dec08`, including the first halted terminal, the combined cohort terminal, and the Judge pair and retry.
+
+## Guarded prose fitting and a measured-overflow follow-up
+
+Product commit `d71502f32d31b814f8fa5497c9f6a4ecc019346f` starts from the verified branch head `6f212a1b28fa2c5bb66a7d950d471e2b330ceecb`.
+
+Complete-sentence trimming again applies to oversized narrative fields in the report and topics. A proposed cut scans its entire removed suffix for `only`, `except`, `unless`, `but`, `however`, `although`, `pending`, `subject to`, `until`, `limited to`, `provided that`, `not yet`, `conditional`, or `excluding`. A matching marker keeps the original text and sends it to bounded rewrite. A safe cut removes inline citations with their sentences and prunes structured refs used solely by the removed text. A cut that would orphan structured support is routed to rewrite. The staging-only approval fixture takes the guarded path, including when a neutral sentence intervenes before the qualifier. An ordinary oversized summary takes the trim path.
+
+Over-limit small optional items still drop whole. Phrase fields use their phrase caps. Derived numbers use the shared source and arithmetic validators, including whole-range detection. Every retained candidate goes through validation and Judge.
+
+The rewrite prompt aims for 90% of the existing cap. A measured oversized answer can trigger one follow-up on the same field. That follow-up receives the measured length, hard cap and the original draft. The three-send limit and run deadline cover both attempts. The journal ties the follow-up to its original provider ordinal, and Judge eligibility requires both settled records for the same field. A failed summary fails closed. An optional topic whose rewrite fails drops as a whole.
+
+The full pipeline suite passed 2,036 tests with 34 skipped. The focused web suites passed 64 tests, and the disposable PostgreSQL suite passed 33 tests. Pipeline and web typechecks and scoped ESLint with the 10,240 MB heap passed. The PostgreSQL tests cover a settled same-field follow-up and reject unlinked, mismatched and unmeasured alternatives.
+
+### One-commit live cohort
+
+The production build and zero-call fixture preflight passed on `d71502f32d31b814f8fa5497c9f6a4ecc019346f`. All ten logical reviews ran on that commit and all seven admitted briefs were scored. The prior cohort used two product commits.
+
+| Cohort | Admission, prior → current | Automated support among admitted | Historical coverage among admitted | Support across five requests | Coverage across five requests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Northstar | 1/5 → 2/5 | 86.78% | 70.00% | 34.71% | 28.00% |
+| Harborlight | 4/5 → 5/5 | 87.05% | 71.43% | 87.05% | 71.43% |
+
+These are per-brief means. The last two columns assign zero to failed admissions. The prior admitted-brief means were 82.35% support and 70.00% coverage for Northstar, and 73.97% support and 71.43% coverage for Harborlight.
+
+| Request | Outcome | Support | Coverage |
+| --- | --- | ---: | ---: |
+| Northstar 1 | `summary_rewrite_failed` | — | — |
+| Northstar 2 | `scalar_rewrite_failed` | — | — |
+| Northstar 3 | Admitted | 81.25% | 80.00% |
+| Northstar 4 | `scalar_rewrite_failed` | — | — |
+| Northstar 5 | Admitted | 92.31% | 60.00% |
+| Harborlight 1 | Admitted | 84.62% | 71.43% |
+| Harborlight 2 | Admitted | 93.33% | 67.86% |
+| Harborlight 3 | Admitted | 83.33% | 75.00% |
+| Harborlight 4 | Admitted | 88.24% | 67.86% |
+| Harborlight 5 | Admitted | 85.71% | 75.00% |
+
+### Over-limit field paths
+
+The table includes every over-limit prose field evaluated by the fitter, using original topic indexes. Northstar 3's two trims occurred in drafts superseded by a later Generation.
+
+| Request | Generation | Field | Fit path | Rewrite outcome |
+| --- | --- | --- | --- | --- |
+| Northstar 1 | 1 | `$.summary` | Guarded → rewrite and follow-up | 1225 → 1292 / 1200 characters, both `over_limit` |
+| Northstar 1 | 1 | `$.topics[0].whyNow` | Queued for rewrite | Summary failure ended the draft before this field was sent |
+| Northstar 2 | 1 | `$.brief` | Guarded → rewrite and follow-up | 307 → 326 / 300 characters, both `over_limit` |
+| Northstar 3 | 1 | `$.summary` | Trimmed at a complete sentence | No send |
+| Northstar 3 | 1 revision 1 | `$.summary` | Trimmed at a complete sentence | No send |
+| Northstar 4 | 1 | `$.brief` | Guarded → rewrite and follow-up | 441 → 467 / 300 characters, both `over_limit` |
+| Harborlight 1 | 1 | `$.topics[0].whyNow` | Rewrite | Applied, 114 / 160 characters |
+
+Seven scalar requests reached the provider. The Harborlight 1 rewrite applied on its first send. The other three fields each used one follow-up and failed their hard caps again. This gives four initial sends, three follow-ups, one applied reply and six oversized replies. Each of the three Northstar rejections came from a required field failing closed.
+
+Eight whole optional items dropped, including six figures with invalid derivations, one figure with an unsupported operand and one item whose citation filtering left it unsupported. Zero topics dropped. The two safe trims removed four sentences in total, and two invalid refs were filtered separately. Counts include superseded attempts.
+
+Harborlight 3's initial scorer verdict was invalid. One scoring-only retry on the same admitted brief and rubric produced the score above at $0.00273305. The original scoring receipt and cost were retained. Reviews and scoring added **$0.12798736**, bringing settled spend to **$1.35482655** against the $3 cap, with zero reserved or unresolved usage. The presentation demo resumed with HTTP 200 and a ready worker. Receipts are in `test-output/guarded-trim-dec08/cohort/batch-d71502f32d31`.

@@ -77,6 +77,7 @@ import {
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 import {
     rewriteWeeklyReviewScalar,
+    weeklyReviewScalarRejection,
     SCALAR_REWRITE_TIMEOUT_MS,
 } from "./weekly-review-summary-rewrite";
 export type { WeeklyReviewFitRecord } from "./weekly-review-fit";
@@ -1222,6 +1223,11 @@ async function runWeeklyReviewV21Single(
             candidate.scalarRewriteFields.length > 1 ||
             !claimScalarRewrite()
         ) {
+            candidate.record.scalarRewrite = {
+                path: field.path,
+                status: "failed",
+                reason: field.reason,
+            };
             await recordFit();
             throw failure();
         }
@@ -1259,7 +1265,11 @@ async function runWeeklyReviewV21Single(
             );
             candidate.requiredFields = candidate.requiredFields.filter(path => path !== field.path);
         } catch (error) {
-            candidate.record.scalarRewrite = { path: field.path, status: "failed" };
+            candidate.record.scalarRewrite = {
+                path: field.path,
+                status: "failed",
+                reason: weeklyReviewScalarRejection(error),
+            };
             if (field.path === "$.summary") candidate.record.summaryRewrite = "failed";
             await recordFit();
             if (authorizationFailure && ports.recovery) throw authorizationFailure;
@@ -1273,7 +1283,18 @@ async function runWeeklyReviewV21Single(
         try {
             prepareCandidate(candidate.result);
         } catch (error) {
-            candidate.record.scalarRewrite = { path: field.path, status: "failed" };
+            const rejectedRules = weeklyReviewDiagnosticSnapshot(error)?.ruleCodes ?? [];
+            candidate.record.scalarRewrite = {
+                path: field.path,
+                status: "failed",
+                reason: rejectedRules.some(
+                    code =>
+                        code === "invalid_numeric_derivation" ||
+                        code === "unsupported_derivation_input"
+                )
+                    ? "numeric"
+                    : weeklyReviewScalarRejection(error),
+            };
             if (field.path === "$.summary") candidate.record.summaryRewrite = "failed";
             await recordFit();
             compactionRepair = { ...compactionRepair, after, outcome: "failed" };
@@ -1375,6 +1396,7 @@ async function runWeeklyReviewV21Single(
                     schema_invalid: "generation_output_schema_invalid",
                     output_too_large: "generation_output_too_large",
                     output_truncated: "generation_output_truncated",
+                    refusal: "generation_structured_output_invalid",
                 };
                 const reason = error.reason;
                 const code =

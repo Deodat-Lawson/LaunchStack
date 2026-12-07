@@ -116,6 +116,87 @@ describe("deterministic weekly review fitting", () => {
         expect(result.topics[0]!.unknowns).toHaveLength(6);
         expect(fit.record.counts.item_string_limit).toBe(10);
     });
+    it("drops a 33-character figure label and preserves ranked eligible figures", () => {
+        const figure = (label: string, refs: string[]) => ({
+            label,
+            value: "12",
+            tone: "neutral",
+            refs,
+            derivation: null,
+        });
+        const ordinary = figure("Ordinary", ["other"]);
+        const highPriority = figure("Priority", ["required"]);
+        const raw = {
+            ...report(),
+            keyFigures: [
+                figure("x".repeat(33), ["required"]),
+                ordinary,
+                figure("Ordinary 2", ["other"]),
+                figure("Ordinary 3", ["other"]),
+                highPriority,
+            ],
+        };
+        const fit = fitWeeklyReview(raw, input);
+        expect(fit.result).toMatchObject({
+            keyFigures: [ordinary, raw.keyFigures[2], highPriority],
+        });
+        expect(fit.scalarRewriteFields).toEqual([]);
+        expect(fit.record.fitRejections).toEqual([
+            { path: "$.keyFigures[0].label", reason: "over_limit" },
+        ]);
+        expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
+    });
+    it("drops a topic with an unfit field when enough topics survive", () => {
+        const backed = topic([fact("Supported.", ["required"])]);
+        const oversized = { ...backed, whyNow: "x".repeat(161) };
+        const fit = fitWeeklyReview({ ...report(), topics: [oversized, backed] }, input);
+        expect(fit.result).toMatchObject({ topics: [backed] });
+        expect(fit.scalarRewriteFields).toEqual([]);
+        expect(fit.record.fitRejections).toEqual([
+            { path: "$.topics[0].whyNow", reason: "over_limit" },
+        ]);
+        const only = fitWeeklyReview({ ...report(), topics: [oversized] }, input);
+        expect(only.scalarRewriteFields).toMatchObject([
+            { path: "$.topics[0].whyNow", reason: "over_limit" },
+        ]);
+    });
+    it("persists only allowlisted fit and rewrite reasons with structural paths", () => {
+        const record = {
+            dropped: [],
+            counts: {},
+            totalDropped: 0,
+            fitRejections: [
+                { path: "$.keyFigures[0].label", reason: "over_limit", text: "private" },
+                { path: "topics[0].facts[1].text", reason: "private" },
+                { path: "private", reason: "over_limit" },
+            ],
+            scalarRewrite: {
+                path: "$.topics[0].whyNow",
+                status: "failed",
+                reason: "timeout",
+                text: "private",
+            },
+        };
+        expect(sanitizeWeeklyReviewFitRecord(record)).toMatchObject({
+            fitRejections: [{ path: "$.keyFigures[0].label", reason: "over_limit" }],
+            scalarRewrite: { path: "$.topics[0].whyNow", status: "failed", reason: "timeout" },
+        });
+        expect(JSON.stringify(sanitizeWeeklyReviewFitRecord(record))).not.toContain("private");
+    });
+    it("retains one prioritized topic when all topics require a rewrite", () => {
+        const first = { ...topic(), title: "Ordinary", whyNow: "x".repeat(162) };
+        const second = {
+            ...topic([fact("Named priority.", ["required"])]),
+            title: "Priority",
+            whyNow: "y".repeat(163),
+        };
+        const fit = fitWeeklyReview({ ...report(), topics: [first, second] }, input);
+        expect(fit.result).toMatchObject({ topics: [second] });
+        expect(fit.scalarRewriteFields).toMatchObject([
+            { path: "$.topics[0].whyNow", reason: "over_limit", value: second.whyNow },
+        ]);
+    });
+
     it("returns exact scalar paths for field repair and preserves the text", () => {
         const raw = {
             ...report(),
@@ -246,7 +327,7 @@ describe("deterministic weekly review fitting", () => {
         const fit = fitWeeklyReview(raw, input);
         expect(fit.result).toMatchObject({
             topics: [{ recommendation: { call: kept, refs: ["required", "watched"] } }],
-            keyFigures: [{ ...keyFigure, label: "Account total." }],
+            keyFigures: [],
         });
         expect(fit.record.dropped).toContainEqual({
             path: "$.topics[0].recommendation.refs",
@@ -254,6 +335,10 @@ describe("deterministic weekly review fitting", () => {
             reason: "scalar_citations_dropped",
         });
         expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
+        expect(fit.record.fitRejections).toContainEqual({
+            path: "$.keyFigures[0].label",
+            reason: "over_limit",
+        });
         expect(raw.topics[0]!.recommendation.refs).toEqual(["required", "other", "watched"]);
     });
 

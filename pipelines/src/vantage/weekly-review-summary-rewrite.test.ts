@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { invokeStructuredAttempt, ResolvedChatModel } from "@launchstack/llm";
-import { rewriteWeeklyReviewScalar } from "./weekly-review-summary-rewrite";
+import {
+    rewriteWeeklyReviewScalar,
+    weeklyReviewScalarRejection,
+} from "./weekly-review-summary-rewrite";
 
 function setup(answer: unknown) {
     const invoke = vi.fn(
@@ -162,3 +165,40 @@ it.each(["", " The following discussion " + "adds another decision to review ".r
         );
     }
 );
+
+it.each([
+    ["The report was prepared by [doc:one@v1].", "incomplete_ending"],
+    ["We spoke to Det.", "abbreviation_boundary"],
+    ["x".repeat(161), "over_limit"],
+])("classifies failed rewrite without model text", async (text, reason) => {
+    const test = setup({ whyNow: text });
+    test.options.maxCharacters = 160;
+    const error = await rewriteWeeklyReviewScalar(test.options).catch(error => error);
+    expect(weeklyReviewScalarRejection(error)).toBe(reason);
+    expect(JSON.stringify({ reason: weeklyReviewScalarRejection(error) })).not.toContain(text);
+});
+it.each(["Paris", "Net revenue", "Moved on", "$3", "12.5%", "(?3)"])(
+    "allows phrase rewrite %s without sentence completion checks",
+    async text => {
+        const test = setup({ label: text });
+        test.options.path = "$.keyFigures[0].label";
+        await expect(rewriteWeeklyReviewScalar(test.options)).resolves.toBe(text);
+    }
+);
+it("classifies overlong phrase without truncating it", async () => {
+    const test = setup({ label: "x".repeat(33) });
+    test.options.path = "$.keyFigures[0].label";
+    test.options.maxCharacters = 32;
+    const error = await rewriteWeeklyReviewScalar(test.options).catch(error => error);
+    expect(weeklyReviewScalarRejection(error)).toBe("over_limit");
+});
+
+it.each([
+    ["provider_refusal", "refusal"],
+    ["scalar_rewrite_timeout", "timeout"],
+    ["invalid_numeric_derivation", "numeric"],
+    ["unsupported_derivation_input", "numeric"],
+    ["private provider response", "schema"],
+])("bounds persisted rejection metadata for %s", (message, reason) => {
+    expect(weeklyReviewScalarRejection(new Error(message))).toBe(reason);
+});

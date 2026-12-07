@@ -1,3 +1,5 @@
+import type { WeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
+
 const sentenceSegmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 const citationGroups =
     /\[\[([^\[\]]+)\]\]|\[([^\[\]]+)\]|(?<![\p{L}\p{N}_:@/\-])(?:doc|unit|company):[\p{L}\p{N}_:@/\-]+(?![\p{L}\p{N}_:@/\-]|\.[\p{L}\p{N}_:@/\-])/gu;
@@ -26,11 +28,15 @@ function ambiguousAbbreviation(text: string) {
     return token !== undefined && token.replaceAll(".", "").length <= 5;
 }
 
-/** Check terminal words without requiring labels and scalar phrases to be sentences. */
-export function weeklyReviewTextIsComplete(
+type SentenceRejection = Extract<
+    WeeklyReviewScalarRejectionReason,
+    "incomplete_ending" | "abbreviation_boundary"
+>;
+
+export function weeklyReviewSentenceRejection(
     text: string,
     frozenRefs: ReadonlySet<string> = new Set()
-) {
+): SentenceRejection | undefined {
     const prose = knownCitations(text, frozenRefs)
         .reduceRight(
             (value, citation) => value.slice(0, citation.start) + value.slice(citation.end),
@@ -41,12 +47,17 @@ export function weeklyReviewTextIsComplete(
         .trim()
         .replace(trailingClosers, "")
         .trim();
-    if (!prose || /(?:\.\.|\u2026|[,;:\u2014-])$/u.test(prose) || ambiguousAbbreviation(prose))
-        return false;
+    if (ambiguousAbbreviation(prose)) return "abbreviation_boundary";
+    if (!prose || /(?:\.\.|\u2026|[,;:\u2014-])$/u.test(prose)) return "incomplete_ending";
     const lastWord = /([\p{L}]+(?:['\u2019\u2010\u2011-][\p{L}]+)*)[\p{Sentence_Terminal}]*$/u.exec(
         prose
     )?.[1];
-    return !lastWord || !incompleteLastWords.has(lastWord.toLowerCase().replaceAll("\u2019", "'"));
+    if (lastWord && incompleteLastWords.has(lastWord.toLowerCase().replaceAll("\u2019", "'")))
+        return "incomplete_ending";
+}
+
+export function weeklyReviewTextIsComplete(text: string, frozenRefs?: ReadonlySet<string>) {
+    return weeklyReviewSentenceRejection(text, frozenRefs) === undefined;
 }
 const numberedMarker =
     /(?:^|[\r\n\u2028\u2029])\s*(?:(?:step|item)\s+)?\(?(?:\p{Nd}+(?:\.\p{Nd}+)*|[a-z])\)?[.)]$/iu;
@@ -65,12 +76,16 @@ export function weeklyReviewKnownInlineRefs(text: string, frozenRefs: ReadonlySe
     return knownCitations(text, frozenRefs).flatMap(citation => citation.refs);
 }
 
+type SentenceFit = { text: string; dropped: number; removedRefs: string[] };
+
 /** Keep the longest original prefix that ends at a complete sentence. */
-export function fitWeeklyReviewSentences(
+export function inspectWeeklyReviewSentenceFit(
     text: string,
     limit: number,
     frozenRefs: ReadonlySet<string>
-): { text: string; dropped: number; removedRefs: string[] } | undefined {
+):
+    | { fit: SentenceFit; reason?: never }
+    | { fit?: never; reason: SentenceRejection | "over_limit" } {
     // Mask citation groups at the same UTF-16 offsets. Trailing groups then
     // belong to the previous sentence and citations inside prose cannot create
     // false sentence boundaries.
@@ -90,20 +105,21 @@ export function fitWeeklyReviewSentences(
     const segments = [...sentenceSegmenter.segment(prose)].filter(item => item.segment.trim());
     const cuts: { offset: number; sentence: number }[] = [];
     let sentence = 0;
+    let rejectedBoundary: SentenceRejection | undefined;
     for (const [index, item] of segments.slice(0, -1).entries()) {
         const segment = item.segment.trimEnd();
         const end = segment.replace(trailingClosers, "");
         const punctuation = item.index + segment.length;
         const decimalContinuation =
             /\p{Nd}\.$/u.test(end) && /^\s*\p{Nd}/u.test(prose.slice(punctuation));
-        if (
-            !terminal.test(end) ||
-            ambiguousPeriod.test(end) ||
-            !weeklyReviewTextIsComplete(end) ||
-            numberedMarker.test(end) ||
-            decimalContinuation
-        )
+        const rejection = ambiguousPeriod.test(end)
+            ? "abbreviation_boundary"
+            : weeklyReviewSentenceRejection(end);
+        if (!terminal.test(end) || rejection || numberedMarker.test(end) || decimalContinuation) {
+            if (rejection && punctuation <= limit && terminal.test(end))
+                rejectedBoundary ??= rejection;
             continue;
+        }
         sentence++;
         const next = segments[index + 1]!.index;
         const between = citations.filter(
@@ -130,12 +146,22 @@ export function fitWeeklyReviewSentences(
         const prefix = text.slice(0, cut.offset).trimEnd();
         if (prefix.trim().length <= limit)
             return {
-                text: prefix,
-                dropped: sentence - cut.sentence + 1,
-                removedRefs: citations
-                    .filter(citation => citation.start >= cut.offset)
-                    .flatMap(citation => citation.refs),
+                fit: {
+                    text: prefix,
+                    dropped: sentence - cut.sentence + 1,
+                    removedRefs: citations
+                        .filter(citation => citation.start >= cut.offset)
+                        .flatMap(citation => citation.refs),
+                },
             };
     }
-    return undefined;
+    return { reason: rejectedBoundary ?? "over_limit" };
+}
+
+export function fitWeeklyReviewSentences(
+    text: string,
+    limit: number,
+    frozenRefs: ReadonlySet<string>
+): SentenceFit | undefined {
+    return inspectWeeklyReviewSentenceFit(text, limit, frozenRefs).fit;
 }

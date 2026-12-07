@@ -36,7 +36,12 @@ describe("required scalar completion routing", () => {
             sources: [{ ref: "source", purpose: "retrieved", text: "Evidence" }],
         });
         expect(fit.scalarRewriteFields).toEqual([
-            { path: "$.topics[0].whyNow", limit: 160, value: whyNow },
+            {
+                path: "$.topics[0].whyNow",
+                limit: 160,
+                value: whyNow,
+                reason: prefix.endsWith("Det.") ? "abbreviation_boundary" : "incomplete_ending",
+            },
         ]);
         expect((fit.result as typeof raw).topics[0]!.whyNow).toBe(whyNow);
     });

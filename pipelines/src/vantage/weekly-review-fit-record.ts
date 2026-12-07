@@ -1,4 +1,5 @@
 import type { WeeklyReviewFitRecord, WeeklyReviewFitReason } from "./weekly-review-fit";
+import { isWeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 
 const reasons = new Set<WeeklyReviewFitReason>([
@@ -23,6 +24,8 @@ const scalarPath = new RegExp(
 const scalarCitationPath = new RegExp(
     String.raw`^\$\.(?:keyFigures${index}|topics${index}\.recommendation)\.refs$`
 );
+const listScalarPath =
+    /^topics\[\d{1,6}\]\.(?:(?:facts|conflicts)\[\d{1,6}\]\.text|unknowns\[\d{1,6}\])$/;
 const listPath =
     /^(?:\$\.)?(?:topics|facts|conflicts|unknowns|keyFigures|headline|brief|summary|recommendation|refs)(?:\[\d{1,6}\]|\.(?:facts|conflicts|unknowns|keyFigures|recommendation|refs|text|description|title|call|because|wouldChangeIf))*$/;
 const object = (value: unknown): Record<string, unknown> | undefined =>
@@ -68,17 +71,42 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
         if (count(amount) && amount > 0) totals[reason] = amount;
     }
     const scalarRewrite = object(source.scalarRewrite);
+    const fitRejections = (Array.isArray(source.fitRejections) ? source.fitRejections : [])
+        .slice(0, 512)
+        .flatMap(raw => {
+            const item = object(raw);
+            return item &&
+                typeof item.path === "string" &&
+                item.path.length <= 180 &&
+                (scalarPath.test(item.path) || listScalarPath.test(item.path)) &&
+                isWeeklyReviewScalarRejectionReason(item.reason)
+                ? [{ path: item.path, reason: item.reason }]
+                : [];
+        });
     return {
         dropped,
         counts: totals,
         totalDropped: source.totalDropped,
-        truncated: source.truncated === true || source.dropped.length > 512,
+        truncated:
+            source.truncated === true ||
+            source.dropped.length > 512 ||
+            (Array.isArray(source.fitRejections) && source.fitRejections.length > 512),
+        ...(fitRejections.length ? { fitRejections } : {}),
         ...(scalarRewrite &&
         typeof scalarRewrite.path === "string" &&
         scalarRewrite.path.length <= 180 &&
         scalarPath.test(scalarRewrite.path) &&
         (scalarRewrite.status === "applied" || scalarRewrite.status === "failed")
-            ? { scalarRewrite: { path: scalarRewrite.path, status: scalarRewrite.status } }
+            ? {
+                  scalarRewrite: {
+                      path: scalarRewrite.path,
+                      status: scalarRewrite.status,
+                      ...(scalarRewrite.status === "failed" &&
+                      isWeeklyReviewScalarRejectionReason(scalarRewrite.reason)
+                          ? { reason: scalarRewrite.reason }
+                          : {}),
+                  },
+              }
             : {}),
         ...(source.summaryRewrite === "applied" || source.summaryRewrite === "failed"
             ? { summaryRewrite: source.summaryRewrite }

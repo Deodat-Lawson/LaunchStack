@@ -328,3 +328,18 @@ describe("final prepared structured input", () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 });
+
+it("provides a content-free refusal reason when a caller opts in", async () => {
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => completion("", "content_filter"))
+    );
+    await expect(
+        invokeStructuredAttempt(injectedModel(), schema, [new HumanMessage("synthetic")], {
+            signal: new AbortController().signal,
+            timeoutMs: 1000,
+            maxOutputTokens: 200,
+            detectRefusal: true,
+        })
+    ).rejects.toMatchObject({ reason: "refusal" });
+});

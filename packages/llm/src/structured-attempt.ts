@@ -14,7 +14,8 @@ export type StructuredAttemptFailureReason =
     | "json_invalid"
     | "schema_invalid"
     | "output_too_large"
-    | "output_truncated";
+    | "output_truncated"
+    | "refusal";
 
 export interface StructuredSchemaIssue {
     path: string;
@@ -138,6 +139,8 @@ export async function invokeStructuredAttempt<T>(
         signal: AbortSignal;
         timeoutMs: number;
         maxOutputTokens: number;
+        /** Surface explicit provider refusal metadata without retaining its contents. */
+        detectRefusal?: boolean;
         /** Opt in to a final serialized UTF-8 message ceiling, including endpoint instructions
          * and role structure. Omission preserves the legacy 24000-byte content-only check. */
         maxInputBytes?: number;
@@ -211,8 +214,13 @@ export async function invokeStructuredAttempt<T>(
             throw new InvalidStructuredAttemptError("output_truncated");
         throw error;
     });
-    if (safeChatProviderFinishReason(response.response_metadata?.finish_reason) === "length")
-        throw new InvalidStructuredAttemptError("output_truncated");
+    const finishReason = safeChatProviderFinishReason(response.response_metadata?.finish_reason);
+    if (
+        options.detectRefusal &&
+        (finishReason === "content_filter" || Boolean(response.additional_kwargs?.refusal))
+    )
+        throw new InvalidStructuredAttemptError("refusal");
+    if (finishReason === "length") throw new InvalidStructuredAttemptError("output_truncated");
     const text = normalizeModelContent(response.content);
     if (Buffer.byteLength(text, "utf8") > STRUCTURED_ATTEMPT_MAX_OUTPUT_BYTES)
         throw new InvalidStructuredAttemptError("output_too_large");

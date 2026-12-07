@@ -13,3 +13,9 @@ export const WEEKLY_REVIEW_TEXT_LIMITS = {
     },
     recommendation: { call: 140, because: 240, wouldChangeIf: 160 },
 } as const;
+
+const phraseFields = new Set(["headline", "title", "label", "value", "proposedOwner"]);
+
+export function weeklyReviewScalarKind(field: string): "phrase" | "sentence" {
+    return phraseFields.has(field) ? "phrase" : "sentence";
+}

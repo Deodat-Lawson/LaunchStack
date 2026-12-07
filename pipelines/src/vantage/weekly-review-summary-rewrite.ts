@@ -1,11 +1,52 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
-import type { invokeStructuredAttempt, ResolvedChatModel } from "@launchstack/llm";
 import {
-    fitWeeklyReviewSentences,
+    InvalidStructuredAttemptError,
+    type invokeStructuredAttempt,
+    type ResolvedChatModel,
+} from "@launchstack/llm";
+import {
+    inspectWeeklyReviewSentenceFit,
     weeklyReviewKnownInlineRefs,
-    weeklyReviewTextIsComplete,
+    weeklyReviewSentenceRejection,
 } from "./weekly-review-sentences";
+
+import { weeklyReviewScalarKind } from "./weekly-review-text-limits";
+import type { WeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
+
+const rejections = new WeakMap<object, WeeklyReviewScalarRejectionReason>();
+export function weeklyReviewScalarRejection(error: unknown): WeeklyReviewScalarRejectionReason {
+    if (error && typeof error === "object" && rejections.has(error)) return rejections.get(error)!;
+    if (error instanceof InvalidStructuredAttemptError) {
+        if (error.reason === "refusal") return "refusal";
+        if (error.reason === "output_truncated" || error.reason === "output_too_large")
+            return "over_limit";
+        return "schema";
+    }
+    const message = error instanceof Error ? error.message : "";
+    if (
+        message === "scalar_rewrite_timeout" ||
+        message === "review_deadline_exceeded" ||
+        (error instanceof Error && error.name === "AbortError")
+    )
+        return "timeout";
+    if (
+        message === "provider_refusal" ||
+        message === "model_refusal" ||
+        (error instanceof Error && error.name === "RefusalError")
+    )
+        return "refusal";
+    if (message === "invalid_numeric_derivation" || message === "unsupported_derivation_input")
+        return "numeric";
+    if (error instanceof z.ZodError && error.issues.some(issue => issue.code === "too_big"))
+        return "over_limit";
+    return "schema";
+}
+function reject(reason: WeeklyReviewScalarRejectionReason, message: string): never {
+    const error = new Error(message);
+    rejections.set(error, reason);
+    throw error;
+}
 
 const inlineRef = /\b(?:unit|doc|company):[\w:@/-]+/gu;
 const inlineRefs = (text: string) => text.match(inlineRef) ?? [];
@@ -37,6 +78,7 @@ export async function rewriteWeeklyReviewScalar({
     beforeDispatch?: () => Promise<void>;
 }) {
     const field = path.split(".").at(-1)!;
+    const kind = weeklyReviewScalarKind(field);
     const completion =
         field === "value"
             ? " Return one numeric value, optionally with its unit. If this value has a derivation, use only its existing operands and operation and display the result rounded to the precision shown."
@@ -70,6 +112,7 @@ export async function rewriteWeeklyReviewScalar({
                     timeoutMs,
                     maxInputBytes,
                     maxOutputTokens: 1024,
+                    detectRefusal: true,
                     beforeDispatch,
                 }
             ),
@@ -87,12 +130,15 @@ export async function rewriteWeeklyReviewScalar({
         )
             throw new Error("scalar_rewrite_invalid_ref");
         if (text.length > maxCharacters) {
-            const fitted = fitWeeklyReviewSentences(text, maxCharacters, frozenRefs);
-            if (!fitted) throw new Error("scalar_rewrite_no_complete_sentence");
-            text = fitted.text;
+            if (kind === "phrase") reject("over_limit", "scalar_rewrite_no_complete_sentence");
+            const { fit, reason } = inspectWeeklyReviewSentenceFit(text, maxCharacters, frozenRefs);
+            if (!fit) reject(reason, "scalar_rewrite_no_complete_sentence");
+            text = fit.text;
         }
-        if (!weeklyReviewTextIsComplete(text, frozenRefs))
-            throw new Error("scalar_rewrite_no_complete_sentence");
+        if (kind === "sentence") {
+            const reason = weeklyReviewSentenceRejection(text, frozenRefs);
+            if (reason) reject(reason, "scalar_rewrite_no_complete_sentence");
+        }
         return z.string().trim().min(1).max(maxCharacters).parse(text);
     } finally {
         if (timer) clearTimeout(timer);

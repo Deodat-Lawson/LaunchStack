@@ -163,7 +163,7 @@ describe("canonical V2.1 contract and admission", () => {
         expect(() => validateWeeklyReviewV21(r, input())).toThrow();
     });
     it.each([
-        [6, 3, "difference", "−3"],
+        [6, 3, "difference", "âˆ’3"],
         [5, 5, "difference", "TBD"],
         [120, 3, "sum", "12 of 3 accounts"],
     ] as const)("rejects and drops the audit derivation %s,%s %s %s", (a, b, op, value) => {
@@ -671,8 +671,6 @@ describe("content-free topic-first failure diagnostics", () => {
         it.each([
             ["$.headline", 120, "Revenue review."],
             ["$.brief", 300, "Reconcile recorded amounts."],
-            ["$.keyFigures[0].label", 32, "Margin"],
-            ["$.keyFigures[0].value", 64, "9000"],
             ["$.topics[0].title", 200, "Review margin"],
             ["$.topics[0].whyItMatters", 800, "Understand margin."],
             ["$.topics[0].whyNow", 160, "A review was proposed."],
@@ -735,6 +733,7 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(weeklyReviewDiagnosticSnapshot(error)?.deterministicFit?.scalarRewrite).toEqual({
                 path: "$.topics[0].whyNow",
                 status: "failed",
+                reason: correction.whyNow === "x".repeat(161) ? "over_limit" : "schema",
             });
             expect(judge).not.toHaveBeenCalled();
             expect(p.fetch).toHaveBeenCalledTimes(2);
@@ -973,23 +972,21 @@ describe("content-free topic-first failure diagnostics", () => {
             });
         });
 
-        it("fails closed when the rewritten required figure value still disagrees with its derivation", async () => {
-            const draft = report();
-            draft.keyFigures[0]!.value = "9001 " + "x".repeat(64);
-            const p = compactionPorts(draft, { value: "9001" });
-            const judge = vi.spyOn(p.validationJudge, "evaluate");
-            const error = await runWeeklyReviewV21(topicInput(), p).catch(error => error);
-            expect(weeklyReviewDiagnosticSnapshot(error)).toMatchObject({
-                ruleCodes: ["invalid_numeric_derivation"],
-                deterministicFit: {
-                    scalarRewrite: { path: "$.keyFigures[0].value", status: "failed" },
-                },
-                compactionRepair: { outcome: "failed" },
-            });
-            expect(p.fetch).toHaveBeenCalledTimes(2);
-            expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
-            expect(judge).not.toHaveBeenCalled();
-        });
+        it.each(["label", "value"] as const)(
+            "drops an optional figure with an overlong %s before rewrite",
+            async field => {
+                const draft = report();
+                draft.keyFigures[0]![field] = "x".repeat(field === "label" ? 33 : 65);
+                const p = compactionPorts(draft, {});
+                const result = await runWeeklyReviewV21(topicInput(), p);
+                expect(result.report.keyFigures).toEqual([]);
+                expect(result.evidence.deterministicFit?.scalarRewrite).toBeUndefined();
+                expect(p.authorizeCompaction).not.toHaveBeenCalled();
+                expect(
+                    p.observed.filter(request => request.model === "compaction-repair")
+                ).toHaveLength(0);
+            }
+        );
 
         it.each(["unsupported owner", "invalid type"] as const)(
             "never repairs a size violation mixed with %s",

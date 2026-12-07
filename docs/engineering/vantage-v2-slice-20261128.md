@@ -1743,3 +1743,38 @@ The production build for `f02e85a0a293` passed. The separate loopback fixture cl
 Across all Generation attempts, four Northstar runs dropped ten sentences. Harborlight dropped eight invalid refs across three runs. The provider journal recorded zero scalar rewrite calls in either cohort. The rewrite repair and fail-closed paths were exercised by the offline tests.
 
 The ten reviews and scores spent **$0.16759134** at the configured rates ($0.13608134 for reviews and $0.03151000 for scoring). The cumulative ledger settled **$0.44821568** against the **$3** cap, with zero unresolved reservations and **$2.55178432** remaining. The batch receipt records each attempt and score under `test-output/prepr-fit-blockers/cohort/batch-f02e85a0a293/batch-terminal.json`. The demo resumed on port 3393 with the original database and its worker ready after a 15 minute 39 second pause for exclusive ledger access.
+
+## December 7 main merge
+
+Removed terminal `yet` from the incomplete-ending list in `89f1f3e5e`. The offline replay used the same 40 run receipts, 32 stored reports, frozen inputs, and **975** scalar fields, with corpus SHA-256 `3a41d367b601a4cb4a04e52eb230ccb83577f61435b9ebcdf1f13d557ddf0239`. False rejections fell from **13 to 0**. All 32 stored reports still validated and the actual fitter outputs matched the prior replay. The other eight requests retained diagnostics only. This screen used zero provider calls.
+
+Merge `da1874d687e23ec031e987e398be555a92252a67` has first parent `89f1f3e5e908f1c3cf3f8f534621fc83e1166cf0` and second parent `108c0d28f95aaad54c284eeef200ad5e6bb8cdac`, the fetched `origin/main`. The only conflicted path was `apps/web/src/lib/authz/scope.ts`. Five blocks reconciled main's lower-latency document-scope lookup with Vantage's transactional reads.
+
+| Conflict | Resolution |
+| --- | --- |
+| Restricted folders and documents | Kept main's single round of batched reads. The restricted-folder and restricted-document selects use the supplied executor. |
+| Caller group lookup | Kept main's parallel group lookup and removed the previous sequential lookup. The group select uses the same executor. |
+| Grant resolution | Kept main's split of matching grants into restricted-item grants and inherited-restriction exceptions. |
+| Grants into inherited restrictions | Reused the folder and document grants already fetched in the initial batch. |
+| Grant query helper | Kept main's group-membership SQL subquery and principal matching. The helper receives the same executor for both grant selects and the nested group select. |
+
+The workspace model-scope coverage test auto-merged with main's Prospects inventory and Vantage's resolver coverage. The pipeline manifest retained both main's distribution draft exports and Vantage's source and publication exports. [Merged scope resolver](../../apps/web/src/lib/authz/scope.ts#L69)
+
+Main's **14 engine** and **126 product** SQL and snapshot files are byte-identical and its **7 engine** and **63 product** journal entries are an exact prefix. The merge also preserves every prior Vantage migration byte and all **11 engine** and **80 product** journal entries. No migration numbers changed, so the demo database rebuild condition did not apply.
+
+On disposable PostgreSQL 16, the engine-only and full fresh installs passed. An install at exact main head upgraded to the merge head and reran as a no-op. The CI schema reconstruction and reviewed trigger DDL matched the fresh and upgraded databases across 5,516 normalized lines. Both schema-generation probes produced no new migration. The journal checks and three DDL tests passed.
+
+Workspace typecheck passed with an 8 GB heap. Full ESLint passed with the CI 10 GB heap, zero errors, and 26 warnings. The production build exited zero and generated all 216 pages. The build log includes the existing document-converter import warning and an auth resource-seeding retry from the closed loopback database used during the build. Authenticated runtime preflight uses migrated fixture databases. The merged worker started against its own migrated fixture with the scheduler enabled. Both `/healthz` and `/readyz` returned HTTP 200, with zero dead outbox events and zero provider calls.
+
+All 20 non-web Node test commands, including the standalone document converter, exited successfully. They recorded **4,521 passed** and **26 skipped** across 249 passing test files and one skipped file. Three package commands discovered zero test files. The pipeline suite exercised the PostgreSQL Vantage action-integrity test and the scheduler suite exercised the PostgreSQL resilience tests.
+
+The full web Jest run recorded **12,040 passed** and **8 skipped** across 888 passing suites and six skipped suites. It exited on its own. The main authorization integration suite passed all ten cases, including group and role grants into inherited restrictions. The initial local harness supplied a placeholder key that opted into the paid Mindmap embedding test and used an alias the Vantage fixture guard rejects. The final run used the exact CI fixture database name, excluded the opt-in embedding keys, and made zero paid calls. The test fixtures were removed.
+
+| Live review at the merge commit | Outcome | Review duration | Post-tracked spend |
+| --- | --- | ---: | ---: |
+| Northstar `54220283-c259-472b-b7a9-cc34dce441a2` | Admitted | 101.688 s | $0.01824004 |
+| Harborlight `56e561f0-ca8a-48df-8e3e-e142844f6397` | `judge_admission_failed` | 153.889 s | $0.01587603 |
+
+One review was requested per cohort. Harborlight's Judge reported a missed critical expectation and below-threshold coverage before the final retry returned an invalid judgment. All 21 provider calls across both reviews returned HTTP 200. The two reviews added **$0.03411607** with no separate scoring calls. The cumulative ledger settled **$0.48233175** against the **$3** cap, with **$2.51766825** remaining and zero unresolved reservations.
+
+The serving demo resumed after a 4 minute 54 second ledger handoff. Port 3393 returned HTTP 200 at sign-in, with the worker ready on its original presentation database. The live review results above come from disposable fixtures on the merge build. Local receipts are under `test-output/dec07-main-merge` and `test-output/vantage-main-smoke/cohort`.

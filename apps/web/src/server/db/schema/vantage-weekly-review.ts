@@ -114,19 +114,24 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         recoveryAttemptOnce: uniqueIndex("vantage_review_recovery_attempt_once")
             .on(t.runId, t.stage, t.recoverySlot, t.attemptOrdinal)
             .where(sql`${t.recoverySlot} IS NOT NULL`),
+        scalarRewriteOnce: uniqueIndex("vantage_review_scalar_rewrite_once")
+            .on(t.runId, t.attemptOrdinal)
+            .where(sql`${t.stage}='format_repair' AND ${t.recoveryStep} ? 'scalarAttempt'`),
         recoveryValid: check(
             "vantage_review_recovery_slot",
             sql`(${t.recoverySlot} IS NULL AND ${t.recoveryStep} IS NULL) OR
                 (${t.recoverySlot} IS NOT NULL AND ${t.recoverySlot} BETWEEN 1 AND 4 AND ${t.recoveryStep} IS NOT NULL AND
                  ${t.stage} IN ('generation','format_repair','judge') AND
-                 ${t.attemptOrdinal} BETWEEN 1 AND CASE WHEN ${t.stage}='judge' THEN 2 ELSE 1 END AND
                  coalesce(jsonb_typeof(${t.recoveryStep})='object' AND
                     ${t.recoveryStep}->>'stage'=${t.stage} AND
                     ${t.recoveryStep}->'generation' IN ('1'::jsonb,'2'::jsonb) AND
                     ${t.recoveryStep}->'revision' IN ('0'::jsonb,'1'::jsonb) AND
                     ${t.recoverySlot}=(((${t.recoveryStep}->>'generation')::int-1)*2+(${t.recoveryStep}->>'revision')::int+1) AND
-                    CASE WHEN ${t.stage}='judge' THEN ${t.recoveryStep}->'judgeAttempt'=to_jsonb(${t.attemptOrdinal})
-                         ELSE NOT (${t.recoveryStep} ? 'judgeAttempt') END, false))`
+                    CASE WHEN ${t.stage}='judge' THEN ${t.attemptOrdinal} BETWEEN 1 AND 2 AND
+                            ${t.recoveryStep}->'judgeAttempt'=to_jsonb(${t.attemptOrdinal}) AND NOT (${t.recoveryStep} ? 'scalarAttempt')
+                         WHEN ${t.stage}='format_repair' AND ${t.recoveryStep} ? 'scalarAttempt' THEN ${t.attemptOrdinal} BETWEEN 1 AND 3 AND
+                            ${t.recoveryStep}->'scalarAttempt'=to_jsonb(${t.attemptOrdinal}) AND NOT (${t.recoveryStep} ? 'judgeAttempt')
+                         ELSE ${t.attemptOrdinal}=1 AND NOT (${t.recoveryStep} ?| ARRAY['judgeAttempt','scalarAttempt']) END, false))`
         ),
         stageValid: check(
             "vantage_review_provider_attempt_stage",

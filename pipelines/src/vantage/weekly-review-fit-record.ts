@@ -1,10 +1,14 @@
 import {
     WEEKLY_REVIEW_TOPIC_FIT_OUTCOMES,
+    weeklyReviewScalarTopicIndex,
     type WeeklyReviewFitRecord,
     type WeeklyReviewFitReason,
 } from "./weekly-review-fit";
 import { isWeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
-import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
+import {
+    WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT,
+    WEEKLY_REVIEW_TEXT_LIMITS,
+} from "./weekly-review-text-limits";
 
 const reasons = new Set<WeeklyReviewFitReason>([
     "array_limit",
@@ -41,6 +45,24 @@ const object = (value: unknown): Record<string, unknown> | undefined =>
 const count = (value: unknown): value is number =>
     typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000;
 const topicOutcomes = new Set<string>(WEEKLY_REVIEW_TOPIC_FIT_OUTCOMES);
+const rewrite = (value: unknown): WeeklyReviewFitRecord["scalarRewrite"] => {
+    const item = object(value);
+    if (
+        !item ||
+        typeof item.path !== "string" ||
+        item.path.length > 180 ||
+        !scalarPath.test(item.path) ||
+        (item.status !== "applied" && item.status !== "failed")
+    )
+        return;
+    return {
+        path: item.path,
+        status: item.status,
+        ...(item.status === "failed" && isWeeklyReviewScalarRejectionReason(item.reason)
+            ? { reason: item.reason }
+            : {}),
+    };
+};
 
 /** Rebuild only bounded structural diagnostics. Provider text never enters the journal. */
 export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRecord | undefined {
@@ -75,7 +97,31 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
         const amount = inputCounts?.[reason];
         if (count(amount) && amount > 0) totals[reason] = amount;
     }
-    const scalarRewrite = object(source.scalarRewrite);
+    const scalarRewrite = rewrite(source.scalarRewrite);
+    const rawRewrites = Array.isArray(source.scalarRewrites) ? source.scalarRewrites : [];
+    const scalarRewrites: NonNullable<WeeklyReviewFitRecord["scalarRewrites"]> = [];
+    for (const raw of rawRewrites.slice(0, WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT)) {
+        const item = object(raw);
+        const safe = rewrite(item);
+        if (
+            !safe ||
+            !item ||
+            !count(item.attempt) ||
+            item.attempt < 1 ||
+            item.attempt > WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT
+        )
+            continue;
+        scalarRewrites.push({
+            ...safe,
+            attempt: item.attempt,
+            ...(safe.status === "failed" &&
+            item.topicDropped === true &&
+            weeklyReviewScalarTopicIndex(safe.path) !== undefined &&
+            count(item.topicIndex)
+                ? { topicDropped: true, topicIndex: item.topicIndex }
+                : {}),
+        });
+    }
     const fitRejections = (Array.isArray(source.fitRejections) ? source.fitRejections : [])
         .slice(0, 512)
         .flatMap(raw => {
@@ -114,25 +160,12 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
             source.truncated === true ||
             source.dropped.length > 512 ||
             rawTopicFits.length > 512 ||
+            rawRewrites.length > WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT ||
             (Array.isArray(source.fitRejections) && source.fitRejections.length > 512),
         ...(fitRejections.length ? { fitRejections } : {}),
         ...(topicFits.length ? { topicFits } : {}),
-        ...(scalarRewrite &&
-        typeof scalarRewrite.path === "string" &&
-        scalarRewrite.path.length <= 180 &&
-        scalarPath.test(scalarRewrite.path) &&
-        (scalarRewrite.status === "applied" || scalarRewrite.status === "failed")
-            ? {
-                  scalarRewrite: {
-                      path: scalarRewrite.path,
-                      status: scalarRewrite.status,
-                      ...(scalarRewrite.status === "failed" &&
-                      isWeeklyReviewScalarRejectionReason(scalarRewrite.reason)
-                          ? { reason: scalarRewrite.reason }
-                          : {}),
-                  },
-              }
-            : {}),
+        ...(scalarRewrite ? { scalarRewrite } : {}),
+        ...(scalarRewrites.length ? { scalarRewrites } : {}),
         ...(source.summaryRewrite === "applied" || source.summaryRewrite === "failed"
             ? { summaryRewrite: source.summaryRewrite }
             : {}),

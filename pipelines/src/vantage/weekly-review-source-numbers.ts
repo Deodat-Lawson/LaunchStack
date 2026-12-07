@@ -18,19 +18,73 @@ const numericValue = new RegExp(
     String.raw`^(?<open>\()?[ ]*(?<sign>[+\u2212-])?(?<currency>${currency})?[ ]*(?<digits>${digits})(?:[ ]*(?<scale>${scale}))?(?:[ ]*(?<percent>${percentage})|[ ]*(?<trailingCurrency>${currency}))?[ ]*(?<close>\))?$`,
     "u"
 );
-// Extraction deliberately admits more than parsing: invalid suffixes, fractions,
-// exponents and ranges must be consumed as a whole, never a valid numeric prefix.
-const sourceDigits = String.raw`(?:\d+(?:(?:[.,+\u2212/:\p{Pd}\u2044\u2215]|[ ]+)\d+)*|\.\d+)`;
+// A source token spans the entire number, including accounting parentheses and
+// affixes. Malformed suffixes and adjacent arithmetic stay in the span so the
+// parser cannot mistake a valid-looking fragment for exact evidence.
+const sourceDigits = String.raw`(?:\d+(?:(?:[.,+/:\u2044\u2215]|[ ]+)\d+)*|\.\d+)`;
 const sourcePrefix = String.raw`(?:[+\u2212\p{Sc}-][ ]*|(?:${currencyCodes})[ ]*)*`;
-const sourceSuffix = String.raw`(?:[ ]*(?:${scale}|${percentage}|${currency})|[\p{L}\p{N}_]+)*`;
+const rangeWords = insensitiveWords(["to", "through"]);
+const conjunction = insensitiveWords(["and"]);
+const unsupportedUnits = insensitiveWords([
+    "trillion",
+    "basis point",
+    "basis points",
+    "bps",
+    "per cent",
+    "percentage point",
+    "percentage points",
+]);
+const sourceSuffix = String.raw`(?:[ ]*(?:${scale}|${percentage}|${currency}|(?:${unsupportedUnits})(?![\p{L}\p{N}_]))|(?!(?:${rangeWords}|${conjunction})(?![\p{L}_]))[\p{L}\p{N}_]+)*`;
+const sourceNumber = String.raw`(?:\([ ]*)?${sourcePrefix}${sourceDigits}${sourceSuffix}(?:[ ]*\))?`;
+const sourceExpression = String.raw`${sourceNumber}(?:[ ]*[/\u2044\u2215\u00d7\u00b7*^][ ]*${sourceNumber})*`;
 const sourceValue = new RegExp(
-    String.raw`(?<![\p{L}\p{N}_,.+\u2212\p{Sc}(/:\p{Pd}\u2044\u2215])(?:\([ ]*)?${sourcePrefix}${sourceDigits}${sourceSuffix}(?:[ ]*(?:[\p{Pd}\u2212/\u2044\u2215\u00d7\u00b7*^]|[Tt][Oo]\b)[ ]*${sourcePrefix}${sourceDigits}${sourceSuffix})*\)?`,
+    String.raw`(?<![\p{L}\p{N}_,.+\u2212\p{Sc}(/:\p{Pd}\u2044\u2215])${sourceExpression}`,
     "gu"
 );
+const followingValue = new RegExp(sourceExpression, "uy");
+const rangeConnector = new RegExp(
+    String.raw`\s*(?:[\p{Pd}\u2212]|(?:${rangeWords})(?![\p{L}_]))\s*`,
+    "uy"
+);
+const betweenConnector = /\s*and(?![\p{L}_])\s*/iuy;
+const betweenPrefix = /(?<![\p{L}\p{N}_])between\s*$/iu;
 const unsupportedContinuation = new RegExp(
-    String.raw`^(?:[\p{L}\p{N}_%]|[.,+\u2212/:\p{Pd}\u2044\u2215]\d|[ ]+\d|[ ]*(?:[\u00d7\u00b7*^/\u2044\u2215]|(?:to\b|[\p{Pd}\u2212])[ ]*[\p{Sc}+\u2212\d])|[ ]+(?:thousand|million|billion|trillion|basis points?|bps|per cent|percentage points?))`,
+    String.raw`^(?:[\p{L}\p{N}_%]|[.,+/:\u2044\u2215]\d|[ ]+\d|[ ]*[\u00d7\u00b7*^/\u2044\u2215]|[ ]+(?:thousand|million|billion|trillion|basis points?|bps|per cent|percentage points?))`,
     "iu"
 );
+
+function readSourceToken(text: string, pattern: RegExp) {
+    const match = pattern.exec(text);
+    return (
+        match && {
+            start: match.index,
+            end: pattern.lastIndex,
+            number: parseNumber(match[0]),
+        }
+    );
+}
+
+function connectedSourceEnd(
+    text: string,
+    token: NonNullable<ReturnType<typeof readSourceToken>>
+): number {
+    let nextEnd = token.end;
+    betweenConnector.lastIndex = token.end;
+    let conjunction = betweenConnector.exec(text);
+    if (conjunction && !betweenPrefix.test(text.slice(0, token.start))) conjunction = null;
+    // The connector is scoped to the gap between whole numeric tokens. A
+    // malformed endpoint still makes the compound span unsafe as exact evidence.
+    while (true) {
+        rangeConnector.lastIndex = nextEnd;
+        const connector = conjunction ?? rangeConnector.exec(text);
+        if (!connector) return nextEnd;
+        followingValue.lastIndex = connector.index + connector[0].length;
+        const next = readSourceToken(text, followingValue);
+        if (!next) return nextEnd;
+        nextEnd = next.end;
+        conjunction = null;
+    }
+}
 
 function normalizeSpaces(text: string): string {
     return text.replace(/[\p{Zs}\t\ufeff]/gu, " ");
@@ -95,12 +149,20 @@ export function weeklyReviewSourceNumber(text: string, value: number): Decimal |
     if (!expected) return;
     const declared = decimalFraction(expected);
     const normalized = normalizeSpaces(text);
+    const tokens = new RegExp(sourceValue);
     let result: Decimal | undefined;
-    for (const token of normalized.matchAll(sourceValue)) {
-        const end = token.index + token[0].length;
-        if (unsupportedContinuation.test(normalized.slice(end))) continue;
-        const source = parseNumber(token[0]);
-        if (!source) continue;
+    for (
+        let token = readSourceToken(normalized, tokens);
+        token;
+        token = readSourceToken(normalized, tokens)
+    ) {
+        const connectedEnd = connectedSourceEnd(normalized, token);
+        if (connectedEnd > token.end) {
+            tokens.lastIndex = connectedEnd;
+            continue;
+        }
+        const source = token.number;
+        if (!source || unsupportedContinuation.test(normalized.slice(token.end))) continue;
         const actual = decimalFraction(source);
         const absolute = actual.numerator < 0n ? -actual.numerator : actual.numerator;
         if (absolute > BigInt(Number.MAX_SAFE_INTEGER) * actual.denominator) continue;

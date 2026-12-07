@@ -1,18 +1,16 @@
 import type { WeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
 
-const sentenceSegmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 const citationGroups =
     /\[\[([^\[\]]+)\]\]|\[([^\[\]]+)\]|(?<![\p{L}\p{N}_:@/\-])(?:doc|unit|company):[\p{L}\p{N}_:@/\-]+(?![\p{L}\p{N}_:@/\-]|\.[\p{L}\p{N}_:@/\-])/gu;
 // Strip display markers for the boundary check only. Ref validation and
 // ownership still use the exact frozen refs on the original string.
-const inlineMarkers =
-    /\[\[?\s*(?:doc|unit|company):[^\[\]\r\n]+\]\]?|(?<![\p{L}\p{N}_:/-])(?:doc|unit|company):[\p{L}\p{N}_:@/-]+(?:\.[\p{L}\p{N}_:@/-]+)*|<[^<>\r\n]+>|[*_~\x60]+/gu;
+const inlineCitations =
+    /\[\[?\s*(?:doc|unit|company):[^\[\]\r\n]+\]\]?|(?<![\p{L}\p{N}_:/-])(?:doc|unit|company):[\p{L}\p{N}_:@/-]+(?:\.[\p{L}\p{N}_:@/-]+)*/gu;
+const citationMarker = "\u0000";
 const trailingClosers = /[\p{Pe}\p{Pf}"']+$/u;
-const terminal = /\p{Sentence_Terminal}$/u;
 // A short capitalized token is ambiguous even when ICU reports a break.
 // Count letters across internal periods so initials follow the same rule.
 const shortCapitalizedToken = /(?:^|[^\p{L}.'\u2019\u2010\u2011-])([\p{Lu}][\p{L}.]*)\.$/u;
-const ambiguousPeriod = /(?:(?:^|[^\p{L}])(?:\p{L}\.)*\p{L}|\.\.)\.$/iu;
 const incompleteLastWords = new Set(
     (
         "aboard about above across after against along alongside amid among around as at before behind below beneath beside besides between beyond by concerning considering despite down during except excluding following for from in including inside into like near of off on onto opposite outside over past per regarding round since than through throughout till to toward towards under underneath unlike until up upon versus via with within without " +
@@ -28,7 +26,7 @@ function ambiguousAbbreviation(text: string) {
     return token !== undefined && token.replaceAll(".", "").length <= 5;
 }
 
-function withoutMarkdownLinks(text: string) {
+function markMarkdownLinks(text: string) {
     let prose = "";
     let afterLink = 0;
     // Keep complete inline links out of the lexical check, including plain
@@ -45,7 +43,7 @@ function withoutMarkdownLinks(text: string) {
             else if (char === ")") depth--;
         }
         if (depth) continue;
-        prose += text.slice(afterLink, match.index);
+        prose += text.slice(afterLink, match.index) + citationMarker;
         afterLink = end;
     }
     return prose + text.slice(afterLink);
@@ -60,13 +58,18 @@ export function weeklyReviewSentenceRejection(
     text: string,
     frozenRefs: ReadonlySet<string> = new Set()
 ): SentenceRejection | undefined {
-    const withoutLinks = withoutMarkdownLinks(text);
-    const prose = knownCitations(withoutLinks, frozenRefs)
+    const markedLinks = markMarkdownLinks(text.replaceAll(citationMarker, ""));
+    const prose = knownCitations(markedLinks, frozenRefs)
         .reduceRight(
-            (value, citation) => value.slice(0, citation.start) + value.slice(citation.end),
-            withoutLinks
+            (value, citation) =>
+                value.slice(0, citation.start) + citationMarker + value.slice(citation.end),
+            markedLinks
         )
-        .replace(inlineMarkers, "")
+        .replace(inlineCitations, citationMarker)
+        .replace(/<[^<>\r\n]+>|[*_~\x60]+/gu, "")
+        // Treat separators between citation markers as part of the group.
+        // Parenthetical wrappers may surround individual refs or the group.
+        .replace(/(?:\(\s*)*\u0000(?:\s*\))*(?:\s*[,;]\s*(?:\(\s*)*\u0000(?:\s*\))*)*/gu, "")
         .replace(/\([\s,;|()]*\)/gu, "")
         .replace(/\s+([.!?。！？,;])(?=[\p{Pe}\p{Pf}"']*\s*$)/u, "$1")
         .trim()
@@ -84,10 +87,6 @@ export function weeklyReviewSentenceRejection(
 export function weeklyReviewTextIsComplete(text: string, frozenRefs?: ReadonlySet<string>) {
     return weeklyReviewSentenceRejection(text, frozenRefs) === undefined;
 }
-const numberedMarker =
-    /(?:^|[\r\n\u2028\u2029])\s*(?:(?:step|item)\s+)?\(?(?:\p{Nd}+(?:\.\p{Nd}+)*|[a-z])\)?[.)]$/iu;
-const lineBreak = /[\r\n\u2028\u2029]/u;
-
 function knownCitations(text: string, frozenRefs: ReadonlySet<string>) {
     return [...text.matchAll(citationGroups)].flatMap(match => {
         const refs = (match[1] ?? match[2] ?? match[0]).trim().split(/[\s,;|]+/u);
@@ -105,98 +104,4 @@ export function weeklyReviewStartsWithScopeQualifier(text: string): boolean {
     return /^(?:only\b|unless\b|except\b|subject to\b|provided\b|conditional\b|conditioned\b|contingent\b|limited to\b|restricted to\b|pending\b|until\b|if\b|but\b|however\b|yet\b|although\b|without\b|for (?:staging|testing|internal|demo)\b|(?:this|that|it|the approval)\s+(?:is|remains|applies|requires|does|only|must|cannot)\b)/i.test(
         text.trimStart()
     );
-}
-
-type SentenceFit = { text: string; dropped: number; removedRefs: string[] };
-
-/** Keep the longest original prefix that ends at a complete sentence. */
-export function inspectWeeklyReviewSentenceFit(
-    text: string,
-    limit: number,
-    frozenRefs: ReadonlySet<string>,
-    keepScopeQualifiers = false
-):
-    | { fit: SentenceFit; reason?: never }
-    | { fit?: never; reason: SentenceRejection | "over_limit" } {
-    // Mask citation groups at the same UTF-16 offsets. Trailing groups then
-    // belong to the previous sentence and citations inside prose cannot create
-    // false sentence boundaries.
-    const citations = knownCitations(text, frozenRefs);
-    let prose = "";
-    let afterCitation = 0;
-    for (const citation of citations) {
-        const gap = text.slice(afterCitation, citation.start);
-        prose +=
-            afterCitation > 0 && /^[\s,;|]+$/u.test(gap) && /[,;|]/u.test(gap)
-                ? gap.replace(/[,;|]/gu, " ")
-                : gap;
-        prose += " ".repeat(citation.end - citation.start);
-        afterCitation = citation.end;
-    }
-    prose += text.slice(afterCitation);
-    const segments = [...sentenceSegmenter.segment(prose)].filter(item => item.segment.trim());
-    const cuts: { offset: number; sentence: number }[] = [];
-    let sentence = 0;
-    let rejectedBoundary: SentenceRejection | undefined;
-    for (const [index, item] of segments.slice(0, -1).entries()) {
-        const segment = item.segment.trimEnd();
-        const end = segment.replace(trailingClosers, "");
-        const punctuation = item.index + segment.length;
-        const decimalContinuation =
-            /\p{Nd}\.$/u.test(end) && /^\s*\p{Nd}/u.test(prose.slice(punctuation));
-        const rejection = ambiguousPeriod.test(end)
-            ? "abbreviation_boundary"
-            : weeklyReviewSentenceRejection(text.slice(item.index, punctuation), frozenRefs);
-        if (!terminal.test(end) || rejection || numberedMarker.test(end) || decimalContinuation) {
-            if (rejection && punctuation <= limit && terminal.test(end))
-                rejectedBoundary ??= rejection;
-            continue;
-        }
-        sentence++;
-        const nextSegment = segments[index + 1]!;
-        if (keepScopeQualifiers && weeklyReviewStartsWithScopeQualifier(nextSegment.segment))
-            continue;
-        const next = nextSegment.index;
-        const between = citations.filter(
-            citation => citation.start >= punctuation && citation.end <= next
-        );
-        if (!between.length) {
-            cuts.push({ offset: next, sentence });
-            continue;
-        }
-        const first = between[0]!;
-        const last = between.at(-1)!;
-        if (lineBreak.test(text.slice(first.end, last.start))) continue;
-        const before = text.slice(punctuation, first.start);
-        const after = text.slice(last.end, next);
-        // Citation-only text on a line with a sentence attaches to that
-        // sentence. An adjacent group belongs to the preceding sentence.
-        if (!before || (!lineBreak.test(before) && lineBreak.test(after)))
-            cuts.push({ offset: next, sentence });
-        else if (lineBreak.test(before) && !lineBreak.test(after))
-            cuts.push({ offset: first.start, sentence });
-        // A space-separated citation between two sentences can support either.
-    }
-    for (const cut of cuts.reverse()) {
-        const prefix = text.slice(0, cut.offset).trimEnd();
-        if (prefix.trim().length <= limit)
-            return {
-                fit: {
-                    text: prefix,
-                    dropped: sentence - cut.sentence + 1,
-                    removedRefs: citations
-                        .filter(citation => citation.start >= cut.offset)
-                        .flatMap(citation => citation.refs),
-                },
-            };
-    }
-    return { reason: rejectedBoundary ?? "over_limit" };
-}
-
-export function fitWeeklyReviewSentences(
-    text: string,
-    limit: number,
-    frozenRefs: ReadonlySet<string>
-): SentenceFit | undefined {
-    return inspectWeeklyReviewSentenceFit(text, limit, frozenRefs).fit;
 }

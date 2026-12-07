@@ -212,24 +212,44 @@ describe("deterministic weekly review fitting", () => {
         ]);
     });
 
-    it("keeps an over-limit fact at a safe complete-sentence boundary", () => {
+    it("drops over-limit optional prose whole even when the first complete sentence fits", () => {
         const first = "The shipment passed inspection [required].";
         const longTail =
             "The workers recorded " + "routine details ".repeat(42) + "afterward [other].";
+        const retained = fact("Inspection records are available.", ["required"]);
         const raw = {
             ...report(),
-            topics: [topic([fact(first + " " + longTail, ["required", "other"])])],
+            topics: [
+                {
+                    ...topic([fact(first + " " + longTail, ["required", "other"]), retained]),
+                    conflicts: [
+                        fact("The logs disagree. " + longTail),
+                        fact("One log is unsigned."),
+                    ],
+                    unknowns: ["The reason is unknown. " + longTail, "Awaiting a signature."],
+                },
+            ],
         };
         const fit = fitWeeklyReview(raw, input);
-        expect((fit.result as typeof raw).topics[0]!.facts).toEqual([fact(first, ["required"])]);
+        expect((fit.result as typeof raw).topics[0]).toMatchObject({
+            facts: [retained],
+            conflicts: [fact("One log is unsigned.")],
+            unknowns: ["Awaiting a signature."],
+        });
         expect(fit.scalarRewriteFields).toEqual([]);
         expect(fit.record.dropped).toEqual([
-            { path: "$.topics[0].facts[0].refs", reason: "scalar_citations_dropped", count: 1 },
-            { path: "$.topics[0].facts[0].text", reason: "scalar_sentences_dropped", count: 1 },
+            { path: "topics[0].facts[0]", reason: "item_string_limit", count: 1 },
+            { path: "topics[0].conflicts[0]", reason: "item_string_limit", count: 1 },
+            { path: "topics[0].unknowns[0]", reason: "item_string_limit", count: 1 },
+        ]);
+        expect(fit.record.fitRejections).toEqual([
+            { path: "$.topics[0].facts[0].text", reason: "over_limit" },
+            { path: "$.topics[0].conflicts[0].text", reason: "over_limit" },
+            { path: "$.topics[0].unknowns[0]", reason: "over_limit" },
         ]);
         expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
     });
-    it("does not keep a fact if trimming would discard its scope qualifier or sole ref", () => {
+    it("drops over-limit facts with qualifiers or inline refs without rewriting either", () => {
         const tail = "Only for " + "specified staging systems ".repeat(26) + "during this check.";
         const orphan =
             "The workers recorded " + "routine details ".repeat(42) + "afterward [other].";
@@ -249,7 +269,7 @@ describe("deterministic weekly review fitting", () => {
         ]);
         expect(fit.record.fitRejections).toEqual([
             { path: "$.topics[0].facts[0].text", reason: "over_limit" },
-            { path: "$.topics[0].facts[1].text", reason: "schema" },
+            { path: "$.topics[0].facts[1].text", reason: "over_limit" },
         ]);
         expect(fit.scalarRewriteFields).toEqual([]);
     });
@@ -265,7 +285,7 @@ describe("deterministic weekly review fitting", () => {
         expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(false);
         expect(fit.result).toEqual(raw);
     });
-    it("keeps only whole sentences and their frozen inline citations", () => {
+    it("queues the full summary and preserves its frozen inline citations", () => {
         const firstRef = "doc:11@12";
         const secondRef = "unit:" + "a".repeat(64);
         const droppedRef = "doc:13@14";
@@ -280,20 +300,24 @@ describe("deterministic weekly review fitting", () => {
                 })),
             ],
         };
-        const kept = `Lead time improved [${firstRef}] by 0.5 days.[${firstRef}, ${secondRef}]`;
-        const dropped = `The backlog contains ${"an open shipment ".repeat(90)}[${droppedRef}]. [${droppedRef}]`;
-        const raw = { ...report(), summary: `${kept}\n${dropped} Final fallback.` };
+        const first = `Lead time improved [${firstRef}] by 0.5 days.[${firstRef}, ${secondRef}]`;
+        const following = `The backlog contains ${"an open shipment ".repeat(90)}[${droppedRef}]. [${droppedRef}]`;
+        const raw = { ...report(), summary: `${first}\n${following} Final fallback.` };
         const fit = fitWeeklyReview(raw, frozen);
-        expect(fit.result).toEqual({ ...raw, summary: kept });
-        expect(fit.requiredFields).toEqual([]);
-        expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(false);
-        expect(fit.record.dropped).toEqual([
-            { path: "$.summary", reason: "scalar_sentences_dropped", count: 2 },
+        expect(fit.result).toEqual(raw);
+        expect(fit.requiredFields).toEqual(["$.summary"]);
+        expect(fit.scalarRewriteFields).toEqual([
+            {
+                path: "$.summary",
+                limit: WEEKLY_REVIEW_TEXT_LIMITS.review.summary,
+                value: raw.summary,
+                reason: "over_limit",
+            },
         ]);
-        expect(fitWeeklyReview(fit.result, frozen).record.totalDropped).toBe(0);
+        expect(fit.record.dropped).toEqual([]);
     });
 
-    it("flags summary only if the first sentence cannot fit with its citation", () => {
+    it("passes the original summary to rewrite when its first citation exceeds the cap", () => {
         const citation = "[required]";
         const first = "a".repeat(WEEKLY_REVIEW_TEXT_LIMITS.review.summary - 1) + ".";
         const summary = `${first}${citation} Another complete sentence.`;
@@ -304,21 +328,29 @@ describe("deterministic weekly review fitting", () => {
         expect(fit.record.totalDropped).toBe(0);
     });
 
-    it("fits an overlong topic scalar without touching the facts or splitting an abbreviation", () => {
+    it("queues the staging-only qualification with the whole topic scalar and keeps its facts", () => {
         const item = fact();
-        const first = 'Dr. Smith confirmed the deadline moved by 0.5 days and said "Proceed."';
-        const whyNow = `${first} The team is reviewing ${"delivery requirements ".repeat(12)}now.`;
+        const whyNow =
+            "The migration is approved. That approval is limited to staging and " +
+            "covers the data copy, backup verification, and rollback rehearsal only while the " +
+            "designated reviewers are available to witness each operation.";
         const raw = { ...report(), topics: [{ ...topic([item]), whyNow }] };
         const fit = fitWeeklyReview(raw, input);
         const result = fit.result as typeof raw;
-        expect(result.topics[0]!.whyNow).toBe(first);
-        expect(fit.record.topicFits).toEqual([{ index: 0, trimmed: true, outcome: "kept" }]);
+        expect(result.topics[0]!.whyNow).toBe(whyNow);
+        expect(fit.record.topicFits).toEqual([{ index: 0, trimmed: false, outcome: "kept" }]);
+        expect(fit.scalarRewriteFields).toEqual([
+            {
+                path: "$.topics[0].whyNow",
+                limit: WEEKLY_REVIEW_TEXT_LIMITS.topic.whyNow,
+                value: whyNow,
+                reason: "over_limit",
+            },
+        ]);
         expect(result.topics[0]!.facts[0]).toBe(item);
         expect(raw.topics[0]!.whyNow).toBe(whyNow);
         expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
-        expect(fit.record.dropped).toEqual([
-            { path: "$.topics[0].whyNow", reason: "scalar_sentences_dropped", count: 1 },
-        ]);
+        expect(fit.record.dropped).toEqual([]);
     });
 
     it("does not treat a newline or honorific inside an overlong first sentence as a cut", () => {
@@ -339,21 +371,9 @@ describe("deterministic weekly review fitting", () => {
                 refs
             )
         ).toEqual([ref]);
-        const sources = [...input.sources, { ref, purpose: "retrieved", text: "Evidence." }];
-        const tail = `The operator recorded ${"delivery details ".repeat(90)}at the depot.`;
-        const first = `Delivery completed.${ref}`;
-        expect(
-            fitWeeklyReview({ ...report(), summary: `${first} ${tail}` }, { sources }).result
-        ).toMatchObject({ summary: first });
-        expect(
-            fitWeeklyReview(
-                { ...report(), summary: `Delivery completed.\n${ref} ${tail}` },
-                { sources }
-            ).result
-        ).toMatchObject({ summary: "Delivery completed." });
     });
 
-    it("uses summary fallback when a space-separated cite could belong to the next sentence", () => {
+    it("keeps ambiguous citation placement intact when queuing the summary", () => {
         const summary = `Delivery completed. [[required]] The operator recorded ${"delivery details ".repeat(90)}at the depot.`;
         const fit = fitWeeklyReview({ ...report(), summary }, input);
         expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(true);
@@ -361,7 +381,7 @@ describe("deterministic weekly review fitting", () => {
         expect(fit.record.totalDropped).toBe(0);
     });
 
-    it("only removes structured refs exclusively assigned inline to removed prose", () => {
+    it("keeps structured refs with the original recommendation while queuing its prose", () => {
         const kept = "Proceed with walkthrough [required].";
         const call = `${kept} Then discuss ${"open risks ".repeat(24)}with the operator [other].`;
         const recommendation = {
@@ -384,14 +404,19 @@ describe("deterministic weekly review fitting", () => {
         };
         const fit = fitWeeklyReview(raw, input);
         expect(fit.result).toMatchObject({
-            topics: [{ recommendation: { call: kept, refs: ["required", "watched"] } }],
+            topics: [{ recommendation }],
             keyFigures: [],
         });
-        expect(fit.record.dropped).toContainEqual({
-            path: "$.topics[0].recommendation.refs",
-            count: 1,
-            reason: "scalar_citations_dropped",
-        });
+        expect(fit.scalarRewriteFields).toMatchObject([
+            {
+                path: "$.topics[0].recommendation.call",
+                value: call,
+                reason: "over_limit",
+            },
+        ]);
+        expect(fit.record.dropped).toEqual([
+            { path: "keyFigures[0]", count: 1, reason: "item_string_limit" },
+        ]);
         expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
         expect(fit.record.fitRejections).toContainEqual({
             path: "$.keyFigures[0].label",
@@ -637,5 +662,47 @@ describe("scalar rewrite patches", () => {
                 scalarRewrite: { path: "$.summary", status: "private" },
             })
         ).not.toHaveProperty("scalarRewrite");
+    });
+
+    it("bounds the rewrite journal and keeps only structural metadata for a dropped topic", () => {
+        const record = { dropped: [], counts: {}, totalDropped: 0, truncated: false };
+        const summary = {
+            attempt: 1,
+            path: "$.summary",
+            status: "applied",
+            reason: "private response",
+            text: "private draft",
+            topicDropped: true,
+            topicIndex: 0,
+        };
+        const droppedTopic = {
+            attempt: 2,
+            path: "$.topics[0].whyNow",
+            status: "failed",
+            reason: "over_limit",
+            topicDropped: true,
+            topicIndex: 4,
+        };
+        const sanitized = sanitizeWeeklyReviewFitRecord({
+            ...record,
+            scalarRewrites: [
+                summary,
+                { ...droppedTopic, text: "private response" },
+                { ...droppedTopic, attempt: 3, path: "private path" },
+                { ...droppedTopic, attempt: 3, path: "$.topics[1].whyNow" },
+            ],
+        });
+        expect(sanitized).toEqual({
+            ...record,
+            truncated: true,
+            scalarRewrites: [{ attempt: 1, path: "$.summary", status: "applied" }, droppedTopic],
+        });
+        expect(JSON.stringify(sanitized)).not.toContain("private");
+        expect(
+            sanitizeWeeklyReviewFitRecord({
+                ...record,
+                scalarRewrites: [{ ...droppedTopic, attempt: 4 }],
+            })
+        ).not.toHaveProperty("scalarRewrites");
     });
 });

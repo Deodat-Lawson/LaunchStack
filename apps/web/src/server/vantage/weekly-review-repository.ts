@@ -17,11 +17,13 @@ import {
     sanitizeWeeklyReviewShape,
     sanitizeWeeklyReviewFitRecord,
     sanitizeWeeklyReviewRecoveryRecord,
+    sanitizeWeeklyReviewRecoveryStep,
     weeklyReviewEvaluation,
     weeklyReviewAdmissionBytes,
     validateScopedWeeklyReviewInput,
     type WeeklyReviewV21,
     type WeeklyReviewInput,
+    type WeeklyReviewRecoveryStep,
 } from "@launchstack/pipelines/vantage/weekly-review-v21";
 import {
     REVIEW_RUN_LIMIT_MS,
@@ -115,17 +117,14 @@ const scalarText = (value: unknown): string => {
     throw new WeeklyReviewConflict("review_storage_corrupt", 500);
 };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const RecoveryStepSchema = z
-    .object({
-        generation: z.union([z.literal(1), z.literal(2)]),
-        revision: z.union([z.literal(0), z.literal(1)]),
-        stage: z.enum(["generation", "format_repair", "judge"]),
-        judgeAttempt: z.union([z.literal(1), z.literal(2)]).optional(),
-    })
-    .strict()
-    .refine(step => (step.stage === "judge") === (step.judgeAttempt !== undefined));
-type RecoveryStep = z.infer<typeof RecoveryStepSchema>;
+type RecoveryStep = WeeklyReviewRecoveryStep;
+function parseRecoveryStep(value: unknown): RecoveryStep {
+    const step = sanitizeWeeklyReviewRecoveryStep(value);
+    if (!step) throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
+    return step;
+}
 const recoverySlot = (step: RecoveryStep) => (step.generation - 1) * 2 + step.revision + 1;
+const recoveryOrdinal = (step: RecoveryStep) => step.scalarAttempt ?? step.judgeAttempt ?? 1;
 const recoverySelfErrors = new Set([
     "invalid-judgment",
     "judge_schema_invalid",
@@ -435,7 +434,7 @@ export function createWeeklyReviewRepository(
                     row.settled_at == null ||
                     (Number(row.recovery_slot) === slot &&
                         row.stage === step.stage &&
-                        Number(row.attempt_ordinal) === (step.judgeAttempt ?? 1))
+                        Number(row.attempt_ordinal) === recoveryOrdinal(step))
             )
         )
             conflict();
@@ -506,13 +505,35 @@ export function createWeeklyReviewRepository(
         }
         const generation = current.find(row => row.stage === "generation");
         if (!generation || semantic(generation).physical !== "success") conflict();
+        const generationOutcome = storedJson(generation?.outcome) as {
+            compactionRepair?: { outcome?: string };
+            deterministicFit?: unknown;
+        } | null;
+        const repairs = current.filter(row => row.stage === "format_repair");
+        const scalarOrdinal = (row: Record<string, unknown>) =>
+            sanitizeWeeklyReviewRecoveryStep(storedJson(row.recovery_step))?.scalarAttempt;
         if (step.stage === "format_repair") {
-            const outcome = storedJson(generation?.outcome) as {
-                compactionRepair?: { outcome?: string };
-            } | null;
+            if (generationOutcome?.compactionRepair?.outcome !== "attempted") conflict();
+            const ordinal = step.scalarAttempt;
+            if (ordinal === undefined) {
+                if (current.some(row => row.stage !== "generation")) conflict();
+                return;
+            }
+            // Each ordinal is claimed under the run lock across all recovery slots.
+            // A skipped ordinal may denote a request that did not reach the wire.
             if (
-                current.some(row => row.stage !== "generation") ||
-                outcome?.compactionRepair?.outcome !== "attempted"
+                Number(last?.recovery_slot) !== slot ||
+                current.some(row => row.stage === "judge") ||
+                prior.some(row => (scalarOrdinal(row) ?? 0) >= ordinal) ||
+                repairs.some(row => {
+                    const { codes } = semantic(row);
+                    return (
+                        scalarOrdinal(row) === undefined ||
+                        !codes ||
+                        codes.some(code => recoveryStopCodes.has(code))
+                    );
+                }) ||
+                semantic(generation).codes?.some(code => recoveryStopCodes.has(code))
             )
                 conflict();
         } else {
@@ -538,13 +559,56 @@ export function createWeeklyReviewRepository(
                 )
                     conflict();
             } else if (current.some(row => row.stage === "judge")) conflict();
-            const repaired = current.find(row => row.stage === "format_repair");
-            if (
-                repaired &&
-                (semantic(repaired).physical !== "success" || semantic(repaired).codes?.length)
-            )
-                conflict();
-            if (!repaired && semantic(generation).codes?.length) conflict();
+            if (repairs.some(row => scalarOrdinal(row) !== undefined)) {
+                // A failed scalar can be salvaged only when fitting removed
+                // that optional topic before the candidate was validated.
+                const fit = sanitizeWeeklyReviewFitRecord(generationOutcome?.deterministicFit);
+                const compactionOutcome = generationOutcome?.compactionRepair?.outcome;
+                if (
+                    Number(last?.recovery_slot) !== slot ||
+                    !fit?.scalarRewrites?.length ||
+                    (compactionOutcome !== "succeeded" && compactionOutcome !== "failed") ||
+                    semantic(generation).codes?.some(code => recoveryStopCodes.has(code))
+                )
+                    conflict();
+                for (const repair of repairs) {
+                    const ordinal = scalarOrdinal(repair);
+                    const attempts = fit?.scalarRewrites?.filter(
+                        entry => entry.attempt === ordinal
+                    );
+                    if (ordinal === undefined || attempts?.length !== 1) conflict();
+                    const entry = attempts?.[0];
+                    const { physical, codes } = semantic(repair);
+                    if (!codes || codes.some(code => recoveryStopCodes.has(code))) conflict();
+                    if (entry?.status === "applied") {
+                        if (physical !== "success" || codes?.length !== 0) conflict();
+                    } else if (
+                        entry?.status !== "failed" ||
+                        !entry.topicDropped ||
+                        !/^\$\.topics\[\d+\]\./.test(entry.path) ||
+                        !codes?.length ||
+                        !fit?.topicFits?.some(
+                            topic =>
+                                topic.index === entry.topicIndex &&
+                                topic.outcome === "dropped_rewrite_failed"
+                        ) ||
+                        !fit.dropped.some(
+                            topic =>
+                                topic.path === `topics[${entry.topicIndex}]` &&
+                                topic.reason === "topic_scalar_rewrite_failed"
+                        )
+                    )
+                        conflict();
+                }
+            } else {
+                const repaired = repairs[0];
+                if (
+                    repaired &&
+                    (semantic(repaired).physical !== "success" || semantic(repaired).codes?.length)
+                )
+                    conflict();
+                if (!repaired && semantic(generation).codes?.length) conflict();
+            }
         }
     }
     async function assertGenerationAnnotation(
@@ -1393,7 +1457,7 @@ export function createWeeklyReviewRepository(
             return runTransaction(actor, id, async query => {
                 const row = await rowFor(query, actor, id, true);
                 const recovery =
-                    recoveryStep === undefined ? undefined : RecoveryStepSchema.parse(recoveryStep);
+                    recoveryStep === undefined ? undefined : parseRecoveryStep(recoveryStep);
                 if (
                     recovery &&
                     (recovery.stage === "judge" ? kind !== "judge" : kind !== "generation")
@@ -1444,11 +1508,11 @@ export function createWeeklyReviewRepository(
                 const recovery =
                     input.recoveryStep === undefined
                         ? undefined
-                        : RecoveryStepSchema.parse(input.recoveryStep);
+                        : parseRecoveryStep(input.recoveryStep);
                 if (
                     recovery &&
                     (recovery.stage !== input.stage ||
-                        input.attempt !== (recovery.judgeAttempt ?? 1) ||
+                        input.attempt !== recoveryOrdinal(recovery) ||
                         row.retrieval_mode !== "topic_first")
                 )
                     throw new WeeklyReviewConflict("invalid_provider_attempt", 400);
@@ -1660,7 +1724,7 @@ export function createWeeklyReviewRepository(
             attemptId: string,
             input: { step: RecoveryStep; codes: readonly string[] }
         ): Promise<void> {
-            const step = RecoveryStepSchema.parse(input.step);
+            const step = parseRecoveryStep(input.step);
             const validCodes = new Set<string>(WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES);
             if (input.codes.length > 64 || input.codes.some(code => !validCodes.has(code)))
                 throw new WeeklyReviewConflict("invalid_provider_attempt", 400);

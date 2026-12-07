@@ -112,6 +112,7 @@ const manifest = {
                 "20261206000013_vantage_bounded_recovery",
                 "20261206000015_vantage_provider_attempt_reserved_maximum",
                 "20261206000016_vantage_task_attempt_context",
+                "20261206000022_vantage_scalar_rewrite_attempts",
             ]) {
                 const migration = readFileSync(resolve(`drizzle/${tag}.sql`), "utf8");
                 for (const statement of migration.split("--> statement-breakpoint"))
@@ -241,7 +242,7 @@ const manifest = {
     function recoveryStart(id: string, step: RecoveryStep, request = repository) {
         return request.beginProviderAttempt(actor, id, {
             stage: step.stage,
-            attempt: step.judgeAttempt ?? 1,
+            attempt: step.scalarAttempt ?? step.judgeAttempt ?? 1,
             recoveryStep: step,
             snapshotHash: "recovery-snapshot",
             expectedActiveId: null,
@@ -262,6 +263,207 @@ const manifest = {
         });
         await repository.recordProviderRecoveryOutcome(actor, id, attempt, { step, codes });
     }
+
+    const originalGeneration = { generation: 1, revision: 0, stage: "generation" } as const;
+    const originalJudge = { ...originalGeneration, stage: "judge", judgeAttempt: 1 } as const;
+    const scalarStep = (scalarAttempt: number, generation: 1 | 2 = 1): RecoveryStep => ({
+        generation,
+        revision: 0,
+        stage: "format_repair",
+        scalarAttempt,
+    });
+    const compaction = {
+        classes: ["schema_size"],
+        before: { bytes: 4200, topicCount: 2, keyFigureCount: 0, topics: [], textLengths: {} },
+        outcome: "attempted",
+    } as const;
+
+    async function startScalarGeneration(id: string, step: RecoveryStep = originalGeneration) {
+        const generation = await recoveryStart(id, step);
+        await recoveryFinish(id, generation, step, ["generation_output_schema_invalid"]);
+        await repository.recordCompactionRepair(actor, id, generation, compaction);
+        return generation;
+    }
+
+    it("reserves and settles three distinct scalar repairs before Judge, under the existing lock", async () => {
+        const id = await recoveryRun();
+        const generation = await startScalarGeneration(id);
+        const first = scalarStep(1);
+        const concurrent = await Promise.allSettled([
+            recoveryStart(id, first),
+            recoveryStart(id, first, otherRequest),
+        ]);
+        const winners = concurrent.filter(result => result.status === "fulfilled");
+        expect(winners).toHaveLength(1);
+        await expect(recoveryStart(id, scalarStep(2))).rejects.toThrow(
+            "dispatch_already_reserved_or_invalid_order"
+        );
+        await recoveryFinish(id, winners[0]!.value, first);
+        for (const ordinal of [2, 3]) {
+            const step = scalarStep(ordinal);
+            await recoveryFinish(id, await recoveryStart(id, step), step);
+        }
+        await expect(recoveryStart(id, scalarStep(3))).rejects.toThrow(
+            "dispatch_already_reserved_or_invalid_order"
+        );
+        await expect(recoveryStart(id, scalarStep(4))).rejects.toThrow("invalid_provider_attempt");
+        await expect(recoveryStart(id, originalJudge)).rejects.toThrow(
+            "dispatch_already_reserved_or_invalid_order"
+        );
+        await repository.recordDeterministicFit(actor, id, generation, {
+            counts: {},
+            dropped: [],
+            totalDropped: 0,
+            truncated: false,
+            scalarRewrites: ["$.summary", "$.topics[0].whyNow", "$.topics[1].title"].map(
+                (path, index) => ({ path, attempt: index + 1, status: "applied" })
+            ),
+        });
+        await repository.recordCompactionRepair(actor, id, generation, {
+            ...compaction,
+            outcome: "succeeded",
+        });
+        await recoveryFinish(id, await recoveryStart(id, originalJudge), originalJudge);
+        const rows = await sql.unsafe(
+            `SELECT attempt_ordinal, recovery_step, outcome FROM ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts
+              WHERE run_id=$1 AND stage='format_repair' ORDER BY attempt_ordinal`,
+            [id]
+        );
+        expect(rows.map(row => row.attempt_ordinal)).toEqual([1, 2, 3]);
+        expect(rows.map(row => row.outcome.recovery.step)).toEqual(
+            [1, 2, 3].map(n => scalarStep(n))
+        );
+    });
+
+    it("keeps scalar ordinals monotone across Generation recovery and rejects invalid direct writes", async () => {
+        const id = await recoveryRun();
+        await startScalarGeneration(id);
+        const second = scalarStep(2);
+        await recoveryFinish(id, await recoveryStart(id, second), second, [
+            "compaction_repair_failed",
+        ]);
+        await startScalarGeneration(id, { ...originalGeneration, generation: 2 });
+        for (const ordinal of [1, 2]) {
+            await expect(recoveryStart(id, scalarStep(ordinal, 2))).rejects.toThrow(
+                "dispatch_already_reserved_or_invalid_order"
+            );
+        }
+        const directClaim = (ordinal: number) =>
+            sql.unsafe(
+                `INSERT INTO ${schema}.pdr_ai_v2_vantage_weekly_review_provider_attempts
+                 (id,run_id,company_id,owner_id,stage,attempt_ordinal,recovery_slot,recovery_step)
+             VALUES($1,$2,1,$3,'format_repair',$4,3,$5::jsonb)`,
+                [
+                    randomUUID(),
+                    id,
+                    actor.userId,
+                    ordinal,
+                    sql.typed(JSON.stringify(scalarStep(ordinal, 2)), 25),
+                ]
+            );
+        await expect(directClaim(2)).rejects.toMatchObject({
+            code: "23505",
+            constraint_name: "vantage_review_scalar_rewrite_once",
+        });
+        await expect(directClaim(4)).rejects.toMatchObject({
+            code: "23514",
+            constraint_name: "vantage_review_recovery_slot",
+        });
+        const third = scalarStep(3, 2);
+        await recoveryFinish(id, await recoveryStart(id, third), third);
+    });
+
+    it.each([
+        {
+            title: "optional topic removed",
+            path: "$.topics[0].whyNow",
+            dropped: true,
+            code: "scalar_rewrite_failed",
+            admit: true,
+        },
+        {
+            title: "optional topic retained",
+            path: "$.topics[0].whyNow",
+            dropped: false,
+            code: "scalar_rewrite_failed",
+            admit: false,
+        },
+        {
+            title: "required summary failed",
+            path: "$.summary",
+            dropped: false,
+            code: "summary_rewrite_failed",
+            admit: false,
+        },
+        {
+            title: "semantic deadline stop",
+            path: "$.topics[0].whyNow",
+            dropped: true,
+            code: "review_deadline_exceeded",
+            admit: false,
+        },
+    ])(
+        "reserves Judge after a failed scalar only when safe: $title",
+        async ({ path, dropped, code, admit }) => {
+            const id = await recoveryRun();
+            const generation = await startScalarGeneration(id);
+            const step = scalarStep(1);
+            await recoveryFinish(id, await recoveryStart(id, step), step, [code]);
+            await repository.recordCompactionRepair(actor, id, generation, {
+                ...compaction,
+                outcome: "failed",
+            });
+            await repository.recordDeterministicFit(actor, id, generation, {
+                dropped: dropped
+                    ? [{ path: "topics[0]", reason: "topic_scalar_rewrite_failed", count: 1 }]
+                    : [],
+                counts: dropped ? { topic_scalar_rewrite_failed: 1 } : {},
+                totalDropped: Number(dropped),
+                truncated: false,
+                topicFits: [
+                    {
+                        index: 0,
+                        trimmed: false,
+                        outcome: dropped ? "dropped_rewrite_failed" : "kept",
+                    },
+                ],
+                scalarRewrites: [
+                    {
+                        path,
+                        attempt: 1,
+                        status: "failed",
+                        reason: "over_limit",
+                        ...(dropped ? { topicDropped: true, topicIndex: 0 } : {}),
+                    },
+                ],
+            });
+            if (admit)
+                await expect(recoveryStart(id, originalJudge)).resolves.toEqual(expect.any(String));
+            else
+                await expect(recoveryStart(id, originalJudge)).rejects.toThrow(
+                    "dispatch_already_reserved_or_invalid_order"
+                );
+        }
+    );
+
+    it("stops further scalar claims after authority revocation or the review deadline", async () => {
+        const id = await recoveryRun();
+        await startScalarGeneration(id);
+        const first = scalarStep(1);
+        await recoveryFinish(id, await recoveryStart(id, first), first);
+        const denied = createWeeklyReviewRepository(database, async () => {
+            throw new WeeklyReviewConflict("source_access_denied", 403);
+        });
+        await expect(recoveryStart(id, scalarStep(2), denied)).rejects.toThrow(
+            "source_access_denied"
+        );
+        await sql.unsafe(
+            `UPDATE ${schema}.pdr_ai_v2_vantage_weekly_review_runs
+                SET exploration_deadline_at=clock_timestamp()-interval '10 minutes' WHERE id=$1`,
+            [id]
+        );
+        await expect(recoveryStart(id, scalarStep(2))).rejects.toThrow("review_deadline_exceeded");
+    });
 
     it("serializes recovery claims and rejects a duplicate at both repository and index boundaries", async () => {
         const id = await recoveryRun();

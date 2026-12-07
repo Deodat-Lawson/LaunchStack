@@ -201,13 +201,17 @@ export async function generateWeeklyReview(
     const { context, preparationDeadlineAt: rankingDeadlineAt } = await prepareTopicRankingContext(
         async rankingDeadline => {
             let contextTimer: ReturnType<typeof setTimeout> | undefined;
-            const deadline = rankingDeadline === undefined
-                ? gatheringDeadlineAt
-                : Math.min(rankingDeadline, Date.now() + GATHER_CONTEXT_LIMIT_MS);
-            const timeout = () => new WeeklyReviewConflict(
-                deadline === rankingDeadline ? "topic_digest_failed:timeout" : "review_deadline_exceeded",
-                503
-            );
+            const deadline =
+                rankingDeadline === undefined
+                    ? gatheringDeadlineAt
+                    : Math.min(rankingDeadline, Date.now() + GATHER_CONTEXT_LIMIT_MS);
+            const timeout = () =>
+                new WeeklyReviewConflict(
+                    deadline === rankingDeadline
+                        ? "topic_digest_failed:timeout"
+                        : "review_deadline_exceeded",
+                    503
+                );
             const collected = await Promise.race([
                 authority.collectWeeklyReviewContext(actor, args.weekStart, identity, {
                     provider: topicProvider,
@@ -217,7 +221,10 @@ export async function generateWeeklyReview(
                     carryover: query => repository.topicCarryover(query, actor, args.weekStart),
                 }),
                 new Promise<never>((_, reject) => {
-                    contextTimer = setTimeout(() => reject(timeout()), Math.max(0, deadline - Date.now()));
+                    contextTimer = setTimeout(
+                        () => reject(timeout()),
+                        Math.max(0, deadline - Date.now())
+                    );
                 }),
             ]).finally(() => clearTimeout(contextTimer));
             if (Date.now() >= deadline) throw timeout();
@@ -252,7 +259,8 @@ export async function generateWeeklyReview(
     );
     if (!reserved.created) return replay(reserved);
     input.candidateId = reserved.id;
-    const preparationDeadlineAt = rankingDeadlineAt ?? Date.now() + REVIEW_DIGEST_PREPARATION_LIMIT_MS;
+    const preparationDeadlineAt =
+        rankingDeadlineAt ?? Date.now() + REVIEW_DIGEST_PREPARATION_LIMIT_MS;
     // Only exploration, generation, Judge, and admission spend this clock.
     let runDeadlineAt = Number.POSITIVE_INFINITY;
     let failureStage: WeeklyReviewFailureStage = "prepare";
@@ -274,7 +282,7 @@ export async function generateWeeklyReview(
     let activeProviderStage: WeeklyReviewProviderStage | undefined;
     const completedRecoveryAttempts = new Map<string, string>();
     const recoveryKey = (step: WeeklyReviewRecoveryStep) =>
-        `${step.generation}:${step.revision}:${step.stage}:${step.judgeAttempt ?? 1}`;
+        `${step.generation}:${step.revision}:${step.stage}:${step.scalarAttempt ?? step.judgeAttempt ?? 1}`;
     const recordDispatchRefusal = (step: WeeklyReviewRecoveryStep, error: unknown) => {
         const code = safeWeeklyReviewFailureCode(
             error instanceof WeeklyReviewConflict
@@ -357,7 +365,7 @@ export async function generateWeeklyReview(
                     await authorizeStep(kind === "digest" ? "digest" : "provider");
                 const attemptId = await repository.beginProviderAttempt(current, reserved.id, {
                     stage: kind,
-                    attempt: step?.stage === "judge" ? (step.judgeAttempt ?? 1) : info.attempt,
+                    attempt: step?.scalarAttempt ?? step?.judgeAttempt ?? info.attempt,
                     ...(step ? { recoveryStep: step } : {}),
                     messageBytes: info.messageBytes,
                     reservedMaximumUsd: info.reservedMaximumUsd,

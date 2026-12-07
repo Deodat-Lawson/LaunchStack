@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { fitWeeklyReview } from "./weekly-review-fit";
 
-describe("required scalar completion routing", () => {
+describe("required scalar rewrite routing", () => {
     it.each([
+        "The migration is approved.",
         "We spoke to Det.",
         "The report was prepared by.",
         "The report was written according to.",
-    ])("routes an incomplete retained prefix to the bounded rewrite: %s", prefix => {
+    ])("routes the complete over-limit field to the bounded rewrite: %s", prefix => {
         const whyNow =
-            prefix + " Nguyen supplied the details " + "before the review ".repeat(12) + ".";
+            prefix +
+            " That approval applies only to staging systems " +
+            "with the specified control ".repeat(10) +
+            ".";
         const raw = {
             headline: "Headline",
             brief: "Brief",
@@ -16,7 +20,7 @@ describe("required scalar completion routing", () => {
             keyFigures: [],
             topics: [
                 {
-                    title: "Topic",
+                    title: "Follow up with Dr.",
                     facts: [{ text: "A supported fact", refs: ["source"] }],
                     conflicts: [],
                     unknowns: [],
@@ -26,7 +30,7 @@ describe("required scalar completion routing", () => {
                     decisionQuestion: "Decide?",
                     rationale: "Reason",
                     proposedNextStep: "",
-                    proposedOwner: null,
+                    proposedOwner: "Atty.",
                     proposedDue: null,
                     helpRequested: null,
                 },
@@ -40,9 +44,10 @@ describe("required scalar completion routing", () => {
                 path: "$.topics[0].whyNow",
                 limit: 160,
                 value: whyNow,
-                reason: prefix.endsWith("Det.") ? "abbreviation_boundary" : "incomplete_ending",
+                reason: "over_limit",
             },
         ]);
-        expect((fit.result as typeof raw).topics[0]!.whyNow).toBe(whyNow);
+        expect(fit.result).toEqual(raw);
+        expect(fit.record.dropped).toEqual([]);
     });
 });

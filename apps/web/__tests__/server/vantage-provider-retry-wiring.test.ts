@@ -90,6 +90,7 @@ function fixture(
         | "typed"
         | "repair"
         | "format_repair"
+        | "scalar_recovery"
         | "recovery"
         | "recovery_revoke"
         | "recovery_deadline"
@@ -156,7 +157,12 @@ function fixture(
                 info: {
                     stage: string;
                     attempt: number;
-                    recoveryStep?: { generation: number; revision: number; judgeAttempt?: number };
+                    recoveryStep?: {
+                        generation: number;
+                        revision: number;
+                        judgeAttempt?: number;
+                        scalarAttempt?: number;
+                    };
                 }
             ) => {
                 if (mode === "recovery_revoke" && info.recoveryStep?.revision === 1)
@@ -236,6 +242,7 @@ function fixture(
     });
     jest.mocked(runWeeklyReviewV21).mockImplementation(async (_input, ports) => {
         if (
+            mode === "scalar_recovery" ||
             mode === "recovery" ||
             mode === "recovery_revoke" ||
             mode === "recovery_deadline" ||
@@ -263,6 +270,18 @@ function fixture(
                 await ports.recovery!.onOutcome(step, codes);
             };
             await call({ generation: 1, revision: 0, stage: "generation" });
+            if (mode === "scalar_recovery") {
+                for (const scalarAttempt of [1, 2, 3]) {
+                    await call({
+                        generation: 1,
+                        revision: 0,
+                        stage: "format_repair",
+                        scalarAttempt,
+                    });
+                }
+                await call({ generation: 1, revision: 0, stage: "judge", judgeAttempt: 1 });
+                return { report: { topics: [] }, evidence: {} } as never;
+            }
             await call({ generation: 1, revision: 0, stage: "judge", judgeAttempt: 1 }, [
                 "judge_evidence_quote_invalid",
             ]);
@@ -514,6 +533,36 @@ it("journals each explicit recovery call once and revalidates later calls agains
         expect((accepted[2] as { deadlineAt: number }).deadlineAt).toBeLessThanOrEqual(
             started + 300_100
         );
+    } finally {
+        f.restore();
+    }
+});
+it("keeps each scalar send and outcome on its own recovered provider attempt", async () => {
+    const f = fixture("scalar_recovery");
+    try {
+        await expect(f.run()).resolves.toEqual({ id: "run" });
+        const sends = f.repository.beginProviderAttempt.mock.calls
+            .map(call => call[2])
+            .filter(attempt => attempt.stage === "format_repair");
+        expect(sends.map(attempt => attempt.attempt)).toEqual([1, 2, 3]);
+        expect(sends.map(attempt => attempt.recoveryStep?.scalarAttempt)).toEqual([1, 2, 3]);
+        const outcomes = f.repository.recordProviderRecoveryOutcome.mock.calls.map(call =>
+            call.slice(2)
+        );
+        for (const ordinal of [1, 2, 3]) {
+            expect(outcomes).toContainEqual([
+                `format_repair-${ordinal}-1-0`,
+                {
+                    step: {
+                        generation: 1,
+                        revision: 0,
+                        stage: "format_repair",
+                        scalarAttempt: ordinal,
+                    },
+                    codes: [],
+                },
+            ]);
+        }
     } finally {
         f.restore();
     }

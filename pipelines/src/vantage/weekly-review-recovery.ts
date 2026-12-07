@@ -4,6 +4,7 @@ import {
     type WeeklyReviewDiagnosticSnapshot,
     type WeeklyReviewRuleCode,
 } from "./weekly-review-diagnostics";
+import { WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT } from "./weekly-review-text-limits";
 
 const stepSchema = z
     .object({
@@ -11,20 +12,20 @@ const stepSchema = z
         revision: z.union([z.literal(0), z.literal(1)]),
         stage: z.enum(["generation", "format_repair", "judge"]),
         judgeAttempt: z.union([z.literal(1), z.literal(2)]).optional(),
+        scalarAttempt: z.number().int().min(1).max(WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT).optional(),
     })
     .strict();
 export type WeeklyReviewRecoveryStep = z.infer<typeof stepSchema>;
+const validStepOrder = (step: WeeklyReviewRecoveryStep) =>
+    (step.stage === "judge") === (step.judgeAttempt !== undefined) &&
+    (step.scalarAttempt === undefined || step.stage === "format_repair");
+// The scalar sequence can add two more records than a generic repair in a slot.
+const maximumRecoverySteps = 15 + WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT;
 export function sanitizeWeeklyReviewRecoveryStep(
     value: unknown
 ): WeeklyReviewRecoveryStep | undefined {
     const parsed = stepSchema.safeParse(value);
-    if (
-        !parsed.success ||
-        (parsed.data.stage === "judge"
-            ? parsed.data.judgeAttempt === undefined
-            : parsed.data.judgeAttempt !== undefined)
-    )
-        return undefined;
+    if (!parsed.success || !validStepOrder(parsed.data)) return undefined;
     return parsed.data;
 }
 export interface WeeklyReviewRecoveryRecord {
@@ -50,12 +51,16 @@ export function sanitizeWeeklyReviewRecoveryRecord(
         .object({
             steps: z
                 .array(
-                    stepSchema.extend({
-                        codes: z.array(z.enum(WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES)).max(64),
-                    })
+                    stepSchema
+                        .extend({
+                            codes: z.array(z.enum(WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES)).max(64),
+                        })
+                        .refine(validStepOrder)
                 )
-                .max(16),
-            accepted: stepSchema.optional(),
+                .max(maximumRecoverySteps),
+            accepted: stepSchema
+                .refine(step => step.stage === "judge" && validStepOrder(step))
+                .optional(),
             timedOut: z.boolean().optional(),
         })
         .strict()

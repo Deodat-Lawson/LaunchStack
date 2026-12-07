@@ -208,6 +208,79 @@ describe("closed numeric grammar and arithmetic", () => {
             }
         }
     );
+    const rangeEndpointPairs = [
+        [
+            ["3", [3]],
+            ["4", [4]],
+        ],
+        [
+            ["($4)", [-4]],
+            ["($3)", [-3]],
+        ],
+        [
+            ["($4)", [-4]],
+            ["3 USD", [3]],
+        ],
+        [
+            ["( $4\u00a0)", [-4]],
+            ["3 USD", [3]],
+        ],
+        [
+            ["USD 3", [3]],
+            ["($4)", [-4]],
+        ],
+        [
+            ["3 million EUR", [3, 3000000]],
+            ["4\u202fk USD", [4, 4000]],
+        ],
+        [
+            ["1.5\u00a0%", [1.5]],
+            ["2.5 percent", [2.5]],
+        ],
+        [
+            ["\u22123.5", [-3.5]],
+            ["-.5", [-0.5]],
+        ],
+    ] as const;
+    const rangeConnectors = [
+        ["en dash", "", "\u2013"],
+        ["em dash", "", " \u2014 "],
+        ["hyphen", "", "-"],
+        ["spaced hyphen", "", " - "],
+        ["to", "", " to "],
+        ["through", "", "\u00a0Through\u202f"],
+        ["between and", "Between ", " and "],
+    ] as const;
+    it.each(rangeConnectors)(
+        "excludes both parsed endpoints joined by %s",
+        (_name, prefix, join) => {
+            for (const [[left, leftValues], [right, rightValues]] of rangeEndpointPairs) {
+                for (const value of leftValues) expect(contains(left, value)).toBe(true);
+                for (const value of rightValues) expect(contains(right, value)).toBe(true);
+                const source = `${prefix}${left}${join}${right}.`;
+                for (const value of [...leftValues, ...rightValues]) {
+                    expect(contains(source, value), `${source} supplies ${value}`).toBe(false);
+                }
+            }
+        }
+    );
+    it("does not use a range endpoint to poison an independent exact operand", () => {
+        expect(
+            check("sum", [["The target is $3 through $4. The exact cost is EUR 3.", 3]], "3 EUR")
+        ).toBe(true);
+        expect(contains("The reported quantities were 3 and 4.", 3)).toBe(true);
+        expect(contains("The reported quantities were 3 and 4.", 4)).toBe(true);
+    });
+    it("rejects every operand of a connected numeric span", () => {
+        for (const value of [3, 4, 5]) {
+            expect(contains("Between 3 and 4 through 5.", value)).toBe(false);
+        }
+        expect(contains("Inventory code A-3.", 3)).toBe(false);
+        expect(contains("The amount is 3 through 4 trillion.", 3)).toBe(false);
+        expect(contains("The amount is 3 trillion to 4.", 4)).toBe(false);
+        expect(contains("The published range is 3through($4).", 3)).toBe(false);
+        expect(contains("The published range is 3through($4).", -4)).toBe(false);
+    });
     it.each([
         "3\u00d710^6",
         "3 \u00d7 10^6",

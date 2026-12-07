@@ -13,12 +13,16 @@ function setup(answer: unknown) {
         })
     );
     const beforeDispatch = vi.fn(async () => {});
+    const originalText =
+        "The migration is approved. That approval is limited to staging [doc:one@v1].";
     const options = {
-        draft: { summary: "The original generated brief." },
+        draft: {
+            summary: "The original generated brief.",
+            topics: [{ whyNow: originalText }],
+        },
         path: "$.topics[0].whyNow",
         maxCharacters: 50,
-        originalText:
-            "The original field has an important qualification. More context [doc:one@v1].",
+        originalText,
         frozenRefs: new Set(["doc:one@v1", "doc:two@v1"]),
         model: {} as ResolvedChatModel,
         invoke: invoke as unknown as typeof invokeStructuredAttempt,
@@ -32,10 +36,12 @@ function setup(answer: unknown) {
 afterEach(() => vi.useRealTimers());
 
 describe("bounded single-field rewrite", () => {
-    it("states the field, exact cap and current trimmed character count", async () => {
-        const test = setup({ whyNow: "A decision is due." });
+    it("requires all qualifiers within the field's exact cap and sends the original draft", async () => {
+        const shorter = "Only staging migration is approved.";
+        const test = setup({ whyNow: shorter });
         test.options.originalText = "  " + test.options.originalText + "  ";
-        await expect(rewriteWeeklyReviewScalar(test.options)).resolves.toBe("A decision is due.");
+        test.options.draft.topics[0]!.whyNow = test.options.originalText;
+        await expect(rewriteWeeklyReviewScalar(test.options)).resolves.toBe(shorter);
         expect(test.invoke).toHaveBeenCalledTimes(1);
         const [, , messages, limits] = test.invoke.mock.calls[0] as unknown as [
             unknown,
@@ -50,6 +56,9 @@ describe("bounded single-field rewrite", () => {
                 test.options.originalText.trim().length +
                 " characters."
         );
+        expect(messages[0]!.content).toContain("Preserve every condition, scope limit, qualifier");
+        expect(messages[0]!.content).toContain("Keep restrictions attached to the claims");
+        expect(messages[0]!.content).toContain("refuse the rewrite");
         expect(messages[1]!.content).toBe(JSON.stringify(test.options.draft));
         expect(limits).toMatchObject({
             maxOutputTokens: 1024,
@@ -66,31 +75,15 @@ describe("bounded single-field rewrite", () => {
         expect(test.invoke).toHaveBeenCalledTimes(1);
     });
 
-    it("trims an over-limit return at a complete sentence with its attached citation", async () => {
-        const first = "The deadline is approaching.[doc:one@v1]";
-        const test = setup({
-            whyNow: first + " This explanation exceeds the remaining field space.",
-        });
-        await expect(rewriteWeeklyReviewScalar(test.options)).resolves.toBe(first);
-        expect(test.invoke).toHaveBeenCalledTimes(1);
-    });
-
-    it("fails closed when no complete returned sentence fits", async () => {
-        const test = setup({ whyNow: "An important sentence " + "cannot be cut ".repeat(8) + "." });
-        await expect(rewriteWeeklyReviewScalar(test.options)).rejects.toThrow(
-            "scalar_rewrite_no_complete_sentence"
-        );
-        expect(test.invoke).toHaveBeenCalledTimes(1);
-    });
-
-    it("fails closed when only an abbreviation fragment would fit", async () => {
-        const test = setup({
-            whyNow: "We heard from Atty. Nguyen " + "about the deadline ".repeat(8) + ".",
-        });
-        test.options.maxCharacters = "We heard from Atty.".length;
-        await expect(rewriteWeeklyReviewScalar(test.options)).rejects.toThrow(
-            "scalar_rewrite_no_complete_sentence"
-        );
+    it.each([
+        "The migration is approved.[doc:one@v1] That approval is limited to staging.",
+        "An important sentence " + "cannot be cut ".repeat(8) + ".",
+        "We heard from Atty. Nguyen " + "about the deadline ".repeat(8) + ".",
+    ])("fails oversized prose even when a complete prefix fits", async whyNow => {
+        const test = setup({ whyNow });
+        const error = await rewriteWeeklyReviewScalar(test.options).catch(error => error);
+        expect(error).toMatchObject({ message: "scalar_rewrite_over_limit" });
+        expect(weeklyReviewScalarRejection(error)).toBe("over_limit");
         expect(test.invoke).toHaveBeenCalledTimes(1);
     });
 
@@ -155,24 +148,27 @@ describe("bounded single-field rewrite", () => {
     });
 });
 
-it.each(
-    ["[doc:one@v1]", "([doc:one@v1])", "(doc:one@v1)", "[source](https://source.invalid)"].flatMap(
-        marker =>
-            [
-                "",
-                " The following discussion " + "adds another decision to review ".repeat(6) + ".",
-            ].map(trailing => ({ marker, trailing }))
-    )
-)(
-    "rejects an incomplete scalar rewrite with $marker and trailing text $trailing",
-    ({ marker, trailing }) => {
-        const test = setup({ whyNow: "The report was prepared by " + marker + "." + trailing });
-        test.options.maxCharacters = 160;
-        return expect(rewriteWeeklyReviewScalar(test.options)).rejects.toThrow(
-            "scalar_rewrite_no_complete_sentence"
-        );
-    }
-);
+it.each([
+    "[doc:one@v1]",
+    "([doc:one@v1])",
+    "(doc:one@v1)",
+    "[source](https://source.invalid)",
+    "[doc:one@v1], [doc:two@v1]",
+    "([doc:one@v1]); [[doc:two@v1]]",
+])("checks attribution after stripping %s from an in-cap rewrite", async marker => {
+    const complete = "The report was prepared by counsel " + marker + ".";
+    const test = setup({ whyNow: "The report was prepared by " + marker + "." });
+    test.options.originalText = complete;
+    test.options.maxCharacters = 160;
+    const error = await rewriteWeeklyReviewScalar(test.options).catch(error => error);
+    expect(error).toMatchObject({ message: "scalar_rewrite_no_complete_sentence" });
+    expect(weeklyReviewScalarRejection(error)).toBe("incomplete_ending");
+
+    const control = setup({ whyNow: complete });
+    control.options.originalText = complete;
+    control.options.maxCharacters = 160;
+    await expect(rewriteWeeklyReviewScalar(control.options)).resolves.toBe(complete);
+});
 
 it.each([
     ["The report was prepared by [doc:one@v1].", "incomplete_ending"],
@@ -193,6 +189,14 @@ it.each(["Paris", "Net revenue", "Moved on", "$3", "12.5%", "(?3)"])(
         await expect(rewriteWeeklyReviewScalar(test.options)).resolves.toBe(text);
     }
 );
+it.each([
+    ["title", "Follow up with Dr."],
+    ["proposedOwner", "Atty."],
+])("allows topic phrase field %s without sentence completion checks", async (field, text) => {
+    const test = setup({ [field]: text });
+    test.options.path = "$.topics[0]." + field;
+    await expect(rewriteWeeklyReviewScalar(test.options)).resolves.toBe(text);
+});
 it("classifies overlong phrase without truncating it", async () => {
     const test = setup({ label: "x".repeat(33) });
     test.options.path = "$.keyFigures[0].label";

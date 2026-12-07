@@ -1842,3 +1842,40 @@ Northstar 3 had an over-cap `$.topics[0].whyNow` and Harborlight 3 an over-cap `
 The ten reviews added **$0.09227433**. The existing ledger moved from $0.48233175 to **$0.57460608** settled under the $3 cap, with $2.42539392 remaining. The terminal receipt recorded zero unresolved reservations, budget refusals or ledger faults. The local per-run receipt is `test-output/strict-rules-dec07/cohort/batch-548537dadeef/batch-terminal.json`.
 
 The relay and ledger reconciled all 71 provider dispatches with no unsettled usage. The three rewrites included the successful Northstar case and the two failures above. Harborlight 4 admitted after one optional figure dropped for `unsupported_derivation_input`, the only numeric figure drop in the live journals. The original demo resumed on its existing database with sign-in HTTP 200 and the worker ready after the 713.7-second handoff.
+
+## December 7 optional-item fitting and rewrite diagnostics
+
+The relay probe locates the unique field instruction across system and developer messages, including content arrays. It validates the response shape against the identified field. Draft messages cannot select the field. Its receipt stores the path, cap, lengths and provider status. The original and returned prose are discarded. [Relay probe](../../scripts/dev/vantage-scalar-rewrite-probe.mjs)
+
+The run journal keeps an allowlisted reason for each failed scalar fit or rewrite. The reasons are `over_limit`, `incomplete_ending`, `abbreviation_boundary`, `numeric`, `schema`, `refusal` and `timeout`. The fit record allows structural paths and the code only. The rewrite reason is separate from the public failure code and from the fit reason that routed a field to rewrite. A provider failure with an unknown shape maps to `schema`. [Record sanitizer](../../pipelines/src/vantage/weekly-review-fit-record.ts) · [Rewrite classification](../../pipelines/src/vantage/weekly-review-summary-rewrite.ts)
+
+An unfittable figure is removed before ranking the remaining figures. Over-limit facts, conflicts and unknowns retain their whole-item drop behavior. Topics with an unfit scalar can be dropped when another topic remains. If every otherwise eligible topic would need a rewrite, the existing evidence priority selects one to retain. The required topic and report scalars still use the existing bounded rewrite and final validation. The one-topic and one-fact minima, ranking by required and watched evidence, and all field caps remain in force. The mocked admission regression takes a 33-character figure label against the 32 cap through the normal review entry point, drops the figure, sends no rewrite, and admits the brief after the Judge. [Fitter](../../pipelines/src/vantage/weekly-review-fit.ts) · [Admission regression](../../pipelines/src/vantage/weekly-review-v21.test.ts)
+
+### Offline phrase screen
+
+The schema and final deterministic validator applied length, source and numeric rules. They did not call the sentence fitter for ordinary in-cap labels and values. Before this change an over-cap figure label or value could enter sentence fitting, and the rewrite helper applied the ending and abbreviation checks even to in-cap phrase replies. The new phrase path checks size, schema and references without the sentence heuristic. Sentence fitting still requires an eligible terminal boundary. In-cap rewritten prose retains the existing completion check.
+
+An offline probe took 51 key figures from 19 archived admitted briefs, 10 Northstar and 9 Harborlight. It replayed each of their 102 stored label and value strings through the old and current rewrite functions using injected replies and disabled socket connections. The old helper rejected **0/102**, the current helper rejected **0/102**, and the final validator accepted **19/19** with their frozen inputs. The sample includes `Export grant-removal retest`, `12/12 returned 403` and `2 of 6`. Those last two examples are literal, nonderived displays. Numeric derivations still use the closed grammar. Synthetic phrase cases cover rejection modes the archive did not contain. The local receipt is `test-output/optional-fit-phrase-screen/result.json`. No provider calls ran during the screen.
+
+Affected verification passed 522 Vantage tests with one PostgreSQL integration test skipped, 16 structured-attempt tests, 44 targeted web tests and three relay tests. Pipeline and LLM typechecks passed. Changed TypeScript passed ESLint. The relay scripts are excluded by the repository’s lint configuration and passed Node tests and formatting.
+
+### Live 5+5 verification
+
+The production build on `554d912695020a6c30498359f184bf771103b171` generated 216 pages. Authenticated fixture preflight confirmed 206 Northstar and 13 Harborlight digests ready. The ten reviews all admitted. The provider ledger recorded **zero bounded scalar rewrite sends** and **zero failed rewrites**, compared with three sends and two failures in the previous ten reviews. Northstar 4 sent one separate general compaction request. The run-level records below report persisted scalar fit reasons when an optional figure was dropped.
+
+| Review | Result | Scalar rewrites sent | Persisted fit rejection | Duration | Settled spend |
+| --- | --- | ---: | --- | ---: | ---: |
+| Northstar 1 | Admitted | 0 | — | 71.0 s | $0.01140361 |
+| Northstar 2 | Admitted | 0 | G1 `$.keyFigures[0].value` `numeric`, G1 `$.keyFigures[1].value` `numeric` | 116.0 s | $0.01966208 |
+| Northstar 3 | Admitted | 0 | — | 143.7 s | $0.01810232 |
+| Northstar 4 | Admitted | 0 | G1 `$.keyFigures[0].value` `numeric`, G1 `$.keyFigures[1].value` `numeric` | 93.5 s | $0.01469824 |
+| Northstar 5 | Admitted | 0 | — | 62.3 s | $0.00815178 |
+| Harborlight 1 | Admitted | 0 | — | 57.8 s | $0.00606470 |
+| Harborlight 2 | Admitted | 0 | — | 82.6 s | $0.00965205 |
+| Harborlight 3 | Admitted | 0 | — | 92.5 s | $0.01074124 |
+| Harborlight 4 | Admitted | 0 | — | 54.5 s | $0.00605495 |
+| Harborlight 5 | Admitted | 0 | G2 `$.keyFigures[1].value` `over_limit` | 117.5 s | $0.01081245 |
+
+The fresh cohort exercised persisted fit reasons in three runs. The rewrite-rejection reason path was covered by injected tests and did not fire in the live cohort. The relay probe's schema-first and response-shape regressions also ran offline. This sample measures ten completed reviews on the fixture archives.
+
+The run added **$0.11534342**, for **$0.68994950** cumulative settled under the $3 cap. The terminal ledger recorded no unresolved reservations, budget refusals or ledger faults. The original presentation demo resumed with HTTP 200 and its worker ready. Local receipts are in `test-output/optional-fit-dec07/cohort/batch-554d91269502`.

@@ -1944,3 +1944,74 @@ Across the batch, fit records logged **eight figure drops** (four numeric, two u
 The result contains **12 retained figures across 8 admitted briefs**, or **1.50 per brief** compared with **2.50** in the previous batch. Northstar averaged **0.75** per admission versus **2.20** and Harborlight **2.25** versus **2.80**. On a per-request basis, failed admissions contribute zero figures and the new mean is **1.20**. Northstar 1 emitted no figures in its Generation capture, so the lower mean includes changes in what the model emitted.
 
 The reviews and scoring spent **$0.12389671**. The shared meter finished at **$0.81384621** of the $3 cap with zero unresolved reservations, refusals or faults. The original presentation demo resumed with HTTP 200 and a ready worker. Local receipts, exact source captures, and attempt links are in `test-output/merged-head-dec08/cohort/batch-5dec2e26068a`.
+
+## Coverage-loss investigation and optional-item recovery
+
+### Last batch’s non-figure drops
+
+The journal had ten non-figure drop events across all Generation attempts. Five unsupported child items were inside two topics also dropped in the same attempts. The net losses were four topics and one standalone fact across attempts. Three of those topics were removed in generations that produced the admitted reports. Lengths below are original JavaScript string lengths from the Generation shape records. The fitter’s cap applies after trimming.
+
+| Request and attempt | Item and field | Reason | Length / cap | Complete-sentence trim attempted |
+| --- | --- | --- | ---: | --- |
+| Northstar 2 G1 | Fact `topics[0].facts[0].text` | Citation | 341 / 600 | No. Its sole ref was invalid. |
+| Northstar 2 G1 | Conflict `topics[0].conflicts[0].text` | Citation | 235 / 600 | No. Its sole ref was invalid. |
+| Northstar 2 G1 | Topic `topics[0].whyNow` | Over limit | 161 / 160 | Yes. No safe prefix fit. |
+| Northstar 2 G2 | Fact `topics[0].facts[0].text` | Citation | 137 / 600 | No. Its sole ref was invalid. |
+| Northstar 2 G2 | Fact `topics[0].facts[1].text` | Citation | 228 / 600 | No. Its sole ref was invalid. |
+| Northstar 2 G2 | Conflict `topics[0].conflicts[0].text` | Citation | 181 / 600 | No. Its sole ref was invalid. |
+| Northstar 2 G2 | Topic `topics[0].whyNow` | Over limit | 164 / 160 | Yes. No safe prefix fit. |
+| Northstar 3 G1 | Topic `topics[0].whyNow` | Over limit | 163 / 160 | Yes. No safe prefix fit. |
+| Northstar 5 G1 | Fact `topics[2].facts[1].text` | Citation | 192 / 600 | No. Its sole ref was invalid. |
+| Harborlight 1 G1 | Topic `topics[1].recommendation.call` | Over limit | 141 / 140 | Yes. No safe prefix fit. |
+
+The 161- and 141-character fields must have those exact post-trim lengths. The two other `whyNow` values were at least 161 after trimming. Northstar 2 G1 was superseded after a Judge rejection. Northstar 5 had no admitted brief to score.
+
+### Coverage attribution
+
+The three affected admitted briefs had 11 missed and six partial expected findings. The saved Generation capture contains figures and figure-cited sources. It omits the dropped topical prose, so none of the misses can be assigned to a particular dropped item. The post-fit scores establish the misses below.
+
+| Admitted request | Missed expected findings |
+| --- | --- |
+| Northstar 2 G2 | Aster recovery and overnight staffing condition, Aster October 9–11 responder roster, Harbor Gate enclosure acceptance and kiosk scope, and HG-41 conditional intake. |
+| Northstar 3 G1 | The two Aster findings. Harbor Gate enclosure acceptance was partial. |
+| Harborlight 1 G1 | Dashboard 75% from 6/8, eight-account denominator, account-based denominator rule, optional complete QA packet, and no customer missing warehouse data. |
+
+Northstar 2 G2’s captured frozen evidence contains the complete Aster recovery expectation, so that finding was available to Generation. The figure’s `24 interruptions` addresses only one part of the expectation. Harborlight 1 missed three denominator findings covered by every other admitted Harborlight brief. The saved text does not establish whether its dropped topic carried them. The sample supports neither a drop-attributed loss count nor a causal coverage regression from the numeric merge.
+
+### Fixed rules and offline replay
+
+A single **source-bound** operand now means the direct signed quantity for every operation. Units and expanded magnitude must agree at the displayed precision under the same closed grammar. Multi-input arithmetic, citation binding and numeric grammar are unchanged. Over-limit facts, conflicts and unknowns now try the sentence fitter before removal. Retained text stays within its original cap, preserves linked scope qualifiers and keeps its cited support. Phrase fields remain outside sentence trimming.
+
+The exact before/after replay covered the only retained pre-fit texts, **38 figure entries across 15 Generation captures**. The fitter kept **30 → 30** figures and made **4 → 4** numeric drops. Three original displays contain descriptive words outside the numeric grammar. The first Aster operand also has a misspelled frozen ref, and Harborlight’s sole derived quantity is spelled out as “three.” All four unchanged records remain invalid. The normalized Aster and Elm cases pass with the correct frozen refs and numeric-only displays `24` and `17`. A wrong value still drops. No full topical draft is available for replay. The ten journaled item reasons show no newly applicable safe trim: six child items failed citation and four topics had already tried sentence fitting. The over-limit fact regression keeps a supported complete sentence and drops the unsafe variants. No provider calls were made in these checks.
+
+The full pipeline suite passed 2,003 tests, with 34 skipped. Pipeline typecheck, changed-file lint and formatting passed. The production build and authenticated fixture preflight passed on `5bff44f0985e1f3fec296c1fa8c68b1b9395de47`, with 206 Northstar and 13 Harborlight digests ready.
+
+### Follow-up 5+5 results
+
+| Cohort | Admitted | Support before → after | Historical coverage before → after | Figures per admitted brief before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Northstar | 5/5 | 91.43% → 87.38% | 47.50% → 58.00% | 0.75 → 1.40 |
+| Harborlight | 5/5 | 81.24% → 77.20% | 64.29% → 77.14% | 2.25 → 2.80 |
+
+All ten admitted briefs scored under the same frozen-rubric workflow. The combined retained-figure mean was **2.10**, compared with **1.50** in the preceding batch. The small live cohorts measured different drafts. The score differences do not isolate the fitter’s effect.
+
+| Request | Outcome | Support | Coverage | Figures kept | Scalar rewrites sent | Generation fit events |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Northstar 1 | Admitted | 100.00% | 30.00% | 3 | 0 | 2 over-limit items, 1 sentence cuts |
+| Northstar 2 | Admitted | 100.00% | 70.00% | 2 | 0 | 1 over-limit items, 6 sentence cuts |
+| Northstar 3 | Admitted | 66.67% | 20.00% | 0 | 1 | 2 invalid numeric derivations |
+| Northstar 4 | Admitted | 91.67% | 90.00% | 2 | 0 | 1 invalid refs, 1 unsupported derivation inputs |
+| Northstar 5 | Admitted | 78.57% | 80.00% | 0 | 0 | 2 invalid refs, 1 sentence cuts, 3 invalid numeric derivations |
+| Harborlight 1 | Admitted | 84.62% | 67.86% | 3 | 0 | — |
+| Harborlight 2 | Admitted | 78.57% | 71.43% | 3 | 0 | — |
+| Harborlight 3 | Admitted | 75.00% | 82.14% | 3 | 0 | 1 invalid refs, 1 unsupported derivation inputs |
+| Harborlight 4 | Admitted | 69.23% | 82.14% | 3 | 0 | 1 unsupported items, 1 invalid refs |
+| Harborlight 5 | Admitted | 78.57% | 82.14% | 2 | 0 | 2 over-limit items, 2 unsupported items, 4 invalid refs |
+
+The Generation journals recorded **nine figure drops** (seven numeric, two over limit) and **six other whole-item drops** (three over limit, three unsupported after citation filtering). Nine invalid refs and eight sentences were removed separately. Northstar 3 sent one successful bounded rewrite for `$.topics[0].whyNow`. These journal counts include attempts superseded by later Generation calls.
+
+An offline counterfactual replay used all **15 complete new synthetic drafts**, their frozen inputs, and watch priority. Every patched fit record matched the persisted Generation drop record. On those identical drafts, the old and new fitters kept **29 → 30 figures**, **33 → 33 topics**, **100 → 100 facts**, **26 → 26 conflicts**, and **95 → 95 unknowns**. Numeric drops fell **8 → 7**. Northstar 4 G1 retained `Elm accounts amended: 17` with `count([17])` because the frozen Elm amendment says “for all 17 corridor accounts.” The replay found no opportunity for the added optional list-item trim in this sample. Its behavior is covered by the regression test.
+
+The new complete capture also establishes a specific remaining coverage loss. Northstar 1 G1 dropped its Harbor Gate topic because `whyNow` was 163 characters against 160 with no safe sentence prefix. The topic’s fact contained the October 9–15 rider window and the separate passed-enclosure condition. The admitted figure kept the GBP 60,000 threshold alone, and scoring marked `C02-D007_V01_A01` partial. That item loss is attributable to fitting in this run. It does not identify the source of misses in the earlier batch.
+
+Reviews plus scoring added **$0.14743471**. The shared meter settled at **$0.96128092** against the $3 cap, with zero unresolved reservations. The presentation demo resumed with HTTP 200 and a ready worker. Local receipts are in `test-output/fit-reasons-dec08/cohort/batch-5bff44f0985e` and offline fit comparisons are in `test-output/quantity-fit-replay-dec08`.

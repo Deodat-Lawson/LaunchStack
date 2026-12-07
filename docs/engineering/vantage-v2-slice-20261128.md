@@ -2188,3 +2188,47 @@ Seven scalar requests reached the provider. The Harborlight 1 rewrite applied on
 Eight whole optional items dropped, including six figures with invalid derivations, one figure with an unsupported operand and one item whose citation filtering left it unsupported. Zero topics dropped. The two safe trims removed four sentences in total, and two invalid refs were filtered separately. Counts include superseded attempts.
 
 Harborlight 3's initial scorer verdict was invalid. One scoring-only retry on the same admitted brief and rubric produced the score above at $0.00273305. The original scoring receipt and cost were retained. Reviews and scoring added **$0.12798736**, bringing settled spend to **$1.35482655** against the $3 cap, with zero reserved or unresolved usage. The presentation demo resumed with HTTP 200 and a ready worker. Receipts are in `test-output/guarded-trim-dec08/cohort/batch-d71502f32d31`.
+
+## Weekly brief reader and prose caps
+
+Product commit `46db1b0fe449cc624311d7c31bbe2e92d6aa66fd` starts from verified remote head `819f059b20f1d066dadf604828fc3c87542671c5`. The summary, brief, and topic `whyNow` character limits are 1,600, 340, and 220 respectively. Generation and bounded rewrite give corresponding English targets of 240, 51, and 33 words. Character limits apply in every language. Rewrite dispatch, model effort, the three-send allowance and the existing validators retain their behavior apart from the three requested limits.
+
+The offline comparison replayed 59 complete pre-fit captures through the fitter and checked 38 original-length receipts directly. All 97 drafts were counted once, including superseded attempts with distinct originals. The fitter logged zero overflow rejections for these three fields, and the replay made zero provider calls.
+
+| Field | Prior cap | New cap | Fields measured | Longest | Over prior cap | Over new cap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Summary | 1,200 | 1,600 | 97 | 1,576 | 19 | 0 |
+| Brief | 300 | 340 | 97 | 308 | 4 | 0 |
+| Topic whyNow | 160 | 220 | 240 | 192 | 19 | 0 |
+
+Weekly brief opens beside This Week in the Vantage navigation and preserves the selected week. This Week's Read full brief link opens the exact accepted report version on the card. The reader uses the same owner-scoped report and evidence APIs and displays numbered footnotes through the existing source viewer. It prints the active brief with the sources list and stores no additional copy. The existing Plan panel remains in This Week. The header, brief preview, and expandable summary preview are clamped to two, three, and four lines respectively.
+
+Chromium captured both views with English and Simplified Chinese interface labels using the previously admitted Harborlight review from `d71502f32d31`. The stored report text is English in both captures. The first archived baseline active report responded with `503 review_unavailable` from the shared report GET, so the screenshots use Harborlight 5 from the preceding cohort, which returned HTTP 200 from that same endpoint. The fixture showed all 29 footnote buttons, a clipped four-line summary preview, the existing source dialog with a successful exact-version evidence request, and no Vantage write requests. PDF text extraction verified the first heading and last listed source in the four-page printout with the workspace chrome hidden. Screenshots and proof are in `test-output/weekly-brief-dec08/screenshots`.
+
+The pinned production build completed with 216 pages. The pipeline suite passed 2,039 tests with 34 skipped, using a process-local Git line-ending setting for the detached-worktree fixture. The Vantage and i18n web suites passed 926 with 98 skipped and exited on their own. The separate PostgreSQL suite passed all 33 tests, including an accepted report returned to its owner and a same-workspace colleague refused with `404 review_not_found`. Render tests cover a full brief, a Chinese brief with optional items absent, i18n catalogues, historical-week navigation, and the two screens' shared refusal behavior. Pipeline and web typechecks and scoped lint with a 10,240 MB heap passed.
+
+### One-commit live cohort
+
+All ten logical reviews and their scores ran on `46db1b0fe449cc624311d7c31bbe2e92d6aa66fd` using the same restored dataset snapshots and historical rubrics as the preceding cohort. The provider profile retains the existing shared-deployment Judge test setting. Support and historical coverage are macro means over admitted briefs.
+
+| Cohort | Admission, prior → current | Support, prior → current | Coverage, prior → current | Scalar rewrites sent / applied |
+| --- | ---: | ---: | ---: | ---: |
+| Northstar | 2/5 → 5/5 | 86.78% → 90.31% | 70.00% → 58.00% | 0 / 0 |
+| Harborlight | 5/5 → 5/5 | 87.05% → 80.24% | 71.43% → 75.00% | 0 / 0 |
+
+| Review | Admitted | Support | Coverage | Review seconds | Review plus scoring USD | Retained figures | Drops and removed refs |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Northstar 1 | Yes | 76.92% | 70.00% | 87.43 | 0.01569431 | 0 | 3 invalid derivations |
+| Northstar 2 | Yes | 100.00% | 70.00% | 74.15 | 0.01333969 | 0 | 0 |
+| Northstar 3 | Yes | 88.89% | 30.00% | 55.46 | 0.01080708 | 0 | 0 |
+| Northstar 4 | Yes | 92.86% | 40.00% | 55.34 | 0.01256578 | 3 | 0 |
+| Northstar 5 | Yes | 92.86% | 80.00% | 138.79 | 0.02145977 | 1 | 2 invalid derivations, 1 invalid ref |
+| Harborlight 1 | Yes | 76.92% | 67.86% | 103.60 | 0.01565132 | 2 | 1 over-limit figure label, 1 invalid ref |
+| Harborlight 2 | Yes | 89.47% | 75.00% | 61.04 | 0.01328166 | 3 | 0 |
+| Harborlight 3 | Yes | 83.33% | 78.57% | 87.33 | 0.01354924 | 2 | 1 over-limit figure value, 1 invalid ref |
+| Harborlight 4 | Yes | 76.47% | 78.57% | 133.67 | 0.01949773 | 3 | 0 |
+| Harborlight 5 | Yes | 75.00% | 75.00% | 45.79 | 0.00984284 | 3 | 0 |
+
+All 15 raw Generation drafts were captured. The longest summary, brief and why-now fields were 1,576, 323 and 171 characters. The fitter logged no prose trims or scalar rewrites. It dropped seven whole figures, five for `invalid_numeric_derivation` and two for `item_string_limit`. It removed three individual refs for `invalid_citation_ref`. No topics or other whole items dropped. These counts include superseded drafts.
+
+All 135 physical sends matched settled receipts. The cohort and scoring added **$0.14568942**, bringing total settled usage to **$1.50877399** against the $3 cap, with zero unresolved or reserved. The presentation demo resumed on its original head and database with HTTP 200 and a ready worker. The disposable cohort database stopped after evidence collection. Receipts are in `test-output/weekly-brief-dec08/cohort/batch-46db1b0fe449`.

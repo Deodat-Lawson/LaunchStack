@@ -1,6 +1,10 @@
 const sentenceSegmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 const citationGroups =
     /\[\[([^\[\]]+)\]\]|\[([^\[\]]+)\]|(?<![\p{L}\p{N}_:@/\-])(?:doc|unit|company):[\p{L}\p{N}_:@/\-]+(?![\p{L}\p{N}_:@/\-]|\.[\p{L}\p{N}_:@/\-])/gu;
+// Strip display markers for the boundary check only. Ref validation and
+// ownership still use the exact frozen refs on the original string.
+const inlineMarkers =
+    /\[\[?\s*(?:doc|unit|company):[^\[\]\r\n]+\]\]?|(?<![\p{L}\p{N}_:/-])(?:doc|unit|company):[\p{L}\p{N}_:@/-]+(?:\.[\p{L}\p{N}_:@/-]+)*|<[^<>\r\n]+>|[*_~\x60]+/gu;
 const trailingClosers = /[\p{Pe}\p{Pf}"']+$/u;
 const terminal = /\p{Sentence_Terminal}$/u;
 // A short capitalized token is ambiguous even when ICU reports a break.
@@ -32,13 +36,16 @@ export function weeklyReviewTextIsComplete(
             (value, citation) => value.slice(0, citation.start) + value.slice(citation.end),
             text
         )
+        .replace(inlineMarkers, "")
+        .replace(/\s+([.!?。！？,;])(?=[\p{Pe}\p{Pf}"']*\s*$)/u, "$1")
         .trim()
         .replace(trailingClosers, "")
         .trim();
-    if (!prose || /(?:\.\.|\u2026|[:\u2014-])$/u.test(prose) || ambiguousAbbreviation(prose))
+    if (!prose || /(?:\.\.|\u2026|[,;:\u2014-])$/u.test(prose) || ambiguousAbbreviation(prose))
         return false;
-    const lastWord =
-        /([\p{L}]+(?:['\u2019\u2010\u2011-][\p{L}]+)*)[\p{Sentence_Terminal}]*$/u.exec(prose)?.[1];
+    const lastWord = /([\p{L}]+(?:['\u2019\u2010\u2011-][\p{L}]+)*)[\p{Sentence_Terminal}]*$/u.exec(
+        prose
+    )?.[1];
     return !lastWord || !incompleteLastWords.has(lastWord.toLowerCase().replaceAll("\u2019", "'"));
 }
 const numberedMarker =

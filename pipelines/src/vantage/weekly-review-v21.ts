@@ -71,7 +71,8 @@ import {
 import {
     WEEKLY_REVIEW_DERIVATION_OPS,
     weeklyReviewDerivationMatches,
-    weeklyReviewSourceContainsNumber,
+    weeklyReviewDeclaredNumber,
+    weeklyReviewSourceNumber,
 } from "./weekly-review-source-numbers";
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
 import {
@@ -239,10 +240,13 @@ function validateWeeklyReviewCandidate(
                 const source = sources.get(item.ref);
                 // A frozen source mismatch is repairable. Still check known source values,
                 // derivation membership and arithmetic before permitting a model send.
-                if (!source && checkingRepairEligibility) return item.value;
-                if (!source || !weeklyReviewSourceContainsNumber(source.text, item.value))
-                    throw Error("unsupported_derivation_input");
-                return item.value;
+                const value = source
+                    ? weeklyReviewSourceNumber(source.text, item.value)
+                    : checkingRepairEligibility
+                      ? weeklyReviewDeclaredNumber(item.value)
+                      : undefined;
+                if (!value) throw Error("unsupported_derivation_input");
+                return value;
             });
             if (!weeklyReviewDerivationMatches(figure.derivation.op, values, figure.value))
                 throw Error("invalid_numeric_derivation");
@@ -543,7 +547,7 @@ export const WEEKLY_REVIEW_SYSTEM_PROMPT =
 const TOPIC_FIRST_REQUIRED_SOURCE_PROMPT =
     " Review each company-architecture and workspace-required source before choosing topics. Rank findings by consequence to this week's decision, including material conditions, exceptions, conflicts and uncertainty. Present the most decision-relevant required-source findings first within every field and item limit. Merge closely related findings into concise cited facts instead of adding facts or topics beyond the limits. Preserve qualifications and distinguish current state from historical guidance. A citation or bare mention without the finding is insufficient. Use owner goals to prioritize, while retaining consequential required-source findings even when the goals omit them. For scoped evidence, assess only the supplied spans. Before returning, check the report against every required source for the most consequential uncaptured facts or constraints, replacing lower-priority repetition where needed. Omit routine or immaterial detail.";
 const TOPIC_FIRST_REPORT_FORMAT_PROMPT =
-    " Before returning, enforce the schema limits. Use at most 3 key figures, with labels at most 32 characters and values at most 64. Use 1 to 3 topics with 1 to 6 facts, at most 4 conflicts and at most 6 unknowns each. Max characters: headline 120, brief 300, summary 1200, topic title 200, fact or conflict text 600, whyItMatters 800, whyNow 160, decisionQuestion 500, rationale 600, recommendation call 140, because 240, wouldChangeIf 160, proposedNextStep 600, each unknown 300, proposedOwner 120 and helpRequested 500. Facts/conflicts have 1 to 8 refs each; key figures and recommendations have 1 to 4 refs; numeric derivations have 1 to 8 inputs. Each ref is at most 200 characters. Derivation inputs must be exact numeric values present in the cited frozen source. Display the result as a single signed number with an optional unit, rounded to the precision shown. Multiply a ratio by 100 when expressing it as a percentage. Omit the derived figure when exact inputs are unavailable. Keep wording concise while preserving material qualifications and states. Use [] for empty optional lists, null for unavailable nullable fields, and empty text for an unavailable proposedNextStep instead of omitting these fields.";
+    " Before returning, enforce the schema limits. Use at most 3 key figures, with labels at most 32 characters and values at most 64. Use 1 to 3 topics with 1 to 6 facts, at most 4 conflicts and at most 6 unknowns each. Max characters: headline 120, brief 300, summary 1200, topic title 200, fact or conflict text 600, whyItMatters 800, whyNow 160, decisionQuestion 500, rationale 600, recommendation call 140, because 240, wouldChangeIf 160, proposedNextStep 600, each unknown 300, proposedOwner 120 and helpRequested 500. Facts/conflicts have 1 to 8 refs each; key figures and recommendations have 1 to 4 refs; numeric derivations have 1 to 8 inputs. Each ref is at most 200 characters. Derivation inputs must be exact numeric values present in the cited frozen source. Use sum, difference, multiply, divide, percent_change, or share for arithmetic. For percent_change use new then baseline, and for share use part then whole. Display only one decimal number with optional comma grouping, a leading sign or accounting parentheses, and only the currency symbol or percent marker required by the cited operands and operation. Use % for percent_change and share, and multiply dimensionless ratios by 100 when displaying a percentage. Keep like units for sums and differences, and round to the precision shown. Omit the derived figure when exact inputs are unavailable. Keep wording concise while preserving material qualifications and states. Use [] for empty optional lists, null for unavailable nullable fields, and empty text for an unavailable proposedNextStep instead of omitting these fields.";
 export const WeeklyReviewRevisionFindingSchema = z
     .object({
         expectationId: z.string().min(1).max(300),

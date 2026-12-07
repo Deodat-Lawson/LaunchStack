@@ -184,6 +184,36 @@ describe("canonical V2.1 contract and admission", () => {
         expect(fitted.record.counts.invalid_numeric_derivation).toBe(1);
         expect(() => validateWeeklyReviewV21(fitted.result, i)).not.toThrow();
     });
+    it.each([
+        ["ratio", 12, 3, "Recorded values 12 and 3.", "4 percent", false],
+        ["ratio", 12, 3, "Recorded values 12 and 3.", "400%", true],
+        ["ratio", 12, 3, "Recorded values 12 and 3.", "400 percent", true],
+        ["sum", -3, 0, "Loss ($3). Adjustment $0.", "$3", false],
+        ["sum", -3, 0, "Loss ($3). Adjustment $0.", "-$3", true],
+        ["sum", -3, 0, "Loss ($3). Adjustment $0.", "($3)", true],
+        ["sum", 3, 0, "Loss ($3). Adjustment $0.", "$3", false],
+    ] as const)(
+        "uses identical evidence and unit rules in fit and validation",
+        (op, a, b, source, value, valid) => {
+            const r = report();
+            const i = input();
+            i.sources[0]!.text =
+                source + " Alice proposed review on 2026-11-10. Legal review requested.";
+            r.keyFigures[0]!.value = value;
+            r.keyFigures[0]!.derivation = {
+                op,
+                inputs: [
+                    { ref, value: a },
+                    { ref, value: b },
+                ],
+            };
+            expect((fitWeeklyReview(r, i).result as WeeklyReviewV21).keyFigures).toHaveLength(
+                valid ? 1 : 0
+            );
+            if (valid) expect(() => validateWeeklyReviewV21(r, i)).not.toThrow();
+            else expect(() => validateWeeklyReviewV21(r, i)).toThrow();
+        }
+    );
     it.each(["proposedOwner", "proposedDue", "helpRequested"] as const)(
         "rejects unsupported %s",
         field => {

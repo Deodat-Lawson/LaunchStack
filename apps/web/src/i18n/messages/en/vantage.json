@@ -718,6 +718,10 @@
       "derivation": {
         "sum": "Sum",
         "difference": "Difference",
+        "multiply": "Product",
+        "divide": "Quotient",
+        "percent_change": "Percent change",
+        "share": "Share",
         "ratio": "Ratio",
         "count": "Count"
       },

@@ -9,7 +9,9 @@ import { z } from "zod";
 import { WEEKLY_REVIEW_SCHEMA_DIAGNOSTIC_FIELDS } from "./weekly-review-format-repair";
 import type { WeeklyReviewInput, WeeklyReviewV21 } from "./weekly-review-v21";
 import {
+    weeklyReviewDeclaredNumber,
     weeklyReviewDerivationMatches,
+    weeklyReviewSourceNumber,
     weeklyReviewSourceContainsNumber,
 } from "./weekly-review-source-numbers";
 
@@ -210,12 +212,20 @@ function atPath(candidate: unknown, path: readonly (string | number)[]) {
         candidate
     );
 }
-function arithmetic(figure: WeeklyReviewV21["keyFigures"][number]) {
+function arithmetic(
+    figure: WeeklyReviewV21["keyFigures"][number],
+    sources: ReadonlyMap<string, { text: string }>
+) {
     if (!figure.derivation) return true;
-    return weeklyReviewDerivationMatches(
-        figure.derivation.op,
-        figure.derivation.inputs.map(item => item.value),
-        figure.value
+    const values = figure.derivation.inputs.map(item => {
+        const source = sources.get(item.ref);
+        return source
+            ? weeklyReviewSourceNumber(source.text, item.value)
+            : weeklyReviewDeclaredNumber(item.value);
+    });
+    return (
+        values.every(value => value !== undefined) &&
+        weeklyReviewDerivationMatches(figure.derivation.op, values, figure.value)
     );
 }
 /** Inspection never replaces the real schema or deterministic validators. */
@@ -289,7 +299,7 @@ export function inspectWeeklyReviewCompaction(
                     });
                 }
             });
-            if (!unsupportedInput && !arithmetic(figure))
+            if (!unsupportedInput && !arithmetic(figure, registry))
                 excludedCodes.push("invalid_numeric_derivation");
         });
     }
@@ -442,7 +452,7 @@ export function assertWeeklyReviewCompaction(
                     )
                         assert(item.value === prior.value);
                 });
-                assert(arithmetic(figure));
+                assert(arithmetic(figure, new Map(sources.map(source => [source.ref, source]))));
                 // Only the arithmetic-rendered number may change, preserving its currency/unit wrapper.
                 assert(
                     figure.value.replace(/[-+]?\d[\d,]*(?:\.\d+)?/, "#") ===

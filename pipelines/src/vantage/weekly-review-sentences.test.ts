@@ -132,3 +132,25 @@ describe("weekly review final scalar completeness", () => {
         expect(weeklyReviewTextIsComplete(text)).toBe(true)
     );
 });
+
+describe("completion checks with inline markers", () => {
+    const ref = "doc:1@1";
+    const frozen = new Set([ref]);
+    const remainder =
+        "The following discussion " + "adds a separate decision for review ".repeat(8) + ".";
+    it.each(["[doc:1@1]", "[[doc:1@1]]", "doc:1@1", "<sup>[doc:1@1]</sup>"])(
+        "rejects dangling attribution before %s",
+        marker => {
+            const fragment = "The report was prepared by " + marker + ".";
+            expect(weeklyReviewTextIsComplete(fragment, frozen)).toBe(false);
+            expect(
+                fitWeeklyReviewSentences(fragment + " " + remainder, 160, frozen)
+            ).toBeUndefined();
+        }
+    );
+    it("preserves a named attribution and its citation", () => {
+        expect(
+            weeklyReviewTextIsComplete("The report was prepared by **counsel** [doc:1@1].", frozen)
+        ).toBe(true);
+    });
+});

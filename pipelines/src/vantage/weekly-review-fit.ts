@@ -1,7 +1,7 @@
 import {
     isWeeklyReviewDerivationOperation,
     weeklyReviewDerivationMatches,
-    weeklyReviewSourceContainsNumber,
+    weeklyReviewSourceNumber,
 } from "./weekly-review-source-numbers";
 import { fitWeeklyReviewSentences, weeklyReviewKnownInlineRefs } from "./weekly-review-sentences";
 import { WEEKLY_REVIEW_TEXT_LIMITS } from "./weekly-review-text-limits";
@@ -145,23 +145,18 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
     const derivationIssue = (entry: Record<string, unknown>) => {
         const derivation = object(entry.derivation);
         if (!derivation || !Array.isArray(derivation.inputs)) return;
-        const values: number[] = [];
+        const values: NonNullable<ReturnType<typeof weeklyReviewSourceNumber>>[] = [];
         const refs = strings(entry.refs);
         for (const rawInput of derivation.inputs) {
             const item = object(rawInput);
             if (!item || typeof item.ref !== "string" || typeof item.value !== "number")
                 return "unsupported_derivation_input";
             const source = sources.get(item.ref);
-            if (
-                !refs.includes(item.ref) ||
-                !source ||
-                !weeklyReviewSourceContainsNumber(source.text, item.value)
-            )
-                return "unsupported_derivation_input";
-            values.push(item.value);
+            const value = source && weeklyReviewSourceNumber(source.text, item.value);
+            if (!refs.includes(item.ref) || !value) return "unsupported_derivation_input";
+            values.push(value);
         }
         if (
-            values.length &&
             isWeeklyReviewDerivationOperation(derivation.op) &&
             typeof entry.value === "string" &&
             !weeklyReviewDerivationMatches(derivation.op, values, entry.value)

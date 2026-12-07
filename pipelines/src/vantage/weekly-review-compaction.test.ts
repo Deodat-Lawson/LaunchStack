@@ -322,10 +322,13 @@ describe("bounded Weekly Review compaction", () => {
     });
     it("permits correcting exact source inputs and only the derived numeric rendering", () => {
         const before = report();
+        const evidence = sources.map(source =>
+            source.ref === "doc:1@1" ? { ...source, text: "Revenue $18000. Cost $12000." } : source
+        );
         before.keyFigures = [
             {
                 label: "Revenue gap",
-                value: "USD 5999",
+                value: "$5999",
                 tone: "concern",
                 refs: ["doc:1@1"],
                 derivation: {
@@ -339,14 +342,14 @@ describe("bounded Weekly Review compaction", () => {
         ];
         const after = structuredClone(before);
         after.keyFigures[0]!.derivation!.inputs[1]!.value = 12000;
-        after.keyFigures[0]!.value = "USD 6000";
-        expect(() => assertWeeklyReviewCompaction(before, after, sources)).not.toThrow();
-        after.keyFigures[0]!.value = "EUR 6000";
-        expect(() => assertWeeklyReviewCompaction(before, after, sources)).toThrow(
+        after.keyFigures[0]!.value = "$6000";
+        expect(() => assertWeeklyReviewCompaction(before, after, evidence)).not.toThrow();
+        after.keyFigures[0]!.value = "€6000";
+        expect(() => assertWeeklyReviewCompaction(before, after, evidence)).toThrow(
             "compaction_repair_failed"
         );
         after.keyFigures = [];
-        expect(() => assertWeeklyReviewCompaction(before, after, sources)).not.toThrow();
+        expect(() => assertWeeklyReviewCompaction(before, after, evidence)).not.toThrow();
     });
     it("bounds content-free shape diagnostics and rejects unknown diagnostic keys", () => {
         const before = report(),

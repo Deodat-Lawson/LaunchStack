@@ -718,6 +718,10 @@
       "derivation": {
         "sum": "求和",
         "difference": "差值",
+        "multiply": "乘积",
+        "divide": "商",
+        "percent_change": "百分比变化",
+        "share": "占比",
         "ratio": "比率",
         "count": "计数"
       },

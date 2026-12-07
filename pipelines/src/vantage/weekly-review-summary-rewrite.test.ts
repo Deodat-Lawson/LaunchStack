@@ -151,3 +151,14 @@ describe("bounded single-field rewrite", () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 });
+
+it.each(["", " The following discussion " + "adds another decision to review ".repeat(6) + "."])(
+    "rejects a cited incomplete attribution in a scalar rewrite",
+    trailing => {
+        const test = setup({ whyNow: "The report was prepared by [doc:one@v1]." + trailing });
+        test.options.maxCharacters = 160;
+        return expect(rewriteWeeklyReviewScalar(test.options)).rejects.toThrow(
+            "scalar_rewrite_no_complete_sentence"
+        );
+    }
+);

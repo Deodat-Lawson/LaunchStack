@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    inspectWeeklyReviewSentenceFit,
     weeklyReviewSentenceRejection,
     weeklyReviewKnownInlineRefs,
     weeklyReviewTextIsComplete,
@@ -133,4 +134,46 @@ it("preserves the rejection reason when Markdown hides an incomplete ending", ()
     expect(weeklyReviewSentenceRejection("The report was prepared by [source](url).")).toBe(
         "incomplete_ending"
     );
+});
+
+describe("scope guard for complete-sentence fitting", () => {
+    const prefix = "The migration is approved.";
+    const neutral = "The notes cover the delivery schedule.";
+    it.each([
+        ["only", "The release applies ONLY to staging."],
+        ["except", "All nodes can participate except the recovery node."],
+        ["unless", "The operation may proceed unless storage is degraded."],
+        ["but", "The owner approved the copy but requires a verified backup."],
+        ["however", "The owner, however, limited the window."],
+        ["although", "The rehearsal may proceed although the restart needs review."],
+        ["pending", "The change remains pending inspection."],
+        ["subject to", "The plan is SUBJECT\u00a0TO sign-off."],
+        ["until", "The plan is valid until the end of the window."],
+        ["limited to", "That approval is limited to staging."],
+        ["provided that", "The permit applies provided that monitoring is running."],
+        ["not yet", "Production approval is not yet available."],
+        ["conditional", "The authorization is conditional on a verified backup."],
+        ["excluding", "The plan covers all systems excluding production."],
+    ])("guards a removed sentence containing %s after neutral prose", (_marker, qualifier) => {
+        const text = prefix + " " + neutral + " " + qualifier;
+        expect(inspectWeeklyReviewSentenceFit(text, prefix.length, refs)).toEqual({
+            guarded: true,
+            reason: "over_limit",
+        });
+    });
+    it("keeps a retained qualifier while dropping neutral prose", () => {
+        const retained = "The migration is approved only for staging.";
+        expect(
+            inspectWeeklyReviewSentenceFit(retained + " " + neutral, retained.length, refs)
+        ).toEqual({
+            fit: { text: retained, dropped: 1, removedRefs: [] },
+        });
+    });
+    it("allows substrings and marker words in citation IDs", () => {
+        const source = "doc:pending@v1";
+        const text = prefix + " The notes cover a butterfly valve.[" + source + "]";
+        expect(inspectWeeklyReviewSentenceFit(text, prefix.length, new Set([source]))).toEqual({
+            fit: { text: prefix, dropped: 1, removedRefs: [source] },
+        });
+    });
 });

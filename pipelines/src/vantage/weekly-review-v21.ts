@@ -82,6 +82,7 @@ import {
 import type { WeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
 import {
     rewriteWeeklyReviewScalar,
+    WeeklyReviewScalarOverLimitError,
     weeklyReviewScalarRejection,
     SCALAR_REWRITE_TIMEOUT_MS,
 } from "./weekly-review-summary-rewrite";
@@ -1244,27 +1245,37 @@ async function runWeeklyReviewV21Single(
             field: WeeklyReviewFitResult["scalarRewriteFields"][number],
             status: "applied" | "failed",
             reason?: WeeklyReviewScalarRejectionReason,
-            droppedTopic?: number
+            details?: {
+                followUpOf?: number;
+                returnedLength?: number;
+                topicDropped?: true;
+            }
         ) => {
             const diagnostic = { path: field.path, status, ...(reason ? { reason } : {}) };
             candidate.record.scalarRewrite = diagnostic;
             if (field.path === "$.summary") candidate.record.summaryRewrite = status;
-            if (scalarAttempt !== undefined)
+            if (scalarAttempt !== undefined) {
+                const index = topicIndex(field.path);
                 (candidate.record.scalarRewrites ??= []).push({
                     ...diagnostic,
                     attempt: scalarAttempt,
-                    ...(droppedTopic !== undefined
-                        ? { topicDropped: true, topicIndex: droppedTopic }
-                        : {}),
+                    ...(index !== undefined ? { topicIndex: candidate.topicIndexes[index] } : {}),
+                    ...details,
                 });
+            }
         };
         const finishScalarFit = async () => {
             await recordFit(false);
             if (!compactionRepair) return;
+            const attempts = candidate.record.scalarRewrites ?? [];
             compactionRepair = {
                 ...compactionRepair,
                 after: weeklyReviewShape(candidate.result),
-                outcome: candidate.record.scalarRewrites?.some(item => item.status === "failed")
+                outcome: attempts.some(
+                    item =>
+                        item.status === "failed" &&
+                        !attempts.some(next => next.followUpOf === item.attempt)
+                )
                     ? "failed"
                     : "succeeded",
             };
@@ -1279,7 +1290,10 @@ async function runWeeklyReviewV21Single(
             });
         const model = ports.compactionGeneration;
         const frozenRefs = new Set(input.sources.map(source => source.ref));
+        let followUp: { path: string; attempt: number; returnedLength: number } | undefined;
         while (remainingFields().length) {
+            const previous = followUp;
+            followUp = undefined;
             const fields = remainingFields();
             const required = fields.filter(item => topicIndex(item.path) === undefined);
             const available =
@@ -1293,7 +1307,7 @@ async function runWeeklyReviewV21Single(
             // remaining allowance can cover all its oversized fields.
             const requiredField = required.find(item => item.path === "$.summary") ?? required[0];
             if (requiredField && (!model || !ports.authorizeCompaction)) break;
-            if (requiredField && required.length > available) {
+            if (!previous && requiredField && required.length > available) {
                 recordRewrite(requiredField, "failed", requiredField.reason);
                 await finishGeneration(["generation_output_schema_invalid"]);
                 await finishScalarFit();
@@ -1309,15 +1323,16 @@ async function runWeeklyReviewV21Single(
             });
             const firstIndex = firstTopic ? topicIndex(firstTopic.path) : undefined;
             const isProposal = (path: string) => /\.(?:proposedOwner|helpRequested)$/.test(path);
-            const field =
-                requiredField ??
-                fields.find(
-                    item =>
-                        firstIndex !== undefined &&
-                        topicIndex(item.path) === firstIndex &&
-                        isProposal(item.path)
-                ) ??
-                firstTopic;
+            const field = previous
+                ? fields.find(item => item.path === previous.path)
+                : (requiredField ??
+                  fields.find(
+                      item =>
+                          firstIndex !== undefined &&
+                          topicIndex(item.path) === firstIndex &&
+                          isProposal(item.path)
+                  ) ??
+                  firstTopic);
             if (!field || !model) {
                 // Resolved and already fitting topics keep their order.
                 for (const index of [...blocked.keys()].sort((a, b) => b - a))
@@ -1360,7 +1375,8 @@ async function runWeeklyReviewV21Single(
             }
             const failureCode =
                 field.path === "$.summary" ? "summary_rewrite_failed" : "scalar_rewrite_failed";
-            scalarAttempt = scalarRewriteBudget.claim();
+            const attempt = scalarRewriteBudget.claim();
+            scalarAttempt = attempt;
             preparedCalls.delete("format_repair");
             const patchRecord = {
                 ...candidate.record,
@@ -1381,6 +1397,7 @@ async function runWeeklyReviewV21Single(
                     timeoutMs: remainingMs(SCALAR_REWRITE_TIMEOUT_MS),
                     maxInputBytes: limits.generationInputBytes,
                     beforeDispatch: ports.invoke ? undefined : () => authorize("format_repair"),
+                    previousLength: previous?.returnedLength,
                 });
                 const patched = applyWeeklyReviewScalarRewrite(
                     draft,
@@ -1411,7 +1428,14 @@ async function runWeeklyReviewV21Single(
                 );
                 if (target !== undefined && !pending.some(item => topicIndex(item.path) === target))
                     noteTopic(target, "rewrite_applied");
-                recordRewrite(field, "applied");
+                recordRewrite(
+                    field,
+                    "applied",
+                    undefined,
+                    previous && {
+                        followUpOf: previous.attempt,
+                    }
+                );
             } catch (error) {
                 const snapshot = weeklyReviewDiagnosticSnapshot(error);
                 const ruleCodes = snapshot?.ruleCodes ?? [failureCode];
@@ -1431,10 +1455,30 @@ async function runWeeklyReviewV21Single(
                 const outcome = terminal
                     ? undefined
                     : await finish("format_repair", ruleCodes, error);
+                const returnedLength =
+                    error instanceof WeeklyReviewScalarOverLimitError
+                        ? error.returnedLength
+                        : undefined;
+                if (
+                    !previous &&
+                    returnedLength !== undefined &&
+                    !authorizationFailure &&
+                    !terminal &&
+                    outcome !== false &&
+                    scalarRewriteBudget.remaining() > 0
+                ) {
+                    recordRewrite(field, "failed", "over_limit", { returnedLength });
+                    followUp = { path: field.path, attempt, returnedLength };
+                    scalarAttempt = undefined;
+                    continue;
+                }
                 const canDrop =
                     target !== undefined && !authorizationFailure && !terminal && outcome !== false;
-                const droppedTopic = canDrop ? candidate.topicIndexes[target] : undefined;
-                recordRewrite(field, "failed", reason, droppedTopic);
+                recordRewrite(field, "failed", reason, {
+                    ...(previous ? { followUpOf: previous.attempt } : {}),
+                    ...(returnedLength !== undefined ? { returnedLength } : {}),
+                    ...(canDrop ? { topicDropped: true } : {}),
+                });
                 if (canDrop) dropTopic(target, true);
                 else if (target !== undefined) noteTopic(target, "rewrite_failed");
                 if (terminal || outcome === false) {

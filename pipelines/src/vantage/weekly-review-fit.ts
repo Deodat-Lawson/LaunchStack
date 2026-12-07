@@ -4,10 +4,14 @@ import {
     weeklyReviewSourceNumber,
 } from "./weekly-review-source-numbers";
 import type { WeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
-import { weeklyReviewKnownInlineRefs } from "./weekly-review-sentences";
+import {
+    inspectWeeklyReviewSentenceFit,
+    weeklyReviewKnownInlineRefs,
+} from "./weekly-review-sentences";
 import {
     WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT,
     WEEKLY_REVIEW_TEXT_LIMITS,
+    weeklyReviewScalarKind,
 } from "./weekly-review-text-limits";
 
 export type WeeklyReviewFitReason =
@@ -29,6 +33,7 @@ export interface WeeklyReviewFitRecord {
     truncated: boolean;
     summaryRewrite?: "applied" | "failed";
     fitRejections?: { path: string; reason: WeeklyReviewScalarRejectionReason }[];
+    proseFits?: { path: string; outcome: "trimmed" | "guarded" | "rewrite" }[];
     topicFits?: WeeklyReviewTopicFit[];
     scalarRewrite?: {
         path: string;
@@ -37,6 +42,8 @@ export interface WeeklyReviewFitRecord {
     };
     scalarRewrites?: (NonNullable<WeeklyReviewFitRecord["scalarRewrite"]> & {
         attempt: number;
+        followUpOf?: number;
+        returnedLength?: number;
         topicDropped?: true;
         topicIndex?: number;
     })[];
@@ -108,7 +115,7 @@ function refsAfterScalarRemoval(
         ref => typeof ref !== "string" || !removed.has(ref) || retained.has(ref)
     );
 }
-/** Bound lists by removing whole entries. Oversized scalars remain intact for rewrite. */
+/** Fit prose at guarded sentence boundaries and bound lists by removing whole entries. */
 export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): WeeklyReviewFitResult {
     const record: WeeklyReviewFitRecord = {
         dropped: [],
@@ -121,6 +128,7 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
     let topicIndexes: number[] = [];
     const originalRecommendationRefs = new Map<object, unknown>();
     const sources = new Map(input.sources.map(source => [source.ref, source]));
+    const frozenRefs = new Set(sources.keys());
     const priority = new Set([
         ...(input.priorityRefs ?? []),
         ...input.sources
@@ -151,12 +159,78 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
                 ? [{ path: path + "." + key, limit, value, reason: "over_limit" as const }]
                 : [];
         });
-    const queueFields = (fields: WeeklyReviewFitResult["scalarRewriteFields"]) => {
-        for (const field of fields) {
-            requiredFields.push(field.path);
-            scalarRewriteFields.push(field);
-            reject(field.path, field.reason);
+    const planFields = (
+        entry: Record<string, unknown>,
+        path: string,
+        limits: Readonly<Record<string, number>>
+    ) => {
+        const fields = oversizedFields(entry, path, limits).map(field => {
+            const key = field.path.slice(path.length + 1);
+            const attempt =
+                weeklyReviewScalarKind(key) === "sentence"
+                    ? inspectWeeklyReviewSentenceFit(field.value, field.limit, frozenRefs)
+                    : undefined;
+            return { key, field, attempt };
+        });
+        let fitted = entry;
+        const removedInlineRefs = new Set<string>();
+        for (const { key, attempt } of fields) {
+            if (!attempt?.fit) continue;
+            if (fitted === entry) fitted = { ...entry };
+            fitted[key] = attempt.fit.text;
+            for (const ref of attempt.fit.removedRefs) removedInlineRefs.add(ref);
         }
+        const originalRefs = Array.isArray(entry.refs) ? entry.refs : undefined;
+        const refs = removedInlineRefs.size
+            ? refsAfterScalarRemoval(fitted, removedInlineRefs, frozenRefs)
+            : undefined;
+        const wouldOrphan = refs?.length === 0 && !!originalRefs?.length;
+        let removedCitationCount = 0;
+        // Preserve the original field text and citations if the proposed
+        // truncations would remove the last structured evidence reference.
+        if (wouldOrphan) fitted = entry;
+        else if (refs && originalRefs && refs.length < originalRefs.length) {
+            fitted.refs = refs;
+            removedCitationCount = originalRefs.length - refs.length;
+        }
+        return {
+            fitted,
+            fields,
+            wouldOrphan,
+            removedCitationCount,
+            pending: fields.filter(({ attempt }) => !attempt?.fit || wouldOrphan).length,
+        };
+    };
+    const applyFields = (
+        plan: ReturnType<typeof planFields>,
+        path: string,
+        originalPath = path
+    ) => {
+        let trimmed = false;
+        for (const { key, field, attempt } of plan.fields) {
+            const fit = plan.wouldOrphan ? undefined : attempt?.fit;
+            if (attempt) {
+                const outcomes = (record.proseFits ??= []);
+                if (outcomes.length < 512)
+                    outcomes.push({
+                        path: originalPath + "." + key,
+                        outcome: fit ? "trimmed" : attempt.guarded ? "guarded" : "rewrite",
+                    });
+                else record.truncated = true;
+            }
+            if (fit) {
+                trimmed = true;
+                drop(field.path, "scalar_sentences_dropped", fit.dropped);
+            } else {
+                const reason = attempt?.fit ? "schema" : (attempt?.reason ?? field.reason);
+                requiredFields.push(field.path);
+                scalarRewriteFields.push({ ...field, reason });
+                reject(field.path, reason);
+            }
+        }
+        if (plan.removedCitationCount)
+            drop(path + ".refs", "scalar_citations_dropped", plan.removedCitationCount);
+        return { fitted: plan.fitted, trimmed };
     };
     const cleanRefs = (entry: Record<string, unknown>, path: string) => {
         if (!Array.isArray(entry.refs)) return entry;
@@ -290,20 +364,21 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             topicIndexes,
             emptyTopics: false,
         };
-    const result = { ...original };
-    queueFields(oversizedFields(original, "$", WEEKLY_REVIEW_TEXT_LIMITS.review));
-    const topicFields = (topic: Record<string, unknown>, path: string) => {
+    const result = {
+        ...applyFields(planFields(original, "$", WEEKLY_REVIEW_TEXT_LIMITS.review), "$").fitted,
+    };
+    const planTopic = (topic: Record<string, unknown>, path: string) => {
         const recommendation = object(topic.recommendation);
-        return [
-            ...oversizedFields(topic, path, WEEKLY_REVIEW_TEXT_LIMITS.topic),
-            ...(recommendation
-                ? oversizedFields(
+        return {
+            scalar: planFields(topic, path, WEEKLY_REVIEW_TEXT_LIMITS.topic),
+            recommendation: recommendation
+                ? planFields(
                       recommendation,
                       path + ".recommendation",
                       WEEKLY_REVIEW_TEXT_LIMITS.recommendation
                   )
-                : []),
-        ];
+                : undefined,
+        };
     };
     result.keyFigures = items(result.keyFigures, 3, "keyFigures");
     if (Array.isArray(result.topics)) {
@@ -352,7 +427,8 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             for (const { value, index } of ranked) {
                 const topic = object(value);
                 if (!topic) continue;
-                const blockers = topicFields(topic, `$.topics[${index}]`).length;
+                const plan = planTopic(topic, `$.topics[${index}]`);
+                const blockers = plan.scalar.pending + (plan.recommendation?.pending ?? 0);
                 if (!blockers) {
                     ready.push(index);
                     feasible.add(index);
@@ -393,22 +469,36 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             const topic = object(value);
             if (!topic) return { fitted: value, repair: value };
             const path = "$.topics[" + index + "]";
-            queueFields(topicFields(topic, path));
-            const recommendation = object(topic.recommendation);
+            const originalIndex = topicIndexes[index]!;
+            const originalPath = "$.topics[" + originalIndex + "]";
+            const plan = planTopic(topic, path);
+            const scalar = applyFields(plan.scalar, path, originalPath);
+            const recommendation = plan.recommendation
+                ? applyFields(
+                      plan.recommendation,
+                      path + ".recommendation",
+                      originalPath + ".recommendation"
+                  )
+                : undefined;
+            const fit = record.topicFits?.[originalIndex];
+            if (fit) fit.trimmed = scalar.trimmed || !!recommendation?.trimmed;
+            const fitted = recommendation
+                ? { ...scalar.fitted, recommendation: recommendation.fitted }
+                : scalar.fitted;
             if (
                 !recommendation ||
-                !Array.isArray(recommendation.refs) ||
-                recommendation.refs.length
+                !Array.isArray(recommendation.fitted.refs) ||
+                recommendation.fitted.refs.length
             )
-                return { fitted: topic, repair: topic };
+                return { fitted, repair: fitted };
             requiredFields.push(path + ".recommendation.refs");
             return {
-                fitted: topic,
+                fitted,
                 repair: {
-                    ...topic,
+                    ...fitted,
                     recommendation: {
-                        ...recommendation,
-                        refs: originalRecommendationRefs.get(topic) ?? recommendation.refs,
+                        ...recommendation.fitted,
+                        refs: originalRecommendationRefs.get(topic) ?? recommendation.fitted.refs,
                     },
                 },
             };

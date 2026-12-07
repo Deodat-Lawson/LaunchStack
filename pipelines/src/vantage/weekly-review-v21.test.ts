@@ -782,18 +782,20 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(p.onCompaction).not.toHaveBeenCalled();
         });
 
-        it("sends the full over-limit summary to the rewrite", async () => {
+        it("fits an ordinary over-limit summary without sending a rewrite", async () => {
             const draft = report();
             draft.summary =
                 "Revenue is 12000. " + "Recorded costs warrant a careful review. ".repeat(40);
-            const summary = "Revenue is 12000 and recorded costs warrant review.";
-            const p = compactionPorts(draft, { summary });
+            const p = compactionPorts(draft, { summary: "unused" });
             const result = await runWeeklyReviewV21(topicInput(), p);
-            expect(result.report.summary).toBe(summary);
-            expect(p.observed[1]!.messages.at(-1)!.content).toBe(JSON.stringify(draft));
+            expect(result.report.summary.length).toBeLessThanOrEqual(1200);
+            expect(draft.summary.startsWith(result.report.summary)).toBe(true);
+            expect(result.evidence.deterministicFit?.proseFits).toEqual([
+                { path: "$.summary", outcome: "trimmed" },
+            ]);
             expect(result.report.topics).toEqual([{ ...draft.topics[0], id: "topic-0" }]);
-            expect(p.fetch).toHaveBeenCalledTimes(2);
-            expect(p.authorizeCompaction).toHaveBeenCalledTimes(1);
+            expect(p.fetch).toHaveBeenCalledTimes(1);
+            expect(p.authorizeCompaction).not.toHaveBeenCalled();
         });
 
         it("gives the rewrite the full approval restriction rather than keeping only its first sentence", async () => {
@@ -807,6 +809,9 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(result.report.topics).toEqual([{ ...draft.topics[0], whyNow, id: "topic-0" }]);
             expect(result.evidence.deterministicFit?.topicFits).toEqual([
                 { index: 0, trimmed: false, outcome: "rewrite_applied" },
+            ]);
+            expect(result.evidence.deterministicFit?.proseFits).toEqual([
+                { path: "$.topics[0].whyNow", outcome: "guarded" },
             ]);
             expect(p.observed[1]!.messages.at(-1)!.content).toBe(JSON.stringify(draft));
             expect(JSON.stringify(p.observed[1]!.messages)).toContain(
@@ -890,8 +895,8 @@ describe("content-free topic-first failure diagnostics", () => {
             ]);
             expect(result.evidence.deterministicFit?.scalarRewrites).toEqual([
                 { attempt: 1, path: "$.summary", status: "applied" },
-                { attempt: 2, path: "$.topics[0].title", status: "applied" },
-                { attempt: 3, path: "$.topics[0].whyNow", status: "applied" },
+                { attempt: 2, path: "$.topics[0].title", status: "applied", topicIndex: 0 },
+                { attempt: 3, path: "$.topics[0].whyNow", status: "applied", topicIndex: 0 },
             ]);
             expect(p.fetch).toHaveBeenCalledTimes(4);
             expect(p.authorizeCompaction).toHaveBeenCalledTimes(3);
@@ -952,6 +957,81 @@ describe("content-free topic-first failure diagnostics", () => {
             expect(body).not.toContain(input().sources[0]!.text);
             expect(body).not.toContain("frozenSources");
             expect(body).not.toContain('"evidence"');
+        });
+
+        it("follows up once on the same field and counts both sends against the budget", async () => {
+            const draft = report();
+            const inventedRef = " [doc:unfrozen@v1].";
+            draft.summary = "UNSPLITTABLE ".repeat(110);
+            draft.topics[0]!.whyNow = "x".repeat(161);
+            draft.topics.push({ ...draft.topics[0]!, title: "Another oversized topic" });
+            const p = compactionPorts(draft, (messages: unknown) => {
+                const instructions = JSON.stringify(messages);
+                if (!instructions.includes("at $.summary in"))
+                    return { whyNow: "A review was proposed." };
+                return {
+                    summary: instructions.includes("previous answer for this same field")
+                        ? "Revenue is 12000."
+                        : "x".repeat(1226 - inventedRef.length) + inventedRef,
+                };
+            });
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.summary).toBe("Revenue is 12000.");
+            expect(result.report.topics).toHaveLength(1);
+            expect(result.evidence.deterministicFit?.topicFits?.[1]?.outcome).toBe(
+                "dropped_rewrite_unavailable"
+            );
+            expect(result.evidence.deterministicFit?.scalarRewrites).toEqual([
+                {
+                    attempt: 1,
+                    path: "$.summary",
+                    status: "failed",
+                    reason: "over_limit",
+                    returnedLength: 1226,
+                },
+                { attempt: 2, path: "$.summary", status: "applied", followUpOf: 1 },
+                { attempt: 3, path: "$.topics[0].whyNow", status: "applied", topicIndex: 0 },
+            ]);
+            expect(result.evidence.compactionRepair?.outcome).toBe("succeeded");
+            expect(JSON.stringify(p.observed[1]!.messages)).toContain("Aim for 1080 characters");
+            expect(JSON.stringify(p.observed[2]!.messages)).toContain(
+                "was 1226 characters and exceeded the 1200-character cap"
+            );
+            expect(JSON.stringify(p.observed[2]!.messages)).not.toContain(inventedRef.trim());
+            expect(p.observed[2]!.messages.at(-1)!.content).toBe(JSON.stringify(draft));
+            expect(p.fetch).toHaveBeenCalledTimes(4);
+            expect(p.authorizeCompaction).toHaveBeenCalledTimes(3);
+        });
+
+        it("drops just the topic when both its first rewrite and follow-up exceed the cap", async () => {
+            const draft = report();
+            const valid = { ...draft.topics[0]!, title: "Other eligible topic" };
+            draft.topics[0]!.whyNow = "x".repeat(161);
+            draft.topics.push(valid);
+            const p = compactionPorts(draft, { whyNow: "x".repeat(162) });
+            const result = await runWeeklyReviewV21(topicInput(), p);
+            expect(result.report.topics).toEqual([{ ...valid, id: "topic-0" }]);
+            expect(result.evidence.deterministicFit?.scalarRewrites).toEqual([
+                {
+                    attempt: 1,
+                    path: "$.topics[0].whyNow",
+                    status: "failed",
+                    reason: "over_limit",
+                    returnedLength: 162,
+                    topicIndex: 0,
+                },
+                {
+                    attempt: 2,
+                    path: "$.topics[0].whyNow",
+                    status: "failed",
+                    reason: "over_limit",
+                    returnedLength: 162,
+                    topicIndex: 0,
+                    topicDropped: true,
+                    followUpOf: 1,
+                },
+            ]);
+            expect(p.authorizeCompaction).toHaveBeenCalledTimes(2);
         });
 
         function setScalar(draft: WeeklyReviewV21, path: string, text: string) {
@@ -1032,7 +1112,7 @@ describe("content-free topic-first failure diagnostics", () => {
                 reason: correction.whyNow === "x".repeat(161) ? "over_limit" : "schema",
             });
             expect(judge).not.toHaveBeenCalled();
-            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(p.fetch).toHaveBeenCalledTimes(correction.whyNow.length > 160 ? 3 : 2);
         });
 
         it("checks authority before a non-summary scalar rewrite", async () => {
@@ -1117,7 +1197,7 @@ describe("content-free topic-first failure diagnostics", () => {
                 "summary_rewrite_failed"
             );
             expect(judge).not.toHaveBeenCalled();
-            expect(p.fetch).toHaveBeenCalledTimes(2);
+            expect(p.fetch).toHaveBeenCalledTimes(correction.summary.length > 1200 ? 3 : 2);
         });
 
         it("fails closed after a rejected summary rewrite and leaves later fields alone", async () => {

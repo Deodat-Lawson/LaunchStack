@@ -285,7 +285,7 @@ describe("deterministic weekly review fitting", () => {
         expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(false);
         expect(fit.result).toEqual(raw);
     });
-    it("queues the full summary and preserves its frozen inline citations", () => {
+    it("trims a safe oversized summary and keeps citations attached to the retained prose", () => {
         const firstRef = "doc:11@12";
         const secondRef = "unit:" + "a".repeat(64);
         const droppedRef = "doc:13@14";
@@ -304,17 +304,16 @@ describe("deterministic weekly review fitting", () => {
         const following = `The backlog contains ${"an open shipment ".repeat(90)}[${droppedRef}]. [${droppedRef}]`;
         const raw = { ...report(), summary: `${first}\n${following} Final fallback.` };
         const fit = fitWeeklyReview(raw, frozen);
-        expect(fit.result).toEqual(raw);
-        expect(fit.requiredFields).toEqual(["$.summary"]);
-        expect(fit.scalarRewriteFields).toEqual([
-            {
-                path: "$.summary",
-                limit: WEEKLY_REVIEW_TEXT_LIMITS.review.summary,
-                value: raw.summary,
-                reason: "over_limit",
-            },
+        expect(fit.result).toEqual({ ...raw, summary: first });
+        expect(fit.requiredFields).toEqual([]);
+        expect(fit.scalarRewriteFields).toEqual([]);
+        expect(fit.record.proseFits).toEqual([{ path: "$.summary", outcome: "trimmed" }]);
+        expect(fit.record.dropped).toEqual([
+            { path: "$.summary", reason: "scalar_sentences_dropped", count: 2 },
         ]);
-        expect(fit.record.dropped).toEqual([]);
+        expect(
+            weeklyReviewKnownInlineRefs(first, new Set([firstRef, secondRef, droppedRef]))
+        ).toEqual([firstRef, firstRef, secondRef]);
     });
 
     it("passes the original summary to rewrite when its first citation exceeds the cap", () => {
@@ -325,20 +324,23 @@ describe("deterministic weekly review fitting", () => {
         expect(fit.scalarRewriteFields.some(field => field.path === "$.summary")).toBe(true);
         expect(fit.requiredFields).toEqual(["$.summary"]);
         expect(fit.result).toEqual({ ...report(), summary });
+        expect(fit.record.proseFits).toEqual([{ path: "$.summary", outcome: "rewrite" }]);
         expect(fit.record.totalDropped).toBe(0);
     });
 
     it("queues the staging-only qualification with the whole topic scalar and keeps its facts", () => {
         const item = fact();
         const whyNow =
-            "The migration is approved. That approval is limited to staging and " +
+            "The migration is approved. That approval is limited to the staging environment and " +
             "covers the data copy, backup verification, and rollback rehearsal only while the " +
-            "designated reviewers are available to witness each operation.";
+            "designated reviewers are available to witness each operation from start to finish.";
+        expect(whyNow).toHaveLength(246);
         const raw = { ...report(), topics: [{ ...topic([item]), whyNow }] };
         const fit = fitWeeklyReview(raw, input);
         const result = fit.result as typeof raw;
         expect(result.topics[0]!.whyNow).toBe(whyNow);
         expect(fit.record.topicFits).toEqual([{ index: 0, trimmed: false, outcome: "kept" }]);
+        expect(fit.record.proseFits).toEqual([{ path: "$.topics[0].whyNow", outcome: "guarded" }]);
         expect(fit.scalarRewriteFields).toEqual([
             {
                 path: "$.topics[0].whyNow",
@@ -351,6 +353,37 @@ describe("deterministic weekly review fitting", () => {
         expect(raw.topics[0]!.whyNow).toBe(whyNow);
         expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
         expect(fit.record.dropped).toEqual([]);
+    });
+
+    it("guards a late qualifier and records its original topic index", () => {
+        const neutral =
+            "Planning notes covered " +
+            "the delivery schedule and equipment ".repeat(6) +
+            "in detail.";
+        const whyNow =
+            "The migration is approved. " + neutral + " The operation is SUBJECT TO sign-off.";
+        const raw = {
+            ...report(),
+            topics: [topic([fact("Unsupported.", ["missing"])]), { ...topic(), whyNow }],
+        };
+        const fit = fitWeeklyReview(raw, input);
+        expect(fit.result).toMatchObject({ topics: [{ whyNow }] });
+        expect(fit.topicIndexes).toEqual([1]);
+        expect(fit.scalarRewriteFields).toMatchObject([
+            { path: "$.topics[0].whyNow", value: whyNow },
+        ]);
+        expect(fit.record.proseFits).toEqual([{ path: "$.topics[1].whyNow", outcome: "guarded" }]);
+    });
+
+    it("leaves oversized topic phrases intact without a sentence fit outcome", () => {
+        const title = "Review the migration. " + "Operations planning details ".repeat(8);
+        const raw = { ...report(), topics: [{ ...topic(), title }] };
+        const fit = fitWeeklyReview(raw, input);
+        expect(fit.result).toEqual(raw);
+        expect(fit.scalarRewriteFields).toMatchObject([
+            { path: "$.topics[0].title", value: title },
+        ]);
+        expect(fit.record.proseFits).toBeUndefined();
     });
 
     it("does not treat a newline or honorific inside an overlong first sentence as a cut", () => {
@@ -381,13 +414,13 @@ describe("deterministic weekly review fitting", () => {
         expect(fit.record.totalDropped).toBe(0);
     });
 
-    it("keeps structured refs with the original recommendation while queuing its prose", () => {
+    it("trims safe recommendation prose and prunes only its exclusive refs", () => {
         const kept = "Proceed with walkthrough [required].";
-        const call = `${kept} Then discuss ${"open risks ".repeat(24)}with the operator [other].`;
+        const call = `${kept} Then discuss ${"open risks ".repeat(24)}with the operator [other] [watched].`;
         const recommendation = {
             call,
             confidence: "low",
-            because: "Evidence",
+            because: "Evidence is logged [watched].",
             wouldChangeIf: "Risk",
             refs: ["required", "other", "watched"],
         };
@@ -404,18 +437,26 @@ describe("deterministic weekly review fitting", () => {
         };
         const fit = fitWeeklyReview(raw, input);
         expect(fit.result).toMatchObject({
-            topics: [{ recommendation }],
+            topics: [{ recommendation: { call: kept, refs: ["required", "watched"] } }],
             keyFigures: [],
         });
-        expect(fit.scalarRewriteFields).toMatchObject([
-            {
-                path: "$.topics[0].recommendation.call",
-                value: call,
-                reason: "over_limit",
-            },
+        expect(fit.scalarRewriteFields).toEqual([]);
+        expect(fit.record.proseFits).toEqual([
+            { path: "$.topics[0].recommendation.call", outcome: "trimmed" },
         ]);
+        expect(fit.record.topicFits).toEqual([{ index: 0, trimmed: true, outcome: "kept" }]);
         expect(fit.record.dropped).toEqual([
             { path: "keyFigures[0]", count: 1, reason: "item_string_limit" },
+            {
+                path: "$.topics[0].recommendation.call",
+                count: 1,
+                reason: "scalar_sentences_dropped",
+            },
+            {
+                path: "$.topics[0].recommendation.refs",
+                count: 1,
+                reason: "scalar_citations_dropped",
+            },
         ]);
         expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
         expect(fit.record.fitRejections).toContainEqual({
@@ -440,6 +481,12 @@ describe("deterministic weekly review fitting", () => {
         );
         expect(fit.requiredFields).toEqual(["$.topics[0].recommendation.call"]);
         expect(fit.result).toMatchObject({ topics: [{ recommendation }] });
+        expect(fit.scalarRewriteFields).toMatchObject([
+            { path: "$.topics[0].recommendation.call", value: call, reason: "schema" },
+        ]);
+        expect(fit.record.proseFits).toEqual([
+            { path: "$.topics[0].recommendation.call", outcome: "rewrite" },
+        ]);
         expect(fit.record.totalDropped).toBe(0);
     });
 

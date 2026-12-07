@@ -446,6 +446,75 @@ const manifest = {
         }
     );
 
+    it.each([
+        {
+            title: "a settled same-field follow-up",
+            returnedLength: 1226,
+            followUpOf: 1,
+            path: "$.summary",
+            admit: true,
+        },
+        {
+            title: "an unlinked result",
+            returnedLength: 1226,
+            followUpOf: undefined,
+            path: "$.summary",
+            admit: false,
+        },
+        {
+            title: "a different field",
+            returnedLength: 1226,
+            followUpOf: 1,
+            path: "$.brief",
+            admit: false,
+        },
+        {
+            title: "a length within the limit",
+            returnedLength: 1200,
+            followUpOf: 1,
+            path: "$.summary",
+            admit: false,
+        },
+    ])(
+        "requires measured overflow and $title before Judge",
+        async ({ returnedLength, followUpOf, path, admit }) => {
+            const id = await recoveryRun();
+            const generation = await startScalarGeneration(id);
+            const initial = scalarStep(1);
+            await recoveryFinish(id, await recoveryStart(id, initial), initial, [
+                "summary_rewrite_failed",
+            ]);
+            const next = scalarStep(2);
+            await recoveryFinish(id, await recoveryStart(id, next), next);
+            await repository.recordDeterministicFit(actor, id, generation, {
+                dropped: [],
+                counts: {},
+                totalDropped: 0,
+                truncated: false,
+                scalarRewrites: [
+                    {
+                        attempt: 1,
+                        path: "$.summary",
+                        status: "failed",
+                        reason: "over_limit",
+                        returnedLength,
+                    },
+                    { attempt: 2, path, status: "applied", followUpOf },
+                ],
+            });
+            await repository.recordCompactionRepair(actor, id, generation, {
+                ...compaction,
+                outcome: "succeeded",
+            });
+            if (admit)
+                await expect(recoveryStart(id, originalJudge)).resolves.toEqual(expect.any(String));
+            else
+                await expect(recoveryStart(id, originalJudge)).rejects.toThrow(
+                    "dispatch_already_reserved_or_invalid_order"
+                );
+        }
+    );
+
     it("stops further scalar claims after authority revocation or the review deadline", async () => {
         const id = await recoveryRun();
         await startScalarGeneration(id);

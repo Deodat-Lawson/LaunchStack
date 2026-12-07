@@ -6,8 +6,10 @@ import {
 } from "./weekly-review-fit";
 import { isWeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
 import {
+    WEEKLY_REVIEW_SCALAR_RESPONSE_LIMIT,
     WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT,
     WEEKLY_REVIEW_TEXT_LIMITS,
+    weeklyReviewScalarKind,
 } from "./weekly-review-text-limits";
 
 const reasons = new Set<WeeklyReviewFitReason>([
@@ -31,6 +33,16 @@ const recommendationFields = Object.keys(WEEKLY_REVIEW_TEXT_LIMITS.recommendatio
 const scalarPath = new RegExp(
     String.raw`^\$\.(?:${reviewFields}|keyFigures${index}\.(?:${figureFields})|topics${index}\.(?:${topicFields}|recommendation\.(?:${recommendationFields})))$`
 );
+const scalarLimit = (path: string) => {
+    const limits: Readonly<Record<string, number>> = path.startsWith("$.keyFigures[")
+        ? WEEKLY_REVIEW_TEXT_LIMITS.keyFigure
+        : path.includes(".recommendation.")
+          ? WEEKLY_REVIEW_TEXT_LIMITS.recommendation
+          : path.startsWith("$.topics[")
+            ? WEEKLY_REVIEW_TEXT_LIMITS.topic
+            : WEEKLY_REVIEW_TEXT_LIMITS.review;
+    return limits[path.split(".").at(-1)!]!;
+};
 const scalarCitationPath = new RegExp(
     String.raw`^\$\.(?:keyFigures${index}|topics${index}\.(?:recommendation|(?:facts|conflicts)${index}))\.refs$`
 );
@@ -111,14 +123,27 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
             item.attempt > WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT
         )
             continue;
+        const topicIndex =
+            weeklyReviewScalarTopicIndex(safe.path) !== undefined && count(item.topicIndex)
+                ? item.topicIndex
+                : undefined;
         scalarRewrites.push({
             ...safe,
             attempt: item.attempt,
-            ...(safe.status === "failed" &&
-            item.topicDropped === true &&
-            weeklyReviewScalarTopicIndex(safe.path) !== undefined &&
-            count(item.topicIndex)
-                ? { topicDropped: true, topicIndex: item.topicIndex }
+            ...(topicIndex !== undefined ? { topicIndex } : {}),
+            ...(safe.status === "failed" && item.topicDropped === true && topicIndex !== undefined
+                ? { topicDropped: true }
+                : {}),
+            ...(count(item.followUpOf) &&
+            item.followUpOf > 0 &&
+            item.followUpOf === item.attempt - 1
+                ? { followUpOf: item.followUpOf }
+                : {}),
+            ...(safe.reason === "over_limit" &&
+            count(item.returnedLength) &&
+            item.returnedLength > scalarLimit(safe.path) &&
+            item.returnedLength <= WEEKLY_REVIEW_SCALAR_RESPONSE_LIMIT
+                ? { returnedLength: item.returnedLength }
                 : {}),
         });
     }
@@ -135,6 +160,24 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
                 : [];
         });
     const rawTopicFits = Array.isArray(source.topicFits) ? source.topicFits : [];
+    const rawProseFits = Array.isArray(source.proseFits) ? source.proseFits : [];
+    const proseFits: NonNullable<WeeklyReviewFitRecord["proseFits"]> = rawProseFits
+        .slice(0, 512)
+        .flatMap(raw => {
+            const item = object(raw);
+            if (
+                !item ||
+                typeof item.path !== "string" ||
+                item.path.length > 180 ||
+                !scalarPath.test(item.path) ||
+                weeklyReviewScalarKind(item.path.split(".").at(-1)!) !== "sentence" ||
+                (item.outcome !== "trimmed" &&
+                    item.outcome !== "guarded" &&
+                    item.outcome !== "rewrite")
+            )
+                return [];
+            return [{ path: item.path, outcome: item.outcome }];
+        });
     const topicFits: NonNullable<WeeklyReviewFitRecord["topicFits"]> = [];
     for (const raw of rawTopicFits.slice(0, 512)) {
         const item = object(raw);
@@ -160,9 +203,11 @@ export function sanitizeWeeklyReviewFitRecord(value: unknown): WeeklyReviewFitRe
             source.truncated === true ||
             source.dropped.length > 512 ||
             rawTopicFits.length > 512 ||
+            rawProseFits.length > 512 ||
             rawRewrites.length > WEEKLY_REVIEW_SCALAR_REWRITE_LIMIT ||
             (Array.isArray(source.fitRejections) && source.fitRejections.length > 512),
         ...(fitRejections.length ? { fitRejections } : {}),
+        ...(proseFits.length ? { proseFits } : {}),
         ...(topicFits.length ? { topicFits } : {}),
         ...(scalarRewrite ? { scalarRewrite } : {}),
         ...(scalarRewrites.length ? { scalarRewrites } : {}),

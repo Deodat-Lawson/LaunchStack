@@ -560,8 +560,8 @@ export function createWeeklyReviewRepository(
                     conflict();
             } else if (current.some(row => row.stage === "judge")) conflict();
             if (repairs.some(row => scalarOrdinal(row) !== undefined)) {
-                // A failed scalar can be salvaged only when fitting removed
-                // that optional topic before the candidate was validated.
+                // A failed scalar needs either a completed follow-up on the
+                // same field or a verified optional topic drop before Judge.
                 const fit = sanitizeWeeklyReviewFitRecord(generationOutcome?.deterministicFit);
                 const compactionOutcome = generationOutcome?.compactionRepair?.outcome;
                 if (
@@ -571,32 +571,62 @@ export function createWeeklyReviewRepository(
                     semantic(generation).codes?.some(code => recoveryStopCodes.has(code))
                 )
                     conflict();
-                for (const repair of repairs) {
+                const journaled = repairs.map(repair => {
                     const ordinal = scalarOrdinal(repair);
                     const attempts = fit?.scalarRewrites?.filter(
                         entry => entry.attempt === ordinal
                     );
-                    if (ordinal === undefined || attempts?.length !== 1) conflict();
+                    if (ordinal === undefined || attempts?.length !== 1) return conflict();
                     const entry = attempts?.[0];
                     const { physical, codes } = semantic(repair);
-                    if (!codes || codes.some(code => recoveryStopCodes.has(code))) conflict();
-                    if (entry?.status === "applied") {
-                        if (physical !== "success" || codes?.length !== 0) conflict();
+                    if (!entry || !codes || codes.some(code => recoveryStopCodes.has(code)))
+                        return conflict();
+                    return { entry, physical, codes };
+                });
+                const followedUp = new Set<number>();
+                for (const { entry } of journaled) {
+                    if (entry.followUpOf === undefined) continue;
+                    const previous = journaled.find(
+                        item => item.entry.attempt === entry.followUpOf
+                    );
+                    const failureCode =
+                        entry.path === "$.summary"
+                            ? "summary_rewrite_failed"
+                            : "scalar_rewrite_failed";
+                    if (
+                        !previous ||
+                        previous.entry.followUpOf !== undefined ||
+                        previous.entry.path !== entry.path ||
+                        previous.entry.topicIndex !== entry.topicIndex ||
+                        previous.entry.status !== "failed" ||
+                        previous.entry.reason !== "over_limit" ||
+                        previous.entry.returnedLength === undefined ||
+                        previous.entry.topicDropped ||
+                        previous.physical !== "success" ||
+                        previous.codes.length !== 1 ||
+                        previous.codes[0] !== failureCode
+                    )
+                        conflict();
+                    followedUp.add(entry.followUpOf);
+                }
+                for (const { entry, physical, codes } of journaled) {
+                    if (entry.status === "applied") {
+                        if (physical !== "success" || codes.length !== 0) conflict();
                     } else if (
-                        entry?.status !== "failed" ||
-                        !entry.topicDropped ||
-                        !/^\$\.topics\[\d+\]\./.test(entry.path) ||
-                        !codes?.length ||
-                        !fit?.topicFits?.some(
-                            topic =>
-                                topic.index === entry.topicIndex &&
-                                topic.outcome === "dropped_rewrite_failed"
-                        ) ||
-                        !fit.dropped.some(
-                            topic =>
-                                topic.path === `topics[${entry.topicIndex}]` &&
-                                topic.reason === "topic_scalar_rewrite_failed"
-                        )
+                        !followedUp.has(entry.attempt) &&
+                        (!entry.topicDropped ||
+                            !/^\$\.topics\[\d+\]\./.test(entry.path) ||
+                            !codes.length ||
+                            !fit?.topicFits?.some(
+                                topic =>
+                                    topic.index === entry.topicIndex &&
+                                    topic.outcome === "dropped_rewrite_failed"
+                            ) ||
+                            !fit.dropped.some(
+                                topic =>
+                                    topic.path === `topics[${entry.topicIndex}]` &&
+                                    topic.reason === "topic_scalar_rewrite_failed"
+                            ))
                     )
                         conflict();
                 }

@@ -1885,3 +1885,62 @@ The production build on `554d912695020a6c30498359f184bf771103b171` generated 216
 The fresh cohort exercised persisted fit reasons in three runs. The rewrite-rejection reason path was covered by injected tests and did not fire in the live cohort. The relay probe's schema-first and response-shape regressions also ran offline. This sample measures ten completed reviews on the fixture archives.
 
 The run added **$0.11534342**, for **$0.68994950** cumulative settled under the $3 cap. The terminal ledger recorded no unresolved reservations, budget refusals or ledger faults. The original presentation demo resumed with HTTP 200 and its worker ready. Local receipts are in `test-output/optional-fit-dec07/cohort/batch-554d91269502`.
+
+## Exact source-number merge and paired cohort
+
+Merged `vantage/dec07-source-numbers` at `1136937ae1718600e6c8824592898b11cb26141e` into `6a0589265e489624a8625b25928ba47f0f324229` in two-parent commit `5dec2e26068a2dd3636f407a67ebdb0aabd4c713`. The merge preserves complete numeric-token parsing, unit and magnitude checks, and the base branch’s optional-item drops and content-free rejection reasons. The sentence conflict combines Markdown-link and parenthesized-citation handling with typed fit diagnostics. A regression verifies that the sentence fitter reports `incomplete_ending` when an inline link would otherwise hide a dangling attribution. The full offline pipeline suite passed **1,984 tests** with 34 skipped. Pipeline typecheck, changed-file ESLint and the 424 focused fit, sentence, numeric, rewrite and validator tests passed.
+
+### Previous numeric drops
+
+| Run | Original figure | Stored reason | Display, derivation and exact cited operands | Judgment |
+| --- | --- | --- | --- | --- |
+| Northstar 2 `68332753`, G1 | `keyFigures[0]` | `invalid_numeric_derivation` | Unavailable | Unclassified |
+| Northstar 2 `68332753`, G1 | `keyFigures[1]` | `invalid_numeric_derivation` | Unavailable | Unclassified |
+| Northstar 4 `685f18aa`, G1 | `keyFigures[0]` | `invalid_numeric_derivation` | Unavailable | Unclassified |
+| Northstar 4 `685f18aa`, G1 | `keyFigures[1]` | `invalid_numeric_derivation` | Unavailable | Unclassified |
+
+The previous journal shows that the declared operands passed source matching and that the displayed result failed the deterministic check. It stores neither the raw figure nor the link from its operands to frozen excerpts. The ten accepted snapshots contain the post-fit reports. A read-only check verified the exact run identities and counted **25 retained figures across 10 admitted briefs**, averaging **2.5** overall, **2.2** Northstar and **2.8** Harborlight. No offline replay can classify the four historical drops from those records, so their false-drop count is unknown.
+
+The new fixture relay captures raw figure fields and their cited frozen excerpts from synthetic Generation requests before the application fitter runs. It links each capture to the generation attempt that produced the persisted drop. The capture remains a local test artifact.
+
+### New numeric drops, reviewed offline
+
+| Run and figure | Display | Submitted derivation | Frozen source wording | Judgment |
+| --- | --- | --- | --- | --- |
+| Northstar 2, G2 `keyFigures[0]` | `24 interruptions` | `count([24])` | Aster test memorandum 092, v14. The valid figure-level ref says “all 24 simulated controller interruptions restored the departure ledger without manual repair.” The operand’s submitted ref contains `…1209f3d5…` instead of `…1209f93d5…`; no frozen operand exists at that ref. | `unsupported_derivation_input`. Justified. The raw number is source-backed at the figure’s ref, but the submitted operand ref is invalid. Even with the ref corrected, `count` of one operand is 1. |
+| Northstar 2, G2 `keyFigures[2]` | `17 accounts` | `count([17])` | Elm corridor telephone log 822, v26. “for all 17 corridor accounts” | `invalid_numeric_derivation`. Justified. The source directly states 17 accounts, but `count` of the one declared operand is 1. The displayed noun suffix is also outside the derived-value grammar. |
+| Northstar 5, G1 `keyFigures[0]` | `24 interruptions restored` | `count([24])` | Aster test memorandum 092, v14. “all 24 simulated controller interruptions restored the departure ledger without manual repair.” | `invalid_numeric_derivation`. Justified. The source gives the quantity 24 directly. `count` of its single operand is 1, and the derived display has extra words. |
+| Harborlight 5, G1 `keyFigures[0]` | `3` | `count([3])` | Atlas monitored pilot release plan, v3, `doc:2@3`. “the three organizations already enabled”. The figure also cites Atlas pilot usage report, v8, which says “Three organizations are enabled”. Both spell the quantity out. | `unsupported_derivation_input`. Justified. The source states the direct quantity, but the cited operand is not an exact numeric token. Even accepting it as 3, `count` with one operand yields 1. |
+
+All 15 Generation responses were captured and linked across the ten runs. **Zero of the four new numeric drops were false drops.** The quantities can be read directly from the sources, but the submitted `count` derivations do not establish those quantities. Two also failed operand binding. The combined evidence establishes four justified drops and four unclassified historical drops. The earlier false-drop count remains unknown.
+
+### Live quality and fit results
+
+Production build and authenticated fixture preflight passed on the exact merge commit. The frozen fixtures had 206 Northstar and 13 Harborlight digests ready. Support and historical coverage are macro averages from the same frozen-rubric scoring workflow. All eight admitted briefs were scored.
+
+| Cohort | Admission | Support, admitted | Coverage, admitted | Support, all requests | Coverage, all requests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Northstar | 4/5 | 91.43% | 47.50% | 73.14% | 38.00% |
+| Harborlight | 4/5 | 81.24% | 64.29% | 64.99% | 51.43% |
+| Combined | 8/10 | 86.33% | 55.89% | 69.07% | 44.71% |
+
+Unadmitted requests contribute zero in the all-request columns. The following drops are journaled across all Generation attempts, including those that did not supply the admitted draft. Citation and sentence counts are separate from whole figures or items.
+
+| Request | Outcome | Support | Coverage | Scalar rewrites sent | Retained figures | Journaled drops |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Northstar 1 | Admitted | 80.00% | 60.00% | 0 | 0 | 2 scalar sentences |
+| Northstar 2 | Admitted | 100.00% | 20.00% | 0 | 1 | 6 unsupported items, 2 over-limit items, 8 invalid citation refs, 1 scalar sentence, 1 invalid numeric derivation, 1 unsupported derivation input |
+| Northstar 3 | Admitted | 100.00% | 50.00% | 0 | 0 | 1 over-limit item, 1 invalid citation ref, 1 scalar sentence |
+| Northstar 4 | Admitted | 85.71% | 60.00% | 0 | 2 | — |
+| Northstar 5 | `candidate_not_admitted` | — | — | 0 | — | 2 unsupported items, 4 invalid citation refs, 1 invalid numeric derivation |
+| Harborlight 1 | Admitted | 55.56% | 46.43% | 0 | 2 | 2 over-limit items |
+| Harborlight 2 | `generation_output_schema_invalid` | — | — | 0 | — | 2 invalid citation refs |
+| Harborlight 3 | Admitted | 92.31% | 71.43% | 0 | 2 | 1 over-limit item |
+| Harborlight 4 | Admitted | 93.75% | 78.57% | 0 | 3 | 2 invalid citation refs |
+| Harborlight 5 | Admitted | 83.33% | 60.71% | 0 | 2 | 1 unsupported derivation input |
+
+Across the batch, fit records logged **eight figure drops** (four numeric, two unsupported after ref filtering, two over cap), **ten other whole-item drops** (six unsupported, four over cap), 17 invalid citation refs removed and four sentences dropped. Northstar 5 sent one general compaction request. The ledger recorded **zero bounded scalar rewrites**. The two failures were Northstar 5 `candidate_not_admitted` after general compaction and generation validation failed, and Harborlight 2 `generation_output_schema_invalid`.
+
+The result contains **12 retained figures across 8 admitted briefs**, or **1.50 per brief** compared with **2.50** in the previous batch. Northstar averaged **0.75** per admission versus **2.20** and Harborlight **2.25** versus **2.80**. On a per-request basis, failed admissions contribute zero figures and the new mean is **1.20**. Northstar 1 emitted no figures in its Generation capture, so the lower mean includes changes in what the model emitted.
+
+The reviews and scoring spent **$0.12389671**. The shared meter finished at **$0.81384621** of the $3 cap with zero unresolved reservations, refusals or faults. The original presentation demo resumed with HTTP 200 and a ready worker. Local receipts, exact source captures, and attempt links are in `test-output/merged-head-dec08/cohort/batch-5dec2e26068a`.

@@ -2015,3 +2015,55 @@ An offline counterfactual replay used all **15 complete new synthetic drafts**, 
 The new complete capture also establishes a specific remaining coverage loss. Northstar 1 G1 dropped its Harbor Gate topic because `whyNow` was 163 characters against 160 with no safe sentence prefix. The topic’s fact contained the October 9–15 rider window and the separate passed-enclosure condition. The admitted figure kept the GBP 60,000 threshold alone, and scoring marked `C02-D007_V01_A01` partial. That item loss is attributable to fitting in this run. It does not identify the source of misses in the earlier batch.
 
 Reviews plus scoring added **$0.14743471**. The shared meter settled at **$0.96128092** against the $3 cap, with zero unresolved reservations. The presentation demo resumed with HTTP 200 and a ready worker. Local receipts are in `test-output/fit-reasons-dec08/cohort/batch-5bff44f0985e` and offline fit comparisons are in `test-output/quantity-fit-replay-dec08`.
+
+## Topic fitting before optional removal
+
+Product commit `0848554dfe27e07b66252172eaeb95595c5d887f` starts from the verified origin branch head `60b464136815a8561732a96855858f30eefb3c00`.
+
+Topic and recommendation text fields first try a qualifier-preserving complete-sentence trim within their existing caps. A title that already fits can remain a phrase. When trimming fails, a topic that can be fixed with one scalar change is eligible for the existing draft-only rewrite. Required brief fields have first claim on the rewrite. Eligible topics follow the existing evidence priority and stable source order. The cap remains one scalar rewrite per review across all Generation attempts, and the three-topic limit still applies. For an overflowing draft, qualifying topics that fit and at most one topic eligible for that slot have priority for the three places.
+
+A failed rewrite removes its topic and sends the surviving brief through the regular deterministic validation and Judge gates. Topics outside the available rewrite budget are recorded separately. If all topics are lost, the brief fails the existing nonempty-topic requirement. Authority and the review deadline still gate processing. Small optional items keep the existing trim-and-drop rules. The Generation journal records each topic's original index, whether its text was trimmed, and the outcome. It also records the selected rewrite field and any allowlisted rejection reason.
+
+### Offline replay
+
+The three prior scalar drops were all one-sentence `whyNow` fields above the 160-character cap. None had a safe complete-sentence prefix. The replay used captured Generation candidates and frozen inputs with an intercepted transport and stub Judge. The replacement text came from the captured field's existing content.
+
+| Prior draft and original index | Original / tested characters | Outcome with the one-rewrite cap |
+| --- | ---: | --- |
+| Northstar 1 G1, topic 0 (Aster) | 179 / 142 | Sent in the simulation, accepted, kept |
+| Northstar 1 G1, topic 1 (Harbor Gate) | 163 / 142 | Replacement passed in isolation. Aster ranked ahead for this draft's sole slot. |
+| Northstar 2 G1, topic 0 (Aster) | 173 / 145 | Sent in the simulation, accepted, kept |
+
+**Two of three** topics could be recovered with the tested responses. Northstar 1 G1 kept two of three topics in replay, up from one. Northstar 2 G1 kept three, up from two. The retained facts, conflicts, and recommendations kept their original citations. The Harbor Gate finding identified in the prior cohort remains outside the slot in Northstar 1 G1. The replay used zero provider calls, and establishes deterministic behavior for the tested replacements.
+
+Across all 15 archival drafts, the baseline reproduced every stored drop record. Twelve drafts had no pending scalar rewrite and fitted identically. With tested replacements in the three affected attempts, the replay kept 33 → 35 topics, 100 → 105 facts, 26 → 27 conflicts, 95 → 100 unknowns, and 30 figures in both versions. These counts include superseded drafts. Holding the historical admitting attempts fixed gives 22 → 23 topics across the ten briefs. Northstar 2 G1 was superseded in the prior batch, so the replay cannot establish which candidate the live Judge would choose.
+
+A failed or unavailable rewrite preserved the valid topics in both drafts. A synthetic four-topic case with three higher-priority blocked topics preserved the valid fourth topic in the success, failed, and unavailable cases. The full pipelines suite passed 2,008 tests with 34 skipped. The three focused web suites passed 44 tests and exited normally. Pipeline typecheck, Prettier, and scoped ESLint with the 10,240 MB heap passed.
+
+### Live Northstar and Harborlight batch
+
+The exact product commit passed the production build and authenticated disposable-fixture preflight with 206 Northstar and 13 Harborlight digests ready. All ten reviews were admitted and scored. Support and historical coverage are equal-weight means of the brief scores under the existing scorer and rubrics.
+
+| Cohort | Admitted | Support, prior → current | Coverage, prior → current | Figures per admitted brief, prior → current |
+| --- | ---: | ---: | ---: | ---: |
+| Northstar | 5/5 | 87.38% → 85.34% | 58.00% → 60.00% | 1.40 → 2.20 |
+| Harborlight | 5/5 | 77.20% → 82.88% | 77.14% → 70.00% | 2.80 → 2.80 |
+
+| Request | Outcome | Support | Coverage | Figures | Review duration | Rewrite sends and outcome |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Northstar 1 | Admitted | 81.82% | 40.00% | 3 | 62.6 s | 0 |
+| Northstar 2 | Admitted | 92.31% | 70.00% | 2 | 113.3 s | 0 |
+| Northstar 3 | Admitted | 69.23% | 70.00% | 0 | 61.9 s | 1, `$.topics[0].whyNow` applied |
+| Northstar 4 | Admitted | 83.33% | 50.00% | 3 | 74.5 s | 0 |
+| Northstar 5 | Admitted | 100.00% | 70.00% | 3 | 75.7 s | 0 |
+| Harborlight 1 | Admitted | 87.50% | 64.29% | 3 | 68.5 s | 0 |
+| Harborlight 2 | Admitted | 100.00% | 71.43% | 3 | 94.3 s | 0 |
+| Harborlight 3 | Admitted | 76.92% | 60.71% | 3 | 59.9 s | 0 |
+| Harborlight 4 | Admitted | 66.67% | 82.14% | 2 | 102.4 s | 0 |
+| Harborlight 5 | Admitted | 83.33% | 71.43% | 3 | 63.0 s | 0 |
+
+The 12 Generation attempts recorded 29 topic paths. Twenty-eight were kept directly and Northstar 3 G1 kept topic 0 after a successful bounded rewrite. The relay and stored format-repair attempt both record that send. Zero topics were trimmed or dropped in the live cohort. The trim and failure paths were exercised offline. The ten admitted briefs kept 25 figures, up from 21, for a mean of 2.50 per brief. Different generated drafts and the small samples limit causal comparisons.
+
+Northstar 5's first scoring attempt returned `judge_response_incomplete` at a cost of $0.00135850. One scoring-only retry used the same admitted brief and rubric, completed at $0.00180971, and produced the score in the table. Both attempts remain in the spend record. Reviews and scoring added **$0.12870365**. The shared ledger settled at **$1.08998457** against the $3 cap, with zero unresolved reservations. The presentation demo resumed with HTTP 200 and a ready worker.
+
+Local receipts are in `test-output/topic-correction-replay-dec08` and `test-output/topic-fit-dec08/cohort/batch-0848554dfe27`.

@@ -329,4 +329,80 @@ describeDb("kept corpora (integration)", () => {
             );
         expect(kept[0]!.id).toBe(Number(stored!.id));
     });
+
+    // Each term of the fingerprint on its own: a change that leaves every other
+    // term as it was must still load again.
+
+    it("loads again when a chunk is swapped for one of the same size (only the highest id moves)", async () => {
+        const companyId = await addCompany("Swapped");
+        const plan = await addDocument(companyId, "Plan", "Product", [
+            "pricing is per seat",
+            "the team plan costs more",
+        ]);
+        const search = searcher(
+            () => loadCompanyCorpus(companyId),
+            () => getCompanyChunks(companyId)
+        );
+        expect(await search()).toBe(true);
+        expect(await search()).toBe(false);
+
+        // One chunk deleted and one of the same length added: the same count
+        // and the same bytes, under a newer id.
+        expect(Buffer.byteLength("pricing is per user")).toBe(
+            Buffer.byteLength("pricing is per seat")
+        );
+        await test.db
+            .delete(documentContextChunks)
+            .where(
+                and(
+                    eq(documentContextChunks.documentId, BigInt(plan.id)),
+                    eq(documentContextChunks.content, "pricing is per seat")
+                )
+            );
+        await addChunks(plan.id, plan.versionId, ["pricing is per user"]);
+        expect(await search()).toBe(true);
+        expect((await loadCompanyCorpus(companyId)).map(c => c.content).sort()).toEqual([
+            "pricing is per user",
+            "the team plan costs more",
+        ]);
+        expect(await search()).toBe(false);
+    });
+
+    it("loads again when a chunk goes and another grows by its size (only the count moves)", async () => {
+        const companyId = await addCompany("Merged");
+        const notes = await addDocument(companyId, "Notes", "Team", [
+            "the board met",
+            " on monday",
+            "and voted",
+        ]);
+        const search = searcher(
+            () => loadCompanyCorpus(companyId),
+            () => getCompanyChunks(companyId)
+        );
+        expect(await search()).toBe(true);
+        expect(await search()).toBe(false);
+
+        // The middle chunk deleted and the first grown by its length in place:
+        // the same highest id and the same bytes, one chunk fewer. Nothing
+        // rewrites chunks today; this keeps the count a term of its own.
+        expect(Buffer.byteLength("the board met on monday")).toBe(
+            Buffer.byteLength("the board met") + Buffer.byteLength(" on monday")
+        );
+        const inDocument = (content: string) =>
+            and(
+                eq(documentContextChunks.documentId, BigInt(notes.id)),
+                eq(documentContextChunks.content, content)
+            );
+        await test.db.delete(documentContextChunks).where(inDocument(" on monday"));
+        await test.db
+            .update(documentContextChunks)
+            .set({ content: "the board met on monday" })
+            .where(inDocument("the board met"));
+        expect(await search()).toBe(true);
+        expect((await loadCompanyCorpus(companyId)).map(c => c.content).sort()).toEqual([
+            "and voted",
+            "the board met on monday",
+        ]);
+        expect(await search()).toBe(false);
+    });
 });

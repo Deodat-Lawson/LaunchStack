@@ -126,6 +126,11 @@ export function takeHandOver<P>(key: string): HandOver<P> | undefined {
 
 const RANK: Record<GrantLevel, number> = { view: 0, edit: 1, manage: 2 };
 
+/** view < edit < manage. */
+export function levelRank(level: GrantLevel): number {
+    return RANK[level];
+}
+
 /**
  * Carry the changes made between `base` (what the dialog showed when they
  * started) and `edited` (what it shows now) onto `loaded` (what the server

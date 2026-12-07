@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 
 import {
+    addHandedOver,
     ShareDialog,
     type ShareAdapter,
     type ShareGrant,
@@ -50,10 +51,13 @@ const VIEWER = person("4", "Dev Viewer");
 
 /** Who the server says has it; tests change it the way a row share would. */
 let server: ShareGrant[] = [];
+/** Set to hold the next load until the test lets it go. */
+let holdLoad: Promise<void> | null = null;
 
 const adapter: ShareAdapter = {
-    load: jest.fn(
-        async (): Promise<ShareState> => ({
+    load: jest.fn(async (): Promise<ShareState> => {
+        if (holdLoad) await holdLoad;
+        return {
             general: "restricted",
             grants: server.map(g => ({ ...g })),
             canManage: true,
@@ -61,13 +65,14 @@ const adapter: ShareAdapter = {
             levels: ["view", "edit", "manage"],
             owner: null,
             audienceCount: null,
-        })
-    ),
+        };
+    }),
     save: jest.fn(async () => undefined),
 };
 
 beforeEach(() => {
     jest.clearAllMocks();
+    holdLoad = null;
     global.fetch = jest.fn(async () => ({
         ok: true,
         status: 200,
@@ -132,5 +137,72 @@ describe("ShareDialog while the row shares", () => {
         await waitFor(() => expect(saveButton()).toBeEnabled());
         await user.click(saveButton());
         expect(savedIds()).toEqual(["1", "2"]);
+    });
+});
+
+describe("ShareDialog's Save when a row change lands", () => {
+    it("is never on, not even for one render, between the answer and the dialog's re-read", async () => {
+        const user = userEvent.setup();
+        server = [OWNER, ADMIN, VIEWER];
+        renderDialog();
+        expect(await screen.findByText("Dev Admin")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Remove Dev Viewer" }));
+        await waitFor(() => expect(saveButton()).toBeEnabled());
+
+        let finish = () => {};
+        act(() => {
+            finish = startShareChange();
+        });
+        expect(saveButton()).toBeDisabled();
+
+        // Every change to Save's `disabled` from here on, including ones undone in the same act.
+        const flips = new MutationObserver(() => {});
+        flips.observe(saveButton(), { attributes: true, attributeFilter: ["disabled"] });
+        let release = () => {};
+        holdLoad = new Promise<void>(resolve => {
+            release = resolve;
+        });
+        server = [OWNER, VIEWER];
+        act(() => finish());
+        expect(flips.takeRecords()).toHaveLength(0);
+        expect(saveButton()).toBeDisabled();
+        await user.click(saveButton());
+        expect(adapter.save).not.toHaveBeenCalled();
+
+        await act(async () => release());
+        await waitFor(() => expect(saveButton()).toBeEnabled());
+        flips.disconnect();
+        await user.click(saveButton());
+        expect(savedIds()).toEqual(["1"]);
+    });
+});
+
+describe("names handed over from the box", () => {
+    const picked = (id: string, name: string) => ({
+        principalType: "user" as const,
+        principalId: id,
+        principalName: name,
+        authUserId: null,
+    });
+
+    it("adds new people at the box's level", () => {
+        const result = addHandedOver([OWNER], [picked("2", "Dev Admin")], "edit");
+        expect(result.map(g => `${g.principalId}:${g.level}`)).toEqual(["1:manage", "2:edit"]);
+    });
+
+    it("raises someone listed already, and never lowers them", () => {
+        const listed = [OWNER, { ...ADMIN, level: "edit" as const }, VIEWER];
+        const lowered = addHandedOver(listed, [picked("2", "Dev Admin")], "view");
+        expect(lowered.map(g => `${g.principalId}:${g.level}`)).toEqual([
+            "1:manage",
+            "2:edit",
+            "4:view",
+        ]);
+        const raised = addHandedOver(listed, [picked("4", "Dev Viewer")], "edit");
+        expect(raised.map(g => `${g.principalId}:${g.level}`)).toEqual([
+            "1:manage",
+            "2:edit",
+            "4:edit",
+        ]);
     });
 });

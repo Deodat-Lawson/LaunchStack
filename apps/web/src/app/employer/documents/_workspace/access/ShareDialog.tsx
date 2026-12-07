@@ -87,6 +87,7 @@ import { entryKey as principalKey } from "./principalDirectory";
 import { saveToast } from "./shareWords";
 import {
     forgetShareStates,
+    levelRank,
     rebaseShareEdits,
     recallShareState,
     rememberShareState,
@@ -741,6 +742,37 @@ const NOBODY: ReadonlySet<string> = new Set();
 
 const targetKey = (target: ShareTarget): string => shareTargetKey(target);
 
+/**
+ * The names picked in the row's box, added to the dialog's list. Like the
+ * box's own share it only adds: someone listed already is raised to the
+ * box's level, never lowered.
+ */
+export function addHandedOver(
+    grants: readonly ShareGrant[],
+    people: readonly PickedEntry[],
+    level: GrantLevel
+): ShareGrant[] {
+    const listed = new Set(grants.map(g => principalKey(g.principalType, g.principalId)));
+    const picked = new Set(people.map(p => principalKey(p.principalType, p.principalId)));
+    const next = grants.map(g =>
+        picked.has(principalKey(g.principalType, g.principalId)) &&
+        levelRank(level) > levelRank(g.level)
+            ? { ...g, level }
+            : g
+    );
+    for (const p of people) {
+        if (listed.has(principalKey(p.principalType, p.principalId))) continue;
+        next.push({
+            principalType: p.principalType,
+            principalId: p.principalId,
+            principalName: p.principalName,
+            authUserId: p.authUserId ?? null,
+            level,
+        });
+    }
+    return next;
+}
+
 export function ShareDialog({
     target,
     onClose,
@@ -784,8 +816,15 @@ export function ShareDialog({
 
     /** Has the person changed anything since it opened? A late load then carries their changes onto it. */
     const touched = useRef(false);
-    /** Has this opening's fresh load landed? Save waits for it, so it never writes over what it hasn't seen. */
-    const [current, setCurrent] = useState(false);
+    /**
+     * What the last fresh load was for: this opening, read after this many row
+     * changes had landed. Save waits until it matches the opening and the
+     * changes landed now — a comparison made in the very render a change
+     * lands, so there is no frame in which Save is on over an old list.
+     */
+    const [loadedFor, setLoadedFor] = useState<{ target: ShareTarget; landed: number } | null>(
+        null
+    );
     /** A share from the row on its way, or answered while this is open: hold Save, then read again. */
     const rowChanges = useSyncExternalStore(
         subscribeShareChanges,
@@ -800,6 +839,7 @@ export function ShareDialog({
     useEffect(() => {
         if (!target || !use) {
             openedFor.current = null;
+            setLoadedFor(null);
             return;
         }
         let cancelled = false;
@@ -811,6 +851,7 @@ export function ShareDialog({
             const cached = adapter ? undefined : recallShareState<ShareState>(key);
             shownState.current = cached ?? null;
             touched.current = false;
+            setLoadedFor(null);
             setLoading(!cached);
             setError(null);
             setSaved(cached ?? null);
@@ -821,26 +862,10 @@ export function ShareDialog({
             const handOver = adapter ? undefined : takeHandOver<PickedEntry>(key);
             if (handOver) {
                 touched.current = true;
-                setGrants(prev => [
-                    ...prev.filter(
-                        g =>
-                            !handOver.people.some(
-                                p =>
-                                    p.principalType === g.principalType &&
-                                    p.principalId === g.principalId
-                            )
-                    ),
-                    ...handOver.people.map(p => ({
-                        principalType: p.principalType,
-                        principalId: p.principalId,
-                        principalName: p.principalName,
-                        authUserId: p.authUserId ?? null,
-                        level: handOver.level,
-                    })),
-                ]);
+                setGrants(prev => addHandedOver(prev, handOver.people, handOver.level));
             }
         }
-        setCurrent(false);
+        const landed = rowChanges.landed;
         const base = {
             general: shownState.current?.general ?? ("restricted" as const),
             grants: shownState.current?.grants ?? [],
@@ -865,7 +890,7 @@ export function ShareDialog({
                     setGeneral(state.general);
                     setGrants(state.grants);
                 }
-                setCurrent(true);
+                setLoadedFor({ target, landed });
             } catch (err) {
                 if (!cancelled) setError(errorMessage(err, t("share.loadError")));
             } finally {
@@ -977,10 +1002,17 @@ export function ShareDialog({
         }
     };
 
-    const waiting = !current || rowChanges.inFlight > 0;
+    const waiting =
+        loadedFor?.target !== target ||
+        loadedFor.landed !== rowChanges.landed ||
+        rowChanges.inFlight > 0;
 
     const save = async () => {
+        // The store as it is now, not as this render saw it: a change that
+        // landed since still holds Save.
+        const now = shareChangesNow();
         if (!target || !saved || !use || waiting) return;
+        if (now.inFlight > 0 || now.landed !== loadedFor?.landed) return;
         setSaving(true);
         setError(null);
         try {

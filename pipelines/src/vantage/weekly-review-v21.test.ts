@@ -214,6 +214,67 @@ describe("canonical V2.1 contract and admission", () => {
             else expect(() => validateWeeklyReviewV21(r, i)).toThrow();
         }
     );
+    it.each([
+        ["sum", "This is a 3-4 account range.", [3], "3", "unsupported_derivation_input"],
+        ["sum", "This is a 3 – 4 account range.", [4], "4", "unsupported_derivation_input"],
+        ["sum", "This is a 3 to 4 account range.", [3], "3", "unsupported_derivation_input"],
+        ["sum", "The total was 3 million.", [3], "3", "invalid_numeric_derivation"],
+        ["sum", "The total was 3\u00a0million.", [3], "3 million", null],
+        ["sum", "The share was 3\u00a0%.", [3], "3", "invalid_numeric_derivation"],
+        ["sum", "The share was 3\u00a0%.", [3], "3%", null],
+        ["sum", "The balance was $\u00a03.", [3], "3", "invalid_numeric_derivation"],
+        ["sum", "The balance was $\u00a03.", [3], "$3", null],
+        ["sum", "The balance was 3\u202fUSD.", [3], "3 USD", null],
+        ["sum", "The balance was USD\u20073.", [3], "3 EUR", "invalid_numeric_derivation"],
+        [
+            "sum",
+            "Initial funding was $3 million. Later funding was $750k.",
+            [3, 750],
+            "$3.75 million",
+            null,
+        ],
+        [
+            "sum",
+            "Initial funding was $3 million. Later funding was $750k.",
+            [3, 750],
+            "$753",
+            "invalid_numeric_derivation",
+        ],
+        [
+            "difference",
+            "The previous count was 3 million. The deduction is 500 thousand.",
+            [3, 500],
+            "2.5 million",
+            null,
+        ],
+        ["divide", "The numerator was 3 million. The denominator was 500k.", [3, 500], "6", null],
+        ["share", "The part was 1 million EUR. The whole was 2m EUR.", [1, 2], "50%", null],
+    ] as const)(
+        "applies whole source tokens in fit and final validation (%s, %s, %j, %s)",
+        (op, source, operands, value, error) => {
+            const r = report();
+            const i = input();
+            i.sources[0]!.text =
+                source + " Alice proposed review on 2026-11-10. Legal review requested.";
+            r.keyFigures[0]!.value = value;
+            r.keyFigures[0]!.derivation = {
+                op,
+                inputs: operands.map(value => ({ ref, value })),
+            };
+
+            const fitted = fitWeeklyReview(r, i);
+            if (error) {
+                expect(() => validateWeeklyReviewV21(r, i)).toThrow(error);
+                expect(fitted.record.counts[error]).toBe(1);
+                expect((fitted.result as WeeklyReviewV21).keyFigures).toEqual([]);
+            } else {
+                expect(validateWeeklyReviewV21(r, i).keyFigures[0]!.value).toBe(value);
+                expect((fitted.result as WeeklyReviewV21).keyFigures).toEqual(r.keyFigures);
+            }
+            expect(() => validateWeeklyReviewV21(fitted.result, i)).not.toThrow();
+        }
+    );
+
     it.each(["proposedOwner", "proposedDue", "helpRequested"] as const)(
         "rejects unsupported %s",
         field => {

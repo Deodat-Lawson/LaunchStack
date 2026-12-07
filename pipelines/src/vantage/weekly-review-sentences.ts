@@ -26,17 +26,42 @@ function ambiguousAbbreviation(text: string) {
     return token !== undefined && token.replaceAll(".", "").length <= 5;
 }
 
+function withoutMarkdownLinks(text: string) {
+    let prose = "";
+    let afterLink = 0;
+    // Keep complete inline links out of the lexical check, including plain
+    // display labels and destinations with balanced or escaped parentheses.
+    for (const match of text.matchAll(/\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\]\(/gu)) {
+        if (match.index < afterLink) continue;
+        let depth = 1;
+        let end = match.index + match[0].length;
+        for (; end < text.length && depth; end++) {
+            const char = text[end];
+            if (char === "\r" || char === "\n") break;
+            if (char === "\\") end++;
+            else if (char === "(") depth++;
+            else if (char === ")") depth--;
+        }
+        if (depth) continue;
+        prose += text.slice(afterLink, match.index);
+        afterLink = end;
+    }
+    return prose + text.slice(afterLink);
+}
+
 /** Check terminal words without requiring labels and scalar phrases to be sentences. */
 export function weeklyReviewTextIsComplete(
     text: string,
     frozenRefs: ReadonlySet<string> = new Set()
 ) {
-    const prose = knownCitations(text, frozenRefs)
+    const withoutLinks = withoutMarkdownLinks(text);
+    const prose = knownCitations(withoutLinks, frozenRefs)
         .reduceRight(
             (value, citation) => value.slice(0, citation.start) + value.slice(citation.end),
-            text
+            withoutLinks
         )
         .replace(inlineMarkers, "")
+        .replace(/\([\s,;|()]*\)/gu, "")
         .replace(/\s+([.!?。！？,;])(?=[\p{Pe}\p{Pf}"']*\s*$)/u, "$1")
         .trim()
         .replace(trailingClosers, "")
@@ -99,7 +124,7 @@ export function fitWeeklyReviewSentences(
         if (
             !terminal.test(end) ||
             ambiguousPeriod.test(end) ||
-            !weeklyReviewTextIsComplete(end) ||
+            !weeklyReviewTextIsComplete(text.slice(item.index, punctuation), frozenRefs) ||
             numberedMarker.test(end) ||
             decimalContinuation
         )

@@ -34,7 +34,7 @@ describe("closed numeric grammar and arithmetic", () => {
         ["sum", [1.005], "1.01", true],
         ["sum", [-1.005], "-1.01", true],
         ["sum", [123], "1,23", false],
-        ["sum", [1500000], "1.50 million", false],
+        ["sum", [1500000], "1.50 million", true],
         ["ratio", [1, 2], "0.5 basis points", false],
         ["sum", [0], "zero", false],
     ];
@@ -163,10 +163,7 @@ describe("closed numeric grammar and arithmetic", () => {
         ["2026-12-06", -12],
         ["2026-12-06", 12],
         ["1,23", 123],
-        ["12M", 12],
         ["3.5x", 3.5],
-        ["10k", 10],
-        ["3 million", 3],
         ["3 basis points", 3],
         ["3 per cent", 3],
         ["--3", -3],
@@ -185,6 +182,163 @@ describe("closed numeric grammar and arithmetic", () => {
             expect(check("sum", plain([3]), display)).toBe(false);
         }
     );
+
+    it.each(["\u00a0", "\u202f", "\u2009", "\u2007", "\u2002", "\u3000", "\ufeff"])(
+        "normalizes Unicode space %j without losing the quantity or tag",
+        space => {
+            expect(check("sum", [[`3${space}million`, 3]], "3")).toBe(false);
+            expect(check("sum", [[`3${space}million`, 3]], `3${space}million`)).toBe(true);
+            expect(check("sum", [[`3${space}%`, 3]], "3")).toBe(false);
+            expect(check("sum", [[`3${space}%`, 3]], `3${space}%`)).toBe(true);
+            expect(check("sum", [[`$${space}3`, 3]], "3")).toBe(false);
+            expect(check("sum", [[`$${space}3`, 3]], `$${space}3`)).toBe(true);
+        }
+    );
+    it.each(["\u2013", "\u2014", "\u2011", "-", " to ", " - ", " / ", "\u2044", " \u2212 "])(
+        "rejects both ends of a range or fraction separated by %s",
+        separator => {
+            for (const text of [
+                `3${separator}4`,
+                `3 million${separator}4 million`,
+                `$3${separator}$4`,
+            ]) {
+                expect(contains(text, 3)).toBe(false);
+                expect(contains(text, 4)).toBe(false);
+                expect(contains(text, 3000000)).toBe(false);
+            }
+        }
+    );
+    it.each([
+        "3\u00d710^6",
+        "3 \u00d7 10^6",
+        "3e6",
+        "3e+6",
+        "3/4",
+        "3 trillion",
+        "3millions",
+        "3 millionx",
+        "3 million%extra",
+    ])("does not admit a prefix of unsupported notation %s", text =>
+        expect(contains(text, 3)).toBe(false)
+    );
+    it.each(["3\u00d710^6", "3 \u00d7 10^6", "3 * 10^6", "3\u00b710^6"])(
+        "does not extract later fragments of unsupported expression %s",
+        text => {
+            for (const value of [3, 10, 6]) expect(contains(text, value)).toBe(false);
+        }
+    );
+    it.each([
+        ["3 thousand", 3, "3000"],
+        ["3k", 3000, "3 thousand"],
+        ["3 million", 3, "3m"],
+        ["3M", 3000000, "3000000"],
+        ["3 billion", 3, "3bn"],
+        ["3bn", 3000000000, "3000 million"],
+        ["USD 3 million", 3, "3m USD"],
+        ["3 million EUR", 3000000, "EUR 3000000"],
+        ["3 million%", 3, "3000000 percent"],
+    ] as const)("resolves %s as the exact expanded amount", (text, value, display) => {
+        expect(check("sum", [[text, value]], display)).toBe(true);
+        expect(check("sum", [[text, value]], "3")).toBe(false);
+    });
+    it("supports scaled operands on both sides with exact display rounding", () => {
+        expect(
+            check(
+                "sum",
+                [
+                    ["1.005 million", 1.005],
+                    ["1 million", 1],
+                ],
+                "2.01 million"
+            )
+        ).toBe(true);
+        expect(
+            check(
+                "sum",
+                [
+                    ["1.005 million", 1.005],
+                    ["1 million", 1],
+                ],
+                "2.00 million"
+            )
+        ).toBe(false);
+        expect(
+            check(
+                "divide",
+                [
+                    ["1 million USD", 1],
+                    ["8 thousand USD", 8],
+                ],
+                "125"
+            )
+        ).toBe(true);
+        expect(
+            check(
+                "share",
+                [
+                    ["1 thousand", 1],
+                    ["8 thousand", 8],
+                ],
+                "13%"
+            )
+        ).toBe(true);
+        expect(check("sum", [["(1.005 million)", -1.005]], "(1.01m)")).toBe(true);
+    });
+    it("keeps currency codes and symbols exact without conversions", () => {
+        expect(check("sum", [["USD 3", 3]], "USD 3")).toBe(true);
+        expect(check("sum", [["USD 3", 3]], "$3")).toBe(false);
+        expect(check("sum", [["EUR 3", 3]], "USD 3")).toBe(false);
+        expect(
+            check(
+                "sum",
+                [
+                    ["USD 3", 3],
+                    ["$3", 3],
+                ],
+                "USD 6"
+            )
+        ).toBe(false);
+    });
+    it("rejects ambiguous amount or unit matches but accepts equivalent amounts", () => {
+        for (const text of [
+            "3 and 3 million",
+            "3 million and 3 billion",
+            "USD 3 and $3",
+            "3 million and 3%",
+        ])
+            expect(parseSource(text, 3)).toBeUndefined();
+        expect(parseSource("3 million and 3000000", 3000000)).toBeDefined();
+        expect(parseSource("3 million and 3000 thousand", 3000000)).toBeDefined();
+    });
+    it("retains the safe integer bound for expanded source amounts", () => {
+        expect(contains("9007199.254740991 billion", 9007199254740991)).toBe(true);
+        expect(contains("9007199.254740992 billion", 9007199.254740992)).toBe(false);
+        expect(contains("9007199254740992", 9007199254740992)).toBe(false);
+    });
+
+    it("recognizes Unicode currency symbols and runtime ISO currency codes exactly", () => {
+        expect(check("sum", [["\u20b93 million", 3]], "\u20b93000000")).toBe(true);
+        expect(check("sum", [["PLN 3 million", 3]], "3000000 PLN")).toBe(true);
+        expect(check("sum", [["PLN 3", 3]], "EUR 3")).toBe(false);
+        expect(check("sum", [["Try 3 accounts", 3]], "3")).toBe(true);
+        expect(check("sum", [["try 3 accounts", 3]], "3")).toBe(true);
+        expect(check("sum", [["ALL 3", 3]], "3 ALL")).toBe(true);
+        expect(check("sum", [["all 3 accounts", 3]], "3")).toBe(true);
+    });
+    it("keeps line breaks as evidence boundaries", () => {
+        expect(check("sum", [["3\nmillion", 3]], "3")).toBe(true);
+        expect(check("sum", [["3", 3]], "3\nmillion")).toBe(false);
+    });
+    it("keeps count plain and prevents larger scales from erasing nonzero results", () => {
+        expect(check("count", plain([3, 4]), "0 million")).toBe(false);
+        expect(check("count", plain([3, 4]), "0.002 thousand")).toBe(false);
+        expect(check("count", plain([3, 4]), "2")).toBe(true);
+        expect(check("sum", plain([3]), "0 million")).toBe(false);
+        expect(check("sum", plain([-3]), "0.00 million")).toBe(false);
+        expect(check("sum", plain([3]), "0.000003 million")).toBe(true);
+        expect(check("sum", plain([0]), "0 million")).toBe(true);
+        expect(check("divide", plain([1, 3]), "0")).toBe(true);
+    });
 
     it("checks 4000 seeded operations at displayed precision", () => {
         let seed = 0x4592ab;

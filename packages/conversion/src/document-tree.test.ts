@@ -81,6 +81,36 @@ describe("escapeBlockMarkers", () => {
     });
 });
 
+describe("unescapeBlockMarkers", () => {
+    it("leaves a backslash inside fenced code alone: in a Markdown source it is code", () => {
+        const text = [
+            "```",
+            "\\# a literal escape in code",
+            "```",
+            "~~~",
+            "  \\```",
+            "~~~",
+            "\\# SPARQL",
+        ].join("\n");
+        expect(unescapeBlockMarkers(text)).toBe(
+            [
+                "```",
+                "\\# a literal escape in code",
+                "```",
+                "~~~",
+                "  \\```",
+                "~~~",
+                "# SPARQL",
+            ].join("\n")
+        );
+    });
+
+    it("still undoes every escape in plain text that had fence lines of its own", () => {
+        const text = "```\n# SPARQL\nSELECT ?s\n```\n# end";
+        expect(unescapeBlockMarkers(escapeBlockMarkers(text))).toBe(text);
+    });
+});
+
 describe("buildDocumentTree headings", () => {
     it("keeps a heading's own trailing #", () => {
         expect(headings("## Programming in C#\n\nBody.")).toEqual(["Programming in C#"]);
@@ -88,5 +118,28 @@ describe("buildDocumentTree headings", () => {
 
     it("still drops a closing sequence set apart by a space", () => {
         expect(headings("## Results ##\n\nBody.")).toEqual(["Results"]);
+    });
+
+    /**
+     * A heading's label is all the chunks under it keep of its line, so it
+     * has to read as the heading does: an OCR'd title is plain text, and
+     * Docling escapes the underscores it writes.
+     */
+    it.each([
+        ["## Using snake_case_names", "Using snake_case_names"],
+        ["## The \\_\\_init\\_\\_ method", "The __init__ method"],
+        ["## A * B * C", "A * B * C"],
+        ["## Rates in 2\\*3 grids", "Rates in 2*3 grids"],
+        ["## C:\\\\Users and C:\\Temp", "C:\\Users and C:\\Temp"],
+    ])("keeps the characters of a heading that are not emphasis: %j", (line, label) => {
+        expect(headings(`${line}\n\nBody.`)).toEqual([label]);
+    });
+
+    it("still strips the emphasis and links a heading does have", () => {
+        expect(
+            headings(
+                "## Some **bold**, *italic*, _plain_ and [linked](https://x.test) words\n\nBody."
+            )
+        ).toEqual(["Some bold, italic, plain and linked words"]);
     });
 });

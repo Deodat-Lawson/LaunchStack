@@ -18,6 +18,7 @@ import type {
     ExtractedTable,
     OCRProvider,
 } from "../types";
+import { escapeBlockMarkers } from "../../document-tree";
 import { getOcrConfig } from "../config";
 import { toConverterReachableUrl } from "../converter-url";
 
@@ -134,22 +135,78 @@ export function parseMarkdownTable(markdown: string): ExtractedTable {
 
 /** A heading line as the converter recognises one, after trimming. */
 const HEADING_LINE = /^(#{1,6})\s+/;
+/** A line that opens (or closes) a fenced code block, as the chunker reads one. */
+const FENCE_LINE = /^\s*(```|~~~)/;
+
+/** A line the converter made a heading block from. */
+interface HeadingSource {
+    /** The page's line as written. */
+    line: string;
+    level: number;
+    /**
+     * False for a `#` line that Markdown reads as code: inside a fenced block,
+     * or indented four columns or more.
+     */
+    isHeading: boolean;
+    inFence: boolean;
+}
+
+/** Columns of leading whitespace, a tab running to the next multiple of four. */
+function indentWidth(line: string): number {
+    let width = 0;
+    for (const char of line) {
+        if (char === " ") width += 1;
+        else if (char === "\t") width += 4 - (width % 4);
+        else break;
+    }
+    return width;
+}
 
 /**
- * The level of each heading on a page, in order. The converter keeps a
- * heading block's words but drops its `#`s; the page's own Markdown still has
- * them, and its blocks are parsed from those same lines (table rows first),
- * so the n-th heading block is the n-th heading line.
+ * The lines behind a page's heading blocks, in order. The converter keeps a
+ * heading block's words but drops its `#`s, and it reads every `#` line as a
+ * heading, a `# comment` in a code listing included. The page's own Markdown
+ * still has the line, and its blocks are parsed from those same lines (table
+ * rows first), so the n-th heading block is the n-th heading line.
  */
-function headingLevels(pageText: string): number[] {
-    const levels: number[] = [];
+function headingSources(pageText: string): HeadingSource[] {
+    const sources: HeadingSource[] = [];
+    let fence: string | undefined;
     for (const line of pageText.split("\n")) {
         const stripped = line.trim();
         if (stripped.length > 1 && stripped.startsWith("|") && stripped.endsWith("|")) continue;
         const marker = HEADING_LINE.exec(stripped)?.[1];
-        if (marker) levels.push(marker.length);
+        if (marker) {
+            const inFence = fence !== undefined;
+            sources.push({
+                line,
+                level: marker.length,
+                isHeading: !inFence && indentWidth(line) <= 3,
+                inFence,
+            });
+            continue;
+        }
+        if (fence !== undefined) {
+            if (stripped.startsWith(fence)) fence = undefined;
+        } else {
+            fence = FENCE_LINE.exec(line)?.[1];
+        }
     }
-    return levels;
+    return sources;
+}
+
+/**
+ * A heading block as Markdown: a heading at its level again, so the chunker
+ * can name the section a chunk is in. A `#` line that is code stays code:
+ * inside a fence it is kept as written, and an indented one is escaped so it
+ * stays a line of text.
+ */
+function headingBlockToMarkdown(title: string, source: HeadingSource | undefined): string {
+    if (source && !source.isHeading) {
+        return source.inFence ? source.line : escapeBlockMarkers(source.line.trim());
+    }
+    if (!title) return "";
+    return `${"#".repeat(source?.level ?? 2)} ${title}`;
 }
 
 /**
@@ -157,7 +214,8 @@ function headingLevels(pageText: string): number[] {
  * NormalizedDocument shape: per-page textBlocks (non-table blocks, or the
  * page's full text when no blocks were supplied) and tables parsed from
  * "table" layout blocks. A heading block goes back to being a Markdown
- * heading at its level, so the chunker can name the section a chunk is in.
+ * heading at its level, so the chunker can name the section a chunk is in,
+ * unless its line is code (see headingBlockToMarkdown).
  */
 function evidenceToNormalizedDocument(
     evidence: EvidenceDocument,
@@ -168,18 +226,17 @@ function evidenceToNormalizedDocument(
         const tables = blocks
             .filter(block => block.type === "table")
             .map(block => parseMarkdownTable(block.text));
-        const levels = headingLevels(page.text);
+        const sources = headingSources(page.text);
         let headingIndex = 0;
         const textBlocks =
             blocks.length > 0
                 ? blocks
                       .filter(block => block.type !== "table")
-                      .map(block => {
-                          if (block.type !== "heading") return block.text;
-                          const level = levels[headingIndex++] ?? 2;
-                          const title = block.text.trim();
-                          return title ? `${"#".repeat(level)} ${title}` : "";
-                      })
+                      .map(block =>
+                          block.type === "heading"
+                              ? headingBlockToMarkdown(block.text.trim(), sources[headingIndex++])
+                              : block.text
+                      )
                       .filter(text => text.trim().length > 0)
                 : page.text.trim().length > 0
                   ? [page.text]

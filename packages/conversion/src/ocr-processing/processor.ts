@@ -475,6 +475,17 @@ async function readWithOcrEngines(
 }
 
 /**
+ * A vision model's description of a page, as the text block added to it. The
+ * model's own Markdown headings describe the picture, not the document's
+ * sections, so the block is escaped as plain text, after the label is put in
+ * front, so that a description's first line is not escaped where it no
+ * longer starts a line.
+ */
+export function visualDescriptionBlock(description: string): string {
+    return escapeBlockMarkers(`\n[Visual Description]: ${description}`);
+}
+
+/**
  * Normalize document content with the provider routing chose. An OCR engine
  * that fails hands the document to the next one that can run, then (when
  * routing asked) to the PDF's own text layer; the text layer as the choice —
@@ -579,11 +590,7 @@ export async function normalizeDocument(
                         if (description) {
                             const page = normalizedDoc.pages.find(p => p.pageNumber === pageNum);
                             if (page) {
-                                // The model's own Markdown headings describe the
-                                // picture, not the document's sections.
-                                page.textBlocks.push(
-                                    `\n[Visual Description]: ${escapeBlockMarkers(description)}`
-                                );
+                                page.textBlocks.push(visualDescriptionBlock(description));
                                 console.log(`[Enrichment] Added description to Page ${pageNum}`);
                             }
                         }

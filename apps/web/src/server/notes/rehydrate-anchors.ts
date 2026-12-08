@@ -27,6 +27,7 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import DiffMatchPatch from "diff-match-patch";
 
+import { quotableText } from "@launchstack/conversion/ocr/chunker";
 import { db } from "~/server/db";
 import { documentContextChunks } from "@launchstack/store/schema";
 import { type NoteAnchor, type AnchorStatus } from "~/server/db/schema";
@@ -172,15 +173,22 @@ export type MatchOutcome =
     | { kind: "drifted"; chunk: ChunkRow; index: number }
     | { kind: "orphaned" };
 
-function matchQuoteInChunks(quote: string, chunks: ChunkRow[], dmp: DiffMatchPatch): MatchOutcome {
+export function matchQuoteInChunks(
+    quote: string,
+    chunks: ChunkRow[],
+    dmp: DiffMatchPatch
+): MatchOutcome {
     const normQuote = normalize(quote);
     if (!normQuote) return { kind: "orphaned" };
+    // The quote was selected in the document, so it is matched against the
+    // document's own words: no breadcrumb, no escape the index added.
+    const texts = chunks.map(chunk => quotableText(chunk.content));
 
     // 1) Exact match (cheap, covers most "PDF was re-OCR'd identically"
     //    cases). We normalize whitespace on both sides so line-wrap
     //    differences don't break a match.
-    for (const chunk of chunks) {
-        const idx = normalize(chunk.content).indexOf(normQuote);
+    for (const [i, chunk] of chunks.entries()) {
+        const idx = normalize(texts[i]!).indexOf(normQuote);
         if (idx >= 0) return { kind: "resolved", chunk, index: idx };
     }
 
@@ -188,8 +196,8 @@ function matchQuoteInChunks(quote: string, chunks: ChunkRow[], dmp: DiffMatchPat
     //    a score function that blends edit-distance + location penalty.
     //    We scan each chunk with loc=0 (accept match anywhere) and keep
     //    the first chunk that accepts the quote within MATCH_THRESHOLD.
-    for (const chunk of chunks) {
-        const idx = dmp.match_main(chunk.content, quote, 0);
+    for (const [i, chunk] of chunks.entries()) {
+        const idx = dmp.match_main(texts[i]!, quote, 0);
         if (idx >= 0) return { kind: "drifted", chunk, index: idx };
     }
 

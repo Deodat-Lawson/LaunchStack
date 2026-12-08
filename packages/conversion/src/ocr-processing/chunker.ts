@@ -4,6 +4,7 @@ import {
     buildDocumentTree,
     joinPages,
     renderSubtree,
+    unescapeBlockMarkers,
     type DocumentNode,
     type PageBreak,
 } from "../document-tree";
@@ -159,6 +160,16 @@ export function stripStoredContextHeader(content: string): string {
     // A breadcrumb is a short path, never a paragraph.
     if (firstLine.length > 300 || firstLine.includes("\n")) return content;
     return content.slice(breakAt + 2);
+}
+
+/**
+ * A stored chunk's text as the document has it, for quoting it or finding
+ * it in the document: the breadcrumb dropped, and the backslash taken off a
+ * plain-text line that opens like a heading or a code fence. The index added
+ * both; the document contains neither (see `escapeBlockMarkers`).
+ */
+export function quotableText(content: string): string {
+    return unescapeBlockMarkers(stripStoredContextHeader(content));
 }
 
 // ---------------------------------------------------------------------------

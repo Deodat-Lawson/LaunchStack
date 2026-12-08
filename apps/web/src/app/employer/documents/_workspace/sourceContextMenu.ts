@@ -101,6 +101,23 @@ export function buildSourceMenuItems(
     const currentFolder = source.folder?.trim() || "Unfiled";
     const items: SourceContextMenuItem[] = [{ type: "label", id: "title", label: source.title }];
 
+    // Sharing comes first for whoever can share it: it is what people reach
+    // for on a file most, and the row's own Share icon opens the same thing.
+    // Anyone else only sees who has it, further down.
+    const shareItem: SourceContextMenuItem | null = handlers.onRestrictAccess
+        ? {
+              type: "item",
+              id: "access",
+              label: t("share"),
+              icon: "share",
+              disabled: !persisted,
+              disabledReason: persisted ? undefined : indexingReason,
+              onSelect: () => handlers.onRestrictAccess?.(source),
+          }
+        : null;
+    const shareFirst = source.access?.canManage === true;
+    if (shareItem && shareFirst) items.push(shareItem);
+
     if (handlers.onOpen) {
         items.push({
             type: "item",
@@ -238,17 +255,7 @@ export function buildSourceMenuItems(
         });
     }
 
-    if (handlers.onRestrictAccess) {
-        items.push({
-            type: "item",
-            id: "access",
-            label: t("share"),
-            icon: "share",
-            disabled: !persisted,
-            disabledReason: persisted ? undefined : indexingReason,
-            onSelect: () => handlers.onRestrictAccess?.(source),
-        });
-    }
+    if (shareItem && !shareFirst) items.push(shareItem);
 
     // A mindmap is embedded through what it publishes, so publishing again
     // is how it re-embeds; a file still processing has a run under way.
@@ -299,6 +306,8 @@ export interface FolderMenuHandlers {
     onRename?: () => void;
     /** "Share…" — the Share dialog: who can open this folder and everything in it. */
     onShare?: () => void;
+    /** You can share it: Share leads the menu. */
+    shareFirst?: boolean;
     /** Move the folder under `targetParent`; null means the top level. */
     onMove?: (targetParent: string | null) => void;
     onDelete?: () => void;
@@ -317,6 +326,17 @@ export function buildFolderMenuItems(
     const items: SourceContextMenuItem[] = [
         { type: "label", id: "title", label: folderLabel(t, path) },
     ];
+    // Sharing first for whoever can share it, as on a file.
+    const shareItem: SourceContextMenuItem | null = handlers.onShare
+        ? {
+              type: "item",
+              id: "share-folder",
+              label: t("share"),
+              icon: "share",
+              onSelect: () => handlers.onShare?.(),
+          }
+        : null;
+    if (shareItem && handlers.shareFirst) items.push(shareItem);
     if (handlers.onOpen) {
         items.push({
             type: "item",
@@ -409,15 +429,7 @@ export function buildFolderMenuItems(
             ],
         });
     }
-    if (handlers.onShare) {
-        items.push({
-            type: "item",
-            id: "share-folder",
-            label: t("share"),
-            icon: "share",
-            onSelect: () => handlers.onShare?.(),
-        });
-    }
+    if (shareItem && !handlers.shareFirst) items.push(shareItem);
     if (handlers.onSelectAll) {
         const all = handlers.selectState === "all";
         items.push({

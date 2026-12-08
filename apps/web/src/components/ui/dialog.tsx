@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { isToastTarget } from "~/components/ui/sonner";
 import { cn } from "~/lib/utils";
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -46,6 +47,7 @@ function DialogContent({
     overlayClassName,
     showCloseButton = true,
     children,
+    onInteractOutside,
     ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
     /** Classes for the backdrop, e.g. to lift it with the panel above a raised surface. */
@@ -64,6 +66,11 @@ function DialogContent({
                     className
                 )}
                 {...props}
+                onInteractOutside={event => {
+                    // A toast's Undo is pressed over the dialog, not outside it.
+                    if (isToastTarget(event.target)) event.preventDefault();
+                    onInteractOutside?.(event);
+                }}
             >
                 {children}
                 {showCloseButton ? (

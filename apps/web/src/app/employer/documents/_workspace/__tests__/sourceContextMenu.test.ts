@@ -255,9 +255,9 @@ describe("buildBlankRailMenuItems", () => {
 });
 
 describe("access items", () => {
-    it("offers Share… only when a handler is wired, after copy and before delete", () => {
+    it("offers Share… only when a handler is wired, first under the title for whoever can share", () => {
         const onRestrictAccess = jest.fn();
-        const file = source();
+        const file = source({ access: { canManage: true } as WorkspaceSource["access"] });
         const items = buildSourceMenuItems(t, file, folders, [], {
             onCopyTitle: jest.fn(),
             onRestrictAccess,
@@ -265,9 +265,9 @@ describe("access items", () => {
         });
         expect(items.map(item => item.id)).toEqual([
             "title",
+            "access",
             "sep-modify",
             "copy",
-            "access",
             "sep-danger",
             "delete",
         ]);
@@ -276,6 +276,24 @@ describe("access items", () => {
         expect(access?.type === "item" && access.icon).toBe("share");
         if (access?.type === "item") access.onSelect();
         expect(onRestrictAccess).toHaveBeenCalledWith(file);
+    });
+
+    it("keeps Share… out of the lead for whoever can't share it", () => {
+        const items = buildSourceMenuItems(
+            t,
+            source({ access: { canManage: false } as WorkspaceSource["access"] }),
+            folders,
+            [],
+            { onCopyTitle: jest.fn(), onRestrictAccess: jest.fn(), onDelete: jest.fn() }
+        );
+        expect(items.map(item => item.id)).toEqual([
+            "title",
+            "sep-modify",
+            "copy",
+            "access",
+            "sep-danger",
+            "delete",
+        ]);
     });
 
     it("reads Share… whoever can see it already — one verb for files and folders", () => {
@@ -294,18 +312,27 @@ describe("access items", () => {
         expect(access?.type === "item" && access.disabled).toBe(true);
     });
 
-    it("offers Share… on a folder when a handler is wired", () => {
+    it("offers Share… first on a folder its sharer can share, and last for anyone else", () => {
         const onShare = jest.fn();
+        expect(
+            buildFolderMenuItems(t, "Contracts", {
+                onRename: jest.fn(),
+                onShare,
+                onSelectAll: jest.fn(),
+                selectState: "none",
+            }).map(item => item.id)
+        ).toEqual(["title", "rename-folder", "share-folder", "select-folder"]);
         const items = buildFolderMenuItems(t, "Contracts", {
             onRename: jest.fn(),
             onShare,
+            shareFirst: true,
             onSelectAll: jest.fn(),
             selectState: "none",
         });
         expect(items.map(item => item.id)).toEqual([
             "title",
-            "rename-folder",
             "share-folder",
+            "rename-folder",
             "select-folder",
         ]);
         const share = items.find(item => item.id === "share-folder");

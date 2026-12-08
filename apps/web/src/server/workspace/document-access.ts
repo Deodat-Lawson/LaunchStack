@@ -32,14 +32,26 @@ import {
     activeMemberPrincipals,
     callerGroupIds,
     diffGrants,
+    grantsAfter,
     hasManageGrant,
+    normalizePrincipalRefs,
+    planPeopleChange,
     principalNames,
     toGrantViews,
     validatePrincipals,
+    type GrantDiff,
     type GrantInput,
     type GrantRow,
     type GrantView,
+    type PeopleChangeInput,
 } from "./grants";
+import {
+    shareRows,
+    sharePrincipalChanges,
+    shareSubject,
+    type ShareChange,
+    type ShareRows,
+} from "./share-change";
 
 export interface DocumentAccessView {
     document: { id: number; title: string; category: string };
@@ -147,35 +159,31 @@ export async function getDocumentAccess(
 // Writes
 // ---------------------------------------------------------------------------
 
-export async function setDocumentAccess(
+/**
+ * Writes a grant diff — and, for the dialog's save, a change of restriction —
+ * with the audit lines, the "shared with you" notices and the one team-feed
+ * line a save makes. The dialog's PUT and the row's PATCH both write through
+ * here, so they leave the same trail.
+ */
+async function writeDocumentAccess(
     ctx: WorkspaceContext,
-    documentId: number,
-    input: { restricted: boolean; grants: GrantInput[] }
-): Promise<DocumentAccessView> {
-    const doc = await loadVisibleDocument(ctx, documentId);
-    const [groupIds, existing, currentlyRestricted] = await Promise.all([
-        callerGroupIds(ctx.userPk),
-        documentGrantRows(doc.id),
-        documentRestricted(doc.id),
-    ]);
-
-    if (!(await canManageDocument(ctx, doc))) {
-        throw forbidden(copy("team.server.errors.cannotChangeDocumentAccess"));
-    }
-
-    const desired = await validatePrincipals(ctx.companyId, input.grants);
-    // Restricting a document hides it from everyone not granted, the person
-    // doing it included; keep a manage-level grant that reaches you.
-    if (input.restricted && !hasManageGrant(ctx, groupIds, desired)) {
-        throw forbidden(copy("team.server.errors.keepManageGrant"));
-    }
-
-    const diff = diffGrants(existing, desired);
+    doc: DocumentRef,
+    diff: GrantDiff,
+    restricted: { from: boolean; to: boolean }
+): Promise<Map<string, string>> {
     const documentKey = BigInt(doc.id);
+    // Names for the audit sentences: "gave Ada view", not "gave user 7 view".
+    const auditNames = await principalNames(ctx.companyId, [
+        ...diff.added,
+        ...diff.changed,
+        ...diff.removed,
+    ]);
+    const principalNameOf = (ref: { principalType: string; principalId: string }) =>
+        auditNames.get(`${ref.principalType}:${ref.principalId}`) ?? ref.principalId;
 
     await db.transaction(async tx => {
-        if (input.restricted !== currentlyRestricted) {
-            if (input.restricted) {
+        if (restricted.to !== restricted.from) {
+            if (restricted.to) {
                 await tx
                     .insert(documentSettings)
                     .values({
@@ -193,21 +201,12 @@ export async function setDocumentAccess(
             await recordAuditEvent(tx, {
                 companyId: ctx.companyId,
                 actorUserId: ctx.authUserId,
-                action: input.restricted ? "document.restricted" : "document.unrestricted",
+                action: restricted.to ? "document.restricted" : "document.unrestricted",
                 targetType: "document",
                 targetId: doc.id,
                 detail: { title: doc.title },
             });
         }
-
-        // Names for the audit sentences: "gave Ada view", not "gave user 7 view".
-        const auditNames = await principalNames(ctx.companyId, [
-            ...diff.added,
-            ...diff.changed,
-            ...diff.removed,
-        ]);
-        const principalNameOf = (ref: { principalType: string; principalId: string }) =>
-            auditNames.get(`${ref.principalType}:${ref.principalId}`) ?? ref.principalId;
 
         for (const grant of diff.added) {
             await tx.insert(documentGrants).values({
@@ -275,9 +274,10 @@ export async function setDocumentAccess(
             });
         }
 
-        // The team feed: one line per save, naming what changed.
-        const opened = input.restricted !== currentlyRestricted && !input.restricted;
-        const closed = input.restricted !== currentlyRestricted && input.restricted;
+        // The team feed: one line per save, naming what changed. A save that
+        // only raised someone's level adds none.
+        const opened = restricted.to !== restricted.from && !restricted.to;
+        const closed = restricted.to !== restricted.from && restricted.to;
         if (opened || diff.added.length > 0 || closed || diff.removed.length > 0) {
             await recordActivity(tx, {
                 companyId: ctx.companyId,
@@ -296,6 +296,94 @@ export async function setDocumentAccess(
             });
         }
     });
+    return auditNames;
+}
 
-    return buildView(ctx, doc);
+/**
+ * The dialog's save: the whole grant set and the restriction at once. Answers
+ * with the dialog's view and, in `rows`, the document's row as the documents
+ * list would now load it.
+ */
+export async function setDocumentAccess(
+    ctx: WorkspaceContext,
+    documentId: number,
+    input: { restricted: boolean; grants: GrantInput[] }
+): Promise<DocumentAccessView & { rows: ShareRows }> {
+    const doc = await loadVisibleDocument(ctx, documentId);
+    const [groupIds, existing, currentlyRestricted] = await Promise.all([
+        callerGroupIds(ctx.userPk),
+        documentGrantRows(doc.id),
+        documentRestricted(doc.id),
+    ]);
+
+    if (!(await canManageDocument(ctx, doc))) {
+        throw forbidden(copy("team.server.errors.cannotChangeDocumentAccess"));
+    }
+
+    const desired = await validatePrincipals(ctx.companyId, input.grants);
+    // Restricting a document hides it from everyone not granted, the person
+    // doing it included; keep a manage-level grant that reaches you.
+    if (input.restricted && !hasManageGrant(ctx, groupIds, desired)) {
+        throw forbidden(copy("team.server.errors.keepManageGrant"));
+    }
+
+    const diff = diffGrants(existing, desired);
+    await writeDocumentAccess(ctx, doc, diff, {
+        from: currentlyRestricted,
+        to: input.restricted,
+    });
+
+    const [view, rows] = await Promise.all([
+        buildView(ctx, doc),
+        shareRows(ctx, shareSubject(ctx, groupIds), { documentId: doc.id }),
+    ]);
+    return { ...view, rows };
+}
+
+/**
+ * The row's share box: add people (raising, never lowering, anyone who
+ * already has it), put a raised level back (`set`), or take people away —
+ * leaving everyone else's grant and the restriction as they are. Answers with
+ * the document's row as the documents list would now load it, and who was
+ * added, raised and removed.
+ */
+export async function changeDocumentPeople(
+    ctx: WorkspaceContext,
+    documentId: number,
+    input: PeopleChangeInput
+): Promise<ShareChange> {
+    const doc = await loadVisibleDocument(ctx, documentId);
+    const [groupIds, existing, restricted] = await Promise.all([
+        callerGroupIds(ctx.userPk),
+        documentGrantRows(doc.id),
+        documentRestricted(doc.id),
+    ]);
+
+    if (!(await canManageDocument(ctx, doc))) {
+        throw forbidden(copy("team.server.errors.cannotChangeDocumentAccess"));
+    }
+
+    // Only the principals being given access are checked: an existing grant
+    // may name a former member, and taking it away must still work.
+    const [add, set] = await Promise.all([
+        validatePrincipals(ctx.companyId, input.add ?? []),
+        validatePrincipals(ctx.companyId, input.set ?? []),
+    ]);
+    const plan = planPeopleChange(existing, {
+        add,
+        set,
+        remove: normalizePrincipalRefs(input.remove ?? []),
+    });
+    // A restricted document is seen only by its grants; keep one that lets
+    // you manage it.
+    if (restricted && !hasManageGrant(ctx, groupIds, grantsAfter(existing, plan))) {
+        throw forbidden(copy("team.server.errors.keepManageGrant"));
+    }
+
+    const names = await writeDocumentAccess(ctx, doc, plan, {
+        from: restricted,
+        to: restricted,
+    });
+    const rows = await shareRows(ctx, shareSubject(ctx, groupIds), { documentId: doc.id });
+    return { ...rows, ...sharePrincipalChanges(plan, names) };
 }

@@ -18,12 +18,15 @@ import { category, document } from "@launchstack/store/schema";
 import type { Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { db } from "~/server/db";
-import type { AccessSubject } from "~/server/workspace/item-access";
+import type { AccessSubject, ItemAccess } from "~/server/workspace/item-access";
 import {
-    accessViewOf,
     classifyFolders,
+    folderAccessViews,
+    folderShareNameNeeds,
     loadFolderAccessFacts,
+    loadShareNames,
     type AccessView,
+    type FolderAccessFacts,
 } from "~/server/workspace/source-access";
 import {
     FOLDER_SEPARATOR,
@@ -175,12 +178,63 @@ export async function listFolders(companyId: bigint): Promise<FolderRecord[]> {
     return toRecords(await loadFolderTable(companyId));
 }
 
+function visibleRecords(
+    table: Awaited<ReturnType<typeof loadFolderTable>>,
+    scope: DocumentScope,
+    under?: string
+): FolderRecord[] {
+    const all = toRecords(table);
+    const root = under === undefined ? null : normalizeFolderPath(under);
+    return all.filter(
+        folder =>
+            (root === null || isFolderOrDescendant(folder.path, root)) &&
+            (scope.kind === "everything" || scopeAllowsCategory(scope, folder.path))
+    );
+}
+
+/** The caller's visible folders with the access rules' raw answer, and the facts it came from. */
+export interface ClassifiedFolders {
+    folders: FolderRecord[];
+    /** Keyed by normalized path. */
+    access: Map<string, ItemAccess>;
+    facts: FolderAccessFacts;
+}
+
+/**
+ * The folders the caller may see — all of them, or only `under` and what is
+ * beneath it — each classified by the access rules, from one read of the
+ * workspace's folder rows and grants. `listVisibleFolders` and the share
+ * answers (`~/server/workspace/share-change`) both start here, so a row they
+ * patch is the row the tree would load.
+ */
+export async function classifyVisibleFolders(
+    companyId: bigint,
+    scope: DocumentScope,
+    subject: AccessSubject,
+    under?: string
+): Promise<ClassifiedFolders> {
+    const table = await loadFolderTable(companyId);
+    const folders = visibleRecords(table, scope, under);
+    const facts = await loadFolderAccessFacts(companyId, {
+        idByPath: table.idByPath,
+        restrictedIds: table.restrictedIds,
+    });
+    const access = classifyFolders(
+        folders.map(folder => folder.path),
+        facts,
+        subject
+    );
+    return { folders, access, facts };
+}
+
 /**
  * `listFolders`, minus every folder the caller may not see. With `subject`,
  * each folder also carries the caller's `access` (ADR-014): its audience
  * (workspace, shared, private), whether it sets that itself or inherits it,
- * and whether they may edit or manage it — worked out in memory from one
- * read of the workspace's grants, not a lookup per folder.
+ * whether they may edit or manage it, and — for a folder with its own
+ * audience — the faces of who else has it. Worked out in memory from one
+ * read of the workspace's grants and one of the names, not a lookup per
+ * folder.
  */
 export async function listVisibleFolders(
     companyId: bigint,
@@ -196,26 +250,11 @@ export async function listVisibleFolders(
     scope: DocumentScope,
     subject?: AccessSubject
 ): Promise<FolderRecord[] | VisibleFolderRecord[]> {
-    const table = await loadFolderTable(companyId);
-    const all = toRecords(table);
-    const visible =
-        scope.kind === "everything"
-            ? all
-            : all.filter(folder => scopeAllowsCategory(scope, folder.path));
-    if (!subject) return visible;
-    const facts = await loadFolderAccessFacts(companyId, {
-        idByPath: table.idByPath,
-        restrictedIds: table.restrictedIds,
-    });
-    const access = classifyFolders(
-        visible.map(folder => folder.path),
-        facts,
-        subject
-    );
-    return visible.map(folder => ({
-        ...folder,
-        access: accessViewOf(access.get(folder.path)!),
-    }));
+    if (!subject) return visibleRecords(await loadFolderTable(companyId), scope);
+    const { folders, access, facts } = await classifyVisibleFolders(companyId, scope, subject);
+    const names = await loadShareNames(companyId, folderShareNameNeeds(access, facts, subject));
+    const views = folderAccessViews(access, facts, subject, names);
+    return folders.map(folder => ({ ...folder, access: views.get(folder.path)! }));
 }
 
 async function existingPaths(companyId: bigint): Promise<Set<string>> {

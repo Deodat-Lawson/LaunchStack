@@ -188,6 +188,7 @@ it("says which kind of buyer or place is too long", async () => {
 
 it("mentions Worldwide where it asks where", async () => {
     render(<SegmentSetup />);
+    openForm();
     const where = screen.getByLabelText("Where");
     await waitFor(() => expect(where).toHaveValue("Baltimore, United States"));
     expect(where).toHaveAttribute("placeholder", "Baltimore, MD, USA; Netherlands — or Worldwide");
@@ -202,6 +203,7 @@ it("mentions Worldwide where it asks where", async () => {
 it("says under Where which place the server could not find, until it is changed", async () => {
     mockCreate.mockRejectedValue(refusedPlace());
     render(<SegmentSetup />);
+    openForm();
     await waitFor(() =>
         expect(screen.getByLabelText("Where")).toHaveValue("Baltimore, United States")
     );
@@ -228,6 +230,7 @@ it("says under Where which place the server could not find, until it is changed"
 it("still says any other failure in a toast", async () => {
     mockCreate.mockRejectedValue(new Error("Database is down"));
     render(<SegmentSetup />);
+    openForm();
     await waitFor(() =>
         expect(screen.getByLabelText("Where")).toHaveValue("Baltimore, United States")
     );
@@ -245,6 +248,7 @@ it("says it under Where in the New segment dialog too", async () => {
     mockCreate.mockRejectedValue(refusedPlace());
     const onOpenChange = jest.fn();
     render(<NewSegmentDialog open onOpenChange={onOpenChange} />);
+    openForm();
     await waitFor(() =>
         expect(screen.getByLabelText("Where")).toHaveValue("Baltimore, United States")
     );

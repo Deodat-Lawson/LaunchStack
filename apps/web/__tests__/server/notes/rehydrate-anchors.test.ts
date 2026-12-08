@@ -1,4 +1,6 @@
-import { rebuildAnchor } from "~/server/notes/rehydrate-anchors";
+import DiffMatchPatch from "diff-match-patch";
+
+import { matchQuoteInChunks, rebuildAnchor } from "~/server/notes/rehydrate-anchors";
 import type { NoteAnchor } from "~/server/db/schema";
 
 jest.mock("~/server/db", () => ({ db: {} }));
@@ -50,5 +52,27 @@ describe("rebuildAnchor", () => {
             type: "pdf",
             quote: { exact: "net revenue fell" },
         });
+    });
+});
+
+/**
+ * A note's quote was selected in the document, so it is found again in the
+ * document's own words: the chunk's breadcrumb and the escape on an OCR'd
+ * line that opens like a heading are the index's, not the document's.
+ */
+describe("matchQuoteInChunks", () => {
+    const chunk = {
+        id: 3,
+        pageNumber: 2,
+        content: "Example guide › Chapter One\n\nThe listing.\n\\# SPARQL\nSELECT ?s",
+    };
+
+    it("finds a quote across an escaped line exactly, not as drift", () => {
+        const outcome = matchQuoteInChunks(
+            "listing. # SPARQL SELECT",
+            [chunk],
+            new DiffMatchPatch()
+        );
+        expect(outcome).toEqual({ kind: "resolved", chunk, index: 4 });
     });
 });

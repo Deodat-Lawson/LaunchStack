@@ -20,6 +20,7 @@ import {
     type OcrEngine,
 } from "./provider-order";
 import { chunkDocument, mergeWithEmbeddings, prepareForEmbedding } from "./chunker";
+import { escapeBlockMarkers } from "../document-tree";
 import { createEmbeddingModel } from "@launchstack/llm/embeddings";
 import {
     isLegacyEmbeddingIndex,
@@ -578,7 +579,11 @@ export async function normalizeDocument(
                         if (description) {
                             const page = normalizedDoc.pages.find(p => p.pageNumber === pageNum);
                             if (page) {
-                                page.textBlocks.push(`\n[Visual Description]: ${description}`);
+                                // The model's own Markdown headings describe the
+                                // picture, not the document's sections.
+                                page.textBlocks.push(
+                                    `\n[Visual Description]: ${escapeBlockMarkers(description)}`
+                                );
                                 console.log(`[Enrichment] Added description to Page ${pageNum}`);
                             }
                         }
@@ -1535,7 +1540,9 @@ async function readTextLayer(
 
         pages.push({
             pageNumber: i,
-            textBlocks: text.length > 0 ? [text] : [],
+            // Plain text, not Markdown: a page that opens with "# " is not a
+            // heading (see escapeBlockMarkers).
+            textBlocks: text.length > 0 ? [escapeBlockMarkers(text)] : [],
             tables: [],
         });
 

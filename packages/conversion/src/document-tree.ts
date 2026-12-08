@@ -65,11 +65,50 @@ export interface DocumentTree {
     structured: boolean;
 }
 
-const ATX_HEADING = /^(#{1,6})[ \t]+(.+?)\s*#*\s*$/;
+/**
+ * An ATX heading. A closing run of `#`s is dropped only when whitespace sets
+ * it apart, as CommonMark has it, so "## Programming in C#" keeps its `#`.
+ */
+const ATX_HEADING = /^(#{1,6})[ \t]+(.+?)(?:\s+#+)?\s*$/;
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
 const FENCE = /^(\s*)(```|~~~)(.*)$/;
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
 const QUOTE = /^\s*>\s?/;
+
+/**
+ * Line starts that open a heading or a code fence, each with the run of
+ * backslashes already in front of the marker. A heading may be indented by
+ * up to three spaces (CommonMark); the fence above takes any indentation.
+ */
+const HEADING_START = /^( {0,3})(\\*#{1,6}(?=[ \t]|$))/gm;
+const FENCE_START = /^([^\S\r\n]*)(\\*(?:```|~~~))/gm;
+const ESCAPED_HEADING_START = /^( {0,3})\\(\\*#{1,6}(?=[ \t]|$))/gm;
+const ESCAPED_FENCE_START = /^([^\S\r\n]*)\\(\\*(?:```|~~~))/gm;
+
+/**
+ * Plain text, made safe to parse as Markdown.
+ *
+ * An OCR engine's paragraphs and a PDF's text layer are plain text, but the
+ * tree is built from Markdown. A line of them that happens to begin like a
+ * heading, such as the `# SPARQL` comment in a code listing, would become an
+ * H1 that every later chunk names as its section. A line that begins like a
+ * code fence would swallow the rest of the document, real headings included.
+ * Each such line gets a backslash, the Markdown escape, so it stays text.
+ * Backslashes already in that place get one more, so `unescapeBlockMarkers`
+ * gives back exactly what came in.
+ */
+export function escapeBlockMarkers(text: string): string {
+    return text.replace(HEADING_START, "$1\\$2").replace(FENCE_START, "$1\\$2");
+}
+
+/**
+ * The inverse of `escapeBlockMarkers`: a line's text as a reader sees it, for
+ * showing a stored chunk outside a Markdown renderer or matching it against
+ * the document it came from.
+ */
+export function unescapeBlockMarkers(text: string): string {
+    return text.replace(ESCAPED_HEADING_START, "$1$2").replace(ESCAPED_FENCE_START, "$1$2");
+}
 
 function node(
     kind: DocumentNodeKind,

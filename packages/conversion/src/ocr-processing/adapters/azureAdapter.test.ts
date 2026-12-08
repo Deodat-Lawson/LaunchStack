@@ -195,6 +195,89 @@ describe("AzureDocumentIntelligenceAdapter", () => {
     });
 });
 
+/**
+ * Azure's paragraph roles are the only structure an OCR'd page has. Before,
+ * every paragraph went into the text as-is: no heading carried a `#`, the
+ * running header and page number were read as body text on every page, and a
+ * code listing's `# SPARQL` comment parsed as an H1.
+ */
+describe("Azure paragraphs as Markdown", () => {
+    const paragraph = (pageNumber: number, content: string, role?: string) => ({
+        content,
+        ...(role ? { role } : {}),
+        boundingRegions: [{ pageNumber, boundingBox: [] }],
+        spans: [],
+    });
+
+    /** The adapter's pages for one fake Azure result. */
+    async function read(analyzeResult: object) {
+        azure([() => accepted()], [() => Response.json({ status: "succeeded", analyzeResult })]);
+        const outcome = upload();
+        await vi.advanceTimersByTimeAsync(2000);
+        const { doc, error } = await outcome;
+        expect(error).toBeUndefined();
+        return doc!.pages;
+    }
+
+    it("turns titles and section headings into headings and leaves out page furniture", async () => {
+        const pages = await read({
+            pages: [
+                { pageNumber: 1, spans: [] },
+                { pageNumber: 2, spans: [] },
+            ],
+            paragraphs: [
+                paragraph(1, "Example Field Guide", "title"),
+                paragraph(1, "Example Field Guide, draft", "pageHeader"),
+                paragraph(1, "Chapter One", "sectionHeading"),
+                paragraph(1, "Body text for chapter one."),
+                paragraph(1, "1", "pageNumber"),
+                paragraph(2, "Chapter\nTwo", "sectionHeading"),
+                paragraph(2, "A footnote for chapter two.", "footnote"),
+                paragraph(2, "Example footer text", "pageFooter"),
+            ],
+        });
+
+        expect(pages.map(page => page.textBlocks)).toEqual([
+            ["# Example Field Guide", "## Chapter One", "Body text for chapter one."],
+            ["## Chapter Two", "A footnote for chapter two."],
+        ]);
+    });
+
+    it("escapes a body paragraph that would parse as a heading or a code fence", async () => {
+        const pages = await read({
+            pages: [{ pageNumber: 1, spans: [] }],
+            paragraphs: [
+                paragraph(1, "# SPARQL"),
+                paragraph(1, "SELECT ?s WHERE { ?s ?p ?o }"),
+                paragraph(1, "```"),
+                paragraph(1, "Issue #4 stays as it is."),
+            ],
+        });
+
+        expect(pages[0]!.textBlocks).toEqual([
+            "\\# SPARQL",
+            "SELECT ?s WHERE { ?s ?p ?o }",
+            "\\```",
+            "Issue #4 stays as it is.",
+        ]);
+    });
+
+    it("escapes lines too, when Azure returns no paragraphs", async () => {
+        const line = (content: string) => ({ content, boundingBox: [], spans: [] });
+        const pages = await read({
+            pages: [
+                {
+                    pageNumber: 1,
+                    spans: [],
+                    lines: [line("# SPARQL"), line("SELECT ?s WHERE { ?s ?p ?o }")],
+                },
+            ],
+        });
+
+        expect(pages[0]!.textBlocks).toEqual(["\\# SPARQL", "SELECT ?s WHERE { ?s ?p ?o }"]);
+    });
+});
+
 async function blankPdf(pages: number): Promise<ArrayBuffer> {
     const doc = await PDFDocument.create();
     for (let i = 0; i < pages; i++) doc.addPage();

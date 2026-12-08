@@ -132,11 +132,32 @@ export function parseMarkdownTable(markdown: string): ExtractedTable {
     };
 }
 
+/** A heading line as the converter recognises one, after trimming. */
+const HEADING_LINE = /^(#{1,6})\s+/;
+
+/**
+ * The level of each heading on a page, in order. The converter keeps a
+ * heading block's words but drops its `#`s; the page's own Markdown still has
+ * them, and its blocks are parsed from those same lines (table rows first),
+ * so the n-th heading block is the n-th heading line.
+ */
+function headingLevels(pageText: string): number[] {
+    const levels: number[] = [];
+    for (const line of pageText.split("\n")) {
+        const stripped = line.trim();
+        if (stripped.length > 1 && stripped.startsWith("|") && stripped.endsWith("|")) continue;
+        const marker = HEADING_LINE.exec(stripped)?.[1];
+        if (marker) levels.push(marker.length);
+    }
+    return levels;
+}
+
 /**
  * Map the converter's EvidenceDocument into the adapter's internal
  * NormalizedDocument shape: per-page textBlocks (non-table blocks, or the
  * page's full text when no blocks were supplied) and tables parsed from
- * "table" layout blocks.
+ * "table" layout blocks. A heading block goes back to being a Markdown
+ * heading at its level, so the chunker can name the section a chunk is in.
  */
 function evidenceToNormalizedDocument(
     evidence: EvidenceDocument,
@@ -147,11 +168,18 @@ function evidenceToNormalizedDocument(
         const tables = blocks
             .filter(block => block.type === "table")
             .map(block => parseMarkdownTable(block.text));
+        const levels = headingLevels(page.text);
+        let headingIndex = 0;
         const textBlocks =
             blocks.length > 0
                 ? blocks
                       .filter(block => block.type !== "table")
-                      .map(block => block.text)
+                      .map(block => {
+                          if (block.type !== "heading") return block.text;
+                          const level = levels[headingIndex++] ?? 2;
+                          const title = block.text.trim();
+                          return title ? `${"#".repeat(level)} ${title}` : "";
+                      })
                       .filter(text => text.trim().length > 0)
                 : page.text.trim().length > 0
                   ? [page.text]

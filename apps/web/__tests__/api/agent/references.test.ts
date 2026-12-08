@@ -41,6 +41,23 @@ describe("references service", () => {
         expect(refs[0]?.snippet.toLowerCase()).toContain("vacation");
     });
 
+    it("quotes the document's own words, without the breadcrumb or a line's escape", () => {
+        // How the chunker stores an OCR'd code comment: escaped, so it is not
+        // read as a heading. The document itself says "# SPARQL".
+        const docs: SearchResult[] = [
+            {
+                pageContent:
+                    "Example guide › Chapter One\n\n\\# SPARQL\nSELECT ?s WHERE { ?s ?p ?o }",
+                metadata: { searchScope: "document", page: 2, documentId: 7 },
+            },
+        ];
+
+        const refs = buildReferences("Which SPARQL query lists the subjects?", docs);
+        expect(refs[0]?.snippet).toContain("# SPARQL");
+        expect(refs[0]?.snippet).not.toContain("\\");
+        expect(refs[0]?.snippet).not.toContain("Chapter One");
+    });
+
     it("falls back to prefix snippet and omits invalid page numbers", () => {
         const docs: SearchResult[] = [
             {

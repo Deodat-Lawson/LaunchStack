@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TextAdapter } from "../document-converter/converters/text-adapter";
 import { chunkDocument, contextHeader, prepareForEmbedding, stripContextHeader } from "./chunker";
 import { estimateCounter } from "./tokenizer";
-import type { PageContent } from "./types";
+import type { DocumentChunk, PageContent } from "./types";
 
 /**
  * The chunker decides what an embedding, a lexical index, a reranker and a
@@ -256,5 +256,79 @@ describe("chunkDocument", () => {
         expect(code.content).toContain("pnpm dev");
         // The comment inside the fence did not become a heading.
         expect(code.metadata.ancestors).toEqual(["Guide", "Setup"]);
+    });
+});
+
+describe("chunkDocument page numbers", () => {
+    /**
+     * A book as an OCR engine returns it: paragraphs per page and no Markdown
+     * headings. Every paragraph names its folio, so a chunk's text says which
+     * page it starts on.
+     */
+    function ocrBook(pageCount: number, extra: Record<number, string[]> = {}): PageContent[] {
+        return Array.from({ length: pageCount }, (_, i) => {
+            const folio = i + 1;
+            const paragraphs = Array.from(
+                { length: 3 },
+                (_, p) =>
+                    `Folio ${folio} paragraph ${p + 1}. ` +
+                    "The log keeps every write in order and the replicas follow it. ".repeat(3)
+            );
+            return {
+                pageNumber: folio,
+                textBlocks: [...paragraphs, ...(extra[folio] ?? [])],
+                tables: [],
+            };
+        });
+    }
+
+    /** The folio a chunk's own text starts on: the first one its body names. */
+    function firstFolio(chunk: DocumentChunk): number {
+        const body = stripContextHeader(chunk.content, chunk.metadata);
+        return Number(/[Ff]olio (\d+)/.exec(body)?.[1] ?? Number.NaN);
+    }
+
+    /** Parents and children whose stored page is not the page their text starts on. */
+    function misplaced(chunks: DocumentChunk[]): string[] {
+        return [...chunks, ...chunks.flatMap(c => c.children ?? [])]
+            .filter(c => c.metadata.pageNumber !== firstFolio(c))
+            .map(c => `stored as page ${c.metadata.pageNumber}, starts on ${firstFolio(c)}`);
+    }
+
+    it("puts each chunk on the page its text starts on, not the document's first page", async () => {
+        const chunks = await chunkDocument(ocrBook(40), { ...CFG, documentTitle: "Book" });
+
+        expect(chunks.length).toBeGreaterThan(10);
+        expect(misplaced(chunks)).toEqual([]);
+        expect(new Set(chunks.map(c => c.metadata.pageNumber)).size).toBeGreaterThan(10);
+    });
+
+    it("does not pin everything after a heading-like line to that line's page", async () => {
+        // A code listing's comment read as an H1: everything after it is one
+        // section, which used to be stamped with the page it opened on.
+        const book = ocrBook(40, { 12: ["# Cypher", "Folio 12 query line.", "# SPARQL"] });
+        const chunks = await chunkDocument(book, { ...CFG, documentTitle: "Book" });
+
+        expect(misplaced(chunks)).toEqual([]);
+        const afterHeading = chunks.filter(c => c.metadata.ancestors?.includes("SPARQL"));
+        expect(Math.max(...afterHeading.map(c => c.metadata.pageNumber))).toBeGreaterThan(30);
+    });
+
+    it("gives each piece of a code block that runs across pages its own page", async () => {
+        const lines = (folio: number) =>
+            Array.from({ length: 30 }, (_, i) => `folio ${folio} entry ${i + 1}`).join("\n");
+        const pages: PageContent[] = [
+            page(`Folio 1 opens the listing.\n\n\`\`\`text\n${lines(1)}`, 1),
+            page(lines(2), 2),
+            page(`${lines(3)}\n\`\`\`\n\nFolio 3 closes it.`, 3),
+        ];
+        const chunks = await chunkDocument(pages, { ...CFG, documentTitle: "Listing" });
+
+        expect(misplaced(chunks)).toEqual([]);
+        const codePages = chunks
+            .flatMap(c => c.children ?? [])
+            .filter(c => c.content.includes("entry"))
+            .map(c => c.metadata.pageNumber);
+        expect(new Set(codePages)).toEqual(new Set([1, 2, 3]));
     });
 });

@@ -29,6 +29,13 @@ export type DocumentNodeKind =
     | "code"
     | "quote";
 
+/** Where text that began on an earlier page continues onto a later one. */
+export interface PageBreak {
+    /** Character offset at which `page` begins. */
+    at: number;
+    page: number;
+}
+
 export interface DocumentNode {
     kind: DocumentNodeKind;
     /**
@@ -42,6 +49,13 @@ export interface DocumentNode {
     level?: number;
     /** 1-based page the node started on, when the source was paginated. */
     page: number;
+    /**
+     * The later pages the node's `raw` runs onto, as offsets into it. Only a
+     * fenced code block can cross a page edge, because pages are joined by a
+     * blank line and a blank line ends every other run, so this is usually
+     * absent.
+     */
+    pageBreaks?: PageBreak[];
     children: DocumentNode[];
 }
 
@@ -141,15 +155,26 @@ export function buildDocumentTree(text: string, pageStarts: number[] = [0]): Doc
             flushRun();
             const marker = fence[2]!;
             const block: string[] = [line];
+            // A block can run across pages; note where each later page starts
+            // in it, so a piece cut from it can still say which page it is on.
+            const pageBreaks: PageBreak[] = [];
+            let at = line.length + 1;
             let j = i + 1;
             for (; j < lines.length; j++) {
+                const linePage = pageAt(offset);
+                if (linePage !== (pageBreaks[pageBreaks.length - 1]?.page ?? page)) {
+                    pageBreaks.push({ at, page: linePage });
+                }
                 block.push(lines[j]!);
+                at += lines[j]!.length + 1;
                 offset += lines[j]!.length + 1;
                 if (lines[j]!.trimStart().startsWith(marker)) break;
             }
             i = j;
             const raw = block.join("\n");
-            container().children.push(node("code", raw, raw, page));
+            const code = node("code", raw, raw, page);
+            if (pageBreaks.length > 0) code.pageBreaks = pageBreaks;
+            container().children.push(code);
             continue;
         }
 

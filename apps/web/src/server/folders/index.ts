@@ -18,6 +18,8 @@ import { category, document } from "@launchstack/store/schema";
 import type { Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { db } from "~/server/db";
+import { lockVantageSourceFences } from "~/server/vantage/weekly-review-source-fence";
+import { createWeeklyReviewQuery } from "~/server/vantage/weekly-review-query";
 import type { AccessSubject, ItemAccess } from "~/server/workspace/item-access";
 import {
     classifyFolders,
@@ -263,6 +265,47 @@ async function existingPaths(companyId: bigint): Promise<Set<string>> {
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** Document writers take the tuple before its trigger takes the source fence. */
+async function lockFolderDocuments(tx: Tx, companyId: bigint, path: string): Promise<number[]> {
+    const documents = await tx
+        .select({ id: document.id })
+        .from(document)
+        .where(documentSubtree(companyId, path))
+        .orderBy(document.id)
+        .for("update");
+    const ids = documents.map(row => row.id);
+    const query = createWeeklyReviewQuery(tx);
+    await lockVantageSourceFences(query, ids.map(String), companyId.toString(), "update");
+    await query(
+        "INSERT INTO pdr_ai_v2_vantage_weekly_review_epochs(company_id) VALUES($1::bigint) ON CONFLICT DO NOTHING",
+        [companyId.toString()]
+    );
+    await query(
+        "SELECT version FROM pdr_ai_v2_vantage_weekly_review_epochs WHERE company_id=$1::bigint FOR UPDATE",
+        [companyId.toString()]
+    );
+    return ids;
+}
+
+/** New subtree members require a new transaction before any more source locks. */
+async function assertFolderDocuments(
+    tx: Tx,
+    companyId: bigint,
+    path: string,
+    expectedIds: readonly number[]
+) {
+    const current = await tx
+        .select({ id: document.id })
+        .from(document)
+        .where(documentSubtree(companyId, path))
+        .orderBy(document.id);
+    if (
+        current.length !== expectedIds.length ||
+        current.some((row, index) => row.id !== expectedIds[index])
+    )
+        throw new FolderError("folder_changed", 409, "The folder changed. Try the move again.");
+}
+
 /** Insert a `category` row for the path and each ancestor that lacks one. */
 async function ensureFolderRows(tx: Tx, companyId: bigint, path: string): Promise<string[]> {
     const wanted = [...folderAncestors(path), path];
@@ -319,7 +362,7 @@ export async function renameFolder(
     rawFrom: string,
     rawTo: string,
     /**
-     * Runs first in the same transaction, with the normalized paths — ADR-014
+     * Runs after the source locks in the same transaction, with normalized paths — ADR-014
      * uses it so a folder leaving the restricted folder it inherited from takes
      * that audience with it instead of becoming visible to everyone.
      */
@@ -352,7 +395,9 @@ export async function renameFolder(
     }
 
     return db.transaction(async tx => {
+        const documentIds = await lockFolderDocuments(tx, companyId, from);
         if (beforeMove) await beforeMove(tx, from, to);
+        await assertFolderDocuments(tx, companyId, from, documentIds);
         const parent = folderParentPath(to);
         if (parent) await ensureFolderRows(tx, companyId, parent);
 
@@ -366,16 +411,20 @@ export async function renameFolder(
         // the rename is visible even if those documents move out later.
         if (renamed.length === 0) await ensureFolderRows(tx, companyId, to);
 
-        const moved = await tx
-            .update(document)
-            .set({ category: rewritePrefix(document.category, from, to) })
-            .where(documentSubtree(companyId, from))
-            .returning({ id: document.id });
+        const moved = documentIds.length
+            ? await tx
+                  .update(document)
+                  .set({ category: rewritePrefix(document.category, from, to) })
+                  .where(sql`${document.id}=ANY(${sql.param(documentIds.map(String))}::bigint[])`)
+                  .returning({ id: document.id })
+            : [];
 
         await tx
             .update(mindmaps)
             .set({ folder: rewritePrefix(mindmaps.folder, from, to) })
             .where(draftSubtree(companyId, from));
+
+        await assertFolderDocuments(tx, companyId, from, []);
 
         return { from, to, movedDocuments: moved.length, renamedFolders: renamed.length };
     });
@@ -391,7 +440,7 @@ export interface DeleteFolderResult {
 
 /**
  * Remove a folder and its subfolders; the sources inside move up one level.
- * `beforeMove` runs first in the same transaction — ADR-014 uses it to carry a
+ * `beforeMove` runs after the source locks in the same transaction — ADR-014 carries a
  * deleted folder's restriction onto the documents it re-homes.
  */
 export async function deleteFolder(
@@ -414,12 +463,16 @@ export async function deleteFolder(
     const destination = folderParentPath(path) ?? UNFILED_FOLDER;
 
     return db.transaction(async tx => {
+        const documentIds = await lockFolderDocuments(tx, companyId, path);
         if (beforeMove) await beforeMove(tx, path);
-        const moved = await tx
-            .update(document)
-            .set({ category: destination })
-            .where(documentSubtree(companyId, path))
-            .returning({ id: document.id });
+        await assertFolderDocuments(tx, companyId, path, documentIds);
+        const moved = documentIds.length
+            ? await tx
+                  .update(document)
+                  .set({ category: destination })
+                  .where(sql`${document.id}=ANY(${sql.param(documentIds.map(String))}::bigint[])`)
+                  .returning({ id: document.id })
+            : [];
         // Drafts whose access came from inside the subtree were sent to
         // Unfiled by `beforeMove`; the rest move up with the documents.
         await tx.update(mindmaps).set({ folder: destination }).where(draftSubtree(companyId, path));
@@ -427,6 +480,7 @@ export async function deleteFolder(
             .delete(category)
             .where(categorySubtree(companyId, path))
             .returning({ id: category.id });
+        await assertFolderDocuments(tx, companyId, path, []);
         return { path, destination, movedDocuments: moved.length, deletedFolders: deleted.length };
     });
 }

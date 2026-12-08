@@ -21,7 +21,10 @@
  * page for it — they just do not pretend to be links.
  */
 
-import { and, desc, eq } from "drizzle-orm";
+import { listVisibleLegacyAgendas } from "~/server/vantage/legacy-agenda-list";
+import type { VantageCtx } from "~/app/api/vantage/_http";
+
+import { and, desc, eq, lt } from "drizzle-orm";
 
 import type { Locale } from "~/i18n/locales";
 import { translatorFor } from "~/i18n/translate";
@@ -42,8 +45,9 @@ import {
 } from "~/server/db/schema";
 
 export interface HistoryLoaderContext {
+    can?: VantageCtx["can"];
     companyId: bigint;
-    /** Auth subject id. Only the chat loader narrows by it; runs are workspace-wide. */
+    /** Auth subject id for personal history and creator-restricted loaders. */
     userId: string;
     /** Per-loader row cap, before the merge trims to the request's limit. */
     limit: number;
@@ -375,45 +379,50 @@ const weeklyReviewLoader: HistoryLoader = {
 const vantageLoader: HistoryLoader = {
     kind: "vantage",
     beta: true,
-    async load({ companyId, limit, locale }) {
+    async load({ companyId, userId, can, limit, locale }) {
+        if (!can?.("documents.read")) return [];
         const t = historyWords(locale);
-        const rows = await db
-            .select({
-                id: vantageAgendas.id,
-                status: vantageAgendas.status,
-                weekStart: vantageAgendas.weekStart,
-                summary: vantageAgendas.summary,
-                createdAt: vantageAgendas.createdAt,
-                generatedAt: vantageAgendas.generatedAt,
-                heldAt: vantageAgendas.heldAt,
-                updatedAt: vantageAgendas.updatedAt,
-            })
-            .from(vantageAgendas)
-            .where(eq(vantageAgendas.companyId, companyId))
-            .orderBy(desc(vantageAgendas.weekStart))
-            .limit(limit);
-
-        return rows.map(row => ({
+        const visible = await listVisibleLegacyAgendas(
+            { companyId, userId, can },
+            limit,
+            (beforeWeek, pageSize) =>
+                db
+                    .select({
+                        id: vantageAgendas.id,
+                        status: vantageAgendas.status,
+                        weekStart: vantageAgendas.weekStart,
+                        summary: vantageAgendas.summary,
+                        createdAt: vantageAgendas.createdAt,
+                        generatedAt: vantageAgendas.generatedAt,
+                        heldAt: vantageAgendas.heldAt,
+                        updatedAt: vantageAgendas.updatedAt,
+                    })
+                    .from(vantageAgendas)
+                    .where(
+                        and(
+                            eq(vantageAgendas.companyId, companyId),
+                            eq(vantageAgendas.createdByUserId, userId),
+                            beforeWeek === undefined
+                                ? undefined
+                                : lt(vantageAgendas.weekStart, beforeWeek)
+                        )
+                    )
+                    .orderBy(desc(vantageAgendas.weekStart))
+                    .limit(pageSize)
+        );
+        return visible.map(row => ({
             id: `vantage:${row.id}`,
             kind: "vantage" as const,
             refId: row.id,
             title: t("agendaWeekOf", { date: row.weekStart }),
             subtitle: oneLine(row.summary) ?? t("vantage"),
-            // A draft is a prepared agenda someone can open and edit; every
-            // status here is finished work rather than a run in flight.
+            // Historical agendas are retained work rather than runs in flight.
             status: normalizeStatus(row.status, {
                 done: ["draft", "ready", "held", "closed"],
             }),
             at: activityAt(row.heldAt, row.generatedAt, row.updatedAt, row.createdAt),
-            href: `/employer/tools/vantage/agenda?week=${encodeURIComponent(row.weekStart)}`,
+            // No supported historical UI opener; direct API reads reauthorize.
         }));
-    },
-    async remove({ companyId }, refId) {
-        const deleted = await db
-            .delete(vantageAgendas)
-            .where(and(eq(vantageAgendas.id, refId), eq(vantageAgendas.companyId, companyId)))
-            .returning({ id: vantageAgendas.id });
-        return deleted.length > 0;
     },
 };
 

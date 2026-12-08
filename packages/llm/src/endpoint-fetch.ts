@@ -14,14 +14,29 @@
  *    the SDK sees a short message keyed by status, worded so
  *    `describeChatEndpointError` can still classify it.
  * 3. The provider's usage report on a successful completion goes to the
- *    scope's recorder (usage-meter.ts), so every call is counted whichever
- *    feature made it.
+ *    scope's recorder (usage-meter.ts). Opt-in journaled calls report usage
+ *    through each attempt's settlement instead.
  */
 
 import type { ChatEndpointConfig, ChatModelBehavior } from "./types";
 import { prepareUsageMeter, type UsageMeterContext } from "./usage-meter";
+import {
+    fetchWithProviderRetry,
+    type ChatProviderAttemptUsageIdentity,
+    type ChatProviderRetryPolicy,
+} from "./provider-retry";
 
 type Fetch = typeof globalThis.fetch;
+type PreparedRequestGuard = (body: string) => Promise<void>;
+const guardedFetchFactories = new WeakMap<Fetch, (guard: PreparedRequestGuard) => Fetch>();
+
+/** Preserve endpoint policy and metering while checking the final request before any I/O. */
+export function guardEndpointFetch(fetch: Fetch, guard: PreparedRequestGuard): Fetch {
+    const factory = guardedFetchFactories.get(fetch);
+    if (!factory)
+        throw new Error("A prepared-request guard requires the configured endpoint transport.");
+    return factory(guard);
+}
 
 interface WireMessage {
     role?: unknown;
@@ -134,26 +149,55 @@ export function createEndpointFetch(
     endpoint: ChatEndpointConfig,
     behavior: ChatModelBehavior,
     baseFetch?: Fetch,
-    meter?: UsageMeterContext
+    meter?: UsageMeterContext,
+    guard?: PreparedRequestGuard,
+    providerRetry?: ChatProviderRetryPolicy
 ): Fetch {
     const instructions = endpoint.systemInstructions?.trim();
     const systemRole = behavior.parameters.systemMessages === "supported";
 
-    return async (input, init) => {
+    const endpointFetch: Fetch = async (input, init) => {
         const url = urlOf(input);
         const send =
             instructions && typeof init?.body === "string" && /\/chat\/completions\/?$/.test(url)
                 ? { ...init, body: addSystemInstructions(init.body, instructions, systemRole) }
                 : init;
 
-        const metered = prepareUsageMeter(input, { owner: endpoint.owner, ...meter });
-        const response = await (baseFetch ?? globalThis.fetch)(input, send);
+        if (guard && !providerRetry) {
+            if (typeof send?.body !== "string")
+                throw new Error("Expected a prepared JSON request.");
+            await guard(send.body);
+        }
+        const usageIdentity: ChatProviderAttemptUsageIdentity | undefined =
+            providerRetry?.usageAccounting === "settlement"
+                ? {
+                      owner: meter?.owner ?? endpoint.owner ?? "deployment",
+                      route: meter?.route,
+                      modelId: meter?.modelId,
+                      pricing: meter?.pricing,
+                  }
+                : undefined;
+        const metered = usageIdentity
+            ? null
+            : prepareUsageMeter(input, { owner: endpoint.owner, ...meter });
+        const response = providerRetry
+            ? await fetchWithProviderRetry(
+                  input,
+                  send,
+                  baseFetch ?? globalThis.fetch,
+                  providerRetry,
+                  guard,
+                  usageIdentity,
+                  behavior.parameters.maxOutputTokensField ?? "max_tokens"
+              )
+            : await (baseFetch ?? globalThis.fetch)(input, send);
         if (response.ok) return metered ? metered(response) : response;
 
         const raw = await response.text().catch(() => "");
-        console.error(
-            `[chat] ${hostOf(url)} answered ${response.status}: ${raw.slice(0, 1000) || "(empty body)"}`
-        );
+        if (!providerRetry)
+            console.error(
+                `[chat] ${hostOf(url)} answered ${response.status}: ${raw.slice(0, 1000) || "(empty body)"}`
+            );
         const { message, code } = neutralErrorMessage(response.status, raw);
         const headers = new Headers(response.headers);
         for (const name of ["content-length", "content-encoding", "transfer-encoding"]) {
@@ -166,4 +210,8 @@ export function createEndpointFetch(
             headers,
         });
     };
+    guardedFetchFactories.set(endpointFetch, guard =>
+        createEndpointFetch(endpoint, behavior, baseFetch, meter, guard, providerRetry)
+    );
+    return endpointFetch;
 }

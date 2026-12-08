@@ -442,6 +442,132 @@
       "when": 1796359511709,
       "tag": "20261204044511_distribution_fit_verdicts",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796515205000,
+      "tag": "20261206000005_vantage_topic_first",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796515206000,
+      "tag": "20261206000006_vantage_failure_attempt_accounting",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796515207000,
+      "tag": "20261206000007_vantage_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796515208000,
+      "tag": "20261206000008_vantage_v2_complete_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796515209000,
+      "tag": "20261206000009_vantage_citation_repair_attempt",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796515210000,
+      "tag": "20261206000010_vantage_format_repair_attempt",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796515211000,
+      "tag": "20261206000011_vantage_v2_owner_todo",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796515212000,
+      "tag": "20261206000012_vantage_authority_batch_context_inserts",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796515213000,
+      "tag": "20261206000013_vantage_bounded_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796515214000,
+      "tag": "20261206000014_vantage_v2_weekly_carryover_sweep",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796515215000,
+      "tag": "20261206000015_vantage_provider_attempt_reserved_maximum",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796515216000,
+      "tag": "20261206000016_vantage_task_attempt_context",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796515217000,
+      "tag": "20261206000017_vantage_agent_heartbeat_questions",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796515218000,
+      "tag": "20261206000018_vantage_digest_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796515219000,
+      "tag": "20261206000019_vantage_task_outcomes_and_claim_refusals",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796515220000,
+      "tag": "20261206000020_vantage_document_authority_fence",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796515221000,
+      "tag": "20261206000021_digest_scan_cursor",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796515222000,
+      "tag": "20261206000022_vantage_scalar_rewrite_attempts",
+      "breakpoints": true
     }
   ]
 }

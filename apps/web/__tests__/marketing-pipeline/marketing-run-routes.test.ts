@@ -4,6 +4,7 @@
  * to the caller's workspace and resumes a stalled one, and the list is what a
  * reload uses to find the run in progress.
  */
+import { closeTestEngine } from "../helpers/close-test-engine";
 import type * as NextServer from "next/server";
 import type * as Zod from "zod";
 
@@ -183,3 +184,6 @@ it("a signed-out caller gets the auth response", async () => {
     mockCtx.mockResolvedValue({ success: false, response: NextResponse.json({}, { status: 401 }) });
     expect((await LIST(new Request("http://x/api/marketing-pipeline/runs"))).status).toBe(401);
 });
+
+// Register after the suite's fixture cleanup so its database remains available.
+afterAll(closeTestEngine);

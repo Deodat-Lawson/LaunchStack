@@ -201,6 +201,8 @@ const eslintConfig = [
             // type-checks every copy and dies of heap exhaustion (exit 134)
             // however large the heap is. CI never sees them.
             ".claude/**",
+            // Disposable local runs and their fixture scripts are outside the workspace.
+            "test-output/**",
             // Generated migration SQL + drizzle journal/snapshots.
             "**/drizzle/**",
             "**/next-env.d.ts",
@@ -241,7 +243,10 @@ const eslintConfig = [
         languageOptions: {
             parser: tsParser,
             parserOptions: {
-                project: true,
+                // Share TypeScript's document registry across the workspace
+                // projects so monolithic lint fits the CI heap budget.
+                projectService: true,
+                tsconfigRootDir: __dirname,
             },
         },
 

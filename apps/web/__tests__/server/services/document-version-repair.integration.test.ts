@@ -7,15 +7,16 @@ import { eq, sql } from "drizzle-orm";
 jest.mock("~/server/engine", () => {
     const databaseUrl = process.env.DATABASE_URL;
     const coreDb = jest.requireActual<{ createDb: typeof createDb }>("@launchstack/store/client");
-    const engineDb = databaseUrl
+    const engineHandle = databaseUrl
         ? coreDb.createDb({
               url: databaseUrl,
               maxConnections: 10,
-          }).db
+          })
         : undefined;
+    const engineDb = engineHandle?.db;
 
     return {
-        getEngine: jest.fn(() => ({ db: engineDb })),
+        getEngine: jest.fn(() => ({ db: engineDb, close: () => engineHandle?.close() })),
     };
 });
 
@@ -31,6 +32,7 @@ import {
     documentVersions,
 } from "@launchstack/store/schema";
 import { db } from "~/server/db";
+import { getEngine } from "~/server/engine";
 import { repairDocumentVersions } from "~/server/backfills/document-version-repair";
 
 const integrationDescribe = process.env.DATABASE_URL ? describe : describe.skip;
@@ -854,4 +856,9 @@ integrationDescribe("document version repair (database)", () => {
             expect(rolledBackExtraDocument?.currentVersionId).toBeNull();
         }
     );
+});
+
+// Each test module owns the pool created by its Engine fixture.
+afterAll(async () => {
+    await getEngine().close();
 });

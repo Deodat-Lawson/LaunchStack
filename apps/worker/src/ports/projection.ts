@@ -15,10 +15,19 @@ import { countFacts, refreshForDocument } from "@launchstack/pipelines/company-m
 import { generateStructured } from "~/lib/llm";
 import { uploaderOfDocument, uploaderOrNull } from "~/server/ai-usage/uploader";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
+import { wakeDocumentDigest } from "~/server/vantage/document-digest-queue";
 
 export function createCompanyProjectionPort(logger: LoggerPort): CompanyProjectionPort {
     return {
         async projectCompanyState({ companyId, sourceId, traceId }) {
+            try {
+                await wakeDocumentDigest(String(companyId), String(sourceId));
+            } catch {
+                logger.warn(
+                    { traceId, companyId, sourceId },
+                    "Vantage digest will be picked up by scheduled backfill"
+                );
+            }
             // Read with the workspace's own models when it brought them, counted
             // toward the uploader's AI allowance (never refused for it).
             const userId = await uploaderOrNull(uploaderOfDocument(sourceId));

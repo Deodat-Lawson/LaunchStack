@@ -1,0 +1,230 @@
+.surface {
+    min-height: 100%;
+}
+
+.column {
+    width: 100%;
+    max-width: 54rem;
+    margin-inline: auto;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    margin-bottom: var(--s-4);
+}
+
+.paper {
+    display: grid;
+    gap: var(--s-6);
+    padding: clamp(var(--s-4), 5vw, var(--s-7));
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--panel);
+    overflow-wrap: anywhere;
+}
+
+.header,
+.section {
+    display: grid;
+    gap: var(--s-4);
+}
+
+.section {
+    border-top: 1px solid var(--line);
+    padding-top: var(--s-5);
+}
+
+.eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-4);
+    color: var(--ink-2);
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
+}
+
+.eyebrow > :first-child {
+    font-weight: 600;
+}
+
+.paper h1 {
+    font-size: var(--fs-h2);
+    line-height: 1.2;
+    letter-spacing: var(--ls-tight);
+}
+
+.paper h2 {
+    font-size: var(--fs-h4);
+    line-height: 1.35;
+}
+
+.paper h3 {
+    margin-bottom: var(--s-1);
+}
+
+.paper .lead,
+.paper .question {
+    font-weight: 500;
+}
+
+.lead,
+.question,
+.prose {
+    max-width: 72ch;
+    white-space: pre-wrap;
+}
+
+.figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: var(--s-3);
+}
+
+.figure {
+    display: grid;
+    align-content: start;
+    gap: var(--s-1);
+    padding: var(--s-3);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+}
+
+.figure dt,
+.figureDetail,
+.confidence,
+.proposal dt {
+    color: var(--ink-2);
+    font-size: var(--fs-small);
+}
+
+.figure dd:first-of-type {
+    font-size: var(--fs-h4);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.list,
+.sources {
+    display: grid;
+    gap: var(--s-2);
+    padding-inline-start: var(--s-4);
+    list-style: disc;
+}
+
+.sources {
+    list-style: decimal;
+}
+
+.recommendation {
+    display: grid;
+    gap: var(--s-2);
+    padding: var(--s-3);
+    border-inline-start: 2px solid var(--accent);
+    background: var(--bg-sunk);
+}
+
+.proposal {
+    display: grid;
+    gap: var(--s-2);
+}
+
+.proposal dt {
+    font-weight: 600;
+}
+
+.footnotes {
+    margin-inline-start: 0.15em;
+    white-space: nowrap;
+    font-size: 0.7em;
+    vertical-align: super;
+    line-height: 0;
+}
+
+.paper .footnoteButton,
+.paper .sourceButton {
+    display: inline;
+    width: auto;
+    height: auto;
+    padding: 0;
+    white-space: normal;
+    text-align: inherit;
+    color: var(--accent-ink);
+}
+
+.footnoteButton + .footnoteButton {
+    margin-inline-start: 0.15em;
+}
+
+@media print {
+    /* Remove the workspace chrome and let the article flow across pages. */
+    :global(body):has(.paper:not([hidden] *)),
+    :global(body) :has(.paper:not([hidden] *)) {
+        display: block !important;
+        position: static !important;
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        contain: none !important;
+        background: transparent !important;
+        border: 0 !important;
+    }
+
+    :global(body):has(.paper:not([hidden] *))
+        :not(:has(.paper:not([hidden] *))):not(.paper):not(.paper *) {
+        display: none !important;
+    }
+
+    .paper {
+        display: block;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: CanvasText;
+        color-scheme: light;
+    }
+
+    .paper :where(*) {
+        color: inherit !important;
+    }
+
+    .header,
+    .section {
+        display: block;
+    }
+
+    .section {
+        margin-top: 1em;
+        padding-top: 0.75em;
+    }
+
+    .header > * + *,
+    .section > * + * {
+        margin-top: 0.4em;
+    }
+
+    .paper :is(h1, h2, h3, dt) {
+        break-after: avoid;
+    }
+
+    .figure,
+    .sources li {
+        break-inside: avoid;
+    }
+
+    .recommendation {
+        background: transparent;
+    }
+
+    .paper .footnoteButton,
+    .paper .sourceButton {
+        color: inherit;
+        text-decoration: none;
+    }
+}

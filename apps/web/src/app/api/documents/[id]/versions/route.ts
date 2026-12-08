@@ -31,6 +31,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "~/server/db";
+import { withDocumentRead } from "~/server/workspace/document-read";
 import { document, documentVersions } from "@launchstack/store/schema";
 import { parseProvider } from "@launchstack/conversion/ocr/trigger";
 import { buildInternalFileUrl } from "@launchstack/store/crypto";
@@ -349,24 +350,36 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         );
         if (!authResult.ok) return authResult.response;
 
-        const { doc } = authResult;
+        const snapshot = await withDocumentRead(
+            { authUserId: authResult.userId, companyId: authResult.companyId },
+            parsed.documentId,
+            async (tx, doc) => {
+                const versions = await tx
+                    .select({
+                        id: documentVersions.id,
+                        versionNumber: documentVersions.versionNumber,
+                        url: documentVersions.url,
+                        mimeType: documentVersions.mimeType,
+                        fileSize: documentVersions.fileSize,
+                        uploadedBy: documentVersions.uploadedBy,
+                        changelog: documentVersions.changelog,
+                        ocrProcessed: documentVersions.ocrProcessed,
+                        ocrProvider: documentVersions.ocrProvider,
+                        createdAt: documentVersions.createdAt,
+                    })
+                    .from(documentVersions)
+                    .where(eq(documentVersions.documentId, BigInt(parsed.documentId)))
+                    .orderBy(desc(documentVersions.versionNumber));
 
-        const versions = await db
-            .select({
-                id: documentVersions.id,
-                versionNumber: documentVersions.versionNumber,
-                url: documentVersions.url,
-                mimeType: documentVersions.mimeType,
-                fileSize: documentVersions.fileSize,
-                uploadedBy: documentVersions.uploadedBy,
-                changelog: documentVersions.changelog,
-                ocrProcessed: documentVersions.ocrProcessed,
-                ocrProvider: documentVersions.ocrProvider,
-                createdAt: documentVersions.createdAt,
-            })
-            .from(documentVersions)
-            .where(eq(documentVersions.documentId, BigInt(parsed.documentId)))
-            .orderBy(desc(documentVersions.versionNumber));
+                return { doc, versions };
+            }
+        );
+        if (!snapshot)
+            return NextResponse.json(
+                { error: translatorFor(locale, "errors.api")("documentNotFound") },
+                { status: 404 }
+            );
+        const { doc, versions } = snapshot;
 
         const currentVersionId =
             doc.currentVersionId !== null ? Number(doc.currentVersionId) : null;

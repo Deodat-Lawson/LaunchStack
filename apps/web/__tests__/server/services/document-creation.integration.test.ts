@@ -23,14 +23,15 @@ jest.mock("~/server/engine", () => {
     const actualDbModule = jest.requireActual<typeof import("@launchstack/store/client")>(
         "@launchstack/store/client"
     );
-    const engineDb = databaseUrl ? actualDbModule.createDb({ url: databaseUrl }).db : undefined;
+    const engineHandle = databaseUrl ? actualDbModule.createDb({ url: databaseUrl }) : undefined;
+    const engineDb = engineHandle?.db;
     // The lifecycle now reaches the database through the engine's getDb()
     // slot (ADR-003) rather than the ~/server/db proxy, so the slot must be
     // registered exactly like createEngine would.
     if (engineDb) actualDbModule.configureDatabase(engineDb);
 
     return {
-        getEngine: jest.fn(() => ({ db: engineDb })),
+        getEngine: jest.fn(() => ({ db: engineDb, close: () => engineHandle?.close() })),
     };
 });
 
@@ -48,6 +49,7 @@ import {
     type SourceVersionCreatedEvent,
 } from "@launchstack/orchestration/pipeline-events";
 import { db } from "~/server/db";
+import { getEngine } from "~/server/engine";
 import { getDocumentChunks, RLMRetriever } from "@launchstack/retrieval/algorithms";
 import {
     createDocumentLifecycle,
@@ -1336,4 +1338,9 @@ integrationDescribe("createDocumentLifecycle (database)", () => {
             expect.objectContaining({ ocrJobId: job!.id, sourceVersionId: version!.id })
         );
     });
+});
+
+// Each test module owns the pool created by its Engine fixture.
+afterAll(async () => {
+    await getEngine().close();
 });

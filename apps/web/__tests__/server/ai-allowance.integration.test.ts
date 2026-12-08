@@ -26,10 +26,11 @@ jest.mock("~/env", () => {
 jest.mock("~/server/engine", () => {
     const databaseUrl = process.env.DATABASE_URL;
     const coreDb = jest.requireActual<{ createDb: typeof createDb }>("@launchstack/store/client");
-    const engineDb = databaseUrl
-        ? coreDb.createDb({ url: databaseUrl, maxConnections: 5 }).db
+    const engineHandle = databaseUrl
+        ? coreDb.createDb({ url: databaseUrl, maxConnections: 5 })
         : undefined;
-    return { getEngine: jest.fn(() => ({ db: engineDb })) };
+    const engineDb = engineHandle?.db;
+    return { getEngine: jest.fn(() => ({ db: engineDb, close: () => engineHandle?.close() })) };
 });
 
 import type { createDb } from "@launchstack/store/client";
@@ -38,6 +39,7 @@ import { company } from "@launchstack/store/schema";
 import { getAiAllowances, setMemberLimit, unattributedUsage } from "~/server/ai-usage/quota";
 import { recordAiUsage } from "~/server/ai-usage/record";
 import { db } from "~/server/db";
+import { getEngine } from "~/server/engine";
 import { aiUsageDaily, settingsValues, users } from "~/server/db/schema";
 
 const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
@@ -278,4 +280,9 @@ describeDb("AI allowances", () => {
         // 50k chat and 1,300 for the 10k tokens embedded.
         await expect(unattributedUsage(workspaceA)).resolves.toBe(51_300);
     });
+});
+
+// Each test module owns the pool created by its Engine fixture.
+afterAll(async () => {
+    await getEngine().close();
 });

@@ -50,11 +50,24 @@ import {
 import { outlookSyncCron, outlookSyncJob } from "~/server/inngest/functions/outlookSync";
 import { assistantConversationFollowUpJob } from "~/server/inngest/functions/assistantConversationFollowUp";
 import { schedulerChildTaskJob, schedulerRunJob } from "~/server/inngest/functions/schedulerRun";
+import {
+    vantageHeartbeatJob,
+    vantageHeartbeatScheduleJob,
+    vantageTaskJob,
+    vantageTaskSweepJob,
+} from "~/server/vantage/v2/worker";
+
+import { vantageDocumentDigestBackfillJob } from "~/server/vantage/document-digest-worker";
 
 export function createInngestHandler() {
     return serve({
         client: inngest,
         functions: [
+            vantageTaskJob,
+            vantageTaskSweepJob,
+            vantageHeartbeatJob,
+            vantageHeartbeatScheduleJob,
+            vantageDocumentDigestBackfillJob,
             trendSearchJob,
             clientProspectorJob,
             predictiveAnalysisJob,

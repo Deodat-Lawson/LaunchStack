@@ -6,6 +6,7 @@ jest.mock("~/server/founder-weekly-review/dispatch-service", () => ({
     createRunWithDispatch: jest.fn(),
 }));
 
+import { closeTestEngine } from "../helpers/close-test-engine";
 import { createFounderWeeklyReviewPostHandler } from "~/app/api/founder-weekly-reviews/create-handler";
 import {
     FounderWeeklyReviewForbiddenError,
@@ -212,3 +213,6 @@ describe("Founder Weekly Review create route", () => {
         );
     });
 });
+
+// Register after the suite's fixture cleanup so its database remains available.
+afterAll(closeTestEngine);

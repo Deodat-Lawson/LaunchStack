@@ -59,6 +59,8 @@
     "retry": "重试回答",
     "fork": "从此处分支出新对话",
     "saveAsNote": "将回答保存为笔记",
+    "makeSegments": "生成细分市场",
+    "makeSegmentsHint": "在对话旁打开增长，用此回答起草细分市场",
     "you": "你",
     "intentInterrupt": "立即追问",
     "intentQueued": "已排队",

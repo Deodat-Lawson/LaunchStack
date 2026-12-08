@@ -28,6 +28,9 @@ import { registerEditorField, useCommittedDoc, useEditor, useStore } from "./Edi
  * wrong. It is styled to match the shape's own typography so the swap is
  * invisible.
  *
+ * A label opens with its words selected, so typing replaces them and an arrow
+ * key first adds to them.
+ *
  * Enter finishes the label and does nothing else, on every shape: the topic
  * stays selected, and a second Enter (handled by `useKeyboard`) makes the next
  * one. XMind, MindNode and MindMeister all work this way, and it means Enter
@@ -111,15 +114,23 @@ export function TextEditorOverlay() {
         // ref won't re-fire — focus here too, and re-assert a frame later in
         // case something in the same gesture pulled focus away.
         takeFocus();
-        // Typing on a selected shape opens the session with that keystroke as
-        // the whole label. Its keydown was left to run, so the browser is
-        // about to type the same character into this field: write the seed in
-        // now and select it, so the delivery replaces it instead of doubling
-        // it. If nothing is delivered (jsdom, or a browser that had already
-        // moved on), the seed is the keystroke.
+        // Opening a label selects its words, so typing replaces them: a frame
+        // drawn with the Frame tool opens on "Frame", and the next keys are
+        // its name. The field is on screen before React has written this
+        // session's words into it (it still holds the last session's, or
+        // nothing), so selecting it as it stood selected those, and the
+        // write that followed left the caret after the new ones: "Frame",
+        // then "FrameFulfilment". Write the words in here, then select them.
+        //
+        // A seed is the same case. Typing on a selected shape opens the
+        // session with that keystroke as the whole label. Its keydown was
+        // left to run, so the browser is about to type the same character
+        // into this field: selected, the seed is replaced by it instead of
+        // doubled. If nothing is delivered (jsdom, or a browser that had
+        // already moved on), the seed is the keystroke.
         const el = ref.current;
-        if (seed !== undefined && el) {
-            el.value = seed;
+        if (el) {
+            el.value = initial;
             el.select();
         }
         const id = requestAnimationFrame(() => {

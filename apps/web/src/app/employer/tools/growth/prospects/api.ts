@@ -386,6 +386,86 @@ export interface NewSegmentInput {
     places?: string[];
 }
 
+/** POST /api/prospects/segments/draft — turn a pasted text or a Chat answer into segments. */
+export interface SegmentDraftInput {
+    /** The text that says who buys (a Chat answer, a page of a plan, an email). Up to 20,000 characters. */
+    text: string;
+    /**
+     * Other answers from the same chat, for "what you sell" when the text
+     * itself doesn't say. Up to 20,000 characters.
+     */
+    context?: string;
+}
+
+/** One kind of buyer found in the text; each becomes its own segment. */
+export interface DraftedSegment {
+    /** Short, as the text names it: "Returns processing". Becomes the segment's name. */
+    name: string;
+    /** The kinds of companies to look for, in the text's words. At least one. */
+    kinds: string[];
+}
+
+export interface SegmentDraft {
+    /** Empty when the text names no buyers. */
+    segments: DraftedSegment[];
+    /** What the seller sells, one or two sentences; null when neither the text nor the profile says. */
+    offering: string | null;
+    /** Where `offering` came from. */
+    offeringSource: "text" | "context" | "profile" | null;
+    /** Who inside a buying company uses or decides ("operations, chartering, legal…"); null when the text doesn't say. */
+    usedBy: string | null;
+    /** Who to leave out, from what the text says (size, exposure, explicit exclusions); null when it says nothing. */
+    notFit: string | null;
+    /** Places the text names, as written. Often empty. */
+    places: string[];
+    /** Short notes on what the text says that no segment field keeps ("the priority order"). */
+    notKept: string[];
+}
+
+/** POST /api/prospects/places/check — look each place up once, before anything is created. */
+export interface PlaceCheckInput {
+    /** Up to 20 places, each up to 128 characters, as people write them. */
+    places: string[];
+}
+
+export interface CheckedPlace {
+    /** As typed. */
+    input: string;
+    /**
+     * "ok": found and recognisably the same place. "weak": the lookup's best
+     * match shares no word with what was typed ("fda" → Tchien, Liberia).
+     * "notFound": nothing matched.
+     */
+    status: "ok" | "weak" | "notFound";
+    /** What it was found as ("Tchien, Liberia"); null when not found. */
+    label: string | null;
+    /** ISO-3166 alpha-2 country, plus a region when the place is smaller than a country. */
+    territory: { country: string; region?: string } | null;
+}
+
+/** POST /api/prospects/segments/batch — create several segments at once from a reviewed draft. */
+export interface SegmentBatchInput {
+    /** Shared by every segment. Up to 4,000 characters. */
+    offering: string;
+    /** Shared "Not a fit"; up to 4,000 characters. */
+    notFit?: string;
+    /** Checked places (from /places/check), 1–20; never looked up again. */
+    territories: Array<{ country: string; region?: string }>;
+    /** 1–12 segments; each name up to 256 characters, 1–20 kinds of up to 128 characters. */
+    segments: Array<{ name: string; kinds: string[] }>;
+}
+
+/** GET /api/workspace/sessions/recent-answers — the reader's own recent Chat answers, newest first. */
+export interface RecentChatAnswer {
+    sessionId: string;
+    messageId: string;
+    /** The question it answered, when there is one. */
+    question: string | null;
+    /** The answer's Markdown. */
+    text: string;
+    createdAt: string;
+}
+
 /** A first segment drafted from the company's own profile, for the setup form. */
 export interface SegmentSuggestion {
     /** The company's description, as a start for "what you sell". */
@@ -465,6 +545,23 @@ export const prospectsApi = {
         }),
     segmentSuggestion: () =>
         call<{ suggestion: SegmentSuggestion }>("/api/prospects/segments/suggestion"),
+    draftSegments: (input: SegmentDraftInput) =>
+        call<{ draft: SegmentDraft }>("/api/prospects/segments/draft", {
+            method: "POST",
+            body: JSON.stringify(input),
+        }),
+    checkPlaces: (input: PlaceCheckInput) =>
+        call<{ places: CheckedPlace[] }>("/api/prospects/places/check", {
+            method: "POST",
+            body: JSON.stringify(input),
+        }),
+    createSegments: (input: SegmentBatchInput) =>
+        call<{ segments: SegmentDto[] }>("/api/prospects/segments/batch", {
+            method: "POST",
+            body: JSON.stringify(input),
+        }),
+    recentChatAnswers: () =>
+        call<{ answers: RecentChatAnswer[] }>("/api/workspace/sessions/recent-answers"),
     patchSegment: (id: string, fields: Record<string, string | string[]>) =>
         call<{ segment: SegmentDto }>(`/api/prospects/segments/${id}`, {
             method: "PATCH",

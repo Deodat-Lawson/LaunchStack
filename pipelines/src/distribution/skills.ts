@@ -13,7 +13,8 @@ export const DISTRIBUTION_PLAYBOOK_VERSION = "distribution-playbook/v1";
 
 /**
  * `plan` and `research` recruit channel partners; the `-customer` pair finds
- * buyers; the `-companies` pair matches a description (a `companies` segment).
+ * buyers; the `-companies` pair matches a description (a `companies` segment);
+ * `draft-segments` reads a text into draft segments.
  */
 export type PlaybookName =
     | "research"
@@ -22,7 +23,8 @@ export type PlaybookName =
     | "plan"
     | "plan-customer"
     | "plan-companies"
-    | "score";
+    | "score"
+    | "draft-segments";
 
 export interface Playbook {
     name: PlaybookName;

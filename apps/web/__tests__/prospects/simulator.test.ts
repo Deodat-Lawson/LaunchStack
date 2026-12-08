@@ -6,12 +6,14 @@
  * to the same contract.
  */
 import type {
+    CheckedPlace,
     CompanyDetail,
     CompanyRow,
     HomeDto,
     OutreachResult,
     PersonRow,
     RunDto,
+    SegmentDraft,
     SegmentSummary,
     SourceRow,
 } from "~/app/employer/tools/growth/prospects/api";
@@ -301,5 +303,76 @@ describe("sources and segment", () => {
             { method: "POST" }
         );
         expect(confirmed.body.segment.status).toBe("confirmed");
+    });
+});
+
+describe("new segments from text", () => {
+    it("drafts the harness's own answer into one segment per kind of buyer", async () => {
+        const { body } = await call<{ answers: Array<{ text: string; question: string | null }> }>(
+            "/api/workspace/sessions/recent-answers"
+        );
+        const whoBuys = body.answers.find(a => a.question?.startsWith("Who buys"))!;
+        const { status, body: drafted } = await call<{ draft: SegmentDraft }>(
+            "/api/prospects/segments/draft",
+            { method: "POST", body: JSON.stringify({ text: whoBuys.text }) }
+        );
+        expect(status).toBe(200);
+        expect(drafted.draft.segments.map(s => s.name)).toEqual([
+            "Third-party logistics",
+            "E-commerce fulfilment",
+            "Returns processing",
+            "Grocery distribution",
+        ]);
+        expect(drafted.draft.notFit).toMatch(/fewer than 50 staff/);
+        expect(drafted.draft.places).toEqual(["Netherlands", "Germany", "United Kingdom"]);
+    });
+
+    it("refuses an empty text", async () => {
+        const { status } = await call("/api/prospects/segments/draft", {
+            method: "POST",
+            body: JSON.stringify({ text: "  " }),
+        });
+        expect(status).toBe(400);
+    });
+
+    it("flags a place whose only match shares nothing with what was typed", async () => {
+        const { body } = await call<{ places: CheckedPlace[] }>("/api/prospects/places/check", {
+            method: "POST",
+            body: JSON.stringify({ places: ["Netherlands", "fda", "Atlantis"] }),
+        });
+        expect(body.places.map(p => [p.input, p.status, p.label])).toEqual([
+            ["Netherlands", "ok", "Netherlands"],
+            ["fda", "weak", "Tchien, Liberia"],
+            ["Atlantis", "notFound", null],
+        ]);
+    });
+
+    it("creates several confirmed segments at once, named by kind, that can run straight away", async () => {
+        const { status, body } = await call<{ segments: SegmentSummary[] }>(
+            "/api/prospects/segments/batch",
+            {
+                method: "POST",
+                body: JSON.stringify({
+                    offering: "Picking robots",
+                    notFit: "Warehouses with fewer than 50 staff.",
+                    territories: [{ country: "NL" }],
+                    segments: [
+                        { name: "Third-party logistics", kinds: ["3pl providers"] },
+                        { name: "Returns processing", kinds: ["returns processors"] },
+                    ],
+                }),
+            }
+        );
+        expect(status).toBe(201);
+        expect(body.segments.map(s => s.name)).toEqual([
+            "Third-party logistics",
+            "Returns processing",
+        ]);
+        // Not drafts: a run starts on them (a draft segment answers 409).
+        const run = await call<{ run: RunDto }>("/api/prospects/runs", {
+            method: "POST",
+            body: JSON.stringify({ segmentId: body.segments[1]!.id }),
+        });
+        expect(run.status).toBeLessThan(300);
     });
 });

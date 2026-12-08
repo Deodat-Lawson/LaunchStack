@@ -213,6 +213,10 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
     ],
 
     // --- Studio tools (feature packages + pipelines) ------------------------
+    self(
+        `${API}/prospects/segments/draft/route.ts`,
+        "POST: draftSegmentsWithUsage on a model resolved inside withWorkspaceChatModels, after the allowance check"
+    ),
     [
         "packages/tools/src/llm.ts",
         {
@@ -417,6 +421,8 @@ const PROSPECT_ROWS = [
     `${PROSPECTS}/segments/[id]/route.ts`,
     `${PROSPECTS}/segments/[id]/confirm/route.ts`,
     `${PROSPECTS}/segments/[id]/derive/route.ts`,
+    `${PROSPECTS}/segments/batch/route.ts`,
+    `${PROSPECTS}/places/check/route.ts`,
     `${PROSPECTS}/sources/route.ts`,
     `${PROSPECTS}/sources/[id]/route.ts`,
 ];

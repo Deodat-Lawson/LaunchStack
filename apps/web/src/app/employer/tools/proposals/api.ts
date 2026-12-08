@@ -38,12 +38,13 @@ export type RequirementKind =
     | "deadline"
     | "budget";
 export type FindingSeverity = "blocker" | "warning" | "note";
-export type RunKind = "funders" | "extract" | "draft" | "rewrite" | "review";
+export type RunKind = "funders" | "extract" | "draft" | "rewrite" | "review" | "qualify";
 export type RewritePreset = "tighten" | "specific" | "plainer" | "stronger" | "custom";
-export type RunStatus = "queued" | "running" | "completed" | "failed";
+export type RunStatus = "queued" | "running" | "waiting" | "completed" | "failed";
 export type StepStatus = "waiting" | "running" | "done" | "failed" | "skipped";
 
 export interface EvidenceDto {
+    versionId?: number;
     n: number;
     documentId: number | null;
     title: string;
@@ -175,7 +176,24 @@ export interface RunStepDto {
     detailCopy?: Copy;
 }
 
+export type ReviewDecision = "approve" | "revise" | "decline";
+export interface AssessmentRequest {
+    id: string;
+    revision: number;
+    deadline: string;
+    choices: ReviewDecision[];
+    decision: ReviewDecision | null;
+    canDecide: boolean;
+    assessment: {
+        eligible: boolean;
+        summary: string;
+        findings: { condition: string; status: string; reason: string; cites: number[] }[];
+        citations: EvidenceDto[];
+    };
+}
+
 export interface RunDto {
+    reviewRequest?: AssessmentRequest;
     id: string;
     kind: RunKind;
     status: RunStatus;
@@ -347,6 +365,20 @@ const post = (body?: unknown): RequestInit => ({
     method: "POST",
     body: body === undefined ? undefined : JSON.stringify(body),
 });
+// One user action keeps its key across a lost HTTP acknowledgement.
+async function submit<T>(url: string, body?: unknown): Promise<T> {
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+        byte.toString(16).padStart(2, "0")
+    ).join("");
+    const request = { ...post(body), headers: { "Idempotency-Key": key } };
+    try {
+        return await call<T>(url, request);
+    } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        return call<T>(url, request);
+    }
+}
+
 const patch = (body: unknown): RequestInit => ({ method: "PATCH", body: JSON.stringify(body) });
 
 export const proposalsApi = {
@@ -360,7 +392,19 @@ export const proposalsApi = {
             `/api/proposals/funders${q({ status: status && status !== "all" ? status : undefined })}`
         ),
     findFunders: (input: FunderSearchInput = {}) =>
-        call<{ run: RunDto }>("/api/proposals/funders/search", post(input)),
+        submit<{ run: RunDto }>("/api/proposals/funders/search", input),
+    qualify: (id: string) => submit<{ run: RunDto }>(`/api/proposals/funders/${id}/qualify`),
+    decide: (
+        id: string,
+        requestId: string,
+        revision: number,
+        decision: ReviewDecision,
+        feedback: string
+    ) =>
+        call<{ run: RunDto }>(
+            `/api/proposals/runs/${id}/decisions`,
+            post({ requestId, revision, decision, feedback })
+        ),
     addFunder: (input: NewFunderInput) =>
         call<{ funder: FunderRow }>("/api/proposals/funders", post(input)),
     setFunderStatus: (id: string, status: FunderStatus) =>
@@ -370,9 +414,9 @@ export const proposalsApi = {
 
     applications: () => call<{ applications: ApplicationRow[] }>("/api/proposals/applications"),
     createApplication: (input: NewApplicationInput) =>
-        call<{ application: ApplicationDetail; run: RunDto | null }>(
+        submit<{ application: ApplicationDetail; run: RunDto | null }>(
             "/api/proposals/applications",
-            post(input)
+            input
         ),
     application: (id: string) =>
         call<{ application: ApplicationDetail }>(`/api/proposals/applications/${id}`),
@@ -380,12 +424,10 @@ export const proposalsApi = {
         call<{ application: ApplicationDetail }>(`/api/proposals/applications/${id}`, patch(input)),
     deleteApplication: (id: string) =>
         call<{ ok: true }>(`/api/proposals/applications/${id}`, { method: "DELETE" }),
-    extract: (id: string) =>
-        call<{ run: RunDto }>(`/api/proposals/applications/${id}/extract`, post()),
+    extract: (id: string) => submit<{ run: RunDto }>(`/api/proposals/applications/${id}/extract`),
     draftAll: (id: string, sectionIds?: string[]) =>
-        call<{ run: RunDto }>(`/api/proposals/applications/${id}/draft`, post({ sectionIds })),
-    review: (id: string) =>
-        call<{ run: RunDto }>(`/api/proposals/applications/${id}/review`, post()),
+        submit<{ run: RunDto }>(`/api/proposals/applications/${id}/draft`, { sectionIds }),
+    review: (id: string) => submit<{ run: RunDto }>(`/api/proposals/applications/${id}/review`),
     exportApplication: (id: string) =>
         call<{ application: ApplicationDetail }>(
             `/api/proposals/applications/${id}/export`,
@@ -410,18 +452,17 @@ export const proposalsApi = {
             method: "DELETE",
         }),
     draftSection: (applicationId: string, sectionId: string) =>
-        call<{ run: RunDto }>(
-            `/api/proposals/applications/${applicationId}/draft`,
-            post({ sectionIds: [sectionId] })
-        ),
+        submit<{ run: RunDto }>(`/api/proposals/applications/${applicationId}/draft`, {
+            sectionIds: [sectionId],
+        }),
     rewriteSection: (
         applicationId: string,
         sectionId: string,
         input: { preset: RewritePreset; instruction?: string }
     ) =>
-        call<{ run: RunDto }>(
+        submit<{ run: RunDto }>(
             `/api/proposals/applications/${applicationId}/sections/${sectionId}/rewrite`,
-            post(input)
+            input
         ),
     markdown: (applicationId: string) =>
         call<{ markdown: string; filename: string }>(

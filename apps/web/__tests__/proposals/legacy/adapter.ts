@@ -24,7 +24,13 @@ import type {
     TodoItem,
 } from "~/app/employer/tools/proposals/api";
 
-import { findingCopy, requirementCopy, reviewSummaryCopy, runCopy, stepCopy } from "./copy";
+import {
+    findingCopy,
+    requirementCopy,
+    reviewSummaryCopy,
+    runCopy,
+    stepCopy,
+} from "~/server/proposals/copy";
 
 export function sourceHref(documentId: number | null): string | null {
     return documentId === null ? null : `/employer/documents?source=d${documentId}`;

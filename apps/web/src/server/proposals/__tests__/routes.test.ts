@@ -1,130 +1,74 @@
-/**
- * What `/api/proposals/*` answers with, in the reader's language: a route's
- * own refusal, a ProposalsError from the service and the 402 for a run the
- * workspace cannot pay for are Chinese behind the `ls-locale` cookie and the
- * old English without it. `code` values stay as they are.
- */
-import type * as MockRequireWorkspaceContext from "../../../../__tests__/helpers/mock-require-workspace-context";
-
-import type { WorkspaceContextResult } from "~/lib/require-workspace-context";
-
+import { NextRequest, NextResponse } from "next/server";
 import { makeWorkspaceContext } from "../../../../__tests__/helpers/workspace-context";
+import { requireWorkspaceContext } from "~/lib/require-workspace-context";
+import { bridge } from "~/app/api/proposals/_bridge";
 
-const mockRequireWorkspaceContext = jest.fn<Promise<WorkspaceContextResult>, []>();
-jest.mock("~/lib/require-workspace-context", () =>
-    jest
-        .requireActual<
-            typeof MockRequireWorkspaceContext
-        >("../../../../__tests__/helpers/mock-require-workspace-context")
-        .workspaceContextModuleMock(() => mockRequireWorkspaceContext())
-);
-
+jest.mock("~/lib/require-workspace-context", () => ({ requireWorkspaceContext: jest.fn() }));
+jest.mock("~/server/proposals/credential", () => ({
+    grantsCredential: () => Promise.resolve("private-token"),
+}));
 jest.mock("~/lib/rate-limit-middleware", () => ({
-    withRateLimit: (_request: Request, _config: unknown, handler: () => Promise<Response>) =>
-        handler(),
+    withRateLimit: (_r: Request, _c: unknown, handler: () => Promise<Response>) => handler(),
 }));
 
-const mockGetApplication = jest.fn();
-const mockListSections = jest.fn();
-jest.mock("@launchstack/pipelines/proposals/db", () => ({
-    getApplication: (...args: unknown[]) => mockGetApplication(...args),
-    listSections: (...args: unknown[]) => mockListSections(...args),
-}));
-
-const mockHasTokens = jest.fn();
-jest.mock("~/lib/credits", () => ({
-    hasTokens: (...args: unknown[]) => mockHasTokens(...args),
-    debitTokens: jest.fn(),
-}));
-jest.mock("~/server/deployment", () => ({ isMeteringEnforced: () => true }));
-jest.mock("~/server/db", () => ({ db: {} }));
-jest.mock("~/lib/storage", () => ({ uploadFile: jest.fn() }));
-jest.mock("~/server/services/document-upload", () => ({ processDocumentUpload: jest.fn() }));
-jest.mock("~/server/inngest/client", () => ({ inngest: { send: jest.fn() } }));
-
-import { NextRequest } from "next/server";
-
-import { GET as getApplicationRoute } from "~/app/api/proposals/applications/[id]/route";
-import { POST as reviewRoute } from "~/app/api/proposals/applications/[id]/review/route";
-import { POST as createRoute } from "~/app/api/proposals/applications/route";
-
-const ZH = { cookie: "ls-locale=zh-CN.1" };
-const params = { params: Promise.resolve({ id: "a1" }) };
-
+const rpc = jest.fn();
+const original = global.fetch;
 beforeEach(() => {
+    global.fetch = rpc;
     jest.clearAllMocks();
-    mockRequireWorkspaceContext.mockResolvedValue({
+    jest.mocked(requireWorkspaceContext).mockResolvedValue({
         success: true,
-        data: makeWorkspaceContext({ role: "member", authUserId: "u1", companyId: BigInt(9) }),
+        data: makeWorkspaceContext({ role: "member", authUserId: "writer", companyId: 9n }),
     });
 });
-
-describe("a route's own refusal", () => {
-    it("is Chinese behind the cookie and English without it", async () => {
-        const zh = await createRoute(
-            new NextRequest("http://x/api/proposals/applications", {
-                method: "POST",
-                body: JSON.stringify({}),
-                headers: ZH,
-            })
-        );
-        expect(zh.status).toBe(400);
-        expect(await zh.json()).toEqual({ error: "请为申请填写标题，或粘贴资助方的征集要求" });
-
-        const en = await createRoute(
-            new NextRequest("http://x/api/proposals/applications", {
-                method: "POST",
-                body: JSON.stringify({}),
-            })
-        );
-        expect(await en.json()).toEqual({
-            error: "Give the application a title, or paste the funder's request",
-        });
-    });
+afterAll(() => {
+    global.fetch = original;
 });
 
-describe("a ProposalsError", () => {
-    it("says the service's sentence in the reader's language", async () => {
-        mockGetApplication.mockResolvedValue(null);
-        const zh = await getApplicationRoute(
-            new NextRequest("http://x/api/proposals/applications/a1", { headers: ZH }),
-            params
-        );
-        expect(zh.status).toBe(404);
-        expect(await zh.json()).toEqual({ error: "找不到这个申请" });
-
-        const en = await getApplicationRoute(
-            new NextRequest("http://x/api/proposals/applications/a1"),
-            params
-        );
-        expect(await en.json()).toEqual({ error: "Application not found" });
+it("delegates the verified actor independently of user input", async () => {
+    rpc.mockResolvedValue(NextResponse.json({ applications: [] }));
+    const response = await bridge(
+        new NextRequest("http://local/api/proposals/applications", {
+            method: "POST",
+            headers: { "idempotency-key": "accepted-once" },
+            body: JSON.stringify({ actor: { orgId: "2", role: "owner" } }),
+        })
+    );
+    expect(response.status).toBe(200);
+    const opts = rpc.mock.calls[0]![1] as RequestInit;
+    if (typeof opts.body !== "string") throw new Error("Expected JSON request body");
+    expect(JSON.parse(opts.body)).toMatchObject({
+        actor: { orgId: "9", userId: "writer", role: "member", submissionKey: "accepted-once" },
+        path: "/applications",
     });
+    expect(opts.headers).toMatchObject({ authorization: "Bearer private-token" });
 });
 
-describe("a run the workspace cannot pay for", () => {
-    it("is a 402 with its code, worded for the reader", async () => {
-        mockGetApplication.mockResolvedValue({ id: "a1" });
-        mockHasTokens.mockResolvedValue(false);
-        const zh = await reviewRoute(
-            new NextRequest("http://x/api/proposals/applications/a1/review", {
-                method: "POST",
-                headers: ZH,
-            }),
-            params
-        );
-        expect(zh.status).toBe(402);
-        expect(await zh.json()).toEqual({
-            error: "额度不足，无法开始这次运行",
-            code: "insufficient_credits",
-        });
+it.each([
+    [400, "titleOrRequest", "请为申请填写标题，或粘贴资助方的征集要求"],
+    [404, "applicationNotFound", "找不到这个申请"],
+    [402, "notEnoughCredits", "额度不足，无法开始这次运行"],
+])("localizes the Python service's %s refusal", async (status, key, expected) => {
+    rpc.mockResolvedValue(
+        NextResponse.json(
+            { error: "English", errorKey: key, code: "stable" },
+            { status: Number(status) }
+        )
+    );
+    const res = await bridge(
+        new NextRequest("http://local/api/proposals/applications", {
+            headers: { cookie: "ls-locale=zh-CN.1" },
+        })
+    );
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error: expected, code: "stable" });
+});
 
-        const en = await reviewRoute(
-            new NextRequest("http://x/api/proposals/applications/a1/review", { method: "POST" }),
-            params
-        );
-        expect(await en.json()).toEqual({
-            error: "Not enough credits to start this run",
-            code: "insufficient_credits",
-        });
+it("requires a session before calling Python", async () => {
+    jest.mocked(requireWorkspaceContext).mockResolvedValue({
+        success: false,
+        response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     });
+    expect((await bridge(new NextRequest("http://local/api/proposals/runs"))).status).toBe(401);
+    expect(rpc).not.toHaveBeenCalled();
 });

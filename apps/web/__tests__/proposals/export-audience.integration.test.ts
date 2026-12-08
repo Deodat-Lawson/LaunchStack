@@ -32,11 +32,7 @@ import {
     workspaceGroupMembers,
     workspaceGroups,
 } from "~/server/db/schema";
-import {
-    exportApplication,
-    ProposalsError,
-    renderProposalMarkdown,
-} from "~/server/proposals/service";
+import { exportApplication, ProposalsError, renderProposalMarkdown } from "./legacy/service";
 import { processDocumentUpload } from "~/server/services/document-upload";
 
 import {
@@ -53,7 +49,7 @@ jest.mock("~/server/db", () => ({
 }));
 jest.mock("~/lib/storage", () => ({ uploadFile: jest.fn() }));
 jest.mock("~/server/services/document-upload", () => ({ processDocumentUpload: jest.fn() }));
-jest.mock("~/server/proposals/executor", () => ({ startProposalRun: jest.fn() }));
+jest.mock("./legacy/executor", () => ({ startProposalRun: jest.fn() }));
 // resolveMemberContext is real; this path never reads a browser session.
 jest.mock("~/server/auth", () => ({ getServerSession: jest.fn() }));
 

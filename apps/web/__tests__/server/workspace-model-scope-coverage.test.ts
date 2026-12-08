@@ -292,10 +292,17 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         },
     ],
     [
+        "apps/web/src/server/proposals/model-call.ts",
+        {
+            scopedBy: [`${API}/internal/grants-platform/route.ts`],
+            note: "Python worker calls use the persisted writer’s workspace models",
+        },
+    ],
+    [
         "pipelines/src/proposals/ports.ts",
         {
-            scopedBy: ["apps/web/src/server/proposals/executor.ts", `${JOBS}/proposalsRun.ts`],
-            note: "inline runs in after() (executor); worker runs in the execute step",
+            scopedBy: [`${JOBS}/proposalsRun.ts`],
+            note: "pre-cutover Inngest deliveries drain in the execute step",
         },
     ],
     [
@@ -376,36 +383,8 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
 
 // --- Entry points that reach a call site but never call a model -------------
 
-const PROPOSALS = `${API}/proposals`;
 const PROSPECTS = `${API}/prospects`;
 
-/** Proposals routes that start a run; every model call happens inside the run. */
-const PROPOSAL_RUN_STARTERS = [
-    `${PROPOSALS}/applications/route.ts`,
-    `${PROPOSALS}/applications/[id]/draft/route.ts`,
-    `${PROPOSALS}/applications/[id]/extract/route.ts`,
-    `${PROPOSALS}/applications/[id]/review/route.ts`,
-    `${PROPOSALS}/applications/[id]/sections/[sectionId]/rewrite/route.ts`,
-    `${PROPOSALS}/funders/search/route.ts`,
-];
-/** Proposals routes that only read and edit rows (export also uploads the rendered file). */
-const PROPOSAL_ROWS = [
-    `${PROPOSALS}/applications/[id]/route.ts`,
-    `${PROPOSALS}/applications/[id]/export/route.ts`,
-    `${PROPOSALS}/applications/[id]/markdown/route.ts`,
-    `${PROPOSALS}/applications/[id]/sections/route.ts`,
-    `${PROPOSALS}/applications/[id]/sections/[sectionId]/route.ts`,
-    `${PROPOSALS}/applications/[id]/sections/[sectionId]/library/route.ts`,
-    `${PROPOSALS}/counts/route.ts`,
-    `${PROPOSALS}/funders/route.ts`,
-    `${PROPOSALS}/funders/[id]/route.ts`,
-    `${PROPOSALS}/home/route.ts`,
-    `${PROPOSALS}/library/route.ts`,
-    `${PROPOSALS}/library/[id]/route.ts`,
-    `${PROPOSALS}/runs/route.ts`,
-    `${PROPOSALS}/runs/[id]/route.ts`,
-    `${PROPOSALS}/sources/route.ts`,
-];
 /** Prospects routes over ~/server/prospects/service other than outreach. */
 const PROSPECT_ROWS = [
     `${PROSPECTS}/companies/route.ts`,
@@ -436,18 +415,6 @@ const PROSPECT_ROWS = [
  * its own step and is checked on its own.
  */
 const NO_MODEL_CALL: Record<string, string> = {
-    ...Object.fromEntries(
-        PROPOSAL_RUN_STARTERS.map(file => [
-            file,
-            "model work only inside startProposalRun: executor enters the scope in after(), the worker in proposalsRun's execute step",
-        ])
-    ),
-    ...Object.fromEntries(
-        PROPOSAL_ROWS.map(file => [
-            file,
-            "reads and edits proposal rows; the service reaches the pipeline's ports only through startProposalRun, never called here",
-        ])
-    ),
     ...Object.fromEntries(
         PROSPECT_ROWS.map(file => [
             file,

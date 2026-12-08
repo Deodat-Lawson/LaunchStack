@@ -6,7 +6,7 @@
 
 const mockRows: { rows: unknown[] } = { rows: [] };
 
-// The history loaders read with one chained query each; every link returns the
+// The database-backed history loaders read with one chained query each; every link returns the
 // chain, and the last one (`limit`) answers with the rows a test sets.
 jest.mock("~/server/db", () => {
     const chain: Record<string, unknown> = {};
@@ -16,6 +16,11 @@ jest.mock("~/server/db", () => {
     chain.limit = () => Promise.resolve(mockRows.rows);
     return { db: chain };
 });
+
+// The Grants projection now arrives through the authenticated Python bridge.
+jest.mock("~/server/proposals/client", () => ({
+    grantsRequest: async () => ({ ok: true, json: async () => ({ rows: mockRows.rows }) }),
+}));
 
 import { copy } from "~/i18n/copy";
 import { englishCopy, translatorFor, wordCopy } from "~/i18n/translate";
@@ -200,7 +205,7 @@ describe("the workspace-model sentences", () => {
 
 describe("history rows a loader names itself", () => {
     const loader = (kind: string) => PIPELINE_LOADERS.find(l => l.kind === kind)!;
-    const ctx = { companyId: BigInt(5), userId: "user-a", limit: 10 };
+    const ctx = { companyId: BigInt(5), userId: "user-a", role: "member", limit: 10 };
     const at = new Date("2026-10-20T10:00:00Z");
 
     it("keep their English by default and follow the reader's language", async () => {
@@ -230,10 +235,8 @@ describe("history rows a loader names itself", () => {
                 status: "completed",
                 applicationId: null,
                 applicationTitle: null,
-                summary: null,
-                createdAt: at,
-                updatedAt: at,
-                completedAt: at,
+                headline: null,
+                at: at.toISOString(),
             },
         ];
         const [english] = await loader("proposals").load(ctx);

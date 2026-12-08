@@ -26,6 +26,8 @@ import { addTokenUsage, normalizeTokenUsage } from "./usage";
 export interface StructuredOutputOptions {
     /** Schema/tool name; some endpoints surface it in logs. */
     name: string;
+    /** The caller has reserved one provider attempt for this operation. */
+    singleAttempt?: boolean;
 }
 
 /** Raised when the model could not produce a schema-valid result. */
@@ -131,6 +133,7 @@ async function invokeJsonFallback<T>(
         return { result: schema.parse(extractJson(firstText)), usage, modelId: resolved.modelId };
     } catch (firstError) {
         const issue = firstError instanceof Error ? firstError.message : String(firstError);
+        if (options.singleAttempt) throw new StructuredOutputError(resolved.modelId, issue);
         const repair = applyMessageBehavior(resolved.behavior, [
             ...instructed,
             new HumanMessage(
@@ -465,7 +468,7 @@ export async function invokeStructuredWithUsage<T>(
         try {
             response = await invokeNative(jsonSchema);
         } catch (error) {
-            if (statusOf(error) !== 400) throw error;
+            if (options.singleAttempt || statusOf(error) !== 400) throw error;
             // Endpoints take a subset of JSON Schema and refuse one they judge
             // too complex with a bare 400 — Gemini rejects the founder weekly
             // review's anyOf + maxItems, and accepts it once the size bounds
@@ -489,6 +492,8 @@ export async function invokeStructuredWithUsage<T>(
         // it was asked for: some compatible servers silently ignore
         // `response_format`. The model never saw the schema then, so ask again
         // the way models without native support are asked.
+        if (options.singleAttempt)
+            throw new StructuredOutputError(resolved.modelId, "Missing structured result");
         warnStructureIgnoredOnce(resolved.modelId, options.name);
         const fallback = await invokeJsonFallback(resolved, schema, messages, options);
         return { ...fallback, usage: addTokenUsage(usage, fallback.usage) };

@@ -643,6 +643,13 @@ sync_jobs() {
   else
     warn "Could not register background jobs with Inngest; jobs this release added may not run. Fix it with: launchstack restart"
   fi
+  if compose exec -T grants-worker python -c \
+    'from urllib.request import Request, urlopen; urlopen(Request("http://localhost:8031/api/inngest", method="PUT"), timeout=10).close()' \
+    >/dev/null 2>&1; then
+    ok "Grants workflows registered with Inngest."
+  else
+    warn "Could not register Grants workflows. Check launchstack logs grants-worker and run launchstack restart."
+  fi
 }
 
 # Prints one line per container and returns the number that are not healthy.

@@ -20,6 +20,8 @@ import {
 } from "@launchstack/pipelines/proposals";
 import {
     addSection,
+    claimRun,
+    failRun,
     completeRun,
     createApplication,
     getRun,
@@ -35,7 +37,7 @@ import {
     tokenTransactions,
     tokenUsageDaily,
 } from "~/server/db/schema/credits";
-import { loadRun, loadRuns } from "~/server/proposals/service";
+import { loadRun, loadRuns } from "./legacy/service";
 import { createProposalPorts } from "~/server/proposals/ports";
 
 import {
@@ -307,6 +309,30 @@ describeDb("proposal run claim and absolute running expiry (integration)", () =>
         mockActiveDb = null;
         await executionDb?.close();
         await test?.close();
+    });
+
+    it("keeps migrated runs outside every legacy delivery and expiry path", async () => {
+        const run = await queueRewrite();
+        await test.db
+            .update(proposalRuns)
+            .set({ input: sql`input || '{"workflowVersion":1}'::jsonb` })
+            .where(eq(proposalRuns.id, run.id));
+        expect(await claimRun(companyId, run.id)).toBeNull();
+        expect(
+            (await failRun(companyId, run.id, "old delivery", undefined, "queued"))?.status
+        ).toBe("queued");
+        await test.db
+            .update(proposalRuns)
+            .set({ status: "running" })
+            .where(eq(proposalRuns.id, run.id));
+        await ageRunningRun(run);
+        expect((await getRun(run.id, companyId))?.status).toBe("running");
+        const meter = jest.fn(async () => 1000);
+        await completeRun(companyId, run.id, { headline: "old delivery", durationMs: 0 }, meter);
+        expect(meter).not.toHaveBeenCalled();
+        expect(
+            (await failRun(companyId, run.id, "old delivery", undefined, "running"))?.status
+        ).toBe("running");
     });
 
     it("concurrent deliveries execute the model and debit the same queued run exactly once", async () => {

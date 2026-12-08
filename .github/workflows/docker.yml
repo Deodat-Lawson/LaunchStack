@@ -160,6 +160,8 @@ jobs:
         include:
           - name: adeu-docs-editing
             context: services/adeu-ai-docs-editing
+          - name: grants
+            context: services/grants
           - name: document-converter
             context: services/document-converter
           # Only started by the self-host stack's `whisper` profile.

@@ -74,6 +74,7 @@ export async function loadWorkspaceHistory(input: LoadHistoryInput): Promise<His
     const ctx: HistoryLoaderContext = {
         companyId: input.companyId,
         userId: input.userId,
+        role: input.actor.role,
         limit,
         locale: input.locale,
     };
@@ -147,11 +148,15 @@ export function parseKindsParam(values: string[]): HistoryKind[] | undefined {
  */
 export async function deleteHistoryEntry(input: {
     companyId: bigint;
+    role: string;
     userId: string;
     kind: HistoryKind;
     refId: string;
 }): Promise<boolean> {
     const loader = PIPELINE_LOADERS.find(candidate => candidate.kind === input.kind);
     if (!loader?.remove) return false;
-    return loader.remove({ companyId: input.companyId, userId: input.userId }, input.refId);
+    return loader.remove(
+        { companyId: input.companyId, userId: input.userId, role: input.role },
+        input.refId
+    );
 }

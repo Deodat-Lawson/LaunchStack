@@ -1,13 +1,8 @@
-/**
- * A proposals run on the worker, for deployments that set
- * PROPOSALS_EXECUTOR=worker. The same `executeProposalRun` the web process calls
- * after a response; here it runs under Inngest's retries, and a run that
- * fails for good is marked failed so the run sheet never spins forever.
- */
+/** Drains pre-migration proposals/run.requested events. */
 import { ProposalRunEventDataSchema, failProposalRun } from "@launchstack/pipelines/proposals";
 import { getRun } from "@launchstack/pipelines/proposals/db";
 
-import { executeProposalRunForMember } from "~/server/proposals/executor";
+import { executeProposalRunForMember } from "~/server/proposals/legacy-executor";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 
 import { inngest } from "../client";

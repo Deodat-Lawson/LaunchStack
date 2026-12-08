@@ -1,6 +1,6 @@
 "use client";
 
-import { BookMarked, Building2, FileText, Home, Landmark, Loader2 } from "lucide-react";
+import { BookMarked, Building2, Clock, FileText, Home, Landmark, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "~/components/ui/button";
@@ -9,6 +9,7 @@ import { ToolFrame, ToolNotFound, type ToolNavGroup } from "~/components/tool-ap
 import { ToolNavProvider, useToolPathname, type ToolHost } from "~/components/tool-app/nav";
 
 import { ProposalRunSheet } from "./_components/ProposalRunSheet";
+import { RunHistory } from "./_components/RunHistory";
 import { ProposalsMark } from "./_components/ProposalsMark";
 import { ProposalsProvider, runIsLive, useProposals } from "./_lib/context";
 import { useCopyText } from "~/lib/tools/copyText";
@@ -45,15 +46,19 @@ export function ProposalsTool({ host }: { host?: ToolHost }) {
 function RunIndicator() {
     const t = useTranslations("proposals.tool");
     const tKind = useTranslations("proposals.runKind");
+    const review = useTranslations("proposals.reviewGate");
     const say = useCopyText();
     const { activeRun, openRunSheet } = useProposals();
     if (!activeRun || !runIsLive(activeRun)) return null;
     const current = activeRun.steps.find(s => s.status === "running");
     const kind = tKind(activeRun.kind);
     // The step's label is the server's words, in the reader's language when it sent a copy.
-    const label = current
-        ? t("runLabel", { kind, step: say(current.labelCopy, current.label).toLowerCase() })
-        : kind;
+    const label =
+        activeRun.status === "waiting"
+            ? review("waiting")
+            : current
+              ? t("runLabel", { kind, step: say(current.labelCopy, current.label).toLowerCase() })
+              : kind;
     return (
         <Button
             type="button"
@@ -63,8 +68,12 @@ function RunIndicator() {
             aria-label={t("runAria", { label })}
             className="bg-brand-soft text-brand-ink hover:bg-brand-soft/80 hover:text-brand-ink h-7 max-w-[200px] justify-start gap-2 px-2.5 text-left text-xs font-normal"
         >
-            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-            {/* Under 900px of tab width, just the spinner: the bar keeps its rows. */}
+            {activeRun.status === "waiting" ? (
+                <Clock className="size-3.5" />
+            ) : (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+            )}
+            {/* Under 900px of tab width, just the status icon: the bar keeps its rows. */}
             <span className="min-w-0 flex-1 truncate [@container(max-width:899px)]:hidden">
                 {label}
             </span>
@@ -116,7 +125,12 @@ function ProposalsFrame() {
             mark={<ProposalsMark />}
             groups={groups}
             about={t("about")}
-            status={<RunIndicator />}
+            status={
+                <div className="flex items-center gap-1">
+                    <RunIndicator />
+                    <RunHistory />
+                </div>
+            }
             overlay={<ProposalRunSheet />}
         >
             <Screen screen={proposalsScreenFor(path)} />

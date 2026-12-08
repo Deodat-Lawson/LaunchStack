@@ -64,7 +64,7 @@ type World = {
 };
 
 interface LiveRun {
-    dto: RunDto;
+    dto: RunDto & { kind: Exclude<RunKind, "qualify"> };
     startedAt: number;
     /** ms after start at which each step completes. */
     plan: number[];
@@ -680,7 +680,7 @@ function counts(): CountsDto {
 
 // ── Runs ──────────────────────────────────────────────────────────────────
 
-const STEPS: Record<RunKind, Array<[string, string]>> = {
+const STEPS: Record<Exclude<RunKind, "qualify">, Array<[string, string]>> = {
     funders: [
         ["plan", "Planning the search"],
         ["search", "Searching Grants.gov and the web"],
@@ -699,7 +699,7 @@ const STEPS: Record<RunKind, Array<[string, string]>> = {
         ["review", "Reviewing the drafts"],
     ],
 };
-const PACE: Record<RunKind, number[]> = {
+const PACE: Record<Exclude<RunKind, "qualify">, number[]> = {
     funders: [1500, 4500, 7000, 7500],
     extract: [1200, 4000, 4500],
     draft: [6000],
@@ -707,7 +707,11 @@ const PACE: Record<RunKind, number[]> = {
     review: [1000, 5000],
 };
 
-function startRun(kind: RunKind, input: LiveRun["input"], labels: string[] = []): RunDto {
+function startRun(
+    kind: Exclude<RunKind, "qualify">,
+    input: LiveRun["input"],
+    labels: string[] = []
+): RunDto {
     const steps: RunStepDto[] =
         kind === "draft" && labels.length
             ? labels.map((label, i) => ({
@@ -719,7 +723,7 @@ function startRun(kind: RunKind, input: LiveRun["input"], labels: string[] = [])
             : STEPS[kind].map(([id, label]) => ({ id, label, status: "waiting", detail: null }));
     const plan =
         kind === "draft" && labels.length ? labels.map((_, i) => 2500 * (i + 1)) : PACE[kind];
-    const dto: RunDto = {
+    const dto: LiveRun["dto"] = {
         id: `run-${world.seq++}`,
         kind,
         status: "running",

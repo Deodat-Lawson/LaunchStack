@@ -63,6 +63,23 @@ const schema = z.object({
 });
 
 describe("invokeStructuredWithUsage in json-schema mode", () => {
+    it("makes only one provider request when the caller reserves a single attempt", async () => {
+        for (const error of [
+            undefined,
+            Object.assign(new Error("unsupported schema"), { status: 400 }),
+        ]) {
+            const { resolved, seen } = fakeResolved(null, { nativeError: error });
+            await expect(
+                invokeStructuredWithUsage(resolved, schema, [], {
+                    name: "bounded-plan",
+                    singleAttempt: true,
+                })
+            ).rejects.toThrow();
+            expect(seen.schemas).toHaveLength(1);
+            expect(seen.plainCalls).toBe(0);
+        }
+    });
+
     it("requests strict JSON Schema and decodes optional nulls before Zod validation", async () => {
         // A plain schema bypasses OpenAI's strict Zod helper; the endpoint still
         // requires optional properties, using null to represent a missing value.

@@ -1,6 +1,6 @@
 # Proposals — a writing app for funding proposals
 
-_2026-09-30. Status: shipped as its own app under Tools; runs inline by default._
+_Original September 2026 design. For the current Python runtime, endpoint owners, reviewer policy and operator handoff, see the [Grants service guide](../../services/grants/README.md)._
 
 ## Why
 

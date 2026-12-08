@@ -63,11 +63,13 @@ function FunderItem({
     f,
     onStatus,
     onApply,
+    onQualify,
     href,
 }: {
     f: FunderRow;
     onStatus: (status: FunderStatus) => void;
     onApply: () => void;
+    onQualify: () => void;
     href: (path: string) => string;
 }) {
     const t = useTranslations("proposals.funders");
@@ -178,6 +180,11 @@ function FunderItem({
                         )}
                     </div>
                     <div className="grid content-start gap-2">
+                        {!f.applicationId && (
+                            <Button size="sm" variant="outline" onClick={onQualify}>
+                                {t("qualify")}
+                            </Button>
+                        )}
                         {f.summary && <p className="leading-relaxed">{f.summary}</p>}
                         {f.eligibility && (
                             <p className="text-ink-3 text-xs leading-relaxed">
@@ -547,6 +554,14 @@ export function FundersScreen() {
                                 href={href}
                                 onStatus={status => void setStatus(f, status)}
                                 onApply={() => setApplying(f)}
+                                onQualify={() =>
+                                    void proposalsApi
+                                        .qualify(f.id)
+                                        .then(({ run }) => trackRun(run))
+                                        .catch((e: unknown) =>
+                                            toast.error(errorText(e, t("searchFailed")))
+                                        )
+                                }
                             />
                         ))}
                     </div>

@@ -97,6 +97,10 @@ x-logging: &logging
 # here.
 x-shared-env: &shared-env
   DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - run 'launchstack setup' to generate it}@db:5432/pdr_ai_v2
+  GRANTS_API_URL: http://grants-api:8030
+  GRANTS_SERVICE_TOKEN: ${GRANTS_SERVICE_TOKEN:-}
+  GRANTS_GOV_API_URL: ${GRANTS_GOV_API_URL:-}
+  GRANTS_GOV_ENABLED: ${GRANTS_GOV_ENABLED:-1}
   # Anyone running this Compose stack is self-hosting. Declared on the shared
   # anchor so the app and the worker cannot disagree about metering — they
   # boot through the same composition root and would misbehave in different
@@ -508,7 +512,7 @@ services:
       # /tmp working dir) — overriding the flag replaces it, so it is repeated.
       # The service names are this file's: keep the list in step with it.
       - >-
-        --chromium-deny-list=^file:(?!//\/tmp/).*|^https?://(?:[^/]*@)?(?:localhost|[^/:@]+\.localhost|127\.[0-9.]+|0\.0\.0\.0|10\.[0-9.]+|172\.(?:1[6-9]|2[0-9]|3[01])\.[0-9.]+|192\.168\.[0-9.]+|169\.254\.[0-9.]+|\[::1\]|db|migrate|seaweedfs|app|worker|caddy|transcription|adeu-docs-editing|document-converter|docling-serve|searxng|inngest|inngest-redis|inngest-db-init|gotenberg)(?::[0-9]+)?(?:/.*)?$$
+        --chromium-deny-list=^file:(?!//\/tmp/).*|^https?://(?:[^/]*@)?(?:localhost|[^/:@]+\.localhost|127\.[0-9.]+|0\.0\.0\.0|10\.[0-9.]+|172\.(?:1[6-9]|2[0-9]|3[01])\.[0-9.]+|192\.168\.[0-9.]+|169\.254\.[0-9.]+|\[::1\]|grants-api|grants-worker|grants-poller|grants-outbox|db|migrate|seaweedfs|app|worker|caddy|transcription|adeu-docs-editing|document-converter|docling-serve|searxng|inngest|inngest-redis|inngest-db-init|gotenberg)(?::[0-9]+)?(?:/.*)?$$
     environment:
       GOTENBERG_API_BASIC_AUTH_USERNAME: launchstack
       GOTENBERG_API_BASIC_AUTH_PASSWORD: ${GOTENBERG_SERVICE_PASSWORD:?GOTENBERG_SERVICE_PASSWORD is not set - run 'launchstack setup' to generate it}
@@ -524,9 +528,56 @@ services:
       start_period: 30s
     logging: *logging
 
-  # The sole durable workflow coordinator (ADR-003): outbox consumer +
-  # Inngest serve endpoint. The app accepts commands; this executes them. A
-  # stack without it accepts uploads but never processes them.
+  grants-api:
+    image: ${LAUNCHSTACK_IMAGE_PREFIX:-ghcr.io/deodat-lawson/launchstack}-grants:${LAUNCHSTACK_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: &grants-product-env
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - run 'launchstack setup' to generate it}@db:5432/pdr_ai_v2
+      GRANTS_SERVICE_TOKEN: ${GRANTS_SERVICE_TOKEN:-}
+      GRANTS_PLATFORM_URL: http://app:3000
+      GRANTS_EXECUTOR: ${GRANTS_EXECUTOR:-inngest}
+
+  grants-poller:
+    image: ${LAUNCHSTACK_IMAGE_PREFIX:-ghcr.io/deodat-lawson/launchstack}-grants:${LAUNCHSTACK_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *grants-product-env
+    command: ["python", "-m", "grants.worker"]
+
+  grants-worker:
+    image: ${LAUNCHSTACK_IMAGE_PREFIX:-ghcr.io/deodat-lawson/launchstack}-grants:${LAUNCHSTACK_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [default, inngest]
+    environment:
+      <<: *grants-product-env
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_DEV: "0"
+      INNGEST_SERVE_ORIGIN: http://grants-worker:8031
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?INNGEST_SIGNING_KEY is required}
+    command: ["uvicorn", "grants.inngest_app:app", "--host", "0.0.0.0", "--port", "8031"]
+
+  grants-outbox:
+    image: ${LAUNCHSTACK_IMAGE_PREFIX:-ghcr.io/deodat-lawson/launchstack}-grants:${LAUNCHSTACK_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [default, inngest]
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - run 'launchstack setup' to generate it}@db:5432/pdr_ai_v2
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_DEV: "0"
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?INNGEST_EVENT_KEY is required}
+    command: ["python", "-m", "grants.outbox"]
+
   worker:
     image: ${LAUNCHSTACK_IMAGE_PREFIX:-ghcr.io/deodat-lawson/launchstack}-web-worker:${LAUNCHSTACK_VERSION:-latest}
     restart: unless-stopped
@@ -669,6 +720,7 @@ services:
       # re-check does not reliably pick up new functions after a worker
       # update, so `launchstack update` also asks the worker to re-register.
       - --sdk-url=http://worker:8020/api/inngest
+      - --sdk-url=http://grants-worker:8031/api/inngest
       - --poll-interval=60
       # The shared Postgres also serves the app (max_connections 100); keep
       # Inngest's pool small. Its default is 100 open connections.

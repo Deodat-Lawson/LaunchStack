@@ -17,7 +17,7 @@ import { createAzureAdapter } from "./adapters/azureAdapter";
 import { createDoclingAdapter } from "./adapters/ossAdapter";
 import { chunkDocument, quotableText, stripContextHeader } from "./chunker";
 import { configureOcr } from "./config";
-import { processNativePDF } from "./processor";
+import { processNativePDF, visualDescriptionBlock } from "./processor";
 import type { DocumentChunk, PageContent } from "./types";
 
 const CFG = { parentMaxTokens: 200, childMaxTokens: 60, overlapTokens: 10 };
@@ -303,5 +303,92 @@ describe("a document read by Docling through the document converter", () => {
             "Section One A",
         ]);
         expect(ancestorsOf("Folio 2 paragraph 1")).toEqual(["Example Field Guide", "Chapter Two"]);
+    });
+});
+
+describe("a Docling page whose code listing has # lines", () => {
+    /** The converter reads every `#` line as a heading, a comment in code included. */
+    function evidence() {
+        const text = [
+            "# Example Field Guide",
+            "",
+            "```python",
+            "def handler():",
+            "    # inside a fence",
+            "    return 1",
+            "```",
+            "",
+            "    # indented as code",
+            "",
+            `Text after the listing. ${FILLER}`,
+        ].join("\n");
+        return {
+            schemaVersion: 1,
+            provider: "docling",
+            source: { pageCount: 1 },
+            pages: [
+                {
+                    pageNumber: 1,
+                    text,
+                    blocks: [
+                        { type: "heading", text: "Example Field Guide" },
+                        { type: "paragraph", text: "```python\ndef handler():" },
+                        { type: "heading", text: "inside a fence" },
+                        { type: "paragraph", text: "return 1\n```" },
+                        { type: "heading", text: "indented as code" },
+                        { type: "paragraph", text: `Text after the listing. ${FILLER}`.trim() },
+                    ],
+                },
+            ],
+            markdown: text,
+            warnings: [],
+        };
+    }
+
+    beforeEach(() => {
+        configureOcr({ converter: { url: "http://converter.test", apiKey: "k" } });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => Response.json(evidence()))
+        );
+    });
+
+    afterEach(() => configureOcr({}));
+
+    it("keeps a # line that is code as code, not a section", async () => {
+        const { pages } = await createDoclingAdapter().uploadDocument(
+            "https://files.test/listing.pdf"
+        );
+
+        expect(pages[0]!.textBlocks.slice(0, 5)).toEqual([
+            "# Example Field Guide",
+            "```python\ndef handler():",
+            "    # inside a fence",
+            "return 1\n```",
+            "\\# indented as code",
+        ]);
+
+        const chunks = allChunks(
+            await chunkDocument(pages, { ...CFG, documentTitle: "Example Field Guide" })
+        );
+        for (const chunk of chunks) {
+            expect(chunk.metadata.ancestors ?? []).not.toContain("inside a fence");
+            expect(chunk.metadata.ancestors ?? []).not.toContain("indented as code");
+        }
+        const after = chunks.find(chunk => chunk.content.includes("Text after the listing"));
+        expect(after?.metadata.ancestors).toEqual(["Example Field Guide"]);
+    });
+});
+
+describe("a page's picture description", () => {
+    it("is escaped only where its lines start, so a quote gives it back whole", () => {
+        const description = "# Chart\nA bar chart of reads per day.\n## Legend";
+        const block = visualDescriptionBlock(description);
+
+        // The first line follows the label, so it opens no heading and needs no escape.
+        expect(block).toBe(
+            "\n[Visual Description]: # Chart\nA bar chart of reads per day.\n\\## Legend"
+        );
+        expect(quotableText(block)).toBe(`\n[Visual Description]: ${description}`);
     });
 });

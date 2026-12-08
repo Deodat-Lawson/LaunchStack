@@ -82,8 +82,8 @@ const QUOTE = /^\s*>\s?/;
  */
 const HEADING_START = /^( {0,3})(\\*#{1,6}(?=[ \t]|$))/gm;
 const FENCE_START = /^([^\S\r\n]*)(\\*(?:```|~~~))/gm;
-const ESCAPED_HEADING_START = /^( {0,3})\\(\\*#{1,6}(?=[ \t]|$))/gm;
-const ESCAPED_FENCE_START = /^([^\S\r\n]*)\\(\\*(?:```|~~~))/gm;
+const ESCAPED_HEADING_START = /^( {0,3})\\(\\*#{1,6}(?=[ \t]|$))/;
+const ESCAPED_FENCE_START = /^([^\S\r\n]*)\\(\\*(?:```|~~~))/;
 
 /**
  * Plain text, made safe to parse as Markdown.
@@ -105,9 +105,29 @@ export function escapeBlockMarkers(text: string): string {
  * The inverse of `escapeBlockMarkers`: a line's text as a reader sees it, for
  * showing a stored chunk outside a Markdown renderer or matching it against
  * the document it came from.
+ *
+ * Lines inside a fenced code block are left alone. Escaped text has no real
+ * fence (its fence lines are escaped too), so this changes nothing there; in
+ * a Markdown source a backslash in code is part of the code, as the reader
+ * sees it.
  */
 export function unescapeBlockMarkers(text: string): string {
-    return text.replace(ESCAPED_HEADING_START, "$1$2").replace(ESCAPED_FENCE_START, "$1$2");
+    let fence: string | undefined;
+    return text
+        .split("\n")
+        .map(line => {
+            if (fence !== undefined) {
+                if (line.trimStart().startsWith(fence)) fence = undefined;
+                return line;
+            }
+            const open = FENCE.exec(line);
+            if (open) {
+                fence = open[2]!;
+                return line;
+            }
+            return line.replace(ESCAPED_HEADING_START, "$1$2").replace(ESCAPED_FENCE_START, "$1$2");
+        })
+        .join("\n");
 }
 
 function node(
@@ -120,15 +140,33 @@ function node(
     return { kind, text, raw, page, level, children: [] };
 }
 
-/** Strip inline Markdown emphasis and links down to the words they wrap. */
+/**
+ * A backslash before ASCII punctuation makes it literal (CommonMark). While
+ * emphasis is stripped, each escaped character stands in as a code point from
+ * the last private-use plane, which no Markdown rule matches.
+ */
+const ESCAPED_PUNCTUATION = /\\([!-/:-@[-`{-~])/g;
+const SHIELD = 0x10ff00;
+const SHIELDED = /[\u{10FF21}-\u{10FF7E}]/gu;
+
+/**
+ * Strip inline Markdown emphasis and links down to the words they wrap, as a
+ * CommonMark renderer would show them: an escaped character is kept as
+ * itself, `_` inside a word is not emphasis ("snake_case_names"), and neither
+ * is a `*` with a space on its inner side ("A * B * C").
+ */
 function plainText(markdown: string): string {
     return markdown
+        .replace(ESCAPED_PUNCTUATION, (_match, char: string) =>
+            String.fromCodePoint(SHIELD + char.charCodeAt(0))
+        )
         .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
         .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
         .replace(/`([^`]+)`/g, "$1")
-        .replace(/\*\*([^*]+)\*\*/g, "$1")
-        .replace(/(^|[^*])\*([^*]+)\*/g, "$1$2")
-        .replace(/(^|[^_])_([^_]+)_/g, "$1$2")
+        .replace(/\*\*([^\s*](?:[^*]*[^\s*])?)\*\*/g, "$1")
+        .replace(/(^|[^*])\*([^\s*](?:[^*]*[^\s*])?)\*/g, "$1$2")
+        .replace(/(^|[^\p{L}\p{N}_])_([^\s_](?:[^_]*[^\s_])?)_(?![\p{L}\p{N}_])/gu, "$1$2")
+        .replace(SHIELDED, char => String.fromCharCode(char.codePointAt(0)! - SHIELD))
         .trim();
 }
 

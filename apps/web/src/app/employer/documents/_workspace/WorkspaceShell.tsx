@@ -61,6 +61,7 @@ import { backupChatEdit, removeChatEditBackup } from "./chatEditBackup";
 import { ChatQueue } from "./ChatQueue";
 import { ShareDialog, type ShareTarget } from "./access/ShareDialog";
 import { useDirectoryWorkspace } from "./access/principalDirectory";
+import { useShareStateWorkspace } from "./access/shareStateCache";
 import { useRowShare } from "./access/useRowShare";
 import { moveOutcomeMessage } from "./railSections";
 import type { TeamTarget } from "./team/types";
@@ -284,6 +285,7 @@ export function WorkspaceShell() {
     const { user } = useUser();
     const { data: myProfile } = useMyProfile();
     useDirectoryWorkspace(myProfile?.workspace?.id);
+    useShareStateWorkspace(myProfile?.workspace?.id);
 
     // Legacy `?view=X` URLs redirect to their new destinations. Any other params
     // (docId, versionId, prompt, etc.) are carried across so deep links survive.

@@ -107,6 +107,9 @@ export function useRowShare({
                 })
             );
 
+            /** Set once Undo is pressed: it runs once, and nothing offers it again. */
+            let undoing = false;
+
             const putBack = access
                 ? patchAccess(rowsFor(target, optimisticAccess(access, people, level)))
                 : () => undefined;
@@ -140,8 +143,12 @@ export function useRowShare({
                             description: target.name,
                             action: undefined,
                         });
-                    } else if (change.added.length + change.raised.length !== people.length) {
-                        // Some had it already: name only who the share changed.
+                    } else if (
+                        !undoing &&
+                        change.added.length + change.raised.length !== people.length
+                    ) {
+                        // Some had it already: name only who the share changed
+                        // (unless they pressed Undo meanwhile, which says what it did).
                         toast.success(outcome.text, {
                             id: toastId,
                             description: target.name,
@@ -164,6 +171,8 @@ export function useRowShare({
             );
 
             async function undo() {
+                if (undoing) return;
+                undoing = true;
                 const change = await done;
                 if (!change || (change.added.length === 0 && change.raised.length === 0)) return;
                 const finishUndo = startShareChange();

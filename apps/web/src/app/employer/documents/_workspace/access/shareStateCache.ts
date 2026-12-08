@@ -9,6 +9,8 @@
  * while the dialog is open makes it read again (`startShareChange`).
  */
 
+import { useEffect } from "react";
+
 import type { GrantLevel, PrincipalType } from "~/lib/authz/permissions";
 
 import { entryKey } from "./principalDirectory";
@@ -122,6 +124,25 @@ export function takeHandOver<P>(key: string): HandOver<P> | undefined {
     const handOver = handOvers.get(key) as HandOver<P> | undefined;
     handOvers.delete(key);
     return handOver && Date.now() - handOver.at < HAND_OVER_MS ? handOver : undefined;
+}
+
+/** The workspace the copies and hand-overs belong to, once the page has said. */
+let heldFor: string | number | null = null;
+
+/**
+ * Tie the copies to the page's workspace: switching workspace keeps this
+ * module alive (client-side navigation), so a folder of the same name in the
+ * next one would otherwise open showing this one's people.
+ */
+export function useShareStateWorkspace(workspaceId: string | number | null | undefined): void {
+    useEffect(() => {
+        if (workspaceId == null) return;
+        if (heldFor !== null && heldFor !== workspaceId) {
+            copies.clear();
+            handOvers.clear();
+        }
+        heldFor = workspaceId;
+    }, [workspaceId]);
 }
 
 const RANK: Record<GrantLevel, number> = { view: 0, edit: 1, manage: 2 };

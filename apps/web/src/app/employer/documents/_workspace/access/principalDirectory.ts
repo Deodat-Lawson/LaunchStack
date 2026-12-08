@@ -235,9 +235,11 @@ export function usePrincipalDirectory(enabled = true): Snapshot & { loading: boo
         () => snapshot,
         () => snapshot
     );
+    const missing = !current.directory;
+    // Again whenever the copy goes (a workspace switch resets it while a box is open).
     useEffect(() => {
         if (enabled) void preloadPrincipalDirectory();
-    }, [enabled]);
+    }, [enabled, missing]);
     return { ...current, loading: enabled && !current.directory && !current.error };
 }
 

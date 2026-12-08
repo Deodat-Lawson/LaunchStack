@@ -321,6 +321,7 @@ export function WorkspaceShell() {
         permissionsError,
         refresh,
         patchAccess,
+        refreshMindmapsIn,
         // The URL names a source; until the list has loaded, an id that is not
         // in it yet is "not loaded", not "gone".
         loading: sourcesLoading,
@@ -440,11 +441,16 @@ export function WorkspaceShell() {
     const [accessTarget, setAccessTarget] = useState<ShareTarget | null>(null);
     /** Bumped when a Share dialog saves, so open views read who can see what again. */
     const [accessVersion, setAccessVersion] = useState(0);
-    /** Share from the row: the row changes in place; a folder's open views re-read. */
+    /**
+     * Share from the row: the row changes in place; for a folder, its open
+     * views and the maps filed in it read who can see them again.
+     */
     const shareFromRow = useRowShare({
         patchAccess,
         onChanged: target => {
-            if (target.kind === "folder") setAccessVersion(v => v + 1);
+            if (target.kind !== "folder") return;
+            setAccessVersion(v => v + 1);
+            void refreshMindmapsIn(target.path);
         },
     });
     const [studioOpen, setStudioOpen] = useState(false);
@@ -3467,14 +3473,17 @@ export function WorkspaceShell() {
                     // The answer carries the rows the save touched: patch
                     // them in place. A chat's sharing lives in History; a
                     // map's row reads its access from the maps list, so a
-                    // save on a map's published copy reloads instead.
+                    // save on a map's published copy reloads instead, and a
+                    // folder's save reads the maps filed in it again.
                     const target = accessTarget;
                     const onMap =
                         target?.kind === "document" &&
                         sources.some(s => s.type === "mindmap" && s.documentId === target.id);
                     if (target?.kind === "chat") void refreshHistory();
-                    else if (rows && !onMap) patchAccess(rows);
-                    else void refresh();
+                    else if (rows && !onMap) {
+                        patchAccess(rows);
+                        if (target?.kind === "folder") void refreshMindmapsIn(target.path);
+                    } else void refresh();
                 }}
                 selfAuthId={userId ?? null}
             />

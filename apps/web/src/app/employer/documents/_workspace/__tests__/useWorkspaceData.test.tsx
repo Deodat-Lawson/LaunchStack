@@ -207,6 +207,92 @@ describe("useWorkspaceData", () => {
         expect(result.current.sources.map(s => s.id)).toEqual(["d1"]);
     });
 
+    describe("a folder's sharing changed", () => {
+        const access = (audience: "private" | "shared") => ({
+            audience,
+            ownAudience: false,
+            principalCount: audience === "private" ? 1 : 3,
+            canEdit: true,
+            canManage: true,
+            canDelete: true,
+        });
+        /** What the maps list says now; a test changes it the way a folder share would. */
+        let maps: MindmapSummary[] = [];
+        /** Set to hold the next maps answer until the test lets it go. */
+        let holdMaps: Promise<void> | null = null;
+        const mapsCalls = () =>
+            fetchMock.mock.calls.filter(([input]) => urlOf(input).startsWith("/api/mindmaps"))
+                .length;
+
+        beforeEach(() => {
+            holdMaps = null;
+            maps = [summary({ folder: "Strategy/Plans", access: access("private") })];
+            fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+                const url = urlOf(input);
+                const json = (value: unknown) => ({
+                    ok: true,
+                    status: 200,
+                    json: () => Promise.resolve(value),
+                });
+                if (url.startsWith("/api/fetchDocument")) return json([]);
+                if (url.startsWith("/api/mindmaps")) {
+                    const answer = { mindmaps: maps.map(m => ({ ...m })) };
+                    if (holdMaps) await holdMaps;
+                    return json(answer);
+                }
+                return json([]);
+            });
+        });
+
+        const mapAccess = (result: { current: ReturnType<typeof useWorkspaceData> }) =>
+            result.current.sources.find(s => s.id === "m7")?.access?.audience;
+
+        it("reads the maps filed at or under it again", async () => {
+            const { result } = renderHook(() => useWorkspaceData("user_1"));
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            expect(mapAccess(result)).toBe("private");
+
+            maps = [summary({ folder: "Strategy/Plans", access: access("shared") })];
+            await act(() => result.current.refreshMindmapsIn("Strategy"));
+            expect(mapAccess(result)).toBe("shared");
+        });
+
+        it("asks for nothing when no map is filed there", async () => {
+            const { result } = renderHook(() => useWorkspaceData("user_1"));
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            const before = mapsCalls();
+            await act(() => result.current.refreshMindmapsIn("Strategy/Plans 2"));
+            await act(() => result.current.refreshMindmapsIn("HR"));
+            expect(mapsCalls()).toBe(before);
+        });
+
+        it("keeps the newer answer when an older full refresh lands after it", async () => {
+            const { result } = renderHook(() => useWorkspaceData("user_1"));
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            // A refresh (a poll) asks before the share lands, and answers last.
+            let release = () => {};
+            holdMaps = new Promise<void>(resolve => {
+                release = resolve;
+            });
+            let polled: Promise<void> = Promise.resolve();
+            act(() => {
+                polled = result.current.refresh();
+            });
+            holdMaps = null;
+
+            maps = [summary({ folder: "Strategy/Plans", access: access("shared") })];
+            await act(() => result.current.refreshMindmapsIn("Strategy"));
+            expect(mapAccess(result)).toBe("shared");
+
+            await act(async () => {
+                release();
+                await polled;
+            });
+            expect(mapAccess(result)).toBe("shared");
+        });
+    });
+
     describe("processing-source polling", () => {
         const documentRequests = jest.fn();
         const processingDocument = {

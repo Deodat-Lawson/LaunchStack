@@ -9,6 +9,7 @@ import {
     compareFolderPaths,
     expandFolderPaths,
     folderLeafName,
+    isFolderOrDescendant,
     normalizeFolderPath,
 } from "~/lib/folders/path";
 import type { MindmapSummary } from "../_mindmap/lib/api";
@@ -264,6 +265,12 @@ export interface UseWorkspaceDataResult {
      * reloading any list. Returns a function that puts back what was there.
      */
     patchAccess: (rows: ShareRows) => () => void;
+    /**
+     * After a folder's sharing changed on the server: a map reads who can see
+     * it from the maps list, not from the rows a share answers with, so the
+     * maps at or under that folder are read again.
+     */
+    refreshMindmapsIn: (path: string) => Promise<void>;
 }
 
 interface FolderRow {
@@ -286,6 +293,10 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const refreshInFlight = useRef<Promise<void> | null>(null);
+    /** Counts maps-list requests: only the latest one's answer is applied. */
+    const mapsRequest = useRef(0);
+    const mindmapsRef = useRef(mindmaps);
+    mindmapsRef.current = mindmaps;
     const t = useTranslations("workspace");
     const format = useFormatter();
     const labels = useMemo<SourceRowLabels>(() => ({ t, format }), [t, format]);
@@ -309,6 +320,7 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
     const fetchSources = useCallback(async () => {
         if (!userId) return;
         setError(null);
+        const mapsSeq = ++mapsRequest.current;
         try {
             const [docsRes, foldersRes, mapsRes] = await Promise.all([
                 fetch("/api/fetchDocument", {
@@ -336,7 +348,8 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
 
             if (mapsRes?.ok) {
                 const body = (await mapsRes.json()) as { mindmaps: MindmapSummary[] };
-                setMindmaps(body.mindmaps ?? []);
+                // A maps read started after this one (a share's) knows more.
+                if (mapsSeq === mapsRequest.current) setMindmaps(body.mindmaps ?? []);
             } else if (mapsRes) {
                 console.warn(`[workspace] mindmaps list failed (${mapsRes.status})`);
             }
@@ -539,6 +552,26 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
         };
     }, []);
 
+    const refreshMindmapsIn = useCallback(async (path: string) => {
+        const folder = normalizeFolderPath(path);
+        const affected = mindmapsRef.current.some(map =>
+            isFolderOrDescendant(normalizeFolderPath(map.folder), folder)
+        );
+        if (!affected) return;
+        const seq = ++mapsRequest.current;
+        try {
+            const res = await fetch("/api/mindmaps?scope=active");
+            if (!res.ok) {
+                console.warn(`[workspace] mindmaps list failed (${res.status})`);
+                return;
+            }
+            const body = (await res.json()) as { mindmaps: MindmapSummary[] };
+            if (seq === mapsRequest.current) setMindmaps(body.mindmaps ?? []);
+        } catch {
+            // The next refresh reads them; the share itself has landed.
+        }
+    }, []);
+
     return {
         sources,
         folders,
@@ -553,5 +586,6 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
         refresh,
         addOptimistic,
         patchAccess,
+        refreshMindmapsIn,
     };
 }

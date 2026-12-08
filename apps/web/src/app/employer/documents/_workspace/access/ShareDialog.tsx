@@ -973,6 +973,8 @@ export function ShareDialog({
             const memberIds = listedPeople.map(g => Number(g.principalId));
             if (memberIds.length > 0) await peopleApi.groups.addMembers(group.id, memberIds);
             const moved = new Set(listedPeople.map(g => principalKey("user", g.principalId)));
+            // An edit like any other: a re-read (a row share landing) carries it over.
+            touched.current = true;
             const level =
                 listedPeople
                     .map(g => g.level)

@@ -21,6 +21,7 @@ import {
     type ShareTarget,
 } from "../access/ShareDialog";
 import { startShareChange } from "../access/shareStateCache";
+import { peopleApi } from "../settings/people/api";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
@@ -137,6 +138,54 @@ describe("ShareDialog while the row shares", () => {
         await waitFor(() => expect(saveButton()).toBeEnabled());
         await user.click(saveButton());
         expect(savedIds()).toEqual(["1", "2"]);
+    });
+});
+
+describe("a group made in the dialog", () => {
+    it("is kept when a row's Undo lands while it is open", async () => {
+        const user = userEvent.setup();
+        jest.spyOn(peopleApi.groups, "create").mockResolvedValue({
+            group: { id: 30, name: "Launch crew" },
+        } as never);
+        jest.spyOn(peopleApi.groups, "addMembers").mockResolvedValue({} as never);
+        const self = { ...OWNER, authUserId: "auth-owner" };
+        server = [self, ADMIN, VIEWER];
+        render(
+            <ShareDialog
+                target={FOLDER}
+                onClose={jest.fn()}
+                adapter={adapter}
+                selfAuthId="auth-owner"
+            />
+        );
+        expect(await screen.findByText("Dev Admin")).toBeInTheDocument();
+
+        // Dev Admin and Dev Viewer become the group "Launch crew".
+        await user.click(screen.getByRole("button", { name: /Make a group of these 2 people/ }));
+        await user.type(screen.getByRole("textbox", { name: "New group name" }), "Launch crew");
+        await user.click(screen.getByRole("button", { name: "Create" }));
+        expect(await screen.findByText("Launch crew")).toBeInTheDocument();
+        expect(peopleApi.groups.addMembers).toHaveBeenCalledWith(30, [2, 4]);
+
+        // The row's Undo takes Dev Viewer off: the dialog reads again.
+        let finish = () => {};
+        act(() => {
+            finish = startShareChange();
+        });
+        server = [self, ADMIN];
+        act(() => finish());
+        await waitFor(() => expect(adapter.load).toHaveBeenCalledTimes(2));
+
+        await waitFor(() => expect(saveButton()).toBeEnabled());
+        expect(screen.getByText("Launch crew")).toBeInTheDocument();
+        expect(screen.queryByText("Dev Admin")).toBeNull();
+        expect(screen.queryByText("Dev Viewer")).toBeNull();
+        await user.click(saveButton());
+        const saved = (adapter.save as jest.Mock).mock.calls[0][1].grants as ShareGrant[];
+        expect(saved.map(g => `${g.principalType}:${g.principalId}`)).toEqual([
+            "user:1",
+            "group:30",
+        ]);
     });
 });
 

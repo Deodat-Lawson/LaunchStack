@@ -60,6 +60,9 @@ import { useChatRuntime } from "./useChatRuntime";
 import { backupChatEdit, removeChatEditBackup } from "./chatEditBackup";
 import { ChatQueue } from "./ChatQueue";
 import { ShareDialog, type ShareTarget } from "./access/ShareDialog";
+import { useDirectoryWorkspace } from "./access/principalDirectory";
+import { useShareStateWorkspace } from "./access/shareStateCache";
+import { useRowShare } from "./access/useRowShare";
 import { moveOutcomeMessage } from "./railSections";
 import type { TeamTarget } from "./team/types";
 import { useAgents } from "./collab/useMeetings";
@@ -281,6 +284,8 @@ export function WorkspaceShell() {
     const { isLoaded, isSignedIn, userId, signOut } = useAuth();
     const { user } = useUser();
     const { data: myProfile } = useMyProfile();
+    useDirectoryWorkspace(myProfile?.workspace?.id);
+    useShareStateWorkspace(myProfile?.workspace?.id);
 
     // Legacy `?view=X` URLs redirect to their new destinations. Any other params
     // (docId, versionId, prompt, etc.) are carried across so deep links survive.
@@ -317,6 +322,8 @@ export function WorkspaceShell() {
         permissionsLoaded,
         permissionsError,
         refresh,
+        patchAccess,
+        refreshMindmapsIn,
         // The URL names a source; until the list has loaded, an id that is not
         // in it yet is "not loaded", not "gone".
         loading: sourcesLoading,
@@ -436,6 +443,18 @@ export function WorkspaceShell() {
     const [accessTarget, setAccessTarget] = useState<ShareTarget | null>(null);
     /** Bumped when a Share dialog saves, so open views read who can see what again. */
     const [accessVersion, setAccessVersion] = useState(0);
+    /**
+     * Share from the row: the row changes in place; for a folder, its open
+     * views and the maps filed in it read who can see them again.
+     */
+    const shareFromRow = useRowShare({
+        patchAccess,
+        onChanged: target => {
+            if (target.kind !== "folder") return;
+            setAccessVersion(v => v + 1);
+            void refreshMindmapsIn(target.path);
+        },
+    });
     const [studioOpen, setStudioOpen] = useState(false);
     /**
      * Which apps are open, in which pane, and which one each pane shows — and
@@ -1473,6 +1492,7 @@ export function WorkspaceShell() {
             kind: "folder",
             path: folder.name,
             name: displayFolderPath(folder.name),
+            canManage: folder.access?.canManage,
         });
     }, []);
 
@@ -1482,7 +1502,12 @@ export function WorkspaceShell() {
                 toast.info(t("common.indexingReason"));
                 return;
             }
-            setAccessTarget({ kind: "document", id: source.documentId, name: source.title });
+            setAccessTarget({
+                kind: "document",
+                id: source.documentId,
+                name: source.title,
+                canManage: source.access?.canManage,
+            });
         },
         [t]
     );
@@ -2741,6 +2766,7 @@ export function WorkspaceShell() {
                             }
                             onShareFolder={openFolderAccess}
                             onRestrictAccess={openDocumentAccess}
+                            onSharePeople={shareFromRow}
                             onRenameSource={source => setRenameSource(source)}
                             onDeleteSource={source => requestDelete([source])}
                             onDeleteSources={requestDelete}
@@ -2823,6 +2849,7 @@ export function WorkspaceShell() {
                         }
                         onShareFolder={openFolderAccess}
                         onRestrictAccess={openDocumentAccess}
+                        onSharePeople={shareFromRow}
                         onRenameSource={source => setRenameSource(source)}
                         onDeleteSource={source => requestDelete([source])}
                         onDeleteSources={requestDelete}
@@ -3443,10 +3470,22 @@ export function WorkspaceShell() {
             <ShareDialog
                 target={accessTarget}
                 onClose={() => setAccessTarget(null)}
-                onSaved={() => {
+                onSaved={rows => {
                     setAccessVersion(v => v + 1);
-                    void refresh();
-                    void refreshHistory();
+                    // The answer carries the rows the save touched: patch
+                    // them in place. A chat's sharing lives in History; a
+                    // map's row reads its access from the maps list, so a
+                    // save on a map's published copy reloads instead, and a
+                    // folder's save reads the maps filed in it again.
+                    const target = accessTarget;
+                    const onMap =
+                        target?.kind === "document" &&
+                        sources.some(s => s.type === "mindmap" && s.documentId === target.id);
+                    if (target?.kind === "chat") void refreshHistory();
+                    else if (rows && !onMap) {
+                        patchAccess(rows);
+                        if (target?.kind === "folder") void refreshMindmapsIn(target.path);
+                    } else void refresh();
                 }}
                 selfAuthId={userId ?? null}
             />

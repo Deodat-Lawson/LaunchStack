@@ -29,6 +29,13 @@ export type DocumentNodeKind =
     | "code"
     | "quote";
 
+/** Where text that began on an earlier page continues onto a later one. */
+export interface PageBreak {
+    /** Character offset at which `page` begins. */
+    at: number;
+    page: number;
+}
+
 export interface DocumentNode {
     kind: DocumentNodeKind;
     /**
@@ -42,6 +49,13 @@ export interface DocumentNode {
     level?: number;
     /** 1-based page the node started on, when the source was paginated. */
     page: number;
+    /**
+     * The later pages the node's `raw` runs onto, as offsets into it. Only a
+     * fenced code block can cross a page edge, because pages are joined by a
+     * blank line and a blank line ends every other run, so this is usually
+     * absent.
+     */
+    pageBreaks?: PageBreak[];
     children: DocumentNode[];
 }
 
@@ -51,11 +65,50 @@ export interface DocumentTree {
     structured: boolean;
 }
 
-const ATX_HEADING = /^(#{1,6})[ \t]+(.+?)\s*#*\s*$/;
+/**
+ * An ATX heading. A closing run of `#`s is dropped only when whitespace sets
+ * it apart, as CommonMark has it, so "## Programming in C#" keeps its `#`.
+ */
+const ATX_HEADING = /^(#{1,6})[ \t]+(.+?)(?:\s+#+)?\s*$/;
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
 const FENCE = /^(\s*)(```|~~~)(.*)$/;
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
 const QUOTE = /^\s*>\s?/;
+
+/**
+ * Line starts that open a heading or a code fence, each with the run of
+ * backslashes already in front of the marker. A heading may be indented by
+ * up to three spaces (CommonMark); the fence above takes any indentation.
+ */
+const HEADING_START = /^( {0,3})(\\*#{1,6}(?=[ \t]|$))/gm;
+const FENCE_START = /^([^\S\r\n]*)(\\*(?:```|~~~))/gm;
+const ESCAPED_HEADING_START = /^( {0,3})\\(\\*#{1,6}(?=[ \t]|$))/gm;
+const ESCAPED_FENCE_START = /^([^\S\r\n]*)\\(\\*(?:```|~~~))/gm;
+
+/**
+ * Plain text, made safe to parse as Markdown.
+ *
+ * An OCR engine's paragraphs and a PDF's text layer are plain text, but the
+ * tree is built from Markdown. A line of them that happens to begin like a
+ * heading, such as the `# SPARQL` comment in a code listing, would become an
+ * H1 that every later chunk names as its section. A line that begins like a
+ * code fence would swallow the rest of the document, real headings included.
+ * Each such line gets a backslash, the Markdown escape, so it stays text.
+ * Backslashes already in that place get one more, so `unescapeBlockMarkers`
+ * gives back exactly what came in.
+ */
+export function escapeBlockMarkers(text: string): string {
+    return text.replace(HEADING_START, "$1\\$2").replace(FENCE_START, "$1\\$2");
+}
+
+/**
+ * The inverse of `escapeBlockMarkers`: a line's text as a reader sees it, for
+ * showing a stored chunk outside a Markdown renderer or matching it against
+ * the document it came from.
+ */
+export function unescapeBlockMarkers(text: string): string {
+    return text.replace(ESCAPED_HEADING_START, "$1$2").replace(ESCAPED_FENCE_START, "$1$2");
+}
 
 function node(
     kind: DocumentNodeKind,
@@ -141,15 +194,26 @@ export function buildDocumentTree(text: string, pageStarts: number[] = [0]): Doc
             flushRun();
             const marker = fence[2]!;
             const block: string[] = [line];
+            // A block can run across pages; note where each later page starts
+            // in it, so a piece cut from it can still say which page it is on.
+            const pageBreaks: PageBreak[] = [];
+            let at = line.length + 1;
             let j = i + 1;
             for (; j < lines.length; j++) {
+                const linePage = pageAt(offset);
+                if (linePage !== (pageBreaks[pageBreaks.length - 1]?.page ?? page)) {
+                    pageBreaks.push({ at, page: linePage });
+                }
                 block.push(lines[j]!);
+                at += lines[j]!.length + 1;
                 offset += lines[j]!.length + 1;
                 if (lines[j]!.trimStart().startsWith(marker)) break;
             }
             i = j;
             const raw = block.join("\n");
-            container().children.push(node("code", raw, raw, page));
+            const code = node("code", raw, raw, page);
+            if (pageBreaks.length > 0) code.pageBreaks = pageBreaks;
+            container().children.push(code);
             continue;
         }
 

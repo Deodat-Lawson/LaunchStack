@@ -17,7 +17,9 @@
  * - A restricted document is governed by its own grants alone. An
  *   unrestricted document follows its folder; a grant on the document raises
  *   the level the folder gives, and opens it to someone the folder keeps out
- *   (a reach-in, as `resolveDocumentScope` applies it).
+ *   (a reach-in, as `resolveDocumentScope` applies it). So inside a
+ *   restricted folder its audience is the folder's principals and its own
+ *   together; inside a workspace-wide one it stays workspace-wide.
  * - Nobody reads past a restriction by role: there is no admin bypass.
  * - Guests see only what reaches them through a grant on a restricted item.
  */
@@ -89,6 +91,23 @@ export interface ItemAccess {
     readonly ownAudience: boolean;
     /** How many principals the governing grants name (people, groups, roles). */
     readonly principalCount: number;
+    /**
+     * The principals behind `audience` as `type:id` keys: a folder's governing
+     * grants, a restricted document's own, or — for an unrestricted document in
+     * a restricted folder — the folder's and the document's together. Empty
+     * when the item is workspace-wide.
+     */
+    readonly principals: readonly string[];
+    /**
+     * A document the caller sees only because it was shared with them: its
+     * folder is closed to them. Always false for a folder.
+     */
+    readonly reachIn: boolean;
+    /**
+     * Who gave the caller the document grant their access rests on (an auth
+     * user id) — set for a reach-in and for a restricted document, else null.
+     */
+    readonly grantedBy: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -143,6 +162,17 @@ export function roleFloor(subject: AccessSubject): GrantLevel | null {
     return "view";
 }
 
+const principalKey = (g: GrantFact): string => `${g.principalType}:${g.principalId}`;
+
+function principalKeys(grants: readonly GrantFact[]): string[] {
+    return [...new Set(grants.map(principalKey))];
+}
+
+/** Private when the only principal is the caller themselves. */
+function audienceOfKeys(keys: readonly string[], subject: AccessSubject): AudienceKind {
+    return keys.length === 1 && keys[0] === `user:${subject.userPk}` ? "private" : "shared";
+}
+
 /** Private when the only principal is the caller themselves. */
 export function audienceOf(
     restricted: boolean,
@@ -150,13 +180,28 @@ export function audienceOf(
     subject: AccessSubject
 ): AudienceKind {
     if (!restricted) return "workspace";
-    const principals = new Set(grants.map(g => `${g.principalType}:${g.principalId}`));
-    if (principals.size === 1 && principals.has(`user:${subject.userPk}`)) return "private";
-    return "shared";
+    return audienceOfKeys(principalKeys(grants), subject);
 }
 
-function countPrincipals(grants: readonly GrantFact[]): number {
-    return new Set(grants.map(g => `${g.principalType}:${g.principalId}`)).size;
+/**
+ * The document grant the caller's access rests on: the highest level that
+ * reaches them, a grant to them by name winning a tie.
+ */
+function reachingGrant(
+    grants: readonly GrantFact[],
+    subject: AccessSubject
+): { level: GrantLevel; grantedBy: string | null } | null {
+    let best: { level: GrantLevel; grantedBy: string | null; direct: boolean } | null = null;
+    for (const grant of grants) {
+        if (!isGrantLevel(grant.level) || !grantReaches(grant, subject)) continue;
+        const direct = grant.principalType === "user";
+        const rank = grantLevelRank(grant.level);
+        const bestRank = best ? grantLevelRank(best.level) : -1;
+        if (rank > bestRank || (rank === bestRank && direct && !best?.direct)) {
+            best = { level: grant.level, grantedBy: grant.grantedBy ?? null, direct };
+        }
+    }
+    return best;
 }
 
 /**
@@ -170,6 +215,9 @@ const NOTHING: ItemAccess = {
     governingPath: null,
     ownAudience: false,
     principalCount: 0,
+    principals: [],
+    reachIn: false,
+    grantedBy: null,
 };
 
 export function folderAccessFrom(
@@ -186,13 +234,17 @@ export function folderAccessFrom(
 
     if (governingIndex !== -1) {
         const governing = lineage[governingIndex]!;
+        const principals = principalKeys(governing.grants);
         return {
             visible: granted !== null,
             level: granted,
-            audience: audienceOf(true, governing.grants, subject),
+            audience: audienceOfKeys(principals, subject),
             governingPath: governing.path,
             ownAudience: governingIndex === 0,
-            principalCount: countPrincipals(governing.grants),
+            principalCount: principals.length,
+            principals,
+            reachIn: false,
+            grantedBy: null,
         };
     }
 
@@ -205,6 +257,31 @@ export function folderAccessFrom(
         governingPath: null,
         ownAudience: false,
         principalCount: 0,
+        principals: [],
+        reachIn: false,
+        grantedBy: null,
+    };
+}
+
+/**
+ * Who can see an unrestricted document. Inside a restricted folder the people
+ * added to the file see it too, so its audience is the folder's principals
+ * and its own together; in a workspace-wide folder everyone already sees it,
+ * and a grant there only raises a level.
+ */
+function unrestrictedDocumentAudience(
+    grants: readonly GrantFact[],
+    folder: ItemAccess,
+    subject: AccessSubject
+): Pick<ItemAccess, "audience" | "principalCount" | "principals"> {
+    if (folder.audience === "workspace") {
+        return { audience: "workspace", principalCount: 0, principals: [] };
+    }
+    const principals = [...new Set([...folder.principals, ...principalKeys(grants)])];
+    return {
+        audience: audienceOfKeys(principals, subject),
+        principalCount: principals.length,
+        principals,
     };
 }
 
@@ -215,26 +292,48 @@ export function documentAccessFrom(
     subject: AccessSubject
 ): ItemAccess {
     if (!subject.permissions.has("documents.read")) return NOTHING;
-    const granted = levelFromGrants(doc.grants, subject);
+    const reaching = reachingGrant(doc.grants, subject);
+    const granted = reaching?.level ?? null;
+    const sharer = reaching?.grantedBy ?? null;
     if (doc.restricted) {
+        const principals = principalKeys(doc.grants);
         return {
             visible: granted !== null,
             level: granted,
-            audience: audienceOf(true, doc.grants, subject),
+            audience: audienceOfKeys(principals, subject),
             governingPath: null,
             ownAudience: true,
-            principalCount: countPrincipals(doc.grants),
+            principalCount: principals.length,
+            principals,
+            reachIn: granted !== null && !folder.visible,
+            grantedBy: sharer,
         };
     }
+    const audience = unrestrictedDocumentAudience(doc.grants, folder, subject);
     // A person added to a file inside a folder they can't open still opens
     // that file ("Same as Q4 planning", plus Ada) — the reach-in exception
     // `resolveDocumentScope` applies too.
     if (!folder.visible) {
         return granted
-            ? { ...folder, visible: true, level: granted, ownAudience: false }
-            : { ...folder, ownAudience: false };
+            ? {
+                  ...folder,
+                  ...audience,
+                  visible: true,
+                  level: granted,
+                  ownAudience: false,
+                  reachIn: true,
+                  grantedBy: sharer,
+              }
+            : { ...folder, ...audience, ownAudience: false, reachIn: false, grantedBy: null };
     }
-    return { ...folder, level: maxLevel(folder.level, granted), ownAudience: false };
+    return {
+        ...folder,
+        ...audience,
+        level: maxLevel(folder.level, granted),
+        ownAudience: false,
+        reachIn: false,
+        grantedBy: null,
+    };
 }
 
 export function levelAtLeast(level: GrantLevel | null, required: GrantLevel): boolean {

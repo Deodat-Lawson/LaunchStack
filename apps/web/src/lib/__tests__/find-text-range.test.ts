@@ -71,6 +71,15 @@ describe("findTextRange", () => {
         expect(range).not.toBeNull();
     });
 
+    it("matches a quote that carries a Markdown escape the page does not", () => {
+        // A chunk stores an OCR'd code comment as "\# SPARQL" so it is not read
+        // as a heading; a model quoting the chunk may keep the backslash.
+        const el = root("<p># SPARQL SELECT ?s WHERE { ?s ?p ?o }</p>");
+        const range = findTextRange(el, citationNeedles("\\# SPARQL SELECT ?s WHERE { ?s ?p ?o }"));
+        expect(range).not.toBeNull();
+        expect(range!.toString()).toContain("SPARQL SELECT");
+    });
+
     it("falls back to a prefix window when the snippet tail is missing", () => {
         const el = root(
             "<p>Connector rate limits throttle the initial Drive backfill during rollout.</p>"

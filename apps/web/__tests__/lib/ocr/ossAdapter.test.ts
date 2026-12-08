@@ -25,7 +25,7 @@ function evidenceFixture(overrides: Record<string, unknown> = {}) {
         pages: [
             {
                 pageNumber: 1,
-                text: "Intro\n\nhello world",
+                text: "# Intro\n\nhello world",
                 blocks: [
                     { type: "heading", text: "Intro" },
                     { type: "paragraph", text: "hello world" },
@@ -100,7 +100,9 @@ describe("OSS OCR Adapter (document-converter /convert)", () => {
         expect(result.pages).toHaveLength(2);
 
         // Page 1: non-table blocks become textBlocks; table blocks become tables.
-        expect(result.pages[0]!.textBlocks).toEqual(["Intro", "hello world"]);
+        // A heading block is a Markdown heading again, at its level in the
+        // page's text, so the chunker can name the section.
+        expect(result.pages[0]!.textBlocks).toEqual(["# Intro", "hello world"]);
         expect(result.pages[0]!.tables).toHaveLength(1);
         const table = result.pages[0]!.tables[0]!;
         expect(table.rows).toEqual([

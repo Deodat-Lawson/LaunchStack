@@ -493,6 +493,8 @@ const NO_MODEL_CALL: Record<string, string> = {
         "loadTriage reads rows; only prepareWeek (vantage/agendas) resolves a model",
     "apps/worker/src/main.ts":
         "builds the scheduler to run its loop (tick, dispatch outbox, reconciler): SQL and event sends only. A run's agent phases execute in schedulerRun's steps, which enter the scope",
+    "apps/worker/src/ports/notes.ts":
+        "rehydrates note anchors and embeds notes; it imports the chunker only for quotableText, a pure string helper, and never chunks or resolves a chat model",
 };
 
 /**

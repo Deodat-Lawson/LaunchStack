@@ -220,12 +220,15 @@ describe("useWorkspaceData", () => {
         let maps: MindmapSummary[] = [];
         /** Set to hold the next maps answer until the test lets it go. */
         let holdMaps: Promise<void> | null = null;
+        /** Set to make the next maps reads fail. */
+        let failMaps = false;
         const mapsCalls = () =>
             fetchMock.mock.calls.filter(([input]) => urlOf(input).startsWith("/api/mindmaps"))
                 .length;
 
         beforeEach(() => {
             holdMaps = null;
+            failMaps = false;
             maps = [summary({ folder: "Strategy/Plans", access: access("private") })];
             fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
                 const url = urlOf(input);
@@ -236,6 +239,8 @@ describe("useWorkspaceData", () => {
                 });
                 if (url.startsWith("/api/fetchDocument")) return json([]);
                 if (url.startsWith("/api/mindmaps")) {
+                    if (failMaps)
+                        return { ok: false, status: 500, json: () => Promise.resolve({}) };
                     const answer = { mindmaps: maps.map(m => ({ ...m })) };
                     if (holdMaps) await holdMaps;
                     return json(answer);
@@ -288,6 +293,34 @@ describe("useWorkspaceData", () => {
             await act(async () => {
                 release();
                 await polled;
+            });
+            expect(mapAccess(result)).toBe("shared");
+        });
+
+        it("keeps the share's answer when a refresh started after it fails", async () => {
+            const { result } = renderHook(() => useWorkspaceData("user_1"));
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            // The share's read of the maps is on its way…
+            maps = [summary({ folder: "Strategy/Plans", access: access("shared") })];
+            let release = () => {};
+            holdMaps = new Promise<void>(resolve => {
+                release = resolve;
+            });
+            let reading: Promise<void> = Promise.resolve();
+            act(() => {
+                reading = result.current.refreshMindmapsIn("Strategy");
+            });
+            holdMaps = null;
+
+            // …when a refresh (a poll) starts after it and can't read them.
+            failMaps = true;
+            await act(() => result.current.refresh());
+            expect(mapAccess(result)).toBe("private");
+
+            await act(async () => {
+                release();
+                await reading;
             });
             expect(mapAccess(result)).toBe("shared");
         });

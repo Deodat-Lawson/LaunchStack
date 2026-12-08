@@ -293,8 +293,19 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const refreshInFlight = useRef<Promise<void> | null>(null);
-    /** Counts maps-list requests: only the latest one's answer is applied. */
+    /**
+     * Numbers maps-list requests in the order they start. An answer is applied
+     * unless one from a later request already was: an older read never lands
+     * over a newer one, and a newer one that fails doesn't throw away an
+     * older one that worked.
+     */
     const mapsRequest = useRef(0);
+    const mapsApplied = useRef(0);
+    const applyMaps = useCallback((seq: number, list: MindmapSummary[]) => {
+        if (seq < mapsApplied.current) return;
+        mapsApplied.current = seq;
+        setMindmaps(list);
+    }, []);
     const mindmapsRef = useRef(mindmaps);
     mindmapsRef.current = mindmaps;
     const t = useTranslations("workspace");
@@ -348,8 +359,8 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
 
             if (mapsRes?.ok) {
                 const body = (await mapsRes.json()) as { mindmaps: MindmapSummary[] };
-                // A maps read started after this one (a share's) knows more.
-                if (mapsSeq === mapsRequest.current) setMindmaps(body.mindmaps ?? []);
+                // A maps read started after this one (a share's) may know more.
+                applyMaps(mapsSeq, body.mindmaps ?? []);
             } else if (mapsRes) {
                 console.warn(`[workspace] mindmaps list failed (${mapsRes.status})`);
             }
@@ -363,7 +374,7 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
         } finally {
             setLoading(false);
         }
-    }, [userId]);
+    }, [userId, applyMaps]);
 
     // Queue explicit refreshes rather than losing a post-upload refresh to an
     // earlier poll. Poll ticks skip the entire queue while a request is pending.
@@ -552,25 +563,28 @@ export function useWorkspaceData(userId: string | null | undefined): UseWorkspac
         };
     }, []);
 
-    const refreshMindmapsIn = useCallback(async (path: string) => {
-        const folder = normalizeFolderPath(path);
-        const affected = mindmapsRef.current.some(map =>
-            isFolderOrDescendant(normalizeFolderPath(map.folder), folder)
-        );
-        if (!affected) return;
-        const seq = ++mapsRequest.current;
-        try {
-            const res = await fetch("/api/mindmaps?scope=active");
-            if (!res.ok) {
-                console.warn(`[workspace] mindmaps list failed (${res.status})`);
-                return;
+    const refreshMindmapsIn = useCallback(
+        async (path: string) => {
+            const folder = normalizeFolderPath(path);
+            const affected = mindmapsRef.current.some(map =>
+                isFolderOrDescendant(normalizeFolderPath(map.folder), folder)
+            );
+            if (!affected) return;
+            const seq = ++mapsRequest.current;
+            try {
+                const res = await fetch("/api/mindmaps?scope=active");
+                if (!res.ok) {
+                    console.warn(`[workspace] mindmaps list failed (${res.status})`);
+                    return;
+                }
+                const body = (await res.json()) as { mindmaps: MindmapSummary[] };
+                applyMaps(seq, body.mindmaps ?? []);
+            } catch {
+                // The next refresh reads them; the share itself has landed.
             }
-            const body = (await res.json()) as { mindmaps: MindmapSummary[] };
-            if (seq === mapsRequest.current) setMindmaps(body.mindmaps ?? []);
-        } catch {
-            // The next refresh reads them; the share itself has landed.
-        }
-    }, []);
+        },
+        [applyMaps]
+    );
 
     return {
         sources,

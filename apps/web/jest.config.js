@@ -1,8 +1,7 @@
 // ESM-only packages jest must run through babel: the unified/remark/rehype
 // graph that react-markdown pulls in, plus better-auth and its dependency
-// graph. Entries are regex fragments; scoped packages use a `[A-Za-z0-9_+.-]*` tail so
-// one spelling matches both the hoisted dir (@scope/name) and pnpm's
-// flattened store dir (@scope+name@version).
+// graph. Scoped entries match both the hoisted scope directory and pnpm's
+// flattened package names.
 const esmDeps = [
     "react-markdown",
     "remark-[A-Za-z0-9_-]+",
@@ -40,6 +39,8 @@ const esmDeps = [
     "trim-lines",
     "longest-streak",
     "zwitch",
+    "p-limit",
+    "yocto-queue",
     "estree-util[A-Za-z0-9_-]*",
     "hastscript",
     "web-namespaces",
@@ -64,6 +65,7 @@ const esmDeps = [
 /** @type {import('jest').Config} */
 export const config = {
     testEnvironment: "node",
+    testRunner: "<rootDir>/jest.runner.mjs",
     setupFiles: ["<rootDir>/jest.setup.ts"],
     // The standalone build contains another package.json, not another source workspace.
     modulePathIgnorePatterns: ["<rootDir>/.next/"],
@@ -74,8 +76,8 @@ export const config = {
     // the real files live under node_modules/.pnpm/<pkg>@<version>/… — a file
     // is skipped when EITHER pattern matches, so both carry the same list.
     transformIgnorePatterns: [
-        `node_modules/(?!\\.pnpm|(?:${esmDeps.join("|")})/)`,
-        `node_modules/\\.pnpm/(?!(?:${esmDeps.join("|")})[@_])`,
+        `node_modules[/\\\\](?!\\.pnpm|(?:${esmDeps.join("|")})[/\\\\])`,
+        `node_modules[/\\\\]\\.pnpm[/\\\\](?!(?:${esmDeps.join("|")})(?:@|_[a-f0-9]{32}[/\\\\]))`,
     ],
     // Keep ~/* pointed at apps/web src. The @launchstack/* mappings resolve the
     // workspace subpaths (e.g. @launchstack/core/ocr/trigger → the TS source)

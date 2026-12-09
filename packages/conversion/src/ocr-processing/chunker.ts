@@ -1,6 +1,13 @@
 import type { PageContent, DocumentChunk, ExtractedTable, VectorizedChunk } from "./types";
 import type { ChunkMetadata } from "./types";
-import { buildDocumentTree, joinPages, renderSubtree, type DocumentNode } from "../document-tree";
+import {
+    buildDocumentTree,
+    joinPages,
+    renderSubtree,
+    unescapeBlockMarkers,
+    type DocumentNode,
+    type PageBreak,
+} from "../document-tree";
 import { estimateCounter, type TokenCounter } from "./tokenizer";
 import {
     auxiliaryRequestFields,
@@ -155,6 +162,16 @@ export function stripStoredContextHeader(content: string): string {
     return content.slice(breakAt + 2);
 }
 
+/**
+ * A stored chunk's text as the document has it, for quoting it or finding
+ * it in the document: the breadcrumb dropped, and the backslash taken off a
+ * plain-text line that opens like a heading or a code fence. The index added
+ * both; the document contains neither (see `escapeBlockMarkers`).
+ */
+export function quotableText(content: string): string {
+    return unescapeBlockMarkers(stripStoredContextHeader(content));
+}
+
 // ---------------------------------------------------------------------------
 // Tree → units
 // ---------------------------------------------------------------------------
@@ -163,6 +180,33 @@ export function stripStoredContextHeader(content: string): string {
 interface Unit {
     text: string;
     ancestors: string[];
+    /** The page the unit's text starts on. */
+    page: number;
+    /** The later pages a unit's text runs onto, as offsets into `text`; see `PageBreak`. */
+    pageBreaks?: PageBreak[];
+}
+
+/** The page at `at` characters into a unit's text. */
+function pageAtOffset(unit: Unit, at: number): number {
+    let page = unit.page;
+    for (const pageBreak of unit.pageBreaks ?? []) {
+        if (pageBreak.at > at) break;
+        page = pageBreak.page;
+    }
+    return page;
+}
+
+/**
+ * Text bound for one retrieval chunk, and the page that text starts on.
+ *
+ * The page travels with the text rather than being looked up from the
+ * section afterwards: a section is everything under one heading, and in a
+ * document with no headings (which is what an OCR engine or a PDF text layer
+ * returns) that is the whole document, so a section-level page stamped every
+ * chunk of a 600-page book with page 1.
+ */
+interface Piece {
+    text: string;
     page: number;
 }
 
@@ -192,7 +236,12 @@ function collectUnits(
 
         if (child.children.length === 0) {
             const text = child.raw.trim();
-            if (text.length > 0) out.push({ text, ancestors, page: child.page });
+            if (text.length > 0) {
+                // Trimming the front moves every offset in the text back.
+                const trimmed = child.raw.length - child.raw.trimStart().length;
+                const pageBreaks = child.pageBreaks?.map(b => ({ ...b, at: b.at - trimmed }));
+                out.push({ text, ancestors, page: child.page, pageBreaks });
+            }
             continue;
         }
 
@@ -208,10 +257,13 @@ function collectUnits(
     }
 }
 
-/** Consecutive units sharing an ancestor path — the merge-peers grouping. */
+/**
+ * Consecutive units sharing an ancestor path — the merge-peers grouping. A
+ * section can run for hundreds of pages, so it has no page of its own; each
+ * piece cut from it carries one.
+ */
 interface Section {
     ancestors: string[];
-    page: number;
     units: Unit[];
 }
 
@@ -224,29 +276,32 @@ function groupIntoSections(units: Unit[]): Section[] {
             open.units.push(unit);
             continue;
         }
-        sections.push({ ancestors: unit.ancestors, page: unit.page, units: [unit] });
+        sections.push({ ancestors: unit.ancestors, units: [unit] });
     }
     return sections;
 }
 
 /**
  * Pack units into pieces up to `budgetTokens`, merging neighbours and
- * splitting only a unit that exceeds the budget on its own.
+ * splitting only a unit that exceeds the budget on its own. A piece is on
+ * the page its first unit starts on; a piece split out of a unit, on the
+ * page at its own first character.
  */
 function packUnits(
     units: Unit[],
     budgetTokens: number,
     overlapTokens: number,
     config: ResolvedConfig
-): string[] {
+): Piece[] {
     const { tokens } = config;
-    const pieces: string[] = [];
+    const pieces: Piece[] = [];
     let open: string[] = [];
+    let openPage = 1;
     let openTokens = 0;
 
     const flush = () => {
         if (open.length === 0) return;
-        pieces.push(open.join("\n"));
+        pieces.push({ text: open.join("\n"), page: openPage });
         open = [];
         openTokens = 0;
     };
@@ -267,11 +322,12 @@ function packUnits(
                 tokens,
                 budgetTokens
             ))
-                pieces.push(piece);
+                pieces.push({ text: piece.text, page: pageAtOffset(unit, piece.start) });
             continue;
         }
 
         if (openTokens + unitTokens > budgetTokens) flush();
+        if (open.length === 0) openPage = unit.page;
         open.push(unit.text);
         openTokens += unitTokens;
     }
@@ -280,13 +336,13 @@ function packUnits(
 }
 
 /** Group already-sized pieces into parents up to the parent budget. */
-function packPieces(pieces: string[], budgetTokens: number, tokens: TokenCounter): string[][] {
-    const groups: string[][] = [];
-    let open: string[] = [];
+function packPieces(pieces: Piece[], budgetTokens: number, tokens: TokenCounter): Piece[][] {
+    const groups: Piece[][] = [];
+    let open: Piece[] = [];
     let openTokens = 0;
 
     for (const piece of pieces) {
-        const pieceTokens = tokens.count(piece);
+        const pieceTokens = tokens.count(piece.text);
         if (open.length > 0 && openTokens + pieceTokens > budgetTokens) {
             groups.push(open);
             open = [];
@@ -321,9 +377,11 @@ export async function chunkDocument(
     for (const section of groupIntoSections(units)) {
         const childPieces = packUnits(section.units, cfg.childMaxTokens, cfg.overlapTokens, cfg);
         for (const group of packPieces(childPieces, cfg.parentMaxTokens, cfg.tokens)) {
-            const children: DocumentChunk[] = group.map((childContent, index) => {
+            // Each chunk is on the page its own text starts on: a child on
+            // its piece's page, a parent on its first child's.
+            const children: DocumentChunk[] = group.map((piece, index) => {
                 const metadata: ChunkMetadata = {
-                    pageNumber: section.page,
+                    pageNumber: piece.page,
                     chunkIndex: index,
                     totalChunksInPage: group.length,
                     isTable: false,
@@ -331,11 +389,11 @@ export async function chunkDocument(
                     ancestors: section.ancestors,
                     structurePath: section.ancestors.join(CRUMB) || undefined,
                 };
-                return finishChunk(childContent, "text", metadata, cfg);
+                return finishChunk(piece.text, "text", metadata, cfg);
             });
 
             const parentMetadata: ChunkMetadata = {
-                pageNumber: section.page,
+                pageNumber: group[0]!.page,
                 chunkIndex: 0,
                 totalChunksInPage: 0,
                 isTable: false,
@@ -343,7 +401,12 @@ export async function chunkDocument(
                 ancestors: section.ancestors,
                 structurePath: section.ancestors.join(CRUMB) || undefined,
             };
-            const parent = finishChunk(group.join("\n"), "text", parentMetadata, cfg);
+            const parent = finishChunk(
+                group.map(piece => piece.text).join("\n"),
+                "text",
+                parentMetadata,
+                cfg
+            );
             parent.children = children;
             chunks.push(parent);
         }
@@ -499,18 +562,22 @@ async function generateTableDescription(
 // Size-based splitting — the fallback for a single oversized unit
 // ---------------------------------------------------------------------------
 
+/**
+ * Cut `text` into overlapping pieces. Each piece reports the offset in
+ * `text` at which it starts, which is how it finds its page.
+ */
 function splitWithOverlap(
     text: string,
     maxChars: number,
     overlapChars: number,
     tokens?: TokenCounter,
     budgetTokens?: number
-): string[] {
+): { text: string; start: number }[] {
     if (text.length <= maxChars) {
-        return [text];
+        return [{ text, start: 0 }];
     }
 
-    const chunks: string[] = [];
+    const chunks: { text: string; start: number }[] = [];
     let start = 0;
     let cutAtLine = false;
 
@@ -546,7 +613,9 @@ function splitWithOverlap(
             }
         }
 
-        let piece = text.slice(start, end).trim();
+        const slice = text.slice(start, end);
+        let piece = slice.trim();
+        const pieceStart = start + (slice.length - slice.trimStart().length);
 
         // The character budget is an approximation of the token budget. When a
         // real counter says the piece still overflows, walk the end back by
@@ -565,7 +634,7 @@ function splitWithOverlap(
         }
 
         if (piece.length > 0) {
-            chunks.push(piece);
+            chunks.push({ text: piece, start: pieceStart });
         }
 
         // The last chunk reached the end of the text: stop. Stepping back by

@@ -108,6 +108,9 @@ jest.mock("~/app/employer/tools/growth/prospects/_screens/SegmentScreen", () => 
 jest.mock("~/app/employer/tools/growth/prospects/_screens/SourcesScreen", () => ({
     SourcesScreen: mockProbe("prospects-sources"),
 }));
+jest.mock("~/app/employer/tools/growth/prospects/_screens/NewSegmentsScreen", () => ({
+    NewSegmentsScreen: mockProbe("prospects-new-segments"),
+}));
 
 // The provider loads segments and looks for a live run; answer both without
 // a network so the tabs' counts come from a known segment.
@@ -166,6 +169,8 @@ describe("growthScreenFor", () => {
         ["/prospects/runs", { key: "prospects-runs" }],
         ["/prospects/segment", { key: "prospects-segment" }],
         ["/prospects/sources", { key: "prospects-sources" }],
+        ["/prospects/new", { key: "prospects-new-segments" }],
+        ["/prospects/new?h=handoff-key", { key: "prospects-new-segments" }],
     ])("%s", (path, expected) => {
         expect(growthScreenFor(path)).toEqual(expected);
     });
@@ -271,6 +276,11 @@ describe("GrowthTool", () => {
         expect(
             screen.getByRole("button", { name: "Segment: Fulfilment operators. Switch segment" })
         ).toHaveTextContent("Fulfilment operators");
+    });
+
+    it("opens the New segments review at /prospects/new, the key left in the query", async () => {
+        await mount("/prospects/new?h=handoff-key");
+        expect(currentScreen()).toBe("prospects-new-segments");
     });
 
     it("says so for a path it has no screen for", async () => {

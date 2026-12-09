@@ -28,8 +28,26 @@ export interface ViewerHighlight {
     nonce: number;
 }
 
-/** Characters dropped from BOTH needle and haystack before matching. */
-const MARKER_CHARS = new Set(["*", "`", "_", "#", "~", "|", ">", "“", "”", "‘", "’", '"', "'"]);
+/**
+ * Characters dropped from BOTH needle and haystack before matching. The
+ * backslash is Markdown's escape (`\#`, `\*`), which a renderer consumes too.
+ */
+const MARKER_CHARS = new Set([
+    "*",
+    "`",
+    "_",
+    "#",
+    "~",
+    "|",
+    ">",
+    "\\",
+    "“",
+    "”",
+    "‘",
+    "’",
+    '"',
+    "'",
+]);
 
 interface CharMapEntry {
     node: Text;

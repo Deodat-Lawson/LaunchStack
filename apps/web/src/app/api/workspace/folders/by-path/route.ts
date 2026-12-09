@@ -5,19 +5,24 @@
  * the documents inside it — or as an implied ancestor — has no `category` row
  * for `/api/workspace/folders/[categoryId]/access` to point at. This route
  * takes the path instead: GET answers for stored and implied folders alike;
- * PUT stores the folder first when it has to (`folders.manage`), then
- * behaves exactly like the id-addressed route.
+ * PUT and PATCH store the folder first when they have to (manage level on
+ * the path), then PUT behaves exactly like the id-addressed route.
  *
- *   GET /api/workspace/folders/by-path?path=Finance%2FQ3
- *   PUT /api/workspace/folders/by-path  { path, visibility, grants }
+ *   GET   /api/workspace/folders/by-path?path=Finance%2FQ3
+ *   PUT   /api/workspace/folders/by-path  { path, visibility, grants }
+ *   PATCH /api/workspace/folders/by-path  { path, add?, set?, remove? }
  */
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { requireWorkspacePermission } from "~/lib/require-workspace-context";
-import { FolderAccessSchema } from "~/lib/validation";
-import { getFolderAccessByPath, setFolderAccessByPath } from "~/server/workspace/folder-access";
+import { FolderAccessSchema, FolderShareChangeSchema } from "~/lib/validation";
+import {
+    changeFolderPeopleByPath,
+    getFolderAccessByPath,
+    setFolderAccessByPath,
+} from "~/server/workspace/folder-access";
 import { parseJsonBody, workspaceErrorResponse } from "~/server/workspace/http";
 import { requestTranslator } from "~/i18n/server";
 
@@ -52,5 +57,23 @@ export async function PUT(request: Request) {
         return NextResponse.json(await setFolderAccessByPath(ctx.data, path, input));
     } catch (error) {
         return workspaceErrorResponse(error, "[workspace/folders/by-path PUT]", request);
+    }
+}
+
+/**
+ * Add people without resending everyone. Answers with the folder and every
+ * row beneath it the caller sees, as the lists would now load them, and who
+ * was added, raised and removed (`ShareChange`). Same checks as PUT.
+ */
+export async function PATCH(request: Request) {
+    const ctx = await requireWorkspacePermission("documents.read");
+    if (!ctx.success) return ctx.response;
+    const body = await parseJsonBody(request, FolderShareChangeSchema);
+    if (!body.success) return body.response;
+    const { path, ...input } = body.data;
+    try {
+        return NextResponse.json(await changeFolderPeopleByPath(ctx.data, path, input));
+    } catch (error) {
+        return workspaceErrorResponse(error, "[workspace/folders/by-path PATCH]", request);
     }
 }

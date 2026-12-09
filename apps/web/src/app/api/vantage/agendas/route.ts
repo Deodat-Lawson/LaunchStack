@@ -1,5 +1,5 @@
 // GET  /api/vantage/agendas?week=YYYY-MM-DD — that week's agenda (null when none), plus the list
-// POST /api/vantage/agendas — prepare: { weekStart? } → draft for that week (default by the Thursday rule)
+// POST /api/vantage/agendas — retired in favor of canonical weekly reviews
 import type { NextRequest } from "next/server";
 
 import {
@@ -11,18 +11,19 @@ import {
     parseIsoDate,
 } from "@launchstack/pipelines/vantage";
 
-import { error, firstIssue, handleVantageError, json, readBody, vantageContext } from "../_http";
-import { PrepareSchema } from "../_schemas";
-import { prepareWeek } from "~/server/vantage/service";
-import { localeOfRequest } from "~/i18n/server";
-import { refuseAtAiAllowance } from "~/server/ai-usage/refusal";
-import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
+import { listVisibleLegacyAgendas, visibleLegacyAgenda } from "~/server/vantage/legacy-agenda-list";
+
+import { error, handleVantageError, json, vantageContext, say } from "../_http";
 
 export const maxDuration = 120;
 
 export async function GET(request: NextRequest) {
     const auth = await vantageContext();
     if (!auth.ok) return auth.response;
+    if (!auth.ctx.can("documents.read"))
+        return error(say(request, "legacySourceAccessUnavailable"), 403, {
+            code: "legacy_report_forbidden",
+        });
     try {
         const weekParam = request.nextUrl.searchParams.get("week");
         const week =
@@ -30,8 +31,17 @@ export async function GET(request: NextRequest) {
                 ? weekStartOf(parseIsoDate(weekParam)!)
                 : defaultAgendaWeek(new Date());
         const [agenda, agendas] = await Promise.all([
-            getAgendaByWeek({ companyId: auth.ctx.companyId, weekStart: week }),
-            listAgendas({ companyId: auth.ctx.companyId }),
+            getAgendaByWeek({ companyId: auth.ctx.companyId, weekStart: week }).then(agenda =>
+                visibleLegacyAgenda(auth.ctx, agenda)
+            ),
+            listVisibleLegacyAgendas(auth.ctx, 26, (beforeWeek, limit) =>
+                listAgendas({
+                    companyId: auth.ctx.companyId,
+                    creatorUserId: auth.ctx.userId,
+                    beforeWeek,
+                    limit,
+                })
+            ),
         ]);
         return json({ week, agenda, agendas });
     } catch (err) {
@@ -42,24 +52,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
     const auth = await vantageContext();
     if (!auth.ok) return auth.response;
-    try {
-        const parsed = PrepareSchema.safeParse(await readBody(request));
-        if (!parsed.success) return error(firstIssue(parsed.error.issues, request), 400);
-        const weekStart = parsed.data.weekStart
-            ? weekStartOf(parseIsoDate(parsed.data.weekStart)!)
-            : defaultAgendaWeek(new Date());
-        const aiUse = { feature: "vantage", userId: auth.ctx.userId } as const;
-        const refused = await refuseAtAiAllowance(
-            auth.ctx.companyId,
-            aiUse.userId,
-            localeOfRequest(request)
-        );
-        if (refused) return refused;
-        const agenda = await withWorkspaceChatModels(auth.ctx.companyId, aiUse, () =>
-            prepareWeek({ companyId: auth.ctx.companyId, userId: auth.ctx.userId, weekStart })
-        );
-        return json({ agenda }, 201);
-    } catch (err) {
-        return handleVantageError("POST prepare", err, request);
-    }
+    if (!auth.ctx.can("documents.edit"))
+        return error(say(request, "legacyMutationForbidden"), 403, { code: "forbidden" });
+    return error(say(request, "canonicalWeeklyReviewRequired"), 410, {
+        code: "canonical_weekly_review_required",
+    });
 }

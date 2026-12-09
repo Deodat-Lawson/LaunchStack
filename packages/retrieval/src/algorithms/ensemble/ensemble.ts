@@ -1,5 +1,4 @@
 import { EnsembleRetriever } from "langchain/retrievers/ensemble";
-import { BM25Retriever } from "@langchain/community/retrievers/bm25";
 import type { BaseRetriever } from "@langchain/core/retrievers";
 import { createEmbeddingModel } from "@launchstack/llm/embeddings";
 import { resolveEmbeddingIndex } from "@launchstack/llm/embeddings";
@@ -10,18 +9,21 @@ import {
     createMultiDocVectorRetriever,
 } from "../vector";
 import {
+    ChunkBM25Retriever,
     createDocumentBM25Retriever,
     createCompanyBM25Retriever,
     createMultiDocBM25Retriever,
     getDocumentChunks,
     getCompanyChunks,
     getMultiDocChunks,
-    chunksToDocuments,
+    loadCompanyCorpus,
 } from "../bm25";
 import { createNeo4jGraphRetriever, shouldUseNeo4jRetriever, createGraphRetriever } from "../graph";
 import { getEnsembleConfig } from "./config";
+import { fuse, startOtherLegs, type OtherLegs } from "./started-legs";
 import type {
     SearchResult,
+    ChunkRow,
     DocumentSearchOptions,
     CompanySearchOptions,
     DocumentScope,
@@ -77,24 +79,21 @@ export function createEmbeddingsForIndex(indexKey?: string): EmbeddingsProvider 
     return createEmbeddingModel(resolveEmbeddingIndex(indexKey));
 }
 
-export async function createDocumentEnsembleRetriever(
+function documentLegs(
     options: DocumentSearchOptions,
-    embeddings?: EmbeddingsProvider
-): Promise<EnsembleRetriever> {
-    const { documentId, companyId, topK = DEFAULT_TOP_K, filters } = options;
-    const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
-    const candidateK = topK * RERANK_CANDIDATE_MULTIPLIER;
-
-    const bm25Retriever = await createDocumentBM25Retriever(documentId, candidateK);
-    const vectorRetriever = createDocumentVectorRetriever(
-        documentId,
-        emb,
-        resolveEmbeddingIndex(options.embeddingIndexKey),
-        candidateK,
-        filters
-    );
-
-    const retrievers: BaseRetriever[] = [bm25Retriever, vectorRetriever];
+    emb: EmbeddingsProvider,
+    candidateK: number
+): OtherLegs {
+    const { documentId, companyId, filters } = options;
+    const legs: BaseRetriever[] = [
+        createDocumentVectorRetriever(
+            documentId,
+            emb,
+            resolveEmbeddingIndex(options.embeddingIndexKey),
+            candidateK,
+            filters
+        ),
+    ];
     let weights = options.weights ?? DEFAULT_WEIGHTS_2;
 
     if (isGraphRetrievalEnabled() && companyId != null) {
@@ -103,25 +102,22 @@ export async function createDocumentEnsembleRetriever(
             topK: candidateK,
         });
         if (graphRetriever) {
-            retrievers.push(graphRetriever);
+            legs.push(graphRetriever);
             weights = options.weights ?? DEFAULT_WEIGHTS_3;
         }
     }
 
     const notesLegs = getEnsembleConfig().notesLegs;
     if (notesLegs) {
-        const notesRetriever = notesLegs.createDocumentLeg(
-            documentId,
-            emb,
-            Math.min(candidateK, NOTES_MAX_CANDIDATES)
+        legs.push(
+            notesLegs.createDocumentLeg(documentId, emb, Math.min(candidateK, NOTES_MAX_CANDIDATES))
         );
-        retrievers.push(notesRetriever);
         weights = [...weights, NOTES_DEFAULT_WEIGHT];
     }
 
     const factsLegs = getEnsembleConfig().factsLegs;
     if (factsLegs && companyId != null) {
-        retrievers.push(
+        legs.push(
             factsLegs.createDocumentLeg(
                 documentId,
                 companyId,
@@ -131,30 +127,27 @@ export async function createDocumentEnsembleRetriever(
         weights = [...weights, FACTS_DEFAULT_WEIGHT];
     }
 
-    return new EnsembleRetriever({ retrievers, weights });
+    return { legs, weights };
 }
 
-export async function createCompanyEnsembleRetriever(
+function companyLegs(
     options: CompanySearchOptions,
-    embeddings?: EmbeddingsProvider
-): Promise<EnsembleRetriever> {
+    emb: EmbeddingsProvider,
+    candidateK: number
+): OtherLegs {
     // The scope reaches every leg: a chunk the caller may not read is never
     // a candidate, whichever retriever would have surfaced it.
-    const { companyId, topK = 10, filters, scope } = options;
-    const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
-    const candidateK = topK * RERANK_CANDIDATE_MULTIPLIER;
-
-    const bm25Retriever = await createCompanyBM25Retriever(companyId, candidateK, scope);
-    const vectorRetriever = createCompanyVectorRetriever(
-        companyId,
-        emb,
-        resolveEmbeddingIndex(options.embeddingIndexKey),
-        candidateK,
-        filters,
-        scope
-    );
-
-    const retrievers: BaseRetriever[] = [bm25Retriever, vectorRetriever];
+    const { companyId, filters, scope } = options;
+    const legs: BaseRetriever[] = [
+        createCompanyVectorRetriever(
+            companyId,
+            emb,
+            resolveEmbeddingIndex(options.embeddingIndexKey),
+            candidateK,
+            filters,
+            scope
+        ),
+    ];
     let weights = options.weights ?? DEFAULT_WEIGHTS_2;
 
     if (isGraphRetrievalEnabled()) {
@@ -163,52 +156,50 @@ export async function createCompanyEnsembleRetriever(
             scope,
         });
         if (graphRetriever) {
-            retrievers.push(graphRetriever);
+            legs.push(graphRetriever);
             weights = options.weights ?? DEFAULT_WEIGHTS_3;
         }
     }
 
     const notesLegs = getEnsembleConfig().notesLegs;
     if (notesLegs) {
-        const notesRetriever = notesLegs.createCompanyLeg(
-            companyId,
-            emb,
-            Math.min(candidateK, NOTES_MAX_CANDIDATES),
-            scope
+        legs.push(
+            notesLegs.createCompanyLeg(
+                companyId,
+                emb,
+                Math.min(candidateK, NOTES_MAX_CANDIDATES),
+                scope
+            )
         );
-        retrievers.push(notesRetriever);
         weights = [...weights, NOTES_DEFAULT_WEIGHT];
     }
 
     const factsLegs = getEnsembleConfig().factsLegs;
     if (factsLegs) {
-        retrievers.push(
+        legs.push(
             factsLegs.createCompanyLeg(companyId, Math.min(candidateK, FACTS_MAX_CANDIDATES), scope)
         );
         weights = [...weights, FACTS_DEFAULT_WEIGHT];
     }
 
-    return new EnsembleRetriever({ retrievers, weights });
+    return { legs, weights };
 }
 
-export async function createMultiDocEnsembleRetriever(
+function multiDocLegs(
     options: MultiDocSearchOptions,
-    embeddings?: EmbeddingsProvider
-): Promise<EnsembleRetriever> {
-    const { documentIds, companyId, topK = DEFAULT_TOP_K, filters } = options;
-    const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
-    const candidateK = topK * RERANK_CANDIDATE_MULTIPLIER;
-
-    const bm25Retriever = await createMultiDocBM25Retriever(documentIds, candidateK);
-    const vectorRetriever = createMultiDocVectorRetriever(
-        documentIds,
-        emb,
-        resolveEmbeddingIndex(options.embeddingIndexKey),
-        candidateK,
-        filters
-    );
-
-    const retrievers: BaseRetriever[] = [bm25Retriever, vectorRetriever];
+    emb: EmbeddingsProvider,
+    candidateK: number
+): OtherLegs {
+    const { documentIds, companyId, filters } = options;
+    const legs: BaseRetriever[] = [
+        createMultiDocVectorRetriever(
+            documentIds,
+            emb,
+            resolveEmbeddingIndex(options.embeddingIndexKey),
+            candidateK,
+            filters
+        ),
+    ];
     let weights = options.weights ?? DEFAULT_WEIGHTS_2;
 
     if (isGraphRetrievalEnabled() && companyId != null) {
@@ -217,25 +208,26 @@ export async function createMultiDocEnsembleRetriever(
             topK: candidateK,
         });
         if (graphRetriever) {
-            retrievers.push(graphRetriever);
+            legs.push(graphRetriever);
             weights = options.weights ?? DEFAULT_WEIGHTS_3;
         }
     }
 
     const notesLegs = getEnsembleConfig().notesLegs;
     if (notesLegs) {
-        const notesRetriever = notesLegs.createMultiDocLeg(
-            documentIds,
-            emb,
-            Math.min(candidateK, NOTES_MAX_CANDIDATES)
+        legs.push(
+            notesLegs.createMultiDocLeg(
+                documentIds,
+                emb,
+                Math.min(candidateK, NOTES_MAX_CANDIDATES)
+            )
         );
-        retrievers.push(notesRetriever);
         weights = [...weights, NOTES_DEFAULT_WEIGHT];
     }
 
     const factsLegs = getEnsembleConfig().factsLegs;
     if (factsLegs && companyId != null) {
-        retrievers.push(
+        legs.push(
             factsLegs.createMultiDocLeg(
                 documentIds,
                 companyId,
@@ -245,7 +237,40 @@ export async function createMultiDocEnsembleRetriever(
         weights = [...weights, FACTS_DEFAULT_WEIGHT];
     }
 
-    return new EnsembleRetriever({ retrievers, weights });
+    return { legs, weights };
+}
+
+export async function createDocumentEnsembleRetriever(
+    options: DocumentSearchOptions,
+    embeddings?: EmbeddingsProvider
+): Promise<EnsembleRetriever> {
+    const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
+    const candidateK = (options.topK ?? DEFAULT_TOP_K) * RERANK_CANDIDATE_MULTIPLIER;
+    const lexical = await createDocumentBM25Retriever(options.documentId, candidateK);
+    const { legs, weights } = documentLegs(options, emb, candidateK);
+    return new EnsembleRetriever({ retrievers: [lexical, ...legs], weights });
+}
+
+export async function createCompanyEnsembleRetriever(
+    options: CompanySearchOptions,
+    embeddings?: EmbeddingsProvider
+): Promise<EnsembleRetriever> {
+    const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
+    const candidateK = (options.topK ?? 10) * RERANK_CANDIDATE_MULTIPLIER;
+    const lexical = await createCompanyBM25Retriever(options.companyId, candidateK, options.scope);
+    const { legs, weights } = companyLegs(options, emb, candidateK);
+    return new EnsembleRetriever({ retrievers: [lexical, ...legs], weights });
+}
+
+export async function createMultiDocEnsembleRetriever(
+    options: MultiDocSearchOptions,
+    embeddings?: EmbeddingsProvider
+): Promise<EnsembleRetriever> {
+    const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
+    const candidateK = (options.topK ?? DEFAULT_TOP_K) * RERANK_CANDIDATE_MULTIPLIER;
+    const lexical = await createMultiDocBM25Retriever(options.documentIds, candidateK);
+    const { legs, weights } = multiDocLegs(options, emb, candidateK);
+    return new EnsembleRetriever({ retrievers: [lexical, ...legs], weights });
 }
 
 /**
@@ -283,8 +308,16 @@ export async function documentEnsembleSearch(
     );
 
     try {
-        const retriever = await createDocumentEnsembleRetriever(options, embeddings);
-        const results = await retriever.getRelevantDocuments(query);
+        const candidateK = topK * RERANK_CANDIDATE_MULTIPLIER;
+        const started = startOtherLegs(query, () =>
+            documentLegs(
+                options,
+                embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey),
+                candidateK
+            )
+        );
+        const lexical = await createDocumentBM25Retriever(documentId, candidateK);
+        const results = await fuse(query, lexical, started);
 
         console.log(
             `[EnsembleSearch] Found ${results.length} candidates for document ${documentId} (topK=${topK}, graph=${graphEnabled ? "ON" : "OFF"})`
@@ -322,8 +355,17 @@ export async function companyEnsembleSearch(
     embeddings?: EmbeddingsProvider
 ): Promise<SearchResult[]> {
     const { companyId, topK = 10, scope } = options;
+    const candidateK = topK * RERANK_CANDIDATE_MULTIPLIER;
 
-    const chunks = await getCompanyChunks(companyId, scope);
+    const started = startOtherLegs(query, () =>
+        companyLegs(
+            options,
+            embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey),
+            candidateK
+        )
+    );
+    // The corpus loads once: the emptiness check and the lexical leg share it.
+    const chunks = await loadCompanyCorpus(companyId, scope);
     if (chunks.length === 0) {
         console.log(`[EnsembleSearch] No chunks for company ${companyId}, skipping search`);
         return [];
@@ -336,8 +378,8 @@ export async function companyEnsembleSearch(
     );
 
     try {
-        const retriever = await createCompanyEnsembleRetriever(options, embeddings);
-        const results = await retriever.getRelevantDocuments(query);
+        const lexical = new ChunkBM25Retriever({ chunks, searchScope: "company", k: candidateK });
+        const results = await fuse(query, lexical, started);
 
         console.log(
             `[EnsembleSearch] Found ${results.length} candidates for company ${companyId} (topK=${topK}, graph=${graphEnabled ? "ON" : "OFF"})`
@@ -358,7 +400,7 @@ export async function companyEnsembleSearch(
         return mergeSiblingChunks(reranked).slice(0, topK);
     } catch (error) {
         console.error("[EnsembleSearch] Company search error:", error);
-        return fallbackBM25Search(query, "company", { companyId, scope }, topK);
+        return fallbackBM25Search(query, "company", { companyId, scope }, topK, chunks);
     }
 }
 
@@ -381,8 +423,16 @@ export async function multiDocEnsembleSearch(
     );
 
     try {
-        const retriever = await createMultiDocEnsembleRetriever(options, embeddings);
-        const results = await retriever.getRelevantDocuments(query);
+        const candidateK = topK * RERANK_CANDIDATE_MULTIPLIER;
+        const started = startOtherLegs(query, () =>
+            multiDocLegs(
+                options,
+                embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey),
+                candidateK
+            )
+        );
+        const lexical = await createMultiDocBM25Retriever(documentIds, candidateK);
+        const results = await fuse(query, lexical, started);
 
         console.log(
             `[EnsembleSearch] Found ${results.length} candidates from ${documentIds.length} documents (topK=${topK}, graph=${graphEnabled ? "ON" : "OFF"})`
@@ -529,29 +579,43 @@ async function rerankResults(query: string, results: SearchResult[]): Promise<Se
     }
 }
 
+interface FallbackIds {
+    documentId?: number;
+    companyId?: number;
+    documentIds?: number[];
+    /** The caller's document scope — the fallback must not widen the corpus. */
+    scope?: DocumentScope;
+}
+
+async function loadFallbackCorpus(
+    scope: SearchScope,
+    ids: FallbackIds
+): Promise<ChunkRow[] | undefined> {
+    if (scope === "document" && ids.documentId !== undefined) {
+        return getDocumentChunks(ids.documentId);
+    }
+    if (scope === "company" && ids.companyId !== undefined) {
+        return getCompanyChunks(ids.companyId, ids.scope);
+    }
+    if (scope === "multi-document" && ids.documentIds?.length) {
+        return getMultiDocChunks(ids.documentIds);
+    }
+    return undefined;
+}
+
 async function fallbackBM25Search(
     query: string,
     scope: SearchScope,
-    ids: {
-        documentId?: number;
-        companyId?: number;
-        documentIds?: number[];
-        /** The caller's document scope — the fallback must not widen the corpus. */
-        scope?: DocumentScope;
-    },
-    topK: number
+    ids: FallbackIds,
+    topK: number,
+    /** The corpus, when the search already loaded it. */
+    loaded?: ChunkRow[]
 ): Promise<SearchResult[]> {
     console.warn(`[EnsembleSearch] Falling back to BM25-only search for ${scope}`);
 
     try {
-        let chunks;
-        if (scope === "document" && ids.documentId !== undefined) {
-            chunks = await getDocumentChunks(ids.documentId);
-        } else if (scope === "company" && ids.companyId !== undefined) {
-            chunks = await getCompanyChunks(ids.companyId, ids.scope);
-        } else if (scope === "multi-document" && ids.documentIds?.length) {
-            chunks = await getMultiDocChunks(ids.documentIds);
-        } else {
+        const chunks = loaded ?? (await loadFallbackCorpus(scope, ids));
+        if (!chunks) {
             return [];
         }
 
@@ -559,8 +623,7 @@ async function fallbackBM25Search(
             return [];
         }
 
-        const docs = chunksToDocuments(chunks, scope);
-        const retriever = BM25Retriever.fromDocuments(docs, { k: topK });
+        const retriever = new ChunkBM25Retriever({ chunks, searchScope: scope, k: topK });
         const results = await retriever.getRelevantDocuments(query);
 
         return results.map(doc => ({

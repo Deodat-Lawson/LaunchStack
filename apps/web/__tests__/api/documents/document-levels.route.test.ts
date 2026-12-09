@@ -116,6 +116,9 @@ const access = (
     governingPath: null,
     ownAudience: false,
     principalCount: 0,
+    principals: [],
+    reachIn: false,
+    grantedBy: null,
 });
 
 beforeEach(() => {

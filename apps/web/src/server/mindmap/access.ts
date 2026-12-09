@@ -116,6 +116,9 @@ export function draftAccessFrom(map: DraftRef, folder: ItemAccess, authUserId: s
             governingPath: null,
             ownAudience: true,
             principalCount: 1,
+            principals: [],
+            reachIn: false,
+            grantedBy: null,
         };
     }
     if (!creator) return { ...folder, ownAudience: false };
@@ -229,6 +232,9 @@ const NO_FOLDER: ItemAccess = {
     governingPath: null,
     ownAudience: true,
     principalCount: 0,
+    principals: [],
+    reachIn: false,
+    grantedBy: null,
 };
 
 /** Access views for a list of drafts, keyed by id, from one read of the folder facts. */

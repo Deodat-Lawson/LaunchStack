@@ -143,8 +143,10 @@ export interface ShapeDef {
     chromeless?: boolean;
     /**
      * Kept in the registry so existing documents render, but not offered in
-     * the palette: another tile with the same silhouette carries this shape's
-     * keywords (the diamond is the decision, the cylinder is the database).
+     * the palette, the "Change shape" menu or the inspector's shape list.
+     * Either another tile with the same silhouette carries this shape's
+     * keywords (the diamond is the decision, the cylinder is the database),
+     * or the shape cannot be placed by itself at all (a group).
      */
     paletteHidden?: boolean;
     /**
@@ -1475,6 +1477,11 @@ const CONTAINERS: ShapeDef[] = [
         minSize: { w: 20, h: 20 },
         container: true,
         chromeless: true,
+        // A group is made from a selection (⌘G), never placed: an empty one
+        // is removed the moment it is written (`containers.ts`), so its tile
+        // in the library placed nothing, and "Change shape › Group" turned a
+        // box into something that then vanished.
+        paletteHidden: true,
         geometry: (w, h) => ({
             path: poly([
                 [0, 0],
@@ -1488,7 +1495,9 @@ const CONTAINERS: ShapeDef[] = [
         id: "frame",
         name: "Frame",
         category: "Containers",
-        keywords: ["board", "section", "area", "artboard"],
+        // "group": the group itself is not offered (see above), and someone
+        // searching the library for one wants a container they can place.
+        keywords: ["board", "section", "area", "artboard", "group"],
         defaultSize: { w: 420, h: 300 },
         minSize: { w: 60, h: 60 },
         container: true,
@@ -1605,6 +1614,17 @@ export function shapeHoldsText(id: string): boolean {
 export function shapeTextBox(id: string, w: number, h: number): Rect {
     const d = shapeDef(id);
     return d.textBox ? d.textBox(w, h) : insetBox(w, h);
+}
+
+/**
+ * Whether the shape's label sits wholly outside its own box at that size: a
+ * caption (under an actor's stick figure, under an interface's circle, over a
+ * frame) rather than words the box holds. No size of the shape makes room
+ * for a caption, so nothing that fits a box to its label sizes one by it.
+ */
+export function labelIsCaption(id: string, w: number, h: number): boolean {
+    const box = shapeTextBox(id, w, h);
+    return box.y >= h || box.y + box.h <= 0 || box.x >= w || box.x + box.w <= 0;
 }
 
 export function shapePorts(id: string): readonly Exclude<PortId, "auto">[] {

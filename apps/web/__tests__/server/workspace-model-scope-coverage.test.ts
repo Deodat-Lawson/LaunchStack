@@ -54,7 +54,7 @@ const SCANNED = [
  * entity extraction) from the same scope.
  */
 const CHAT_CALL =
-    /\b(resolveConfiguredChatModel|resolveConfiguredChatRoute|resolveChatModel|resolveAgentChatModel|resolveChatRoute|generateStructured|invokeToolStructured|invokeStructured|getConfiguredPublicChatConfig|getPublicChatConfig|getChatModelsConfig|describeChatError|resolveAuxiliaryModel)\s*\(/;
+    /\b(resolveConfiguredChatModel|resolveConfiguredChatRoute|resolveChatModel|resolveAgentChatModel|resolveChatRoute|generateStructured|invokeToolStructured|invokeStructured|getConfiguredPublicChatConfig|getPublicChatConfig|getChatModelsConfig|describeChatError|resolveAuxiliaryModel|resolver)\s*\(/;
 
 type Coverage =
     /** Runs only inside these entry points, each of which enters the workspace's scope. */
@@ -151,11 +151,40 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         "apps/web/src/server/company-profile/service.ts",
         "every build runs in after(); each callback enters the workspace itself"
     ),
+    self(
+        "apps/web/src/server/vantage/weekly-review-service.ts",
+        "all generation and Judge stages enter workspace scope"
+    ),
     [
-        "apps/web/src/server/vantage/service.ts",
+        "apps/web/src/server/vantage/weekly-review-generation-effort.ts",
         {
-            scopedBy: [`${API}/vantage/agendas/route.ts`],
-            note: "POST prepareWeek; overview and triage resolve no model",
+            scopedBy: ["apps/web/src/server/vantage/weekly-review-service.ts"],
+            note: "Generation reads reasoning capabilities inside the review owner's workspace scope",
+        },
+    ],
+    self(
+        "apps/web/src/server/vantage/v2/model-journal.ts",
+        "decomposition resolves and invokes the model inside the accepted brief owner's workspace"
+    ),
+    [
+        "apps/web/src/server/vantage/v2/task-model.ts",
+        {
+            scopedBy: ["apps/web/src/server/vantage/v2/worker.ts"],
+            note: "the queued task enters the owner's workspace scope inside the Inngest step",
+        },
+    ],
+    [
+        "apps/web/src/server/vantage/weekly-review-topic-run.ts",
+        {
+            scopedBy: ["apps/web/src/server/vantage/weekly-review-service.ts"],
+            note: "digest and exploration providers resolve inside the canonical run scope",
+        },
+    ],
+    [
+        "apps/web/src/server/vantage/document-digest-provider.ts",
+        {
+            scopedBy: ["apps/web/src/server/vantage/weekly-review-service.ts"],
+            note: "the digest resolver is called within workspace scope",
         },
     ],
     [
@@ -213,6 +242,10 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
     ],
 
     // --- Studio tools (feature packages + pipelines) ------------------------
+    self(
+        `${API}/prospects/segments/draft/route.ts`,
+        "POST: draftSegmentsWithUsage on a model resolved inside withWorkspaceChatModels, after the allowance check"
+    ),
     [
         "packages/tools/src/llm.ts",
         {
@@ -417,6 +450,8 @@ const PROSPECT_ROWS = [
     `${PROSPECTS}/segments/[id]/route.ts`,
     `${PROSPECTS}/segments/[id]/confirm/route.ts`,
     `${PROSPECTS}/segments/[id]/derive/route.ts`,
+    `${PROSPECTS}/segments/batch/route.ts`,
+    `${PROSPECTS}/places/check/route.ts`,
     `${PROSPECTS}/sources/route.ts`,
     `${PROSPECTS}/sources/[id]/route.ts`,
 ];
@@ -481,14 +516,12 @@ const NO_MODEL_CALL: Record<string, string> = {
         "renders a finished explanation to markdown and uploads it with the repo-explainer barrel's pure helpers",
     [`${API}/repo-workspaces/route.ts`]:
         "parseGitHubUrl from the repo-explainer barrel; queues repo-workspace/sync.requested, which calls no model",
-    [`${API}/vantage/overview/route.ts`]:
-        "loadOverview reads rows; only prepareWeek (vantage/agendas) resolves a model",
-    [`${API}/vantage/triage/route.ts`]:
-        "loadTriage reads rows; only prepareWeek (vantage/agendas) resolves a model",
     [`${API}/accelerators/programs/[id]/similar/route.ts`]:
         "loadSimilarCompanies reads the stored org profile and past companies and embeds the profile with the env-configured embedding endpoint; no chat model",
     "apps/worker/src/main.ts":
         "builds the scheduler to run its loop (tick, dispatch outbox, reconciler): SQL and event sends only. A run's agent phases execute in schedulerRun's steps, which enter the scope",
+    "apps/worker/src/ports/notes.ts":
+        "rehydrates note anchors and embeds notes; it imports the chunker only for quotableText, a pure string helper, and never chunks or resolves a chat model",
 };
 
 /**

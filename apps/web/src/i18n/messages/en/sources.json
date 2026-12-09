@@ -32,7 +32,8 @@
     "backToAll": "Back to all folders",
     "empty": "Nothing here. <add>Add a source</add>.",
     "selectedAsContext": "<b>{count}</b> <dim>selected as context</dim>",
-    "clear": "clear"
+    "clear": "clear",
+    "sharedFrom": "from {name}"
   },
   "railCommands": {
     "workspaceNav": "Workspace",

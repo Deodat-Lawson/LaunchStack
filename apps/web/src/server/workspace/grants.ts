@@ -18,6 +18,7 @@ import {
 import type { WorkspaceContext } from "~/lib/require-workspace-context";
 import {
     grantLevelAtLeast,
+    grantLevelRank,
     isBuiltinRole,
     isGrantLevel,
     isPrincipalType,
@@ -55,7 +56,7 @@ export interface GrantView {
     authUserId: string | null;
 }
 
-type PrincipalRef = { principalType: string; principalId: string };
+export type PrincipalRef = { principalType: string; principalId: string };
 
 export const grantKey = (g: PrincipalRef): string => `${g.principalType}:${g.principalId}`;
 
@@ -277,6 +278,119 @@ export function diffGrants(
     }
     for (const e of existing) if (!desiredKeys.has(grantKey(e))) diff.removed.push(e);
     return diff;
+}
+
+/** What one "add these people" request asks for (`planPeopleChange`). */
+export interface PeopleChangeInput {
+    /** Give these principals access; one that already has a lower level is raised, never lowered. */
+    add?: readonly GrantInput[];
+    /** Put an existing grant at exactly this level (Undo of a raise); principals with no grant are ignored. */
+    set?: readonly GrantInput[];
+    /** Take these principals' grants away. */
+    remove?: readonly PrincipalRef[];
+}
+
+export interface PeopleChangePlan extends GrantDiff {
+    /** The `changed` entries an `add` raised: what Undo puts back with `set`. */
+    raised: GrantDiff["changed"];
+}
+
+function rankOf(level: string): number {
+    return isGrantLevel(level) ? grantLevelRank(level) : -1;
+}
+
+/**
+ * The grant writes an add / set / remove request comes to, against the grants
+ * the item has now. Pure. Principals the request does not mention keep their
+ * grants as they are — unlike `diffGrants`, which replaces the whole set.
+ * Applied in order: add, then set, then remove.
+ */
+export function planPeopleChange(
+    existing: readonly GrantRow[],
+    input: PeopleChangeInput
+): PeopleChangePlan {
+    const existingByKey = new Map(existing.map(e => [grantKey(e), e]));
+    /** The level each principal ends at; absent once removed. */
+    const final = new Map<string, { ref: PrincipalRef; level: string }>(
+        existing.map(e => [grantKey(e), { ref: e, level: e.level }])
+    );
+    const added = new Map<string, GrantInput>();
+    const raisedKeys = new Set<string>();
+
+    for (const grant of input.add ?? []) {
+        const key = grantKey(grant);
+        const current = final.get(key);
+        if (current && rankOf(current.level) >= rankOf(grant.level)) continue;
+        final.set(key, { ref: grant, level: grant.level });
+        if (existingByKey.has(key)) raisedKeys.add(key);
+        else added.set(key, grant);
+    }
+    for (const grant of input.set ?? []) {
+        const key = grantKey(grant);
+        if (!existingByKey.has(key)) continue;
+        final.set(key, { ref: grant, level: grant.level });
+        raisedKeys.delete(key);
+    }
+    for (const ref of input.remove ?? []) {
+        const key = grantKey(ref);
+        final.delete(key);
+        added.delete(key);
+        raisedKeys.delete(key);
+    }
+
+    const plan: PeopleChangePlan = {
+        added: [...added.values()],
+        changed: [],
+        removed: [],
+        raised: [],
+    };
+    for (const row of existing) {
+        const key = grantKey(row);
+        const end = final.get(key);
+        if (!end) {
+            plan.removed.push(row);
+            continue;
+        }
+        if (end.level === row.level || !isGrantLevel(end.level)) continue;
+        const change = {
+            id: row.id,
+            principalType: row.principalType,
+            principalId: row.principalId,
+            from: row.level,
+            to: end.level,
+        };
+        plan.changed.push(change);
+        if (raisedKeys.has(key)) plan.raised.push(change);
+    }
+    return plan;
+}
+
+/** The grants an item ends with once `diff` is written over `existing`. */
+export function grantsAfter(
+    existing: readonly GrantRow[],
+    diff: GrantDiff
+): (PrincipalRef & { level: string })[] {
+    const removed = new Set(diff.removed.map(r => r.id));
+    const changed = new Map(diff.changed.map(c => [c.id, c.to]));
+    return [
+        ...existing
+            .filter(e => !removed.has(e.id))
+            .map(e => ({
+                principalType: e.principalType,
+                principalId: e.principalId,
+                level: changed.get(e.id) ?? e.level,
+            })),
+        ...diff.added,
+    ];
+}
+
+/** A remove list in the form grants are stored: role slugs normalised, ids trimmed. */
+export function normalizePrincipalRefs(refs: readonly PrincipalRef[]): PrincipalRef[] {
+    return refs.map(r => ({
+        principalType: r.principalType,
+        principalId:
+            r.principalType === "role" ? normalizeRoleSlug(r.principalId) : r.principalId.trim(),
+    }));
 }
 
 // ---------------------------------------------------------------------------

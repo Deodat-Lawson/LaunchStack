@@ -39,6 +39,8 @@ export interface EvidenceDto {
     visibility: VantageVisibility;
     tags: string[];
     createdAt: string;
+    /** Present on evidence-inbox responses for the current viewer. */
+    canEdit?: boolean;
 }
 
 export interface MetricDefinitionDto {
@@ -64,6 +66,7 @@ export interface MetricObservationDto {
 }
 
 export interface TopicDto {
+    contentVersion: number;
     id: string;
     agendaId: string;
     position: number;
@@ -113,6 +116,7 @@ export interface AgendaSummaryDto {
 }
 
 export interface CommitmentDto {
+    contentVersion: number;
     id: string;
     agendaId: string | null;
     topicId: string | null;
@@ -126,6 +130,8 @@ export interface CommitmentDto {
     shared: boolean;
     resolvedAt: string | null;
     createdAt: string;
+    /** Present on commitment-ledger reads for the current viewer. */
+    canEdit?: boolean;
 }
 
 export interface DeadlineDto {

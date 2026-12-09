@@ -88,6 +88,21 @@ describe("createLangchainAgentPort", () => {
         expect(ai.tool_calls?.[0]).toMatchObject({ id: "c1", name: "lookup", args: { q: "x" } });
     });
 
+    it("forwards cancellation and fences a response after abort", async () => {
+        const { resolved, captured } = fakeResolved(new AIMessage({ content: "late response" }));
+        const port = createLangchainAgentPort(resolved);
+        const controller = new AbortController();
+        const request = port.respond({
+            system: "sys",
+            transcript: [],
+            tools: TOOLS,
+            signal: controller.signal,
+        });
+        expect(captured.options?.signal).toBe(controller.signal);
+        controller.abort();
+        await expect(request).rejects.toMatchObject({ name: "AbortError" });
+    });
+
     it("binds tool specs in OpenAI function format", async () => {
         const { resolved, captured } = fakeResolved(new AIMessage({ content: "" }));
         const port = createLangchainAgentPort(resolved);

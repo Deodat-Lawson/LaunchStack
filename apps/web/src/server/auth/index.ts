@@ -62,6 +62,7 @@ import { workspaceAccessTokenClaims, workspacePostLogin } from "~/server/mcp/oau
 import { accountLinkingHooks } from "./account-linking";
 import { deviceSessionPlugins } from "./device-sessions";
 import { sendAuthEmail } from "./email";
+import { normalizeJwtSessionSigningError } from "./jwt-session-error";
 import { enabledSocialProviders, microsoftSignInConfig, oidcSignInConfig } from "./providers";
 
 // process.env directly, not ~/env — the same trade the middleware's own DB
@@ -230,7 +231,7 @@ function mcpPlugins(db: Parameters<typeof workspacePostLogin>[0]) {
     const availability = mcpAvailability();
     if (!availability.enabled) return [];
     return [
-        jwt(),
+        normalizeJwtSessionSigningError(jwt()),
         mcp({
             resource: availability.resource,
             loginPage: "/signin",

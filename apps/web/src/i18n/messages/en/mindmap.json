@@ -867,7 +867,8 @@
   "canvas": {
     "frameTitle": "Frame",
     "dropImage": "Drop an image",
-    "bendHint": "Drag to reroute · double-click to remove the bend"
+    "bendHint": "Drag to reroute · double-click to remove the bend",
+    "unlock": "Unlock"
   },
   "viewer": {
     "opening": "Opening…"

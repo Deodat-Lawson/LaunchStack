@@ -17,13 +17,24 @@ export interface PrincipalSearch {
     roles: { slug: string; name: string }[];
 }
 
-const LIMIT = 20;
+/** How many of each kind a search returns unless asked for more. */
+export const DEFAULT_PRINCIPAL_LIMIT = 20;
+/** The most a caller may ask for: enough to load a whole workspace's directory once. */
+export const MAX_PRINCIPAL_LIMIT = 500;
 
 function likePattern(query: string): string {
     return `%${query.replace(/[\\%_]/g, m => `\\${m}`)}%`;
 }
 
-export async function searchPrincipals(ctx: WorkspaceContext, q: string): Promise<PrincipalSearch> {
+export async function searchPrincipals(
+    ctx: WorkspaceContext,
+    q: string,
+    limit: number = DEFAULT_PRINCIPAL_LIMIT
+): Promise<PrincipalSearch> {
+    const cap = Math.min(
+        Math.max(Math.trunc(limit) || DEFAULT_PRINCIPAL_LIMIT, 1),
+        MAX_PRINCIPAL_LIMIT
+    );
     const query = q.trim().slice(0, 100);
     const pattern = query ? likePattern(query) : null;
     const lower = query.toLowerCase();
@@ -48,7 +59,7 @@ export async function searchPrincipals(ctx: WorkspaceContext, q: string): Promis
                 )
             )
             .orderBy(asc(users.name))
-            .limit(LIMIT),
+            .limit(cap),
         db
             .select({ id: workspaceGroups.id, name: workspaceGroups.name })
             .from(workspaceGroups)
@@ -59,7 +70,7 @@ export async function searchPrincipals(ctx: WorkspaceContext, q: string): Promis
                 )
             )
             .orderBy(asc(workspaceGroups.name))
-            .limit(LIMIT),
+            .limit(cap),
         db
             .select({ slug: workspaceRoles.slug, name: workspaceRoles.name })
             .from(workspaceRoles)
@@ -70,7 +81,7 @@ export async function searchPrincipals(ctx: WorkspaceContext, q: string): Promis
                 )
             )
             .orderBy(asc(workspaceRoles.name))
-            .limit(LIMIT),
+            .limit(cap),
     ]);
 
     const builtins = BUILTIN_ROLES.map(slug => ({ slug, name: roleLabel(slug) })).filter(
@@ -85,6 +96,6 @@ export async function searchPrincipals(ctx: WorkspaceContext, q: string): Promis
             email: u.email,
         })),
         groups: groupRows.map(g => ({ id: Number(g.id), name: g.name })),
-        roles: [...builtins, ...customRows].slice(0, LIMIT),
+        roles: [...builtins, ...customRows].slice(0, cap),
     };
 }

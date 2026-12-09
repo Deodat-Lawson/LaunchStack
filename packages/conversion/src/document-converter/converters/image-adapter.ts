@@ -15,6 +15,7 @@ import type {
     IngestionProvider,
 } from "../../types";
 import { getStoragePort } from "@launchstack/runtime";
+import { escapeBlockMarkers } from "../../document-tree";
 import { availableOcrEngines, type OcrEngine } from "../../ocr-processing/provider-order";
 import type { NormalizedDocument } from "../../ocr-processing/types";
 
@@ -210,7 +211,12 @@ export class ImageAdapter implements SourceAdapter {
                 pages: [
                     {
                         pageNumber: 1,
-                        textBlocks: text.length > 0 ? [text] : ["[No text detected in image]"],
+                        // Tesseract reads plain text: a line that opens with
+                        // "# " is not a heading (see escapeBlockMarkers).
+                        textBlocks:
+                            text.length > 0
+                                ? [escapeBlockMarkers(text)]
+                                : ["[No text detected in image]"],
                         tables: [] as never[],
                     },
                 ],

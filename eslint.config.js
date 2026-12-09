@@ -204,6 +204,8 @@ const eslintConfig = [
             // The accelerator scraper's local Python venv (git-ignored) can
             // ship Playwright's JS driver, which is not ours to lint.
             "services/accelerator-scraper/.venv/**",
+            // Disposable local runs and their fixture scripts are outside the workspace.
+            "test-output/**",
             // Generated migration SQL + drizzle journal/snapshots.
             "**/drizzle/**",
             "**/next-env.d.ts",
@@ -244,7 +246,10 @@ const eslintConfig = [
         languageOptions: {
             parser: tsParser,
             parserOptions: {
-                project: true,
+                // Share TypeScript's document registry across the workspace
+                // projects so monolithic lint fits the CI heap budget.
+                projectService: true,
+                tsconfigRootDir: __dirname,
             },
         },
 

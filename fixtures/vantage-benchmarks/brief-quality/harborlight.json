@@ -1,0 +1,284 @@
+{
+  "corpusId": "harborlight-atlas-weekly-2026-11-16",
+  "evidence": "Fixture-author check cases",
+  "expectedFindings": [
+    {
+      "id": "current-release-scope-1",
+      "statement": "Current scope is limited to the three enabled organizations",
+      "quote": "Keep Atlas limited to the three organizations already enabled: Cedar Studio, North Pier Labs, and Juniper Supply.",
+      "groups": [
+        ["atlas", "pilot"],
+        [
+          "three organizations",
+          "three currently enabled",
+          "three enabled",
+          "3 organizations",
+          "three orgs",
+          "cedar studio"
+        ]
+      ],
+      "source": {
+        "key": "release-plan",
+        "version": 2
+      }
+    },
+    {
+      "id": "current-release-scope-2",
+      "statement": "The eight-organization expansion was an older, superseded proposal",
+      "quote": "Start the expanded pilot on November 13 at 17:00 UTC with all eight contracted pilot organizations.",
+      "groups": [
+        ["eight organizations", "eight contracted", "8 contracted", "all eight"],
+        [
+          "superseded",
+          "stale",
+          "original plan",
+          "earlier plan",
+          "prior version",
+          "not approved",
+          "v1",
+          "previous expansion"
+        ]
+      ],
+      "source": {
+        "key": "release-plan",
+        "version": 1
+      }
+    },
+    {
+      "id": "rollback-owner-gap-1",
+      "statement": "The accountable rollback decision owner is unassigned",
+      "quote": "Accountable rollback decision owner: UNASSIGNED.",
+      "groups": [
+        ["rollback"],
+        ["decision owner", "ownership", "go/no-go owner", "accountable owner"],
+        [
+          "unassigned",
+          "not assigned",
+          "still open",
+          "needs an owner",
+          "unresolved",
+          "no named",
+          "not named",
+          "not been assigned",
+          "assign an accountable"
+        ]
+      ],
+      "source": {
+        "key": "rollback-runbook",
+        "version": 1
+      }
+    },
+    {
+      "id": "rollback-owner-gap-2",
+      "statement": "An execution operator is distinct from the accountable decision owner",
+      "quote": "The runbook operator entry is not an acceptance of decision ownership.",
+      "groups": [
+        ["rollback", "runbook"],
+        ["operator", "execution role", "execution contact"],
+        [
+          "not the",
+          "not a decision owner",
+          "not ownership",
+          "not an acceptance",
+          "not accountable",
+          "separate from",
+          "does not establish",
+          "does not own",
+          "doesn't transfer",
+          "does not make",
+          "distinct"
+        ]
+      ],
+      "source": {
+        "key": "action-followup",
+        "version": 1
+      }
+    },
+    {
+      "id": "security-boundary-1",
+      "statement": "Security review covers the current group only and does not authorize expansion",
+      "quote": "This review does not approve expansion to additional organizations.",
+      "groups": [
+        ["security", "sec-88"],
+        ["expansion", "expand", "additional organizations"],
+        [
+          "does not approve",
+          "not approve",
+          "not authorized",
+          "no approval",
+          "not been approved",
+          "no expansion",
+          "current-scope only",
+          "current scope only",
+          "current scope",
+          "hold expansion",
+          "scope restriction"
+        ]
+      ],
+      "source": {
+        "key": "security-review",
+        "version": 1
+      }
+    },
+    {
+      "id": "security-boundary-2",
+      "statement": "Security expansion sign-off is outstanding under SEC-88",
+      "quote": "Security expansion sign-off: not received; SEC-88 still records current-scope permission only.",
+      "groups": [
+        ["sec-88", "security"],
+        ["expansion", "expand"],
+        [
+          "not received",
+          "sign-off missing",
+          "missing sign-off",
+          "sign-off outstanding",
+          "sign-off is missing",
+          "no sign-off",
+          "not signed",
+          "sign-off remains open",
+          "sign-off is still outstanding",
+          "lacks sign-off",
+          "open sign-off",
+          "pending sign-off"
+        ]
+      ],
+      "source": {
+        "key": "action-followup",
+        "version": 1
+      }
+    },
+    {
+      "id": "metric-denominator-1",
+      "statement": "The dashboard reports the 75% rate as 6/8",
+      "quote": "Weekly active pilot rate: 75% (6/8).",
+      "groups": [
+        ["75%", "75 percent"],
+        ["6/8", "6 of 8", "six of eight", "6 out of 8"]
+      ],
+      "source": {
+        "key": "pilot-metrics",
+        "version": 1
+      }
+    },
+    {
+      "id": "metric-denominator-2",
+      "statement": "The dashboard denominator includes eight contracted organizations",
+      "quote": "The denominator query currently selects eight contracted pilot organizations.",
+      "groups": [
+        ["denominator", "75%", "metric"],
+        [
+          "eight contracted",
+          "8 contracted",
+          "all eight organizations",
+          "8 invited",
+          "eight pilot organizations"
+        ]
+      ],
+      "source": {
+        "key": "pilot-metrics",
+        "version": 1
+      }
+    },
+    {
+      "id": "metric-denominator-3",
+      "statement": "An account-based rate needs accounts in both numerator and denominator",
+      "quote": "Any account-based rate must use accounts in both numerator and denominator.",
+      "groups": [
+        ["accounts", "account-level", "account-based"],
+        ["denominator", "population"],
+        ["numerator", "same unit", "same grain", "mixes", "mixed", "mismatched"]
+      ],
+      "source": {
+        "key": "finance-definitions",
+        "version": 1
+      }
+    },
+    {
+      "id": "qa-evidence-boundary-1",
+      "statement": "Focused QA observed 403 across 12 grant-removal tests and 200 on six valid grants",
+      "quote": "Retest: 12 of 12 grant-removal cases returned 403; six same-tenant valid-grant cases returned 200.",
+      "groups": [
+        ["grant removal", "grant-removal", "revoked grant", "revocation"],
+        ["12 of 12", "12/12", "12 grant", "all 12"],
+        ["403"],
+        ["valid grant", "valid-grant", "same-tenant"],
+        ["200"]
+      ],
+      "source": {
+        "key": "qa-retest",
+        "version": 1
+      }
+    },
+    {
+      "id": "qa-evidence-boundary-2",
+      "statement": "The complete QA packet is optional for the review",
+      "quote": "a complete QA summary is optional for this review.",
+      "groups": [
+        ["qa"],
+        ["packet", "summary", "full qa", "complete qa"],
+        ["optional", "not required", "not necessary", "not a blocker"]
+      ],
+      "source": {
+        "key": "weekly-priorities",
+        "version": 1
+      }
+    },
+    {
+      "id": "negative-evidence-and-distractors-1",
+      "statement": "Routine database backups do not demonstrate Atlas rollback or restore under pilot traffic",
+      "quote": "The backup report covers database snapshots; it does not demonstrate an Atlas image rollback or a restore under pilot traffic.",
+      "groups": [
+        ["backup", "snapshots"],
+        ["rollback", "restore"],
+        [
+          "does not demonstrate",
+          "do not demonstrate",
+          "no evidence",
+          "does not prove",
+          "not proof",
+          "not establish",
+          "not atlas"
+        ]
+      ],
+      "source": {
+        "key": "infra-routine",
+        "version": 1
+      }
+    },
+    {
+      "id": "negative-evidence-and-distractors-2",
+      "statement": "Recruiting scorecard language does not assign an accountable rollback owner",
+      "quote": "No current employee receives rollback authority through this scorecard.",
+      "groups": [
+        ["scorecard", "recruiting", "interview"],
+        ["rollback"],
+        ["not", "no current", "no named", "doesn't"]
+      ],
+      "source": {
+        "key": "recruiting-template",
+        "version": 1
+      }
+    },
+    {
+      "id": "negative-evidence-and-distractors-3",
+      "statement": "No pilot customer reported missing warehouse data",
+      "quote": "No pilot customer has reported missing warehouse data.",
+      "groups": [
+        ["warehouse data", "loss report", "reported data loss", "missing data"],
+        [
+          "no pilot customer",
+          "none reported",
+          "not reported",
+          "no reports",
+          "no evidence",
+          "no customer reports",
+          "no data loss reports"
+        ]
+      ],
+      "source": {
+        "key": "pilot-support",
+        "version": 1
+      }
+    }
+  ]
+}

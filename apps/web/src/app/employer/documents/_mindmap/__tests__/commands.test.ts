@@ -10,6 +10,7 @@ import {
     deleteSelection,
     distributeSelection,
     duplicateSelection,
+    fitNodeToText,
     flipSelection,
     groupSelection,
     matchSize,
@@ -28,6 +29,7 @@ import {
     toggleLock,
     translateNodes,
     ungroupSelection,
+    unlockNode,
 } from "../model/commands";
 import { activePage, graphIndex, nodeById } from "../model/doc";
 import { createDoc, createEdge, createNode, createPage } from "../model/factory";
@@ -333,6 +335,28 @@ describe("styling", () => {
         toggleLock(store);
         expect(page(store).nodes.every(n => !n.locked)).toBe(true);
     });
+
+    it("unlocks one shape by id and selects it, leaving the rest locked", () => {
+        // What a press on a padlock does. A locked shape cannot be selected
+        // on the canvas, and `toggleLock` only acts on the selection.
+        const store = storeWith({
+            nodes: [node("a", { locked: true }), node("b", { locked: true }), node("c")],
+        });
+        unlockNode(store, "a");
+        expect(page(store).nodes.map(n => n.locked)).toEqual([false, true, false]);
+        expect(store.selectedNodeIds()).toEqual(["a"]);
+        store.undo();
+        expect(page(store).nodes.map(n => n.locked)).toEqual([true, true, false]);
+    });
+
+    it("does nothing, and records nothing to undo, for a shape that is not locked", () => {
+        const store = storeWith({ nodes: [node("a"), node("b", { locked: true })] });
+        unlockNode(store, "a");
+        unlockNode(store, "missing");
+        expect(store.getState().canUndo).toBe(false);
+        expect(store.selectedNodeIds()).toEqual([]);
+        expect(page(store).nodes.map(n => n.locked)).toEqual([false, true]);
+    });
 });
 
 describe("transforms", () => {
@@ -538,5 +562,33 @@ describe("search", () => {
     it("returns nothing for an empty query", () => {
         const store = storeWith({ nodes: [node("a", { text: "x" })] });
         expect(searchDoc(store.getState().doc, "   ")).toEqual([]);
+    });
+});
+
+describe("fit to text", () => {
+    const words = "Customer service desk, weekdays only, nine to five, closed on public holidays";
+
+    it("grows a box to hold its label", () => {
+        const store = storeWith({ nodes: [node("box", { text: words })] });
+        fitNodeToText(store, ["box"]);
+        expect(page(store).nodes[0]!.h).toBeGreaterThan(50);
+    });
+
+    it("leaves alone a shape whose label is a caption outside it", () => {
+        // An actor's figure was stretched to 85 x 220 by the caption under
+        // it, and a frame gained a few px with every use.
+        const drawn = (["uml-actor", "uml-interface", "frame"] as const).map(shape => ({
+            ...createNode({ shape, x: 0, y: 0, text: words }),
+            id: shape,
+        }));
+        const store = storeWith({ nodes: drawn });
+        fitNodeToText(
+            store,
+            drawn.map(n => n.id)
+        );
+        for (const was of drawn) {
+            const now = page(store).nodes.find(n => n.id === was.id)!;
+            expect([was.id, now.w, now.h]).toEqual([was.id, was.w, was.h]);
+        }
     });
 });

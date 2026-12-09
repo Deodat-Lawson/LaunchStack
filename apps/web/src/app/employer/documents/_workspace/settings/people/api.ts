@@ -9,6 +9,8 @@
 
 import type { GrantLevel, MembershipStatus, PrincipalType } from "~/lib/authz/permissions";
 
+import type { ShareChange, ShareRows } from "../../types";
+
 export interface Member {
     id: number;
     authUserId: string;
@@ -167,6 +169,24 @@ export interface GrantInput {
     level: GrantLevel;
 }
 
+/** One principal to take off an item (`remove`), with no level. */
+export interface PrincipalRef {
+    principalType: PrincipalType;
+    principalId: string;
+}
+
+/**
+ * Add-only change to who has an item (the row's Share box and its Undo):
+ * `add` gives access without lowering anyone who already has more, `set`
+ * puts exact levels back on existing grants, `remove` takes access away.
+ * Nothing else about the item changes.
+ */
+export interface ShareChangeInput {
+    add?: GrantInput[];
+    set?: GrantInput[];
+    remove?: PrincipalRef[];
+}
+
 export interface FolderAccess {
     folder: { id: number; name: string };
     visibility: "workspace" | "restricted";
@@ -176,6 +196,8 @@ export interface FolderAccess {
     inheritsFrom: InheritedAudience;
     owner: OwnerRef | null;
     workspaceName: string;
+    /** On a save's answer: the rows the change touched, as the rail draws them. */
+    rows?: ShareRows;
 }
 
 export interface DocumentAccess {
@@ -187,6 +209,8 @@ export interface DocumentAccess {
     inheritsFrom: InheritedAudience & { folder: string | null };
     owner: OwnerRef | null;
     workspaceName: string;
+    /** On a save's answer: the rows the change touched, as the rail draws them. */
+    rows?: ShareRows;
 }
 
 /** How long a public link lasts, counted from now: until it is turned off (null), 7 or 30 days. */
@@ -497,6 +521,18 @@ export const peopleApi = {
                 method: "PUT",
                 body: json(body),
             }),
+        /** Add people to a file (or take them off again): only the change is sent. */
+        changeDocumentPeople: (documentId: number, body: ShareChangeInput) =>
+            request<ShareChange>(`/api/workspace/documents/${documentId}/access`, {
+                method: "PATCH",
+                body: json(body),
+            }),
+        /** Add people to a folder by path (or take them off again): only the change is sent. */
+        changeFolderPeople: (path: string, body: ShareChangeInput) =>
+            request<ShareChange>(`/api/workspace/folders/by-path`, {
+                method: "PATCH",
+                body: JSON.stringify({ path, ...body }),
+            }),
         /** The file's public link, whether the caller may change it, and the workspace switch. */
         publicLink: (documentId: number) =>
             request<PublicLinkState>(`/api/workspace/documents/${documentId}/public-link`),
@@ -517,6 +553,7 @@ export const peopleApi = {
             request<PublicLinkState>(`/api/workspace/documents/${documentId}/public-link`, {
                 method: "DELETE",
             }),
-        principals: (q: string) => request<Principals>(`/api/workspace/principals${query({ q })}`),
+        principals: (q: string, limit?: number) =>
+            request<Principals>(`/api/workspace/principals${query({ q, limit })}`),
     },
 };

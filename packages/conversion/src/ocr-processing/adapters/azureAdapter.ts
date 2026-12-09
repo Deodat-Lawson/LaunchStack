@@ -13,6 +13,7 @@ import type {
 } from "../types";
 import { getStoragePort } from "@launchstack/runtime";
 import { PDFDocument } from "pdf-lib";
+import { escapeBlockMarkers } from "../../document-tree";
 import { getOcrConfig } from "../config";
 import type { AzureDocumentModel } from "../config-types";
 
@@ -160,6 +161,35 @@ function retryAfterMs(response: Response): number | undefined {
 
 function sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/** Roles of page furniture: printed on every page, never part of the reading text. */
+const PAGE_FURNITURE_ROLES = new Set(["pageHeader", "pageFooter", "pageNumber"]);
+
+/** Markdown for the roles Azure gives headings, as its own Markdown output writes them. */
+const HEADING_MARKERS = new Map([
+    ["title", "#"],
+    ["sectionHeading", "##"],
+]);
+
+/**
+ * One paragraph as a Markdown block, or undefined when it is not reading text.
+ *
+ * Paragraph roles are the only structure an OCR'd page has, so a title becomes
+ * an H1 and a section heading an H2. Every other paragraph is plain text and
+ * is escaped, so a line that only looks like Markdown (the `# SPARQL` comment
+ * in a code listing) stays a paragraph instead of becoming every later
+ * chunk's section.
+ */
+function paragraphToMarkdown(paragraph: { content: string; role?: string }): string | undefined {
+    const text = paragraph.content.trim();
+    if (!text) return undefined;
+    if (paragraph.role && PAGE_FURNITURE_ROLES.has(paragraph.role)) return undefined;
+
+    const marker = paragraph.role ? HEADING_MARKERS.get(paragraph.role) : undefined;
+    // A Markdown heading is one line; a title read across two lines is joined.
+    if (marker) return `${marker} ${text.replace(/\s+/g, " ")}`;
+    return escapeBlockMarkers(text);
 }
 
 /** One analyze request: a `pages` range (none = the whole file) and what it should return. */
@@ -544,7 +574,9 @@ export class AzureDocumentIntelligenceAdapter implements OCRAdapter {
     }
 
     /**
-     * Extract text blocks for a specific page
+     * A page's reading text as Markdown blocks: headings from paragraph roles,
+     * escaped plain text for the rest, page headers, footers and numbers left
+     * out (see paragraphToMarkdown).
      */
     private extractTextBlocks(analyzeResult: AzureAnalyzeResult, pageNumber: number): string[] {
         const textBlocks: string[] = [];
@@ -555,18 +587,18 @@ export class AzureDocumentIntelligenceAdapter implements OCRAdapter {
                 const isOnPage = paragraph.boundingRegions?.some(
                     region => region.pageNumber === pageNumber
                 );
+                if (!isOnPage) continue;
 
-                if (isOnPage && paragraph.content.trim()) {
-                    textBlocks.push(paragraph.content.trim());
-                }
+                const block = paragraphToMarkdown(paragraph);
+                if (block) textBlocks.push(block);
             }
         } else {
-            // Fall back to lines
+            // Fall back to lines, which carry no roles: all plain text.
             const page = analyzeResult.pages.find(p => p.pageNumber === pageNumber);
             if (page?.lines) {
                 for (const line of page.lines) {
                     if (line.content.trim()) {
-                        textBlocks.push(line.content.trim());
+                        textBlocks.push(escapeBlockMarkers(line.content.trim()));
                     }
                 }
             }

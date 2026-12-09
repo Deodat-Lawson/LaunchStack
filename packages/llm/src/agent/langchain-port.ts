@@ -89,6 +89,7 @@ export function createLangchainAgentPort(resolved: ResolvedChatModel): AgentMode
 
     return {
         async respond({ system, transcript, tools, signal }) {
+            signal?.throwIfAborted();
             const bound = chat.bindTools!(toLangchainTools(tools));
             // The caller's signal goes to the request itself. Without it an
             // agent that was told to stop would only stop after the request
@@ -97,6 +98,7 @@ export function createLangchainAgentPort(resolved: ResolvedChatModel): AgentMode
                 toMessages(system, transcript),
                 signal ? { signal } : undefined
             );
+            signal?.throwIfAborted();
             return {
                 text: modelContentToText((response as { content?: unknown }).content ?? ""),
                 toolCalls: readToolCalls(response),

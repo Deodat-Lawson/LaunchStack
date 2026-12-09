@@ -336,6 +336,163 @@ describe("dragging", () => {
         expect(store.selectedNodeIds()).toEqual([]);
     });
 
+    describe("a locked shape's padlock", () => {
+        // A locked shape takes no pointer, so it could not be selected, and
+        // the lock toggle only acts on the selection: undo was the way back.
+        function lockedRoot() {
+            const doc = sampleDoc();
+            doc.pages[0]!.nodes[0]!.locked = true;
+            const mounted = mount(doc);
+            const root = doc.pages[0]!.nodes[0]!;
+            const at: [number, number] = [root.x + root.w - 9, root.y + 10];
+            const padlock = () => mounted.view.container.querySelector("[data-unlock]");
+            const locked = () => mounted.store.getState().doc.pages[0]!.nodes[0]!.locked;
+            return { ...mounted, svg: svgOf(mounted.view.container), root, at, padlock, locked };
+        }
+
+        /** A click: press on the element, release where it was pressed. */
+        function release(svg: SVGSVGElement, at: [number, number], init: PointerEventInit = {}) {
+            act(() => {
+                svg.dispatchEvent(pointer("pointerup", at[0], at[1], { buttons: 0, ...init }));
+            });
+        }
+
+        it("unlocks the shape on a click, selects it, and takes one undo to lock it again", () => {
+            const { store, view, svg, root, at, padlock, locked } = lockedRoot();
+            expect(view.container.querySelectorAll("[data-unlock]")).toHaveLength(1);
+            expect(padlock()).toHaveAttribute("data-unlock", root.id);
+            // Its tooltip, and its name to a screen reader.
+            expect(padlock()!.querySelector("title")).toHaveTextContent("Unlock");
+
+            pressOn(padlock()!, at);
+            // Decided on release, like any click.
+            expect(locked()).toBe(true);
+            release(svg, at);
+
+            expect(locked()).toBe(false);
+            expect(store.selectedNodeIds()).toEqual([root.id]);
+            expect(padlock()).toBeNull();
+
+            act(() => store.undo());
+            expect(locked()).toBe(true);
+            expect(padlock()).not.toBeNull();
+        });
+
+        it("is painted with its shape, so a box drawn over that corner takes the press", () => {
+            // Drawn with the rest of the chrome, above every shape, it
+            // unlocked a backdrop when the box in front of it was pressed.
+            const { view, doc, root, padlock } = lockedRoot();
+            const later = doc.pages[0]!.nodes[1]!;
+            const before = Node.DOCUMENT_POSITION_FOLLOWING;
+            const own = nodeElement(view.container, root.id);
+            const over = nodeElement(view.container, later.id);
+            expect(own.compareDocumentPosition(padlock()!) & before).toBeTruthy();
+            expect(padlock()!.compareDocumentPosition(over) & before).toBeTruthy();
+            // Not part of the picture: an export leaves it out.
+            expect(padlock()!.closest('[data-export="omit"]')).not.toBeNull();
+        });
+
+        it("leaves the lock alone when the press travels, or is a pan or a right-click", () => {
+            const { svg, at, padlock, locked, store } = lockedRoot();
+
+            pressOn(padlock()!, at);
+            moveAndRelease(svg, [at[0] + 60, at[1] + 30]);
+            expect(locked()).toBe(true);
+
+            // The middle button pans.
+            pressOn(padlock()!, at, { button: 1, buttons: 4 });
+            release(svg, at, { button: 1 });
+            expect(locked()).toBe(true);
+
+            // The right button pans, or opens the canvas's menu.
+            pressOn(padlock()!, at, { button: 2, buttons: 2 });
+            release(svg, at, { button: 2 });
+            expect(locked()).toBe(true);
+
+            // Ctrl and a click is the Mac's right-click; Shift and Cmd add to
+            // the selection. None of them is a click on the padlock.
+            for (const held of [{ ctrlKey: true }, { shiftKey: true }, { metaKey: true }]) {
+                pressOn(padlock()!, at, held);
+                release(svg, at, held);
+                expect(locked()).toBe(true);
+            }
+            expect(store.selectedNodeIds()).toEqual([]);
+            expect(store.getState().canUndo).toBe(false);
+        });
+
+        it("ignores the double-click whose second click lands on the shape it just unlocked", () => {
+            const { svg, view, root, at, padlock, locked, callbacks } = lockedRoot();
+            const shape = () => nodeElement(view.container, root.id);
+            const click = (element: Element) => {
+                pressOn(element, at);
+                release(svg, at);
+            };
+            const dblclick = () =>
+                act(() => {
+                    shape().dispatchEvent(
+                        new MouseEvent("dblclick", {
+                            bubbles: true,
+                            cancelable: true,
+                            clientX: at[0],
+                            clientY: at[1],
+                        })
+                    );
+                });
+
+            // Two clicks on the padlock. The first unlocks; the padlock is
+            // gone, so the second lands on the shape. Only the unlock happens,
+            // however slow the system lets a double-click be.
+            click(padlock()!);
+            expect(locked()).toBe(false);
+            click(shape());
+            dblclick();
+            expect(callbacks.onEditText).not.toHaveBeenCalled();
+
+            // A double-click of its own on the very same spot opens the label.
+            click(shape());
+            click(shape());
+            dblclick();
+            expect(callbacks.onEditText).toHaveBeenCalledWith({ kind: "node", id: root.id });
+        });
+
+        it("does not swallow a double-click on another shape straight after an unlock", () => {
+            const { svg, view, doc, at, padlock, locked, callbacks } = lockedRoot();
+            const other = doc.pages[0]!.nodes[1]!;
+            const there: [number, number] = [other.x + 20, other.y + 20];
+            const otherShape = () => nodeElement(view.container, other.id);
+
+            pressOn(padlock()!, at);
+            release(svg, at);
+            expect(locked()).toBe(false);
+
+            for (let i = 0; i < 2; i++) {
+                pressOn(otherShape(), there);
+                release(svg, there);
+            }
+            act(() => {
+                otherShape().dispatchEvent(
+                    new MouseEvent("dblclick", {
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: there[0],
+                        clientY: there[1],
+                    })
+                );
+            });
+            expect(callbacks.onEditText).toHaveBeenCalledWith({ kind: "node", id: other.id });
+        });
+
+        it("is no target while a tool is armed or the canvas is presenting", () => {
+            const { store, padlock } = lockedRoot();
+            act(() => store.setTool("shape", "process" as never));
+            expect(padlock()).toBeNull();
+            act(() => store.setTool("select"));
+            expect(padlock()).not.toBeNull();
+            act(() => store.setPresenting(true));
+            expect(padlock()).toBeNull();
+        });
+    });
+
     it("draws a connector when dragged out of a port", () => {
         const { store, view, doc } = mount();
         const svg = svgOf(view.container);
@@ -839,5 +996,17 @@ describe("shape palette and toolbar", () => {
         // "Diamond" would still match the toolbar's quick-shape button, so the
         // absence assertion uses a palette-only tile.
         expect(screen.queryByLabelText("Trapezoid")).toBeNull();
+    });
+
+    it("offers no Group tile, which placed nothing; a search for one finds the frame", async () => {
+        // A group is made from a selection (⌘G): the store removes an empty
+        // one as it is written, so the tile armed a tool that drew nothing.
+        const user = userEvent.setup();
+        mountChrome();
+        expect(screen.queryByLabelText("Group")).toBeNull();
+        expect(screen.getAllByLabelText("Swimlane (rows)").length).toBeGreaterThan(0);
+        await user.type(screen.getByPlaceholderText("Search shapes…"), "group");
+        expect(screen.queryByLabelText("Group")).toBeNull();
+        expect(screen.getAllByLabelText("Frame").length).toBeGreaterThan(0);
     });
 });

@@ -39,14 +39,26 @@ import {
     activeMemberPrincipals,
     callerGroupIds,
     diffGrants,
+    grantsAfter,
     hasManageGrant,
+    normalizePrincipalRefs,
+    planPeopleChange,
     principalNames,
     toGrantViews,
     validatePrincipals,
+    type GrantDiff,
     type GrantInput,
     type GrantRow,
     type GrantView,
+    type PeopleChangeInput,
 } from "./grants";
+import {
+    shareRows,
+    sharePrincipalChanges,
+    shareSubject,
+    type ShareChange,
+    type ShareRows,
+} from "./share-change";
 
 export interface FolderAccessView {
     folder: { id: number; name: string };
@@ -202,11 +214,12 @@ export async function getFolderAccessByPath(
     };
 }
 
-export async function setFolderAccessByPath(
-    ctx: WorkspaceContext,
-    rawPath: string,
-    input: { visibility: FolderVisibility; grants: GrantInput[] }
-): Promise<FolderAccessView> {
+/**
+ * The folder's stored row, storing it first when the folder exists only
+ * through its documents (or as an implied ancestor) — the same act as
+ * creating it, so it needs manage level on the path.
+ */
+async function storedFolderByPath(ctx: WorkspaceContext, rawPath: string): Promise<FolderRef> {
     const path = normalizeFolderPath(rawPath);
     let folder = await findFolderByPath(ctx.companyId, path);
     if (!folder) {
@@ -217,43 +230,57 @@ export async function setFolderAccessByPath(
         folder = await findFolderByPath(ctx.companyId, path);
         if (!folder) throw notFound(copy("team.server.errors.folderNotFound"));
     }
+    return folder;
+}
+
+export async function setFolderAccessByPath(
+    ctx: WorkspaceContext,
+    rawPath: string,
+    input: { visibility: FolderVisibility; grants: GrantInput[] }
+): Promise<FolderAccessView & { rows: ShareRows }> {
+    const folder = await storedFolderByPath(ctx, rawPath);
     return setFolderAccess(ctx, folder.id, input);
+}
+
+/** `changeFolderPeople`, addressed by path; stores the folder first when it has no row yet. */
+export async function changeFolderPeopleByPath(
+    ctx: WorkspaceContext,
+    rawPath: string,
+    input: PeopleChangeInput
+): Promise<ShareChange> {
+    const folder = await storedFolderByPath(ctx, rawPath);
+    return changeFolderPeople(ctx, folder.id, input);
 }
 
 // ---------------------------------------------------------------------------
 // Writes
 // ---------------------------------------------------------------------------
 
-export async function setFolderAccess(
+/**
+ * Writes a grant diff — and, for the dialog's save, a change of visibility —
+ * with the audit lines, the "shared with you" notices and the one team-feed
+ * line a save makes. The dialog's PUT and the row's PATCH both write through
+ * here, so they leave the same trail.
+ */
+async function writeFolderAccess(
     ctx: WorkspaceContext,
-    categoryId: number,
-    input: { visibility: FolderVisibility; grants: GrantInput[] }
-): Promise<FolderAccessView> {
-    const folder = await requireVisibleFolder(ctx, categoryId);
-    const [groupIds, existing, currentlyRestricted] = await Promise.all([
-        callerGroupIds(ctx.userPk),
-        folderGrantRows(folder.id),
-        folderRestricted(folder.id),
-    ]);
-
-    if (!(await canManageFolderPath(ctx, folder.name))) {
-        throw forbidden(copy("team.server.errors.notFolderManager"));
-    }
-
-    const desired = await validatePrincipals(ctx.companyId, input.grants);
-    const wantRestricted = input.visibility === "restricted";
-    // Restricting a folder hides it from everyone not granted — the person
-    // doing it included, since no role reads past a restriction.
-    if (wantRestricted && !hasManageGrant(ctx, groupIds, desired)) {
-        throw forbidden(copy("team.server.errors.keepManageGrant"));
-    }
-
-    const diff = diffGrants(existing, desired);
+    folder: FolderRef,
+    diff: GrantDiff,
+    restricted: { from: boolean; to: boolean }
+): Promise<Map<string, string>> {
     const categoryKey = BigInt(folder.id);
+    // Names for the audit sentences: "gave Ada view", not "gave user 7 view".
+    const auditNames = await principalNames(ctx.companyId, [
+        ...diff.added,
+        ...diff.changed,
+        ...diff.removed,
+    ]);
+    const principalNameOf = (ref: { principalType: string; principalId: string }) =>
+        auditNames.get(`${ref.principalType}:${ref.principalId}`) ?? ref.principalId;
 
     await db.transaction(async tx => {
-        if (wantRestricted !== currentlyRestricted) {
-            if (wantRestricted) {
+        if (restricted.to !== restricted.from) {
+            if (restricted.to) {
                 await tx
                     .insert(folderSettings)
                     .values({
@@ -274,20 +301,11 @@ export async function setFolderAccess(
                 targetId: folder.id,
                 detail: {
                     name: folder.name,
-                    from: currentlyRestricted ? "restricted" : "workspace",
-                    to: input.visibility,
+                    from: restricted.from ? "restricted" : "workspace",
+                    to: restricted.to ? "restricted" : "workspace",
                 },
             });
         }
-
-        // Names for the audit sentences: "gave Ada view", not "gave user 7 view".
-        const auditNames = await principalNames(ctx.companyId, [
-            ...diff.added,
-            ...diff.changed,
-            ...diff.removed,
-        ]);
-        const principalNameOf = (ref: { principalType: string; principalId: string }) =>
-            auditNames.get(`${ref.principalType}:${ref.principalId}`) ?? ref.principalId;
 
         for (const grant of diff.added) {
             await tx.insert(folderGrants).values({
@@ -356,9 +374,10 @@ export async function setFolderAccess(
             });
         }
 
-        // The team feed: one line per save, naming what changed.
-        const opened = wantRestricted !== currentlyRestricted && !wantRestricted;
-        const closed = wantRestricted !== currentlyRestricted && wantRestricted;
+        // The team feed: one line per save, naming what changed. A save that
+        // only raised someone's level adds none.
+        const opened = restricted.to !== restricted.from && !restricted.to;
+        const closed = restricted.to !== restricted.from && restricted.to;
         if (opened || diff.added.length > 0 || closed || diff.removed.length > 0) {
             await recordActivity(tx, {
                 companyId: ctx.companyId,
@@ -377,6 +396,89 @@ export async function setFolderAccess(
             });
         }
     });
+    return auditNames;
+}
 
-    return buildView(ctx, folder);
+/**
+ * The dialog's save: the whole grant set and the visibility at once. Answers
+ * with the dialog's view and, in `rows`, the folder and everything in it as
+ * the lists would now load them.
+ */
+export async function setFolderAccess(
+    ctx: WorkspaceContext,
+    categoryId: number,
+    input: { visibility: FolderVisibility; grants: GrantInput[] }
+): Promise<FolderAccessView & { rows: ShareRows }> {
+    const folder = await requireVisibleFolder(ctx, categoryId);
+    const [groupIds, existing, currentlyRestricted] = await Promise.all([
+        callerGroupIds(ctx.userPk),
+        folderGrantRows(folder.id),
+        folderRestricted(folder.id),
+    ]);
+
+    if (!(await canManageFolderPath(ctx, folder.name))) {
+        throw forbidden(copy("team.server.errors.notFolderManager"));
+    }
+
+    const desired = await validatePrincipals(ctx.companyId, input.grants);
+    const wantRestricted = input.visibility === "restricted";
+    // Restricting a folder hides it from everyone not granted — the person
+    // doing it included, since no role reads past a restriction.
+    if (wantRestricted && !hasManageGrant(ctx, groupIds, desired)) {
+        throw forbidden(copy("team.server.errors.keepManageGrant"));
+    }
+
+    const diff = diffGrants(existing, desired);
+    await writeFolderAccess(ctx, folder, diff, { from: currentlyRestricted, to: wantRestricted });
+
+    const [view, rows] = await Promise.all([
+        buildView(ctx, folder),
+        shareRows(ctx, shareSubject(ctx, groupIds), { folderPath: folder.name }),
+    ]);
+    return { ...view, rows };
+}
+
+/**
+ * The row's share box: add people (raising, never lowering, anyone who
+ * already has it), put a raised level back (`set`), or take people away —
+ * leaving everyone else's grant and the visibility as they are. Answers with
+ * the folder and everything in it as the lists would now load them, and who
+ * was added, raised and removed.
+ */
+export async function changeFolderPeople(
+    ctx: WorkspaceContext,
+    categoryId: number,
+    input: PeopleChangeInput
+): Promise<ShareChange> {
+    const folder = await requireVisibleFolder(ctx, categoryId);
+    const [groupIds, existing, restricted] = await Promise.all([
+        callerGroupIds(ctx.userPk),
+        folderGrantRows(folder.id),
+        folderRestricted(folder.id),
+    ]);
+
+    if (!(await canManageFolderPath(ctx, folder.name))) {
+        throw forbidden(copy("team.server.errors.notFolderManager"));
+    }
+
+    // Only the principals being given access are checked: an existing grant
+    // may name a former member, and taking it away must still work.
+    const [add, set] = await Promise.all([
+        validatePrincipals(ctx.companyId, input.add ?? []),
+        validatePrincipals(ctx.companyId, input.set ?? []),
+    ]);
+    const plan = planPeopleChange(existing, {
+        add,
+        set,
+        remove: normalizePrincipalRefs(input.remove ?? []),
+    });
+    // A restricted folder is seen only by its grants; keep one that lets you
+    // manage it.
+    if (restricted && !hasManageGrant(ctx, groupIds, grantsAfter(existing, plan))) {
+        throw forbidden(copy("team.server.errors.keepManageGrant"));
+    }
+
+    const names = await writeFolderAccess(ctx, folder, plan, { from: restricted, to: restricted });
+    const rows = await shareRows(ctx, shareSubject(ctx, groupIds), { folderPath: folder.name });
+    return { ...rows, ...sharePrincipalChanges(plan, names) };
 }

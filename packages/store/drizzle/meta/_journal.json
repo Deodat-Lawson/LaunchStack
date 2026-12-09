@@ -50,6 +50,34 @@
       "when": 1794374547221,
       "tag": "20261111052227_storage_reference_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796515201000,
+      "tag": "20261206000001_vantage_document_digests",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796515202000,
+      "tag": "20261206000002_document_digest_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796515203000,
+      "tag": "20261206000003_digest_input_title",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796515204000,
+      "tag": "20261206000004_document_digest_managed_formats",
+      "breakpoints": true
     }
   ]
 }

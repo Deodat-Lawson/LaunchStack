@@ -1,0 +1,3 @@
+ALTER TABLE "pdr_ai_v2_vantage_weekly_review_provider_attempts" DROP CONSTRAINT "vantage_review_provider_attempt_stage";--> statement-breakpoint
+CREATE UNIQUE INDEX "vantage_review_format_repair_once" ON "pdr_ai_v2_vantage_weekly_review_provider_attempts" USING btree ("run_id") WHERE "pdr_ai_v2_vantage_weekly_review_provider_attempts"."stage"='format_repair';--> statement-breakpoint
+ALTER TABLE "pdr_ai_v2_vantage_weekly_review_provider_attempts" ADD CONSTRAINT "vantage_review_provider_attempt_stage" CHECK ("pdr_ai_v2_vantage_weekly_review_provider_attempts"."stage" IN ('digest','exploration','generation','citation_repair','format_repair','judge','decomposition','task_execution'));

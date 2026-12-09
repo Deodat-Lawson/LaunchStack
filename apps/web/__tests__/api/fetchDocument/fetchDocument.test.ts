@@ -223,10 +223,16 @@ describe("POST /api/fetchDocument", () => {
         );
         const json = await response.json();
 
-        expect(mockDescribe).toHaveBeenCalledWith(BigInt(1), mockSubject, [
-            { id: 1, category: "Unfiled" },
-            { id: 2, category: "General" },
-        ]);
+        // The caller's auth id too: a file they shared themselves names no sharer.
+        expect(mockDescribe).toHaveBeenCalledWith(
+            BigInt(1),
+            mockSubject,
+            [
+                { id: 1, category: "Unfiled" },
+                { id: 2, category: "General" },
+            ],
+            "test-user-123"
+        );
         expect(json[0].access).toEqual(privateToMe);
         expect(json[0].addedBy).toEqual({ authUserId: "test-user-123", name: "Ada" });
         // A row the classifier had nothing for stays backward compatible.

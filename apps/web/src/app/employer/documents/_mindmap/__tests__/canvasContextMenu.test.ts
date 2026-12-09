@@ -133,6 +133,18 @@ describe("canvas context menu", () => {
         expect(connected?.type === "item" ? connected.label : null).toBe("Add next step");
     });
 
+    test("Change shape offers the containers a box can become, and a group is not one", () => {
+        // Turning a box into a group made an empty group, which the store
+        // removes as it is written: the box simply vanished.
+        const store = storeWithRootSelected("flowchart");
+        store.setChromeDepth("everything");
+        const containers = submenu(
+            submenu(buildCanvasMenuItems(store, t), "shape"),
+            "shape-Containers"
+        );
+        expect(ids(containers)).toEqual(["shape-frame", "shape-swimlane-h", "shape-swimlane-v"]);
+    });
+
     test("focus depth with nothing selected is the short paste/layout menu", () => {
         const store = new EditorStore(buildTemplate("mindmap", "Menu"));
         store.setChromeDepth("focus");

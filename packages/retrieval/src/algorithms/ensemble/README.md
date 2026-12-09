@@ -14,6 +14,15 @@ reorders the pool and the top `topK` survive. Every search logs a per-leg
 breakdown (`Leg breakdown: chunk=…, note=…`) so a silently dead leg is
 visible in the logs, not just a smaller total.
 
+**Order of work.** Only the lexical leg needs a corpus loaded before it can
+score; every other leg works from the query alone. So the search functions
+build and start those legs first (`started-legs.ts`), load the lexical corpus
+while they run, then fuse — the same legs, order and weights as the exported
+`create*EnsembleRetriever` builders, so the ranking is the same and only the
+waiting overlaps. A started leg still reports inside the search's one trace.
+Company search loads its corpus once, for both the emptiness check and the
+lexical leg.
+
 **Configuration.** Nothing here reads `process.env`. The composition root
 calls `configureEnsemble({ graphRetrieval, notesLegs, factsLegs })` (see
 `config.ts`): the graph flag turns that leg on (backend picked per call —

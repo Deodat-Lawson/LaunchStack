@@ -126,7 +126,16 @@ function renderDialog(target: ShareTarget = DOC) {
     return { onSaved, onClose };
 }
 
-const section = () => screen.findByRole("region", { name: "Public link" });
+/** The section starts folded to one line; open it the way a person would. */
+async function section() {
+    const region = await screen.findByRole("region", { name: "Public link" });
+    const toggle = within(region).getByRole("button", { expanded: false });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    await userEvent.setup().click(toggle);
+    return region;
+}
+
+const folded = () => screen.findByRole("region", { name: "Public link" });
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -136,6 +145,36 @@ beforeEach(() => {
 });
 
 describe("ShareDialog › Public link", () => {
+    it("starts folded to one line: whether a link is on, and Copy without opening it", async () => {
+        const user = userEvent.setup();
+        answer("GET", state({ link: LINK }));
+        renderDialog();
+        const region = await folded();
+
+        expect(await within(region).findByTestId("public-link-status")).toHaveTextContent("On");
+        expect(within(region).queryByRole("textbox", { name: "Public link address" })).toBeNull();
+        await user.click(within(region).getByRole("button", { name: "Copy link" }));
+        expect(toast.success).toHaveBeenCalledWith("Link copied");
+
+        await user.click(within(region).getByRole("button", { name: "Settings", expanded: false }));
+        expect(within(region).getByRole("textbox", { name: "Public link address" })).toHaveValue(
+            LINK.url
+        );
+        await user.click(within(region).getByRole("button", { name: "Hide", expanded: true }));
+        expect(within(region).queryByRole("textbox", { name: "Public link address" })).toBeNull();
+    });
+
+    it("says Off, and offers to set one up, when the file has no link", async () => {
+        answer("GET", state());
+        renderDialog();
+        const region = await folded();
+
+        expect(await within(region).findByTestId("public-link-status")).toHaveTextContent("Off");
+        expect(
+            await within(region).findByRole("button", { name: "Set up", expanded: false })
+        ).toBeEnabled();
+    });
+
     it("offers to make a link, makes it at once, and has the lists refetch their badges", async () => {
         const user = userEvent.setup();
         answer("GET", state());

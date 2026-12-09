@@ -6,8 +6,8 @@
  * matter, a word matches only a whole word ("law" is not found inside
  * "lawyer"), and common English words are left out. A chunk's length is its
  * number of terms; a query term counts once however often the query repeats
- * it; IDF is Lucene's, ln(1 + (N - df + 0.5) / (df + 0.5)). Equal scores keep
- * the corpus's order (database row order). A chunk with none of the query's
+ * it; IDF is Lucene's, ln(1 + (N - df + 0.5) / (df + 0.5)). Equal scores go
+ * lowest chunk id first (`rankChunks`). A chunk with none of the query's
  * terms is never returned, so a question made only of common words returns
  * nothing and leaves the ranking to the other legs.
  *

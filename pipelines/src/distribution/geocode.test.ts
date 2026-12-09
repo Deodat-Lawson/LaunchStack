@@ -270,6 +270,45 @@ describe("lookUpPlace", () => {
         });
     });
 
+    it("keeps a province, a district or a suburb as the area typed, not the whole country", async () => {
+        const cases: Array<[object, object]> = [
+            [
+                {
+                    category: "boundary",
+                    addresstype: "province",
+                    name: "Zeeland",
+                    address: { province: "Zeeland", country_code: "nl" },
+                },
+                { country: "NL", region: "Zeeland" },
+            ],
+            [
+                {
+                    category: "place",
+                    addresstype: "suburb",
+                    name: "Jurong West",
+                    address: { suburb: "Jurong West", city: "Singapore", country_code: "sg" },
+                },
+                { country: "SG", region: "Jurong West" },
+            ],
+            [
+                {
+                    category: "boundary",
+                    addresstype: "district",
+                    name: "Kowloon City District",
+                    address: { country_code: "hk" },
+                },
+                { country: "HK", region: "Kowloon City District" },
+            ],
+        ];
+        for (const [hit, place] of cases) {
+            const { fetchImpl } = nominatim([hit]);
+            await expect(lookUpPlace("somewhere", { fetchImpl })).resolves.toEqual({
+                status: "found",
+                place,
+            });
+        }
+    });
+
     it("refuses roads, shops, buildings and hamlets", async () => {
         for (const hit of [
             {

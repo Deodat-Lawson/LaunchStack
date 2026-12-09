@@ -1375,6 +1375,7 @@
       "placeNotFound": "找不到“{place}”这个地点。请填写城市、州或国家，例如“Austin, Texas”，或填写“全球”。",
       "placeUnreadable": "暂时无法查询“{place}”。请加上所在国家，例如“Austin, USA”，或稍后再试。",
       "worldwideNeedsSearch": "全球范围的细分需要配置搜索服务：未配置时，运行只能在你指定的地点中查找。请在“地点”中填写城市、州或国家，或配置网页搜索。",
+      "worldwideResellers": "寻找经销商的细分市场需要指定地点：“全球”仅适用于客户细分。请填写城市、州或国家。",
       "runSizeInvalid": "每次运行的公司数可以是 25、50 或 100。",
       "draftTextRequired": "请粘贴说明谁向你购买的文字。",
       "draftTextTooLong": "这段文字有 {count, number} 个字符，最多 {max, number} 个。请只粘贴说明谁会购买的部分。",

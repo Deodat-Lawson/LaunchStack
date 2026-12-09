@@ -346,6 +346,12 @@ describe("a run's people", () => {
         );
         expect(finished!.summary?.people).toBe(3);
         expect(live!.summary).toBeNull();
+        // The shortlist is loaded by id, so a segment past any page size counts it all.
+        expect(mockListPartners).toHaveBeenCalledWith(1n, {
+            programId: "prog-1",
+            relationshipIds: ["rel-1", "rel-2"],
+            limit: 2,
+        });
         expect(toRunDto(run({}), null, 7).summary?.people).toBe(7);
     });
 

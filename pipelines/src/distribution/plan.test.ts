@@ -5,6 +5,7 @@ import {
     planFromModel,
     planPlaybookFor,
     sanitizePlan,
+    withQueries,
     type PlanInput,
 } from "./plan";
 import type { DiscoveryPlan } from "./types";
@@ -264,5 +265,38 @@ describe("a plan the model wrote", () => {
         ).toBe("GB");
         expect(parsed.queries[1]!.rationale).toBe("");
         expect(() => planFromModel({ queries: [] })).toThrow(/no usable search query/);
+    });
+});
+
+describe("a plan with nothing left to search", () => {
+    it("fails the run with a sentence instead of searching nothing", () => {
+        const onlyChannels = sanitizePlan(
+            {
+                adjacentBrands: [],
+                strategy: "",
+                queries: [
+                    {
+                        kind: "web",
+                        territory: { country: "DE" },
+                        partnerKind: "customer",
+                        query: "distributors of maritime software in Germany",
+                        label: "company",
+                        rationale: "r",
+                    },
+                ],
+            },
+            {
+                ...input,
+                program: {
+                    ...input.program,
+                    categories: ["shipping lines"],
+                    partnerKinds: ["customer"],
+                },
+                territories: [{ country: "DE" }],
+                partnerKinds: ["customer"],
+            }
+        );
+        expect(onlyChannels.queries).toEqual([]);
+        expect(() => withQueries(onlyChannels)).toThrow(/no search this run can use/);
     });
 });

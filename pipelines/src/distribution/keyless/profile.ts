@@ -103,8 +103,8 @@ const ROLE_RULES: Array<{ role: PartnerKind; re: RegExp }> = [
 export interface ExtractedFacts {
     description: string | null;
     emails: string[];
-    /** International phone numbers, as printed. */
-    phones: Array<{ number: string; quote: string }>;
+    /** International phone numbers, as printed; `fax` when the page labels it a fax. */
+    phones: Array<{ number: string; quote: string; fax: boolean }>;
     staff: { count: number; band: Dossier["sizeBand"]; quote: string } | null;
     certifications: Array<{ name: string; quote: string }>;
     roles: Array<{ role: PartnerKind; quote: string }>;
@@ -238,7 +238,10 @@ export function extractFacts(
         if (digits.length < 8 || digits.length > 15 || seenPhone.has(digits)) continue;
         if (isPlaceholderPhone(digits)) continue;
         seenPhone.add(digits);
-        phones.push({ number, quote: snippet(text, m.index, m[0].length, 30) });
+        // "Fax: +65 …", "F +65 …", "Telefax +49 …": the label just before the number.
+        const before = text.slice(Math.max(0, m.index - 14), m.index);
+        const fax = /(?:\bfax|\btelefax|\bf)\s*[.:]?\s*$/i.test(before);
+        phones.push({ number, quote: snippet(text, m.index, m[0].length, 30), fax });
     }
     const staffMatch = STAFF_RE.exec(text);
     let staff: ExtractedFacts["staff"] = null;
@@ -585,19 +588,29 @@ export async function dossierFromPages(
         ...facts.filter(f => f !== contactPage),
     ];
     const seenNumber = new Set<string>();
+    let phonesKept = 0;
+    let faxesKept = 0;
     for (const f of phoneFacts) {
         for (const phone of f.facts.phones) {
             const digits = phone.number.replace(/\D/g, "");
-            if (seenNumber.has(digits) || seenNumber.size >= 2) continue;
+            if (seenNumber.has(digits)) continue;
+            // Two numbers to call, and a fax kept as a fax (shown as text, not a call link).
+            if (phone.fax ? faxesKept >= 1 : phonesKept >= 2) continue;
             seenNumber.add(digits);
+            if (phone.fax) faxesKept += 1;
+            else phonesKept += 1;
             const id = await record(
                 "contact",
-                `${input.org.name} publishes a phone number: ${phone.number}.`,
+                `${input.org.name} publishes a ${phone.fax ? "fax" : "phone"} number: ${phone.number}.`,
                 f.page,
                 phone.quote,
                 0.8
             );
-            contactChannels.push({ channel: "phone", value: phone.number, evidenceIds: [id] });
+            contactChannels.push({
+                channel: phone.fax ? "fax" : "phone",
+                value: phone.number,
+                evidenceIds: [id],
+            });
         }
     }
     if (contactPage && !contactChannels.some(c => c.channel === "email")) {

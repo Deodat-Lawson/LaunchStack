@@ -227,6 +227,26 @@ it("says under Where which place the server could not find, until it is changed"
     expect(where).not.toHaveAttribute("aria-invalid");
 });
 
+it("forgets the refusal when the reader goes to the paste box and back", async () => {
+    mockCreate.mockRejectedValue(refusedPlace());
+    render(<SegmentSetup />);
+    openForm();
+    await waitFor(() =>
+        expect(screen.getByLabelText("Where")).toHaveValue("Baltimore, United States")
+    );
+    fireEvent.change(screen.getByLabelText("Who buys from you"), {
+        target: { value: "shipping lines" },
+    });
+    fireEvent.change(screen.getByLabelText("Where"), { target: { value: "fda" } });
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Find companies" }));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(NOT_A_PLACE);
+    fireEvent.click(screen.getByRole("button", { name: /paste/i }));
+    openForm();
+    expect(screen.queryByText(NOT_A_PLACE)).not.toBeInTheDocument();
+});
+
 it("still says any other failure in a toast", async () => {
     mockCreate.mockRejectedValue(new Error("Database is down"));
     render(<SegmentSetup />);

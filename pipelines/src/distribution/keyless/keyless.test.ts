@@ -687,10 +687,11 @@ describe("page profiler", () => {
         const contact = page(
             "https://line.example/contact-us/",
             "Contact us",
-            "Singapore head office: 10 Anson Road, Singapore. Tel: +65 6221 1234. Copenhagen office: +45 33 12 34 56. Registration no. 201912345K. Fleet of 24 vessels since 2019."
+            "Singapore head office: 10 Anson Road, Singapore. Tel: +65 6221 1234. Fax: +65 6221 9999. Copenhagen office: +45 33 12 34 56. Registration no. 201912345K. Fleet of 24 vessels since 2019."
         );
         expect(extractFacts(contact).phones.map(p => p.number)).toEqual([
             "+65 6221 1234",
+            "+65 6221 9999",
             "+45 33 12 34 56",
         ]);
         // As the Globot run met them: a template's placeholder, and a country code in brackets.
@@ -700,6 +701,17 @@ describe("page profiler", () => {
                 text: "Call us on +1 (555) 000-0000 or (+61) 130 090 7277, fax +44 0000 000000.",
             }).phones.map(p => p.number)
         ).toEqual(["+61 130 090 7277"]);
+        // A fax is labelled as one, so it is never shown as a number to call.
+        expect(
+            extractFacts({
+                title: "Contact",
+                text: "Tel: +65 6221 1234 Fax: +65 6221 9999 Telefax +49 40 1234 5678",
+            }).phones.map(p => [p.number, p.fax])
+        ).toEqual([
+            ["+65 6221 1234", false],
+            ["+65 6221 9999", true],
+            ["+49 40 1234 5678", true],
+        ]);
         let nextId = 1;
         const result = await profileFromPages(
             {
@@ -725,6 +737,7 @@ describe("page profiler", () => {
         if (result.outcome.status !== "ok") return;
         expect(result.outcome.dossier.contactChannels.map(c => [c.channel, c.value])).toEqual([
             ["phone", "+65 6221 1234"],
+            ["fax", "+65 6221 9999"],
             ["phone", "+45 33 12 34 56"],
             ["contact page", "https://line.example/contact-us/"],
         ]);

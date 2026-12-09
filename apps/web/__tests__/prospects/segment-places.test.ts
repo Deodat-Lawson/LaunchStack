@@ -187,6 +187,23 @@ describe("patchSegment Where", () => {
         });
     });
 
+    it("refuses Worldwide on a segment that recruits resellers, under Where, and changes nothing", async () => {
+        mockCurrent = { ...mockCurrent, partnerKinds: ["distributor"] };
+        const refused = patchSegment(ctx, "prog-1", { geographies: ["Worldwide"] });
+        await expect(refused).rejects.toMatchObject({
+            status: 400,
+            extra: { field: "geographies" },
+            copy: { key: "growth.server.errors.worldwideResellers" },
+        });
+        expect(mockUpdateProgram).not.toHaveBeenCalled();
+        // A segment the old form made (distributor, retailer, wholesaler) is customers: allowed.
+        mockCurrent = { ...mockCurrent, partnerKinds: ["distributor", "retailer", "wholesaler"] };
+        await patchSegment(ctx, "prog-1", { geographies: ["Worldwide"] });
+        expect(mockUpdateProgram).toHaveBeenLastCalledWith("prog-1", 1n, {
+            targetTerritories: [],
+        });
+    });
+
     it("still reads country codes, and refuses what is neither", async () => {
         await patchSegment(ctx, "prog-1", { geographies: ["NL", "US:Baltimore"] });
         expect(mockUpdateProgram).toHaveBeenLastCalledWith("prog-1", 1n, {

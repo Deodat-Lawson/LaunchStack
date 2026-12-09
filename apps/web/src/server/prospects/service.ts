@@ -33,7 +33,11 @@ import {
     ALLOWED_TRANSITIONS,
     StageTransitionError,
 } from "@launchstack/pipelines/distribution/stages";
-import { CUSTOMER_KIND, MAX_CUSTOMER_DOMAINS } from "@launchstack/pipelines/distribution/types";
+import {
+    CUSTOMER_KIND,
+    MAX_CUSTOMER_DOMAINS,
+    looksForCustomers,
+} from "@launchstack/pipelines/distribution/types";
 import { distributionPrograms } from "@launchstack/pipelines/schema";
 import type {
     ProgramInput,
@@ -79,6 +83,7 @@ import { copy, isCopy, type Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { segmentLimitProblems } from "~/lib/prospects/segment-limits";
 import { wantsWorldwide } from "~/lib/prospects/worldwide";
+import { segmentKinds } from "~/server/prospects/segment-kinds";
 
 import {
     FIT_THRESHOLD,
@@ -333,7 +338,11 @@ async function headquartersFact(companyId: bigint): Promise<string | null> {
 async function companyHeadquarters(companyId: bigint): Promise<Territory | null> {
     const hq = await headquartersFact(companyId);
     if (!hq) return null;
-    return (await geocodePlace(hq)) ?? parsePlace(hq);
+    // Read offline only when the geocoder could not be reached: a name it knows
+    // is not a place stays unknown, as a typed place does.
+    const found = await lookUpPlace(hq);
+    if (found.status === "found") return found.place;
+    return found.status === "unreachable" ? parsePlace(hq) : null;
 }
 
 /** The company's own country, read offline from its headquarters fact: no geocoder call. */
@@ -593,6 +602,16 @@ export async function patchSegment(
             default:
                 break;
         }
+    }
+    // Only a segment of customers may look anywhere: a program that recruits
+    // resellers plans per territory, as the Distribution edit route insists.
+    if (patch.targetTerritories?.length === 0) {
+        const current = await getProgram(programId, ctx.companyId);
+        if (!current) throw segmentNotFound();
+        if (!looksForCustomers(segmentKinds(current)))
+            throw new ProspectsError(copy("growth.server.errors.worldwideResellers"), 400, {
+                field: "geographies",
+            });
     }
     const program = await updateProgram(programId, ctx.companyId, patch);
     if (!program) throw segmentNotFound();
@@ -1084,18 +1103,29 @@ function peopleInRun(run: RunRecord, items: readonly PartnerListItem[]): number 
         .reduce((n, i) => n + contactPeople(i.relationship, i.org, null).length, 0);
 }
 
-/** `peopleInRun` for one run, loading its segment's companies only when it has finished. */
+/**
+ * The companies on these finished runs' shortlists, loaded by id: a segment
+ * past any page size still counts every shortlisted company's people.
+ */
+async function shortlistedItems(
+    ctx: ProspectsCtx,
+    programId: string,
+    runs: readonly RunRecord[]
+): Promise<PartnerListItem[]> {
+    const ids = [...new Set(runs.filter(r => r.summary).flatMap(r => r.candidateOrgIds ?? []))];
+    if (ids.length === 0) return [];
+    return listPartners(ctx.companyId, { programId, relationshipIds: ids, limit: ids.length });
+}
+
+/** `peopleInRun` for one run, loading its shortlisted companies only when it has finished. */
 export async function runPeople(ctx: ProspectsCtx, run: RunRecord): Promise<number> {
     if (!run.summary) return 0;
-    const items = await listPartners(ctx.companyId, { programId: run.programId, limit: 500 });
-    return peopleInRun(run, items);
+    return peopleInRun(run, await shortlistedItems(ctx, run.programId, [run]));
 }
 
 export async function listRunDtos(ctx: ProspectsCtx, programId: string): Promise<RunDto[]> {
     const runs = await listRuns(ctx.companyId, { programId, limit: 50 });
-    const items = runs.some(r => r.summary)
-        ? await listPartners(ctx.companyId, { programId, limit: 500 })
-        : [];
+    const items = await shortlistedItems(ctx, programId, runs);
     return Promise.all(
         runs.map(async run => toRunDto(run, await runProgress(ctx, run), peopleInRun(run, items)))
     );

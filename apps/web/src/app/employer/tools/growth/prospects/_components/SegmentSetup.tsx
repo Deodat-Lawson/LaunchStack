@@ -65,6 +65,7 @@ export function SegmentSetup() {
                         initial={kept}
                         onFillYourself={next => {
                             setKept(next);
+                            setFieldError(null);
                             setMode("form");
                         }}
                     />
@@ -85,7 +86,11 @@ export function SegmentSetup() {
                         variant="link"
                         size="sm"
                         className="text-brand-ink mt-3 h-auto px-0 text-[13px] font-normal"
-                        onClick={() => setMode("paste")}
+                        onClick={() => {
+                            // A refusal belongs to the form it was said in.
+                            setFieldError(null);
+                            setMode("paste");
+                        }}
                     >
                         {tp("pasteInstead")}
                     </Button>

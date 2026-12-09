@@ -100,6 +100,7 @@ export function NewSegmentDialog({
                             initial={kept}
                             onFillYourself={next => {
                                 setKept(next);
+                                setFieldError(null);
                                 setMode("form");
                             }}
                         />
@@ -118,7 +119,11 @@ export function NewSegmentDialog({
                                 variant="link"
                                 size="sm"
                                 className="text-brand-ink h-auto justify-self-start px-0 text-[13px] font-normal"
-                                onClick={() => setMode("paste")}
+                                onClick={() => {
+                                    // A refusal belongs to the form it was said in.
+                                    setFieldError(null);
+                                    setMode("paste");
+                                }}
                             >
                                 {tp("pasteInstead")}
                             </Button>

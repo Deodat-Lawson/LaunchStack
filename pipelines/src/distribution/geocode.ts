@@ -115,11 +115,13 @@ export async function lookUpPlace(
         if (!hit || !code) return { status: "not-found" };
         if (hit.addresstype === "country") return { status: "found", place: { country: code } };
         const address = hit.address ?? {};
-        // An island is its own area, not the city or state it sits in.
+        // The area is the one the hit is: its own address part ("province":
+        // the province's name), else its name (an island, a district named in
+        // no part), else the nearest place above it.
         const region =
-            hit.addresstype === "island"
-                ? (hit.name ?? address.island)
-                : PLACE_PARTS.map(p => address[p]).find(Boolean);
+            address[hit.addresstype ?? ""] ??
+            hit.name ??
+            PLACE_PARTS.map(p => address[p]).find(Boolean);
         return {
             status: "found",
             place: region ? { country: code, region } : { country: code },

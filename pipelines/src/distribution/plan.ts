@@ -137,7 +137,7 @@ export async function planDiscovery(
         { name: "discovery_plan" }
     );
     return {
-        plan: sanitizePlan(planFromModel(raw), input),
+        plan: withQueries(sanitizePlan(planFromModel(raw), input)),
         modelId: resolved.modelId,
         playbookHash: playbook.hash,
     };
@@ -213,6 +213,19 @@ export function planFromModel(raw: z.infer<typeof PlanFromModelSchema>): Discove
         strategy: (raw.strategy ?? "").slice(0, 2000),
         queries: queries.slice(0, 60),
     });
+}
+
+/**
+ * A plan with something to search. Clean-up can leave none (a plan for
+ * customers whose every query looked for distributors): the run fails with
+ * that sentence and can be started again, instead of searching nothing.
+ */
+export function withQueries(plan: DiscoveryPlan): DiscoveryPlan {
+    if (plan.queries.length === 0)
+        throw new Error(
+            "The planner wrote no search this run can use (every one was for a channel, a source that is off, or a place outside the segment); start the run again."
+        );
+    return plan;
 }
 
 /** Channel roles in a query's words ("distributors", "Großhändler"). */

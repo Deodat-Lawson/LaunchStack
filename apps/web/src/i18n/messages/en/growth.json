@@ -1375,6 +1375,7 @@
       "placeNotFound": "“{place}” isn't a place we can find. Name a city, a state or a country, such as “Austin, Texas”, or Worldwide.",
       "placeUnreadable": "Couldn't look up “{place}” just now. Add its country, such as “Austin, USA”, or try again in a minute.",
       "worldwideNeedsSearch": "A worldwide segment needs a search provider: without one, a run can only search places you name. Add cities, states or countries under Where, or set up web search.",
+      "worldwideResellers": "A segment that looks for resellers needs a place: Worldwide is for segments of customers. Name a city, a state or a country.",
       "runSizeInvalid": "Companies per run can be 25, 50 or 100.",
       "draftTextRequired": "Paste the text that says who buys from you.",
       "draftTextTooLong": "The text is {count, number} characters; it can be up to {max, number}. Paste only the part that says who buys.",

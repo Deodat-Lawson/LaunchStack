@@ -105,7 +105,7 @@
     }
   },
   "scoring": {
-    "button": "Score {count, plural, one {# Program} other {# Programs}} · {credits} credits",
+    "button": "Score {count, plural, one {# Program} other {# Programs}}",
     "scoring": "Scoring Programs…",
     "title": "Choose what to score",
     "hint": "Compares the chosen Programs with the current company profile. Other Programs keep their saved results. A fit score is not a probability of acceptance.",
@@ -113,40 +113,46 @@
     "scopeTopCount": "Number of top Programs to score",
     "ofVisible": "of {count, number} shown",
     "scopeFiltered": "All {count, plural, one {# filtered Program} other {# filtered Programs}}",
-    "estimate": "{count, plural, one {# Program} other {# Programs}} × {rate} credits = {credits} credits",
-    "estimateHint": "Credits are debited only for Programs that get scored. A failed run costs nothing.",
+    "count": "{count, plural, one {# Program} other {# Programs}} will be scored.",
+    "backgroundHint": "Scoring runs in the background, a batch of Programs at a time; you can leave this page. Programs that cannot be scored keep their previous results.",
     "capped": "One run scores at most {max, number} Programs.",
     "nothingSelected": "No Programs match the current filters.",
     "start": "Start scoring {count, plural, one {# Program} other {# Programs}}",
     "rescore": "Re-score current results",
-    "rescoreHint": "When off, chosen Programs whose saved result is still current are skipped and not charged.",
+    "rescoreHint": "When off, chosen Programs whose saved result is still current are skipped.",
     "skippedCurrent": "{count, plural, one {# chosen Program is} other {# chosen Programs are}} already scored and current and will be skipped.",
     "allCurrent": "All {count, plural, one {# chosen Program is} other {# chosen Programs are}} already scored and current. Turn on re-scoring to score {count, plural, one {it} other {them}} again.",
     "allCurrentShort": "All {count, number} scored and current",
     "running": "A scoring run is already in progress.",
     "summary": "Scored {scored, plural, one {# Program} other {# Programs}}.",
     "notAssessed": "{count, plural, one {# Program} other {# Programs}} could not be assessed; {count, plural, one {its} other {their}} previous results were kept.",
+    "unscored": "{count, plural, one {# Program was} other {# Programs were}} not scored because {count, plural, one {its batch} other {their batches}} failed; previous results were kept.",
     "portfolioMatches": "Closest past companies",
     "similarity": "{percent} similar",
-    "scoreOne": "Score this Program · {credits} credits",
-    "updateOne": "Update score · {credits} credits",
-    "rescoreOne": "Score again · {credits} credits",
+    "scoreOne": "Score this Program",
+    "updateOne": "Update score",
+    "rescoreOne": "Score again",
     "scoringOne": "Scoring this Program…"
   },
   "run": {
-    "programs": "Scoring Programs",
+    "programs": "Scoring {count, plural, one {# Program} other {# Programs}}",
     "queued": "Queued",
     "running": "Running",
     "completed": "Completed",
+    "partial": "Completed with gaps",
     "failed": "Failed",
-    "generate": "Comparing Programs with company evidence",
-    "save": "Saving fit results",
-    "credits": "{credits} credits used",
+    "cancelled": "Cancelled",
+    "progress": "{done, number} of {total, plural, one {# batch} other {# batches}} done",
+    "failure": {
+      "accessRevoked": "Scoring stopped: the person who started it can no longer edit company documents. Results saved before then were kept.",
+      "profileRequired": "Scoring stopped: build the company profile before scoring Programs.",
+      "invalidPrograms": "Scoring stopped: a chosen Program is no longer in the catalogue. Choose again and retry.",
+      "nothingScored": "No chosen Program could be scored. Previous results were kept.",
+      "cancelled": "Scoring was cancelled. Results saved before then were kept.",
+      "generic": "Scoring failed. Results saved before then were kept; try again."
+    },
     "pollFailed": "Could not refresh scoring progress. The run may still be in progress.",
-    "resume": "Refresh run status",
-    "waiting": "Waiting",
-    "done": "Done",
-    "skipped": "Skipped"
+    "resume": "Refresh run status"
   },
   "similar": {
     "realData": "Real YC data",
@@ -364,13 +370,12 @@
     }
   },
   "errors": {
-    "runInProgress": "A company run is already starting or running. Wait for it to finish before scoring Programs.",
+    "runInProgress": "A scoring run is already starting or running. Wait for it to finish before scoring Programs.",
     "noAccess": "Accelerators is available to active company members who can read company documents.",
     "profileRequired": "Build the company profile before scoring Programs.",
     "notFound": "This Program or scoring run was not found.",
     "conflict": "The saved data changed. Refresh and try again.",
     "invalid": "The scoring request is not valid.",
-    "credits": "There are not enough credits to score these Programs.",
     "internal": "Could not complete the request."
   }
 }

@@ -5,13 +5,11 @@
 import { createDefaultPorts, type ProposalPorts } from "@launchstack/pipelines/proposals";
 
 import { debitTokens } from "~/lib/credits";
-import { resolveAcceleratorMember } from "~/server/accelerators/access";
-import { prepareAcceleratorRun } from "~/server/accelerators/run";
 
-export function createProposalPorts(companyId: bigint, userId?: string): ProposalPorts {
-    const ports = createDefaultPorts({
+export function createProposalPorts(companyId: bigint): ProposalPorts {
+    return createDefaultPorts({
         debitCredits: async ({ amount, description, referenceId }, executor) => {
-            const debit = await debitTokens(
+            await debitTokens(
                 {
                     companyId,
                     amount,
@@ -21,14 +19,6 @@ export function createProposalPorts(companyId: bigint, userId?: string): Proposa
                 },
                 executor
             );
-            if (debit === null) throw new Error("Insufficient credits");
         },
     });
-    if (userId) {
-        ports.assertAcceleratorAccess = async () => {
-            await resolveAcceleratorMember(userId, companyId, "documents.edit");
-        };
-        ports.prepareAcceleratorRun = (ctx, run) => prepareAcceleratorRun(ctx, ports, run);
-    }
-    return ports;
 }

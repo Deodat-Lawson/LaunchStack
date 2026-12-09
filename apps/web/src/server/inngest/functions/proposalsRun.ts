@@ -50,7 +50,7 @@ export const proposalsRunJob = inngest.createFunction(
         const result = await step.run("execute", async () => {
             // Keep both scopes inside the step. Event identity must not replace
             // the persisted writer for either document access or usage accounting.
-            const queued = await getRun(data.runId, companyId, { includeAccelerators: true });
+            const queued = await getRun(data.runId, companyId);
             if (!queued) throw new Error("Run not found");
             const aiUse = { feature: "proposals", userId: queued.userId, enforce: false } as const;
             const run = await withWorkspaceChatModels(companyId, aiUse, () =>

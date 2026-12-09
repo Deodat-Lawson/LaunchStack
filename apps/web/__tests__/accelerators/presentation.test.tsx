@@ -21,7 +21,6 @@ import { FitStatus, Narrative } from "~/app/employer/tools/accelerators/_compone
 import { RunStatus } from "~/app/employer/tools/accelerators/_components/RunStatus";
 import { ScoreProgramButton } from "~/app/employer/tools/accelerators/_components/ScoreProgramButton";
 import { renderWithLocale } from "~/i18n/testing/render";
-import { runCopy } from "~/server/proposals/copy";
 
 const mockUseAccelerators = jest.fn();
 jest.mock("~/app/employer/tools/accelerators/_lib/context", () => ({
@@ -155,27 +154,68 @@ it.each([false, true])(
     }
 );
 
-it("presents a persisted credit refusal in the reader's Chinese locale", () => {
-    const error = "Insufficient credits";
+function scoringRun(overrides: object) {
+    return {
+        id: "41",
+        status: "running",
+        programs: 23,
+        progress: { done: 1, total: 3 },
+        summary: null,
+        errorCode: null,
+        createdAt: "2026-11-02T00:00:00Z",
+        startedAt: "2026-11-02T00:00:00Z",
+        completedAt: null,
+        ...overrides,
+    };
+}
+
+it("shows a live run's progress in finished batches", () => {
     mockUseAccelerators.mockReturnValue({
-        activeRun: {
-            id: "failed-matching",
-            kind: "programs",
+        activeRun: scoringRun({}),
+        pollError: null,
+        resumePolling: jest.fn(),
+    });
+    renderWithLocale(<RunStatus />, "en");
+    expect(screen.getByText("Scoring 23 Programs")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "33");
+    expect(screen.getAllByText("1 of 3 batches done")).not.toHaveLength(0);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("explains a run stopped by lost access in the reader's Chinese locale", () => {
+    mockUseAccelerators.mockReturnValue({
+        activeRun: scoringRun({
             status: "failed",
-            steps: [],
-            summary: null,
-            error,
-            ...runCopy({ headline: null, error }),
-            creditsUsed: 0,
-            createdAt: "2026-11-02T00:00:00Z",
-            startedAt: "2026-11-02T00:00:00Z",
+            errorCode: "access_revoked",
             completedAt: "2026-11-02T00:00:01Z",
-        },
+        }),
         pollError: null,
         resumePolling: jest.fn(),
     });
     renderWithLocale(<RunStatus />, "zh-CN");
     expect(screen.getByRole("alert")).toHaveTextContent(/\p{Script=Han}/u);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/access_revoked/);
+});
+
+it("reports what a run with failed batches still scored", () => {
+    mockUseAccelerators.mockReturnValue({
+        activeRun: scoringRun({
+            status: "partial",
+            progress: { done: 3, total: 3 },
+            summary: { scored: 19, notAssessed: 1, unscored: 3 },
+            completedAt: "2026-11-02T00:00:01Z",
+        }),
+        pollError: null,
+        resumePolling: jest.fn(),
+    });
+    renderWithLocale(<RunStatus />, "en");
+    expect(screen.getByText("Completed with gaps")).toBeInTheDocument();
+    expect(
+        screen.getByText(
+            /Scored 19 Programs\. .*1 Program could not be assessed.*3 Programs were not scored/
+        )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 });
 
 it("renders unpublished deal facts as Not published, without invented terms or per-fact links", () => {
@@ -213,17 +253,16 @@ it("keeps unchecked facts distinct from unpublished facts", () => {
 
 describe("scoring one Program from its page", () => {
     const home = (overrides: object = {}) => ({
-        costs: { matchPerProgram: 167 },
         canEdit: true,
         profileReady: true,
         ...overrides,
     });
 
-    it("scores an unassessed Program without re-scoring, at the per-Program rate", () => {
+    it("scores an unassessed Program without re-scoring", () => {
         const match = jest.fn().mockResolvedValue(undefined);
         mockUseAccelerators.mockReturnValue({ home: home(), runBusy: false, match });
         render(<ScoreProgramButton view={view(null, false)} />);
-        fireEvent.click(screen.getByRole("button", { name: /Score this Program · 167 credits/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Score this Program" }));
         expect(match).toHaveBeenCalledWith([program.id], false);
     });
 

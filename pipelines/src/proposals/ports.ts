@@ -19,8 +19,6 @@ import {
 } from "@launchstack/tools/grant-search";
 import { retrieveCompanySnippets, type SnippetPolicy } from "@launchstack/tools/grounded-retrieval";
 import { fetchReadable } from "@launchstack/tools/web-research";
-import type { ProposalRunContext } from "./run";
-import type { RunRecord, RunSummary } from "./types";
 
 /** One model policy per stage; a route or temperature change is an explicit edit here. */
 export const PROPOSALS_MODELS = {
@@ -39,17 +37,13 @@ export const PROPOSALS_MODELS = {
 
 export type ProposalStage = keyof typeof PROPOSALS_MODELS;
 
-/**
- * Credits per stage, in the ledger's token units. `programs` is per Program scored:
- * 167 × 12 ≈ the former flat 2,000 for the twelve-Program matching run.
- */
+/** Credits per stage, in the ledger's token units. */
 export const PROPOSAL_CREDITS = {
     funders: 2_000,
     extract: 1_000,
     draft: 1_500,
     rewrite: 1_000,
     review: 2_000,
-    programs: 167,
 } as const;
 
 export interface RetrieveArgs {
@@ -57,14 +51,6 @@ export interface RetrieveArgs {
     query: string;
     policy: SnippetPolicy;
     scope: DocumentScope;
-}
-
-/** Prepared output commits beside the credit debit under the claimed run's lock. */
-export interface PreparedProposalRun {
-    summary: RunSummary;
-    amount: number;
-    description: string;
-    commit(executor: ProposalDebitExecutor): Promise<void>;
 }
 
 /** The locked finalization transaction; metering SQL must not acquire another connection. */
@@ -90,12 +76,6 @@ export interface ProposalPorts {
               executor: ProposalDebitExecutor
           ) => Promise<void>)
         | null;
-    /** Hosts implementing Accelerators must re-resolve current full-document access. */
-    assertAcceleratorAccess?: () => Promise<void>;
-    prepareAcceleratorRun?: (
-        ctx: ProposalRunContext,
-        run: RunRecord
-    ) => Promise<PreparedProposalRun>;
     now(): Date;
 }
 

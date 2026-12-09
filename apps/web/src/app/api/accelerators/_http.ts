@@ -25,7 +25,7 @@ export async function acceleratorRequest(
     } catch (err) {
         const failure = err as { status?: number; code?: string };
         const status =
-            failure.status && [400, 401, 402, 403, 404, 409].includes(failure.status)
+            failure.status && [400, 401, 403, 404, 409].includes(failure.status)
                 ? failure.status
                 : err instanceof z.ZodError
                   ? 400
@@ -41,11 +41,9 @@ export async function acceleratorRequest(
                       ? "notFound"
                       : status === 409
                         ? "conflict"
-                        : status === 402
-                          ? "credits"
-                          : status === 400
-                            ? "invalid"
-                            : "internal";
+                        : status === 400
+                          ? "invalid"
+                          : "internal";
         if (status === 500) console.error("[accelerators] request failed", err);
         return error(t(key), status, {
             code:

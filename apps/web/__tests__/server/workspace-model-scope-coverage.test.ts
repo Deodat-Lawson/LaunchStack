@@ -518,6 +518,10 @@ const NO_MODEL_CALL: Record<string, string> = {
         "parseGitHubUrl from the repo-explainer barrel; queues repo-workspace/sync.requested, which calls no model",
     [`${API}/accelerators/programs/[id]/similar/route.ts`]:
         "loadSimilarCompanies reads the stored org profile and past companies and embeds the profile with the env-configured embedding endpoint; no chat model",
+    [`${API}/accelerators/match/route.ts`]:
+        "matchPrograms creates a one-time accelerators/fit-score job and starts its run; the grading runs in schedulerRun's child step, which enters the scope",
+    [`${API}/accelerators/runs/[id]/route.ts`]:
+        "loadAcceleratorRun reads a scheduler run and its child tasks; nothing is generated",
     "apps/worker/src/main.ts":
         "builds the scheduler to run its loop (tick, dispatch outbox, reconciler): SQL and event sends only. A run's agent phases execute in schedulerRun's steps, which enter the scope",
     "apps/worker/src/ports/notes.ts":

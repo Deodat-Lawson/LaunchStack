@@ -11,12 +11,7 @@ import {
     type CatalogueProgram,
     type PortfolioEvidenceLookup,
 } from "@launchstack/pipelines/accelerators";
-import {
-    PROPOSAL_CREDITS,
-    type OrgProfile,
-    type ProposalPorts,
-    type RunRecord,
-} from "@launchstack/pipelines/proposals";
+import type { OrgProfile, ProposalPorts } from "@launchstack/pipelines/proposals";
 
 const mockCatalogue = jest.fn();
 const mockDossiers = jest.fn();
@@ -30,11 +25,20 @@ const mockProfile = jest.fn();
 jest.mock("@launchstack/pipelines/proposals/db", () => ({
     loadOrgProfile: (...args: unknown[]) => mockProfile(...args),
 }));
+const SHARED_SCOPE = { kind: "everything" } as const;
+jest.mock("~/server/accelerators/access", () => ({
+    companySharedScope: jest.fn(async () => SHARED_SCOPE),
+}));
 jest.mock("~/server/accelerators/portfolio-evidence", () => ({
     portfolioEvidenceFor: () => () => Promise.resolve({ supported: false }),
 }));
 
-import { prepareAcceleratorRun, SCORING_BATCH_SIZE } from "~/server/accelerators/run";
+import {
+    scoreProgramBatch,
+    scoringBatches,
+    SCORING_BATCH_SIZE,
+    type ScoreBatchDeps,
+} from "~/server/accelerators/run";
 
 const profile: OrgProfile = {
     summary: "Builds document AI for HR teams.",
@@ -58,14 +62,11 @@ const profile: OrgProfile = {
     builtAt: "2026-11-09T00:00:00Z",
     promptVersion: "fixture",
 };
-const ctx = { runId: "run-1", companyId: 9n, userId: "u1", scope: { kind: "everything" } as const };
+const COMPANY = 9n;
 const unsupported: () => PortfolioEvidenceLookup = () => () =>
     Promise.resolve({ supported: false });
 let program: CatalogueProgram;
 
-function runFor(programIds: unknown): RunRecord {
-    return { id: "run-1", kind: "programs", input: { programs: { programIds } } } as RunRecord;
-}
 function catalogueOf(ids: string[]) {
     return ids.map(id => {
         const entry = { ...program, id };
@@ -119,7 +120,7 @@ const goodAnswer = () =>
 type Answer = (programId: string) => unknown;
 
 /** Answers every Program the payload names; the schema check is the real one. */
-function portsAnswering(answer: Answer = goodAnswer) {
+function answering(answer: Answer = goodAnswer, overrides: Partial<ScoreBatchDeps> = {}) {
     const structured = jest.fn(
         async (
             _stage: unknown,
@@ -136,14 +137,31 @@ function portsAnswering(answer: Answer = goodAnswer) {
             };
         }
     );
-    return { ports: { structured } as unknown as ProposalPorts, structured };
+    const assertAccess = jest.fn(async () => undefined);
+    const deps: ScoreBatchDeps = {
+        ports: { structured } as unknown as Pick<ProposalPorts, "structured">,
+        assertAccess,
+        portfolioFor: unsupported,
+        ...overrides,
+    };
+    return { deps, structured, assertAccess };
 }
 const payloadIds = (call: unknown[]) =>
     (JSON.parse(call[3] as string) as { programs: { id: string }[] }).programs.map(({ id }) => id);
 
+it("splits a selection into sorted batches, so the same choice repeats its batches", () => {
+    const ids = Array.from(
+        { length: 23 },
+        (_, index) => `program-${String(index).padStart(2, "0")}`
+    );
+    const batches = scoringBatches([...ids].reverse());
+    expect(batches.map(batch => batch.length)).toEqual([SCORING_BATCH_SIZE, SCORING_BATCH_SIZE, 3]);
+    expect(batches.flat()).toEqual(ids);
+});
+
 it("asks the accelerator stage for every dimension except portfolio", async () => {
-    const { ports, structured } = portsAnswering();
-    await prepareAcceleratorRun(ctx, ports, runFor([program.id]), unsupported);
+    const { deps, structured } = answering();
+    await scoreProgramBatch(COMPANY, [program.id], deps);
     expect(structured.mock.calls[0]![0]).toBe("acceleratorScore");
     const schema = structured.mock.calls[0]![1] as { parse(v: unknown): unknown };
     const withPortfolio = goodAnswer() as { dimensions: Record<string, unknown> };
@@ -151,18 +169,24 @@ it("asks the accelerator stage for every dimension except portfolio", async () =
     expect(() => schema.parse({ assessments: { [program.id]: withPortfolio } })).toThrow();
 });
 
-it("completes the assessment by rubric rule and saves it under the current rubric", async () => {
+it("completes the assessment by rubric rule and saves the batch under the current rubric", async () => {
     const sourceId = program.sources[0]!.id;
-    const { ports } = portsAnswering();
     const asked: string[] = [];
-    const prepared = await prepareAcceleratorRun(ctx, ports, runFor([program.id]), () => id => {
-        asked.push(id);
-        return Promise.resolve({ supported: false });
+    const { deps } = answering(goodAnswer, {
+        portfolioFor: () => id => {
+            asked.push(id);
+            return Promise.resolve({ supported: false });
+        },
     });
-    await prepared.commit({} as never);
+    expect(await scoreProgramBatch(COMPANY, [program.id], deps)).toEqual({
+        scored: [program.id],
+        notAssessed: [],
+    });
     expect(asked).toEqual([program.id]);
-    expect(prepared.amount).toBe(PROPOSAL_CREDITS.programs);
-    const [, profileHash, results] = mockSave.mock.calls[0]!;
+    expect(mockProfile).toHaveBeenCalledWith(COMPANY, SHARED_SCOPE);
+    expect(mockSave).toHaveBeenCalledTimes(1);
+    const [companyId, profileHash, results] = mockSave.mock.calls[0]!;
+    expect(companyId).toBe(COMPANY);
     expect(profileHash).toBe(hashProfile(profile));
     expect(results).toEqual([
         {
@@ -186,12 +210,8 @@ it("completes the assessment by rubric rule and saves it under the current rubri
 });
 
 it("grades portfolio for a Supported Program from its nearest past companies", async () => {
-    const { ports } = portsAnswering();
-    const prepared = await prepareAcceleratorRun(
-        ctx,
-        ports,
-        runFor([program.id]),
-        () => () =>
+    const { deps } = answering(goodAnswer, {
+        portfolioFor: () => () =>
             Promise.resolve({
                 supported: true,
                 companyEvidenceIds: [3],
@@ -211,9 +231,9 @@ it("grades portfolio for a Supported Program from its nearest past companies", a
                         sharedTerms: [],
                     },
                 ],
-            })
-    );
-    await prepared.commit({} as never);
+            }),
+    });
+    await scoreProgramBatch(COMPANY, [program.id], deps);
     const [, , results] = mockSave.mock.calls[0]!;
     expect(results[0].assessment.dimensions.portfolio).toMatchObject({
         score: 75,
@@ -223,40 +243,25 @@ it("grades portfolio for a Supported Program from its nearest past companies", a
     expect(results[0].assessment.dimensions.portfolio.evidence.portfolioCompanies).toHaveLength(2);
 });
 
-it("splits the selection into batches and merges every batch's results", async () => {
-    const ids = Array.from(
-        { length: 23 },
-        (_, index) => `program-${String(index).padStart(2, "0")}`
+it("looks up past companies before any model call, so an embedding outage costs nothing", async () => {
+    const { deps, structured } = answering(goodAnswer, {
+        portfolioFor: () => () => Promise.reject(new Error("embedding endpoint down")),
+    });
+    await expect(scoreProgramBatch(COMPANY, [program.id], deps)).rejects.toThrow(
+        "embedding endpoint down"
     );
-    mockCatalogue.mockResolvedValue(catalogueOf(ids));
-    const { ports, structured } = portsAnswering();
-    const prepared = await prepareAcceleratorRun(
-        ctx,
-        ports,
-        runFor([...ids].reverse()),
-        unsupported
-    );
-    await prepared.commit({} as never);
-    const batches = structured.mock.calls.map(call => payloadIds(call as unknown[]));
-    expect(batches.map(batch => batch.length)).toEqual([SCORING_BATCH_SIZE, SCORING_BATCH_SIZE, 3]);
-    // Batches are formed from the sorted selection, so the same choice repeats its batches.
-    expect(batches.flat()).toEqual(ids);
-    const [, , results] = mockSave.mock.calls[0]!;
-    expect(results.map((result: { programId: string }) => result.programId)).toEqual(ids);
-    expect(prepared.amount).toBe(PROPOSAL_CREDITS.programs * 23);
-    expect(prepared.summary.counts).toEqual({ matched: 23, notAssessed: 0 });
+    expect(structured).not.toHaveBeenCalled();
+    expect(mockSave).not.toHaveBeenCalled();
 });
 
-it("scores and saves only the chosen subset, leaving other Programs untouched", async () => {
+it("grades the batch in one call and saves only its own Programs", async () => {
     mockCatalogue.mockResolvedValue(catalogueOf(["alpha", "beta", "gamma"]));
-    const { ports, structured } = portsAnswering();
-    const prepared = await prepareAcceleratorRun(
-        ctx,
-        ports,
-        runFor(["gamma", "alpha"]),
-        unsupported
-    );
-    await prepared.commit({} as never);
+    const { deps, structured } = answering();
+    expect(await scoreProgramBatch(COMPANY, ["gamma", "alpha"], deps)).toEqual({
+        scored: ["alpha", "gamma"],
+        notAssessed: [],
+    });
+    expect(structured).toHaveBeenCalledTimes(1);
     expect(payloadIds(structured.mock.calls[0] as unknown[])).toEqual(["alpha", "gamma"]);
     expect(structured.mock.calls[0]![3]).not.toContain('"beta"');
     const [, , results] = mockSave.mock.calls[0]!;
@@ -266,20 +271,17 @@ it("scores and saves only the chosen subset, leaving other Programs untouched", 
     ]);
 });
 
-it("leaves a Program the model cannot assess validly out, without failing the run", async () => {
+it("leaves a Program the model cannot assess validly out, keeping its previous result", async () => {
     mockCatalogue.mockResolvedValue(catalogueOf(["alpha", "beta", "gamma"]));
-    const { ports, structured } = portsAnswering(id =>
+    const { deps, structured } = answering(id =>
         id === "beta"
             ? modelAnswer({ sourceIds: [program.sources[0]!.id], companyEvidenceIds: [] })
             : goodAnswer()
     );
-    const prepared = await prepareAcceleratorRun(
-        ctx,
-        ports,
-        runFor(["alpha", "beta", "gamma"]),
-        unsupported
-    );
-    await prepared.commit({} as never);
+    expect(await scoreProgramBatch(COMPANY, ["alpha", "beta", "gamma"], deps)).toEqual({
+        scored: ["alpha", "gamma"],
+        notAssessed: ["beta"],
+    });
     // One failed batch call, then each Program alone.
     expect(structured.mock.calls.map(call => payloadIds(call as unknown[]))).toEqual([
         ["alpha", "beta", "gamma"],
@@ -292,32 +294,69 @@ it("leaves a Program the model cannot assess validly out, without failing the ru
         "alpha",
         "gamma",
     ]);
-    expect(prepared.summary.counts).toEqual({ matched: 2, notAssessed: 1 });
-    expect(prepared.amount).toBe(PROPOSAL_CREDITS.programs * 2);
 });
 
-it("fails the run, saving and charging nothing, when no Program can be assessed", async () => {
-    const { ports } = portsAnswering(() =>
-        modelAnswer({ sourceIds: [program.sources[0]!.id], companyEvidenceIds: [] })
-    );
-    await expect(
-        prepareAcceleratorRun(ctx, ports, runFor([program.id]), unsupported)
-    ).rejects.toThrow();
+it.each([
+    [
+        "an evidence ID the Program or profile does not have",
+        () => modelAnswer({ sourceIds: ["not-a-source"], companyEvidenceIds: ["99"] }),
+    ],
+    [
+        "a score off the anchored scale",
+        () => {
+            const answer = goodAnswer();
+            (answer.dimensions.sector as { score: number }).score = 60;
+            return answer;
+        },
+    ],
+])("saves nothing for a Program answered with %s", async (_label, answer) => {
+    const { deps } = answering(answer);
+    expect(await scoreProgramBatch(COMPANY, [program.id], deps)).toEqual({
+        scored: [],
+        notAssessed: [program.id],
+    });
     expect(mockSave).not.toHaveBeenCalled();
 });
 
-it("fails the run on an error that is not a validation failure", async () => {
+it("fails the batch on an error that is not a validation failure", async () => {
     const structured = jest.fn().mockRejectedValue(new Error("model endpoint down"));
-    await expect(
-        prepareAcceleratorRun(
-            ctx,
-            { structured } as unknown as ProposalPorts,
-            runFor([program.id]),
-            unsupported
-        )
-    ).rejects.toThrow("model endpoint down");
+    const { deps } = answering(goodAnswer, {
+        ports: { structured } as unknown as Pick<ProposalPorts, "structured">,
+    });
+    await expect(scoreProgramBatch(COMPANY, [program.id], deps)).rejects.toThrow(
+        "model endpoint down"
+    );
     expect(structured).toHaveBeenCalledTimes(1);
+    expect(mockSave).not.toHaveBeenCalled();
 });
+
+it("checks access before grading and again before saving", async () => {
+    const lost = new Error("access revoked");
+    const { deps, structured, assertAccess } = answering();
+    assertAccess.mockResolvedValueOnce(undefined).mockRejectedValueOnce(lost);
+    await expect(scoreProgramBatch(COMPANY, [program.id], deps)).rejects.toBe(lost);
+    expect(structured).toHaveBeenCalledTimes(1);
+    expect(mockSave).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+    assertAccess.mockRejectedValueOnce(lost);
+    await expect(scoreProgramBatch(COMPANY, [program.id], deps)).rejects.toBe(lost);
+    expect(mockProfile).not.toHaveBeenCalled();
+    expect(structured).not.toHaveBeenCalled();
+});
+
+it.each([null, { ...profile, evidence: [] }])(
+    "refuses a profile with nothing to cite before asking the model",
+    async missing => {
+        mockProfile.mockResolvedValue(missing);
+        const { deps, structured } = answering();
+        await expect(scoreProgramBatch(COMPANY, [program.id], deps)).rejects.toMatchObject({
+            status: 409,
+            code: "profile_required",
+        });
+        expect(structured).not.toHaveBeenCalled();
+    }
+);
 
 it.each([
     ["no selection", undefined],
@@ -326,29 +365,12 @@ it.each([
     ["an unknown Program", ["abovea-startup-accelerator", "not-in-catalogue"]],
     ["too many Programs", Array.from({ length: MAX_PROGRAMS_PER_RUN + 1 }, (_, i) => `p-${i}`)],
 ])("rejects %s before asking the model", async (_label, programIds) => {
-    const { ports, structured } = portsAnswering();
-    await expect(
-        prepareAcceleratorRun(ctx, ports, runFor(programIds), unsupported)
-    ).rejects.toMatchObject({ status: 400, code: "invalid_programs" });
+    const { deps, structured } = answering();
+    await expect(scoreProgramBatch(COMPANY, programIds, deps)).rejects.toMatchObject({
+        status: 400,
+        code: "invalid_programs",
+    });
     expect(structured).not.toHaveBeenCalled();
-});
-
-it("rejects evidence IDs the Program or profile does not have", async () => {
-    const { ports } = portsAnswering(() =>
-        modelAnswer({ sourceIds: ["not-a-source"], companyEvidenceIds: ["99"] })
-    );
-    await expect(
-        prepareAcceleratorRun(ctx, ports, runFor([program.id]), unsupported)
-    ).rejects.toThrow();
-});
-
-it("rejects scores off the anchored scale", async () => {
-    const answer = goodAnswer();
-    (answer.dimensions.sector as { score: number }).score = 60;
-    const { ports } = portsAnswering(() => answer);
-    await expect(
-        prepareAcceleratorRun(ctx, ports, runFor([program.id]), unsupported)
-    ).rejects.toThrow();
 });
 
 it("sends structured dossier facts and lets the model cite their evidence", async () => {
@@ -412,10 +434,10 @@ it("sends structured dossier facts and lets the model cite their evidence", asyn
             },
         },
     ]);
-    const { ports, structured } = portsAnswering(() =>
+    const { deps, structured } = answering(() =>
         modelAnswer({ sourceIds: ["check-deal-1"], companyEvidenceIds: ["3"] })
     );
-    const prepared = await prepareAcceleratorRun(ctx, ports, runFor([program.id]), unsupported);
+    await scoreProgramBatch(COMPANY, [program.id], deps);
     const sent = JSON.parse(structured.mock.calls[0]![3]) as {
         programs: { facts: Record<string, unknown>; evidence: { id: string }[] }[];
     };
@@ -426,7 +448,6 @@ it("sends structured dossier facts and lets the model cite their evidence", asyn
         tags: [{ facet: "sector", label: "AI" }],
     });
     expect(sent.programs[0]!.evidence.map(item => item.id)).toEqual(["check-deal-1"]);
-    await prepared.commit({} as never);
     const [, , results] = mockSave.mock.calls[0]!;
     expect(results[0].assessment.dimensions.sector.evidence.sourceIds).toEqual(["check-deal-1"]);
 });

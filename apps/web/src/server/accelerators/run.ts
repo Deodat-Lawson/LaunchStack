@@ -20,16 +20,10 @@ import {
     listProgramIntelligence,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
-import {
-    PROPOSAL_CREDITS,
-    type OrgProfile,
-    type PreparedProposalRun,
-    type ProposalPorts,
-    type ProposalRunContext,
-    type RunRecord,
-} from "@launchstack/pipelines/proposals";
+import type { OrgProfile, ProposalPorts } from "@launchstack/pipelines/proposals";
 import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
 
+import { companySharedScope } from "./access";
 import { portfolioEvidenceFor } from "./portfolio-evidence";
 
 /** The model grades these; portfolio is decided by rubric rule (see portfolioDimension). */
@@ -37,10 +31,10 @@ const MODEL_DIMENSIONS = FIT_DIMENSION_KEYS.filter(
     (key): key is Exclude<FitDimensionKey, "portfolio"> => key !== "portfolio"
 );
 
-/** Programs per model call: small enough to keep each answer focused and its schema small. */
+/** Programs per model call and per scoring batch: small enough to keep each answer focused. */
 export const SCORING_BATCH_SIZE = 10;
-/** Model calls in flight at once. */
-const PARALLEL_BATCHES = 3;
+/** One-Program retries in flight at once, after a batch fails validation. */
+const PARALLEL_RETRIES = 3;
 /** Longest evidence excerpt sent to the model. */
 const EXCERPT_LIMIT = 400;
 
@@ -239,24 +233,48 @@ function isValidationFailure(error: unknown): boolean {
     );
 }
 
-/**
- * Generation has no persistent side effects; its output commits with the run's debit.
- * Only the Programs the run names are scored, in batches of SCORING_BATCH_SIZE; a
- * Program the model cannot assess validly is left out (its previous result stays)
- * rather than failing the run. `portfolioFor` is injectable so this lane does not
- * depend on where past-company data lives.
- */
-export async function prepareAcceleratorRun(
-    ctx: ProposalRunContext,
-    ports: ProposalPorts,
-    run: RunRecord,
-    portfolioFor: (profile: OrgProfile) => PortfolioEvidenceLookup = portfolioEvidenceFor
-): Promise<PreparedProposalRun> {
-    if (run.kind !== "programs") {
-        throw new AcceleratorError("Run not found", 404, "run_not_found");
+/** The sorted selection in batches of SCORING_BATCH_SIZE, so the same choice repeats its batches. */
+export function scoringBatches(programIds: readonly string[]): string[][] {
+    const sorted = [...programIds].sort();
+    const batches: string[][] = [];
+    for (let start = 0; start < sorted.length; start += SCORING_BATCH_SIZE) {
+        batches.push(sorted.slice(start, start + SCORING_BATCH_SIZE));
     }
-    // ctx.scope is the company-shared view (see executeProposalRunForMember).
-    const profile = await loadOrgProfile(ctx.companyId, ctx.scope);
+    return batches;
+}
+
+/** What one batch did; Programs left out keep their previous results. */
+export interface BatchScore {
+    /** Saved with a fresh result. */
+    scored: string[];
+    /** The model could not assess them validly. */
+    notAssessed: string[];
+}
+
+export interface ScoreBatchDeps {
+    /** The grading model, through the proposals stage `acceleratorScore`. */
+    ports: Pick<ProposalPorts, "structured">;
+    /** Re-resolves the run's member; throws when they lost access. */
+    assertAccess: () => Promise<void>;
+    /** Injectable so grading does not depend on where past-company data lives. */
+    portfolioFor?: (profile: OrgProfile) => PortfolioEvidenceLookup;
+}
+
+/**
+ * Grades one batch of Programs against the company-shared profile and saves the
+ * batch's results (an upsert per company and Program, so a retried batch overwrites).
+ * The portfolio lookup runs before any model call, so an embedding outage fails the
+ * batch before paid work. A Program the model cannot assess validly is left out
+ * rather than failing the batch. Access is checked before grading and again before
+ * saving.
+ */
+export async function scoreProgramBatch(
+    companyId: bigint,
+    programIds: unknown,
+    deps: ScoreBatchDeps
+): Promise<BatchScore> {
+    await deps.assertAccess();
+    const profile = await loadOrgProfile(companyId, await companySharedScope(companyId));
     if (!profile || profile.evidence.length === 0) {
         throw new AcceleratorError(
             "Build the company profile before matching",
@@ -265,13 +283,17 @@ export async function prepareAcceleratorRun(
         );
     }
     const [catalogue, dossiers] = await Promise.all([listCatalogue(), listProgramIntelligence()]);
-    const programIds = validateProgramIds(
-        run.input.programs?.programIds,
-        new Set(catalogue.map(({ program }) => program.id))
-    );
+    const ids = validateProgramIds(programIds, new Set(catalogue.map(({ program }) => program.id)));
     const byId = new Map(catalogue.map(entry => [entry.program.id, entry]));
     const dossierOf = new Map(dossiers.map(({ dossier }) => [dossier.programId, dossier]));
-    const selected = programIds.map(id => byId.get(id)!);
+    const selected = ids.map(id => byId.get(id)!);
+
+    const portfolio = (deps.portfolioFor ?? portfolioEvidenceFor)(profile);
+    const portfolioOf = new Map(
+        await Promise.all(
+            ids.map(async id => [id, await portfolioDimension(id, portfolio)] as const)
+        )
+    );
 
     const profileHash = hashProfile(profile);
     const availableCompanyEvidenceIds = profile.evidence.map(evidence => String(evidence.n));
@@ -331,41 +353,41 @@ export async function prepareAcceleratorRun(
             .strict();
     };
 
-    const ask = async (ids: string[]): Promise<Record<string, ModelOutput>> => {
+    const ask = async (batch: string[]): Promise<Record<string, ModelOutput>> => {
         const outputSchema = z
             .object({
                 assessments: z
                     .object(
                         Object.fromEntries(
-                            ids.map(id => [id, programSchema(prepared.get(id)!.citable)])
+                            batch.map(id => [id, programSchema(prepared.get(id)!.citable)])
                         )
                     )
                     .strict(),
             })
             .strict();
-        const { result } = await ports.structured(
+        const { result } = await deps.ports.structured(
             "acceleratorScore",
             outputSchema,
             MATCH_SYSTEM,
             JSON.stringify({
                 company: profile,
                 availableCompanyEvidenceIds,
-                programs: ids.map(id => prepared.get(id)!.payload),
+                programs: batch.map(id => prepared.get(id)!.payload),
             }),
             "accelerator_matches"
         );
         return result.assessments as Record<string, ModelOutput>;
     };
 
-    /** One batch; when it fails validation, each Program is retried alone. */
-    const scoreBatch = async (ids: string[]): Promise<Map<string, ModelOutput | null>> => {
+    /** The whole batch at once; when it fails validation, each Program is retried alone. */
+    const answer = async (): Promise<Map<string, ModelOutput | null>> => {
         try {
             const answers = await ask(ids);
             return new Map(ids.map(id => [id, answers[id] ?? null]));
         } catch (error) {
             if (!isValidationFailure(error)) throw error;
             if (ids.length === 1) return new Map([[ids[0]!, null]]);
-            const alone = await pool(ids, PARALLEL_BATCHES, async id => {
+            const alone = await pool(ids, PARALLEL_RETRIES, async id => {
                 try {
                     return [id, (await ask([id]))[id] ?? null] as const;
                 } catch (retryError) {
@@ -376,69 +398,48 @@ export async function prepareAcceleratorRun(
             return new Map(alone);
         }
     };
+    const answers = await answer();
 
-    const batches: string[][] = [];
-    for (let start = 0; start < programIds.length; start += SCORING_BATCH_SIZE) {
-        batches.push(programIds.slice(start, start + SCORING_BATCH_SIZE));
-    }
-    const answers = new Map(
-        (await pool(batches, PARALLEL_BATCHES, scoreBatch)).flatMap(batch => [...batch])
-    );
-
-    const portfolio = portfolioFor(profile);
-    const assessed = await Promise.all(
-        selected.map(async ({ program, contentHash }) => {
-            const output = answers.get(program.id);
-            if (!output) return null;
-            const graded = Object.fromEntries(
-                MODEL_DIMENSIONS.map(key => {
-                    const { score, note, sourceIds, companyEvidenceIds } = output.dimensions[key];
-                    return [
-                        key,
-                        {
-                            score,
-                            applicable: true,
-                            note,
-                            evidence: {
-                                sourceIds,
-                                companyEvidenceIds: companyEvidenceIds.map(Number),
-                            },
+    const results = selected.flatMap(({ program, contentHash }) => {
+        const output = answers.get(program.id);
+        if (!output) return [];
+        const graded = Object.fromEntries(
+            MODEL_DIMENSIONS.map(key => {
+                const { score, note, sourceIds, companyEvidenceIds } = output.dimensions[key];
+                return [
+                    key,
+                    {
+                        score,
+                        applicable: true,
+                        note,
+                        evidence: {
+                            sourceIds,
+                            companyEvidenceIds: companyEvidenceIds.map(Number),
                         },
-                    ];
-                })
-            );
-            try {
-                // Arithmetic and rubric rules, not the model, complete the assessment.
-                const assessment: FitAssessmentV1 = FitAssessmentV1Schema.parse({
-                    rubricVersion: FIT_RUBRIC_VERSION,
-                    eligibility: output.eligibility,
-                    dimensions: {
-                        ...graded,
-                        portfolio: await portfolioDimension(program.id, portfolio),
                     },
-                });
-                return { programId: program.id, programHash: contentHash, assessment };
-            } catch (error) {
-                console.warn(`[accelerators] ${program.id} not assessed:`, error);
-                return null;
-            }
-        })
-    );
-    const results = assessed.filter(result => result !== null);
-    const notAssessed = selected.length - results.length;
-    if (!results.length) {
-        throw new Error("No chosen Program could be assessed; nothing was saved or charged");
-    }
+                ];
+            })
+        );
+        try {
+            // Arithmetic and rubric rules, not the model, complete the assessment.
+            const assessment: FitAssessmentV1 = FitAssessmentV1Schema.parse({
+                rubricVersion: FIT_RUBRIC_VERSION,
+                eligibility: output.eligibility,
+                dimensions: { ...graded, portfolio: portfolioOf.get(program.id) },
+            });
+            return [{ programId: program.id, programHash: contentHash, assessment }];
+        } catch (error) {
+            console.warn(`[accelerators] ${program.id} not assessed:`, error);
+            return [];
+        }
+    });
+
+    // Gate the write as well as grading, using current membership.
+    await deps.assertAccess();
+    if (results.length) await saveCompanyMatches(companyId, profileHash, results);
+    const scored = new Set(results.map(result => result.programId));
     return {
-        summary: {
-            headline: notAssessed
-                ? `Scored ${results.length} of ${selected.length} Programs`
-                : `Scored ${results.length} Programs`,
-            counts: { matched: results.length, notAssessed },
-        },
-        // Charged per Program actually scored; equal to the estimate when every Program is.
-        amount: PROPOSAL_CREDITS.programs * results.length,
-        description: `Accelerators: scored ${results.length} Program${results.length === 1 ? "" : "s"}`,
-        commit: executor => saveCompanyMatches(ctx.companyId, profileHash, results, executor),
+        scored: ids.filter(id => scored.has(id)),
+        notAssessed: ids.filter(id => !scored.has(id)),
     };
 }

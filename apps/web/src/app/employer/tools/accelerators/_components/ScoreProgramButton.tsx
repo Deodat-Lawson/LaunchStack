@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2, Sparkles } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -12,15 +12,14 @@ import type { ProgramView } from "../api";
 import { useAccelerators } from "../_lib/context";
 
 /**
- * Scores this one Program from its own page, at the per-Program rate shown on the
- * button. A Program never scored or out of date is scored; a current result is
- * scored again only from here, where asking for it is explicit. Progress shows in
- * the run status above the page, and the fit panel updates when the run saves.
+ * Scores this one Program from its own page. A Program never scored or out of date
+ * is scored; a current result is scored again only from here, where asking for it is
+ * explicit. Progress shows in the run status above the page, and the fit panel
+ * updates when the run saves.
  */
 export function ScoreProgramButton({ view }: { view: ProgramView }) {
     const t = useTranslations("accelerators.scoring");
     const tc = useTranslations("accelerators");
-    const format = useFormatter();
     const errorText = useErrorText();
     const { home, runBusy, match } = useAccelerators();
     const [pending, setPending] = useState(false);
@@ -30,10 +29,7 @@ export function ScoreProgramButton({ view }: { view: ProgramView }) {
 
     const status = view.freshness.status;
     const current = status === "current";
-    const credits = format.number(home.costs.matchPerProgram);
-    const label = t(status === "not_assessed" ? "scoreOne" : current ? "rescoreOne" : "updateOne", {
-        credits,
-    });
+    const label = t(status === "not_assessed" ? "scoreOne" : current ? "rescoreOne" : "updateOne");
     const reason = !home.canEdit
         ? tc("common.readOnly")
         : !home.profileReady

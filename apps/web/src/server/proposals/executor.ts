@@ -13,7 +13,6 @@ import {
     failProposalRun,
     queueProposalRun,
     PROPOSAL_CREDITS,
-    RunKindSchema,
     type RunInput,
     type RunKind,
     type RunRecord,
@@ -28,7 +27,6 @@ import { assertWithinAiAllowance } from "~/server/ai-usage/refusal";
 import { isMeteringEnforced } from "~/server/deployment";
 import { inngest } from "~/server/inngest/client";
 
-import { assertAcceleratorAccess, companySharedScope } from "~/server/accelerators/access";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 import { createProposalPorts } from "./ports";
 
@@ -51,13 +49,10 @@ export class InsufficientCreditsError extends Error {
     }
 }
 
-/**
- * What a run of this kind costs at most, for the pre-check. `units` counts sections
- * for drafts and chosen Programs for accelerator scoring; other kinds are flat.
- */
-export function creditsFor(kind: RunKind, units = 1): number {
-    return kind === "draft" || kind === "programs"
-        ? PROPOSAL_CREDITS[kind] * Math.max(1, units)
+/** What a run of this kind costs at most, for the pre-check. */
+export function creditsFor(kind: RunKind, sections = 1): number {
+    return kind === "draft"
+        ? PROPOSAL_CREDITS.draft * Math.max(1, sections)
         : PROPOSAL_CREDITS[kind];
 }
 
@@ -77,43 +72,30 @@ export async function executeProposalRunForMember(
     runId: string,
     companyId: bigint
 ): Promise<RunRecord> {
-    const run = await getRun(runId, companyId, { includeAccelerators: true });
+    const run = await getRun(runId, companyId);
     if (!run) throw new Error("Run not found");
     if (run.status !== "queued") return run;
     const ctx = { runId, companyId, userId: run.userId };
     const member = await resolveMemberContext(run.userId, companyId);
     if (!member) throw new Error("The run's writer is no longer an active workspace member.");
-    // Accelerator fits are shared with every member, so they are built from what every
-    // member may read, never from the requester's private sources.
-    let scope;
-    if (run.kind === "programs") {
-        assertAcceleratorAccess(member, "documents.edit");
-        scope = await companySharedScope(companyId);
-    } else {
-        scope = await member.documentScope();
-    }
-    return executeProposalRun({ ...ctx, scope }, createProposalPorts(companyId, run.userId));
+    const scope = await member.documentScope();
+    return executeProposalRun({ ...ctx, scope }, createProposalPorts(companyId));
 }
 
 /** Queue a run and hand it to the executor. Returns the queued row at once. */
 export async function startProposalRun(args: StartRunArgs): Promise<RunRecord> {
-    const kind = RunKindSchema.parse(args.kind);
-    const units =
-        kind === "programs"
-            ? (args.input.programs?.programIds.length ?? 1)
-            : (args.sectionLabels?.length ?? 1);
     // The run is never stopped once queued, so a person at their AI limit is
     // refused here (a 429 from the shared route handler).
     await assertWithinAiAllowance(args.companyId, args.userId);
     if (isMeteringEnforced()) {
-        const required = creditsFor(kind, units);
+        const required = creditsFor(args.kind, args.sectionLabels?.length ?? 1);
         if (!(await hasTokens(args.companyId, required)))
             throw new InsufficientCreditsError(required);
     }
     const run = await queueProposalRun({
         companyId: args.companyId,
         userId: args.userId,
-        kind,
+        kind: args.kind,
         input: args.input,
         sectionLabels: args.sectionLabels,
     });

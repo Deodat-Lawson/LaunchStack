@@ -1,44 +1,63 @@
+import { sql } from "drizzle-orm";
+
 import {
     AcceleratorError,
     hashProfile,
     programFit,
     type ProgramView,
+    type RunViewStatus,
 } from "@launchstack/pipelines/accelerators";
 import { listCatalogue, listCompanyMatches } from "@launchstack/pipelines/accelerators/db";
-import { PROPOSAL_CREDITS, type RunRecord } from "@launchstack/pipelines/proposals";
-import { findLiveRun, getRun, loadOrgProfile } from "@launchstack/pipelines/proposals/db";
+import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
+import type { SchedulerRunWithChildren } from "@launchstack/scheduler";
 
 import type { AcceleratorRunView, AcceleratorsHome } from "~/app/employer/tools/accelerators/api";
 
 import type { WorkspaceContext } from "~/lib/require-workspace-context";
-import { startProposalRun } from "~/server/proposals/executor";
-import { runCopy } from "~/server/proposals/copy";
+import { db } from "~/server/db";
+import { getScheduler } from "~/server/scheduler";
 
 import { companySharedScope } from "./access";
 import { loadProgramDetails } from "./details";
-import { validateProgramIds } from "./run";
+import {
+    FIT_SCORE_SUBAPP,
+    FIT_SCORE_WORKFLOW,
+    FitScoreInputSchema,
+    FitScoreResultSchema,
+} from "./fit-workflow";
+import { SCORING_BATCH_SIZE, validateProgramIds } from "./run";
 
-/** Scoring is priced per Program scored; the button's estimate is count × this rate. */
-export const ACCELERATOR_COSTS = {
-    matchPerProgram: PROPOSAL_CREDITS.programs,
+const RUN_STATUS_VIEW: Record<SchedulerRunWithChildren["status"], RunViewStatus> = {
+    queued: "queued",
+    running: "running",
+    waiting_for_children: "running",
+    succeeded: "completed",
+    partial: "partial",
+    failed: "failed",
+    timed_out: "failed",
+    skipped: "failed",
+    cancelled: "cancelled",
 };
 
-export function toAcceleratorRunView(run: RunRecord): AcceleratorRunView {
-    if (run.kind !== "programs") {
-        throw new AcceleratorError("Run not found", 404, "run_not_found");
-    }
+/** A scheduler run as the screen reads it: progress counts finished batches. */
+export function toAcceleratorRunView(run: SchedulerRunWithChildren): AcceleratorRunView {
+    const input = FitScoreInputSchema.safeParse(run.input);
+    const programs = input.success ? input.data.programIds.length : 0;
+    const total = run.children.length || Math.ceil(programs / SCORING_BATCH_SIZE);
+    const done = run.children.filter(
+        child => child.status !== "pending" && child.status !== "running"
+    ).length;
+    const result = FitScoreResultSchema.safeParse(run.result);
     return {
-        id: run.id,
-        kind: run.kind,
-        status: run.status,
-        steps: run.steps,
-        summary: run.summary,
-        error: run.error,
-        errorCopy: runCopy({ headline: null, error: run.error }).errorCopy,
-        creditsUsed: run.creditsUsed,
+        id: String(run.id),
+        status: RUN_STATUS_VIEW[run.status],
+        programs,
+        progress: { done, total },
+        summary: result.success ? result.data : null,
+        errorCode: run.errorCode,
         createdAt: run.createdAt.toISOString(),
         startedAt: run.startedAt?.toISOString() ?? null,
-        completedAt: run.completedAt?.toISOString() ?? null,
+        completedAt: run.finishedAt?.toISOString() ?? null,
     };
 }
 
@@ -71,7 +90,6 @@ export async function loadAccelerators(member: WorkspaceContext): Promise<Accele
         // Every grade must cite the profile, so a profile with nothing citable cannot score.
         profileReady: profile !== null && profile.evidence.length > 0,
         canEdit: member.can("documents.edit"),
-        costs: ACCELERATOR_COSTS,
         details,
     };
 }
@@ -86,16 +104,12 @@ export async function loadAcceleratorProgram(
     return program;
 }
 
-async function assertNoLiveRun(companyId: bigint): Promise<void> {
-    if (await findLiveRun(companyId, { includeAccelerators: true })) {
-        throw new AcceleratorError("A company run is already in progress", 409, "run_in_progress");
-    }
-}
-
 /**
- * Starts scoring the chosen Programs. Pre-checks consider only those Programs. Unless
- * `rescore` is set, Programs whose saved result is current (same profile, Program and
- * rubric) are left out, so the run sends, and charges for, only what would change.
+ * Starts scoring the chosen Programs on the scheduler: one one-time job per request,
+ * run at once. Unless `rescore` is set, Programs whose saved result is current (same
+ * profile, Program and rubric) are left out, so the run grades only what would change.
+ * One scoring run per company at a time: requests are serialised on a per-company
+ * lock, and a company with an accelerators job that has not finished is refused.
  * The run re-validates its Programs, since the catalogue may change before it executes.
  */
 export async function matchPrograms(
@@ -114,7 +128,6 @@ export async function matchPrograms(
     if (!catalogue.length) {
         throw new AcceleratorError("Import Programs before matching", 409, "catalogue_empty");
     }
-    await assertNoLiveRun(member.companyId);
     const chosen = validateProgramIds(
         programIds,
         new Set(catalogue.map(({ program }) => program.id))
@@ -141,22 +154,55 @@ export async function matchPrograms(
             );
         }
     }
-    return toAcceleratorRunView(
-        await startProposalRun({
+
+    const scheduler = getScheduler();
+    const runId = await db.transaction(async tx => {
+        // Held until the job exists, so two requests cannot both find no live run.
+        await tx.execute(
+            sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accelerators.match:${member.companyId.toString()}`}, 0))`
+        );
+        // A one-time job stays active until its run has ended.
+        const live = await scheduler.jobs.list({
             companyId: member.companyId,
-            userId: member.authUserId,
-            kind: "programs",
-            input: { programs: { programIds: ids } },
-        })
-    );
+            subapp: FIT_SCORE_SUBAPP,
+            status: "active",
+            limit: 1,
+        });
+        if (live.length) {
+            throw new AcceleratorError(
+                "A scoring run is already in progress",
+                409,
+                "run_in_progress"
+            );
+        }
+        const at = new Date();
+        const job = await scheduler.jobs.create({
+            companyId: member.companyId,
+            subapp: FIT_SCORE_SUBAPP,
+            workflow: FIT_SCORE_WORKFLOW,
+            name: `Score ${ids.length} Program${ids.length === 1 ? "" : "s"}`,
+            schedule: { kind: "once", at },
+            input: { programIds: ids },
+            jobKey: `fit-score:${crypto.randomUUID()}`,
+            allowPartialResults: true,
+            createdBy: member.authUserId,
+        });
+        const { run } = await scheduler.jobs.runNow(member.companyId, job.id, { at });
+        return run.id;
+    });
+    return loadAcceleratorRun(member, String(runId));
 }
 
 export async function loadAcceleratorRun(
     member: WorkspaceContext,
     id: string
 ): Promise<AcceleratorRunView> {
-    const run = await getRun(id, member.companyId, { includeAccelerators: true });
-    if (!run || run.kind !== "programs") {
+    const runId = Number(id);
+    const run =
+        Number.isSafeInteger(runId) && runId > 0
+            ? await getScheduler().runs.get(member.companyId, runId)
+            : null;
+    if (!run || run.subapp !== FIT_SCORE_SUBAPP || run.workflow !== FIT_SCORE_WORKFLOW) {
         throw new AcceleratorError("Run not found", 404, "run_not_found");
     }
     return toAcceleratorRunView(run);

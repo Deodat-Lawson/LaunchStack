@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { eq, sql } from "drizzle-orm";
-import { createTranslator } from "next-intl";
 
 import { configureDatabase, createDb, type Db, type DbClient } from "@launchstack/store/client";
 import { company } from "@launchstack/store/schema";
@@ -30,9 +29,7 @@ import {
 import {
     createDefaultPorts,
     executeProposalRun,
-    PROPOSAL_CREDITS,
     queueProposalRun,
-    type ProposalPorts,
 } from "@launchstack/pipelines/proposals";
 import {
     claimRun,
@@ -53,18 +50,25 @@ import {
     proposalRuns,
     proposalSections,
 } from "@launchstack/pipelines/proposals/schema";
+import {
+    createScheduler,
+    createWorkflowRegistry,
+    schedulerClient,
+    type Scheduler,
+    type SchedulerClient,
+} from "@launchstack/scheduler";
+import { recordingPublisher } from "@launchstack/scheduler/testing";
 
 import { env } from "~/env";
-import { loadMessages } from "~/i18n/messages";
-import { assertAcceleratorAccess } from "~/server/accelerators/access";
-import { prepareAcceleratorRun } from "~/server/accelerators/run";
+import { AcceleratorAccessError } from "~/server/accelerators/access";
+import { fitScoreWorkflow } from "~/server/accelerators/fit-workflow";
 import {
     loadAcceleratorProgram,
     loadAcceleratorRun,
     loadAccelerators,
+    matchPrograms,
 } from "~/server/accelerators/service";
 import { tokenAccounts, tokenTransactions } from "~/server/db/schema/credits";
-import { createProposalPorts } from "~/server/proposals/ports";
 import { loadApplication, loadApplications, loadRun, loadRuns } from "~/server/proposals/service";
 
 import {
@@ -83,6 +87,25 @@ jest.mock("~/server/db", () => ({
 jest.mock("~/lib/storage", () => ({ uploadFile: jest.fn() }));
 jest.mock("~/server/services/document-upload", () => ({ processDocumentUpload: jest.fn() }));
 jest.mock("~/server/inngest/client", () => ({ inngest: { send: jest.fn() } }));
+/** The scheduler on the test database; the test plays the worker's steps itself. */
+let mockScheduler: SchedulerClient | null = null;
+jest.mock("~/server/scheduler", () => ({
+    getScheduler: () => {
+        if (!mockScheduler) throw new Error("scheduler not ready");
+        return mockScheduler;
+    },
+}));
+/** The job creator's membership, as each phase re-resolves it. */
+const mockResolveMember = jest.fn();
+jest.mock("~/server/accelerators/access", () => ({
+    ...jest.requireActual("~/server/accelerators/access"),
+    resolveAcceleratorMember: (...args: unknown[]) => mockResolveMember(...args),
+}));
+/** The grading model. */
+const mockStructured = jest.fn();
+jest.mock("~/server/proposals/ports", () => ({
+    createProposalPorts: () => ({ structured: mockStructured }),
+}));
 
 const describeDb = process.env.LAUNCHSTACK_TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -110,19 +133,35 @@ function storedAssessment(): FitAssessmentV1 {
 }
 
 /**
- * What the model returns for one Program. The fixture profile has no numbered
- * company evidence, so every grade must be unknown.
+ * The grading model: answers every Program it is sent. The fixture profile's only
+ * evidence is a typed value, so every grade here is unknown; `note` tells runs apart.
  */
-function modelAssessment() {
-    return {
-        eligibility: { status: "unknown", note: "Admission is not verified." },
-        dimensions: Object.fromEntries(
-            FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
-                key,
-                { score: null, note: "The profile does not say.", ...NO_EVIDENCE },
-            ])
-        ),
-    };
+function answerEveryProgram(note: string) {
+    mockStructured.mockImplementation(
+        async (
+            _stage: unknown,
+            schema: { parse(v: unknown): unknown },
+            _s: string,
+            user: string
+        ) => {
+            const { programs } = JSON.parse(user) as { programs: { id: string }[] };
+            const assessment = {
+                eligibility: { status: "unknown", note },
+                dimensions: Object.fromEntries(
+                    FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
+                        key,
+                        { score: null, note: "The profile does not say.", ...NO_EVIDENCE },
+                    ])
+                ),
+            };
+            return {
+                result: schema.parse({
+                    assessments: Object.fromEntries(programs.map(({ id }) => [id, assessment])),
+                }),
+                modelId: "matching-fixture",
+            };
+        }
+    );
 }
 
 describeDb("Accelerator discovery persistence and Grants isolation", () => {
@@ -133,6 +172,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
     let companyId: bigint;
     let otherCompanyId: bigint;
     let previousMode: typeof env.server.DEPLOYMENT_MODE;
+    let scheduler: Scheduler;
 
     beforeAll(async () => {
         fixture = await createFounderWeeklyReviewTestDatabase();
@@ -154,9 +194,18 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
                 )
             )
         );
+        scheduler = createScheduler({
+            db: connection.db,
+            registry: createWorkflowRegistry([fitScoreWorkflow]),
+            publisher: recordingPublisher(),
+        });
+        mockScheduler = schedulerClient(scheduler);
     });
 
     beforeEach(async () => {
+        jest.clearAllMocks();
+        mockResolveMember.mockImplementation(async () => member());
+        answerEveryProgram("Admission is not verified.");
         await importCatalogue([program]);
         const rows = await fixture.db
             .insert(company)
@@ -182,6 +231,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
     afterAll(async () => {
         env.server.DEPLOYMENT_MODE = previousMode;
         mockActiveDb = null;
+        mockScheduler = null;
         await connection?.close();
         await fixture?.close();
     });
@@ -267,16 +317,11 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         const home = await loadAccelerators(member());
         expect(Object.keys(home).sort()).toEqual([
             "canEdit",
-            "costs",
             "details",
             "profileReady",
             "programs",
         ]);
-        expect(home).toMatchObject({
-            profileReady: true,
-            canEdit: true,
-            costs: { matchPerProgram: PROPOSAL_CREDITS.programs },
-        });
+        expect(home).toMatchObject({ profileReady: true, canEdit: true });
         expect(JSON.stringify(home)).not.toContain("Private historical");
         expect(await getApplication(applicationId, companyId)).toBeNull();
         expect(await listApplications(companyId)).toEqual([]);
@@ -334,14 +379,37 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         ).rejects.toMatchObject({ status: 404 });
     });
 
+    /**
+     * Plays the worker for a run: its tick (which takes the one-time job's slot, so the
+     * job completes when the run ends) and the Inngest steps `schedulerRun` goes through.
+     */
+    async function work(runId: number, beforeChildren?: () => void) {
+        await scheduler.tick({ drain: false });
+        const parent = `inngest-parent-${randomUUID()}`;
+        await scheduler.executor.claim({ runId, claimToken: parent });
+        const planned = await scheduler.executor.plan({ runId, claimToken: parent });
+        if (planned.state === "delegated") {
+            beforeChildren?.();
+            for (const child of planned.children) {
+                const token = `inngest-child-${randomUUID()}`;
+                await scheduler.executor.claimChild({ taskId: child.taskId, claimToken: token });
+                await scheduler.executor.executeChild({ taskId: child.taskId, claimToken: token });
+            }
+            await scheduler.executor.finish({ runId, claimToken: parent });
+        }
+        return (await scheduler.runs.get(companyId, runId))!;
+    }
+
     it.each([
         ["accel_draft", "queued"],
         ["accel_draft", "running"],
         ["accel_edit", "queued"],
         ["accel_edit", "running"],
+        ["programs", "queued"],
+        ["programs", "running"],
         ["draft", "queued"],
     ] as const)(
-        "never exposes, claims, charges, or lets a historical %s %s run block matching",
+        "never exposes, claims, charges, or lets a historical %s %s run block scoring",
         async (kind, status) => {
             const { applicationId } = await historicalApplication();
             const runApplicationId = kind === "draft" ? applicationId : null;
@@ -363,12 +431,11 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
                 startedAt: status === "running" ? new Date("2025-01-01T00:00:00Z") : null,
             });
             expect(await getRun(id, companyId)).toBeNull();
-            expect(await getRun(id, companyId, { includeAccelerators: true })).toBeNull();
-            expect(await listRuns(companyId, { includeAccelerators: true })).toEqual([]);
+            expect(await listRuns(companyId)).toEqual([]);
             const grantsContext = { companyId, userId: "grant-author" };
             expect(await loadRuns(grantsContext)).toEqual([]);
             await expect(loadRun(grantsContext, id)).rejects.toMatchObject({ status: 404 });
-            expect(await findLiveRun(companyId, { includeAccelerators: true })).toBeNull();
+            expect(await findLiveRun(companyId)).toBeNull();
             expect(await claimRun(companyId, id)).toBeNull();
             await expect(loadAcceleratorRun(member(), id)).rejects.toMatchObject({ status: 404 });
             const ports = createDefaultPorts({
@@ -387,13 +454,9 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
                     ports
                 )
             ).rejects.toThrow("Run not found");
-            const live = await queueProposalRun({
-                companyId,
-                userId: "regression-author",
-                kind: "programs",
-                input: {},
+            await expect(matchPrograms(member(), [program.id])).resolves.toMatchObject({
+                status: "queued",
             });
-            expect(live.kind).toBe("programs");
             expect(await meteringState()).toEqual({ accounts: [], transactions: [] });
             const [stored] = await fixture.db
                 .select()
@@ -403,140 +466,121 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         }
     );
 
-    it("serializes simultaneous matching requests and hides their progress from Grants and other companies", async () => {
-        const runs = await Promise.allSettled([
-            queueProposalRun({ companyId, userId: "one", kind: "programs", input: {} }),
-            queueProposalRun({ companyId, userId: "two", kind: "programs", input: {} }),
+    it("starts one scoring run per company at a time and keeps it from Grants and other companies", async () => {
+        const attempts = await Promise.allSettled([
+            matchPrograms(member(), [program.id]),
+            matchPrograms(member(), [program.id]),
         ]);
-        const started = runs.find(run => run.status === "fulfilled")!;
-        expect(runs.filter(run => run.status === "fulfilled")).toHaveLength(1);
-        const rejected = runs.find(run => run.status === "rejected")!;
-        expect(rejected.reason).toMatchObject({ status: 409, code: "run_in_progress" });
-        expect(await getRun(started.value.id, companyId)).toBeNull();
+        const started = attempts.filter(attempt => attempt.status === "fulfilled");
+        expect(started).toHaveLength(1);
+        const refused = attempts.find(attempt => attempt.status === "rejected")!;
+        expect(refused.reason).toMatchObject({ status: 409, code: "run_in_progress" });
+
+        const view = started[0]!.value;
+        expect(view).toEqual({
+            id: expect.stringMatching(/^\d+$/),
+            status: "queued",
+            programs: 1,
+            progress: { done: 0, total: 1 },
+            summary: null,
+            errorCode: null,
+            createdAt: expect.any(String),
+            startedAt: null,
+            completedAt: null,
+        });
+        const jobs = await scheduler.jobs.list({ companyId, subapp: "accelerators" });
+        expect(jobs).toHaveLength(1);
+        expect(jobs[0]).toMatchObject({
+            workflow: "fit-score",
+            status: "active",
+            schedule: { kind: "once" },
+            missedRunPolicy: "catch_up_once",
+            allowPartialResults: true,
+            createdBy: "regression-author",
+            input: { programIds: [program.id] },
+        });
         expect(await listRuns(companyId)).toEqual([]);
         expect(await findLiveRun(companyId)).toBeNull();
-        expect(
-            await getRun(started.value.id, otherCompanyId, { includeAccelerators: true })
-        ).toBeNull();
-        const progress = await loadAcceleratorRun(member(), started.value.id);
-        expect(progress).toMatchObject({ kind: "programs", status: "queued", creditsUsed: 0 });
-        expect(progress).not.toHaveProperty("result");
+        expect(await scheduler.runs.get(otherCompanyId, Number(view.id))).toBeNull();
+        await expect(
+            loadAcceleratorRun(
+                makeWorkspaceContext({ companyId: otherCompanyId, authUserId: "other" }),
+                view.id
+            )
+        ).rejects.toMatchObject({ status: 404 });
     });
 
-    it.each([
-        "success",
-        "self-host recording",
-        "revoked access",
-        "insufficient credits",
-        "debit error",
-    ] as const)("commits matching and the actual app debit atomically on %s", async outcome => {
-        env.server.DEPLOYMENT_MODE = outcome === "self-host recording" ? "self-hosted" : "cloud";
-        const originalFit = storedAssessment();
-        const originalHash = "previous-profile";
-        await saveCompanyMatches(companyId, originalHash, [
+    it("grades on the scheduler, saving each batch's results without credits; a rerun overwrites", async () => {
+        const view = await matchPrograms(member(), [program.id]);
+        const run = await work(Number(view.id));
+        expect(run).toMatchObject({
+            status: "succeeded",
+            result: { scored: 1, notAssessed: 0, unscored: 0 },
+        });
+        expect(run.children.map(child => [child.childKey, child.status])).toEqual([
+            ["batch-1", "succeeded"],
+        ]);
+        expect(await loadAcceleratorRun(member(), view.id)).toMatchObject({
+            status: "completed",
+            progress: { done: 1, total: 1 },
+            summary: { scored: 1, notAssessed: 0, unscored: 0 },
+        });
+        const profile = await loadOrgProfile(companyId, { kind: "everything" });
+        expect(await listCompanyMatches(companyId)).toMatchObject({
+            [program.id]: {
+                assessment: {
+                    rubricVersion: FIT_RUBRIC_VERSION,
+                    eligibility: { note: "Admission is not verified." },
+                    dimensions: { portfolio: { score: null, applicable: false } },
+                },
+                profileHash: hashProfile(profile!),
+                programHash: hashValue(program),
+            },
+        });
+        expect(await listCompanyMatches(otherCompanyId)).toEqual({});
+        expect((await loadAccelerators(member())).programs[0]).toMatchObject({
+            freshness: { status: "current" },
+        });
+        expect(await meteringState()).toEqual({ accounts: [], transactions: [] });
+        // The one-time job is done once its run has ended, so the company may score again.
+        expect((await scheduler.jobs.list({ companyId, subapp: "accelerators" }))[0]).toMatchObject(
+            { status: "completed" }
+        );
+        await expect(matchPrograms(member(), [program.id])).rejects.toMatchObject({
+            code: "all_current",
+        });
+
+        answerEveryProgram("Scored again.");
+        const again = await matchPrograms(member(), [program.id], true);
+        expect((await work(Number(again.id))).status).toBe("succeeded");
+        const matches = await listCompanyMatches(companyId);
+        expect(Object.keys(matches)).toEqual([program.id]);
+        expect(matches[program.id]!.assessment!.eligibility.note).toBe("Scored again.");
+    });
+
+    it("stops the run when its creator loses access mid-run, keeping earlier results", async () => {
+        await saveCompanyMatches(companyId, "previous-profile", [
             {
                 programId: program.id,
                 programHash: hashValue(program),
-                assessment: originalFit,
+                assessment: storedAssessment(),
             },
         ]);
-        const previousMatches = await listCompanyMatches(companyId);
-        const balance =
-            outcome === "insufficient credits" || outcome === "self-host recording" ? 0 : 10_000;
-        await fixture.db.insert(tokenAccounts).values({ companyId, balanceTokens: balance });
-        const run = await queueProposalRun({
-            companyId,
-            userId: "regression-author",
-            kind: "programs",
-            input: { programs: { programIds: [program.id] } },
+        const previous = await listCompanyMatches(companyId);
+        const view = await matchPrograms(member(), [program.id]);
+        const run = await work(Number(view.id), () =>
+            mockResolveMember.mockRejectedValue(new AcceleratorAccessError())
+        );
+        expect(run).toMatchObject({ status: "failed", errorCode: "access_revoked" });
+        expect(run.children.map(child => [child.status, child.errorCode])).toEqual([
+            ["failed", "access_revoked"],
+        ]);
+        expect(mockStructured).not.toHaveBeenCalled();
+        expect(await listCompanyMatches(companyId)).toEqual(previous);
+        expect(await loadAcceleratorRun(member(), view.id)).toMatchObject({
+            status: "failed",
+            errorCode: "access_revoked",
+            summary: null,
         });
-        let currentMember = member();
-        const meter = createProposalPorts(companyId).debitCredits!;
-        const ports: ProposalPorts = {
-            ...createDefaultPorts({ enableFetch: false }),
-            structured: async (_stage, schema) => {
-                if (outcome === "revoked access") {
-                    // Demoted to guest while the model was working: guests are not members.
-                    currentMember = makeWorkspaceContext({ companyId, role: "guest" });
-                }
-                return {
-                    result: schema.parse({ assessments: { [program.id]: modelAssessment() } }),
-                    modelId: "matching-fixture",
-                };
-            },
-            debitCredits: async (args, tx) => {
-                await meter(args, tx);
-                if (outcome === "debit error") throw new Error("debit error");
-            },
-            assertAcceleratorAccess: async () =>
-                assertAcceleratorAccess(currentMember, "documents.edit"),
-        };
-        ports.prepareAcceleratorRun = (ctx, record) => prepareAcceleratorRun(ctx, ports, record);
-        const ctx = {
-            runId: run.id,
-            companyId,
-            userId: "regression-author",
-            scope: { kind: "everything" } as const,
-        };
-        const finished = await executeProposalRun(ctx, ports);
-        const state = await meteringState();
-        if (outcome === "success" || outcome === "self-host recording") {
-            expect(finished).toMatchObject({
-                status: "completed",
-                creditsUsed: PROPOSAL_CREDITS.programs,
-                summary: { counts: { matched: 1 } },
-            });
-            expect(finished.steps.every(step => step.status === "done")).toBe(true);
-            const profile = await loadOrgProfile(companyId, { kind: "everything" });
-            expect(profile).not.toBeNull();
-            expect(await listCompanyMatches(companyId)).toMatchObject({
-                [program.id]: {
-                    assessment: {
-                        rubricVersion: FIT_RUBRIC_VERSION,
-                        dimensions: {
-                            sector: { score: null, applicable: true },
-                            portfolio: { score: null, applicable: false },
-                        },
-                    },
-                    rubricVersion: FIT_RUBRIC_VERSION,
-                    profileHash: hashProfile(profile!),
-                    programHash: hashValue(program),
-                },
-            });
-            expect(await listCompanyMatches(otherCompanyId)).toEqual({});
-            expect((await loadAccelerators(member())).programs[0]).toMatchObject({
-                fit: { overall: { score: null } },
-                freshness: { status: "current" },
-            });
-            expect(state).toEqual({
-                accounts: [
-                    {
-                        balance: balance - PROPOSAL_CREDITS.programs,
-                        used: PROPOSAL_CREDITS.programs,
-                    },
-                ],
-                transactions: [{ amount: -PROPOSAL_CREDITS.programs, referenceId: run.id }],
-            });
-            expect(await executeProposalRun(ctx, ports)).toMatchObject({
-                status: "completed",
-                creditsUsed: PROPOSAL_CREDITS.programs,
-            });
-            expect(await meteringState()).toEqual(state);
-        } else {
-            expect(finished).toMatchObject({ status: "failed", creditsUsed: 0 });
-            expect(await listCompanyMatches(companyId)).toEqual(previousMatches);
-            expect(state).toEqual({ accounts: [{ balance, used: 0 }], transactions: [] });
-            if (outcome === "insufficient credits") {
-                const response = await loadAcceleratorRun(member(), run.id);
-                expect(response.errorCopy).toBeDefined();
-                const translate = createTranslator({
-                    locale: "zh-CN",
-                    messages: await loadMessages("zh-CN"),
-                });
-                expect(
-                    translate(response.errorCopy!.key, response.errorCopy!.values as never)
-                ).toMatch(/\p{Script=Han}/u);
-            }
-        }
     });
 });

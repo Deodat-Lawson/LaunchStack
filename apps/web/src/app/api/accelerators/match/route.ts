@@ -1,5 +1,4 @@
 import { matchPrograms } from "~/server/accelerators/service";
-import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 
 import { acceleratorRequest } from "../_http";
 
@@ -18,11 +17,10 @@ async function scoringRequest(
     };
 }
 
+/** Creates the scoring job and starts its run; the worker grades the Programs. */
 export async function POST(request: Request) {
     return acceleratorRequest(request, "documents.edit", async member => {
         const { programIds, rescore } = await scoringRequest(request);
-        return withWorkspaceChatModels(member.companyId, "proposals", async () => ({
-            run: await matchPrograms(member, programIds, rescore),
-        }));
+        return { run: await matchPrograms(member, programIds, rescore) };
     });
 }

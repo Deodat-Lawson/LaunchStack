@@ -3,7 +3,6 @@ import { z } from "zod";
 
 import { getDb } from "@launchstack/store/client";
 
-import type { ProposalDebitExecutor } from "../ports";
 import { FitAssessmentV1Schema, type FitAssessmentV1 } from "./fit";
 import { hashValue } from "./hash";
 import { ProgramIntelligenceSchema, type ProgramIntelligence } from "./intelligence";
@@ -206,8 +205,7 @@ export async function listCompanyMatches(companyId: bigint): Promise<Record<stri
 export async function saveCompanyMatches(
     companyId: bigint,
     profileHash: string,
-    results: { programId: string; programHash: string; assessment: FitAssessmentV1 }[],
-    executor?: ProposalDebitExecutor
+    results: { programId: string; programHash: string; assessment: FitAssessmentV1 }[]
 ): Promise<void> {
     const parsed = z
         .array(
@@ -227,7 +225,7 @@ export async function saveCompanyMatches(
             "invalid_matches"
         );
     }
-    const save = async (db: ProposalDebitExecutor): Promise<void> => {
+    await getDb().transaction(async db => {
         const checkedAt = new Date();
         for (const result of [...parsed].sort((a, b) => a.programId.localeCompare(b.programId))) {
             await db
@@ -253,9 +251,7 @@ export async function saveCompanyMatches(
                     },
                 });
         }
-    };
-    if (executor) await save(executor);
-    else await getDb().transaction(save);
+    });
 }
 
 export interface ImportCounts {

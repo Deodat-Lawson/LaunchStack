@@ -1,4 +1,4 @@
-import { and, asc, cosineDistance, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, cosineDistance, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb } from "@launchstack/store/client";
@@ -11,6 +11,7 @@ import {
     acceleratorCompanyMatches,
     acceleratorPortfolioCompanies,
     acceleratorProgramIntelligence,
+    acceleratorProfileEmbeddings,
     acceleratorPrograms,
 } from "./schema";
 import type { ApplicationResponse, PastCompany } from "./similar-companies";
@@ -485,6 +486,54 @@ export async function findSimilarPortfolioCompanies(
         )
         .orderBy(distance)
         .limit(options.limit);
+}
+
+/** The stored embedding of this exact profile text under this model, if there is one. */
+export async function getProfileEmbedding(
+    companyId: bigint,
+    profileHash: string,
+    model: string
+): Promise<number[] | null> {
+    const [row] = await getDb()
+        .select({ embedding: acceleratorProfileEmbeddings.embedding })
+        .from(acceleratorProfileEmbeddings)
+        .where(
+            and(
+                eq(acceleratorProfileEmbeddings.companyId, companyId),
+                eq(acceleratorProfileEmbeddings.profileHash, profileHash),
+                eq(acceleratorProfileEmbeddings.model, model)
+            )
+        )
+        .limit(1);
+    return row?.embedding ?? null;
+}
+
+/**
+ * Keep the embedding of the company's current profile text under this model, and drop
+ * the ones of earlier texts: only the current profile is ever compared. Saving the same
+ * profile twice (two runs racing) keeps the first.
+ */
+export async function saveProfileEmbedding(
+    companyId: bigint,
+    profileHash: string,
+    model: string,
+    embedding: number[]
+): Promise<void> {
+    await getDb().transaction(async tx => {
+        await tx
+            .insert(acceleratorProfileEmbeddings)
+            .values({ companyId, profileHash, model, embedding })
+            .onConflictDoNothing();
+        await tx
+            .delete(acceleratorProfileEmbeddings)
+            .where(
+                and(
+                    eq(acceleratorProfileEmbeddings.companyId, companyId),
+                    eq(acceleratorProfileEmbeddings.model, model),
+                    ne(acceleratorProfileEmbeddings.profileHash, profileHash)
+                )
+            );
+    });
 }
 
 export async function listApplicationResponses(programId: string): Promise<ApplicationResponse[]> {

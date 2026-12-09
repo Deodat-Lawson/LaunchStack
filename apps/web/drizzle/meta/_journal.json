@@ -575,6 +575,13 @@
       "when": 1796785825068,
       "tag": "20261209031025_accelerators",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796788301472,
+      "tag": "20261209035141_accelerator_profile_embeddings",
+      "breakpoints": true
     }
   ]
 }

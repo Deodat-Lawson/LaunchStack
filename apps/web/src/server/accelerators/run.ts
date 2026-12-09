@@ -257,7 +257,7 @@ export interface ScoreBatchDeps {
     /** Re-resolves the run's member; throws when they lost access. */
     assertAccess: () => Promise<void>;
     /** Injectable so grading does not depend on where past-company data lives. */
-    portfolioFor?: (profile: OrgProfile) => PortfolioEvidenceLookup;
+    portfolioFor?: (companyId: bigint, profile: OrgProfile) => PortfolioEvidenceLookup;
 }
 
 /**
@@ -288,7 +288,7 @@ export async function scoreProgramBatch(
     const dossierOf = new Map(dossiers.map(({ dossier }) => [dossier.programId, dossier]));
     const selected = ids.map(id => byId.get(id)!);
 
-    const portfolio = (deps.portfolioFor ?? portfolioEvidenceFor)(profile);
+    const portfolio = (deps.portfolioFor ?? portfolioEvidenceFor)(companyId, profile);
     const portfolioOf = new Map(
         await Promise.all(
             ids.map(async id => [id, await portfolioDimension(id, portfolio)] as const)

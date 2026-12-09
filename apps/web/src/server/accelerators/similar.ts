@@ -1,6 +1,5 @@
 import {
     AcceleratorError,
-    hashValue,
     profileEmbeddingText,
     sharedTerms,
     type SimilarCompaniesView,
@@ -17,34 +16,15 @@ import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
 import type { WorkspaceContext } from "~/lib/require-workspace-context";
 
 import { companySharedScope } from "./access";
-import { similarCompanyEmbeddings } from "./embeddings";
+import { profileVector } from "./embeddings";
 
 const SIMILAR_LIMIT = 12;
-const PROFILE_CACHE_LIMIT = 50;
-
-/** One embedding call per distinct profile text and model; profiles change rarely. */
-const profileVectors = new Map<string, number[]>();
-
-async function embedProfile(text: string): Promise<number[]> {
-    const embeddings = similarCompanyEmbeddings();
-    const key = hashValue({ model: embeddings.model, text });
-    const cached = profileVectors.get(key);
-    if (cached) return cached;
-    const [vector] = await embeddings.embed([text]);
-    if (!vector) throw new Error("The embedding endpoint returned no vector for the profile");
-    if (profileVectors.size >= PROFILE_CACHE_LIMIT) {
-        const oldest = profileVectors.keys().next().value;
-        if (oldest !== undefined) profileVectors.delete(oldest);
-    }
-    profileVectors.set(key, vector);
-    return vector;
-}
 
 /**
  * Past accepted companies most similar to the member's Core profile, each with
  * the application it published, when there is one. Applications of companies
  * outside that list are not shown: how dissimilar companies pitched is noise.
- * Reading this never starts paid matching; only the profile embedding is computed.
+ * Reading this never starts paid matching; the profile is embedded only when it changed.
  */
 export async function loadSimilarCompanies(
     member: WorkspaceContext,
@@ -70,7 +50,7 @@ export async function loadSimilarCompanies(
     }
 
     const [nearest, responses] = await Promise.all([
-        embedProfile(profileText).then(vector =>
+        profileVector(member.companyId, profileText).then(vector =>
             findSimilarPortfolioCompanies(programId, vector, { limit: SIMILAR_LIMIT })
         ),
         listApplicationResponses(programId),

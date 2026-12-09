@@ -21,6 +21,7 @@ import {
     listCompanyMatches,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
+import { acceleratorProfileEmbeddings } from "@launchstack/pipelines/accelerators/schema";
 import {
     applyFactEdit,
     createEmptyMetadata,
@@ -61,6 +62,7 @@ import { recordingPublisher } from "@launchstack/scheduler/testing";
 
 import { env } from "~/env";
 import { AcceleratorAccessError } from "~/server/accelerators/access";
+import { profileVector } from "~/server/accelerators/embeddings";
 import { fitScoreWorkflow } from "~/server/accelerators/fit-workflow";
 import {
     loadAcceleratorProgram,
@@ -105,6 +107,24 @@ jest.mock("~/server/accelerators/access", () => ({
 const mockStructured = jest.fn();
 jest.mock("~/server/proposals/ports", () => ({
     createProposalPorts: () => ({ structured: mockStructured }),
+}));
+/** The embedding endpoint: a 1536-wide vector per text (eighths, exact in float32), counted. */
+const mockEmbed = jest.fn(async (texts: string[]) => ({
+    embeddings: texts.map(text =>
+        Array.from({ length: 1536 }, (_, i) => ((text.length + i) % 8) / 8)
+    ),
+}));
+jest.mock("@launchstack/llm/embeddings", () => ({
+    ...jest.requireActual("@launchstack/llm/embeddings"),
+    generateEmbeddings: (texts: string[]) => mockEmbed(texts),
+}));
+jest.mock("~/server/notes/embedding-config", () => ({
+    ...jest.requireActual("~/server/notes/embedding-config"),
+    resolveEmbeddingConfig: () => ({
+        apiKey: "test",
+        baseURL: "https://embeddings.test/v1",
+        model: "embedding-fixture",
+    }),
 }));
 
 const describeDb = process.env.LAUNCHSTACK_TEST_DATABASE_URL ? describe : describe.skip;
@@ -582,5 +602,36 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             errorCode: "access_revoked",
             summary: null,
         });
+    });
+
+    it("embeds a profile once, stores it for every reader, and replaces it when the profile changes", async () => {
+        const storedRows = () =>
+            fixture.db
+                .select({
+                    companyId: acceleratorProfileEmbeddings.companyId,
+                    model: acceleratorProfileEmbeddings.model,
+                })
+                .from(acceleratorProfileEmbeddings);
+        const first = await profileVector(companyId, "Builds software for growing companies.");
+        expect(first).toHaveLength(1536);
+        expect(await profileVector(companyId, "Builds software for growing companies.")).toEqual(
+            first
+        );
+        expect(mockEmbed).toHaveBeenCalledTimes(1);
+        expect((await storedRows()).filter(row => row.companyId === companyId)).toEqual([
+            { companyId, model: "embedding-fixture" },
+        ]);
+
+        // Another company with the same text has its own row and its own call.
+        await profileVector(otherCompanyId, "Builds software for growing companies.");
+        expect(mockEmbed).toHaveBeenCalledTimes(2);
+
+        // A changed profile is embedded again and replaces the company's earlier vector.
+        const changed = await profileVector(companyId, "Builds hardware for farms.");
+        expect(changed).not.toEqual(first);
+        expect(mockEmbed).toHaveBeenCalledTimes(3);
+        expect((await storedRows()).filter(row => row.companyId === companyId)).toHaveLength(1);
+        expect(await profileVector(companyId, "Builds hardware for farms.")).toEqual(changed);
+        expect(mockEmbed).toHaveBeenCalledTimes(3);
     });
 });

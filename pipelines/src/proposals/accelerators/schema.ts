@@ -6,6 +6,7 @@ import {
     date,
     index,
     jsonb,
+    primaryKey,
     text,
     timestamp,
     uniqueIndex,
@@ -83,6 +84,27 @@ export const acceleratorPortfolioCompanies = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true }).$onUpdate(() => new Date()),
     },
     table => [index("accelerator_portfolio_program_idx").on(table.programId, table.batchStartsOn)]
+);
+
+/**
+ * A company's Core profile as the embedding model sees it, kept so the profile is
+ * embedded once per change instead of once per process or scoring run.
+ * `profileHash` is the hash of the exact text embedded (`profileEmbeddingText`).
+ */
+export const acceleratorProfileEmbeddings = pgTable(
+    "accelerator_profile_embeddings",
+    {
+        companyId: bigint("company_id", { mode: "bigint" })
+            .notNull()
+            .references(() => company.id, { onDelete: "cascade" }),
+        profileHash: varchar("profile_hash", { length: 64 }).notNull(),
+        model: varchar("model", { length: 256 }).notNull(),
+        embedding: vector("embedding", { dimensions: 1536 }).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .notNull()
+            .default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [primaryKey({ columns: [table.companyId, table.profileHash, table.model] })]
 );
 
 /** Published applications of past accepted companies; local installation data only. */

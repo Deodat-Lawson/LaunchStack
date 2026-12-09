@@ -34,16 +34,16 @@ function referenceScores(contents: string[], query: string): number[] {
     });
 }
 
-/** The ids and scores the leg should return: matches only, best first, ties in row order. */
+/** The ids and scores the leg should return: matches only, best first, ties lowest id first. */
 function expected(chunks: ChunkRow[], query: string, k: number) {
     const scores = referenceScores(
         chunks.map(chunk => chunk.content),
         query
     );
     return chunks
-        .map((chunk, i) => ({ id: chunk.id, score: scores[i]!, i }))
+        .map((chunk, i) => ({ id: chunk.id, score: scores[i]! }))
         .filter(entry => entry.score > 0)
-        .sort((a, b) => b.score - a.score || a.i - b.i)
+        .sort((a, b) => b.score - a.score || a.id - b.id)
         .slice(0, k)
         .map(({ id, score }) => ({ id, score }));
 }
@@ -161,11 +161,23 @@ describe("ChunkBM25Retriever", () => {
         expect(await ids(chunks, "12.3")).toEqual([]);
     });
 
-    it("returns only chunks holding a query term, ties in row order", async () => {
+    it("returns only chunks holding a query term, ties lowest id first", async () => {
         const chunks = chunksOf(["alpha", "beta", "alpha", "gamma", "beta gamma"]);
         expect(await ids(chunks, "alpha")).toEqual([0, 2]);
         expect(await ids(chunks, "alpha", 1)).toEqual([0]);
         expect(await ids(chunks, "delta")).toEqual([]);
+    });
+
+    it("keeps the same chunks whatever order the rows came in", () => {
+        // Four equal scores and room for two: the database promises no row order.
+        const chunks = chunksOf(["alpha bravo", "alpha kilo", "alpha lima", "alpha oscar", "beta"]);
+        const top = (rows: ChunkRow[]) => rankChunks(rows, "alpha", 2).map(({ chunk }) => chunk.id);
+        const expectedIds = [chunks[0]!.id, chunks[1]!.id];
+        expect(top(chunks)).toEqual(expectedIds);
+        expect(top([...chunks].reverse())).toEqual(expectedIds);
+        expect(top([chunks[3]!, chunks[1]!, chunks[4]!, chunks[0]!, chunks[2]!])).toEqual(
+            expectedIds
+        );
     });
 
     it("returns nothing for a question made only of common words, or of no words", async () => {

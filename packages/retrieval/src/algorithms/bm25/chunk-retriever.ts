@@ -110,7 +110,12 @@ export function bm25Scores(
     return scores;
 }
 
-/** The k best chunks for `query`, best first, with their scores; only chunks with a query term. */
+/**
+ * The k best chunks for `query`, best first, with their scores; only chunks
+ * with a query term. Equal scores go lowest chunk id first: the corpus comes
+ * from the database in no promised order, and a tie at the cut-off would
+ * otherwise keep a different chunk from one load to the next.
+ */
 export function rankChunks(
     chunks: readonly ChunkRow[],
     query: string,
@@ -122,7 +127,7 @@ export function rankChunks(
     const scores = bm25Scores(foldedTextOf(chunks), chunks.map(termCountOf), terms, options);
     const order: number[] = [];
     for (let i = 0; i < scores.length; i++) if (scores[i]! > 0) order.push(i);
-    order.sort((a, b) => scores[b]! - scores[a]! || a - b);
+    order.sort((a, b) => scores[b]! - scores[a]! || chunks[a]!.id - chunks[b]!.id);
     return order.slice(0, k).map(i => ({ chunk: chunks[i]!, score: scores[i]! }));
 }
 

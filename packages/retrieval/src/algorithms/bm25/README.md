@@ -28,7 +28,9 @@ list (`the`, `of`, `what`, …) are dropped from both. So "law" finds "LAW" and
 don't score. Each distinct query term counts once; scoring is textbook BM25
 (k1 1.2, b 0.75, IDF `ln(1 + (N − df + 0.5)/(df + 0.5))`). Only chunks that
 share a term with the query come back — no zero-score padding — so a query
-of only stop words returns nothing, and ties keep the corpus's row order.
+of only stop words returns nothing, and equal scores go lowest chunk id
+first, so the same corpus gives the same list whatever order the database
+returned its rows in.
 `chunk-retriever.test.ts` holds the scorer to a reference implementation on
 tricky and random corpora; keep it passing if you change the scorer. (This
 replaced a copy of LangChain's `BM25Retriever`, which split on whitespace,

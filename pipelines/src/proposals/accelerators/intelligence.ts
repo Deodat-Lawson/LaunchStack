@@ -802,8 +802,17 @@ export function applySourceRefresh(
                     item.evidenceIds[0] === observation.evidenceId
                 )
         );
+        // A slot citing several excerpts is current again only when none of its other
+        // excerpts still has an open stale or inaccessible check.
+        const outstanding = new Set(
+            next.review
+                .filter(item => item.state === "stale" || item.state === "inaccessible")
+                .flatMap(item => item.evidenceIds)
+        );
+        outstanding.delete(observation.evidenceId);
         visitSlots(next, slot => {
             if (!slot.evidenceIds.includes(observation.evidenceId)) return;
+            if (slot.evidenceIds.some(id => outstanding.has(id))) return;
             if (slot.state === "stale" && slot.value !== null && slot.claim !== null) {
                 slot.state = "available";
                 slot.detail = null;

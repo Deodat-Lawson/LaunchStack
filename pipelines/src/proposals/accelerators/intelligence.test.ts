@@ -190,6 +190,33 @@ describe("Program intelligence contract", () => {
         expect(current.batches.residencyEnd.value).toBeNull();
     });
 
+    it("keeps a slot stale while another of its citations is still stale", () => {
+        const dossier = structuredClone(speedrun!);
+        const other = dossier.evidence.find(item => item.id !== "sr-faq-terms")!.id;
+        dossier.deal.formatted.evidenceIds = ["sr-faq-terms", other];
+        const refresh = (from: typeof dossier, evidenceId: string, outcome: "current" | "stale") =>
+            applySourceRefresh(from, {
+                evidenceId,
+                outcome,
+                checkedAt: "2026-11-09T12:00:00Z",
+                detail: `${evidenceId} is ${outcome}.`,
+            });
+        const bothStale = refresh(
+            refresh(ProgramIntelligenceSchema.parse(dossier), "sr-faq-terms", "stale"),
+            other,
+            "stale"
+        );
+        expect(bothStale.deal.formatted.state).toBe("stale");
+
+        const oneCurrent = refresh(bothStale, "sr-faq-terms", "current");
+        expect(oneCurrent.deal.formatted.state).toBe("stale");
+        expect(oneCurrent.deal.formatted.detail).not.toBeNull();
+
+        const bothCurrent = refresh(oneCurrent, other, "current");
+        expect(bothCurrent.deal.formatted.state).toBe("available");
+        expect(bothCurrent.deal.formatted.detail).toBeNull();
+    });
+
     it("keeps an unavailable slot unavailable when its only evidence goes stale", () => {
         const dossier = structuredClone(speedrun!);
         dossier.selectivity = {

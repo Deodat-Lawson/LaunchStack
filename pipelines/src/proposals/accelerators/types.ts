@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-const IdSchema = z.string().trim().min(1).max(64);
+import type { RunStatus, RunStep, RunSummary } from "../types";
+import type { FitAssessmentV1, FitFreshness, ProgramFit } from "./fit";
+
+export const IdSchema = z.string().trim().min(1).max(64);
 const HttpUrlSchema = z
     .string()
     .url()
@@ -156,3 +159,51 @@ export const CatalogueProgramSchema = z
         }
     });
 export type CatalogueProgram = z.infer<typeof CatalogueProgramSchema>;
+
+export interface StoredFit {
+    /** Null when the saved row was scored under an earlier rubric and cannot be read as fit-v1. */
+    assessment: FitAssessmentV1 | null;
+    profileHash: string;
+    programHash: string;
+    /** Null for results saved before rubric fit-v1. */
+    rubricVersion: string | null;
+    checkedAt: string;
+}
+export interface ProgramView {
+    program: CatalogueProgram;
+    contentHash: string;
+    /** Null when not assessed, or when the saved result predates the current rubric. */
+    fit: ProgramFit | null;
+    /** Decided on the server; the screen never compares hashes. */
+    freshness: FitFreshness;
+}
+export interface HomeResponse {
+    programs: ProgramView[];
+    profileReady: boolean;
+    canEdit: boolean;
+    /** Credits per Program scored; a run's estimate and debit are count × this rate. */
+    costs: { matchPerProgram: number };
+}
+export interface RunView {
+    id: string;
+    kind: "programs";
+    status: RunStatus;
+    steps: RunStep[];
+    summary: RunSummary | null;
+    error: string | null;
+    creditsUsed: number;
+    createdAt: string;
+    startedAt: string | null;
+    completedAt: string | null;
+}
+
+export class AcceleratorError extends Error {
+    constructor(
+        message: string,
+        public readonly status: 400 | 404 | 409,
+        public readonly code: string
+    ) {
+        super(message);
+        this.name = "AcceleratorError";
+    }
+}

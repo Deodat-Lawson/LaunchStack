@@ -77,6 +77,9 @@
     "./extraction/types": "./src/extraction/types.ts",
     "./vantage": "./src/vantage/index.ts",
     "./vantage/schema": "./src/vantage/schema.ts",
+    "./accelerators": "./src/proposals/accelerators/index.ts",
+    "./accelerators/fit": "./src/proposals/accelerators/fit.ts",
+    "./accelerators/intelligence": "./src/proposals/accelerators/intelligence.ts",
     "./accelerators/schema": "./src/proposals/accelerators/schema.ts",
     "./accelerators/types": "./src/proposals/accelerators/types.ts",
     "./vantage/week": "./src/vantage/week.ts",
@@ -359,6 +362,18 @@
       "./accelerators/types": {
         "types": "./dist/proposals/accelerators/types.d.ts",
         "default": "./dist/proposals/accelerators/types.js"
+      },
+      "./accelerators": {
+        "types": "./dist/proposals/accelerators/index.d.ts",
+        "default": "./dist/proposals/accelerators/index.js"
+      },
+      "./accelerators/fit": {
+        "types": "./dist/proposals/accelerators/fit.d.ts",
+        "default": "./dist/proposals/accelerators/fit.js"
+      },
+      "./accelerators/intelligence": {
+        "types": "./dist/proposals/accelerators/intelligence.d.ts",
+        "default": "./dist/proposals/accelerators/intelligence.js"
       },
       "./vantage/week": {
         "types": "./dist/vantage/week.d.ts",

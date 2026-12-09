@@ -31,6 +31,7 @@ import scenarios from "./scenarios.json";
 import extract from "./extract.json";
 import extractServer from "./extractServer.json";
 import proposals from "./proposals.json";
+import accelerators from "./accelerators.json";
 import tools from "./tools.json";
 import notes from "./notes.json";
 import processing from "./processing.json";
@@ -66,6 +67,7 @@ const messages = {
     extract,
     extractServer,
     proposals,
+    accelerators,
     tools,
     notes,
     processing,

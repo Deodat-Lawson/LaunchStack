@@ -39,11 +39,12 @@ matched case-sensitive substrings and padded every list to k.)
 **Speed.** A search scans each chunk's folded text for each distinct term
 with `indexOf` and a word-boundary check (`countTerm`): no index to build or
 keep. Folded text is kept per kept corpus and word counts by chunk id, and
-Documents are built only for the k it returns. Timed as a whole workspace
-search over 20,000 passages (both legs and the merge, with the question's
-vector recorded; the same 120 searches, three runs each, alternating with the
-old code), it averaged 462 ms against 486 ms for the old substring scan and
-merge, and was faster on 275 of the 360 searches.
+Documents are built only for the k it returns. Timed on whole-workspace
+searches over 20,000 passages (both legs and the merge, with the question's
+vector recorded; 60 searches as Chat runs them and 60 as Workspace search
+does, three runs each, alternating with the old substring scan and merge),
+Workspace search averaged 296 ms against 334 ms and Chat's search 627 ms
+against 639 ms.
 
 **Kept corpora.** The `load*Corpus` loaders keep each fetched corpus and reuse
 it while its fingerprint still matches: per document, its current version,

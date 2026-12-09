@@ -15,7 +15,7 @@
  */
 
 import { BaseRetriever, type BaseRetrieverInput } from "@langchain/core/retrievers";
-import { Document } from "@langchain/core/documents";
+import type { Document } from "@langchain/core/documents";
 import type { CallbackManagerForRetrieverRun } from "@langchain/core/callbacks/manager";
 import { getDb } from "@launchstack/store/client";
 import { document, documentSections } from "@launchstack/store/schema";
@@ -24,6 +24,7 @@ import { isNeo4jConfigured, getNeo4jSession } from "@launchstack/indexing/knowle
 import neo4j, { type Session } from "neo4j-driver";
 import type { DocumentScope } from "../../search-types";
 import { documentScopeSql } from "../scope";
+import { graphSectionDocument } from "./section-document";
 
 const currentVersionPredicate = (
     versionColumn: SQLWrapper,
@@ -199,21 +200,7 @@ export class Neo4jGraphRetriever extends BaseRetriever {
             )
             .limit(this.topK);
 
-        return rows.map(
-            row =>
-                new Document({
-                    pageContent: row.content,
-                    metadata: {
-                        chunkId: row.id,
-                        page: row.pageNumber,
-                        documentId: Number(row.documentId),
-                        category: row.category,
-                        source: "neo4j_graph_retriever",
-                        searchScope: "multi-document",
-                        retrievalMethod: "graph_traversal",
-                    },
-                })
-        );
+        return rows.map(row => graphSectionDocument(row, "neo4j_graph_retriever"));
     }
 }
 

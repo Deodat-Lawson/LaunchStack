@@ -17,8 +17,9 @@ visible in the logs, not just a smaller total.
 
 **One entry per passage, counted in full once.** The vector leg ranks pieces
 of passages, so one passage can come back several times. Each leg counts a
-passage in full once, at its best rank; a passage is its parent chunk id, or
-its text for notes, facts and graph rows. LangChain's `EnsembleRetriever`,
+passage in full once, at its best rank; a passage is its parent chunk id
+(the keyword, vector and graph legs all name it), or its text for notes and
+facts. LangChain's `EnsembleRetriever`,
 which this replaced, keyed by text and added up every piece in full, so long
 passages that matched loosely in many pieces beat the short one that
 answered. Further pieces still earn a small share (`PieceCredit`): a

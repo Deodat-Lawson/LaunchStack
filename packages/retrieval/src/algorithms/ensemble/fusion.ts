@@ -23,8 +23,9 @@
  * asked-about clause then beats the contract's title page, which only shares
  * the party names the question used to say which contract.
  *
- * What a passage is: its parent (context) chunk id when the leg names one,
- * otherwise its text (notes, company facts, graph rows). Two passages with
+ * What a passage is: its parent (context) chunk id when the leg names one
+ * (keyword, vector and graph legs do), otherwise its text (notes and company
+ * facts). Two passages with
  * the same text (a file uploaded twice) show once, as the better-ranked.
  * The entry kept for a passage is the first one the legs returned, legs in
  * order (lexical first), each best first; `mergedSiblings` says how many leg

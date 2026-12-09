@@ -71,7 +71,7 @@ export function ScoreControl({ visible }: { visible: readonly ProgramView[] }) {
           ? tc("home.profileMissing")
           : runBusy
             ? t("running")
-            : chosen.length === 0
+            : visible.length === 0
               ? t("nothingSelected")
               : null;
     const capped =

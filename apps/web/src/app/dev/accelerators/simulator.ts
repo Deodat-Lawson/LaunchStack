@@ -1,9 +1,9 @@
 /**
  * In-memory `/api/accelerators/*` for the preview harness: fourteen real public
  * Programs (from fixtures/accelerators) with their sourced details, invented fit
- * results for some of them, a tracker with two saved Programs, past companies for
- * Y Combinator, and scoring runs that finish a few seconds after they start and
- * give the chosen Programs a fit result.
+ * results for some of them, a tracker with two saved Programs, three well-known
+ * public YC companies for Y Combinator's Similar companies tab, and scoring runs
+ * that finish a few seconds after they start and give the chosen Programs a fit.
  */
 import type {
     AcceleratorRunView,
@@ -73,7 +73,8 @@ function seed(): World {
         programs: structuredClone(DATA.programs),
         tracker: ["y-combinator", "a16z-speedrun"].map(opportunity),
         runs: new Map(),
-        nextId: 1,
+        // Above the seeded `preview-opportunity-1/2` and `preview-task-1`.
+        nextId: 100,
     };
 }
 
@@ -168,42 +169,31 @@ function startRun(programIds: string[], rescore: boolean, now: number): Response
     return json({ run: view });
 }
 
+/** Public YC directory entries, so the tab's "Real YC data" badge stays true in the preview. */
 const SIMILAR: PastCompany[] = [
-    [
-        "harbor-ledger",
-        "Harbor Ledger",
-        "Winter 2024",
-        "Bookkeeping that closes the month for small clinics",
-    ],
-    [
-        "fieldnote",
-        "Fieldnote",
-        "Summer 2023",
-        "Voice notes that turn site visits into structured reports",
-    ],
-    ["quayside", "Quayside", "Winter 2023", "Inventory forecasting for independent grocers"],
-].map(([slug, name, batch, oneLiner], index) => ({
+    ["airbnb", "Airbnb", "Winter 2009", "2009-01-01", "Book accommodations around the world."],
+    ["stripe", "Stripe", "Summer 2009", "2009-06-01", "Economic infrastructure for the internet."],
+    ["dropbox", "Dropbox", "Summer 2007", "2007-06-01", "Backup and share files in seconds."],
+].map(([slug, name, batch, batchStartsOn, oneLiner]) => ({
     id: `y-combinator:${slug}`,
     programId: "y-combinator",
     slug: slug!,
-    externalId: String(9000 + index),
+    externalId: slug!,
     name: name!,
     formerNames: [],
     batch: batch!,
-    batchStartsOn: batch!.startsWith("Winter")
-        ? `${batch!.slice(-4)}-01-01`
-        : `${batch!.slice(-4)}-06-01`,
+    batchStartsOn: batchStartsOn!,
     oneLiner: oneLiner!,
-    description: `Preview data: an invented past company. ${oneLiner}.`,
-    industries: ["B2B", "SaaS"],
-    tags: ["preview"],
+    description: null,
+    industries: [],
+    tags: [],
     location: "San Francisco, CA, USA",
     regions: ["America / Canada"],
-    status: "Active",
-    teamSize: 4 + index,
+    status: null,
+    teamSize: null,
     website: null,
-    profileUrl: null,
-    sourceUrl: "https://example.invalid/preview",
+    profileUrl: `https://www.ycombinator.com/companies/${slug}`,
+    sourceUrl: `https://www.ycombinator.com/companies/${slug}`,
 }));
 
 function similar(programId: string): SimilarCompaniesView {
@@ -211,7 +201,7 @@ function similar(programId: string): SimilarCompaniesView {
     return {
         supported: true,
         profileReady: true,
-        totalCompanies: 5_200,
+        totalCompanies: SIMILAR.length,
         companies: SIMILAR.map(company => ({
             company,
             sharedTerms: ["small business", "operations"],
@@ -304,7 +294,16 @@ export async function simulateAccelerators(
         if (!third) {
             if (method === "GET") return json({ opportunity });
             if (method === "PATCH") {
-                Object.assign(opportunity, await readBody(init), { updatedAt: iso(now) });
+                const patch = await readBody(init);
+                // Choosing a cycle snapshots its official deadline, as the real tracker does.
+                if (typeof patch.cycleId === "string" || patch.cycleId === null) {
+                    const cycle = world.programs
+                        .find(view => view.program.id === opportunity.programId)
+                        ?.program.cycles.find(entry => entry.id === patch.cycleId);
+                    patch.plannedDeadline = cycle?.deadlineAt ?? null;
+                    patch.plannedDeadlineOn = cycle?.deadlineAt ? null : (cycle?.dateOnly ?? null);
+                }
+                Object.assign(opportunity, patch, { updatedAt: iso(now) });
                 return json({ opportunity });
             }
             if (method === "DELETE") {

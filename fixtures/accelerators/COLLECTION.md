@@ -94,7 +94,7 @@ pnpm --filter @launchstack/web accelerators:import-intelligence -- --validate
 ```sh
 python3 services/accelerator-scraper/scrape.py test          # unit tests, no network
 python3 services/accelerator-scraper/scrape.py check         # report drift, write nothing, exit 1 on drift
-python3 services/accelerator-scraper/scrape.py refresh --due # what the refresh cadence says is due
+python3 services/accelerator-scraper/scrape.py refresh --due # what the refresh cadence says is due; exit 2 if a Program was unreachable
 python3 services/accelerator-scraper/scrape.py refresh       # refresh every Program
 python3 services/accelerator-scraper/scrape.py refresh antler hf0
 python3 fixtures/accelerators/scrape.py add acme-labs --name "Acme Labs" \
@@ -116,7 +116,9 @@ A run does four things, in order:
 
 A Program file is written only when its content changed, because the Program hash covers `checkedAt` and a new hash marks saved fit results as out of date. Pass `refresh --stamp` to also move `checkedAt` on quotes that were verified. Check and discovery files are likewise rewritten only when a finding changed. Blocked, failed, or near-empty pages keep the stored text and earlier checks. Stale and inaccessible outcomes are merged into `intelligence/refresh-observations.json`, which publishing turns into operator review items while keeping the excerpt and its last successful check.
 
-`refresh --due` follows the refresh proposal: daily for a Program with a known deadline in the next 30 days, weekly for a current intake (a future deadline, a rolling Cycle, or applications stated open), and monthly otherwise. Attempts and last successful checks are kept in `intelligence/check-ledger.json`. Scheduling the command (cron or CI) is not set up in this repository.
+`refresh --due` follows the refresh proposal: daily for a Program with a known deadline in the next 30 days, weekly for a current intake (a future deadline, a rolling Cycle, or applications stated open), and monthly otherwise. Every attempt moves `lastAttemptAt` and every Program that was reached moves `lastSuccessAt` in `intelligence/check-ledger.json`. The ledger is local run state, not catalogue data: it is gitignored, and a machine without one refreshes everything once. A page that needed a browser is rendered again once its stored render is older than the Program's interval. `refresh` exits 2, after writing everything it did get, when a selected Program could not be reached (fetch failed, robots.txt, or a bot check), and prints one `unreachable<TAB><id><TAB><reason>` line for each. Scheduling the command (cron or CI) is not set up in this repository.
+
+Every file is written to a temp file in the same directory, fsynced, and renamed over the target, so an interrupted run leaves each file either old or new. `--workers` is clamped to 1-8.
 
 | File | What it holds |
 | --- | --- |
@@ -125,7 +127,7 @@ A Program file is written only when its content changed, because the Program has
 | `tag-vocabulary.json` | The controlled tag list: stable ids, facets, labels, aliases. |
 | `intelligence/refresh-observations.json` | Stale and inaccessible sources from the latest refresh of each Program. |
 | `intelligence/logo-review.json` | Logos that may belong to a partner or portfolio company. |
-| `intelligence/check-ledger.json` | Last attempt and last successful check per Program. |
+| `intelligence/check-ledger.json` | Last attempt and last successful check per Program. Local, gitignored. |
 
 ### Finding US accelerators, incubators, and university and state programs
 

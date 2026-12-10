@@ -12,10 +12,24 @@ robots.txt is still honoured.
 
 The HTTP cache is `fixtures/accelerators/.http-cache/` (gitignored). A second
 run sends `ETag` / `Last-Modified` and reuses the stored body when the visible
-text has not changed, so the written files stay byte-identical.
+text has not changed, so the written files stay byte-identical. Each entry's
+metadata holds its body's sha256, so a body and metadata from different writes
+load as a miss. A body that reaches the size limit is used for that run but never
+cached.
 
 Playwright is a fallback for pages whose static HTML is too thin or is a JS
 shell. If it is not installed, the page is still recorded and the run continues.
+A rendered page is reused only while it is younger than the Program's refresh
+interval.
+
+Every file is written to a temp file in the same directory, fsynced, and renamed
+over the target, so a killed run leaves each file whole. The refresh ledger,
+`fixtures/accelerators/intelligence/check-ledger.json`, is local run state and
+gitignored; without one, `refresh --due` refreshes everything once.
+
+`refresh` exits 2 when a selected Program could not be reached (after writing
+everything it did get) and prints one `unreachable<TAB><id><TAB><reason>` line per
+Program; `check` exits 1 on drift.
 
 ## Commands
 

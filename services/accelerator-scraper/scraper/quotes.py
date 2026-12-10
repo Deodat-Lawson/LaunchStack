@@ -54,17 +54,21 @@ def refresh_homepage(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: b
         status, detail = unreachable(error)
         outcome.note(status, f"{source['url']}\t{error}")
         outcome.observe("homepage", "inaccessible", now, detail)
+        outcome.failure = f"{status}: {error}"
         _replace_junk_narrative(outcome, None)
         return
-    outcome.reached = True
     visible = page.visible()
     wall = bot_wall(visible)
     if wall:
+        # The host answered with a bot check or an empty shell, not the Program's page: an
+        # attempt, not a success.
         outcome.note("blocked", wall)
         outcome.observe("homepage", "inaccessible", now, wall + " The stored excerpt was kept.")
+        outcome.failure = f"blocked: {wall}"
         _replace_junk_narrative(outcome, page)
         refresh_logo(fetcher, outcome, html, page, now, stamp)
         return
+    outcome.reached = True
     if mostly_quoted(source["quote"], searchable(visible, html)):
         outcome.note("current", source["url"])
         if stamp:
@@ -110,6 +114,8 @@ def recheck_curated(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: bo
                 outcome.reached = True
             except Exception as error:
                 pages[url] = error
+                if outcome.failure is None:
+                    outcome.failure = f"{unreachable(error)[0]}: {error}"
         haystack = pages[url]
         if isinstance(haystack, Exception):
             status, detail = unreachable(haystack)

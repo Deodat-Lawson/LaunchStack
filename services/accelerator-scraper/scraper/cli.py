@@ -41,6 +41,8 @@ def now() -> datetime:
 
 
 def refresh(args: argparse.Namespace) -> int:
+    """0 when every selected Program was reached; 2 when one could not be (after writing
+    everything that was); `check` keeps 1 for drift."""
     moment = now()
     fetcher = Fetcher()
     if args.due and args.ids:
@@ -49,19 +51,21 @@ def refresh(args: argparse.Namespace) -> int:
     if not ids:
         print("nothing is due")
         return 0
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
         outcomes = list(pool.map(lambda program_id: scrape_program(program_id, fetcher, moment, args.stamp), ids))
     for outcome in outcomes:
         print("\n".join(outcome.lines))
     stale = sum(item["outcome"] == "stale" for outcome in outcomes for item in outcome.observations)
     inaccessible = sum(item["outcome"] == "inaccessible" for outcome in outcomes for item in outcome.observations)
     written = sum(outcome.changed or outcome.stamped for outcome in outcomes)
+    unreached = [outcome for outcome in outcomes if not outcome.reached]
     verb = "would write" if args.check else "wrote"
     print(
         f"scraped {len(ids)} programs: {sum(outcome.changed for outcome in outcomes)} updated, "
-        f"{stale} stale quotes, {inaccessible} inaccessible, {verb} {written} files"
+        f"{stale} stale quotes, {inaccessible} inaccessible, {len(unreached)} unreachable, {verb} {written} files"
     )
     if args.check:
+        report_unreachable(unreached)
         return 1 if any(outcome.drift for outcome in outcomes) else 0
     commit(outcomes)
     record_observations(outcomes, moment)
@@ -74,13 +78,19 @@ def refresh(args: argparse.Namespace) -> int:
                 print(f"enrich-failed\t{program_id}\tthe homepage could not be read; earlier checks were kept")
             return save(program_id, checks, discovery)
 
-        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
             changed = [path for paths in pool.map(attempt, ids) for path in paths]
         print(f"enriched {len(ids)} programs: wrote {len(changed)} check and discovery files")
     tags, tagged = derive_tags(moment)
     print(f"taxonomy: {tags} tags on {tagged} programs")
     record_ledger(outcomes, moment)
-    return 0
+    report_unreachable(unreached)
+    return 2 if unreached else 0
+
+
+def report_unreachable(outcomes: list[Outcome]) -> None:
+    for outcome in outcomes:
+        print(f"unreachable\t{outcome.program_id}\t{outcome.failure or 'no page of the Program could be fetched'}")
 
 
 def add(args: argparse.Namespace) -> int:
@@ -137,6 +147,15 @@ def coverage(_: argparse.Namespace) -> int:
     )
 
 
+MAX_WORKERS = 8
+
+
+def worker_count(value: str) -> int:
+    """--workers is clamped to 1-8: more threads only queue on the per-host locks and the
+    browser lock, and a pool of 0 or fewer is an error."""
+    return min(MAX_WORKERS, max(1, int(value)))
+
+
 def test(_: argparse.Namespace) -> int:
     suite = unittest.defaultTestLoader.discover(str(Path(__file__).parent / "tests"), top_level_dir=str(Path(__file__).parents[1]))
     result = unittest.TextTestRunner(verbosity=1).run(suite)
@@ -160,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     checking.set_defaults(handler=refresh, check=True, due=False, stamp=False, no_enrich=True)
     for command in (refreshing, checking):
         command.add_argument("ids", nargs="*", help="Program ids; default is every file in programs/")
-        command.add_argument("--workers", type=int, default=8, help="Programs fetched in parallel (default 8)")
+        command.add_argument("--workers", type=worker_count, default=8, help="Programs fetched in parallel, 1-8 (default 8)")
     adding = commands.add_parser("add", help="create a homepage record for a new Program")
     adding.add_argument("id")
     adding.add_argument("--name", required=True)
@@ -170,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     adding.set_defaults(handler=add)
     discovering = commands.add_parser("discover", help="find US startup programs for operator review")
     discovering.add_argument("action", choices=("harvest", "report", "vet", "confirm-listed", "add-confirmed"))
-    discovering.add_argument("--workers", type=int, default=8, help="sites fetched in parallel (default 8)")
+    discovering.add_argument("--workers", type=worker_count, default=8, help="sites fetched in parallel, 1-8 (default 8)")
     discovering.set_defaults(handler=run_discover)
     commands.add_parser("coverage", help="regenerate COVERAGE.md").set_defaults(handler=coverage)
     commands.add_parser("test", help="run the unit tests").set_defaults(handler=test)

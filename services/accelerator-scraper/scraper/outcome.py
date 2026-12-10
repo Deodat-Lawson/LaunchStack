@@ -18,6 +18,8 @@ class Outcome:
     stamped: bool = False
     drift: bool = False
     reached: bool = False
+    # Why the Program could not be reached (set when reached stays False).
+    failure: str | None = None
     logo: tuple[Path, bytes] | None = None
     old_logo: Path | None = None
     suspect_logo: str | None = None

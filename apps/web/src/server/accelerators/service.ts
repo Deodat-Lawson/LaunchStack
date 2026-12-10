@@ -21,7 +21,7 @@ import { startProposalRun } from "~/server/proposals/executor";
 import { runCopy } from "~/server/proposals/copy";
 
 import { companySharedScope } from "./access";
-import { loadProgramDetails } from "./details";
+import { getCatalogue } from "./catalogue-cache";
 import { validateProgramIds } from "./run";
 
 /** Scoring is priced per Program scored; the button's estimate is count × this rate. */
@@ -80,11 +80,10 @@ function programView(
 }
 
 export async function loadAccelerators(member: WorkspaceContext): Promise<AcceleratorsHome> {
-    const [catalogue, matches, fitContext, details] = await Promise.all([
-        listCatalogue(),
+    const [{ catalogue, details }, matches, fitContext] = await Promise.all([
+        getCatalogue(),
         listCompanyMatches(member.companyId),
         loadFitContext(member.companyId),
-        loadProgramDetails(),
     ]);
     const { profile } = fitContext;
     // No ranking here: the homepage sorts and filters, and fit is one field among many.

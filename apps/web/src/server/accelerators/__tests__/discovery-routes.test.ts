@@ -55,11 +55,25 @@ jest.mock("~/server/accelerators/access", () => ({
 const mockCatalogue = jest.fn();
 const mockMatches = jest.fn();
 const mockIntelligence = jest.fn();
+const mockVersion = jest.fn();
+const mockGetProgram = jest.fn();
+const mockGetMatch = jest.fn();
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
     listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
     listCompanyMatches: (...args: unknown[]) => mockMatches(...args),
     listProgramIntelligence: (...args: unknown[]) => mockIntelligence(...args),
+    catalogueVersion: (...args: unknown[]) => mockVersion(...args),
+    getCatalogueProgram: (...args: unknown[]) => mockGetProgram(...args),
+    getCompanyMatch: (...args: unknown[]) => mockGetMatch(...args),
 }));
+const VERSION_A = {
+    programs: { count: 1, changedAt: "2026-12-01T00:00:00.000Z", fingerprint: "a" },
+    intelligence: { count: 0, changedAt: null, fingerprint: null },
+};
+const VERSION_B = {
+    programs: { count: 2, changedAt: "2026-12-02T00:00:00.000Z", fingerprint: "b" },
+    intelligence: { count: 0, changedAt: null, fingerprint: null },
+};
 const mockProfile = jest.fn();
 const mockFindLiveRun = jest.fn();
 jest.mock("@launchstack/pipelines/proposals/db", () => ({
@@ -97,6 +111,7 @@ import { GET as home } from "~/app/api/accelerators/route";
 import { POST as match } from "~/app/api/accelerators/match/route";
 import { GET as preview } from "~/app/api/accelerators/programs/[id]/route";
 import { GET as progress } from "~/app/api/accelerators/runs/[id]/route";
+import { resetCatalogueCache } from "~/server/accelerators/catalogue-cache";
 
 const mockQueue = jest.mocked(queueProposalRun);
 const mockGetRun = jest.mocked(getRun);
@@ -167,6 +182,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    resetCatalogueCache();
     process.env.PROPOSALS_EXECUTOR = "inline";
     mockRequireWorkspaceContext.mockResolvedValue({
         success: true,
@@ -175,6 +191,13 @@ beforeEach(() => {
     mockCatalogue.mockResolvedValue([{ program, contentHash: hashValue(program) }]);
     mockIntelligence.mockResolvedValue([]);
     mockMatches.mockResolvedValue({});
+    mockVersion.mockResolvedValue(VERSION_A);
+    mockGetProgram.mockImplementation(async (id: string) =>
+        id === program.id ? { program, contentHash: hashValue(program) } : null
+    );
+    mockGetMatch.mockImplementation(
+        async (companyId: bigint, id: string) => (await mockMatches(companyId))[id] ?? null
+    );
     mockProfile.mockResolvedValue(profile);
     mockSharedScope.mockResolvedValue(SHARED_SCOPE);
     mockFindLiveRun.mockResolvedValue(null);
@@ -454,6 +477,108 @@ describe("discovery reads", () => {
             params: Promise.resolve({ id: "grant" }),
         });
         expect(response.status).toBe(404);
+    });
+});
+
+describe("catalogue cache", () => {
+    const get = () => home(new NextRequest("http://x/api/accelerators"));
+    /** Lets every promise that can already settle settle. */
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    const renamed = { ...program, name: "A renamed program" };
+    const second = { ...program, id: "second-program", name: "Second program" };
+    const newCatalogue = [
+        { program: renamed, contentHash: hashValue(renamed) },
+        { program: second, contentHash: hashValue(second) },
+    ];
+    const asCompany = (companyId: bigint) => {
+        mockRequireWorkspaceContext.mockResolvedValue({
+            success: true,
+            data: makeWorkspaceContext({ companyId, authUserId: "u1" }),
+        });
+        mockRecheck.mockResolvedValue(makeWorkspaceContext({ companyId, authUserId: "u1" }));
+    };
+
+    it("reads the dossiers once for two requests at the same version and returns identical bodies", async () => {
+        const body1 = await (await get()).json();
+        const body2 = await (await get()).json();
+        expect(mockIntelligence).toHaveBeenCalledTimes(1);
+        expect(mockCatalogue).toHaveBeenCalledTimes(1);
+        expect(body1).toEqual(body2);
+    });
+
+    it("serves new data on the next request after the version changes", async () => {
+        await get();
+        mockCatalogue.mockResolvedValue(newCatalogue);
+        mockVersion.mockResolvedValue(VERSION_B);
+        const body = await (await get()).json();
+        expect(
+            body.programs.map((view: { program: { name: string } }) => view.program.name)
+        ).toEqual(["A renamed program", "Second program"]);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+    });
+
+    it("shares one rebuild between two concurrent first requests", async () => {
+        let release!: (rows: unknown[]) => void;
+        mockIntelligence.mockReturnValue(new Promise(resolve => (release = resolve)));
+        const first = get();
+        const secondRequest = get();
+        await settle();
+        release([]);
+        const [a, b] = await Promise.all([first, secondRequest]);
+        expect(mockIntelligence).toHaveBeenCalledTimes(1);
+        expect(a.status).toBe(200);
+        expect(b.status).toBe(200);
+        expect(await a.json()).toEqual(await b.json());
+    });
+
+    it("gives each company only its own fit rows from the shared catalogue", async () => {
+        const saved: StoredFit = {
+            assessment: ratedAssessment,
+            profileHash: hashProfile(profile),
+            programHash: hashValue(program),
+            rubricVersion: FIT_RUBRIC_VERSION,
+            checkedAt: "2026-11-09T00:00:00Z",
+        };
+        mockMatches.mockImplementation(async (companyId: bigint) =>
+            companyId === 9n ? { [program.id]: saved } : {}
+        );
+        asCompany(9n);
+        const nine = (await (await get()).json()).programs[0];
+        asCompany(10n);
+        const ten = (await (await get()).json()).programs[0];
+        expect(nine.fit).not.toBeNull();
+        expect(ten.fit).toBeNull();
+        expect(ten.freshness.status).toBe("not_assessed");
+        expect(JSON.stringify(ten)).not.toContain(ratedAssessment.dimensions.sector.note);
+        expect(mockIntelligence).toHaveBeenCalledTimes(1);
+    });
+
+    it("retries after a failed rebuild", async () => {
+        mockIntelligence.mockRejectedValueOnce(new Error("database unavailable"));
+        const logged = jest.spyOn(console, "error").mockImplementation(() => undefined);
+        const failed = await get();
+        logged.mockRestore();
+        expect(failed.status).toBe(500);
+        const retried = await get();
+        expect(retried.status).toBe(200);
+        expect(await retried.json()).toMatchObject({ details: {} });
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the newer catalogue when an older rebuild finishes last", async () => {
+        let releaseOlder!: (rows: unknown[]) => void;
+        mockIntelligence.mockReturnValueOnce(new Promise(resolve => (releaseOlder = resolve)));
+        const older = get();
+        await settle();
+        mockCatalogue.mockResolvedValue(newCatalogue);
+        mockVersion.mockResolvedValue(VERSION_B);
+        const newerBody = await (await get()).json();
+        releaseOlder([]);
+        await older;
+        const third = await (await get()).json();
+        expect(third).toEqual(newerBody);
+        expect(third.programs).toHaveLength(2);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
     });
 });
 

@@ -15,7 +15,8 @@ import { resetWeeklyReviewFixture } from "./weekly-review-fixture";
  * `?fail=` switches on failures, comma separated: `settings`, `plan` and
  * `heartbeat` fail to load; `save` makes every change fail as temporarily
  * unavailable; `stale` makes plan changes conflict; `carryover` adds an
- * inaccessible carried-over task; `generate` stops a new brief at its check.
+ * inaccessible carried-over task; `generate` stops a new brief at its check;
+ * `agents` leaves the workspace with no active agents (every task is yours).
  */
 export type PreviewState = "decide" | "plan" | "work" | "states" | "empty" | "setup";
 export type PreviewFailure =
@@ -25,7 +26,8 @@ export type PreviewFailure =
     | "save"
     | "stale"
     | "carryover"
-    | "generate";
+    | "generate"
+    | "agents";
 
 const STATES: readonly PreviewState[] = ["decide", "plan", "work", "states", "empty", "setup"];
 const FAILURES: readonly PreviewFailure[] = [
@@ -36,6 +38,7 @@ const FAILURES: readonly PreviewFailure[] = [
     "stale",
     "carryover",
     "generate",
+    "agents",
 ];
 
 export type PreviewScenario = { state: PreviewState; fail: PreviewFailure[] };

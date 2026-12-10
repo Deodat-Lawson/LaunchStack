@@ -7,6 +7,7 @@ import type {
     WeeklyReviewEvidenceDto,
 } from "~/server/vantage/weekly-review-client-types";
 
+import type { PersonalTopic } from "~/server/vantage/weekly-review-personal-topics";
 import type { PreviewFailure, PreviewState } from "./scenario";
 
 const json = (value: unknown, status = 200) =>
@@ -52,6 +53,29 @@ let runs: WeeklyReviewDto[];
 let activeIds: Map<string, string>;
 let retries: Map<string, { body: string; value: unknown }>;
 let generateFails = false;
+let saveFails = false;
+let topics: PersonalTopic[];
+
+/** The board's topics: two followed, one closed. Ids are obviously fake. */
+const topic = (
+    n: number,
+    title: string,
+    status: PersonalTopic["status"],
+    question: string,
+    people: string[],
+    watches: string[]
+): PersonalTopic => ({
+    id: `00000000-0000-4000-9000-${String(n).padStart(12, "0")}`,
+    revision: 1,
+    title,
+    status,
+    openQuestions: [question],
+    decisionChangers: [],
+    keywords: [],
+    people,
+    metrics: [],
+    watches,
+});
 /**
  * Resets the briefs to one preview state (see `./scenario.ts`): this week's
  * brief (none when `empty` or `setup`), last week's with every topic decided,
@@ -106,6 +130,36 @@ export function resetWeeklyReviewFixture(
     retries = new Map();
     counter = 0;
     generateFails = fail.includes("generate");
+    saveFails = fail.includes("save");
+    topics =
+        state === "setup"
+            ? []
+            : [
+                  topic(
+                      1,
+                      "Activation",
+                      "active",
+                      "Why do teams stall before their first invoice?",
+                      ["Maya"],
+                      ["102", "104"]
+                  ),
+                  topic(
+                      2,
+                      "Acme rollout",
+                      "active",
+                      "What does Acme need before a 140-seat rollout?",
+                      ["Ravi"],
+                      ["103"]
+                  ),
+                  topic(
+                      3,
+                      "Pricing-page default",
+                      "closed",
+                      "Which plan should the pricing page open on?",
+                      [],
+                      []
+                  ),
+              ];
     const lookup = (id: string) => runs.find(run => run.id === id);
     if (state === "setup") return { lookup };
     const date = new Date();
@@ -471,7 +525,41 @@ export async function simulateWeeklyReview(
         if (key) retries.set(slot, { body: encoded, value });
         return json(value, status);
     };
+    if (saveFails && method !== "GET" && path.length) return fail("review_unavailable", 503);
     if (path[0] === "context") {
+        if (path[1] === "topics") {
+            const offered = documents.map(({ id, title }) => ({ id, title }));
+            if (method === "GET") return json({ topics, documents: offered, canEdit: true });
+            if (method !== "POST" && method !== "PATCH") return fail("invalid_request", 400);
+            const lists = ["openQuestions", "decisionChangers", "keywords", "people", "metrics"];
+            const { id, expectedRevision, ...input } = body;
+            if (
+                typeof input.title !== "string" ||
+                !input.title.trim() ||
+                (input.status !== "active" && input.status !== "closed") ||
+                !Array.isArray(input.watches) ||
+                lists.some(field => !Array.isArray(input[field]))
+            )
+                return fail("invalid_personal_topic", 400);
+            if ((input.watches as unknown[]).some(w => !offered.some(d => d.id === w)))
+                return fail("source_not_offered", 400);
+            const saved = input as Omit<PersonalTopic, "id" | "revision">;
+            if (method === "POST") {
+                const created = {
+                    ...saved,
+                    id: `00000000-0000-4000-9000-${String(topics.length + 100).padStart(12, "0")}`,
+                    revision: 1,
+                };
+                topics = [...topics, created];
+                return json({ id: created.id, revision: 1 });
+            }
+            const current = topics.find(t => t.id === id);
+            if (!current || current.revision !== expectedRevision)
+                return fail("stale_personal_topic");
+            const next = { ...saved, id: current.id, revision: current.revision + 1 };
+            topics = topics.map(t => (t.id === current.id ? next : t));
+            return json({ id: next.id, revision: next.revision });
+        }
         if (path[1] === "role") {
             if (method === "GET") return json(role);
             if (method !== "PATCH") return fail("invalid_request", 400);

@@ -52,6 +52,20 @@ export function fmtDateTime(iso: string | null | undefined, locale?: string): st
     );
 }
 
+/** A recent moment: "Dec 8, 9:20 AM", with the year only when it is not this year's. */
+export function fmtWhen(iso: string | null | undefined, locale?: string, now = new Date()): string {
+    if (!iso) return "—";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "—";
+    return new Intl.DateTimeFormat(locale, {
+        month: "short",
+        day: "numeric",
+        ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+        hour: "numeric",
+        minute: "2-digit",
+    }).format(date);
+}
+
 /** Whole days from today to `iso`; negative when past. */
 export function daysUntil(iso: string, today = todayIso()): number {
     const a = parse(today)!;
@@ -110,6 +124,7 @@ export function vantageFormat(t: VantageT, locale: string) {
         date,
         dateLong: (iso: string | null | undefined) => fmtDateLong(iso, locale),
         dateTime: (iso: string | null | undefined) => fmtDateTime(iso, locale),
+        when: (iso: string | null | undefined) => fmtWhen(iso, locale),
         number,
         /** "+25%" / "−8%" / "+12 days" (when there is no percentage) */
         change: (pct: number | null, delta: number | null, unit?: string): string => {

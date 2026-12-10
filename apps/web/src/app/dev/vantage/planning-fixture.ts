@@ -23,7 +23,7 @@ const fail = (error: string, status = 409) => json({ error }, status);
 export const PREVIEW_OWNER = "preview-founder";
 const ANALYST = "research-analyst";
 const WRITER = "writer";
-const personas: V2Settings["personas"] = [
+const ROSTER: V2Settings["personas"] = [
     { id: ANALYST, name: "Research analyst", role: "Evidence analysis and comparison" },
     { id: WRITER, name: "Writer", role: "Drafts replies and documents" },
 ];
@@ -102,6 +102,8 @@ const TASKS: Seed[][] = [
     ],
 ];
 
+/** The workspace's active agents: the roster, or none with `?fail=agents`. */
+let personas: V2Settings["personas"] = ROSTER;
 let settings: Pick<V2Settings, "goals" | "personaIds">;
 let plans: Map<string, V2Plan>;
 let carryover: Map<string, V2Carryover[]>;
@@ -137,8 +139,9 @@ function makeTask(review: WeeklyReviewDto, topicIndex: number, seed: Seed): V2Ta
         acceptanceCriterion: seed.acceptanceCriterion,
         workType: seed.workType,
         priority: seed.priority,
-        assigneeType: seed.assignee === PREVIEW_OWNER ? "owner" : "persona",
-        assigneeId: seed.assignee,
+        ...(seed.assignee === PREVIEW_OWNER || !personas.some(p => p.id === seed.assignee)
+            ? { assigneeType: "owner" as const, assigneeId: PREVIEW_OWNER }
+            : { assigneeType: "persona" as const, assigneeId: seed.assignee }),
         status: "proposed",
         version: 1,
         refs,
@@ -365,6 +368,7 @@ export function resetPlanningFixture({
     sequence = 0;
     reviews = lookup;
     failures = new Set(fail);
+    personas = failures.has("agents") ? [] : ROSTER;
     settings =
         state === "setup"
             ? { goals: [], personaIds: [] }
@@ -374,7 +378,7 @@ export function resetPlanningFixture({
                       "Land Acme’s 140-seat rollout without new engineering.",
                       "Report one signup number investors can check.",
                   ],
-                  personaIds: [ANALYST],
+                  personaIds: personas.length ? [ANALYST] : [],
               };
     plans = new Map();
     carryover = new Map();

@@ -208,3 +208,87 @@ test("failures and the empty and setup weeks", async () => {
     expect((await call<{ commitments: unknown[] }>("commitments")).body.commitments).toEqual([]);
     expect(JSON.stringify((await call("evidence")).body)).not.toContain("Northwind");
 });
+
+test("topics you follow: listed, added and changed against their revision", async () => {
+    seedPreview({ state: "decide", fail: [] });
+    type Topic = { id: string; title: string; status: string; revision: number; watches: string[] };
+    const list = async () =>
+        (
+            await call<{ topics: Topic[]; documents: { id: string }[]; canEdit: boolean }>(
+                "reviews/context/topics"
+            )
+        ).body;
+    const first = await list();
+    expect(first.topics.map(t => `${t.title}:${t.status}`)).toEqual([
+        "Activation:active",
+        "Acme rollout:active",
+        "Pricing-page default:closed",
+    ]);
+    expect(first.documents.map(d => d.id)).toEqual(["101", "102", "103", "104"]);
+    expect(first.canEdit).toBe(true);
+
+    const fields = {
+        openQuestions: [],
+        decisionChangers: [],
+        keywords: [],
+        people: [],
+        metrics: [],
+    };
+    const added = await call("reviews/context/topics", "POST", {
+        ...fields,
+        title: "Hiring",
+        status: "active",
+        watches: ["101"],
+    });
+    expect(added.status).toBe(200);
+    expect((await list()).topics).toHaveLength(4);
+    expect(
+        (
+            await call("reviews/context/topics", "POST", {
+                ...fields,
+                title: "x",
+                status: "active",
+                watches: ["999"],
+            })
+        ).status
+    ).toBe(400);
+
+    const closed = first.topics[2]!;
+    const reopen = { ...fields, title: closed.title, status: "active", watches: [], id: closed.id };
+    expect(
+        (await call("reviews/context/topics", "PATCH", { ...reopen, expectedRevision: 1 })).status
+    ).toBe(200);
+    // A form opened before that change conflicts instead of overwriting it.
+    const stale = await call<{ error: string }>("reviews/context/topics", "PATCH", {
+        ...reopen,
+        status: "closed",
+        expectedRevision: 1,
+    });
+    expect(stale).toEqual({ status: 409, body: { error: "stale_personal_topic" } });
+    expect((await list()).topics.find(t => t.id === closed.id)).toMatchObject({
+        status: "active",
+        revision: 2,
+    });
+
+    seedPreview({ state: "setup", fail: [] });
+    expect((await list()).topics).toEqual([]);
+});
+
+test("save fails every change, briefs' settings included; agents can be none", async () => {
+    seedPreview({ state: "decide", fail: ["save"] });
+    const role = await call<{ error: string }>("reviews/context/role", "PATCH", {
+        expectedVersion: 0,
+        role: null,
+    });
+    expect(role).toEqual({ status: 503, body: { error: "review_unavailable" } });
+    expect((await call("reviews/context/topics")).status).toBe(200);
+    expect((await call("planning/settings", "PUT", { goals: [], personaIds: [] })).status).toBe(
+        503
+    );
+
+    seedPreview({ state: "plan", fail: ["agents"] });
+    const settings = await call<{ personas: unknown[]; personaIds: string[] }>("planning/settings");
+    expect(settings.body).toMatchObject({ personas: [], personaIds: [] });
+    const tasks = (await plan(await thisWeeksReview())).plan!.tasks;
+    expect(tasks.every(task => task.assigneeType === "owner")).toBe(true);
+});

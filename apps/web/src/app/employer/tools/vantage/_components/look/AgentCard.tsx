@@ -100,7 +100,7 @@ export function AgentCard({
         now: status ? nowText(status) : null,
         lastActive: status ? (
             status.lastHeartbeat ? (
-                <span className="font-mono tabular-nums">{fmt.dateTime(status.lastHeartbeat)}</span>
+                <span className="font-mono tabular-nums">{fmt.when(status.lastHeartbeat)}</span>
             ) : (
                 t("never")
             )

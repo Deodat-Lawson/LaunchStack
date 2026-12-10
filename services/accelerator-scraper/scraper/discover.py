@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -581,7 +582,8 @@ def confirm_listed(now: datetime, workers: int = 8) -> dict[str, int]:
 
 
 def add_one(entry: dict, program_id: str, fetcher: Fetcher, now: datetime) -> tuple[str, str]:
-    """('added', note) or ('held', reason) for one confirmed entry."""
+    """('added', note) or ('held', reason) for one confirmed entry. The Program file is written
+    last, after its checks and discoveries, so its existence means the add finished."""
     website = website_of(entry.get("website"))
     if not website:
         return "held", "Confirmed without a usable website."
@@ -597,37 +599,67 @@ def add_one(entry: dict, program_id: str, fetcher: Fetcher, now: datetime) -> tu
     homepage = next(source for source in program["sources"] if source["id"] == "homepage")
     if not homepage["quote"] or outcome.logo is None:
         return "held", "The page text or an official logo could not be collected: " + "; ".join(outcome.lines[-2:])
-    commit([outcome])
     checks, discovery = enrich(program, fetcher, now)
     save(program_id, checks, discovery)
+    commit([outcome])
     return "added", f"Startup wording on the official site: {excerpt}"
+
+
+def _added_for(entry: dict, program_id: str) -> bool:
+    """Whether program_id is one program_id_for could have given this entry."""
+    base = entry["key"][:60].strip("-")
+    return program_id == base or re.fullmatch(rf"{re.escape(base[:57])}-\d+", program_id) is not None
 
 
 def add_confirmed(now: datetime, fetcher: Fetcher | None = None, workers: int = 6) -> list[str]:
     """Scrape each confirmed entry into a homepage record. The official pages must speak to
-    startups or founders, and the usual text and logo checks must pass; otherwise 'held'."""
+    startups or founders, and the usual text and logo checks must pass; otherwise 'held'.
+
+    Each entry's status is saved the moment its Program is written. A confirmed entry whose
+    site already has a Program file (a run stopped before it saved the status) is recorded
+    against that file and not added a second time."""
     fetcher = fetcher or Fetcher()
     entries = load()
+    raw = json.loads(CANDIDATES.read_text()) if CANDIDATES.exists() else {"sources": []}
+    _, by_site = catalogue_index()
     taken = {path.stem for path in PROGRAMS.glob("*.json")}
+    lock = threading.Lock()
+    added: list[str] = []
+
+    def settle(entry: dict, status: str, note: str, program_id: str | None) -> None:
+        with lock:
+            reason = (entry.get("vetting") or {}).get("reason")
+            entry["status"], entry["note"] = status, f"{reason} {note}" if reason and status == "added" else note
+            if program_id:
+                entry["programId"] = program_id
+            if status == "added":
+                added.append(program_id)
+            save_candidates(entries, now, raw.get("sources", []), harvested_at=raw.get("harvestedAt"))
+            print(f"{status}\t{program_id or entry['key']}\t{note[:160]}")
+
     queue: list[tuple[dict, str]] = []
     for entry in entries.values():
-        if entry["status"] == "confirmed":
-            program_id = program_id_for(entry, taken)
-            taken.add(program_id)
-            queue.append((entry, program_id))
+        if entry["status"] != "confirmed":
+            continue
+        website = website_of(entry.get("website"))
+        existing = by_site.get(site_key(website)) if website else None
+        if existing:
+            status = "added" if _added_for(entry, existing) else "in_catalogue"
+            settle(entry, status, f"The Program file {existing}.json already exists for this site; it was not added again.", existing)
+            continue
+        program_id = program_id_for(entry, taken)
+        taken.add(program_id)
+        queue.append((entry, program_id))
+
+    def attempt(item: tuple[dict, str]) -> None:
+        entry, program_id = item
+        status, note = add_one(entry, program_id, fetcher, now)
+        settle(entry, status, note, program_id if status == "added" else None)
+
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        results = list(pool.map(lambda item: add_one(item[0], item[1], fetcher, now), queue))
-    added: list[str] = []
-    for (entry, program_id), (status, note) in zip(queue, results):
-        reason = (entry.get("vetting") or {}).get("reason")
-        entry["status"], entry["note"] = status, f"{reason} {note}" if reason and status == "added" else note
-        if status == "added":
-            entry["programId"] = program_id
-            added.append(program_id)
-        print(f"{status}\t{program_id if status == 'added' else entry['key']}\t{note[:160]}")
+        list(pool.map(attempt, queue))
     if added:
         derive_tags(now)
-    save_candidates(entries, now, json.loads(CANDIDATES.read_text()).get("sources", []) if CANDIDATES.exists() else [])
     print(f"added {len(added)} programs\n{summary(entries)}")
     return added
 

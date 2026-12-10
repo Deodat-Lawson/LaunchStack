@@ -1,6 +1,15 @@
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import tempfile
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
 
+from scraper import discover
 from scraper.discover import (
     STARTUP_WORDS,
     Source,
@@ -157,6 +166,76 @@ class ReviewFile(unittest.TestCase):
         self.assertTrue(STARTUP_WORDS.search("We help founders build companies"))
         self.assertTrue(STARTUP_WORDS.search("Our incubation program"))
         self.assertFalse(STARTUP_WORDS.search("We sell office furniture to small businesses"))
+
+
+class Interrupted(RuntimeError):
+    """Stands in for a kill in the middle of add-confirmed."""
+
+
+class AddConfirmed(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        self.programs = root / "programs"
+        self.programs.mkdir()
+        self.candidates = root / "us-candidates.json"
+        for patch in (
+            mock.patch.object(discover, "PROGRAMS", self.programs),
+            mock.patch.object(discover, "CANDIDATES", self.candidates),
+            mock.patch.object(discover, "derive_tags", lambda now: (0, 0)),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        entries = {
+            key: {
+                "key": key, "name": key.title(), "aliases": [], "kind": "accelerator", "state": "NY", "cities": [], "years": [],
+                "sources": [], "status": "confirmed", "website": f"https://{key}.example/", "applyUrl": None, "programId": None, "note": None,
+            }
+            for key in ("alpha", "beta")
+        }
+        discover.save_candidates(entries, NOW, [])
+
+    def fake_add_one(self, fail: str | None = None, after_write: bool = False):
+        """Writes the Program file as add_one does, last. `fail` names a candidate whose add is
+        killed, before or after its Program file is written."""
+
+        def add_one(entry: dict, program_id: str, fetcher: object, now: datetime) -> tuple[str, str]:
+            if entry["key"] == fail and not after_write:
+                raise Interrupted(program_id)
+            record = {"id": program_id, "name": entry["name"], "websiteUrl": entry["website"]}
+            (self.programs / f"{program_id}.json").write_text(json.dumps(record))
+            if entry["key"] == fail:
+                raise Interrupted(program_id)
+            return "added", "Startup wording on the official site."
+
+        return mock.patch.object(discover, "add_one", side_effect=add_one)
+
+    def run_add_confirmed(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            discover.add_confirmed(NOW, fetcher=object(), workers=1)
+
+    def statuses(self) -> dict[str, tuple[str, str | None]]:
+        return {entry["key"]: (entry["status"], entry["programId"]) for entry in json.loads(self.candidates.read_text())["candidates"]}
+
+    def test_a_rerun_after_a_kill_adds_no_second_program(self) -> None:
+        with self.fake_add_one(fail="beta"), self.assertRaises(Interrupted):
+            self.run_add_confirmed()
+        # alpha's status was saved the moment its Program was written.
+        self.assertEqual(self.statuses(), {"alpha": ("added", "alpha"), "beta": ("confirmed", None)})
+        with self.fake_add_one():
+            self.run_add_confirmed()
+        self.assertEqual(sorted(path.stem for path in self.programs.glob("*.json")), ["alpha", "beta"])
+        self.assertEqual(self.statuses(), {"alpha": ("added", "alpha"), "beta": ("added", "beta")})
+
+    def test_a_program_written_before_the_kill_is_recorded_not_added_again(self) -> None:
+        with self.fake_add_one(fail="alpha", after_write=True), self.assertRaises(Interrupted):
+            self.run_add_confirmed()
+        self.assertEqual(self.statuses()["alpha"], ("confirmed", None))
+        with self.fake_add_one():
+            self.run_add_confirmed()
+        self.assertEqual(sorted(path.stem for path in self.programs.glob("*.json")), ["alpha", "beta"])
+        self.assertEqual(self.statuses(), {"alpha": ("added", "alpha"), "beta": ("added", "beta")})
 
 
 if __name__ == "__main__":

@@ -13,7 +13,9 @@ export const dynamic = "force-dynamic";
  * the weekly loop can be clicked through without a backend or a login. The
  * path and query pick the screen the tab opens on: `/dev/vantage/context?week=…`
  * opens its context setup. `?as=member` previews it for someone without
- * `settings.manage` (no Program group, Triage refuses).
+ * `settings.manage` (no Program group, Triage refuses). `?state=plan` (or
+ * `decide`, `work`, `states`, `empty`, `setup`) opens a week at that point
+ * and `?fail=…` switches on failures (see ../scenario.ts).
  * Development only.
  */
 export default async function VantagePreviewPage({
@@ -27,8 +29,8 @@ export default async function VantagePreviewPage({
     const [{ slug = [] }, query] = await Promise.all([params, searchParams]);
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
-        // `as` is the harness's own; the tab never sees it.
-        if (key === "as" || value === undefined) continue;
+        // `as`, `state` and `fail` are the harness's own; the tab never sees them.
+        if (key === "as" || key === "state" || key === "fail" || value === undefined) continue;
         if (Array.isArray(value)) value.forEach(v => search.append(key, v));
         else search.set(key, value);
     }

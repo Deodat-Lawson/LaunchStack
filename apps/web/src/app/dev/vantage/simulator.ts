@@ -20,6 +20,7 @@ import type {
     WeeklySignals,
     VantageEvidenceKind,
 } from "~/app/employer/tools/vantage/api";
+import { simulatePlanning } from "./planning-fixture";
 import { simulateWeeklyReview } from "./weekly-review-fixture";
 import { parseIsoDate, weekStartOf } from "@launchstack/pipelines/vantage/week";
 import { addDaysIso, todayIso } from "~/app/employer/tools/vantage/_lib/format";
@@ -498,6 +499,7 @@ export async function simulateVantage(
     if (api !== "api" || tool !== "vantage") return null;
 
     if (rest[0] === "reviews") return simulateWeeklyReview(url, init, admin);
+    if (rest[0] === "planning") return simulatePlanning(url, init, admin);
     const method = (init?.method ?? "GET").toUpperCase();
     const body: Record<string, unknown> =
         typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};

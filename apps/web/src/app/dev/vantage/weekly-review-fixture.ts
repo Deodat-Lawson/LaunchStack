@@ -7,6 +7,8 @@ import type {
     WeeklyReviewEvidenceDto,
 } from "~/server/vantage/weekly-review-client-types";
 
+import type { PreviewFailure, PreviewState } from "./scenario";
+
 const json = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), {
         status,
@@ -49,10 +51,24 @@ let role: WeeklyReviewRoleDto;
 let runs: WeeklyReviewDto[];
 let activeIds: Map<string, string>;
 let retries: Map<string, { body: string; value: unknown }>;
-export function resetWeeklyReviewFixture() {
+let generateFails = false;
+/**
+ * Resets the briefs to one preview state (see `./scenario.ts`): this week's
+ * brief (none when `empty` or `setup`), last week's with every topic decided,
+ * and this week's topics decided too once the plan exists.
+ */
+export function resetWeeklyReviewFixture(
+    state: PreviewState = "decide",
+    fail: PreviewFailure[] = []
+): {
+    thisWeek?: WeeklyReviewDto;
+    lastWeek?: WeeklyReviewDto;
+    lookup: (id: string) => WeeklyReviewDto | undefined;
+} {
     context = {
         enabled: true,
         scopedEvidenceEnabled: true,
+        v2Enabled: true,
         canConfigure: true,
         documents: documents.map(({ id, title, category }) => ({ id, title, category })),
         policy: {
@@ -69,16 +85,96 @@ export function resetWeeklyReviewFixture() {
             hasHiddenSources: false,
         },
     };
+    if (state === "setup") {
+        context.policy = {
+            architecture_document_id: null,
+            required_document_ids: [],
+            required_source_scopes: {},
+            version: 0,
+            hasHiddenSources: false,
+        };
+        context.preferences = {
+            star_document_ids: [],
+            star_source_scopes: {},
+            version: 0,
+            hasHiddenSources: false,
+        };
+    }
     role = { enabled: true, version: 0, canEdit: true, role: null };
     runs = [];
     activeIds = new Map();
     retries = new Map();
     counter = 0;
+    generateFails = fail.includes("generate");
+    const lookup = (id: string) => runs.find(run => run.id === id);
+    if (state === "setup") return { lookup };
     const date = new Date();
     date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-    const initial = writeReview(date.toISOString().slice(0, 10));
-    runs.push(initial);
-    activeIds.set(initial.evidence.inputSnapshot!.week, initial.id);
+    const week = date.toISOString().slice(0, 10);
+    date.setUTCDate(date.getUTCDate() - 7);
+    const previous = date.toISOString().slice(0, 10);
+    const thisWeek = state === "empty" ? undefined : writeReview(week);
+    if (thisWeek) {
+        runs.push(thisWeek);
+        activeIds.set(week, thisWeek.id);
+    }
+    const lastWeek = writeLastWeek(previous);
+    runs.push(lastWeek);
+    activeIds.set(previous, lastWeek.id);
+    if (thisWeek && (state === "plan" || state === "work" || state === "states"))
+        decideAll(thisWeek, index => new Date(Date.now() - (3 - index) * 3_600_000));
+    return { thisWeek, lastWeek, lookup };
+}
+
+/** Records the suggested call on every topic, as Agree does. */
+function decideAll(run: WeeklyReviewDto, at: (index: number) => Date) {
+    run.report.topics.forEach((topic, index) => {
+        run.version++;
+        run.decisions.push({
+            key: `preview-decision-${run.id}-${run.version}`,
+            expectedVersion: run.version - 1,
+            topicId: topic.id,
+            decision: topic.recommendation?.call ?? topic.title,
+            actorId: "preview-founder",
+            version: run.version,
+            recordedAt: at(index).toISOString(),
+        });
+    });
+}
+
+/** Last week's brief: other topics, all decided on its Tuesday. */
+function writeLastWeek(week: string): WeeklyReviewDto {
+    const run = writeReview(week);
+    const tuesday = Date.parse(`${week}T10:00:00.000Z`) + 86_400_000;
+    run.evidence.inputSnapshot!.asOf = new Date(tuesday - 3_600_000).toISOString();
+    run.report.headline = "Hold the pricing-page default until the survey closes";
+    run.report.summary =
+        "Keep the monthly default while the pricing survey runs, price two SSO vendors before the Acme call and hold the investor update a week.";
+    const rewrite = [
+        [
+            "Pricing-page default",
+            "Keep monthly as the default, or test annual first?",
+            "Keep monthly until the pricing survey closes",
+        ],
+        [
+            "Acme SSO vendors",
+            "Which SSO vendors should be priced before the Acme call?",
+            "Price two SAML vendors before the call",
+        ],
+        [
+            "Investor update timing",
+            "Send the update now, or after reconciling signups?",
+            "Wait one week and reconcile signups first",
+        ],
+    ] as const;
+    run.report.topics.forEach((topic, index) => {
+        const [title, question, call] = rewrite[index] ?? rewrite[0];
+        topic.title = title;
+        topic.decisionQuestion = question;
+        if (topic.recommendation) topic.recommendation.call = call;
+    });
+    decideAll(run, index => new Date(tuesday + index * 300_000));
+    return run;
 }
 function sources() {
     const policy = context.policy!;
@@ -544,6 +640,10 @@ export async function simulateWeeklyReview(
                 return null;
             }
             await stage("checking");
+            if (generateFails) {
+                emit({ type: "error", error: "candidate_not_admitted", status: 409 });
+                return null;
+            }
             const refs = new Set(candidate.evidence.inputSnapshot!.sources.map(s => s.ref));
             if (
                 candidate.report.topics.some(t =>

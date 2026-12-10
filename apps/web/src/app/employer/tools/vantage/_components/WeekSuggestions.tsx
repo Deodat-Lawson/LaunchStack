@@ -1,13 +1,12 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { CircleDashed, Clock, ListChecks } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { SectionHeading } from "~/components/tools/PageHeader";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
-import type { CommitmentDto, TopicDto } from "../api";
+import type { TopicDto } from "../api";
 import {
     ignoreTopic,
     keepTopic,
@@ -18,14 +17,19 @@ import {
 } from "../_lib/actions";
 import { useVantageFormat } from "../_lib/format";
 import type { SuggestionGroup, WeekSuggestion } from "../_lib/suggestions";
+import { DueCheckIn } from "./commitments/DueCheckIn";
+import { SectionHeading } from "./look/parts";
 import { SuggestionCard, SuggestionNudge } from "./Suggestion";
-import { CheckInRow } from "./CheckInRow";
 import { TopicDetails, TopicSuggestion } from "./TopicCard";
+
+type Act = (id: string, work: () => Promise<Outcome>) => Promise<void>;
 
 /**
  * This week's suggestions, in the groups `weekSuggestions` made, each card
  * answered in one click through `act` (see `useOneClick`). The screen owns
- * the dialogs and navigation a few answers lead to.
+ * the dialogs and navigation a few answers lead to. `bare` leaves out the
+ * group headings, for a screen that shows one kind of suggestion above its
+ * own content.
  */
 export function WeekSuggestions({
     groups,
@@ -36,10 +40,11 @@ export function WeekSuggestions({
     onLogEvidence,
     onRecordNumbers,
     onOpenTopic,
+    bare = false,
     className,
 }: {
     groups: SuggestionGroup[];
-    act: (id: string, work: () => Promise<Outcome>) => Promise<void>;
+    act: Act;
     gone: ReadonlySet<string>;
     /** The next meeting's week, for the group heading. */
     meetingWeek?: { start: string; end: string };
@@ -50,6 +55,7 @@ export function WeekSuggestions({
     /** For the "record this week's numbers" nudge. */
     onRecordNumbers?: () => void;
     onOpenTopic?: (topic: TopicDto) => void;
+    bare?: boolean;
     className?: string;
 }) {
     const t = useTranslations("vantage.weekSuggestions");
@@ -57,6 +63,7 @@ export function WeekSuggestions({
     const shown = groups
         .map(g => ({ ...g, items: g.items.filter(s => !gone.has(s.id)) }))
         .filter(g => g.items.length > 0);
+    if (shown.length === 0) return null;
     const aside = (g: SuggestionGroup) => {
         switch (g.id) {
             case "meeting": {
@@ -70,19 +77,18 @@ export function WeekSuggestions({
         }
     };
     return (
-        <div className={cn("flex flex-col gap-6", className)}>
+        <div className={cn("flex flex-col", bare ? "gap-2.5" : "gap-6", className)}>
             {shown.map(g => (
                 <section key={g.id} aria-label={t(`group.${GROUP_KEY[g.id]}`)}>
-                    <SectionHeading
-                        title={
-                            g.id === "meeting" && meetingWeek
+                    {bare ? null : (
+                        <SectionHeading aside={aside(g)}>
+                            {g.id === "meeting" && meetingWeek
                                 ? t("meetingWithWeek", {
                                       range: fmt.weekRange(meetingWeek.start, meetingWeek.end),
                                   })
-                                : t(`group.${GROUP_KEY[g.id]}`)
-                        }
-                        aside={aside(g)}
-                    />
+                                : t(`group.${GROUP_KEY[g.id]}`)}
+                        </SectionHeading>
+                    )}
                     <div className="flex flex-col gap-2.5">
                         {g.items.map(s => (
                             <Suggestion
@@ -108,6 +114,15 @@ const GROUP_KEY: Record<SuggestionGroup["id"], "meeting" | "followThrough" | "re
     record: "record",
 };
 
+/** The quiet second answer on a nudge: set it aside for a while. */
+function IgnoreButton({ onClick, label }: { onClick: () => void; label: string }) {
+    return (
+        <Button size="sm" variant="ghost" onClick={onClick} className="text-ink-2 @max-sm:h-10">
+            {label}
+        </Button>
+    );
+}
+
 function Suggestion({
     s,
     act,
@@ -117,7 +132,7 @@ function Suggestion({
     onOpenTopic,
 }: {
     s: WeekSuggestion;
-    act: (id: string, work: () => Promise<Outcome>) => Promise<void>;
+    act: Act;
     onDecide?: (topic: TopicDto) => void;
     onLogEvidence?: () => void;
     onRecordNumbers?: () => void;
@@ -140,35 +155,32 @@ function Suggestion({
             return (
                 <SuggestionNudge
                     label={t("markReadyLabel")}
+                    icon={<ListChecks />}
                     title={t("markReadyTitle", { count: s.kept })}
                     actions={
                         <>
                             <Button
                                 size="sm"
+                                variant="outline"
                                 onClick={() => void act(s.id, () => markReady(fmt, s.agenda))}
+                                className="@max-sm:h-10"
                             >
-                                <Check aria-hidden="true" />
                                 {t("markReady")}
                             </Button>
-                            <Button
-                                size="sm"
-                                variant="ghost"
+                            <IgnoreButton
+                                label={t("notYet")}
                                 onClick={() =>
                                     void act(s.id, () =>
                                         setAside(s.id, SET_ASIDE_DAYS.snooze, t("hiddenTomorrow"))
                                     )
                                 }
-                            >
-                                {t("notYet")}
-                            </Button>
+                            />
                         </>
                     }
                 />
             );
         case "check-in":
-            return (
-                <CheckInSuggestion id={s.id} commitment={s.commitment} late={s.late} act={act} />
-            );
+            return <DueCheckIn commitment={s.commitment} late={s.late} />;
         case "commit":
             return onDecide ? (
                 <CommitSuggestion
@@ -191,24 +203,26 @@ function Suggestion({
             return (
                 <SuggestionNudge
                     label={t("recordNumbersLabel")}
+                    icon={<CircleDashed />}
                     title={t("noNumbers", { names: listed })}
                     actions={
                         <>
-                            <Button size="sm" onClick={() => onRecordNumbers?.()}>
-                                {t("enterNumbers")}
-                            </Button>
                             <Button
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
+                                onClick={() => onRecordNumbers?.()}
+                                className="@max-sm:h-10"
+                            >
+                                {t("enterNumbers")}
+                            </Button>
+                            <IgnoreButton
+                                label={t("ignore")}
                                 onClick={() =>
                                     void act(s.id, () =>
                                         setAside(s.id, SET_ASIDE_DAYS.nudge, t("hiddenWeek"))
                                     )
                                 }
-                            >
-                                <X aria-hidden="true" />
-                                {t("ignore")}
-                            </Button>
+                            />
                         </>
                     }
                 />
@@ -218,6 +232,7 @@ function Suggestion({
             return (
                 <SuggestionNudge
                     label={t("logConversation")}
+                    icon={<Clock />}
                     title={
                         s.days === null
                             ? t("nothingLogged")
@@ -225,21 +240,22 @@ function Suggestion({
                     }
                     actions={
                         <>
-                            <Button size="sm" onClick={() => onLogEvidence?.()}>
-                                {t("logConversation")}
-                            </Button>
                             <Button
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
+                                onClick={() => onLogEvidence?.()}
+                                className="@max-sm:h-10"
+                            >
+                                {t("logConversation")}
+                            </Button>
+                            <IgnoreButton
+                                label={t("ignore")}
                                 onClick={() =>
                                     void act(s.id, () =>
                                         setAside(s.id, SET_ASIDE_DAYS.nudge, t("hiddenWeek"))
                                     )
                                 }
-                            >
-                                <X aria-hidden="true" />
-                                {t("ignore")}
-                            </Button>
+                            />
                         </>
                     }
                 />
@@ -247,47 +263,7 @@ function Suggestion({
     }
 }
 
-/** A promise due or overdue, as a question with its answers on the card. */
-export function CheckInSuggestion({
-    commitment,
-    late,
-}: {
-    id: string;
-    commitment: CommitmentDto;
-    late: boolean;
-    act: (id: string, work: () => Promise<Outcome>) => Promise<void>;
-}) {
-    const t = useTranslations("vantage.weekSuggestions");
-    const fmt = useVantageFormat();
-    return (
-        <SuggestionCard
-            label={t("checkInLabel", { title: commitment.title })}
-            kicker={t("checkIn")}
-            meta={<span className={cn(late && "text-warn-ink")}>{fmt.due(commitment.dueOn)}</span>}
-            title={t("didItHappen", { title: commitment.title })}
-            reason={
-                <>
-                    {commitment.topicTitle
-                        ? t("ownerFrom", { owner: commitment.owner, topic: commitment.topicTitle })
-                        : commitment.owner}
-                    {commitment.test && (
-                        <span className="text-ink-3 block">
-                            {t("settledBy", { test: commitment.test })}
-                        </span>
-                    )}
-                </>
-            }
-            actions={
-                <CheckInRow
-                    commitment={commitment}
-                    onChange={() => window.dispatchEvent(new Event("vantage:changed"))}
-                />
-            }
-        />
-    );
-}
-
-/** A held meeting's undecided topic: commit to Vantage's proposed next step. */
+/** A held meeting's undecided topic: decide on Vantage's proposed next step, in the decision dialog. */
 export function CommitSuggestion({
     id,
     topic,
@@ -298,7 +274,7 @@ export function CommitSuggestion({
     id: string;
     topic: TopicDto;
     weekStart: string;
-    act: (id: string, work: () => Promise<Outcome>) => Promise<void>;
+    act: Act;
     onDecide: (topic: TopicDto) => void;
 }) {
     const t = useTranslations("vantage.weekSuggestions");
@@ -324,7 +300,12 @@ export function CommitSuggestion({
                 <div className="flex flex-col gap-3">
                     <TopicDetails topic={topic} />
                     <div>
-                        <Button size="sm" variant="outline" onClick={() => onDecide(topic)}>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onDecide(topic)}
+                            className="@max-sm:h-10"
+                        >
                             {tt("decideElse")}
                         </Button>
                     </div>
@@ -332,22 +313,22 @@ export function CommitSuggestion({
             }
             actions={
                 <>
-                    <Button size="sm" onClick={() => onDecide(topic)}>
-                        <Check aria-hidden="true" />
-                        {tt("commitAsk")}
-                    </Button>
                     <Button
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
+                        onClick={() => onDecide(topic)}
+                        className="@max-sm:h-10"
+                    >
+                        {tt("commitAsk")}
+                    </Button>
+                    <IgnoreButton
+                        label={t("ignore")}
                         onClick={() =>
                             void act(id, () =>
                                 setAside(id, SET_ASIDE_DAYS.nextStep, t("ignoredStays"))
                             )
                         }
-                    >
-                        <X aria-hidden="true" />
-                        {t("ignore")}
-                    </Button>
+                    />
                 </>
             }
         />

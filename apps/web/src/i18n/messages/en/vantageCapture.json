@@ -1,1 +1,113 @@
-{}
+{
+  "commitments": {
+    "title": "Commitments",
+    "sub": "{open, plural, =0 {Nothing open} other {# open}}{late, plural, =0 {} other {, # late}}.",
+    "legendSentence": "Each dot is a due date; each dashed line is a weekly brief.",
+    "subLine": "{counts} <wide>{legend}</wide>",
+    "range": "{from} to {to}",
+    "aria": "Commitments on a timeline from {from} to {to}",
+    "brief": "{date} brief",
+    "todayBrief": "Today’s brief",
+    "today": "Today",
+    "group": {
+      "open": "Open",
+      "settled": "Settled"
+    },
+    "nothingOpen": "Nothing open.",
+    "earlier": {
+      "show": "{count, plural, one {Show # earlier} other {Show # earlier}}",
+      "hide": "Hide earlier"
+    },
+    "separator": " · ",
+    "meta": {
+      "settledBy": "Settled by: {test}",
+      "noTest": "No test yet",
+      "learned": "Learned: {outcome}",
+      "noNote": "No note yet",
+      "private": "Private"
+    },
+    "track": {
+      "ahead": "<b>{date}</b>, {days, plural, =0 {due today} =1 {tomorrow} other {in # days}}",
+      "late": "<b>{date}</b>, {days, plural, one {# day late} other {# days late}}",
+      "done": "Done <b>{date}</b>",
+      "missed": "Missed <b>{date}</b>",
+      "dropped": "Dropped <b>{date}</b>"
+    },
+    "due": {
+      "ahead": "{days, plural, =0 {due today} =1 {due tomorrow} other {due {date}, in # days}}",
+      "late": "due {date}, {days, plural, one {# day late} other {# days late}}"
+    },
+    "legend": {
+      "open": "Open",
+      "done": "Done",
+      "missed": "Missed",
+      "dropped": "Dropped",
+      "brief": "Weekly brief"
+    },
+    "panel": {
+      "didItHappen": "Did it happen?"
+    }
+  },
+  "evidence": {
+    "title": "Evidence",
+    "sub": "What came in, day by day. Private unless you share it.",
+    "kindLabel": "Kind",
+    "kinds": {
+      "all": "All",
+      "interview": "Interviews",
+      "note": "Notes",
+      "task": "Tasks",
+      "link": "Links",
+      "claim": "Claims",
+      "document": "Documents"
+    },
+    "allKinds": "All kinds · {count, number}",
+    "kindCount": "{kind} · {count, number}",
+    "weekCount": "{count, plural, one {# item} other {# items}}",
+    "day": "{weekday} {date}",
+    "separator": " · ",
+    "shared": "Shared",
+    "private": "Private"
+  },
+  "metrics": {
+    "title": "Metrics",
+    "sub": "{count, plural, one {# number} other {# numbers}} by week, with each weekly brief marked on the lines so you can see what followed a decision.",
+    "subEmpty": "Say what you count, then record a number each week.",
+    "importCsv": "Import a CSV",
+    "defineMetric": "Define a metric",
+    "briefMark": "brief",
+    "recordFor": "Record a number for {name}",
+    "actionsFor": "Actions for {name}",
+    "menu": {
+      "edit": "Edit the definition",
+      "remove": "Remove the metric"
+    },
+    "chartLabel": "{name} by week",
+    "noNumbers": "No numbers yet.",
+    "noNumbersOnAxis": "No numbers in these weeks; the latest is for {range}.",
+    "conflict": "Two numbers for {range}: {sourceA} says {a}, {sourceB} says {b}.",
+    "conflictUnsourced": "Two numbers for {range}: {a} and {b}.",
+    "noSource": "No source",
+    "removeNumber": "Remove {name} {value}, {period}",
+    "tableActions": "Actions",
+    "separator": " · ",
+    "briefs": {
+      "title": "The weekly briefs on these lines",
+      "link": "Weekly brief, {range}",
+      "written": "Written {date}",
+      "writtenThisWeek": "This week · written {date}",
+      "none": "No weekly brief in these weeks yet."
+    },
+    "numbersRecorded": "{count, plural, one {# number recorded.} other {# numbers recorded.}}",
+    "openTable": "Open the table",
+    "hideTable": "Hide the table",
+    "empty": {
+      "title": "No metrics yet",
+      "body": "Define the few numbers you steer by, such as signups, activated teams and revenue, then record one each week or import them from a spreadsheet."
+    }
+  },
+  "visibility": {
+    "private": "Private",
+    "shared": "Shared"
+  }
+}

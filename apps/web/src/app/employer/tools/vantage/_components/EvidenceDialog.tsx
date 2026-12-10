@@ -21,13 +21,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { useErrorText } from "~/lib/tools/errorText";
 
 import { EVIDENCE_KINDS, vantageApi, type EvidenceDto, type VantageEvidenceKind } from "../api";
 import { todayIso } from "../_lib/format";
-import { Field, FormError } from "./Primitives";
+import { DIALOG_FIELD, DIALOG_SELECT, Field, FormError, SharedChoice } from "./evidence/fields";
 
 /**
  * Add or edit one piece of evidence. Capture is meant to be quick: kind,
@@ -114,8 +113,12 @@ export function EvidenceDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[560px]">
                 <DialogHeader>
-                    <DialogTitle>{initial ? t("editTitle") : t("addTitle")}</DialogTitle>
-                    <DialogDescription>{t("description")}</DialogDescription>
+                    <DialogTitle className="text-[16px] leading-[22px]">
+                        {initial ? t("editTitle") : t("addTitle")}
+                    </DialogTitle>
+                    <DialogDescription className="text-ink-2 text-[13px] leading-[19px]">
+                        {t("description")}
+                    </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-3.5">
                     <div className="grid gap-3.5 sm:grid-cols-[160px_minmax(0,1fr)]">
@@ -126,12 +129,16 @@ export function EvidenceDialog({
                                     setKind(v as Exclude<VantageEvidenceKind, "document">)
                                 }
                             >
-                                <SelectTrigger aria-label={t("kind")}>
+                                <SelectTrigger aria-label={t("kind")} className={DIALOG_SELECT}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {EVIDENCE_KINDS.map(k => (
-                                        <SelectItem key={k} value={k}>
+                                        <SelectItem
+                                            key={k}
+                                            value={k}
+                                            className="max-[519px]:min-h-10"
+                                        >
                                             {tk(`label.${k}`)}
                                         </SelectItem>
                                     ))}
@@ -151,6 +158,7 @@ export function EvidenceDialog({
                                           : t("titlePlaceholder.other")
                                 }
                                 autoFocus
+                                className={DIALOG_FIELD}
                             />
                         </Field>
                     </div>
@@ -166,7 +174,7 @@ export function EvidenceDialog({
                                     : t("bodyPlaceholder.other")
                             }
                         />
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <input
                                 ref={fileRef}
                                 type="file"
@@ -183,10 +191,13 @@ export function EvidenceDialog({
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => fileRef.current?.click()}
+                                className={DIALOG_FIELD}
                             >
                                 {t("addFile")}
                             </Button>
-                            <span className="text-ink-3 text-[11.5px]">{t("addFileHint")}</span>
+                            <span className="text-ink-3 text-[12px] leading-[17px]">
+                                {t("addFileHint")}
+                            </span>
                         </div>
                     </Field>
                     <div className="grid gap-3.5 sm:grid-cols-2">
@@ -196,6 +207,7 @@ export function EvidenceDialog({
                                 value={source}
                                 onChange={e => setSource(e.target.value)}
                                 placeholder={t("sourcePlaceholder")}
+                                className={DIALOG_FIELD}
                             />
                         </Field>
                         <Field label={t("date")} htmlFor="ev-date">
@@ -204,6 +216,7 @@ export function EvidenceDialog({
                                 type="date"
                                 value={observedAt}
                                 onChange={e => setObservedAt(e.target.value)}
+                                className={DIALOG_FIELD}
                             />
                         </Field>
                     </div>
@@ -214,28 +227,43 @@ export function EvidenceDialog({
                             value={sourceUrl}
                             onChange={e => setSourceUrl(e.target.value)}
                             placeholder="https://"
+                            className={DIALOG_FIELD}
                         />
                     </Field>
-                    <div className="border-line-2 flex items-center justify-between gap-3 border-t pt-3">
-                        <div>
-                            <div className="text-ink text-[13px] font-medium">{t("visible")}</div>
-                            <div className="text-ink-3 text-[11.5px]">{t("visibleHint")}</div>
+                    <div className="border-line-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t pt-3">
+                        <div className="min-w-0 flex-1 basis-[16rem]">
+                            <p
+                                id="ev-visible"
+                                className="text-ink text-[13px] font-medium leading-[19px]"
+                            >
+                                {t("visible")}
+                            </p>
+                            <p className="text-ink-3 text-[12px] leading-[17px]">
+                                {t("visibleHint")}
+                            </p>
                         </div>
-                        <Switch
-                            checked={shared}
-                            onCheckedChange={setShared}
-                            aria-label={t("sharedAria")}
+                        <SharedChoice
+                            shared={shared}
+                            onChange={setShared}
+                            labelledBy="ev-visible"
+                            disabled={busy}
                         />
                     </div>
                     <FormError message={error} />
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+                    <Button
+                        variant="outline"
+                        onClick={() => onOpenChange(false)}
+                        disabled={busy}
+                        className={DIALOG_FIELD}
+                    >
                         {tc("actions.cancel")}
                     </Button>
                     <Button
                         onClick={() => void save()}
                         disabled={busy || !title.trim() || !body.trim()}
+                        className={DIALOG_FIELD}
                     >
                         {initial ? tc("actions.saveChanges") : t("addTitle")}
                     </Button>

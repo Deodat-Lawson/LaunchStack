@@ -1,10 +1,11 @@
 /** @jest-environment jsdom */
 
 /**
- * What Vantage suggests on the numbers screen, wired the way MetricsScreen
- * wires it: two sources disagreeing about a metric (keep one, the other is
- * removed, Undo records it again exactly as it was) and metrics with no
- * number this week (record it, or ignore it for the week).
+ * What Vantage asks on the numbers screen, wired the way MetricsScreen wires
+ * it: two sources disagreeing about a metric (keep one, the other is removed,
+ * Undo records it again exactly as it was) and metrics with no number this
+ * week (record it, or ignore it for the week). The questions sit on the
+ * metric they are about, as a caption with its answers under it.
  */
 import React, { useCallback, useState } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -30,7 +31,12 @@ jest.mock("~/app/employer/tools/vantage/api", () => ({
     },
 }));
 
-import { MetricSuggestions } from "~/app/employer/tools/vantage/_components/MetricSuggestions";
+import {
+    ConflictCaption,
+    MissingRow,
+    conflictId,
+    metricQuestions,
+} from "~/app/employer/tools/vantage/_components/MetricSuggestions";
 import { useOneClick } from "~/app/employer/tools/vantage/_lib/actions";
 import { addDaysIso, todayIso } from "~/app/employer/tools/vantage/_lib/format";
 import { useHiddenSuggestions } from "~/app/employer/tools/vantage/_lib/hidden";
@@ -107,6 +113,7 @@ function read(): WeeklySignals {
 
 const onRecord = jest.fn();
 
+/** The questions as MetricsScreen lays them out: each conflict, then each metric missing a number. */
 function Harness() {
     const [data, setData] = useState(() => ({ signals: read(), observations: onFile }));
     const refresh = useCallback(async () => {
@@ -115,23 +122,37 @@ function Harness() {
     }, []);
     const { act: answer, gone } = useOneClick(refresh);
     const hidden = useHiddenSuggestions();
+    const { conflicts, missing } = metricQuestions(data.signals, WEEK, gone, hidden);
+    const names = new Map(data.signals.metricsWithoutData.map(m => [m.metricId, m.name]));
     return (
-        <MetricSuggestions
-            signals={data.signals}
-            week={WEEK}
-            observations={data.observations}
-            act={answer}
-            gone={gone}
-            hidden={hidden}
-            onRecord={onRecord}
-        />
+        <>
+            {[...conflicts.values()].flat().map(c => (
+                <ConflictCaption
+                    key={conflictId(c)}
+                    conflict={c}
+                    observations={data.observations}
+                    act={answer}
+                />
+            ))}
+            {[...missing].map(id => (
+                <MissingRow
+                    key={id}
+                    metricId={id}
+                    name={names.get(id) ?? id}
+                    week={WEEK}
+                    act={answer}
+                    onRecord={onRecord}
+                />
+            ))}
+        </>
     );
 }
 
 const settle = () => act(() => new Promise<void>(r => setTimeout(r, 0)));
-const CONFLICT = "Signups: two numbers disagree";
-const card = (name: string) => screen.getByRole("article", { name });
-const queryCard = (name: string) => screen.queryByRole("article", { name });
+const CONFLICT = "Two numbers for Sep 28 – Oct 4: Stripe says 120, Mixpanel says 95.";
+const MISSING = "No number yet this week for MRR.";
+const group = (name: string) => screen.getByRole("group", { name });
+const queryGroup = (name: string) => screen.queryByRole("group", { name });
 const hiddenStore = () =>
     JSON.parse(window.localStorage.getItem("vantage:hidden:v1") ?? "{}") as Record<string, string>;
 
@@ -176,33 +197,30 @@ beforeEach(() => {
     });
 });
 
-describe("MetricSuggestions — numbers that disagree", () => {
-    it("asks which number counts, with both answers and Ignore on the card", () => {
+describe("numbers that disagree", () => {
+    it("say which week and both numbers, with Keep, Keep and Ignore under the sentence", () => {
         render(<Harness />);
-        const c = card(CONFLICT);
+        const answers = group(CONFLICT);
 
-        expect(within(c).getByText("Two numbers disagree")).toBeInTheDocument();
-        expect(c).toHaveTextContent("Signups: 120 from Stripe, or 95 from Mixpanel?");
-        const answers = screen.getByRole("group", {
-            name: "Signups: 120 from Stripe, or 95 from Mixpanel?",
-        });
+        expect(screen.getByText(CONFLICT)).toBeInTheDocument();
         expect(within(answers).getByRole("button", { name: "Keep 120 · Stripe" })).toBeVisible();
         expect(within(answers).getByRole("button", { name: "Keep 95 · Mixpanel" })).toBeVisible();
         expect(within(answers).getByRole("button", { name: "Ignore" })).toBeVisible();
+        expect(mockDeleteObservation).not.toHaveBeenCalled();
     });
 
     it("Keep A removes B, and Undo records B again exactly as it was", async () => {
         render(<Harness />);
 
-        fireEvent.click(within(card(CONFLICT)).getByRole("button", { name: "Keep 120 · Stripe" }));
-        expect(queryCard(CONFLICT)).toBeNull();
+        fireEvent.click(within(group(CONFLICT)).getByRole("button", { name: "Keep 120 · Stripe" }));
+        expect(queryGroup(CONFLICT)).toBeNull();
         await settle();
 
         expect(mockDeleteObservation).toHaveBeenCalledTimes(1);
         expect(mockDeleteObservation).toHaveBeenCalledWith("o-mixpanel");
         expect(lastToast().message).toBe("Kept 120 for Signups");
         expect(lastToast().options.description).toBe("Removed 95 (Mixpanel)");
-        expect(queryCard(CONFLICT)).toBeNull();
+        expect(queryGroup(CONFLICT)).toBeNull();
 
         await undo();
 
@@ -214,7 +232,7 @@ describe("MetricSuggestions — numbers that disagree", () => {
             source: "Mixpanel",
             note: "From the weekly export",
         });
-        expect(card(CONFLICT)).toBeInTheDocument();
+        expect(group(CONFLICT)).toBeInTheDocument();
     });
 
     it("Keep B removes A, and Undo restores A with no note when it had none", async () => {
@@ -222,7 +240,7 @@ describe("MetricSuggestions — numbers that disagree", () => {
 
         await act(async () => {
             fireEvent.click(
-                within(card(CONFLICT)).getByRole("button", { name: "Keep 95 · Mixpanel" })
+                within(group(CONFLICT)).getByRole("button", { name: "Keep 95 · Mixpanel" })
             );
         });
         await settle();
@@ -244,32 +262,44 @@ describe("MetricSuggestions — numbers that disagree", () => {
         render(<Harness />);
 
         await act(async () => {
-            fireEvent.click(within(card(CONFLICT)).getByRole("button", { name: "Ignore" }));
+            fireEvent.click(within(group(CONFLICT)).getByRole("button", { name: "Ignore" }));
         });
 
-        expect(queryCard(CONFLICT)).toBeNull();
+        expect(queryGroup(CONFLICT)).toBeNull();
         expect(mockDeleteObservation).not.toHaveBeenCalled();
         expect(mockAddObservation).not.toHaveBeenCalled();
         expect(hiddenStore()).toEqual({
             "conflict:o-stripe:o-mixpanel": addDaysIso(todayIso(), 60),
         });
         expect(lastToast().message).toBe("Ignored — both numbers stay");
+        expect(lastToast().options.action?.label).toBe("Undo");
+    });
+
+    it("say two numbers without sources when one side has none", () => {
+        const unsourced: Conflict = { ...signups, b: { ...mixpanel, source: null } };
+        render(
+            <ConflictCaption conflict={unsourced} observations={[]} act={() => Promise.resolve()} />
+        );
+        const answers = group("Two numbers for Sep 28 – Oct 4: 120 and 95.");
+
+        expect(within(answers).getByRole("button", { name: "Keep 120 · Stripe" })).toBeVisible();
+        expect(within(answers).getByRole("button", { name: "Keep 95 · no source" })).toBeVisible();
     });
 });
 
-describe("MetricSuggestions — no number this week", () => {
+describe("no number this week", () => {
     it("Record it opens that metric, and Ignore hides it for the week", async () => {
         render(<Harness />);
-        const nudge = card("Record MRR");
+        const row = group(MISSING);
 
-        fireEvent.click(within(nudge).getByRole("button", { name: "Record it" }));
+        fireEvent.click(within(row).getByRole("button", { name: "Record it" }));
         expect(onRecord).toHaveBeenCalledWith("m-mrr");
 
         await act(async () => {
-            fireEvent.click(within(nudge).getByRole("button", { name: "Ignore" }));
+            fireEvent.click(within(row).getByRole("button", { name: "Ignore" }));
         });
 
-        expect(queryCard("Record MRR")).toBeNull();
+        expect(queryGroup(MISSING)).toBeNull();
         expect(hiddenStore()).toEqual({ [`numbers:${WEEK}:m-mrr`]: addDaysIso(todayIso(), 7) });
         expect(mockAddObservation).not.toHaveBeenCalled();
     });
@@ -279,5 +309,49 @@ describe("MetricSuggestions — no number this week", () => {
         const { container } = render(<Harness />);
 
         expect(container).toBeEmptyDOMElement();
+    });
+});
+
+describe("metricQuestions", () => {
+    const none = new Set<string>();
+    const twoConflicts = signals({
+        metricConflicts: [
+            signups,
+            {
+                ...signups,
+                a: { ...stripe, observationId: "o-2" },
+                b: { ...mixpanel, observationId: "o-3" },
+            },
+        ],
+        metricsWithoutData: [{ metricId: "m-mrr", key: "mrr", name: "MRR" }],
+    });
+
+    it("groups the conflicts by metric and lists the metrics missing a number", () => {
+        const { conflicts, missing } = metricQuestions(twoConflicts, WEEK, none, none);
+
+        expect(conflicts.get("m-signups")?.map(conflictId)).toEqual([
+            "conflict:o-stripe:o-mixpanel",
+            "conflict:o-2:o-3",
+        ]);
+        expect([...missing]).toEqual(["m-mrr"]);
+    });
+
+    it("leaves out what was answered on this page or set aside on this browser", () => {
+        const { conflicts, missing } = metricQuestions(
+            twoConflicts,
+            WEEK,
+            new Set(["conflict:o-2:o-3"]),
+            new Set(["conflict:o-stripe:o-mixpanel", `numbers:${WEEK}:m-mrr`])
+        );
+
+        expect(conflicts.size).toBe(0);
+        expect(missing.size).toBe(0);
+    });
+
+    it("asks about missing numbers only for a known week, and nothing without signals", () => {
+        expect(metricQuestions(twoConflicts, null, none, none).missing.size).toBe(0);
+        const empty = metricQuestions(null, WEEK, none, none);
+        expect(empty.conflicts.size).toBe(0);
+        expect(empty.missing.size).toBe(0);
     });
 });

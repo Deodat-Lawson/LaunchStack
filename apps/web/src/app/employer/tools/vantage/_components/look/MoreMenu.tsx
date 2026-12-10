@@ -27,7 +27,8 @@ export type MoreMenuItem = {
  * The "…" on a row, a chart or the plan: the actions that are not the row's
  * main one. Destructive items sit last, after a divider. The trigger is 28px
  * (40px on a phone) and says what it is for in its label ("More: cancel this
- * task"), since the glyph alone does not.
+ * task"), since the glyph alone does not. The menu is portaled out of the
+ * tool's container, so its 40px phone items go by the viewport, not `@max-sm`.
  */
 export function MoreMenu({
     label,
@@ -65,7 +66,7 @@ export function MoreMenu({
                         key={item.key}
                         disabled={item.disabled}
                         onSelect={item.onSelect}
-                        className="text-[13px]"
+                        className="text-[13px] max-[519px]:min-h-10"
                     >
                         {item.icon}
                         {item.label}
@@ -78,7 +79,7 @@ export function MoreMenu({
                             variant="destructive"
                             disabled={item.disabled}
                             onSelect={item.onSelect}
-                            className="text-[13px]"
+                            className="text-[13px] max-[519px]:min-h-10"
                         >
                             {item.icon}
                             {item.label}

@@ -233,6 +233,7 @@ function seed(): World {
     );
     observations.push(posthog);
 
+    // The Commitments board: three open (one late, one private), three settled.
     const commitments = [
         makeCommitment({
             title: "Interview five teams stalled at bank connection",
@@ -240,6 +241,52 @@ function seed(): World {
             dueOn: ago(1),
             test: "Five customer calls logged",
             shared: true,
+            createdAt: stamp(ago(8)),
+        }),
+        makeCommitment({
+            title: "Send the November investor update",
+            owner: "Maya",
+            dueOn: addDaysIso(today, 4),
+            test: "Sent to the investor list",
+            createdAt: stamp(ago(3)),
+        }),
+        makeCommitment({
+            title: "Draft a SOC 2 readiness checklist",
+            owner: "Ravi",
+            dueOn: addDaysIso(today, 9),
+            shared: true,
+            createdAt: stamp(ago(2)),
+        }),
+        makeCommitment({
+            title: "Ship the Slack approvals beta to three pilot teams",
+            owner: "Ravi",
+            dueOn: ago(5),
+            test: "Three pilot teams approve an invoice in Slack",
+            status: "done",
+            outcome: "Live for Northwind, Acme and Kestrel.",
+            shared: true,
+            resolvedAt: stamp(ago(5)),
+            createdAt: stamp(ago(16)),
+        }),
+        makeCommitment({
+            title: "Fix duplicate invoices in CSV import",
+            owner: "Ravi",
+            dueOn: ago(9),
+            status: "missed",
+            outcome: "The fix slipped behind the beta.",
+            shared: true,
+            resolvedAt: stamp(ago(8)),
+            createdAt: stamp(ago(18)),
+        }),
+        makeCommitment({
+            title: "Close the pricing-page experiment",
+            owner: "Maya",
+            dueOn: ago(15),
+            status: "dropped",
+            outcome: "Superseded by the annual default.",
+            shared: true,
+            resolvedAt: stamp(ago(16)),
+            createdAt: stamp(ago(24)),
         }),
     ];
 

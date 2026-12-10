@@ -203,6 +203,8 @@ const eslintConfig = [
             ".claude/**",
             // Disposable local runs and their fixture scripts are outside the workspace.
             "test-output/**",
+            // Reference scripts kept with a written review; copied elsewhere to run.
+            "docs/reviews/**/harness/**",
             // Generated migration SQL + drizzle journal/snapshots.
             "**/drizzle/**",
             "**/next-env.d.ts",

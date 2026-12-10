@@ -1,7 +1,7 @@
 "use client";
+import { Building2, FileText, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Button } from "~/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
 import type { WeeklyReviewDto, WeeklyReviewContextDto } from "../api";
 
 export type ReviewSource = { ref: string; title?: string; version?: string; purpose?: string };
@@ -40,53 +40,66 @@ export function citationMetadata(
         hasMetadata: Boolean(title && version),
     };
 }
+/** The icon a source's chip carries: what kind of source it is in this brief. */
+function SourceIcon({ purpose }: { purpose?: string }) {
+    const Icon =
+        purpose === "personal-star"
+            ? Star
+            : purpose === "company-architecture"
+              ? Building2
+              : FileText;
+    return <Icon aria-hidden="true" className="text-ink-3 @max-sm:hidden size-3 shrink-0" />;
+}
+
+/**
+ * The sources a sentence rests on, as C's named chips: the document's
+ * title, cut short, and an icon for the kind of source (a star for one you
+ * starred, a building for the company architecture). Each opens the exact
+ * passage the brief used. On a phone a chip is an underlined link at 40px.
+ * `active` is the reference whose passage is open.
+ */
 export function ReviewCitationChips({
     refs,
     sources,
     documents = [],
     onInspect,
+    active,
 }: {
     refs: string[];
     sources: ReviewSource[];
     documents?: WeeklyReviewContextDto["documents"];
     onInspect: (ref: string) => void;
+    active?: string | null;
 }) {
-    const t = useTranslations("vantage.weeklyReview");
+    const t = useTranslations("vantage.look.source");
     const inventory = [...sources];
     for (const ref of refs)
         if (!inventory.some(source => source.ref === ref)) inventory.push({ ref });
     return (
-        <span className="flex flex-wrap gap-1.5">
+        <span className="inline-flex flex-wrap gap-1.5 align-middle">
             {[...new Set(refs)].map(ref => {
                 const source = citationMetadata(ref, inventory, documents);
-                const caption = source.hasMetadata
-                    ? t("founder.sourceVersion", { title: source.title, version: source.version! })
-                    : ref;
-                const label = source.hasMetadata
-                    ? t("founder.citationLabel", {
-                          number: source.number,
-                          title: source.title,
-                          version: source.version!,
-                      })
-                    : t("founder.citationRefLabel", { number: source.number, reference: ref });
+                const purpose = inventory.find(item => item.ref === ref)?.purpose;
+                const label = source.version
+                    ? t("label", { title: source.title, version: source.version })
+                    : t("labelNoVersion", { title: source.title });
                 return (
-                    <Tooltip key={ref}>
-                        <TooltipTrigger asChild>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                aria-label={label}
-                                className="bg-panel h-7 min-w-7 rounded-md px-1.5 text-[length:var(--fs-small)] font-semibold tabular-nums"
-                                onClick={() => onInspect(ref)}
-                            >
-                                {source.number}
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-68 text-[length:var(--fs-small)] font-normal motion-reduce:animate-none">
-                            {caption}
-                        </TooltipContent>
-                    </Tooltip>
+                    <button
+                        key={ref}
+                        type="button"
+                        aria-label={label}
+                        title={label}
+                        aria-expanded={active === undefined ? undefined : active === ref}
+                        onClick={() => onInspect(ref)}
+                        className={cn(
+                            "bg-panel dark:bg-panel-2 text-ink-2 hover:border-ink-4 hover:text-ink focus-visible:ring-brand/50 inline-flex h-6 max-w-[220px] items-center gap-[5px] whitespace-nowrap rounded-md border px-2 align-middle text-[12px] font-medium outline-none focus-visible:ring-[3px]",
+                            active === ref ? "border-brand text-brand-ink" : "border-line",
+                            "@max-sm:text-brand-ink @max-sm:h-auto @max-sm:min-h-10 @max-sm:max-w-full @max-sm:border-0 @max-sm:bg-transparent @max-sm:px-0 @max-sm:text-[13px] @max-sm:underline @max-sm:underline-offset-2 @max-sm:dark:bg-transparent"
+                        )}
+                    >
+                        <SourceIcon purpose={purpose} />
+                        <span className="@max-sm:whitespace-normal truncate">{source.title}</span>
+                    </button>
                 );
             })}
         </span>

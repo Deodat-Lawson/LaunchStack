@@ -2,8 +2,8 @@
   "format": {
     "weekOf": "Week of {date}",
     "weekRange": {
-      "sameMonth": "{startDay}–{endDay} {month}",
-      "crossMonth": "{startDay} {startMonth} – {endDay} {endMonth}"
+      "sameMonth": "{month} {startDay}–{endDay}",
+      "crossMonth": "{startMonth} {startDay} – {endMonth} {endDay}"
     },
     "due": {
       "today": "due today",
@@ -954,5 +954,44 @@
     },
     "ownerAnswer": "Your answer",
     "answerAndResume": "Answer and resume"
+  },
+  "look": {
+    "stepsLabel": "The week, step by step",
+    "stepNumber": "Step {number}",
+    "agent": {
+      "agentLabel": "Agent",
+      "rows": {
+        "now": "Now",
+        "lastActive": "Last active",
+        "queue": "Queue",
+        "recent": "Recent"
+      },
+      "idle": "Idle",
+      "never": "Never",
+      "empty": "Empty",
+      "nowMany": "{count} tasks: {titles}",
+      "queueOne": "1 task: {title}",
+      "queueMany": "{count} tasks",
+      "recentLine": "{title}: {outcome}",
+      "outcome": {
+        "completed": "done",
+        "failed": "could not finish",
+        "cancelled": "cancelled",
+        "blocked": "blocked",
+        "submitted": "waiting for your review",
+        "waiting_input": "waiting for your answer"
+      },
+      "wake": "Wake the agent",
+      "wakeFailed": "Could not wake the agent. Try again.",
+      "unavailable": "Agent status is unavailable. It refreshes every few seconds."
+    },
+    "source": {
+      "label": "Source: {title}, version {version}",
+      "labelNoVersion": "Source: {title}",
+      "open": "Open the passage",
+      "passageMeta": "{title}, version {version} · {purpose}",
+      "quoted": "“{text}”",
+      "technical": "Reference <mono>{ref}</mono> · hash <mono>{hash}</mono>"
+    }
   }
 }

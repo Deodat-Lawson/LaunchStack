@@ -954,5 +954,44 @@
     },
     "ownerAnswer": "你的回答",
     "answerAndResume": "回答并继续"
+  },
+  "look": {
+    "stepsLabel": "本周流程，逐步进行",
+    "stepNumber": "第 {number} 步",
+    "agent": {
+      "agentLabel": "智能体",
+      "rows": {
+        "now": "当前",
+        "lastActive": "上次活动",
+        "queue": "队列",
+        "recent": "最近"
+      },
+      "idle": "空闲",
+      "never": "尚无记录",
+      "empty": "空",
+      "nowMany": "{count} 项任务：{titles}",
+      "queueOne": "1 项任务：{title}",
+      "queueMany": "{count} 项任务",
+      "recentLine": "{title}：{outcome}",
+      "outcome": {
+        "completed": "已完成",
+        "failed": "未能完成",
+        "cancelled": "已取消",
+        "blocked": "受阻",
+        "submitted": "等待你审核",
+        "waiting_input": "等待你回答"
+      },
+      "wake": "唤醒智能体",
+      "wakeFailed": "无法唤醒智能体，请重试。",
+      "unavailable": "暂时无法获取智能体状态，每隔几秒会自动刷新。"
+    },
+    "source": {
+      "label": "来源：{title}，版本 {version}",
+      "labelNoVersion": "来源：{title}",
+      "open": "打开原文段落",
+      "passageMeta": "{title}，版本 {version} · {purpose}",
+      "quoted": "“{text}”",
+      "technical": "引用 <mono>{ref}</mono> · 哈希 <mono>{hash}</mono>"
+    }
   }
 }

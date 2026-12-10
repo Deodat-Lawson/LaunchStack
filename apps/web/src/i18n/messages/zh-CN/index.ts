@@ -27,6 +27,10 @@ import statistics from "./statistics.json";
 import generator from "./generator.json";
 import growth from "./growth.json";
 import vantage from "./vantage.json";
+import vantageWeek from "./vantageWeek.json";
+import vantageBrief from "./vantageBrief.json";
+import vantageContext from "./vantageContext.json";
+import vantageCapture from "./vantageCapture.json";
 import scenarios from "./scenarios.json";
 import extract from "./extract.json";
 import extractServer from "./extractServer.json";
@@ -63,6 +67,10 @@ const messages = {
     generator,
     growth,
     vantage,
+    vantageWeek,
+    vantageBrief,
+    vantageContext,
+    vantageCapture,
     scenarios,
     extract,
     extractServer,

@@ -30,20 +30,8 @@ const evidence = (title: string) => ({
     purpose: "company-architecture",
     scope: null,
 });
-const originalResizeObserver = globalThis.ResizeObserver;
-beforeAll(() => {
-    // Radix measures the focused Tooltip trigger; jsdom has no layout observer.
-    globalThis.ResizeObserver = class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-    };
-});
-afterAll(() => {
-    globalThis.ResizeObserver = originalResizeObserver;
-});
 beforeEach(() => jest.clearAllMocks());
-test("chips show only their report number while labels retain title, version and unknown-ref fallback", () => {
+test("chips name their source; labels keep title and version; an unknown ref falls back to the ref", () => {
     const inspect = jest.fn();
     renderWithLocale(
         <ReviewCitationChips
@@ -53,14 +41,16 @@ test("chips show only their report number while labels retain title, version and
         />,
         "en"
     );
-    const chip = screen.getByRole("button", { name: "Source 1: Architecture, version 7" });
-    expect(chip).toHaveTextContent(/^1$/);
+    const chip = screen.getByRole("button", { name: "Source: Architecture, version 7" });
+    expect(chip).toHaveTextContent(/^Architecture$/);
     fireEvent.click(chip);
     expect(inspect).toHaveBeenCalledWith("doc:1@7");
-    expect(screen.getByRole("button", { name: "Source 2: unknown-ref" })).toHaveTextContent(/^2$/);
+    expect(screen.getByRole("button", { name: "Source: unknown-ref" })).toHaveTextContent(
+        /^unknown-ref$/
+    );
 });
 
-test("one report inventory deduplicates frozen refs and numbers missing metadata after them", () => {
+test("one report inventory deduplicates frozen refs and keeps missing metadata after them", () => {
     const report = {
         report: {
             keyFigures: [{ refs: ["doc:2@8"] }],
@@ -99,18 +89,18 @@ test("one report inventory deduplicates frozen refs and numbers missing metadata
         </>,
         "en"
     );
+    expect(screen.getAllByRole("button", { name: "Source: Architecture, version 7" })).toHaveLength(
+        2
+    );
     expect(
-        screen.getAllByRole("button", { name: "Source 1: Architecture, version 7" })
-    ).toHaveLength(2);
-    expect(
-        screen.getByRole("button", { name: "Source 2: QA evidence, version 8" })
-    ).toHaveTextContent(/^2$/);
-    expect(screen.getByRole("button", { name: "Source 3: unavailable-ref" })).toHaveTextContent(
-        /^3$/
+        screen.getByRole("button", { name: "Source: QA evidence, version 8" })
+    ).toHaveTextContent(/^QA evidence$/);
+    expect(screen.getByRole("button", { name: "Source: unavailable-ref" })).toHaveTextContent(
+        /^unavailable-ref$/
     );
 });
 
-test("keyboard focus reveals title and version and clicking the numbered chip opens the evidence dialog", async () => {
+test("clicking a chip opens the exact passage with its version and purpose", async () => {
     (weeklyReviewApi.evidence as jest.Mock).mockResolvedValue(evidence("Architecture"));
     function Harness() {
         const [reference, setReference] = React.useState<string | null>(null);
@@ -130,12 +120,13 @@ test("keyboard focus reveals title and version and clicking the numbered chip op
         );
     }
     renderWithLocale(<Harness />, "en");
-    const chip = screen.getByRole("button", { name: "Source 1: Architecture, version 7" });
-    act(() => chip.focus());
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Architecture — version 7");
+    const chip = screen.getByRole("button", { name: "Source: Architecture, version 7" });
+    expect(chip).toHaveAttribute("title", "Source: Architecture, version 7");
     fireEvent.click(chip);
-    expect(await screen.findByText("Frozen excerpt")).toBeVisible();
-    expect(screen.getByRole("dialog")).toHaveTextContent("Architecture");
+    expect(await screen.findByText("“Frozen excerpt”")).toBeVisible();
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+        "Architecture, version 7 · Company architecture"
+    );
     expect(weeklyReviewApi.evidence).toHaveBeenCalledWith("run", "doc:1@7");
 });
 test("citation dialog shows frozen text and ignores a stale response after switching", async () => {
@@ -155,12 +146,12 @@ test("citation dialog shows frozen text and ignores a stale response after switc
         second.resolve(evidence("Current source"));
     });
     expect(screen.getByRole("dialog")).toHaveTextContent("Current source");
-    expect(screen.getByText("Frozen excerpt")).toBeVisible();
-    expect(screen.queryByText('"hash": "hash"', { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByText("“Frozen excerpt”")).toBeVisible();
+    expect(screen.queryByText(/^Reference/)).not.toBeInTheDocument();
     await act(async () => {
         first.resolve(evidence("Stale source"));
     });
     expect(screen.queryByText("Stale source")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Technical details" }));
-    expect(screen.getByText('"hash": "hash"', { exact: false })).toBeVisible();
+    expect(screen.getByText(/^Reference/)).toHaveTextContent("Reference doc:1@7 · hash hash");
 });

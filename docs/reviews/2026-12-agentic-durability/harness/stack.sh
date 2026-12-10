@@ -40,12 +40,13 @@ case "${1:-}" in
   up)
     repo=$2; db=$3; shift 3
     if ! curl -fsS http://127.0.0.1:8091/v1/models >/dev/null 2>&1; then
-      nohup node $H/fake-llm.mjs 8091 > $RUN/fake-llm.log 2>&1 &
+      nohup node $H/fake-llm.mjs 8091 > $RUN/fake-llm.log 2>&1 < /dev/null &
       echo $! > $RUN/fake-llm.pid
     fi
     if ! curl -fsS http://127.0.0.1:8288/ >/dev/null 2>&1; then
-      (cd $H/../inngest && DO_NOT_TRACK=1 nohup ./node_modules/.bin/inngest dev --no-discovery \
-          -u http://127.0.0.1:8020/api/inngest --port 8288 > $RUN/inngest.log 2>&1 & echo $! > $RUN/inngest.pid)
+      ( cd $H/../inngest && DO_NOT_TRACK=1 exec nohup ./node_modules/.bin/inngest dev --no-discovery \
+          -u http://127.0.0.1:8020/api/inngest --port 8288 ) > $RUN/inngest.log 2>&1 < /dev/null &
+      echo $! > $RUN/inngest.pid
     fi
     "$0" worker-start "$repo" "$db" "$@"
     ;;
@@ -53,7 +54,12 @@ case "${1:-}" in
     repo=$2; db=$3; shift 3
     env_for "$db" > $RUN/worker.env
     for kv in "$@"; do echo "export $kv" >> $RUN/worker.env; done
-    (cd "$repo/apps/worker" && source $RUN/worker.env && nohup npx tsx src/main.ts >> $RUN/worker.log 2>&1 & echo $! > $RUN/worker.pid)
+    # Redirect the whole subshell, not just the last command: otherwise the
+    # backgrounded subshell keeps the caller's stdout open and a caller that
+    # waits for output (execSync, $(...)) hangs until the worker exits.
+    ( cd "$repo/apps/worker" && source $RUN/worker.env && exec nohup npx tsx src/main.ts ) \
+        >> $RUN/worker.log 2>&1 < /dev/null &
+    echo $! > $RUN/worker.pid
     for i in $(seq 1 60); do
       if curl -fsS http://127.0.0.1:8020/healthz >/dev/null 2>&1; then echo "worker up"; break; fi
       sleep 1
@@ -63,8 +69,9 @@ case "${1:-}" in
     ;;
   worker-kill)
     pid=$(cat $RUN/worker.pid 2>/dev/null)
-    # tsx spawns a child node process; kill the whole tree hard.
-    pkill -9 -f "tsx src/main.ts" ; pkill -9 -f "apps/worker/src/main.ts" ; [ -n "$pid" ] && kill -9 $pid 2>/dev/null
+    # npm exec -> tsx cli -> node (--require tsx preflight) src/main.ts: kill every
+    # process in that chain hard, or the real worker survives and keeps serving.
+    pkill -9 -f "tsx.*src/main\.ts" ; [ -n "$pid" ] && kill -9 $pid 2>/dev/null
     sleep 1; echo "worker killed"
     ;;
   down)

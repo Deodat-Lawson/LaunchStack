@@ -20,7 +20,7 @@ ids used below: `A` Accelerators, `V` Vantage, `G` Growth, `X` shared code.
 | `pipelines/src/vantage/__review__/`                                | V6                                 | `main`, no database                                            |
 | `pipelines/src/distribution/__review__/`                           | G11                                | `main`, no database                                            |
 | `docs/reviews/2026-12-agentic-durability/accelerators-tests.patch` | A1 to A6, A8, A9                   | `accelerators/integration` (the backend is not on `main` yet)  |
-| `docs/reviews/2026-12-agentic-durability/harness/`                 | X1 to X4 and the end-to-end tables | Any checkout, with a local Postgres and the Inngest dev server |
+| `docs/reviews/2026-12-agentic-durability/harness/`                 | X1 to X5 and the end-to-end tables | Any checkout, with a local Postgres and the Inngest dev server |
 
 **These tests assert today's behaviour.** Each one documents a defect, so it
 fails once that defect is fixed. When you fix one, invert its assertions and
@@ -122,4 +122,14 @@ For example, one Accelerators scenario where every model reply is malformed:
 
 ```bash
 node docs/reviews/2026-12-agentic-durability/harness/accel-scenario.mjs malformed-always '[{"mode":"malformed"}]' 10 900
+```
+
+A worker crash in the middle of a 20-second model call. `valid` is the fake's
+normal answer, here delayed. The kill and restart times count from the
+script's start, and seeding takes about 12 s, so the kill lands about 5 s into
+the call. With `--restart-after=167` instead, the worker stays down for about
+2.5 minutes: that is the X5 outage, where the run fails.
+
+```bash
+node docs/reviews/2026-12-agentic-durability/harness/accel-scenario.mjs crash-mid-call '[{"mode":"valid","delayMs":20000}]' 10 180 --kill-after=17 --restart-after=24
 ```

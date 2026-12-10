@@ -107,7 +107,7 @@ function renderEditor(sources = [source], scopedEnabled = true) {
     );
 }
 function chooseSource(value = "company-architecture:101") {
-    const advanced = screen.getByRole("button", { name: /Advanced:/ });
+    const advanced = screen.getByRole("button", { name: "Limit a document to certain passages" });
     if (advanced.getAttribute("aria-expanded") !== "true") fireEvent.click(advanced);
     fireEvent.change(screen.getByLabelText("Source to inspect"), { target: { value } });
 }

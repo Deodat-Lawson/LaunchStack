@@ -9,6 +9,9 @@ from . import CHECKS, LEDGER, iso
 from .outcome import Outcome
 from .records import dump, load_program, program_ids, write_atomic
 
+# Schedules drift by minutes; a Program refreshed a little under its interval ago is due.
+SLACK = timedelta(hours=1)
+
 
 def load_ledger() -> dict[str, dict[str, str]]:
     return json.loads(LEDGER.read_text()).get("programs", {}) if LEDGER.exists() else {}
@@ -47,13 +50,18 @@ def refresh_interval(program: dict, now: datetime) -> timedelta:
     return timedelta(days=30)
 
 
+def fresh_since(program: dict, now: datetime) -> datetime:
+    """The oldest moment a stored copy of one of the Program's pages may come from and still
+    count as current: one refresh interval back, less the schedule slack."""
+    return now - (refresh_interval(program, now) - SLACK)
+
+
 def due_ids(now: datetime) -> list[str]:
     """Programs whose last attempt is older than their interval (an hour of slack for schedules)."""
     ledger = load_ledger()
     due = []
     for program_id in program_ids():
         last = ledger.get(program_id, {}).get("lastAttemptAt")
-        interval = refresh_interval(load_program(program_id), now) - timedelta(hours=1)
-        if last is None or now - datetime.fromisoformat(last.replace("Z", "+00:00")) >= interval:
+        if last is None or datetime.fromisoformat(last.replace("Z", "+00:00")) <= fresh_since(load_program(program_id), now):
             due.append(program_id)
     return due

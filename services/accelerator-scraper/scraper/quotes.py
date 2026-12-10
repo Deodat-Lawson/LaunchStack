@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import LOGO_REVIEW, OBSERVATIONS, PROGRAMS, iso
+from .cadence import fresh_since
 from .logos import NONE_PATH, refresh_logo
 from .net import Fetcher, unreachable
 from .outcome import Outcome
@@ -16,12 +17,14 @@ from .render import render_gap_for
 from .text import bot_wall, clip, collapse, mostly_quoted, needs_render, searchable, still_quoted
 
 
-def read(fetcher: Fetcher, url: str) -> tuple[str, Page]:
+def read(fetcher: Fetcher, url: str, since: datetime | None = None) -> tuple[str, Page]:
+    """The page's HTML and parse. A thin or bot-walled page is rendered; a stored render is
+    reused only when it was made at or after `since` (see render.rendered_html)."""
     response = fetcher.fetch(url)
     html = response.text()
     page = Page.read(response.url, html)
     if needs_render(html, page.visible()) or bot_wall(page.visible()):
-        rendered, gap = render_gap_for(fetcher, response.url)
+        rendered, gap = render_gap_for(fetcher, response.url, since)
         if rendered:
             rendered_page = Page.read(response.url, rendered)
             if not bot_wall(rendered_page.visible()) and len(rendered_page.visible()) >= len(page.visible()):
@@ -46,7 +49,7 @@ def refresh_homepage(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: b
     if _strip_form(program):
         outcome.changed = True
     try:
-        html, page = read(fetcher, source["url"])
+        html, page = read(fetcher, source["url"], fresh_since(program, now))
     except Exception as error:
         status, detail = unreachable(error)
         outcome.note(status, f"{source['url']}\t{error}")
@@ -97,11 +100,12 @@ def _replace_junk_narrative(outcome: Outcome, page: Page | None) -> None:
 def recheck_curated(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: bool) -> None:
     """Hand-collected records are only re-checked; a missing quote is reported, never rewritten."""
     pages: dict[str, str | Exception] = {}
+    since = fresh_since(outcome.program, now)
     for source in outcome.program["sources"]:
         url = source["url"]
         if url not in pages:
             try:
-                html, page = read(fetcher, url)
+                html, page = read(fetcher, url, since)
                 pages[url] = searchable(page.visible(), html)
                 outcome.reached = True
             except Exception as error:

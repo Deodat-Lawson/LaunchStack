@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from . import CHECKS, LEDGER, iso
 from .outcome import Outcome
-from .records import load_program, program_ids
+from .records import dump, load_program, program_ids, write_atomic
 
 
 def load_ledger() -> dict[str, dict[str, str]]:
@@ -15,22 +15,17 @@ def load_ledger() -> dict[str, dict[str, str]]:
 
 
 def record_ledger(outcomes: list[Outcome], now: datetime) -> None:
-    """Add a row for a Program that has never been attempted. An existing row is kept so a
-    cache-warm rerun stays byte-identical; --stamp is not required to move the clock."""
+    """Move lastAttemptAt for every attempted Program, and lastSuccessAt only for one that was
+    reached; a failed attempt keeps the earlier lastSuccessAt. The ledger is local run state
+    (gitignored), so it is rewritten on every run."""
     ledger = load_ledger()
-    changed = False
     for outcome in outcomes:
-        if outcome.program_id in ledger:
-            continue
-        entry = {"lastAttemptAt": iso(now)}
+        entry = dict(ledger.get(outcome.program_id, {}))
+        entry["lastAttemptAt"] = iso(now)
         if outcome.reached:
             entry["lastSuccessAt"] = iso(now)
         ledger[outcome.program_id] = entry
-        changed = True
-    if not changed and LEDGER.exists():
-        return
-    LEDGER.parent.mkdir(exist_ok=True)
-    LEDGER.write_text(json.dumps({"programs": dict(sorted(ledger.items()))}, indent=2) + "\n")
+    write_atomic(LEDGER, dump({"programs": dict(sorted(ledger.items()))}))
 
 
 def _findings(program_id: str) -> dict:

@@ -447,6 +447,42 @@ describe("discovery reads", () => {
         expect(response.status).toBe(404);
     });
 
+    it.each([
+        ["no saved result", null],
+        ["a current result", "current"],
+        ["a result withheld under the private-source scope", "withheld"],
+    ])(
+        "serves one Program exactly as the home list does, without reading the catalogue or dossiers (%s)",
+        async (_name, kind) => {
+            if (kind) {
+                mockMatches.mockResolvedValue({
+                    [program.id]: {
+                        assessment: ratedAssessment,
+                        profileHash:
+                            kind === "current"
+                                ? hashProfile(profile)
+                                : "profile-with-private-sources",
+                        programHash: hashValue(program),
+                        rubricVersion: FIT_RUBRIC_VERSION,
+                        checkedAt: "2026-11-09T00:00:00Z",
+                    } satisfies StoredFit,
+                });
+            }
+            const detail = await preview(
+                new NextRequest(`http://x/api/accelerators/programs/${program.id}`),
+                { params: Promise.resolve({ id: program.id }) }
+            );
+            expect(detail.status).toBe(200);
+            expect(mockIntelligence).not.toHaveBeenCalled();
+            expect(mockCatalogue).not.toHaveBeenCalled();
+            const { program: served } = await detail.json();
+
+            const listed = await home(new NextRequest("http://x/api/accelerators"));
+            const { programs } = await listed.json();
+            expect(served).toEqual(programs.find((p: any) => p.program.id === program.id));
+        }
+    );
+
     it("withholds read results when access is revoked during the read", async () => {
         mockRecheck.mockRejectedValue(new AcceleratorAccessError());
         const response = await home(new NextRequest("http://x/api/accelerators"));

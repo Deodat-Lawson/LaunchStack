@@ -6,7 +6,12 @@ import {
     type ProgramView,
     type StoredFit,
 } from "@launchstack/pipelines/accelerators";
-import { listCatalogue, listCompanyMatches } from "@launchstack/pipelines/accelerators/db";
+import {
+    getCatalogueProgram,
+    getCompanyMatch,
+    listCatalogue,
+    listCompanyMatches,
+} from "@launchstack/pipelines/accelerators/db";
 import {
     PROPOSAL_CREDITS,
     type OrgProfile,
@@ -104,10 +109,13 @@ export async function loadAcceleratorProgram(
     member: WorkspaceContext,
     id: string
 ): Promise<ProgramView> {
-    const home = await loadAccelerators(member);
-    const program = home.programs.find(view => view.program.id === id);
-    if (!program) throw new AcceleratorError("Program not found", 404, "program_not_found");
-    return program;
+    const [entry, saved, fitContext] = await Promise.all([
+        getCatalogueProgram(id),
+        getCompanyMatch(member.companyId, id),
+        loadFitContext(member.companyId),
+    ]);
+    if (!entry) throw new AcceleratorError("Program not found", 404, "program_not_found");
+    return programView(entry, saved, fitContext);
 }
 
 async function assertNoLiveRun(companyId: bigint): Promise<void> {

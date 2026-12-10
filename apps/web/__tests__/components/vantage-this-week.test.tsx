@@ -11,50 +11,48 @@ jest.mock("~/app/employer/tools/vantage/_lib/useWeeklyReviewData", () => ({
     useWeeklyReviewData: jest.fn(),
 }));
 jest.mock("~/app/employer/tools/vantage/api", () => ({
+    ...jest.requireActual("~/app/employer/tools/vantage/api"),
     weeklyReviewApi: { evidence: jest.fn() },
     vantageApi: { addCommitment: jest.fn() },
 }));
-jest.mock("~/components/ui/select", () => ({
-    Select: ({ children, value, onValueChange }: any) => (
-        <select
-            aria-label="Report history"
-            value={value ?? ""}
-            onChange={event => onValueChange(event.target.value)}
-        >
-            {children}
-        </select>
-    ),
-    SelectTrigger: () => null,
-    SelectValue: () => null,
-    SelectContent: ({ children }: any) => <>{children}</>,
-    SelectItem: ({ children, value }: any) => <option value={value}>{children}</option>,
-}));
+jest.mock("~/components/ui/select", () => {
+    const { isValidElement } = jest.requireActual("react");
+    // An <option> holds text only: the version's words without their <Mono> spans.
+    const text = (node: any): string =>
+        node === null || node === undefined || typeof node === "boolean"
+            ? ""
+            : typeof node === "string" || typeof node === "number"
+              ? String(node)
+              : Array.isArray(node)
+                ? node.map(text).join("")
+                : isValidElement(node)
+                  ? text((node.props as { children?: unknown }).children)
+                  : "";
+    return {
+        Select: ({ children, value, onValueChange, disabled }: any) => (
+            <select
+                aria-label="Report history"
+                value={value ?? ""}
+                disabled={disabled}
+                onChange={event => onValueChange(event.target.value)}
+            >
+                {children}
+            </select>
+        ),
+        SelectTrigger: () => null,
+        SelectValue: () => null,
+        SelectContent: ({ children }: any) => <>{children}</>,
+        SelectItem: ({ children, value }: any) => <option value={value}>{text(children)}</option>,
+    };
+});
 const proposal = "Propose five customer calls before increasing paid spend";
 
-test("shared Judge testing notice is explicit only for dependent runs", () => {
-    data.review.evidence = { judgeIndependent: false, qualityEvidence: "shared-judge-test" };
-    renderWithLocale(<ThisWeekScreen />, "en");
-    expect(
-        screen.getByText(
-            "Testing mode: Generation and Judge used the same deployment. Judge was not independent."
-        )
-    ).toBeInTheDocument();
-});
-
-test("V2 settings, approval and degradation controls stay hidden when the server flag is off", () => {
-    data.context.v2Enabled = false;
-    data.review.evidence = { topicRetrieval: { degradation: { reason: "provider" } } };
-    renderWithLocale(<ThisWeekScreen />, "en");
-    expect(screen.queryByRole("heading", { name: "Plan and progress" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve whole plan" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Some topic research was unavailable/)).not.toBeInTheDocument();
-});
 function report(id = "run-a") {
     return {
         id,
         version: 1,
-        decisions: [],
-        evidence: {},
+        decisions: [] as any[],
+        evidence: {} as any,
         report: {
             headline: `Report ${id}`,
             brief: "A calm weekly brief",
@@ -70,14 +68,14 @@ function report(id = "run-a") {
                     because: "Reason",
                     wouldChangeIf: "New evidence",
                     refs: [],
-                },
+                } as any,
                 proposedNextStep: "Next step",
                 proposedOwner: null,
                 proposedDue: null,
                 helpRequested: null,
                 facts: [],
                 conflicts: [],
-                unknowns: [],
+                unknowns: [] as string[],
                 whyItMatters: "Why",
                 whyNow: "Now",
                 rationale: "Reason",
@@ -90,12 +88,14 @@ const mockRecord = jest.fn();
 function card(index = 0) {
     return within(screen.getByTestId(`review-topic-topic-${index}`));
 }
-function toggle(index = 0) {
+/** Opens a closed, undecided topic; the open one closes. */
+function open(index = 0) {
     fireEvent.click(
-        card(index).getByRole("button", { name: `Decision ${index + 1}: Question ${index}` })
+        card(index).getByRole("button", { name: `Open decision ${index + 1}: Question ${index}` })
     );
 }
-const field = (index = 0) => card(index).getByRole("textbox");
+const field = (index = 0) => card(index).getByRole("textbox", { name: "Your decision" });
+const strip = () => within(screen.getByRole("list", { name: "The week, step by step" }));
 beforeEach(() => {
     sessionStorage.clear();
     mockRecord.mockReset().mockResolvedValue(false);
@@ -106,6 +106,7 @@ beforeEach(() => {
         ready: true,
         review: report(),
         context: { canConfigure: true, policy: { architecture_document_id: "1" }, documents: [] },
+        roleContext: { canEdit: true },
         generation: {
             running: false,
             stage: null,
@@ -125,53 +126,82 @@ beforeEach(() => {
     (useWeeklyReviewData as jest.Mock).mockImplementation(() => data);
 });
 
-test("prefills only the undecided suggestion and does not save on mount, blur or collapsing", () => {
+test("shared Judge testing notice is explicit only for dependent runs", () => {
+    data.review.evidence = { judgeIndependent: false, qualityEvidence: "shared-judge-test" };
+    renderWithLocale(<ThisWeekScreen />, "en");
+    expect(
+        screen.getByText(
+            "Testing mode: Generation and Judge used the same deployment. Judge was not independent."
+        )
+    ).toBeInTheDocument();
+});
+
+test("without V2 the week is the brief and the decisions: no plan, approval or degradation notice", () => {
+    data.context.v2Enabled = false;
+    data.review.evidence = { topicRetrieval: { degradation: { reason: "provider" } } };
+    renderWithLocale(<ThisWeekScreen />, "en");
+    expect(strip().getAllByRole("button")).toHaveLength(2);
+    expect(strip().queryByRole("button", { name: /Plan/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve the plan" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create the plan" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Some topic research was unavailable/)).not.toBeInTheDocument();
+});
+
+test("opens on the first undecided topic with the suggestion, and saves nothing on mount, opening or changing week", () => {
     renderWithLocale(<ThisWeekScreen week="2026-11-18" />, "en");
     expect(useWeeklyReviewData).toHaveBeenCalledWith("2026-11-16");
-    expect(card().getByRole("textbox", { name: "Suggested decision" })).toHaveValue(proposal);
-    expect(card().getByRole("button", { name: "Confirm and save" })).toBeEnabled();
-    fireEvent.blur(field());
-    toggle();
-    toggle(1);
+    expect(screen.getByRole("heading", { name: "Week of Nov 16–22" })).toBeVisible();
+    expect(screen.getByText(/wait for you/)).toHaveTextContent("2 decisions wait for you.");
+    expect(strip().getByRole("button", { name: /Decide/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("review-topic-topic-0")).toHaveAttribute("data-state", "open");
+    expect(card().getByText(proposal)).toBeVisible();
+    expect(card().getByText("Vantage suggests · low confidence")).toBeVisible();
+    expect(card().getByRole("button", { name: "Agree" })).toBeEnabled();
+    expect(card().queryByRole("textbox")).not.toBeInTheDocument();
+    open(1);
+    expect(screen.getByTestId("review-topic-topic-0")).toHaveAttribute("data-state", "closed");
+    expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "open");
     fireEvent.click(screen.getByRole("button", { name: "Next week" }));
     expect(mockRecord).not.toHaveBeenCalled();
-    expect(
-        screen.queryByText("Decide what matters this week, then choose what to commit to.")
-    ).not.toBeInTheDocument();
 });
-test("Confirm and save sends the displayed suggestion unchanged only after the click", async () => {
+
+test("Agree sends the displayed suggestion unchanged only after the click", async () => {
     data.review.report.topics[0].recommendation.call = "  Keep this suggestion verbatim  ";
     renderWithLocale(<ThisWeekScreen />, "en");
     expect(mockRecord).not.toHaveBeenCalled();
-    fireEvent.click(card().getByRole("button", { name: "Confirm and save" }));
+    fireEvent.click(card().getByRole("button", { name: "Agree" }));
     await waitFor(() =>
         expect(mockRecord).toHaveBeenCalledWith("topic-0", "  Keep this suggestion verbatim  ")
     );
 });
-test("an edit switches to Your decision and Reset restores suggestion without saving", () => {
+
+test("Write my own opens Your decision, and Cancel brings the suggestion back without saving", () => {
     renderWithLocale(<ThisWeekScreen />, "en");
+    fireEvent.click(card().getByRole("button", { name: "Write my own" }));
+    expect(field()).toHaveValue("");
     fireEvent.change(field(), { target: { value: "My edited decision" } });
-    expect(card().getByRole("textbox", { name: "Your decision" })).toHaveValue(
-        "My edited decision"
-    );
-    expect(
-        screen.getByTestId("review-topic-topic-0").querySelector('[data-suggested="false"]')
-    ).not.toBeNull();
-    fireEvent.click(card().getByRole("button", { name: "Reset to suggestion" }));
-    expect(card().getByRole("textbox", { name: "Suggested decision" })).toHaveValue(proposal);
+    expect(field()).toHaveValue("My edited decision");
+    expect(card().getByRole("button", { name: "Save decision" })).toBeEnabled();
+    fireEvent.click(card().getByRole("button", { name: "Cancel" }));
+    expect(card().queryByRole("textbox")).not.toBeInTheDocument();
+    expect(card().getByRole("button", { name: "Agree" })).toBeVisible();
     expect(mockRecord).not.toHaveBeenCalled();
 });
-test("a deliberately cleared draft stays empty and disabled after folding and re-opening", () => {
+
+test("a deliberately cleared draft stays empty and disabled after opening another topic and coming back", () => {
     renderWithLocale(<ThisWeekScreen />, "en");
+    fireEvent.click(card().getByRole("button", { name: "Write my own" }));
+    fireEvent.change(field(), { target: { value: "Something" } });
     fireEvent.change(field(), { target: { value: "" } });
-    toggle(1);
-    toggle();
-    expect(card().getByRole("textbox", { name: "Your decision" })).toHaveValue("");
-    expect(card().getByRole("button", { name: "Record decision" })).toBeDisabled();
-    expect(card().getByRole("button", { name: "Reset to suggestion" })).toBeVisible();
+    open(1);
+    open();
+    expect(field()).toHaveValue("");
+    expect(card().getByRole("button", { name: "Save decision" })).toBeDisabled();
+    expect(card().getByRole("button", { name: "Cancel" })).toBeVisible();
     expect(mockRecord).not.toHaveBeenCalled();
 });
-test("topic drafts survive collapsing and report changes, including newer edits during a save", async () => {
+
+test("topic drafts survive moving between topics and briefs, including newer edits during a save", async () => {
     let finish!: (value: boolean) => void;
     mockRecord.mockReturnValue(
         new Promise<boolean>(resolve => {
@@ -179,33 +209,40 @@ test("topic drafts survive collapsing and report changes, including newer edits 
         })
     );
     const view = renderWithLocale(<ThisWeekScreen />, "en");
+    fireEvent.click(card().getByRole("button", { name: "Write my own" }));
     fireEvent.change(field(), { target: { value: "Submitted" } });
-    fireEvent.click(card().getByRole("button", { name: "Record decision" }));
+    fireEvent.click(card().getByRole("button", { name: "Save decision" }));
+    expect(card().getByRole("button", { name: "Recording decision" })).toBeDisabled();
     fireEvent.change(field(), { target: { value: "Newer" } });
-    toggle(1);
+    open(1);
+    fireEvent.click(card(1).getByRole("button", { name: "Write my own" }));
     fireEvent.change(field(1), { target: { value: "Other topic" } });
     await act(async () => {
         finish(true);
     });
-    toggle();
+    open();
     expect(field()).toHaveValue("Newer");
-    toggle(1);
+    open(1);
     expect(field(1)).toHaveValue("Other topic");
     data.review = report("history");
     view.rerender(<ThisWeekScreen />);
-    expect(field()).toHaveValue(proposal);
+    expect(card().getByText(proposal)).toBeVisible();
+    expect(card().queryByRole("textbox")).not.toBeInTheDocument();
     data.review = report();
     view.rerender(<ThisWeekScreen />);
     expect(field(1)).toHaveValue("Other topic");
 });
-test("topics without recommendations start empty and use Record decision", () => {
+
+test("a topic without a suggestion opens on an empty Your decision", () => {
     data.review.report.topics[0].recommendation = null;
     renderWithLocale(<ThisWeekScreen />, "en");
-    expect(card().getByRole("textbox", { name: "Your decision" })).toHaveValue("");
-    expect(card().getByRole("button", { name: "Record decision" })).toBeDisabled();
-    expect(card().queryByRole("button", { name: "Reset to suggestion" })).not.toBeInTheDocument();
+    expect(field()).toHaveValue("");
+    expect(card().getByRole("button", { name: "Save decision" })).toBeDisabled();
+    expect(card().queryByRole("button", { name: "Agree" })).not.toBeInTheDocument();
+    expect(card().queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
 });
-test("Change decision prefills the latest recorded text, then appends only on explicit save", async () => {
+
+test("Change prefills the latest decision, lists the earlier ones, and appends only on an explicit save", async () => {
     data.review.decisions = [
         { topicId: "topic-0", decision: "Earlier", version: 2, recordedAt: "2026-11-16T10:00:00Z" },
         {
@@ -217,22 +254,22 @@ test("Change decision prefills the latest recorded text, then appends only on ex
     ];
     renderWithLocale(<ThisWeekScreen />, "en");
     expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "open");
-    expect(card().getByRole("button", { name: "Decision 1: Question 0" })).toHaveTextContent(
-        "Human decision"
-    );
-    toggle();
-    fireEvent.click(card().getByRole("button", { name: "Change decision" }));
-    expect(card().getByRole("textbox", { name: "Your decision" })).toHaveValue(
-        "Human decision\nSecond line"
-    );
-    expect(mockRecord).not.toHaveBeenCalled();
+    expect(screen.getByTestId("review-topic-topic-0")).toHaveAttribute("data-decided", "true");
+    expect(card().getByText(/Human decision/)).toBeVisible();
     expect(card().queryByText("Earlier")).not.toBeInTheDocument();
-    fireEvent.click(card().getByRole("button", { name: "Record decision" }));
+    fireEvent.click(card().getByRole("button", { name: "Change decision 1: Question 0" }));
+    expect(screen.getByTestId("review-topic-topic-0")).toHaveAttribute("data-state", "open");
+    expect(field()).toHaveValue("Human decision\nSecond line");
+    expect(card().getByText("Previous decisions")).toBeVisible();
+    expect(card().getByText("Earlier")).toBeVisible();
+    expect(mockRecord).not.toHaveBeenCalled();
+    fireEvent.click(card().getByRole("button", { name: "Save decision" }));
     await waitFor(() =>
         expect(mockRecord).toHaveBeenCalledWith("topic-0", "Human decision\nSecond line")
     );
 });
-test("successful saves tint the decided row, advance once and update the segmented count", async () => {
+
+test("each save checks its topic, opens the next once and updates every count", async () => {
     mockRecord.mockImplementation(async (topicId: string, text: string) => {
         data = {
             ...data,
@@ -247,21 +284,28 @@ test("successful saves tint the decided row, advance once and update the segment
         return true;
     });
     renderWithLocale(<ThisWeekScreen />, "en");
-    fireEvent.click(card().getByRole("button", { name: "Confirm and save" }));
+    expect(screen.getByRole("region", { name: "0 of 2 topics decided" })).toBeVisible();
+    fireEvent.click(card().getByRole("button", { name: "Agree" }));
     await waitFor(() =>
         expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "open")
     );
     expect(screen.getByTestId("review-topic-topic-0")).toHaveAttribute("data-state", "closed");
-    expect(screen.getByText("1 of 2 topics decided")).toBeVisible();
-    expect(screen.getByRole("img", { name: "Decision 1: Decided" })).toHaveAttribute(
-        "data-decided",
-        "true"
+    expect(screen.getByTestId("review-topic-topic-0")).toHaveAttribute("data-decided", "true");
+    expect(screen.getByRole("region", { name: "1 of 2 topics decided" })).toBeVisible();
+    expect(screen.getByText("1 of 2 done")).toBeVisible();
+    expect(strip().getByRole("button", { name: /Decide/ })).toHaveTextContent("1 of 2");
+    expect(screen.getByText(/wait for you|waits for you/)).toHaveTextContent(
+        "1 decision waits for you."
     );
-    fireEvent.click(card(1).getByRole("button", { name: "Confirm and save" }));
-    await waitFor(() => expect(screen.getByText("2 of 2 topics decided")).toBeVisible());
+    fireEvent.click(card(1).getByRole("button", { name: "Agree" }));
+    await waitFor(() =>
+        expect(screen.getByRole("region", { name: "2 of 2 topics decided" })).toBeVisible()
+    );
     expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "closed");
+    expect(screen.getByText("You decided all 2.")).toBeVisible();
 });
-test("week arrows replace the date input and the current report regenerates", () => {
+
+test("week arrows move a week at a time and Regenerate writes the brief again", () => {
     renderWithLocale(<ThisWeekScreen week="2026-11-16" />, "en");
     expect(document.querySelector('input[type="date"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
@@ -271,26 +315,67 @@ test("week arrows replace the date input and the current report regenerates", ()
     fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     expect(data.generate).toHaveBeenCalledTimes(1);
 });
-test("summary is collapsed, caution omits zero and creation-off preserves history and disables generation", () => {
+
+test("the Brief step shows the whole brief, Read it links to it, and creation-off keeps it with Regenerate disabled", () => {
     data.review.report.topics[0].unknowns = ["Unknown"];
     const view = renderWithLocale(<ThisWeekScreen />, "en");
     expect(screen.queryByText("The longer summary")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Read summary" }));
-    expect(screen.getByText("The longer summary")).toBeVisible();
-    expect(screen.getByText("The longer summary")).toHaveClass("line-clamp-4");
-    expect(screen.getByText("A calm weekly brief")).toHaveClass("line-clamp-3");
-    const fullBrief = screen.getByRole("link", { name: "Read full brief" });
-    const location = new URL(fullBrief.getAttribute("href")!, "http://localhost");
+    const readIt = screen.getByRole("link", { name: "Read it" });
+    const location = new URL(readIt.getAttribute("href")!, "http://localhost");
     expect(location.searchParams.get("at")).toMatch(/^\/weekly-brief\?week=[^&]+&report=run-a$/);
     expect(card().getByRole("button", { name: /Why and evidence/ })).toHaveTextContent("1 unknown");
     expect(card().getByRole("button", { name: /Why and evidence/ })).not.toHaveTextContent(
         "0 conflicts"
     );
+    fireEvent.click(strip().getByRole("button", { name: /Brief/ }));
+    expect(strip().getByRole("button", { name: /Brief/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("A calm weekly brief")).toBeVisible();
+    expect(screen.getByText("The longer summary")).toBeVisible();
+    expect(screen.queryByTestId("review-topic-topic-0")).not.toBeInTheDocument();
     data = { ...data, enabled: false };
     view.rerender(<ThisWeekScreen />);
     expect(screen.getByText("Report run-a")).toBeVisible();
     expect(screen.getByRole("button", { name: "Regenerate" })).toBeDisabled();
 });
+
+test("History numbers this week's briefs in the order they were written, not by decision count", () => {
+    data.runs = [
+        { id: "run-b", status: "accepted", review_version: 1, created_at: "2026-11-17T09:00:00Z" },
+        { id: "failed", status: "failed", review_version: 1, created_at: "2026-11-16T12:00:00Z" },
+        { id: "run-a", status: "accepted", review_version: 4, created_at: "2026-11-16T09:00:00Z" },
+    ];
+    renderWithLocale(<ThisWeekScreen />, "en");
+    const options = within(screen.getByRole("combobox", { name: "Report history" })).getAllByRole(
+        "option"
+    );
+    expect(options.map(option => option.getAttribute("value"))).toEqual(["run-b", "run-a"]);
+    expect(options[0]).toHaveTextContent(/^Version 2 · Nov 17/);
+    expect(options[1]).toHaveTextContent(/^Version 1 · Nov 16/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Report history" }), {
+        target: { value: "run-b" },
+    });
+    expect(data.selectReport).toHaveBeenCalledWith("run-b");
+});
+
+test("an empty week offers Generate the brief in the page, and setup sends the owner to Context first", () => {
+    data.review = null;
+    data.runs = [];
+    const view = renderWithLocale(<ThisWeekScreen />, "en");
+    expect(screen.getByText("Your week starts here")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /Generate the brief|Regenerate/ })).toHaveLength(
+        1
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Generate the brief" }));
+    expect(data.generate).toHaveBeenCalledTimes(1);
+    data.context = { ...data.context, policy: null };
+    view.rerender(<ThisWeekScreen />);
+    expect(screen.getByText("Set up your company context")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open Context" })).toBeVisible();
+    expect(
+        screen.queryByRole("button", { name: /Generate the brief|Regenerate/ })
+    ).not.toBeInTheDocument();
+});
+
 test("progress exposes only server-observed phases", () => {
     data.generation = {
         ...data.generation,
@@ -300,7 +385,7 @@ test("progress exposes only server-observed phases", () => {
         visitedStages: ["gathering", "checking"],
     };
     renderWithLocale(<ThisWeekScreen />, "en");
-    expect(screen.getByTestId("review-generation-stage")).toHaveTextContent("Checking the report");
+    expect(screen.getByTestId("review-generation-stage")).toHaveTextContent("Checking the brief");
     expect(document.querySelector('[data-stage="writing"]')).toHaveAttribute(
         "data-state",
         "pending"
@@ -309,6 +394,7 @@ test("progress exposes only server-observed phases", () => {
         "data-state",
         "active"
     );
+    expect(screen.getByRole("button", { name: "Regenerate" })).toBeDisabled();
 });
 
 test.each([
@@ -335,6 +421,24 @@ test.each([
             `[data-stage="${phase === "revising" ? "regenerating" : "revising"}"]`
         )
     ).toBeNull();
+});
+
+test("a stopped brief names its stage and says nothing was saved", () => {
+    data.generation = {
+        ...data.generation,
+        error: "review_failed",
+        failedStage: "checking",
+        visitedStages: ["gathering", "writing", "checking"],
+    };
+    renderWithLocale(<ThisWeekScreen />, "en");
+    expect(screen.getByTestId("review-generation-stage")).toHaveTextContent(
+        "Brief stopped during: Checking the brief"
+    );
+    expect(document.querySelector('[data-stage="checking"]')).toHaveAttribute(
+        "data-state",
+        "failedStatus"
+    );
+    expect(screen.getByText("Nothing was saved. Regenerate to try again.")).toBeVisible();
 });
 
 test("keeps last failure guidance and recovery counts visible after reload", () => {
@@ -475,8 +579,8 @@ test("review decisions expose no commitment bridge or persisted workflow markers
         ).not.toBeInTheDocument();
         expect(screen.queryByText("Added to commitments")).not.toBeInTheDocument();
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-        expect(field()).toHaveValue(proposal);
-        fireEvent.click(card().getByRole("button", { name: "Confirm and save" }));
+        expect(card().getByText(proposal)).toBeVisible();
+        fireEvent.click(card().getByRole("button", { name: "Agree" }));
         await waitFor(() => expect(mockRecord).toHaveBeenCalledWith("topic-0", proposal));
         expect(vantageApi.addCommitment).not.toHaveBeenCalled();
         expect(readStorage).not.toHaveBeenCalledWith("vantage-review-commitments:run-a");

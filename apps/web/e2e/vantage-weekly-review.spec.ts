@@ -1,6 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { expect, test, type APIRequestContext, type APIResponse } from "@playwright/test";
+import {
+    expect,
+    test,
+    type APIRequestContext,
+    type APIResponse,
+    type Page,
+} from "@playwright/test";
 import postgres from "postgres";
 import { z } from "zod";
 
@@ -50,6 +56,14 @@ function generate(request: APIRequestContext) {
     });
 }
 
+/** A decided week can open on its plan; the brief's headline and its decisions are on Decide. */
+async function openDecide(page: Page) {
+    await page
+        .getByRole("list", { name: "The week, step by step" })
+        .getByRole("button", { name: /Decide/ })
+        .click({ timeout: 120_000 });
+}
+
 async function assertBetaOff(request: APIRequestContext, id: string) {
     for (const path of ["", "/context", "/context/topics", `/${id}`, `/${id}/evidence`]) {
         const response = await request.get(reviewPath + path);
@@ -90,9 +104,8 @@ test("injected topic-first review across both workspace Beta and creation settin
                 await sql`SELECT count(*) FROM pdr_ai_v2_vantage_weekly_review_runs WHERE company_id=${companyId}`
             ).toEqual(before);
             await page.goto(toolPath);
-            await expect(page.getByText(headline, { exact: true })).toBeVisible({
-                timeout: 120_000,
-            });
+            await openDecide(page);
+            await expect(page.getByText(headline, { exact: true })).toBeVisible();
             const regenerate = page.getByRole("button", { name: "Regenerate", exact: true });
             await expect(regenerate.filter({ visible: true })).toBeDisabled();
             return;
@@ -191,7 +204,7 @@ test("injected topic-first review across both workspace Beta and creation settin
                 new URL(response.url()).pathname === reviewPath &&
                 response.request().method() === "POST"
         );
-        await page.getByRole("button", { name: "Generate review", exact: true }).first().click();
+        await page.getByRole("button", { name: "Generate the brief", exact: true }).first().click();
         expect((await generation).status()).toBe(200);
         await expect(page.getByText(headline, { exact: true })).toBeVisible({ timeout: 120_000 });
         const { activeId: id } = z
@@ -231,16 +244,19 @@ test("injected topic-first review across both workspace Beta and creation settin
         expect(stored.retrieval_mode).toBe("topic_first");
         expect(stored.ciphertext).not.toContain(fixed.content);
         const decision = "Investigate incident response staffing";
-        await page
+        // The first topic opens on its own; with a suggestion, Write my own opens the box.
+        const firstTopic = page.getByTestId(`review-topic-${saved.report.topics[0]!.id}`);
+        const writeOwn = firstTopic.getByRole("button", { name: "Write my own", exact: true });
+        if (await writeOwn.isVisible()) await writeOwn.click();
+        await firstTopic
             .getByRole("textbox", { name: "Your decision", exact: true })
-            .first()
             .fill(decision);
         const decisionSaved = page.waitForResponse(
             response =>
                 new URL(response.url()).pathname === `${reviewPath}/${id}/decisions` &&
                 response.request().method() === "POST"
         );
-        await page.getByRole("button", { name: "Record decision", exact: true }).first().click();
+        await firstTopic.getByRole("button", { name: "Save decision", exact: true }).click();
         expect((await decisionSaved).status()).toBe(200);
         expect(await ok(await request.get(`${reviewPath}/${id}`))).toMatchObject({
             decisions: expect.arrayContaining([
@@ -250,10 +266,11 @@ test("injected topic-first review across both workspace Beta and creation settin
         await expect(page.getByRole("region", { name: "1 of 1 topics decided" })).toBeVisible();
         await expect(page.getByText(decision, { exact: true }).first()).toBeVisible();
         await page.reload();
+        await openDecide(page);
         await expect(page.getByText(headline, { exact: true })).toBeVisible();
+        // A decided topic shows its decision without opening.
         const savedTopic = page.getByTestId(`review-topic-${saved.report.topics[0]!.id}`);
-        await savedTopic.getByRole("button").first().click();
-        await expect(page.getByText(decision, { exact: true }).first()).toBeVisible();
+        await expect(savedTopic.getByText(decision, { exact: true })).toBeVisible();
         const history = await ok(await request.get(`${reviewPath}?weekStart=${week}`));
         expect(history).toMatchObject({
             runs: expect.arrayContaining([expect.objectContaining({ id, status: "accepted" })]),

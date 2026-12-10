@@ -1,14 +1,16 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, Circle, LoaderCircle, XCircle } from "lucide-react";
-import { Card, CardContent } from "~/components/ui/card";
+import { Circle, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+
 import { cn } from "~/lib/utils";
+
 import type { WeeklyReviewStage } from "../api";
 import type { ReviewGeneration } from "../_lib/useWeeklyReviewData";
-import s from "./review-layout.module.css";
+import { Mono } from "./look/parts";
 
-const stages: WeeklyReviewStage[] = [
+const STAGES: WeeklyReviewStage[] = [
     "gathering",
     "preparing",
     "exploring",
@@ -19,8 +21,18 @@ const stages: WeeklyReviewStage[] = [
     "saving",
 ];
 
+/** Shown only when the server reports them: preparing documents, exploring, and the recovery passes. */
+const OPTIONAL: WeeklyReviewStage[] = ["preparing", "exploring", "revising", "regenerating"];
+
+/**
+ * The brief being written: what it is doing now, how long it has taken, and
+ * each stage as the server reports it (done, in progress, waiting, or where
+ * it stopped). Once saved it says so in one line. When it stops, the card
+ * names the stage it stopped in and says nothing was saved.
+ */
 export function ReviewGenerationProgress({ generation }: { generation: ReviewGeneration }) {
-    const t = useTranslations("vantage.weeklyReview");
+    const t = useTranslations("vantageWeek");
+    const tr = useTranslations("vantage.weeklyReview");
     const { running, stage, failedStage, complete, error, startedAt, visitedStages } = generation;
     const [seconds, setSeconds] = useState(0);
     useEffect(() => {
@@ -30,100 +42,130 @@ export function ReviewGenerationProgress({ generation }: { generation: ReviewGen
         const timer = window.setInterval(update, 1000);
         return () => window.clearInterval(timer);
     }, [running, startedAt]);
-    if (!running && !complete && !error) return null;
+    const stopped = !running && error !== null && failedStage !== null;
+    if (!running && !stopped) {
+        if (!complete || error) return null;
+        return (
+            <p
+                role="status"
+                aria-live="polite"
+                data-testid="review-generation-stage"
+                className="text-success-ink flex items-center gap-2 text-[13px] font-medium leading-[19px]"
+            >
+                <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+                {t("generation.saved")}
+            </p>
+        );
+    }
     const stageLabel = (value: WeeklyReviewStage) =>
         value === "preparing"
-            ? t("founder.generation.preparing", { count: generation.preparationCount ?? 0 })
-            : t(`founder.generation.${value}`);
+            ? t("generation.stage.preparing", { count: generation.preparationCount ?? 0 })
+            : t(`generation.stage.${value}`);
     const status = running
         ? stage
             ? stageLabel(stage)
-            : t("founder.generation.starting")
-        : error
-          ? failedStage
-              ? t("founder.generation.failed", { stage: stageLabel(failedStage) })
-              : t("founder.generation.failedBeforeStart")
-          : t("founder.generation.complete");
+            : t("generation.starting")
+        : t("generation.stopped", { stage: stageLabel(failedStage!) });
     return (
-        <Card className={s.panel}>
-            <CardContent className={cn(s.label, "space-y-3 p-4")}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p
-                        aria-live="polite"
-                        role="status"
-                        data-testid="review-generation-stage"
-                        className="font-semibold"
-                    >
-                        {status}
-                    </p>
-                    {running ? (
-                        <p className="text-ink-2 tabular-nums">
-                            {t("founder.generation.elapsed", { seconds })}
-                        </p>
-                    ) : null}
-                </div>
-                <ol
-                    aria-label={t("founder.generation.progressLabel")}
-                    className="grid gap-3 sm:grid-cols-4"
+        <section
+            aria-label={t("generation.progress")}
+            className={cn(
+                "bg-panel rounded-xl border px-[18px] py-4",
+                stopped ? "border-danger" : "border-line"
+            )}
+        >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <p
+                    role="status"
+                    aria-live="polite"
+                    data-testid="review-generation-stage"
+                    className={cn(
+                        "text-[14px] font-semibold leading-5",
+                        stopped ? "text-danger-ink" : "text-ink"
+                    )}
                 >
-                    {stages
-                        .filter(
-                            item =>
-                                !["preparing", "exploring", "revising", "regenerating"].includes(
-                                    item
-                                ) ||
-                                stage === item ||
-                                visitedStages.includes(item)
-                        )
-                        .map(item => {
-                            const failed = error !== null && failedStage === item;
-                            const active = running && stage === item;
-                            const done = visitedStages.includes(item) && !failed && !active;
-                            const state = failed
-                                ? "failedStatus"
-                                : active
-                                  ? "active"
-                                  : done
-                                    ? "done"
-                                    : "pending";
-                            const Icon = failed
-                                ? XCircle
-                                : active
-                                  ? LoaderCircle
-                                  : done
-                                    ? CheckCircle2
-                                    : Circle;
-                            return (
-                                <li
-                                    key={item}
-                                    data-stage={item}
-                                    data-state={state}
-                                    className={cn(
-                                        s.stage,
-                                        "flex min-w-0 items-center gap-2",
-                                        failed
-                                            ? "text-danger"
-                                            : active
-                                              ? "text-brand"
-                                              : "text-ink-2"
-                                    )}
-                                >
-                                    <Icon
-                                        aria-hidden="true"
-                                        className={cn(
-                                            "size-4 shrink-0",
-                                            active && "motion-reduce:animate-none"
-                                        )}
-                                    />
-                                    <span>{stageLabel(item)}</span>
-                                    <span className="sr-only">
-                                        {t(`founder.generation.${state}`)}
-                                    </span>
-                                </li>
-                            );
-                        })}
-                </ol>
-            </CardContent>
-        </Card>
+                    {status}
+                </p>
+                {running ? (
+                    <p className="text-ink-2 text-[13px] leading-[19px]">
+                        <Mono>{tr("founder.generation.elapsed", { seconds })}</Mono>
+                    </p>
+                ) : null}
+            </div>
+            <ol
+                aria-label={t("generation.progress")}
+                className="border-line-2 mt-2.5 flex flex-col border-t"
+            >
+                {STAGES.filter(
+                    item =>
+                        !OPTIONAL.includes(item) || stage === item || visitedStages.includes(item)
+                ).map(item => {
+                    const failed = error !== null && failedStage === item;
+                    const active = running && stage === item;
+                    const done = visitedStages.includes(item) && !failed && !active;
+                    const state = failed
+                        ? "failedStatus"
+                        : active
+                          ? "active"
+                          : done
+                            ? "done"
+                            : "pending";
+                    const Icon = failed
+                        ? CircleX
+                        : active
+                          ? LoaderCircle
+                          : done
+                            ? CircleCheck
+                            : Circle;
+                    return (
+                        <li
+                            key={item}
+                            data-stage={item}
+                            data-state={state}
+                            className={cn(
+                                "border-line-2 grid min-h-[34px] grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2.5 border-b text-[13px] leading-[19px]",
+                                failed
+                                    ? "text-danger-ink"
+                                    : active
+                                      ? "text-ink font-medium"
+                                      : "text-ink-2"
+                            )}
+                        >
+                            <Icon
+                                aria-hidden="true"
+                                className={cn(
+                                    "size-3.5",
+                                    failed
+                                        ? "text-danger-ink"
+                                        : active
+                                          ? "text-brand-ink motion-safe:animate-spin"
+                                          : done
+                                            ? "text-success-ink"
+                                            : "text-ink-4"
+                                )}
+                            />
+                            <span className="min-w-0">{stageLabel(item)}</span>
+                            <span
+                                className={cn(
+                                    "text-[12px] font-normal",
+                                    failed
+                                        ? "text-danger-ink"
+                                        : active
+                                          ? "text-brand-ink"
+                                          : "text-ink-3"
+                                )}
+                            >
+                                {tr(`founder.generation.${state}`)}
+                            </span>
+                        </li>
+                    );
+                })}
+            </ol>
+            {stopped ? (
+                <p className="text-ink-2 mt-2.5 text-[13px] leading-[19px]">
+                    {t("generation.nothingSaved")}
+                </p>
+            ) : null}
+        </section>
     );
 }

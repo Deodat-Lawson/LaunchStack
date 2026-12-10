@@ -1,29 +1,43 @@
 "use client";
-import { useEffect, useId, useState } from "react";
+
+import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRight, CalendarDays, ChevronDown, Sparkles, UserRound } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
+
 import { Button } from "~/components/ui/button";
-import { Badge } from "~/components/ui/badge";
-import { Textarea } from "~/components/ui/textarea";
 import { Label } from "~/components/ui/label";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
+import { Textarea } from "~/components/ui/textarea";
 import { cn } from "~/lib/utils";
-import { ReviewCitationChips, type ReviewSource } from "./ReviewCitationChips";
-import { useVantageFormat } from "../_lib/format";
+
 import type { WeeklyReviewContextDto, WeeklyReviewDto } from "../api";
-import s from "./review-layout.module.css";
+import { useVantageFormat } from "../_lib/format";
+import { ReviewCitationChips, type ReviewSource } from "./ReviewCitationChips";
+import { InlineAlert, Missing, Mono, Proposal } from "./look/parts";
+import { useWhen } from "./week/useWhen";
 
 type Topic = WeeklyReviewDto["report"]["topics"][number];
+
+/**
+ * One topic to decide, as a slot in the week's run of show: dashed with its
+ * number until it is decided, solid with a check after. One topic is open at
+ * a time. Open, it asks its question under Vantage's suggestion (Agree, or
+ * Write my own); a decided topic shows what was decided and Change, which
+ * opens it again with the earlier decisions listed under the text box.
+ *
+ * Nothing is saved until a button is pressed: Agree records the suggestion
+ * exactly as shown, Save decision the text in the box.
+ */
 export function WeeklyReviewTopicCard({
     topic,
     number,
     open,
-    onOpenChange,
+    onOpen,
     decisions,
     draft,
     onDraft,
     onReset,
     onRecord,
+    onChange,
     saving,
     disabled,
     error,
@@ -34,12 +48,18 @@ export function WeeklyReviewTopicCard({
     topic: Topic;
     number: number;
     open: boolean;
-    onOpenChange: (open: boolean) => void;
+    /** Open this topic (and close the one that was open). */
+    onOpen: () => void;
     decisions: WeeklyReviewDto["decisions"];
+    /** The text being written; undefined while the suggestion (or the decision) is shown. */
     draft: string | undefined;
     onDraft: (text: string) => void;
+    /** Drop the text being written. */
     onReset: () => void;
+    /** Record the draft, or the suggestion when nothing is being written. */
     onRecord: () => void;
+    /** Change a decided topic: open it with its latest decision in the box. */
+    onChange: () => void;
     saving: boolean;
     disabled: boolean;
     error?: string;
@@ -47,326 +67,364 @@ export function WeeklyReviewTopicCard({
     documents?: WeeklyReviewContextDto["documents"];
     onInspect: (ref: string) => void;
 }) {
-    const t = useTranslations("vantage.weeklyReview");
-    const fmt = useVantageFormat();
+    const t = useTranslations("vantageWeek");
+    const tr = useTranslations("vantage.weeklyReview");
+    const tc = useTranslations("common");
+    const { when } = useWhen();
     const id = useId();
-    const [editing, setEditing] = useState(false);
-    const [evidenceOpen, setEvidenceOpen] = useState(false);
     const versions = decisions
         .filter(item => item.topicId === topic.id)
         .sort((a, b) => b.version - a.version);
     const latest = versions[0];
-    const latestVersion = latest?.version;
-    useEffect(() => {
-        setEditing(false);
-    }, [latestVersion]);
     const recommendation = topic.recommendation;
-    const suggested = !latest && Boolean(recommendation) && draft === undefined;
-    const text = draft ?? (!latest ? (recommendation?.call ?? "") : latest.decision);
-    const showEditor = !latest || editing || draft !== undefined;
-    const status = t(latest ? "founder.decided" : "founder.needsDecision");
-    const statusBadge = (
-        <Badge className={s.statusBadge} data-decided={Boolean(latest)}>
-            {status}
-        </Badge>
-    );
-    return (
-        <Collapsible
-            open={open}
-            onOpenChange={onOpenChange}
-            className={s.topic}
-            data-testid={`review-topic-${topic.id}`}
-        >
-            <CollapsibleTrigger asChild>
-                <Button
-                    variant="ghost"
-                    className={s.topicTrigger}
-                    aria-label={t("founder.topicNumber", {
-                        number,
-                        question: topic.decisionQuestion,
-                    })}
-                >
-                    <span className={s.topicNumber} aria-hidden="true">
-                        {number}
-                    </span>
-                    <span className="min-w-0 flex-1 space-y-1">
-                        <span className={cn("line-clamp-2", open ? s.label : s.body)}>
-                            {open ? topic.title : topic.decisionQuestion}
-                        </span>
-                        {!open && latest ? (
-                            <span className={cn("block truncate", s.label)}>
-                                {latest.decision.split(/\r?\n/)[0]}
-                            </span>
-                        ) : null}
-                    </span>
-                    {statusBadge}
-                    <ChevronDown
-                        aria-hidden="true"
-                        className={cn(
-                            "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-                            open && "rotate-180"
-                        )}
-                    />
-                </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent
-                forceMount
-                aria-hidden={!open}
-                inert={!open}
-                className={s.accordionContent}
+    const writing = draft !== undefined || (!latest && !recommendation);
+    // A decided topic opens only to be changed.
+    const expanded = open && (!latest || draft !== undefined);
+    const label = { number, question: topic.decisionQuestion };
+    const text = draft ?? "";
+    const actionClass = "@max-sm:h-10";
+
+    let body: ReactNode;
+    let actions: ReactNode = null;
+    if (!expanded && latest) {
+        body = (
+            <>
+                <p className="text-ink-3 text-[12px] leading-4">
+                    {topic.title}
+                    {latest.recordedAt ? (
+                        <>
+                            {" · "}
+                            <Mono>{when(latest.recordedAt)}</Mono>
+                        </>
+                    ) : null}
+                </p>
+                <p className="text-ink @max-sm:text-[14px] @max-sm:leading-5 mt-2 line-clamp-3 whitespace-pre-wrap text-[16px] font-medium leading-6">
+                    {latest.decision}
+                </p>
+            </>
+        );
+        actions = (
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={actionClass}
+                aria-label={t("decide.changeLabel", label)}
+                disabled={disabled}
+                onClick={onChange}
             >
-                <div className={cn(s.topicBody, "space-y-4")}>
-                    <h2 className={cn(s.heading, s.prose)}>{topic.decisionQuestion}</h2>
-                    <section className={s.decisionBlock} data-suggested={suggested}>
-                        {showEditor ? (
-                            <div className="space-y-3">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    {suggested ? (
-                                        <Sparkles
-                                            aria-hidden="true"
-                                            className="text-brand size-4"
-                                        />
-                                    ) : null}
-                                    <Label htmlFor={id} className={s.label}>
-                                        {t(
-                                            suggested
-                                                ? "founder.suggestedDecision"
-                                                : "founder.decisionDraft"
-                                        )}
-                                    </Label>
-                                    {suggested && recommendation ? (
-                                        <Badge variant="outline" className={s.label}>
-                                            {t("founder.confidence", {
-                                                level: t(
-                                                    `founder.confidenceLevel.${recommendation.confidence}`
-                                                ),
-                                            })}
-                                        </Badge>
-                                    ) : null}
-                                    {!latest && recommendation && draft !== undefined ? (
-                                        <Button
-                                            type="button"
-                                            variant="link"
-                                            size="sm"
-                                            className="ml-auto h-auto p-0"
-                                            disabled={disabled || saving}
-                                            onClick={onReset}
-                                        >
-                                            {t("founder.resetSuggestion")}
-                                        </Button>
-                                    ) : null}
-                                </div>
-                                <Textarea
-                                    id={id}
-                                    placeholder={t("founder.decisionPlaceholder")}
-                                    value={text}
-                                    onChange={event => onDraft(event.target.value)}
-                                    maxLength={2000}
-                                    disabled={disabled}
+                {t("decide.change")}
+            </Button>
+        );
+    } else if (!expanded) {
+        body = (
+            <>
+                <p className="text-ink-3 text-[12px] leading-4">{topic.title}</p>
+                <p className="text-ink mt-0.5 text-[16px] font-semibold leading-[23px]">
+                    {topic.decisionQuestion}
+                </p>
+            </>
+        );
+        actions = (
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={actionClass}
+                aria-expanded={false}
+                aria-label={t("decide.openLabel", label)}
+                onClick={onOpen}
+            >
+                {t("decide.open")}
+            </Button>
+        );
+    } else {
+        body = (
+            <>
+                <p className="text-ink-3 text-[12px] leading-4">{topic.title}</p>
+                <h3 className="text-ink mt-0.5 text-[16px] font-semibold leading-[23px]">
+                    {topic.decisionQuestion}
+                </h3>
+                {recommendation && !latest ? (
+                    <Proposal
+                        className="mt-3"
+                        kicker={t("decide.suggests", { level: recommendation.confidence })}
+                    >
+                        <p className="text-ink @max-sm:text-[14px] @max-sm:leading-[21px] text-[16px] font-medium leading-6">
+                            {recommendation.call}
+                        </p>
+                        {recommendation.refs.length ? (
+                            <div className="mt-2">
+                                <ReviewCitationChips
+                                    refs={recommendation.refs}
+                                    sources={sources}
+                                    documents={documents}
+                                    onInspect={onInspect}
                                 />
                             </div>
-                        ) : latest ? (
-                            <div className="space-y-3">
-                                <h3 className={s.label}>{t("founder.humanDecision")}</h3>
-                                <p className={cn(s.prose, "whitespace-pre-wrap")}>
-                                    {latest.decision}
-                                </p>
-                                <p className={s.label}>
-                                    {t("founder.decisionVersion", {
-                                        version: latest.version,
-                                        date: fmt.dateTime(latest.recordedAt),
-                                    })}
-                                </p>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={disabled}
-                                    onClick={() => {
-                                        onDraft(latest.decision);
-                                        setEditing(true);
-                                    }}
-                                >
-                                    {t("founder.changeDecision")}
-                                </Button>
-                            </div>
                         ) : null}
-                        {error ? (
-                            <p role="alert" className="text-danger mt-3">
-                                {error}
-                            </p>
-                        ) : null}
-                    </section>
-                    {recommendation ? (
-                        <ReviewCitationChips
-                            refs={recommendation.refs}
-                            sources={sources}
-                            documents={documents}
-                            onInspect={onInspect}
+                    </Proposal>
+                ) : null}
+                {writing ? (
+                    <div className="mt-3 space-y-1.5">
+                        <Label htmlFor={id} className="text-ink-2 text-[13px] font-medium">
+                            {tr("founder.decisionDraft")}
+                        </Label>
+                        <Textarea
+                            id={id}
+                            rows={2}
+                            value={text}
+                            maxLength={2000}
+                            disabled={disabled}
+                            placeholder={tr("founder.decisionPlaceholder")}
+                            onChange={event => onDraft(event.target.value)}
+                            className="min-h-16 text-[14px] leading-[21px]"
                         />
-                    ) : null}
-                    <dl className={s.meta}>
-                        {topic.proposedNextStep ? (
-                            <div className="min-w-40 flex-1">
-                                <ArrowRight aria-hidden="true" />
-                                <dt className="sr-only">{t("founder.nextStep")}</dt>
-                                <dd>{topic.proposedNextStep}</dd>
-                            </div>
-                        ) : null}
-                        {topic.proposedOwner ? (
-                            <div>
-                                <UserRound aria-hidden="true" />
-                                <dt className="sr-only">{t("founder.owner")}</dt>
-                                <dd>{topic.proposedOwner}</dd>
-                            </div>
-                        ) : null}
-                        {topic.proposedDue ? (
-                            <div>
-                                <CalendarDays aria-hidden="true" />
-                                <dt className="sr-only">{t("founder.due")}</dt>
-                                <dd>{fmt.date(topic.proposedDue)}</dd>
-                            </div>
-                        ) : null}
-                    </dl>
-                    <div className={s.actionRow}>
-                        {showEditor ? (
+                    </div>
+                ) : null}
+                {latest ? (
+                    <div className="mt-3">
+                        <p className="text-ink-2 text-[12px] font-semibold leading-4">
+                            {tr("founder.previousDecisions")}
+                        </p>
+                        <ul className="mt-1">
+                            {versions.map(decision => (
+                                <li
+                                    key={decision.version}
+                                    className="border-line-2 text-ink-2 @max-sm:grid-cols-1 @max-sm:gap-0 grid grid-cols-[124px_minmax(0,1fr)] gap-x-2.5 border-b py-1.5 text-[13px] leading-[19px]"
+                                >
+                                    <Mono className="text-ink-3 whitespace-nowrap text-[12px]">
+                                        {when(decision.recordedAt)}
+                                    </Mono>
+                                    <span className="whitespace-pre-wrap">{decision.decision}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ) : null}
+                <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                    {writing ? (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className={actionClass}
+                            disabled={disabled || saving || !text.trim()}
+                            onClick={onRecord}
+                        >
+                            {saving ? tr("founder.savingDecision") : t("decide.save")}
+                        </Button>
+                    ) : (
+                        <>
                             <Button
-                                disabled={disabled || saving || !text.trim()}
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className={actionClass}
+                                disabled={disabled || saving || !recommendation?.call.trim()}
                                 onClick={onRecord}
                             >
-                                {t(
-                                    saving
-                                        ? "founder.savingDecision"
-                                        : suggested
-                                          ? "founder.confirmDecision"
-                                          : "founder.recordDecision"
-                                )}
+                                {saving ? tr("founder.savingDecision") : t("decide.agree")}
                             </Button>
-                        ) : null}
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className={actionClass}
+                                disabled={disabled || saving}
+                                onClick={() => onDraft("")}
+                            >
+                                {t("decide.writeOwn")}
+                            </Button>
+                        </>
+                    )}
+                    {draft !== undefined && (latest || recommendation) ? (
                         <Button
+                            type="button"
                             variant="ghost"
-                            className={cn(s.evidenceToggle, "gap-2")}
-                            aria-expanded={evidenceOpen}
-                            aria-controls={id + "-evidence"}
-                            onClick={() => setEvidenceOpen(previous => !previous)}
+                            size="sm"
+                            className={actionClass}
+                            disabled={saving}
+                            onClick={onReset}
                         >
-                            {t("founder.whyEvidence")}
-                            {topic.conflicts.length || topic.unknowns.length ? (
-                                <Badge variant="warn" className={s.label}>
-                                    {t("founder.cautionCount", {
-                                        conflicts: topic.conflicts.length,
-                                        unknowns: topic.unknowns.length,
-                                    })}
-                                </Badge>
-                            ) : null}
-                            <ChevronDown
-                                aria-hidden="true"
-                                className={cn(
-                                    "size-4 transition-transform motion-reduce:transition-none",
-                                    evidenceOpen && "rotate-180"
-                                )}
-                            />
+                            {tc("actions.cancel")}
                         </Button>
-                    </div>
-                    <Collapsible open={evidenceOpen}>
-                        <CollapsibleContent id={id + "-evidence"} className={s.accordionContent}>
-                            <div className="space-y-4">
-                                {recommendation ? (
-                                    <>
-                                        <section>
-                                            <h3 className={s.label}>{t("founder.because")}</h3>
-                                            <p className={s.prose}>{recommendation.because}</p>
-                                        </section>
-                                        <section>
-                                            <h3 className={s.label}>
-                                                {t("founder.wouldChangeIf")}
-                                            </h3>
-                                            <p className={s.prose}>
-                                                {recommendation.wouldChangeIf}
-                                            </p>
-                                        </section>
-                                    </>
-                                ) : null}
-                                {(
-                                    [
-                                        ["facts", topic.facts],
-                                        ["conflicts", topic.conflicts],
-                                    ] as const
-                                ).map(([label, items]) =>
-                                    items.length ? (
-                                        <section key={label} className="space-y-2">
-                                            <h3 className={s.label}>{t(`founder.${label}`)}</h3>
-                                            <ul className="space-y-3">
-                                                {items.map((fact, index) => (
-                                                    <li key={index} className="space-y-2">
-                                                        <p className={s.prose}>{fact.text}</p>
-                                                        <ReviewCitationChips
-                                                            refs={fact.refs}
-                                                            sources={sources}
-                                                            documents={documents}
-                                                            onInspect={onInspect}
-                                                        />
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </section>
-                                    ) : null
-                                )}
-                                {(
-                                    [
-                                        ["whyItMatters", topic.whyItMatters],
-                                        ["whyNow", topic.whyNow],
-                                        ["rationale", topic.rationale],
-                                        ["help", topic.helpRequested],
-                                    ] as const
-                                ).map(([label, value]) =>
-                                    value ? (
-                                        <section key={label}>
-                                            <h3 className={s.label}>{t(`founder.${label}`)}</h3>
-                                            <p className={s.prose}>{value}</p>
-                                        </section>
-                                    ) : null
-                                )}
-                                {topic.unknowns.length ? (
-                                    <section>
-                                        <h3 className={s.label}>{t("founder.unknowns")}</h3>
-                                        <ul className="list-inside list-disc space-y-1">
-                                            {topic.unknowns.map((unknown, index) => (
-                                                <li key={index}>{unknown}</li>
-                                            ))}
-                                        </ul>
-                                    </section>
-                                ) : null}
-                            </div>
-                        </CollapsibleContent>
-                    </Collapsible>
-                    {versions.length > 1 ? (
-                        <Collapsible>
-                            <CollapsibleTrigger asChild>
-                                <Button variant="ghost" size="sm">
-                                    {t("founder.previousDecisions")}
-                                </Button>
-                            </CollapsibleTrigger>
-                            <CollapsibleContent className={s.accordionContent}>
-                                <div className="space-y-3 pt-3">
-                                    {versions.slice(1).map(decision => (
-                                        <div key={decision.version}>
-                                            <p className="whitespace-pre-wrap">
-                                                {decision.decision}
-                                            </p>
-                                            <p className={s.label}>
-                                                {t("founder.decisionVersion", {
-                                                    version: decision.version,
-                                                    date: fmt.dateTime(decision.recordedAt),
-                                                })}
-                                            </p>
-                                        </div>
-                                    ))}
-                                </div>
-                            </CollapsibleContent>
-                        </Collapsible>
                     ) : null}
                 </div>
-            </CollapsibleContent>
-        </Collapsible>
+                {error ? (
+                    <div className="mt-2.5">
+                        <InlineAlert>{error}</InlineAlert>
+                    </div>
+                ) : null}
+                <WhyAndEvidence
+                    topic={topic}
+                    sources={sources}
+                    documents={documents}
+                    onInspect={onInspect}
+                />
+            </>
+        );
+    }
+
+    return (
+        <li
+            data-testid={`review-topic-${topic.id}`}
+            data-state={expanded ? "open" : "closed"}
+            data-decided={Boolean(latest)}
+            className={cn(
+                "@max-sm:grid-cols-[28px_minmax(0,1fr)] @max-sm:gap-x-3 @max-sm:p-3.5 grid grid-cols-[32px_minmax(0,1fr)_auto] gap-x-3.5 rounded-xl border px-[18px] py-4",
+                latest && !expanded
+                    ? "border-line bg-panel"
+                    : expanded
+                      ? "border-brand bg-transparent"
+                      : "border-ink-4 border-dashed bg-transparent"
+            )}
+        >
+            <span
+                aria-hidden="true"
+                className={cn(
+                    "grid size-7 place-items-center rounded-full font-mono text-[13px] tabular-nums",
+                    latest && !expanded
+                        ? "bg-success-soft text-success-ink"
+                        : "border-ink-3 text-ink-2 border border-dashed"
+                )}
+            >
+                {latest && !expanded ? <Check className="size-4" strokeWidth={2} /> : number}
+            </span>
+            <div className="min-w-0">{body}</div>
+            {actions ? (
+                <div className="@max-sm:col-start-2 @max-sm:mt-3 @max-sm:min-w-0 @max-sm:flex-row @max-sm:flex-wrap flex min-w-[128px] flex-col items-stretch gap-1.5">
+                    {actions}
+                </div>
+            ) : (
+                <span className="@max-sm:hidden" />
+            )}
+        </li>
+    );
+}
+
+type Section =
+    | "because"
+    | "wouldChangeIf"
+    | "facts"
+    | "conflicts"
+    | "whyItMatters"
+    | "whyNow"
+    | "rationale"
+    | "help"
+    | "unknowns"
+    | "nextStep";
+
+/** Why Vantage suggests what it does: the reasons, the facts and conflicts with their sources, what is not known. */
+function WhyAndEvidence({
+    topic,
+    sources,
+    documents,
+    onInspect,
+}: {
+    topic: Topic;
+    sources: ReviewSource[];
+    documents?: WeeklyReviewContextDto["documents"];
+    onInspect: (ref: string) => void;
+}) {
+    const tr = useTranslations("vantage.weeklyReview");
+    const fmt = useVantageFormat();
+    const id = useId();
+    const [open, setOpen] = useState(false);
+    const recommendation = topic.recommendation;
+    const caution = topic.conflicts.length || topic.unknowns.length;
+    const section = (key: Section, children: ReactNode) => (
+        <section key={key}>
+            <h4 className="text-ink-3 text-[12px] leading-4">{tr(`founder.${key}`)}</h4>
+            <div className="text-ink mt-0.5 text-[14px] leading-[21px]">{children}</div>
+        </section>
+    );
+    const next = [
+        topic.proposedNextStep,
+        topic.proposedOwner,
+        topic.proposedDue ? `${tr("founder.due")} ${fmt.date(topic.proposedDue)}` : null,
+    ].filter(Boolean);
+    return (
+        <div className="mt-2.5">
+            <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={id}
+                onClick={() => setOpen(previous => !previous)}
+                className="text-ink-2 hover:bg-line-2 hover:text-ink focus-visible:ring-brand/50 @max-sm:min-h-10 -ml-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium outline-none focus-visible:ring-[3px]"
+            >
+                {tr("founder.whyEvidence")}
+                {caution ? (
+                    <span className="text-warn-ink font-normal">
+                        {tr("founder.cautionCount", {
+                            conflicts: topic.conflicts.length,
+                            unknowns: topic.unknowns.length,
+                        })}
+                    </span>
+                ) : null}
+                <ChevronDown
+                    aria-hidden="true"
+                    className={cn(
+                        "size-3.5 transition-transform motion-reduce:transition-none",
+                        open && "rotate-180"
+                    )}
+                />
+            </button>
+            {open ? (
+                <div id={id} className="border-line-2 mt-2.5 space-y-2.5 border-t pt-3">
+                    {recommendation ? section("because", recommendation.because) : null}
+                    {recommendation ? section("wouldChangeIf", recommendation.wouldChangeIf) : null}
+                    {(
+                        [
+                            ["facts", topic.facts],
+                            ["conflicts", topic.conflicts],
+                        ] as const
+                    ).map(([key, items]) =>
+                        items.length
+                            ? section(
+                                  key,
+                                  <ul className="space-y-2">
+                                      {items.map((fact, index) => (
+                                          <li
+                                              key={index}
+                                              className={cn(key === "conflicts" && "text-warn-ink")}
+                                          >
+                                              {fact.text}{" "}
+                                              <ReviewCitationChips
+                                                  refs={fact.refs}
+                                                  sources={sources}
+                                                  documents={documents}
+                                                  onInspect={onInspect}
+                                              />
+                                          </li>
+                                      ))}
+                                  </ul>
+                              )
+                            : null
+                    )}
+                    {(
+                        [
+                            ["whyItMatters", topic.whyItMatters],
+                            ["whyNow", topic.whyNow],
+                            ["rationale", topic.rationale],
+                            ["help", topic.helpRequested],
+                        ] as const
+                    ).map(([key, value]) => (value ? section(key, value) : null))}
+                    {topic.unknowns.length
+                        ? section(
+                              "unknowns",
+                              <ul className="space-y-1">
+                                  {topic.unknowns.map((unknown, index) => (
+                                      <li key={index}>
+                                          <Missing>{unknown}</Missing>
+                                      </li>
+                                  ))}
+                              </ul>
+                          )
+                        : null}
+                    {next.length ? section("nextStep", next.join(" · ")) : null}
+                </div>
+            ) : null}
+        </div>
     );
 }

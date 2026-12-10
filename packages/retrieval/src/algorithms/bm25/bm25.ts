@@ -5,7 +5,7 @@ import { getDb } from "@launchstack/store/client";
 import { documentSections, document } from "@launchstack/store/schema";
 import type { ChunkRow, DocumentScope, SearchScope } from "../../search-types";
 import { documentScopeSql } from "../scope";
-import { ChunkBM25Retriever, chunkToDocument, forgetWordCounts } from "./chunk-retriever";
+import { ChunkBM25Retriever, chunkToDocument, forgetTermCounts } from "./chunk-retriever";
 import { CorpusCache, type LoadedCorpus } from "./corpus-cache";
 
 // What each corpus query selects, as one predicate per corpus, so the
@@ -188,12 +188,12 @@ export async function getMultiDocChunks(documentIds: number[]): Promise<ChunkRow
 const corpora = new CorpusCache(16_000_000);
 
 /**
- * Forgets every kept corpus and word count, so the next search loads and
+ * Forgets every kept corpus and term count, so the next search loads and
  * counts as the first one after a restart does (benchmarks of a cold process).
  */
 export function forgetKeptCorpora(): void {
     corpora.clear();
-    forgetWordCounts();
+    forgetTermCounts();
 }
 
 /** Loads through the kept corpora: fingerprint first only when a corpus is kept. */

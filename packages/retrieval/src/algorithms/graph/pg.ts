@@ -16,7 +16,7 @@
 import { getDb } from "@launchstack/store/client";
 import { eq, inArray, and, or, ilike, sql, type SQLWrapper } from "drizzle-orm";
 import { BaseRetriever, type BaseRetrieverInput } from "@langchain/core/retrievers";
-import { Document } from "@langchain/core/documents";
+import type { Document } from "@langchain/core/documents";
 import type { CallbackManagerForRetrieverRun } from "@langchain/core/callbacks/manager";
 import {
     document,
@@ -27,6 +27,7 @@ import {
 } from "@launchstack/store/schema";
 import type { DocumentScope } from "../../search-types";
 import { documentScopeSql } from "../scope";
+import { graphSectionDocument } from "./section-document";
 
 const currentVersionPredicate = (
     versionColumn: SQLWrapper,
@@ -259,21 +260,7 @@ export class GraphRetriever extends BaseRetriever {
             )
             .limit(this.topK);
 
-        return rows.map(
-            row =>
-                new Document({
-                    pageContent: row.content,
-                    metadata: {
-                        chunkId: row.id,
-                        page: row.pageNumber,
-                        documentId: Number(row.documentId),
-                        category: row.category,
-                        source: "graph_retriever",
-                        searchScope: "multi-document",
-                        retrievalMethod: "graph_traversal",
-                    },
-                })
-        );
+        return rows.map(row => graphSectionDocument(row, "graph_retriever"));
     }
 }
 

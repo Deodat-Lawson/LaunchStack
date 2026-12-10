@@ -340,17 +340,22 @@ describe("search", () => {
         });
     });
 
-    it("drops the lexical leg's zero-score padding but keeps its matches and every vector hit", async () => {
+    it("keeps keyword hits as ranked, even when the query's exact spelling is not in them", async () => {
+        // The keyword leg matches whole words ("law" in "governing-law"), and
+        // returns nothing that shares no word with the query, so nothing here
+        // second-guesses it.
         mockQueuedRows.push(readable);
         search.mockResolvedValue([
-            chunk(1, "Nothing in common here", { source: "bm25" }),
-            chunk(1, "The Pricing review", { source: "bm25" }),
+            chunk(1, "This Agreement is governed by the law of Delaware", { source: "bm25" }),
             chunk(2, "Semantically close, lexically not", { source: "vector_ann" }),
         ] as never);
-        const outcome = okOf(await run(searchTool, { query: "pricing?" }));
+        const outcome = okOf(await run(searchTool, { query: "governing-law clause" }));
         expect(outcome.structured).toEqual({
             results: [
-                expect.objectContaining({ id: "1", text: "The Pricing review" }),
+                expect.objectContaining({
+                    id: "1",
+                    text: "This Agreement is governed by the law of Delaware",
+                }),
                 expect.objectContaining({ id: "2", text: "Semantically close, lexically not" }),
             ],
         });

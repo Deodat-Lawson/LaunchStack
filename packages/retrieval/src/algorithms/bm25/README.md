@@ -19,16 +19,32 @@ fallback when vector search fails, because it cannot lose the query's own
 words. It loses on paraphrase and synonymy; that is what the vector leg is
 for.
 
-**Exactly LangChain's ranking, faster.** `ChunkBM25Retriever` replaced
-LangChain's `BM25Retriever` and ranks exactly as it did: the same scores to
-the last bit, the same order, ties and zero-score padding included (padding
-follows the corpus's row order). Terms are the query lowercased and split on
-whitespace, matched case-sensitively as literal substrings; a chunk's length
-is its count of `\w+` runs. The speed comes from counting each distinct term
-once per chunk with `indexOf`, keeping word counts by chunk id, and building
-Documents only for the k it returns. `chunk-retriever.test.ts` holds it to
-LangChain's output on tricky and random corpora; keep that test passing if
-you change the scorer.
+**Whole words.** Text and query are both folded the same way (`terms.ts`):
+Unicode NFKC, lowercased, cut into words (runs of letters, marks, digits and
+`_`; `12.3` and `1,000` stay one number; Chinese and Japanese become
+overlapping two-character pieces). One-letter words and a short English stop
+list (`the`, `of`, `what`, …) are dropped from both. So "law" finds "LAW" and
+"law?" but not "lawyer", "outlaw" or "Lawful", and a question's filler words
+don't score. Each distinct query term counts once; scoring is textbook BM25
+(k1 1.2, b 0.75, IDF `ln(1 + (N − df + 0.5)/(df + 0.5))`). Only chunks that
+share a term with the query come back — no zero-score padding — so a query
+of only stop words returns nothing, and equal scores go lowest chunk id
+first, so the same corpus gives the same list whatever order the database
+returned its rows in.
+`chunk-retriever.test.ts` holds the scorer to a reference implementation on
+tricky and random corpora; keep it passing if you change the scorer. (This
+replaced a copy of LangChain's `BM25Retriever`, which split on whitespace,
+matched case-sensitive substrings and padded every list to k.)
+
+**Speed.** A search scans each chunk's folded text for each distinct term
+with `indexOf` and a word-boundary check (`countTerm`): no index to build or
+keep. Folded text is kept per kept corpus and word counts by chunk id, and
+Documents are built only for the k it returns. Timed on whole-workspace
+searches over 20,000 passages (both legs and the merge, with the question's
+vector recorded; 60 searches as Chat runs them and 60 as Workspace search
+does, three runs each, alternating with the old substring scan and merge),
+Workspace search averaged 296 ms against 334 ms and Chat's search 627 ms
+against 639 ms.
 
 **Kept corpora.** The `load*Corpus` loaders keep each fetched corpus and reuse
 it while its fingerprint still matches: per document, its current version,

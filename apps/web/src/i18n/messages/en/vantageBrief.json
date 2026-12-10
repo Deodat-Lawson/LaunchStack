@@ -1,1 +1,65 @@
-{}
+{
+  "print": "Print",
+  "loading": "Loading the brief…",
+  "version": {
+    "menu": "Brief version",
+    "item": "Version <mono>{version}</mono> · <mono>{date}</mono>"
+  },
+  "title": {
+    "kicker": "Weekly brief · Week of {range}",
+    "byline": "Written by Vantage from <mono>{count}</mono> {count, plural, one {source} other {sources}}.",
+    "bylineWhy": "Written by Vantage from <mono>{count}</mono> {count, plural, one {source} other {sources}}. <why></why>"
+  },
+  "figure": {
+    "concern": "Needs attention",
+    "positive": "Good sign"
+  },
+  "topic": {
+    "kicker": "Decision <mono>{number}</mono> of <mono>{total}</mono> · {state, select, decided {decided} other {not decided yet}}",
+    "notKnown": "Not known",
+    "conflict": "Conflict:",
+    "suggests": "Vantage suggests · {level, select, low {low confidence} medium {medium confidence} high {high confidence} other {confidence not stated}}",
+    "agreed": "Vantage suggested · {level, select, low {low confidence} medium {medium confidence} high {high confidence} other {confidence not stated}} · you agreed",
+    "suggested": "Vantage suggested · {level, select, low {low confidence} medium {medium confidence} high {high confidence} other {confidence not stated}}",
+    "yourDecision": "Your decision: <b><text></text></b>",
+    "nextStep": "Next step: <b><step></step></b>",
+    "nextStepWho": "Next step: <b><step></step></b> <who></who>",
+    "owner": "{owner}.",
+    "ownerDue": "{owner}, due <mono>{due}</mono>.",
+    "due": "Due <mono>{due}</mono>.",
+    "ownerAlone": "Proposed owner: {owner}.",
+    "ownerDueAlone": "Proposed owner: {owner}, due <mono>{due}</mono>.",
+    "help": "Help requested: <b><text></text></b>",
+    "stop": "."
+  },
+  "sources": {
+    "meta": "{purpose} · <mono>v{version}</mono>",
+    "purpose": {
+      "company-architecture": "Company architecture",
+      "workspace-required": "Required",
+      "personal-star": "Your star",
+      "retrieved": "Workspace search",
+      "other": "Supporting source"
+    },
+    "whatWasRead": "What was read from each source",
+    "coverage": {
+      "full_document_reviewed": "Whole text read",
+      "relevant_spans_reviewed": "Chosen passages only",
+      "insufficient_evidence": "Not enough evidence",
+      "units": "<mono>{included}</mono> of <mono>{required}</mono> required {required, plural, one {passage} other {passages}}",
+      "verified_complete": "original checked complete",
+      "unknown": "not known if the whole original was read"
+    },
+    "notSelected": "Readable, but not selected for this report: <titles></titles>.",
+    "noScopes": "No source was limited to chosen passages."
+  },
+  "contents": {
+    "title": "On this page",
+    "state": ", {state, select, decided {decided} other {not decided yet}}"
+  },
+  "footer": {
+    "count": "<mono>{decided}</mono> of <mono>{total}</mono> decided.",
+    "decide": "Decide on This week",
+    "open": "Open This week"
+  }
+}

@@ -1,0 +1,62 @@
+/*
+ * Printing the weekly brief prints the brief alone. Everything on the page
+ * that neither holds the brief nor sits inside it is hidden (the workspace,
+ * the tool frame, the brief's own top bar and contents), and the brief's
+ * ancestors drop their scrolling, clipping and fills so it flows across
+ * pages. The screen look lives in Tailwind; this stays a stylesheet because
+ * it styles the page around the component, which utilities on the article
+ * cannot reach.
+ */
+@media print {
+    /* Paper is light whichever theme is on screen. */
+    :global(html):has(.paper:not([hidden] *)) {
+        color-scheme: light !important;
+        background: Canvas !important;
+    }
+
+    :global(body):has(.paper:not([hidden] *)),
+    :global(body) :has(.paper:not([hidden] *)) {
+        display: block !important;
+        position: static !important;
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        contain: none !important;
+        background: transparent !important;
+        border: 0 !important;
+    }
+
+    :global(body):has(.paper:not([hidden] *))
+        :not(:has(.paper:not([hidden] *))):not(.paper):not(.paper *) {
+        display: none !important;
+    }
+
+    .paper {
+        display: block;
+        max-width: none;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: CanvasText;
+        color-scheme: light;
+    }
+
+    /* Ink on paper in either theme: no dark panels, no coloured text. */
+    .paper :where(*) {
+        color: inherit !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .paper :is(h1, h2, h3, dt) {
+        break-after: avoid;
+    }
+
+    .paper :is(li, blockquote, [data-brief-figure], [data-brief-suggestion]) {
+        break-inside: avoid;
+    }
+}

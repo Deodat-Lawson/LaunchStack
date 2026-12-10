@@ -1,4 +1,5 @@
 import { resetPlanningFixture } from "./planning-fixture";
+import { resetSimulatorWorld } from "./simulator";
 import { resetWeeklyReviewFixture } from "./weekly-review-fixture";
 
 /**
@@ -8,7 +9,8 @@ import { resetWeeklyReviewFixture } from "./weekly-review-fixture";
  * - `work`: the plan approved and under way, as the Work board draws it;
  * - `states`: every task status at once (queued, failed, blocked, stalled, cancelled…);
  * - `empty`: no brief this week, last week's in History;
- * - `setup`: no company context, no goals and no agents chosen.
+ * - `setup`: no company context, no goals and no agents chosen, and no
+ *   commitments, evidence or metrics (their empty states).
  *
  * `?fail=` switches on failures, comma separated: `settings`, `plan` and
  * `heartbeat` fail to load; `save` makes every change fail as temporarily
@@ -52,4 +54,5 @@ export function readScenario(search: string): PreviewScenario {
 export function seedPreview({ state, fail }: PreviewScenario) {
     const weeks = resetWeeklyReviewFixture(state, fail);
     resetPlanningFixture({ state, fail, ...weeks });
+    resetSimulatorWorld(state === "setup");
 }

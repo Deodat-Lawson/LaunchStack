@@ -266,6 +266,16 @@ function seed(): World {
 let world: World | null = null;
 const w = () => (world ??= seed());
 
+/**
+ * Commitments, evidence and metrics for a preview state: none at all on a
+ * `setup` week (their empty states), the seeded program otherwise.
+ */
+export function resetSimulatorWorld(empty = false) {
+    world = empty
+        ? { evidence: [], definitions: [], observations: [], commitments: [], deadlines: [] }
+        : seed();
+}
+
 // ---------------------------------------------------------------------------
 // Derived views: the parts of the service layer the screens read
 // ---------------------------------------------------------------------------

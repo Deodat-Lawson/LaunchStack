@@ -205,4 +205,6 @@ test("failures and the empty and setup weeks", async () => {
     );
     expect(setup.body.policy.architecture_document_id).toBeNull();
     expect((await call<{ runs: unknown[] }>("reviews")).body.runs).toEqual([]);
+    expect((await call<{ commitments: unknown[] }>("commitments")).body.commitments).toEqual([]);
+    expect(JSON.stringify((await call("evidence")).body)).not.toContain("Northwind");
 });

@@ -33,7 +33,7 @@ export function CheckInPanel({
 }) {
     const t = useTranslations("vantage.checkIn");
     const tw = useTranslations("vantage.weekSuggestions");
-    const tx = useTranslations("vantageCapture.commitments");
+    const tx = useTranslations("vantage.capture.commitments");
     const tc = useTranslations("common");
     const errorText = useErrorText();
     const settled = commitment.status !== "open";

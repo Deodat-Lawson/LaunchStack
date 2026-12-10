@@ -46,7 +46,7 @@ export function WeeklyBrief({
     thisWeekHref: string;
 }) {
     const t = useTranslations("vantage.weeklyReview");
-    const tb = useTranslations("vantageBrief");
+    const tb = useTranslations("vantage.brief");
     const fmt = useVantageFormat();
     const cite = useBriefCitations(review);
     const base = useId().replace(/[^\w-]/g, "");
@@ -250,7 +250,6 @@ export function WeeklyBrief({
                         ))}
 
                         <ReportSources
-                            layout="section"
                             id={ids.sources}
                             review={review}
                             context={context}

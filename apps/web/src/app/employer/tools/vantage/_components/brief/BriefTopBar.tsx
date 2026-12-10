@@ -14,6 +14,7 @@ import {
 } from "~/components/ui/select";
 
 import type { WeeklyReviewListDto } from "../../api";
+import { briefVersions } from "../../_lib/briefVersions";
 import { Mono } from "../look/parts";
 import { BriefLink } from "./BriefLink";
 
@@ -36,20 +37,11 @@ export function BriefTopBar({
     onSelectVersion: (id: string) => void;
 }) {
     const t = useTranslations("vantage.weeklyReview");
-    const tb = useTranslations("vantageBrief");
+    const tb = useTranslations("vantage.brief");
     const locale = useLocale();
     const accepted = runs.filter(run => run.status === "accepted");
     const current = accepted.find(run => run.id === reportId);
-    // The week's briefs are numbered in the order they were written.
-    // (`review_version` counts decisions on one brief, so it cannot tell briefs apart.)
-    const number = new Map(
-        [...accepted]
-            .sort(
-                (a, b) =>
-                    Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id)
-            )
-            .map((run, index) => [run.id, index + 1])
-    );
+    const { numbers: number } = briefVersions(runs);
     const mono = (chunks: ReactNode) => <Mono>{chunks}</Mono>;
     // "Version 2 · Dec 10, 9:02 AM"; on a phone the trigger drops the time to stay on one line.
     const label = (run: Run, time = true) => {

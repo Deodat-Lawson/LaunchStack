@@ -39,7 +39,7 @@ export function GoalsSection({
     reload: () => Promise<void>;
     save: (next: V2SettingsDraft) => Promise<boolean>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tv = useTranslations("vantage.v2");
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState("");

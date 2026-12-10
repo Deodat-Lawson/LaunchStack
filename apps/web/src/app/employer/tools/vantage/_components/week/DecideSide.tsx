@@ -28,7 +28,7 @@ export function DecideSide({
     onCreate: () => void;
     onSeePlan: () => void;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const te = useTranslations("vantage.weeklyReview.errors");
     const planId = useId();

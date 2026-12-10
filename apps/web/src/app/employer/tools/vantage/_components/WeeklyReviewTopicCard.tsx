@@ -67,7 +67,7 @@ export function WeeklyReviewTopicCard({
     documents?: WeeklyReviewContextDto["documents"];
     onInspect: (ref: string) => void;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tr = useTranslations("vantage.weeklyReview");
     const tc = useTranslations("common");
     const { when } = useWhen();

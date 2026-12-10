@@ -32,7 +32,7 @@ export function KindFilter({
     /** The kinds on file, with how many of each. */
     kinds: readonly { kind: VantageEvidenceKind; count: number }[];
 }) {
-    const t = useTranslations("vantageCapture.evidence");
+    const t = useTranslations("vantage.capture.evidence");
     const label = t("kindLabel");
     const options: { value: Filter; label: string; count: number }[] = [
         { value: "all", label: t("kinds.all"), count: total },

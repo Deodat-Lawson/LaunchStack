@@ -309,7 +309,7 @@ test("the sidebar opens the week selected in This Week and marks the reader acti
         <VantageTool host={{ request: { at: "/?week=2026-11-16", nonce: 1 }, active: true }} />,
         "en"
     );
-    expect(await screen.findByText("Week of Nov 16")).toBeVisible();
+    expect(await screen.findByText("Week of Nov 16–22")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Next week" }));
     await screen.findByRole("heading", { name: "Weekly launch approvals" });
 

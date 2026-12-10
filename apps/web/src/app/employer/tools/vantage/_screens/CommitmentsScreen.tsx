@@ -41,7 +41,7 @@ import { weekSuggestions } from "../_lib/suggestions";
  * reopened there.
  */
 export function CommitmentsScreen() {
-    const t = useTranslations("vantageCapture.commitments");
+    const t = useTranslations("vantage.capture.commitments");
     const tv = useTranslations("vantage.commitments");
     const tc = useTranslations("common");
     const { can } = usePermissions();

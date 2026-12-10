@@ -133,7 +133,7 @@ export function SourceScopeEditor({
     onSave: (source: SourceChoice, scope: SourceScope | null, version: number) => Promise<void>;
 }) {
     const t = useTranslations("vantage.weeklyReview");
-    const tc = useTranslations("vantageContext");
+    const tc = useTranslations("vantage.context");
     const [selected, setSelected] = useState("");
     const source = sources.find(source => `${source.purpose}:${source.id}` === selected);
     return (

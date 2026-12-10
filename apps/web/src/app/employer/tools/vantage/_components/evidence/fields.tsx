@@ -71,7 +71,7 @@ export function SharedChoice({
     labelledBy: string;
     disabled?: boolean;
 }) {
-    const t = useTranslations("vantageCapture.visibility");
+    const t = useTranslations("vantage.capture.visibility");
     return (
         <ToggleGroup
             type="single"

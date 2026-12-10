@@ -18,6 +18,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { useOptionalToolNav } from "~/components/tool-app/nav";
 
+import { briefVersions } from "../_lib/briefVersions";
 import { useWeeklyReviewData } from "../_lib/useWeeklyReviewData";
 import {
     useWeeklyReviewErrorText,
@@ -78,7 +79,7 @@ const bold = { b: (chunks: ReactNode) => <b>{chunks}</b> };
  * approval after a conflict, and polls while agents work.
  */
 export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tr = useTranslations("vantage.weeklyReview");
     const tl = useTranslations("vantage.look");
     const tc = useTranslations("common");
@@ -370,14 +371,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
     const emptyState =
         !data.loading && data.ready && !review && !data.loadError && !generation.running;
     const acceptedRuns = data.runs.filter(run => run.status === "accepted");
-    // The week's briefs are numbered in the order they were written, as the Weekly brief
-    // tab numbers them. (`review_version` counts decisions on one brief, so it cannot tell
-    // briefs apart.)
-    const written = [...acceptedRuns].sort(
-        (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id)
-    );
-    const numbers = new Map(written.map((run, index) => [run.id, index + 1]));
-    const newest = written[written.length - 1];
+    const { numbers, newest } = briefVersions(data.runs);
     const mono = (chunks: ReactNode) => <Mono>{chunks}</Mono>;
     // Radix keeps a class off the value and lines its children up in a column, so the
     // words sit in one span and the icon stays outside.

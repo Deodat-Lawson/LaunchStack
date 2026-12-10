@@ -43,7 +43,7 @@ export function ReviewBusinessRoleForm({
     readOnly?: boolean;
     onSave: (role: BusinessRoleInput | null) => Promise<void>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tw = useTranslations("vantage.weeklyReview");
     const fmt = useVantageFormat();
     const [editing, setEditing] = useState(false);
@@ -147,7 +147,7 @@ function RoleEditor({
     onCancel: () => void;
     onSave: (role: BusinessRoleInput | null) => Promise<void>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tw = useTranslations("vantage.weeklyReview");
     const [primaryRole, setPrimaryRole] = useState(role?.primaryRole ?? "");
     const [responsibilities, setResponsibilities] = useState(

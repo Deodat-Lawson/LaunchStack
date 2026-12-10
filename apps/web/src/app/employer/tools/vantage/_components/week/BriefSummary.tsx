@@ -32,7 +32,7 @@ export function BriefSummary({
     briefHref: string;
     full?: boolean;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tr = useTranslations("vantage.weeklyReview");
     const fmt = useVantageFormat();
     const id = useId();

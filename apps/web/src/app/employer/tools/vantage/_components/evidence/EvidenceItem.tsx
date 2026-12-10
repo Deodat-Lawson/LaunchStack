@@ -59,7 +59,7 @@ export function EvidenceItem({
     onRemove: () => void;
 }) {
     const t = useTranslations("vantage.evidence");
-    const tx = useTranslations("vantageCapture.evidence");
+    const tx = useTranslations("vantage.capture.evidence");
     const tk = useTranslations("vantage.evidenceKind");
     const tc = useTranslations("common");
     const fmt = useVantageFormat();

@@ -25,7 +25,7 @@ export function RecordedNumbers({
     onRemove: (o: MetricObservationDto) => void;
 }) {
     const t = useTranslations("vantage.metrics");
-    const tx = useTranslations("vantageCapture.metrics");
+    const tx = useTranslations("vantage.capture.metrics");
     const tc = useTranslations("common");
     const fmt = useVantageFormat();
     const unitOf = (o: MetricObservationDto) =>

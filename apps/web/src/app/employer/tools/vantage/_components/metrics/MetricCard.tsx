@@ -78,7 +78,7 @@ export function MetricCard({
     onEdit,
     onRemove,
 }: MetricCardProps) {
-    const t = useTranslations("vantageCapture.metrics");
+    const t = useTranslations("vantage.capture.metrics");
     const tm = useTranslations("vantage.metrics");
     const fmt = useVantageFormat();
     const titleId = useId();

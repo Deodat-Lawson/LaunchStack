@@ -82,7 +82,7 @@ export function WorkStage({
     onChangePlan: () => void;
     onSeePlan: () => void;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const { plan, member } = shared;
     const headingId = useId();
     const now = Date.now();
@@ -198,7 +198,7 @@ function WorkRow({
     onOpen: () => void;
     onClose: () => void;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const tc = useTranslations("common");
     const who = useTaskWho(plan);
@@ -477,7 +477,7 @@ function Answer({
     disabled: boolean;
     member: boolean;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const id = useId();
     const answer = plan.text("answer", task);
@@ -534,7 +534,7 @@ function CompletionNotes({
     disabled: boolean;
     onCancel: () => void;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const tc = useTranslations("common");
     const id = useId();
@@ -588,7 +588,7 @@ function TaskResult({
     documents,
     onInspect,
 }: Pick<Shared, "sources" | "documents" | "onInspect"> & { task: V2Task }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const result = task.structuredResult;
     if (!result)

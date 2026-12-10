@@ -102,7 +102,7 @@ export function sourceDocuments(
 /** "Chosen passages only · 6 of 6 required passages · original checked complete", and the scope's note. */
 function Coverage({ proof }: { proof: Proof }) {
     const t = useTranslations("vantage.weeklyReview");
-    const tb = useTranslations("vantageBrief.sources.coverage");
+    const tb = useTranslations("vantage.brief.sources.coverage");
     const { state, includedUnits, requiredUnits, originalCompleteness, qualification } =
         proof.coverage;
     const stateKey = COVERAGE_KEY[state as keyof typeof COVERAGE_KEY];
@@ -139,15 +139,13 @@ function Coverage({ proof }: { proof: Proof }) {
  * read, how much of each was read, and the readable documents that were not
  * selected.
  *
- * `layout="section"` is the Weekly brief's: a "Sources used" heading, the list
- * always shown, and "What was read from each source" closed beneath it.
- * The default keeps This week's: everything behind one "Sources used" toggle.
+ * The Weekly brief's "Sources used": a heading, the list always shown, and
+ * "What was read from each source" closed beneath it.
  */
 export function ReportSources({
     review,
     context,
     onInspect,
-    layout = "disclosure",
     open,
     onOpenChange,
     onWhatWasReadChange,
@@ -158,23 +156,21 @@ export function ReportSources({
     context: WeeklyReviewContextDto | null;
     /** Without `onOpenChange`, a title hands its first passage to the caller (a dialog). */
     onInspect: (ref: string) => void;
-    layout?: "section" | "disclosure";
     /** The document whose passages are open under its row. */
     open?: string | null;
     /** Open a document's passages under its row instead of calling `onInspect`. */
     onOpenChange?: (key: string | null) => void;
-    /** Told when what was read is shown or hidden (the whole list, in the default layout). */
+    /** Told when what was read is shown or hidden. */
     onWhatWasReadChange?: (open: boolean) => void;
     id?: string;
     className?: string;
 }) {
     const t = useTranslations("vantage.weeklyReview");
-    const tb = useTranslations("vantageBrief.sources");
+    const tb = useTranslations("vantage.brief.sources");
     const fmt = useVantageFormat();
     const [reading, setReading] = useState(false);
     const documents = sourceDocuments(review, context?.documents);
-    const section = layout === "section";
-    if (section && !documents.length) return null;
+    if (!documents.length) return null;
     const listed = new Set(documents.map(document => document.key));
     const others = context?.documents.filter(document => !listed.has(`doc:${document.id}`)) ?? [];
     const scoped = Boolean(review.evidence.inputSnapshot?.scopedEvidence?.length);
@@ -265,22 +261,6 @@ export function ReportSources({
             ) : null}
         </div>
     );
-
-    if (!section)
-        return (
-            <Collapsible open={reading} onOpenChange={toggle} className={className}>
-                <CollapsibleTrigger asChild>
-                    <Button type="button" variant="ghost" className={toggleClass}>
-                        {chevron}
-                        {t("founder.sourcesUsed")}
-                    </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                    {rows}
-                    {notes}
-                </CollapsibleContent>
-            </Collapsible>
-        );
 
     return (
         <section

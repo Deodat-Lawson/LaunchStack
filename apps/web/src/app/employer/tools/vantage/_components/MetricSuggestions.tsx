@@ -97,7 +97,7 @@ export function ConflictCaption({
     className?: string;
 }) {
     const t = useTranslations("vantage.metricSuggestions");
-    const tx = useTranslations("vantageCapture.metrics");
+    const tx = useTranslations("vantage.capture.metrics");
     const fmt = useVantageFormat();
     const textId = useId();
     const id = conflictId(conflict);

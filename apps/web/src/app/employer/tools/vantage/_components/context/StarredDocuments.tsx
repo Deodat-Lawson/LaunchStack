@@ -43,7 +43,7 @@ export function StarredDocuments({
     onSave: (starIds: string[]) => Promise<void>;
     after?: ReactNode;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tw = useTranslations("vantage.weeklyReview");
     const preferences = context.preferences;
     const version = preferences?.version ?? 0;
@@ -153,7 +153,7 @@ function StarPicker({
     onCancel: () => void;
     onSave: (starIds: string[]) => Promise<void>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tw = useTranslations("vantage.weeklyReview");
     const [chosen, setChosen] = useState(stars);
     const [search, setSearch] = useState("");

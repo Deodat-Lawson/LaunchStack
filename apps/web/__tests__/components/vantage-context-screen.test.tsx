@@ -867,6 +867,20 @@ describe("goals and agents", () => {
         expect(v2Api.settings).toHaveBeenCalledTimes(2);
     });
 
+    it("says goals and agents in Chinese and confirms the save there", async () => {
+        context = { ...context, v2Enabled: true };
+        renderWithLocale(<ContextScreen week="2026-11-12" />, "zh-CN");
+        fireEvent.click(await screen.findByRole("button", { name: "编辑你的目标" }));
+        fireEvent.change(screen.getByRole("textbox"), {
+            target: { value: "找到团队停滞的原因。" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "保存目标" }));
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("目标已保存"));
+        expect(
+            screen.getByRole("switch", { name: "Analyst 可以接手你计划中的任务" })
+        ).toBeChecked();
+    });
+
     it("follows the current editing permission for goals and agents", async () => {
         context = { ...context, v2Enabled: true, canConfigure: false };
         roleContext = { ...roleContext, canEdit: false };

@@ -32,7 +32,7 @@ import { Columns, InlineAlert, Notice, Page, PageHeader } from "../_components/l
  * is open as it is; each change opens in place of what it changes.
  */
 export function ContextScreen({ week: initialWeek }: { week?: string | null }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const errorText = useWeeklyReviewErrorText();
     const week = weekStartOf(parseIsoDate(initialWeek) ?? new Date());
     const data = useWeeklyReviewData(week, { includeReport: false });
@@ -86,7 +86,7 @@ function ContextBody({
     roleContext: WeeklyReviewRoleDto;
     reload: () => Promise<unknown>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tw = useTranslations("vantage.weeklyReview");
     const errorText = useWeeklyReviewErrorText();
     const [busy, setBusy] = useState(false);

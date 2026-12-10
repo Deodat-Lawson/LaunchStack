@@ -40,7 +40,7 @@ export function EvidenceLog({
     onRemove: (e: EvidenceDto) => void;
     className?: string;
 }) {
-    const t = useTranslations("vantageCapture.evidence");
+    const t = useTranslations("vantage.capture.evidence");
     const fmt = useVantageFormat();
     return (
         <div className={className}>

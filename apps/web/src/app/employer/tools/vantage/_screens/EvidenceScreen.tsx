@@ -38,7 +38,7 @@ import { weekSuggestions } from "../_lib/suggestions";
 export function EvidenceScreen() {
     const errorText = useErrorText();
     const t = useTranslations("vantage.evidence");
-    const tx = useTranslations("vantageCapture.evidence");
+    const tx = useTranslations("vantage.capture.evidence");
     const tc = useTranslations("common");
     const { can } = usePermissions();
     const canEdit = can("documents.edit");

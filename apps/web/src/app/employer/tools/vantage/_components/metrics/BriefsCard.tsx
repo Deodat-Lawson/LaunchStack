@@ -36,7 +36,7 @@ export function BriefsCard({
     tableOpen: boolean;
     onToggleTable: () => void;
 }) {
-    const t = useTranslations("vantageCapture.metrics");
+    const t = useTranslations("vantage.capture.metrics");
     const fmt = useVantageFormat();
     const nav = useOptionalToolNav();
     const titleId = useId();

@@ -94,11 +94,13 @@ export function ReviewCitationChips({
                         className={cn(
                             "bg-panel dark:bg-panel-2 text-ink-2 hover:border-ink-4 hover:text-ink focus-visible:ring-brand/50 inline-flex h-6 max-w-[220px] items-center gap-[5px] whitespace-nowrap rounded-md border px-2 align-middle text-[12px] font-medium outline-none focus-visible:ring-[3px]",
                             active === ref ? "border-brand text-brand-ink" : "border-line",
-                            "@max-sm:text-brand-ink @max-sm:h-auto @max-sm:min-h-10 @max-sm:max-w-full @max-sm:border-0 @max-sm:bg-transparent @max-sm:px-0 @max-sm:text-[13px] @max-sm:underline @max-sm:underline-offset-2 @max-sm:dark:bg-transparent"
+                            "@max-sm:text-brand-ink @max-sm:h-auto @max-sm:min-h-10 @max-sm:justify-start @max-sm:text-left @max-sm:max-w-full @max-sm:border-0 @max-sm:bg-transparent @max-sm:px-0 @max-sm:text-[13px] @max-sm:underline @max-sm:underline-offset-2 @max-sm:dark:bg-transparent"
                         )}
                     >
                         <SourceIcon purpose={purpose} />
-                        <span className="@max-sm:whitespace-normal truncate">{source.title}</span>
+                        <span className="@max-sm:whitespace-normal @max-sm:text-left truncate">
+                            {source.title}
+                        </span>
                     </button>
                 );
             })}

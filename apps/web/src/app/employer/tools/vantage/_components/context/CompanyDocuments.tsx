@@ -57,7 +57,7 @@ export function CompanyDocuments({
     error?: string;
     onSave: (architectureId: string, requiredIds: string[]) => Promise<void>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tw = useTranslations("vantage.weeklyReview");
     const policy = context.policy;
     const version = policy?.version ?? 0;
@@ -179,7 +179,7 @@ function PolicyEditor({
     onCancel: () => void;
     onSave: (architectureId: string, requiredIds: string[]) => Promise<void>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tw = useTranslations("vantage.weeklyReview");
     const policy = context.policy;
     const [architecture, setArchitecture] = useState(policy?.architecture_document_id ?? "");

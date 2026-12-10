@@ -29,7 +29,7 @@ export function AgentsSection({
     canEdit: boolean;
     save: (next: V2SettingsDraft) => Promise<boolean>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const tv = useTranslations("vantage.v2");
     const [draft, setDraft] = useState<string[] | null>(null);
     const [failed, setFailed] = useState(false);

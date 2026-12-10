@@ -4,7 +4,6 @@ import { fireEvent, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { renderWithLocale } from "~/i18n/testing/render";
 import zhVantage from "~/i18n/messages/zh-CN/vantage.json";
-import zhBrief from "~/i18n/messages/zh-CN/vantageBrief.json";
 import { ReportSources } from "~/app/employer/tools/vantage/_components/ReportSources";
 import type {
     WeeklyReviewContextDto,
@@ -62,12 +61,7 @@ const whatWasRead = "What was read from each source";
 it("keeps what was read closed under the sources and preserves frozen qualifications with scope creation off", () => {
     const onInspect = jest.fn();
     renderWithLocale(
-        <ReportSources
-            layout="section"
-            review={review()}
-            context={context}
-            onInspect={onInspect}
-        />,
+        <ReportSources review={review()} context={context} onInspect={onInspect} />,
         "en"
     );
     expect(screen.getByRole("heading", { name: "Sources used" })).toBeVisible();
@@ -94,37 +88,11 @@ it("keeps what was read closed under the sources and preserves frozen qualificat
     expect(onInspect).toHaveBeenCalledWith("doc:101@202");
 });
 
-it("keeps This week's layout: every source behind one Sources used toggle", () => {
-    const onInspect = jest.fn();
-    renderWithLocale(
-        <ReportSources review={review()} context={context} onInspect={onInspect} />,
-        "en"
-    );
-    expect(screen.queryByRole("heading", { name: "Sources used" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: whatWasRead })).not.toBeInTheDocument();
-    const toggle = screen.getByRole("button", { name: "Sources used" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("button", { name: "Release evidence" })).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("listitem")).toHaveTextContent(
-        "Chosen passages only · 2 of 2 required passages · not known if the whole original was read"
-    );
-    expect(screen.getByText("Security review not selected")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Release evidence" }));
-    expect(onInspect).toHaveBeenCalledWith("doc:101@202");
-});
-
 it("shows current readable sources not selected without performing retrieval", () => {
     const fetch = jest.fn();
     global.fetch = fetch;
     renderWithLocale(
-        <ReportSources
-            layout="section"
-            review={review()}
-            context={context}
-            onInspect={jest.fn()}
-        />,
+        <ReportSources review={review()} context={context} onInspect={jest.fn()} />,
         "en"
     );
     fireEvent.click(screen.getByRole("button", { name: whatWasRead }));
@@ -141,12 +109,7 @@ it.each([
     ["insufficient_evidence", "Not enough evidence"],
 ])("renders the frozen %s state in words", (state, label) => {
     renderWithLocale(
-        <ReportSources
-            layout="section"
-            review={review(state)}
-            context={context}
-            onInspect={jest.fn()}
-        />,
+        <ReportSources review={review(state)} context={context} onInspect={jest.fn()} />,
         "en"
     );
     fireEvent.click(screen.getByRole("button", { name: whatWasRead }));
@@ -161,10 +124,7 @@ it("does not invent scoped coverage when a supported whole-document report has n
             sources: [{ ref: "doc:101@202", title: "Release evidence", version: "202" }],
         },
     } as unknown as WeeklyReviewDto["evidence"];
-    renderWithLocale(
-        <ReportSources layout="section" review={saved} context={null} onInspect={jest.fn()} />,
-        "en"
-    );
+    renderWithLocale(<ReportSources review={saved} context={null} onInspect={jest.fn()} />, "en");
     fireEvent.click(screen.getByRole("button", { name: whatWasRead }));
     expect(screen.getByText("No source was limited to chosen passages.")).toBeVisible();
     expect(screen.queryByText("Chosen passages only")).not.toBeInTheDocument();
@@ -174,18 +134,13 @@ it("does not invent scoped coverage when a supported whole-document report has n
 
 it("renders scope qualifications in Simplified Chinese", () => {
     renderWithLocale(
-        <ReportSources
-            layout="section"
-            review={review()}
-            context={context}
-            onInspect={jest.fn()}
-        />,
+        <ReportSources review={review()} context={context} onInspect={jest.fn()} />,
         "zh-CN"
     );
     expect(
         screen.getByRole("heading", { name: zhVantage.weeklyReview.founder.sourcesUsed })
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: zhBrief.sources.whatWasRead }));
+    fireEvent.click(screen.getByRole("button", { name: zhVantage.brief.sources.whatWasRead }));
     expect(screen.getByText("仅读取选定段落")).toBeVisible();
     expect(screen.getByRole("listitem")).toHaveTextContent("无法确定是否读取了完整原文");
 });

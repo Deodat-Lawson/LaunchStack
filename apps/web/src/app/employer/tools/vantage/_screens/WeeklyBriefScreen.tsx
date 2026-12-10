@@ -27,7 +27,7 @@ export function WeeklyBriefScreen({
     reportId: string | null;
 }) {
     const t = useTranslations("vantage.weeklyReview");
-    const tb = useTranslations("vantageBrief");
+    const tb = useTranslations("vantage.brief");
     const tc = useTranslations("common");
     const errorText = useWeeklyReviewErrorText();
     const nav = useOptionalToolNav();

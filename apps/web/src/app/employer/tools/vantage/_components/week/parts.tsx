@@ -18,7 +18,7 @@ export type StageKey = "brief" | "decide" | "plan" | "work";
 
 /** Who does a task, in words: "You", the agent's name, or "Agent" when its name is unknown. */
 export function useTaskWho(plan: WeekPlan) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     return (task: V2Task) =>
         task.assigneeType === "owner"
             ? t("plan.you")
@@ -37,7 +37,7 @@ export function PlanHeading({
     detail: ReactNode;
     actions?: ReactNode;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     return (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -70,7 +70,7 @@ export function PlanNotices({
     member: boolean;
 }) {
     const tv = useTranslations("vantage.v2");
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const te = useTranslations("vantage.weeklyReview.errors");
     const refresh = (
         <Button
@@ -144,7 +144,7 @@ export function PlanNotices({
 
 /** The priority as C's pill: high on the accent, medium quiet, low outlined. */
 export function Priority({ level, className }: { level: V2Task["priority"]; className?: string }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     return (
         <span
@@ -166,7 +166,7 @@ export function Priority({ level, className }: { level: V2Task["priority"]; clas
 
 /** "Carryover details": the brief and task a carried-over task came from, for support. */
 export function CarryDetails({ briefId, taskId }: { briefId: string; taskId: string }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const [open, setOpen] = useState(false);
     const id = useId();
@@ -206,7 +206,7 @@ export function CarryDetails({ briefId, taskId }: { briefId: string; taskId: str
  * start on approval; at work, what each is doing, with Wake the agent.
  */
 export function AgentsSide({ plan, stage }: { plan: WeekPlan; stage: "plan" | "work" }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const id = useId();
     if (!plan.settings) return null;

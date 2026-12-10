@@ -48,7 +48,7 @@ const WATCH_LIMIT = 50;
  * topic is closed rather than deleted, and can be reopened.
  */
 export function PersonalTopics() {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const [topics, setTopics] = useState<PersonalTopic[] | null>(null);
     const [documents, setDocuments] = useState<TopicDocument[]>([]);
     const [canEdit, setCanEdit] = useState(false);
@@ -233,7 +233,7 @@ function TopicRow({
     onEdit: () => void;
     onToggle: () => void;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const fmt = useVantageFormat();
     const closed = topic.status === "closed";
     const question = topic.openQuestions[0];
@@ -329,7 +329,7 @@ function TopicForm({
     onCancel: () => void;
     onSave: (value: TopicInput) => Promise<void>;
 }) {
-    const t = useTranslations("vantageContext");
+    const t = useTranslations("vantage.context");
     const id = useId();
     const [title, setTitle] = useState(topic?.title ?? "");
     const [text, setText] = useState<Record<ListField, string>>(() => ({

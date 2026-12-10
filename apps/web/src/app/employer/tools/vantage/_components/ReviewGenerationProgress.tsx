@@ -31,7 +31,7 @@ const OPTIONAL: WeeklyReviewStage[] = ["preparing", "exploring", "revising", "re
  * names the stage it stopped in and says nothing was saved.
  */
 export function ReviewGenerationProgress({ generation }: { generation: ReviewGeneration }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tr = useTranslations("vantage.weeklyReview");
     const { running, stage, failedStage, complete, error, startedAt, visitedStages } = generation;
     const [seconds, setSeconds] = useState(0);

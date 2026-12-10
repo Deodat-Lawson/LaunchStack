@@ -63,7 +63,7 @@ export function BriefTopic({
     cite: BriefCitations;
 }) {
     const t = useTranslations("vantage.weeklyReview");
-    const tb = useTranslations("vantageBrief.topic");
+    const tb = useTranslations("vantage.brief.topic");
     const fmt = useVantageFormat();
     const mono = (chunks: ReactNode) => <Mono>{chunks}</Mono>;
     const at = (part: string) => `${topic.id}:${part}`;

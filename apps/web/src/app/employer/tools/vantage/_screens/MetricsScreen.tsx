@@ -37,7 +37,7 @@ import { MAX_WEEKS, briefMarks, weekAxis, weeklyNumbers } from "../_lib/metricsC
  */
 export function MetricsScreen() {
     const errorText = useErrorText();
-    const t = useTranslations("vantageCapture.metrics");
+    const t = useTranslations("vantage.capture.metrics");
     const tm = useTranslations("vantage.metrics");
     const tc = useTranslations("common");
     const fmt = useVantageFormat();

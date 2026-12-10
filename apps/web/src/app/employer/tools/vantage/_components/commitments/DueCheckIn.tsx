@@ -30,7 +30,7 @@ export function DueCheckIn({
 }) {
     const t = useTranslations("vantage.weekSuggestions");
     const tc = useTranslations("vantage.checkIn");
-    const tx = useTranslations("vantageCapture.commitments");
+    const tx = useTranslations("vantage.capture.commitments");
     const common = useTranslations("common");
     const fmt = useVantageFormat();
     const errorText = useErrorText();

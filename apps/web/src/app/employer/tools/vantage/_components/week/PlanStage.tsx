@@ -69,7 +69,7 @@ export function PlanStage({
     onChangeDecision: (topicId: string) => void;
     onApproved: () => void;
 }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const { review, plan, member } = shared;
     const headingId = useId();
@@ -269,7 +269,7 @@ function GroupHeading({
 
 /** "Research analyst · Comparison", "You · Human action". */
 function useAssignment(plan: WeekPlan) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const who = useTaskWho(plan);
     return (task: Pick<V2Task, "assigneeType" | "assigneeId" | "workType">) => {
         const name = who(task as V2Task);
@@ -288,7 +288,7 @@ function TaskSources({
     documents,
     onInspect,
 }: Pick<Shared, "sources" | "documents" | "onInspect"> & { task: V2Task }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     if (task.provenance !== "grounded" || !task.refs.length)
         return <span className="text-warn-ink">{t("plan.noSource")}</span>;
@@ -305,7 +305,7 @@ function TaskSources({
 
 /** "May overlap with “…”. Keep one." */
 function Overlap({ titles }: { titles: Set<string> | undefined }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tl = useTranslations("vantage.look.source");
     const fmt = useVantageFormat();
     if (!titles?.size) return null;
@@ -323,7 +323,7 @@ function Overlap({ titles }: { titles: Set<string> | undefined }) {
 
 /** One task of the plan: who, what, when it is done, its sources and priority, then edit and remove. */
 function TaskRow({ task, plan, member, sources, documents, onInspect }: Shared & { task: V2Task }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const fmt = useVantageFormat();
     const assignment = useAssignment(plan);
@@ -417,7 +417,7 @@ function TaskRow({ task, plan, member, sources, documents, onInspect }: Shared &
 
 /** A task being edited in place: its words, who does it, the kind of work and its priority. */
 function TaskEditor({ task, draft, plan }: { task: V2Task; draft: TaskDraft; plan: WeekPlan }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const tc = useTranslations("common");
     const who = useTaskWho(plan);
@@ -607,7 +607,7 @@ function TaskEditor({ task, draft, plan }: { task: V2Task; draft: TaskDraft; pla
 
 /** Last week's task once included: it moves into this plan when the plan is approved. */
 function IncludedRow({ item, plan, member }: Shared & { item: V2Carryover }) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const fmt = useVantageFormat();
     const assignment = useAssignment(plan);
@@ -645,7 +645,7 @@ function IncludedRow({ item, plan, member }: Shared & { item: V2Carryover }) {
 
 /** "From last week" on the side: tasks that did not finish, read-only until included. */
 function OfferedCarryover({ plan, member }: Shared) {
-    const t = useTranslations("vantageWeek");
+    const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
     const fmt = useVantageFormat();
     const id = useId();

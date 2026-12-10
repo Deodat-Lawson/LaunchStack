@@ -117,7 +117,7 @@ export function CommitmentTimeline({
     onChanged: () => void;
     className?: string;
 }) {
-    const t = useTranslations("vantageCapture.commitments");
+    const t = useTranslations("vantage.capture.commitments");
     const fmt = useVantageFormat();
     const [trackRef, trackWidth] = useWidth<HTMLDivElement>();
     const [openId, setOpenId] = useState<string | null>(null);
@@ -296,7 +296,7 @@ function HeaderTrack({
     trackRef: (el: HTMLDivElement | null) => void;
     trackWidth: number;
 }) {
-    const t = useTranslations("vantageCapture.commitments");
+    const t = useTranslations("vantage.capture.commitments");
     const fmt = useVantageFormat();
     const [widths, setWidths] = useState<Record<string, number>>({});
     const onWidth = useCallback(
@@ -393,7 +393,7 @@ function Row({
     onOpen: (open: boolean) => void;
     onSaved: () => void;
 }) {
-    const t = useTranslations("vantageCapture.commitments");
+    const t = useTranslations("vantage.capture.commitments");
     const tc = useTranslations("vantage.checkIn");
     const fmt = useVantageFormat();
     const titleId = useId();
@@ -551,7 +551,7 @@ function Row({
 }
 
 function Legend() {
-    const t = useTranslations("vantageCapture.commitments");
+    const t = useTranslations("vantage.capture.commitments");
     const kinds = ["open", "done", "missed", "dropped"] as const;
     return (
         <p className="text-ink-3 mt-2.5 flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-[12px] leading-4">

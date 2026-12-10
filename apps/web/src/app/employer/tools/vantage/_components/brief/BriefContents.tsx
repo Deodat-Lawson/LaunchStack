@@ -82,7 +82,7 @@ export function DecidedNote({
     href: string;
     className?: string;
 }) {
-    const t = useTranslations("vantageBrief.footer");
+    const t = useTranslations("vantage.brief.footer");
     const mono = (chunks: ReactNode) => <Mono>{chunks}</Mono>;
     return (
         <div className={cn("text-ink-2 text-[13px] leading-[19px]", className)}>
@@ -110,7 +110,7 @@ export function BriefContents({
     total: number;
     thisWeekHref: string;
 }) {
-    const t = useTranslations("vantageBrief.contents");
+    const t = useTranslations("vantage.brief.contents");
     const current = useCurrentSection(items.map(item => item.id));
     return (
         <nav aria-label={t("title")} className="bg-surface sticky top-6">

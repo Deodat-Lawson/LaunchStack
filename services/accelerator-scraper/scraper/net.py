@@ -40,6 +40,9 @@ class Response:
     url: str
     body: bytes
     content_type: str
+    # The body reached max_bytes and was cut there. It is never cached: a later 304 would
+    # replay the fragment as the whole page.
+    truncated: bool = False
 
     def text(self) -> str:
         match = re.search(r"charset=([\w-]+)", self.content_type, re.I)
@@ -110,6 +113,8 @@ class Fetcher:
                         etag = response.headers.get("ETag")
                         modified = response.headers.get("Last-Modified")
                         final = response.geturl()
+                        if len(body) >= max_bytes:
+                            return Response(final, body, content_type, truncated=True)
                         if cached and _same_visible(cached["body"], cached.get("content_type", ""), body, content_type):
                             self.cache.store(url, cached["body"], cached.get("content_type", content_type), etag, modified, cached.get("final_url", final))
                             return Response(cached.get("final_url", final), cached["body"], cached.get("content_type", content_type))
@@ -142,7 +147,8 @@ class Fetcher:
         from .render import browser_fetch
 
         final, body, content_type = browser_fetch(url)
-        body = body[:max_bytes]
+        if len(body) >= max_bytes:
+            return Response(final, body[:max_bytes], content_type, truncated=True)
         self.cache.store(url, body, content_type, None, None, final)
         return Response(final, body, content_type)
 

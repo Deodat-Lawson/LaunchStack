@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import secrets
 from datetime import datetime
 from pathlib import Path
 
@@ -14,6 +16,48 @@ ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 def dump(record: object) -> str:
     return json.dumps(record, indent=2, ensure_ascii=False) + "\n"
+
+
+def stage(path: Path, data: bytes | str) -> Path:
+    """Write data to a new temp file beside path, flushed and fsynced; return the temp path.
+    The temp file takes the target's mode when it exists, the umask's default otherwise."""
+    payload = data.encode("utf-8") if isinstance(data, str) else data
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.{secrets.token_hex(6)}.tmp")
+    descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if path.exists():
+            os.chmod(temp, path.stat().st_mode & 0o7777)
+    except BaseException:
+        discard(temp)
+        raise
+    return temp
+
+
+def publish(temp: Path, path: Path) -> None:
+    """Move a staged temp file over path in one step; the temp is removed if that fails."""
+    try:
+        os.replace(temp, path)
+    except BaseException:
+        discard(temp)
+        raise
+
+
+def discard(temp: Path) -> None:
+    try:
+        os.unlink(temp)
+    except FileNotFoundError:
+        pass
+
+
+def write_atomic(path: Path, data: bytes | str) -> None:
+    """Replace path with data so a reader, or the file after a crash, holds either the old
+    content or the new, never a truncated mix. Every file the scraper writes goes through here."""
+    publish(stage(path, data), path)
 
 
 def _without(value: object, ignore: tuple[str, ...]) -> object:
@@ -29,8 +73,7 @@ def write_if_changed(path: Path, record: dict, ignore: tuple[str, ...] = ("check
     """Write only when something other than the ignored fields changed, so git stays quiet."""
     if path.exists() and _without(json.loads(path.read_text()), ignore) == _without(record, ignore):
         return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dump(record))
+    write_atomic(path, dump(record))
     return True
 
 

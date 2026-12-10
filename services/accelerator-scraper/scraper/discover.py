@@ -29,7 +29,7 @@ from .net import Fetcher
 from .outcome import Outcome
 from .parse import Page
 from .quotes import commit, read, refresh_homepage
-from .records import skeleton
+from .records import skeleton, write_atomic
 from .tags import derive_tags
 from .text import window
 
@@ -480,7 +480,8 @@ def load() -> dict[str, dict]:
 
 
 def save_candidates(entries: dict[str, dict], now: datetime, sources: list[dict], harvested_at: str | None = None) -> None:
-    CANDIDATES.write_text(
+    write_atomic(
+        CANDIDATES,
         json.dumps(
             {
                 "note": (
@@ -496,7 +497,7 @@ def save_candidates(entries: dict[str, dict], now: datetime, sources: list[dict]
             indent=2,
             ensure_ascii=False,
         )
-        + "\n"
+        + "\n",
     )
 
 

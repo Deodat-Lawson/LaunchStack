@@ -11,7 +11,7 @@ from .logos import NONE_PATH, refresh_logo
 from .net import Fetcher, unreachable
 from .outcome import Outcome
 from .parse import Page
-from .records import _junk_narrative, _without, dump, is_homepage_record, load_program, narrative_from
+from .records import _junk_narrative, _without, dump, is_homepage_record, load_program, narrative_from, write_atomic
 from .render import render_gap_for
 from .text import bot_wall, clip, collapse, mostly_quoted, needs_render, searchable, still_quoted
 
@@ -136,9 +136,8 @@ def commit(outcomes: list[Outcome]) -> None:
     for outcome in outcomes:
         if outcome.logo:
             target, png = outcome.logo
-            target.parent.mkdir(parents=True, exist_ok=True)
             if not target.exists() or target.read_bytes() != png:
-                target.write_bytes(png)
+                write_atomic(target, png)
             old = outcome.old_logo
             # none.png is shared by every Program without a mark; replacing one Program's
             # placeholder must never delete it for the others.
@@ -153,7 +152,7 @@ def commit(outcomes: list[Outcome]) -> None:
             unchanged = _without(previous, ("checkedAt",)) == _without(outcome.program, ("checkedAt",))
             if unchanged and not outcome.stamped:
                 continue
-        outcome.path.write_text(dump(outcome.program))
+        write_atomic(outcome.path, dump(outcome.program))
 
 
 def merge_report(path, outcomes: list[Outcome], items: list[dict], header: dict) -> None:
@@ -168,8 +167,7 @@ def merge_report(path, outcomes: list[Outcome], items: list[dict], header: dict)
     document = {**header, "items": merged}
     if path.exists() and _without(json.loads(path.read_text()), ("checkedAt",)) == _without(document, ("checkedAt",)):
         return
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n")
+    write_atomic(path, json.dumps(document, indent=2, ensure_ascii=False) + "\n")
 
 
 def record_observations(outcomes: list[Outcome], now: datetime) -> None:

@@ -2,6 +2,11 @@
 
 A warm cache keeps reruns cheap. When a revalidated body has the same visible
 text as the stored body, the stored body is kept so extraction stays stable.
+
+An entry is a body file and a metadata file. The metadata names the body's sha256, so
+an entry whose two files come from different stores (a crash between the two replaces,
+or a concurrent store) loads as a miss instead of pairing a body with another body's
+validators.
 """
 
 from __future__ import annotations
@@ -9,6 +14,8 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+
+from .records import discard, publish, stage
 
 
 class HttpCache:
@@ -21,11 +28,14 @@ class HttpCache:
 
     def load(self, url: str, rendered: bool = False) -> dict | None:
         base = self.path_for(url, rendered)
-        meta_path, body_path = base.with_suffix(".json"), base.with_suffix(".body")
-        if not meta_path.exists() or not body_path.exists():
+        try:
+            record = json.loads(base.with_suffix(".json").read_text())
+            body = base.with_suffix(".body").read_bytes()
+        except (OSError, ValueError):
             return None
-        record = json.loads(meta_path.read_text())
-        record["body"] = body_path.read_bytes()
+        if record.get("sha256") != hashlib.sha256(body).hexdigest():
+            return None
+        record["body"] = body
         return record
 
     def store(
@@ -37,20 +47,30 @@ class HttpCache:
         last_modified: str | None,
         final_url: str,
         rendered: bool = False,
+        rendered_at: str | None = None,
     ) -> None:
+        """Stage body and metadata, then replace the body first and the metadata last."""
         base = self.path_for(url, rendered)
-        base.parent.mkdir(parents=True, exist_ok=True)
-        base.with_suffix(".body").write_bytes(body)
-        base.with_suffix(".json").write_text(
-            json.dumps(
-                {
-                    "url": url,
-                    "final_url": final_url,
-                    "content_type": content_type,
-                    "etag": etag,
-                    "last_modified": last_modified,
-                },
-                indent=2,
-            )
-            + "\n"
-        )
+        body_path, meta_path = base.with_suffix(".body"), base.with_suffix(".json")
+        meta = {
+            "url": url,
+            "final_url": final_url,
+            "content_type": content_type,
+            "etag": etag,
+            "last_modified": last_modified,
+            "sha256": hashlib.sha256(body).hexdigest(),
+        }
+        if rendered_at is not None:
+            meta["renderedAt"] = rendered_at
+        staged_body = stage(body_path, body)
+        try:
+            staged_meta = stage(meta_path, json.dumps(meta, indent=2) + "\n")
+        except BaseException:
+            discard(staged_body)
+            raise
+        try:
+            publish(staged_body, body_path)
+        except BaseException:
+            discard(staged_meta)
+            raise
+        publish(staged_meta, meta_path)

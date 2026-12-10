@@ -139,7 +139,7 @@ describeDb("accelerator read-path queries", () => {
         const before = await catalogueVersion();
         // Raw SQL, so nothing sets updated_at: it keeps whatever value it had.
         await fixture.db.execute(sql`
-            UPDATE accelerator_programs
+            UPDATE pdr_ai_v2_accelerator_programs
             SET program = jsonb_set(program, '{name}', '"Edited behind the importer"'),
                 content_hash = repeat('f', 64),
                 updated_at = updated_at

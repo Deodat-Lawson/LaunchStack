@@ -9,14 +9,14 @@
   "websiteUrl": "https://innovationlabs.harvard.edu/",
   "applyUrl": "https://innovationlabs.harvard.edu/labs/student-i-lab/apply",
   "description": {
-    "text": "Welcome to the Harvard Innovation Labs! Unprompted: This year's President's Innovation Challenge celebrates innovators who have the curiosity to imagine…",
+    "text": "Cheers to what you built this semester! From first ideas to first customers, this semester's founders hit milestones big and small. Take a look back at…",
     "sourceIds": [
       "homepage"
     ],
     "interpretation": true
   },
   "targetApplicants": {
-    "text": "Meet the 26 Harvard Alumni-Led Startups Selected for 2026–27 Launch Lab X Accelerator",
+    "text": "Explore 10 standout startup stories and 75+ milestones from Harvard Innovation Labs founders, including product launches, awards, customer growth, and funding.",
     "sourceIds": [
       "homepage"
     ],
@@ -34,8 +34,8 @@
       "id": "homepage",
       "url": "https://innovationlabs.harvard.edu/",
       "title": "Harvard Innovation Labs — visible page text",
-      "quote": "Harvard Innovation Labs Skip to content 2027 Harvard President's Innovation Challenge Students: Apply for our flagship venture competition by Dec. 08 Home Harvard Innovation Labs Search hil About ↓ Open menu for About About Us Explore Our Ecosystem Meet Our Team Visit Us Getting Started for Students Help Center + FAQs Labs + Programs ↓ Open menu for Labs + Programs Student i-lab Alumni Launch Lab Pagliuca Harvard Life Lab Climate Entrepreneurship Ventures ↓ Open menu for Ventures Select Venture Profiles Navab Social Impact Fellows Pagliuca Harvard Life Lab Residents President's Innovation Challenge Winners Member Directory (Login Required) Stories ↓ Open menu for Stories Latest News Press Mentions All Stories Events ↓ Open menu for Events Upcoming Events + Workshops President’s Innovation Challenge Resources ↓ Open menu for Resources Advising Expert Office Hours Innovation Resource Hub On-Demand Learning Navab Social Impact Fellowship Perks + Discounts Spaces + Studios Log In Welcome to the Harvard Innovation Labs! Unprompted: This year's President's Innovation Challenge celebrates innovators who have the curiosity to imagine something different, the conviction to pursue it, and the courage to begin. Confirm Eligibility + Apply Students from all 13 Harvard schools are invited to submit their boldest solutions to the world’s toughest challenges. What’s New Read All Stories Two",
-      "checkedAt": "2026-11-10T02:51:18.000Z"
+      "quote": "Harvard Innovation Labs Skip to content Home Harvard Innovation Labs Search hil About ↓ Open menu for About About Us Explore Our Ecosystem Meet Our Team Visit Us Getting Started for Students Help Center + FAQs Labs + Programs ↓ Open menu for Labs + Programs Student i-lab Alumni Launch Lab Pagliuca Harvard Life Lab Climate Entrepreneurship Ventures ↓ Open menu for Ventures Select Venture Profiles Navab Social Impact Fellows Pagliuca Harvard Life Lab Residents President's Innovation Challenge Winners Member Directory (Login Required) Stories ↓ Open menu for Stories Latest News Press Mentions All Stories Events ↓ Open menu for Events Upcoming Events + Workshops President’s Innovation Challenge Resources ↓ Open menu for Resources Advising Expert Office Hours Innovation Resource Hub On-Demand Learning Navab Social Impact Fellowship Perks + Discounts Spaces + Studios Log In Cheers to what you built this semester! From first ideas to first customers, this semester's founders hit milestones big and small. Take a look back at what i-lab innovators built, launched, and accomplished in 2026. Explore 2026 Milestones Gong-a-thon celebrations: because every milestone deserves a little noise. What’s New Read All Stories Announcing the 2026 Navab Social Impact Fellows 19 mission-driven ventures founded by Harvard students awarded $234,000 in non-dilutive funding in 2026. Dec 09, 2026 Fall",
+      "checkedAt": "2026-12-10T22:02:34.000Z"
     }
   ],
   "cycles": [

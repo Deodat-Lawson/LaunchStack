@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "checkedAt": "2026-12-10T22:02:34.000Z",
   "note": "A tag is present only where the named source quote supports it. Aliases are labels for the same tag, not extra claims. No tag is a company-fit score.",
   "tags": [
     {
@@ -4243,6 +4243,10 @@
           "sourceId": "check-page-8394eda182"
         },
         {
+          "programId": "griffiss-institute-certified-business-incubator-gi",
+          "sourceId": "homepage"
+        },
+        {
           "programId": "harvard-innovation-labs",
           "sourceId": "check-page-1d7fcccb2b"
         },
@@ -5053,10 +5057,6 @@
         {
           "programId": "launchvic",
           "sourceId": "check-page-fcf00352d2"
-        },
-        {
-          "programId": "launchvic",
-          "sourceId": "homepage"
         },
         {
           "programId": "lventure",
@@ -6005,10 +6005,6 @@
         {
           "programId": "nsf-i-corps-mid-south-region-hub",
           "sourceId": "check-page-e6b7f2c555"
-        },
-        {
-          "programId": "nsf-i-corps-mid-south-region-hub",
-          "sourceId": "homepage"
         },
         {
           "programId": "nsf-i-corps-southeast-region-hub",
@@ -11873,10 +11869,6 @@
         {
           "programId": "yes-delft",
           "sourceId": "check-page-fe2b363427"
-        },
-        {
-          "programId": "yes-delft",
-          "sourceId": "homepage"
         },
         {
           "programId": "zone-startups",
@@ -18905,6 +18897,10 @@
           "sourceId": "check-page-bdcfb2a60b"
         },
         {
+          "programId": "griffiss-institute-certified-business-incubator-gi",
+          "sourceId": "homepage"
+        },
+        {
           "programId": "harvard-innovation-labs",
           "sourceId": "check-page-00af24bfa9"
         },
@@ -19271,6 +19267,10 @@
         {
           "programId": "injini",
           "sourceId": "check-page-cf4079eed5"
+        },
+        {
+          "programId": "iterative",
+          "sourceId": "homepage"
         },
         {
           "programId": "kalaari",
@@ -23063,10 +23063,6 @@
         {
           "programId": "iterative",
           "sourceId": "check-page-f812889e4a"
-        },
-        {
-          "programId": "iterative",
-          "sourceId": "homepage"
         },
         {
           "programId": "kalaari",
@@ -32092,6 +32088,10 @@
           "sourceId": "check-page-e7b728854b"
         },
         {
+          "programId": "startup-bahrain",
+          "sourceId": "homepage"
+        },
+        {
           "programId": "startup-health",
           "sourceId": "check-page-09c8e307c0"
         },
@@ -35724,6 +35724,10 @@
           "sourceId": "check-page-8e15976258"
         },
         {
+          "programId": "startup-bahrain",
+          "sourceId": "homepage"
+        },
+        {
           "programId": "startup-energy-transition",
           "sourceId": "check-page-1137e0ee9c"
         },
@@ -37579,10 +37583,6 @@
         {
           "programId": "launchvic",
           "sourceId": "check-page-fcf00352d2"
-        },
-        {
-          "programId": "launchvic",
-          "sourceId": "homepage"
         },
         {
           "programId": "lightspeed",
@@ -79173,6 +79173,10 @@
           "sourceId": "check-page-f65a50471e"
         },
         {
+          "programId": "contrary",
+          "sourceId": "homepage"
+        },
+        {
           "programId": "copenhagen-fintech",
           "sourceId": "check-page-0a6b35b71d"
         },
@@ -82107,6 +82111,10 @@
         {
           "programId": "iterative",
           "sourceId": "check-page-fac9a042b6"
+        },
+        {
+          "programId": "iterative",
+          "sourceId": "homepage"
         },
         {
           "programId": "kalaari",
@@ -109319,10 +109327,6 @@
           "sourceId": "check-page-fcf00352d2"
         },
         {
-          "programId": "launchvic",
-          "sourceId": "homepage"
-        },
-        {
           "programId": "lightspeed",
           "sourceId": "check-page-408dc4a596"
         },
@@ -110610,6 +110614,10 @@
         {
           "programId": "harvard-innovation-labs",
           "sourceId": "check-page-c28dcc6d81"
+        },
+        {
+          "programId": "harvard-innovation-labs",
+          "sourceId": "homepage"
         },
         {
           "programId": "hax",
@@ -122097,10 +122105,6 @@
           "sourceId": "check-page-fcf00352d2"
         },
         {
-          "programId": "launchvic",
-          "sourceId": "homepage"
-        },
-        {
           "programId": "mars-discovery",
           "sourceId": "check-page-312a40ea96"
         },
@@ -124682,10 +124686,6 @@
         {
           "programId": "iterative",
           "sourceId": "check-page-f18f653a6c"
-        },
-        {
-          "programId": "iterative",
-          "sourceId": "homepage"
         },
         {
           "programId": "masschallenge",
@@ -131865,6 +131865,10 @@
           "sourceId": "check-page-a618ca25bb"
         },
         {
+          "programId": "iterative",
+          "sourceId": "homepage"
+        },
+        {
           "programId": "lightspeed",
           "sourceId": "check-page-f05d0750bc"
         },
@@ -132139,10 +132143,6 @@
         {
           "programId": "yes-delft",
           "sourceId": "check-page-7b262fdbc1"
-        },
-        {
-          "programId": "yes-delft",
-          "sourceId": "homepage"
         },
         {
           "programId": "z-fellows",
@@ -160239,6 +160239,10 @@
           "sourceId": "check-page-f96fb926d7"
         },
         {
+          "programId": "iterative",
+          "sourceId": "homepage"
+        },
+        {
           "programId": "launchvic",
           "sourceId": "check-page-260e6bd9c9"
         },
@@ -162970,6 +162974,10 @@
         {
           "programId": "insight-partners",
           "sourceId": "check-page-74bf2448b2"
+        },
+        {
+          "programId": "iterative",
+          "sourceId": "homepage"
         },
         {
           "programId": "lifesciky",

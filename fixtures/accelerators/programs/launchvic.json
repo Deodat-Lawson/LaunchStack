@@ -9,14 +9,14 @@
   "websiteUrl": "https://launchvic.org/",
   "applyUrl": "https://launchvic.org/",
   "description": {
-    "text": "Breakthrough Victoria and LaunchVic are now Innovation Victoria",
+    "text": "LaunchVic funds some of Australia’s best accelerator programs to operate in Victoria and support local founders.",
     "sourceIds": [
       "homepage"
     ],
     "interpretation": true
   },
   "targetApplicants": {
-    "text": "Whether you’re an innovator, founder, researcher, company, investor, industry partner or ecosystem partner, explore the opportunities, information and resources available below.",
+    "text": "LaunchVic funds some of Australia’s best accelerator programs to operate in Victoria and support local founders.",
     "sourceIds": [
       "homepage"
     ],
@@ -27,15 +27,15 @@
       "id": "official-logo",
       "url": "https://launchvic.org/",
       "title": "LaunchVic — official mark on the retrieved page",
-      "quote": "https://www.innovationvictoria.com/_next/static/media/Victoria-State-Gov-logo-white.4903f16d.png",
-      "checkedAt": "2026-12-10T22:02:34.000Z"
+      "quote": "https://assets.launchvic.org/app/uploads/2022/11/16165418/Full-White.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
     },
     {
       "id": "homepage",
       "url": "https://launchvic.org/",
       "title": "LaunchVic — visible page text",
-      "quote": "Innovation Victoria | Welcome | Innovation Victoria Skip to navigation Skip to content LATEST NEWS: Innovation Victoria announces additional $10 million for the Alice Anderson Fund Primary navigation About Team News Pathways Get Started Programs Funding Contact Welcome to Innovation Victoria Breakthrough Victoria and LaunchVic are now Innovation Victoria Breakthrough Victoria and LaunchVic have combined to form Innovation Victoria, bringing our expertise, investment and support into one integrated organisation for Victoria’s innovation ecosystem. The programs, funding opportunities, investments and support previously available through Breakthrough Victoria and LaunchVic continue through Innovation Victoria. Whether you’re an innovator, founder, researcher, company, investor, industry partner or ecosystem partner, explore the opportunities, information and resources available below. Find what you're looking for Get started Find out how Innovation Victoria works with founders and businesses at different stages of their journey, from early ideas and commercialisation through to growth and scale. Programs Explore programs and initiatives designed to build capability, connect founders and investors, and help Victorian businesses grow. Funding Discover investment opportunities available from Innovation Victoria, our connected funds and university partners through the University",
-      "checkedAt": "2026-12-10T22:02:34.000Z"
+      "quote": "Home | LaunchVic LaunchVic is now Innovation Victoria Explore innovationvictoria.com Startup Ecosystem About the Ecosystem Sector Analysis Startup Database Explore the ecosystem Startup Investors Accelerator & Pre Accelerators Universities Co-Working Spaces & Labs Government Partners Community Groups Research & Insights Ecosystem Reports Industry Insights For Startups Get Started Programs for New Startups CivVic Labs Innovation Challenge Grow Your Startup Product-Market Fit Get Ready for Investment Programs for Growing Startups Scale your Startup Build Your Team Enter New Markets Preparing for an Exit Programs for Scaling Startups 30X30 Scaleup Program Basecamp Startup Program Fund your Startup Types of Funding The Alice Anderson Fund Find an Investor Community Events & Networking Program Finder Community Groups Coworking Spaces & Labs Resources for Founders Success Stories Frequently Asked Questions Startup Glossary Investor Insights For Investors For Individual Investors Get started in Victoria Investor Education Connect with Funds & Angel Networks Find Investable Startups For Funds & Angel Networks Support available Fund & Angel Directory Startup Database Co-Investment Opportunities The Alice Anderson Fund For Programs Support for Programs LaunchVic Program Strategy Grants for Programs Explore Active Programs Find Program Participants Professional Development Join the",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
     }
   ],
   "cycles": [

@@ -1,46 +1,39 @@
 {
-  "checkedAt": "2026-12-10T22:02:34.000Z",
+  "checkedAt": "2026-11-17T00:44:46.000Z",
   "items": [
     {
       "programId": "500-global",
       "evidenceId": "flagship",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "500-global",
       "evidenceId": "homepage",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "500-global",
       "evidenceId": "official-logo",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "a16z-speedrun",
       "evidenceId": "sr-apply-window",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-17T00:44:46.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "a16z-speedrun",
       "evidenceId": "sr-faq-incorporation",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
-      "detail": "The stored excerpt is no longer on the page. It was not replaced."
-    },
-    {
-      "programId": "a16z-speedrun",
-      "evidenceId": "sr-form-markup",
-      "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-17T00:44:46.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
@@ -61,42 +54,35 @@
       "programId": "alchemist",
       "evidenceId": "flagship",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "alchemist",
       "evidenceId": "homepage",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "antler",
       "evidenceId": "antler-cohort-dates",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
-      "detail": "The stored excerpt is no longer on the page. It was not replaced."
-    },
-    {
-      "programId": "antler",
-      "evidenceId": "antler-homepage",
-      "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "antler",
       "evidenceId": "antler-public-form",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "antler",
       "evidenceId": "official-logo",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
@@ -124,35 +110,35 @@
       "programId": "creative-destruction-lab",
       "evidenceId": "official-logo",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "entrepreneurs-first",
       "evidenceId": "ef-apply-hub",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "entrepreneurs-first",
       "evidenceId": "ef-bangalore-page",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "entrepreneurs-first",
       "evidenceId": "ef-bridge-page",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "entrepreneurs-first",
       "evidenceId": "official-logo",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
@@ -166,21 +152,21 @@
       "programId": "founder-institute",
       "evidenceId": "dc-program",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-17T00:44:46.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "founder-institute",
       "evidenceId": "homepage",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-17T00:44:46.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "founder-institute",
       "evidenceId": "official-logo",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-17T00:44:46.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
@@ -201,14 +187,14 @@
       "programId": "gener8tor",
       "evidenceId": "investment",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "gener8tor",
       "evidenceId": "official-logo",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
@@ -299,35 +285,28 @@
       "programId": "south-park-commons",
       "evidenceId": "official-logo",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
-      "detail": "The stored excerpt is no longer on the page. It was not replaced."
-    },
-    {
-      "programId": "startx",
-      "evidenceId": "homepage",
-      "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "techstars",
       "evidenceId": "homepage",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "techstars",
       "evidenceId": "official-logo",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {
       "programId": "techstars-london",
       "evidenceId": "london-schedule",
       "outcome": "stale",
-      "checkedAt": "2026-12-10T22:02:34.000Z",
+      "checkedAt": "2026-11-16T23:23:28.000Z",
       "detail": "The stored excerpt is no longer on the page. It was not replaced."
     },
     {

@@ -3,7 +3,7 @@
   "id": "fishburners",
   "name": "Fishburners",
   "logo": {
-    "path": "/accelerators/logos/fishburners.png",
+    "path": "/accelerators/logos/none.png",
     "sourceId": "official-logo"
   },
   "websiteUrl": "https://fishburners.org/",
@@ -27,8 +27,8 @@
       "id": "official-logo",
       "url": "https://fishburners.org/",
       "title": "Fishburners — no rule-validated official mark",
-      "quote": "https://framerusercontent.com/images/tyubkAqf0gYJDwxOA3sbcTwAoM.svg",
-      "checkedAt": "2026-12-10T22:02:34.000Z"
+      "quote": "no-validated-logo",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
     },
     {
       "id": "homepage",

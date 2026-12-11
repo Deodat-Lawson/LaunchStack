@@ -4,6 +4,7 @@ import { createShortlistLearner } from "./learn";
 import type { FitVerdict } from "./semantic";
 import {
     fillShortlist,
+    UnansweredFitCheckError,
     KEPT_VERDICT_DAYS,
     LEARNING_ROUND,
     researchVerdictKey,
@@ -283,12 +284,14 @@ describe("fillShortlist with the fixed ranking", () => {
         expect(result.kept).toBe(0);
     });
 
-    it("keeps a company the judge did not answer for", async () => {
+    it("does not keep a company the judge did not answer for, and stops as incomplete", async () => {
         const { judge } = judgeBy(id => (id === "c1" ? undefined : false));
         const result = await fillShortlist({ queue: candidates(4), wanted: 2, judge });
-        expect(result.kept).toBe(1);
+        expect(result.kept).toBe(0);
         expect(result.verdicts.has("c1")).toBe(false);
-        expect(result.checked).toContain("c1");
+        expect(result.checked).not.toContain("c1");
+        expect(result.unanswered).toEqual(["c1"]);
+        expect(result.error).toBeInstanceOf(UnansweredFitCheckError);
     });
 
     it("keeps what it saw when a round fails", async () => {
@@ -388,9 +391,12 @@ describe("fillShortlist with a learner", () => {
             return id === unanswered ? undefined : fits(id);
         });
         const result = await fillShortlist({ queue, wanted: 3, judge, learner, maxChecks: 10 });
-        expect(result.checked[0]).toBe(unanswered);
+        // Not judged is not checked: it is reported, and the check stops as incomplete.
+        expect(result.unanswered).toEqual([unanswered]);
+        expect(result.checked).not.toContain(unanswered);
         expect(result.verdicts.has(unanswered!)).toBe(false);
-        expect(learner.learnedFrom).toBe(result.checked.length - 1);
+        expect(result.error).toBeInstanceOf(UnansweredFitCheckError);
+        expect(learner.learnedFrom).toBe(result.checked.length);
     });
 
     it("goes on down the fixed order when the learner has nobody to offer", async () => {

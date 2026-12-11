@@ -170,7 +170,11 @@ export interface FillShortlistArgs {
     queue: readonly ShortlistCandidate[];
     /** Places on the shortlist. */
     wanted: number;
-    /** One round of fit checks. An id it leaves out was not judged, and stays in. */
+    /**
+     * One round of fit checks. An id it leaves out was not judged: it is not
+     * counted as checked or kept, and the check stops there as incomplete
+     * (`unanswered`, `error`), as it does when the call fails.
+     */
     judge: (batch: ShortlistCandidate[]) => Promise<Map<string, FitVerdict>>;
     /**
      * Verdicts already in hand, by id (`standingVerdict`). Such a company is
@@ -211,20 +215,31 @@ export interface FillShortlistResult {
     known: string[];
     /** The verdicts that came back from `judge`, by id. Those in hand are the caller's own. */
     verdicts: Map<string, FitVerdict>;
-    /**
-     * Companies with no "no": judged a fit, now or by a verdict in hand, or
-     * asked about and not answered for.
-     */
+    /** Companies judged a fit, now or by a verdict in hand. */
     kept: number;
     /** Rounds `judge` was asked. A round of nothing but verdicts in hand is not one. */
     rounds: number;
     /** Set when a round failed: everything seen before it stands. */
     error?: unknown;
     /**
+     * Companies put to `judge` that came back without a verdict (an answer cut
+     * short, ids rewritten). Not in `checked`: nobody read them. Any here also
+     * sets `error`, so the check reads as incomplete, never as a clean pass.
+     */
+    unanswered: string[];
+    /**
      * Set when the learner had nobody to offer while companies were still
      * waiting (numbers it could not rank): the fixed order took over from there.
      */
     learnerQuit?: boolean;
+}
+
+/** The fit check answered for only part of a round: the rest were not judged. */
+export class UnansweredFitCheckError extends Error {
+    constructor(readonly count: number) {
+        super(`The fit check gave no verdict on ${count} compan${count === 1 ? "y" : "ies"}`);
+        this.name = "UnansweredFitCheckError";
+    }
 }
 
 export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortlistResult> {
@@ -236,6 +251,7 @@ export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortl
     const result: FillShortlistResult = {
         checked: [],
         known: [],
+        unanswered: [],
         verdicts: new Map(),
         kept: 0,
         rounds: 0,
@@ -272,14 +288,9 @@ export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortl
         return downTheQueue(count);
     };
     /** What a verdict does to the list and to the learner, whoever gave it. */
-    const settle = (index: number, verdict: FitVerdict | undefined): void => {
-        if (verdict && !verdict.fit) {
-            learner?.observe(index, false);
-            return;
-        }
-        result.kept += 1;
-        if (verdict) learner?.observe(index, true);
-        else learner?.skip(index);
+    const settle = (index: number, verdict: FitVerdict): void => {
+        learner?.observe(index, verdict.fit);
+        if (verdict.fit) result.kept += 1;
     };
 
     try {
@@ -315,9 +326,16 @@ export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortl
                         continue;
                     }
                     if (!answers) continue;
-                    result.checked.push(candidate.id);
                     const verdict = answers.get(candidate.id);
-                    if (verdict) result.verdicts.set(candidate.id, verdict);
+                    if (!verdict) {
+                        // Not judged: neither a yes nor a check. Its place
+                        // stays open, and the learner hears nothing of it.
+                        result.unanswered.push(candidate.id);
+                        learner?.skip(index);
+                        continue;
+                    }
+                    result.checked.push(candidate.id);
+                    result.verdicts.set(candidate.id, verdict);
                     settle(index, verdict);
                 }
             };
@@ -333,6 +351,8 @@ export async function fillShortlist(args: FillShortlistArgs): Promise<FillShortl
                 result.rounds += 1;
             }
             settleRound(answers);
+            if (result.unanswered.length > 0)
+                throw new UnansweredFitCheckError(result.unanswered.length);
         }
     } catch (error) {
         result.error = error;

@@ -123,7 +123,9 @@ describe("the fit check's prompt", () => {
         expect(prompt).toContain("Who the seller wants: Cafés that would buy coffee");
         expect(prompt).toContain("Where the seller wants them: Baltimore, United States");
         expect(prompt).toContain("We sell wholesale to independent cafés.");
-        expect(prompt).toContain("- id k1: Bean There. Coffee shop");
-        expect(prompt).toContain("- id k2: Mango. AI notes");
+        expect(prompt).toContain('"id": "k1"');
+        expect(prompt).toContain('"text": "Bean There. Coffee shop"');
+        expect(prompt).toContain('"id": "k2"');
+        expect(prompt).toContain('"text": "Mango. AI notes"');
     });
 });

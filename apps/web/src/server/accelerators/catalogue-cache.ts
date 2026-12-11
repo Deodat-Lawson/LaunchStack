@@ -1,14 +1,19 @@
-import type { CatalogueProgram } from "@launchstack/pipelines/accelerators";
-import { catalogueVersion, listCatalogue } from "@launchstack/pipelines/accelerators/db";
+import { fitInputHash, type CatalogueProgram } from "@launchstack/pipelines/accelerators";
+import {
+    catalogueVersion,
+    listCatalogue,
+    listFitInputVersions,
+} from "@launchstack/pipelines/accelerators/db";
 
 import { loadProgramDetails } from "./details";
 
 /**
  * The public catalogue and the details map computed from the dossiers: the same for every
- * company, so it can be shared. Nothing per company belongs here.
+ * company, so it can be shared. Nothing per company belongs here. `fitHash` is what a
+ * saved fit's `programHash` must equal to be current (`fitInputHash`).
  */
 type Cached = {
-    catalogue: { program: CatalogueProgram; contentHash: string }[];
+    catalogue: { program: CatalogueProgram; contentHash: string; fitHash: string }[];
     details: Awaited<ReturnType<typeof loadProgramDetails>>;
 };
 
@@ -36,7 +41,16 @@ export async function getCatalogue(): Promise<Cached> {
 }
 
 async function rebuild(key: string): Promise<Cached> {
-    const [catalogue, details] = await Promise.all([listCatalogue(), loadProgramDetails()]);
+    const [programs, details, versions] = await Promise.all([
+        listCatalogue(),
+        loadProgramDetails(),
+        listFitInputVersions(),
+    ]);
+    const catalogue = programs.map(({ program, contentHash }) => ({
+        program,
+        contentHash,
+        fitHash: fitInputHash(contentHash, versions.get(program.id)),
+    }));
     const value = { catalogue, details };
     // An import may have landed while the data was read. Saved data must belong to its key,
     // so it is kept only when the version is unchanged after the read as well as before it;

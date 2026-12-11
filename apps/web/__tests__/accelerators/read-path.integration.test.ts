@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { configureDatabase, createDb, type Db } from "@launchstack/store/client";
 import { company } from "@launchstack/store/schema";
@@ -11,20 +11,26 @@ import {
     FIT_RUBRIC_VERSION,
     type CatalogueProgram,
     type FitAssessmentV1,
+    type PastCompany,
 } from "@launchstack/pipelines/accelerators";
 import { loadPublishedCatalogue } from "@launchstack/pipelines/accelerators/catalogue";
 import {
     catalogueVersion,
     getCompanyMatch,
     importCatalogue,
+    importPortfolioCompanies,
     importProgramIntelligence,
     listCatalogue,
     listCatalogueByIds,
     listCompanyMatches,
+    listFitInputVersions,
+    listPortfolioFingerprints,
     listProgramIntelligence,
     listProgramIntelligenceByIds,
     saveCompanyMatches,
+    savePortfolioEmbeddings,
 } from "@launchstack/pipelines/accelerators/db";
+import { acceleratorPortfolioCompanies } from "@launchstack/pipelines/accelerators/schema";
 
 import {
     createFounderWeeklyReviewTestDatabase,
@@ -148,6 +154,72 @@ describeDb("accelerator read-path queries", () => {
         const after = await catalogueVersion();
         expect(after.programs.changedAt).toEqual(before.programs.changedAt);
         expect(after.programs.fingerprint).not.toEqual(before.programs.fingerprint);
+    });
+
+    it("versions each Program's embedded past companies, and moves the catalogue version on any portfolio write", async () => {
+        const [a, b] = IDS;
+        const past: PastCompany = {
+            id: `${a}:fixture-co`,
+            programId: a,
+            slug: "fixture-co",
+            externalId: "fixture-co",
+            name: "Fixture Co",
+            formerNames: [],
+            batch: "Winter 2020",
+            batchStartsOn: "2020-01-01",
+            oneLiner: "Software for growing companies.",
+            description: null,
+            industries: [],
+            tags: [],
+            location: null,
+            regions: [],
+            status: "Active",
+            teamSize: null,
+            website: null,
+            profileUrl: null,
+            sourceUrl: "https://example.com/fixture-co",
+        };
+        const [dossierA, dossierB] = await listProgramIntelligenceByIds([a, b]);
+        try {
+            const v1 = await catalogueVersion();
+            await importPortfolioCompanies(a, [past]);
+            const v2 = await catalogueVersion();
+            expect(v2.portfolio).not.toEqual(v1.portfolio);
+            expect(v2.programs).toEqual(v1.programs);
+            // Not embedded yet, so grading cannot compare it.
+            expect((await listFitInputVersions([a])).get(a)).toEqual({
+                dossierHash: dossierA!.contentHash,
+                portfolioHash: null,
+            });
+
+            await savePortfolioEmbeddings([
+                {
+                    id: past.id,
+                    embedding: Array.from({ length: 1536 }, (_, i) => (i % 8) / 8),
+                    embeddingHash: "e".repeat(64),
+                },
+            ]);
+            const v3 = await catalogueVersion();
+            expect(v3.portfolio).not.toEqual(v2.portfolio);
+            const embedded = (await listFitInputVersions([a])).get(a)!.portfolioHash;
+            expect(embedded).toMatch(/^[a-f0-9]{32}$/);
+            expect(await listPortfolioFingerprints()).toEqual(new Map([[a, embedded]]));
+
+            // A changed record keeps its embedding but changes what grading compares.
+            await importPortfolioCompanies(a, [{ ...past, name: "Fixture Co (renamed)" }]);
+            expect((await catalogueVersion()).portfolio).not.toEqual(v3.portfolio);
+            expect((await listFitInputVersions([a])).get(a)!.portfolioHash).not.toBe(embedded);
+
+            // Only the requested Programs; one with neither a dossier nor past companies is absent.
+            expect(await listFitInputVersions([b, "missing"])).toEqual(
+                new Map([[b, { dossierHash: dossierB!.contentHash, portfolioHash: null }]])
+            );
+            expect(await listFitInputVersions([])).toEqual(new Map());
+        } finally {
+            await fixture.db
+                .delete(acceleratorPortfolioCompanies)
+                .where(eq(acceleratorPortfolioCompanies.programId, a));
+        }
     });
 
     it("reads one company's fit for one Program, and null for another company", async () => {

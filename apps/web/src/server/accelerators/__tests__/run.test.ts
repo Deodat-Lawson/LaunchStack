@@ -5,6 +5,7 @@ import {
     CatalogueProgramSchema,
     FIT_DIMENSION_KEYS,
     FIT_RUBRIC_VERSION,
+    fitInputHash,
     hashProfile,
     hashValue,
     MAX_PROGRAMS_PER_RUN,
@@ -17,6 +18,8 @@ import type { OrgProfile, ProposalPorts } from "@launchstack/pipelines/proposals
 const mockCatalogue = jest.fn();
 const mockDossiers = jest.fn();
 const mockSave = jest.fn();
+/** Program id → fingerprint of its embedded past companies. */
+const mockPortfolioFingerprints = jest.fn();
 const mockCatalogueByIds = jest.fn(async (ids: readonly string[]) =>
     ((await mockCatalogue()) as { program: { id: string } }[]).filter(entry =>
         ids.includes(entry.program.id)
@@ -28,6 +31,7 @@ jest.mock("@launchstack/pipelines/accelerators/db", () => ({
         ((await mockDossiers()) as { dossier: { programId: string } }[]).filter(entry =>
             ids.includes(entry.dossier.programId)
         ),
+    listPortfolioFingerprints: (ids: readonly string[]) => mockPortfolioFingerprints(ids),
     saveCompanyMatches: (...args: unknown[]) => mockSave(...args),
 }));
 const mockProfile = jest.fn();
@@ -101,7 +105,12 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockCatalogue.mockResolvedValue([{ program, contentHash: hashValue(program) }]);
     mockDossiers.mockResolvedValue([]);
+    mockPortfolioFingerprints.mockResolvedValue(new Map());
     mockProfile.mockResolvedValue(profile);
+    // Every row is written unless a test fences some out.
+    mockSave.mockImplementation(async (_company, _hash, results: { programId: string }[]) =>
+        results.map(result => result.programId)
+    );
 });
 
 /** A model answer: sector rated with evidence, everything else unknown. */
@@ -200,7 +209,7 @@ it("completes the assessment by rubric rule and saves the batch under the curren
     expect(results).toEqual([
         {
             programId: program.id,
-            programHash: hashValue(program),
+            programHash: fitInputHash(hashValue(program), undefined),
             assessment: expect.objectContaining({
                 rubricVersion: FIT_RUBRIC_VERSION,
                 eligibility: { status: "unknown", note: "Incorporation is not stated." },
@@ -250,6 +259,28 @@ it("grades portfolio for a Supported Program from its nearest past companies", a
         evidence: { sourceIds: [], companyEvidenceIds: [3] },
     });
     expect(results[0].assessment.dimensions.portfolio.evidence.portfolioCompanies).toHaveLength(2);
+});
+
+it("saves each result under the hash of its catalogue row and the portfolio it was graded from", async () => {
+    const [a, b] = catalogueOf(["program-a", "program-b"]);
+    mockCatalogue.mockResolvedValue([a, b]);
+    mockPortfolioFingerprints.mockResolvedValue(new Map([["program-b", "portfolio-b"]]));
+    const { deps } = answering();
+    await scoreProgramBatch(COMPANY, ["program-a", "program-b"], deps);
+    expect(mockPortfolioFingerprints).toHaveBeenCalledWith(["program-a", "program-b"]);
+    const [, , results] = mockSave.mock.calls[0]!;
+    expect(
+        (results as { programId: string; programHash: string }[]).map(
+            ({ programId, programHash }) => [programId, programHash]
+        )
+    ).toEqual([
+        ["program-a", fitInputHash(a!.contentHash, undefined)],
+        [
+            "program-b",
+            fitInputHash(b!.contentHash, { dossierHash: null, portfolioHash: "portfolio-b" }),
+        ],
+    ]);
+    expect(fitInputHash(b!.contentHash, undefined)).not.toBe(results[1].programHash);
 });
 
 it("looks up past companies before any model call, so an embedding outage costs nothing", async () => {
@@ -353,6 +384,63 @@ it("checks access before grading and again before saving", async () => {
     await expect(scoreProgramBatch(COMPANY, [program.id], deps)).rejects.toBe(lost);
     expect(mockProfile).not.toHaveBeenCalled();
     expect(structured).not.toHaveBeenCalled();
+});
+
+const stopped = new Error("step cancelled");
+
+it("stops before any model call once the step is cancelled or out of time, saving nothing", async () => {
+    const controller = new AbortController();
+    controller.abort(stopped);
+    const { deps, structured } = answering(goodAnswer, { signal: controller.signal });
+    await expect(scoreProgramBatch(COMPANY, [program.id], deps)).rejects.toBe(stopped);
+    expect(structured).not.toHaveBeenCalled();
+    expect(mockSave).not.toHaveBeenCalled();
+});
+
+it("makes no one-Program retry and saves nothing when stopped during the batch call", async () => {
+    mockCatalogue.mockResolvedValue(catalogueOf(["alpha", "beta"]));
+    const controller = new AbortController();
+    const { deps, structured } = answering(
+        id =>
+            id === "beta"
+                ? modelAnswer({ sourceIds: [program.sources[0]!.id], companyEvidenceIds: [] })
+                : goodAnswer(),
+        { signal: controller.signal }
+    );
+    // The batch answer fails validation, which would otherwise retry each Program.
+    const ask = structured.getMockImplementation()!;
+    structured.mockImplementation(async (...args) => {
+        controller.abort(stopped);
+        return ask(...args);
+    });
+    await expect(scoreProgramBatch(COMPANY, ["alpha", "beta"], deps)).rejects.toBe(stopped);
+    expect(structured).toHaveBeenCalledTimes(1);
+    expect(mockSave).not.toHaveBeenCalled();
+});
+
+it("saves nothing when stopped after grading", async () => {
+    const controller = new AbortController();
+    const { deps, structured, assertAccess } = answering(goodAnswer, {
+        signal: controller.signal,
+    });
+    assertAccess.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => {
+        controller.abort(stopped);
+    });
+    await expect(scoreProgramBatch(COMPANY, [program.id], deps)).rejects.toBe(stopped);
+    expect(structured).toHaveBeenCalledTimes(1);
+    expect(mockSave).not.toHaveBeenCalled();
+});
+
+it("counts as scored only the Programs actually written, not those a newer run kept", async () => {
+    mockCatalogue.mockResolvedValue(catalogueOf(["alpha", "beta", "gamma"]));
+    mockSave.mockResolvedValueOnce(["alpha", "gamma"]);
+    const { deps } = answering();
+    expect(await scoreProgramBatch(COMPANY, ["alpha", "beta", "gamma"], deps)).toEqual({
+        scored: ["alpha", "gamma"],
+        notAssessed: [],
+    });
+    const [, , results] = mockSave.mock.calls[0]!;
+    expect(results).toHaveLength(3);
 });
 
 it.each([null, { ...profile, evidence: [] }])(
@@ -460,4 +548,8 @@ it("sends structured dossier facts and lets the model cite their evidence", asyn
     expect(sent.programs[0]!.evidence.map(item => item.id)).toEqual(["check-deal-1"]);
     const [, , results] = mockSave.mock.calls[0]!;
     expect(results[0].assessment.dimensions.sector.evidence.sourceIds).toEqual(["check-deal-1"]);
+    // The dossier it was graded from is part of the saved hash.
+    expect(results[0].programHash).toBe(
+        fitInputHash(hashValue(program), { dossierHash: "x", portfolioHash: null })
+    );
 });

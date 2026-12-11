@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { hashValue } from "./hash";
 import { IdSchema } from "./types";
 
 /**
@@ -292,6 +293,30 @@ export interface FitBasis {
     programHash: string;
     rubricVersion: string | null;
     checkedAt: string;
+}
+
+/** The imported data, beyond the catalogue row, that a Program's fit is graded from. */
+export interface FitInputVersions {
+    /** The dossier's `contentHash`; null when the Program has none. */
+    dossierHash: string | null;
+    /** Fingerprint of the embedded past companies the portfolio dimension compares; null when none. */
+    portfolioHash: string | null;
+}
+
+/**
+ * The `programHash` a fit result is saved with and compared against: everything about
+ * the Program that grading reads. A changed catalogue row, an imported dossier, or a
+ * newly collected or re-embedded portfolio therefore makes a saved result out of date
+ * (`program_changed`). `undefined` means neither a dossier nor a portfolio.
+ * Results saved while this was the catalogue `contentHash` alone read out of date once;
+ * that one re-score is accepted.
+ */
+export function fitInputHash(contentHash: string, versions: FitInputVersions | undefined): string {
+    return hashValue({
+        program: contentHash,
+        dossier: versions?.dossierHash ?? null,
+        portfolio: versions?.portfolioHash ?? null,
+    });
 }
 
 /**

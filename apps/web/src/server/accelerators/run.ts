@@ -5,6 +5,7 @@ import {
     FIT_DIMENSION_KEYS,
     FIT_RUBRIC_VERSION,
     FitAssessmentV1Schema,
+    fitInputHash,
     hashProfile,
     MAX_PROGRAMS_PER_RUN,
     portfolioDimension,
@@ -17,6 +18,7 @@ import {
 } from "@launchstack/pipelines/accelerators";
 import {
     listCatalogueByIds,
+    listPortfolioFingerprints,
     listProgramIntelligenceByIds,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
@@ -258,6 +260,8 @@ export interface ScoreBatchDeps {
     assertAccess: () => Promise<void>;
     /** When the scoring run started; saved results from an older run never replace newer ones. */
     checkedAt?: Date;
+    /** Aborts on cancel or at the step's deadline: no further model call, and nothing is saved. */
+    signal?: AbortSignal;
     /** Injectable so grading does not depend on where past-company data lives. */
     portfolioFor?: (companyId: bigint, profile: OrgProfile) => PortfolioEvidenceLookup;
 }
@@ -268,7 +272,9 @@ export interface ScoreBatchDeps {
  * The portfolio lookup runs before any model call, so an embedding outage fails the
  * batch before paid work. A Program the model cannot assess validly is left out
  * rather than failing the batch. Access is checked before grading and again before
- * saving.
+ * saving; an aborted `signal` stops before each model call and before saving.
+ * A Program whose stored result came from a newer run keeps it and is in neither
+ * list, like a Program this batch never reached.
  */
 export async function scoreProgramBatch(
     companyId: bigint,
@@ -288,13 +294,16 @@ export async function scoreProgramBatch(
     const asked = Array.isArray(programIds)
         ? programIds.filter((id): id is string => typeof id === "string")
         : [];
-    const [catalogue, dossiers] = await Promise.all([
+    const [catalogue, dossiers, portfolios] = await Promise.all([
         listCatalogueByIds(asked),
         listProgramIntelligenceByIds(asked),
+        // Read before the portfolio lookups below: a portfolio that changes during grading
+        // leaves the saved hash behind it, so the result reads out of date, never falsely current.
+        listPortfolioFingerprints(asked),
     ]);
     const ids = validateProgramIds(programIds, new Set(catalogue.map(({ program }) => program.id)));
     const byId = new Map(catalogue.map(entry => [entry.program.id, entry]));
-    const dossierOf = new Map(dossiers.map(({ dossier }) => [dossier.programId, dossier]));
+    const dossierOf = new Map(dossiers.map(row => [row.dossier.programId, row]));
     const selected = ids.map(id => byId.get(id)!);
 
     const portfolio = (deps.portfolioFor ?? portfolioEvidenceFor)(companyId, profile);
@@ -311,7 +320,10 @@ export async function scoreProgramBatch(
         : z.array(z.string()).length(0);
     const prepared = new Map(
         selected.map(entry => {
-            const { payload, evidenceIds } = programPayload(entry, dossierOf.get(entry.program.id));
+            const { payload, evidenceIds } = programPayload(
+                entry,
+                dossierOf.get(entry.program.id)?.dossier
+            );
             const citable = [...entry.program.sources.map(source => source.id), ...evidenceIds] as [
                 string,
                 ...string[],
@@ -374,6 +386,8 @@ export async function scoreProgramBatch(
                     .strict(),
             })
             .strict();
+        // The model call takes no signal, so a stopped step makes no further call.
+        deps.signal?.throwIfAborted();
         const { result } = await deps.ports.structured(
             "acceleratorScore",
             outputSchema,
@@ -436,7 +450,12 @@ export async function scoreProgramBatch(
                 eligibility: output.eligibility,
                 dimensions: { ...graded, portfolio: portfolioOf.get(program.id) },
             });
-            return [{ programId: program.id, programHash: contentHash, assessment }];
+            // Saved with the hash of what was graded: catalogue row, dossier and portfolio.
+            const programHash = fitInputHash(contentHash, {
+                dossierHash: dossierOf.get(program.id)?.contentHash ?? null,
+                portfolioHash: portfolios.get(program.id) ?? null,
+            });
+            return [{ programId: program.id, programHash, assessment }];
         } catch (error) {
             console.warn(`[accelerators] ${program.id} not assessed:`, error);
             return [];
@@ -445,10 +464,15 @@ export async function scoreProgramBatch(
 
     // Gate the write as well as grading, using current membership.
     await deps.assertAccess();
-    if (results.length) await saveCompanyMatches(companyId, profileHash, results, deps.checkedAt);
-    const scored = new Set(results.map(result => result.programId));
+    deps.signal?.throwIfAborted();
+    const written = new Set(
+        results.length
+            ? await saveCompanyMatches(companyId, profileHash, results, deps.checkedAt)
+            : []
+    );
+    const assessed = new Set(results.map(result => result.programId));
     return {
-        scored: ids.filter(id => scored.has(id)),
-        notAssessed: ids.filter(id => !scored.has(id)),
+        scored: ids.filter(id => written.has(id)),
+        notAssessed: ids.filter(id => !assessed.has(id)),
     };
 }

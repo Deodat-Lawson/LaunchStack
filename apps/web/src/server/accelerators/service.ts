@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 
 import {
     AcceleratorError,
+    fitInputHash,
     hashProfile,
     programFit,
     type CatalogueProgram,
@@ -14,6 +15,7 @@ import {
     getCompanyMatch,
     listCatalogue,
     listCompanyMatches,
+    listFitInputVersions,
 } from "@launchstack/pipelines/accelerators/db";
 import type { OrgProfile } from "@launchstack/pipelines/proposals";
 import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
@@ -85,13 +87,20 @@ async function loadFitContext(
     };
 }
 
-/** One Program and its saved fit, as the browser receives it. */
+/**
+ * One Program and its saved fit, as the browser receives it. `fitHash` is the Program's
+ * `fitInputHash`, which the saved result's `programHash` must equal to be current.
+ */
 function programView(
-    { program, contentHash }: { program: CatalogueProgram; contentHash: string },
+    {
+        program,
+        contentHash,
+        fitHash,
+    }: { program: CatalogueProgram; contentHash: string; fitHash: string },
     saved: StoredFit | null,
     fit: { profileHash: string | null; restricted: boolean }
 ): ProgramView {
-    const view = programFit(saved, { profileHash: fit.profileHash, programHash: contentHash });
+    const view = programFit(saved, { profileHash: fit.profileHash, programHash: fitHash });
     const fromShared = !saved || saved.profileHash === fit.profileHash;
     return {
         program,
@@ -133,21 +142,32 @@ export async function loadAcceleratorProgram(
     if (id.length > 64 || id.includes("\u0000")) {
         throw new AcceleratorError("Program not found", 404, "program_not_found");
     }
-    const [entry, saved, fitContext] = await Promise.all([
+    const [entry, versions, saved, fitContext] = await Promise.all([
         getCatalogueProgram(id),
+        listFitInputVersions([id]),
         getCompanyMatch(member.companyId, id),
         loadFitContext(member.companyId),
     ]);
     if (!entry) throw new AcceleratorError("Program not found", 404, "program_not_found");
-    return programView(entry, saved, fitContext);
+    return programView(
+        { ...entry, fitHash: fitInputHash(entry.contentHash, versions.get(id)) },
+        saved,
+        fitContext
+    );
 }
 
+const LIVE_FIT_SCORE_STATUSES = ["queued", "running", "waiting_for_children"] as const;
+const FIT_SCORE_RUN_PAGE_SIZE = 200;
+
+// Scheduler calls use the same pool as the advisory-lock transaction. Wait here
+// before taking a connection so other Score requests cannot exhaust that pool.
+let matchAdmissionTail: Promise<number | undefined> = Promise.resolve(undefined);
+
 /**
- * Starts scoring the chosen Programs on the scheduler: one one-time job per request,
- * run at once. Unless `rescore` is set, Programs whose saved result is current (same
- * profile, Program and rubric) are left out, so the run grades only what would change.
- * One scoring run per company at a time: requests are serialised on a per-company
- * lock, and a company with an accelerators job that has not finished is refused.
+ * Queues scoring of the chosen Programs: one one-time job and run per request.
+ * Unless `rescore` is set, Programs whose saved result is current (same profile,
+ * Program and rubric) are left out, so the run grades only what would change.
+ * A per-company lock across processes admits only one live scoring run at a time.
  * The run re-validates its Programs, since the catalogue may change before it executes.
  */
 export async function matchPrograms(
@@ -172,8 +192,11 @@ export async function matchPrograms(
     );
     let ids = chosen;
     if (!rescore) {
-        const matches = await listCompanyMatches(member.companyId);
-        const programHashes = new Map(
+        const [matches, versions] = await Promise.all([
+            listCompanyMatches(member.companyId),
+            listFitInputVersions(chosen),
+        ]);
+        const contentHashes = new Map(
             catalogue.map(({ program, contentHash }) => [program.id, contentHash])
         );
         const profileHash = hashProfile(profile);
@@ -181,7 +204,7 @@ export async function matchPrograms(
             id =>
                 programFit(Object.hasOwn(matches, id) ? matches[id]! : null, {
                     profileHash,
-                    programHash: programHashes.get(id)!,
+                    programHash: fitInputHash(contentHashes.get(id)!, versions.get(id)),
                 }).freshness.status !== "current"
         );
         if (!ids.length) {
@@ -194,41 +217,70 @@ export async function matchPrograms(
     }
 
     const scheduler = getScheduler();
-    const runId = await db.transaction(async tx => {
-        // Held until the job exists, so two requests cannot both find no live run.
-        await tx.execute(
-            sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accelerators.match:${member.companyId.toString()}`}, 0))`
-        );
-        // A one-time job stays active until its run has ended.
-        const live = await scheduler.jobs.list({
-            companyId: member.companyId,
-            subapp: FIT_SCORE_SUBAPP,
-            status: "active",
-            limit: 1,
-        });
-        if (live.length) {
-            throw new AcceleratorError(
-                "A scoring run is already in progress",
-                409,
-                "run_in_progress"
+    const admission = matchAdmissionTail.then(() =>
+        db.transaction(async tx => {
+            // Hold the cross-process lock until the run is visible to the next request.
+            await tx.execute(
+                sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accelerators.match:${member.companyId.toString()}`}, 0))`
             );
-        }
-        const at = new Date();
-        const job = await scheduler.jobs.create({
-            companyId: member.companyId,
-            subapp: FIT_SCORE_SUBAPP,
-            workflow: FIT_SCORE_WORKFLOW,
-            name: `Score ${ids.length} Program${ids.length === 1 ? "" : "s"}`,
-            schedule: { kind: "once", at },
-            input: { programIds: ids },
-            jobKey: `fit-score:${crypto.randomUUID()}`,
-            allowPartialResults: true,
-            createdBy: member.authUserId,
-        });
-        const { run } = await scheduler.jobs.runNow(member.companyId, job.id, { at });
-        return run.id;
-    });
-    return loadAcceleratorRun(member, String(runId));
+            for (const status of LIVE_FIT_SCORE_STATUSES) {
+                let beforeId: number | undefined;
+                for (;;) {
+                    const runs = await scheduler.runs.list({
+                        companyId: member.companyId,
+                        status,
+                        limit: FIT_SCORE_RUN_PAGE_SIZE,
+                        beforeId,
+                    });
+                    if (
+                        runs.some(
+                            run =>
+                                run.subapp === FIT_SCORE_SUBAPP &&
+                                run.workflow === FIT_SCORE_WORKFLOW
+                        )
+                    ) {
+                        throw new AcceleratorError(
+                            "A scoring run is already in progress",
+                            409,
+                            "run_in_progress"
+                        );
+                    }
+                    if (runs.length < FIT_SCORE_RUN_PAGE_SIZE) break;
+                    beforeId = runs[runs.length - 1]!.id;
+                }
+            }
+            // Use the database clock so the late-write fence orders runs on one clock.
+            const [clock] = await tx.execute<{ ms: number }>(
+                sql`SELECT (extract(epoch FROM clock_timestamp()) * 1000)::double precision AS ms`
+            );
+            const at = new Date(clock!.ms);
+            const job = await scheduler.jobs.create({
+                companyId: member.companyId,
+                subapp: FIT_SCORE_SUBAPP,
+                workflow: FIT_SCORE_WORKFLOW,
+                name: `Score ${ids.length} Program${ids.length === 1 ? "" : "s"}`,
+                schedule: { kind: "once", at },
+                input: { programIds: ids },
+                jobKey: `fit-score:${crypto.randomUUID()}`,
+                allowPartialResults: true,
+                createdBy: member.authUserId,
+            });
+            try {
+                // The worker's drain delivers the run; no Inngest call under this lock.
+                const { run } = await scheduler.jobs.runNow(member.companyId, job.id, {
+                    at,
+                    deliver: false,
+                });
+                return run.id;
+            } catch (error) {
+                // Best effort: disarm a job whose run could not be queued.
+                await scheduler.jobs.archive(member.companyId, job.id).catch(() => undefined);
+                throw error;
+            }
+        })
+    );
+    matchAdmissionTail = admission.catch(() => undefined);
+    return loadAcceleratorRun(member, String(await admission));
 }
 
 export async function loadAcceleratorRun(

@@ -6,6 +6,7 @@ import {
     FitAssessmentV1Schema,
     FitDimensionResultSchema,
     fitFreshness,
+    fitInputHash,
     portfolioDimension,
     portfolioRating,
     type PortfolioEvidence,
@@ -222,6 +223,44 @@ describe("fitFreshness", () => {
             reasons,
             assessedAt: saved.checkedAt,
         });
+    });
+});
+
+describe("fitInputHash", () => {
+    const none = fitInputHash("c1", undefined);
+
+    it("is a stored-hash-shaped digest, the same with no versions as with both null", () => {
+        expect(none).toMatch(/^[a-f0-9]{64}$/);
+        expect(fitInputHash("c1", { dossierHash: null, portfolioHash: null })).toBe(none);
+        // Not the catalogue hash alone: results saved under that read out of date once.
+        expect(none).not.toBe("c1");
+    });
+
+    it("changes with the catalogue row, the dossier, or the portfolio", () => {
+        const hashes = [
+            none,
+            fitInputHash("c2", undefined),
+            fitInputHash("c1", { dossierHash: "d1", portfolioHash: null }),
+            fitInputHash("c1", { dossierHash: "d2", portfolioHash: null }),
+            fitInputHash("c1", { dossierHash: null, portfolioHash: "d1" }),
+            fitInputHash("c1", { dossierHash: "d1", portfolioHash: "p1" }),
+        ];
+        expect(new Set(hashes).size).toBe(hashes.length);
+    });
+
+    it("makes a saved result out of date with program_changed when a dossier is imported", () => {
+        const saved: FitBasis = {
+            profileHash: "p1",
+            programHash: none,
+            rubricVersion: FIT_RUBRIC_VERSION,
+            checkedAt: "2026-11-09T10:00:00Z",
+        };
+        expect(
+            fitFreshness(saved, {
+                profileHash: "p1",
+                programHash: fitInputHash("c1", { dossierHash: "d1", portfolioHash: null }),
+            })
+        ).toMatchObject({ status: "out_of_date", reasons: ["program_changed"] });
     });
 });
 

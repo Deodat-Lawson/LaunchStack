@@ -17,6 +17,7 @@ import type { WorkspaceContext } from "~/lib/require-workspace-context";
 
 import { companySharedScope } from "./access";
 import { profileVector } from "./embeddings";
+import { isProgramId } from "./program-id";
 
 const SIMILAR_LIMIT = 12;
 
@@ -30,7 +31,7 @@ export async function loadSimilarCompanies(
     member: WorkspaceContext,
     programId: string
 ): Promise<SimilarCompaniesView> {
-    if (!(await getCatalogueProgram(programId))) {
+    if (!isProgramId(programId) || !(await getCatalogueProgram(programId))) {
         throw new AcceleratorError("Program not found", 404, "program_not_found");
     }
     if (!(await isSupportedAccelerator(programId))) return { supported: false };

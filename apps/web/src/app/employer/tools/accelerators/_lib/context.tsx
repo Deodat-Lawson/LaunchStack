@@ -133,10 +133,11 @@ export function AcceleratorsProvider({
     const runId = activeRun?.id ?? restoredRunId;
     const live = activeRun ? runIsLive(activeRun) : restoredRunId !== null;
     useEffect(() => {
-        if (!runId || denied) return;
+        if (!runId || !live || denied) return;
         let disposed = false;
         // Settled, or failed for good: nothing more to read until resumePolling.
         let stopped = false;
+        let inFlight = false;
         let failures = 0;
         let timer: number | undefined;
         const schedule = (ms: number) => {
@@ -144,8 +145,8 @@ export function AcceleratorsProvider({
             timer = window.setTimeout(() => void poll(), ms);
         };
         const poll = async () => {
-            // A hidden tab reads nothing; becoming visible reads at once.
-            if (disposed || stopped || document.hidden) return;
+            if (disposed || stopped || inFlight || document.hidden) return;
+            inFlight = true;
             try {
                 const { run } = await acceleratorsApi.run(
                     runId,
@@ -190,10 +191,13 @@ export function AcceleratorsProvider({
                 }
                 stopped = true;
                 setPollError(failure);
+            } finally {
+                inFlight = false;
             }
         };
         const onVisibility = () => {
-            if (!document.hidden) schedule(0);
+            // A wake can skip the delay between reads, but not an in-flight read.
+            if (!stopped && !inFlight && !document.hidden) schedule(0);
         };
         document.addEventListener("visibilitychange", onVisibility);
         schedule(800);
@@ -202,7 +206,7 @@ export function AcceleratorsProvider({
             window.clearTimeout(timer);
             document.removeEventListener("visibilitychange", onVisibility);
         };
-    }, [runId, denied, pollNonce, refresh, guardError, clearStoredRun]);
+    }, [runId, live, denied, pollNonce, refresh, guardError, clearStoredRun]);
 
     const match = useCallback(
         async (programIds: string[], rescore: boolean) => {

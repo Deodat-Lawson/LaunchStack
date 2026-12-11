@@ -24,6 +24,8 @@ import {
 import type { WorkspaceContext } from "~/lib/require-workspace-context";
 import { assertAcceleratorAccess } from "~/server/accelerators/access";
 
+import { isProgramId } from "./program-id";
+
 const trackerId = z.string().uuid();
 
 export async function trackerRequestBody(request: Request): Promise<unknown> {
@@ -38,7 +40,7 @@ async function cycleDeadline(
     programId: string,
     cycleId: string | null
 ): Promise<OfficialDeadline | null> {
-    const record = await getCatalogueProgram(programId);
+    const record = isProgramId(programId) ? await getCatalogueProgram(programId) : null;
     if (!record) throw new AcceleratorError("Program not found", 404, "program_not_found");
     if (cycleId === null) return null;
     const cycle = record.program.cycles.find(candidate => candidate.id === cycleId);

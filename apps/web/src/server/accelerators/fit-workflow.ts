@@ -11,7 +11,13 @@
  * Every phase re-resolves the job's creator: a member who lost access (or the
  * permission to edit) stops the run. Children that have not started grading fail
  * before any model call, a batch already grading saves nothing, and the last
- * phase fails the run.
+ * phase fails the run. A cancelled run, or a child past its deadline, makes no
+ * further model call and saves nothing.
+ *
+ * Model usage is recorded the scheduler's way for every run: under the job's
+ * creator, as feature `proposals` (`usageFeature`, see server/scheduler/usage.ts).
+ * Scoring is deliberately not gated by the creator's AI allowance (the scheduler
+ * enforces it only in `plan`, which calls no model) nor charged credits.
  */
 import { z } from "zod";
 
@@ -124,6 +130,7 @@ export const fitScoreWorkflow = defineWorkflow({
                     ports: createProposalPorts(context.companyId),
                     assertAccess: () => assertCreatorAccess(context),
                     checkedAt: context.scheduledInstant,
+                    signal: context.signal,
                 }
             );
             return { ...score } satisfies JsonObject;

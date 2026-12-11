@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { loadPublishedCatalogue } from "@launchstack/pipelines/accelerators/catalogue";
 import { programDetails } from "~/server/accelerators/details";
 
@@ -7,6 +9,7 @@ import {
     CatalogueProgramSchema,
     FIT_DIMENSION_KEYS,
     FIT_RUBRIC_VERSION,
+    fitInputHash,
     hashProfile,
     hashValue,
     type CatalogueProgram,
@@ -54,6 +57,10 @@ const mockIntelligence = jest.fn();
 const mockVersion = jest.fn();
 const mockGetProgram = jest.fn();
 const mockGetMatch = jest.fn();
+/** Program id → its dossier and portfolio versions; none unless a test sets them. */
+const mockFitInputVersions = jest.fn();
+/** What a result scored from this Program, with no dossier or portfolio, is saved under. */
+const fitHash = (entry: CatalogueProgram) => fitInputHash(hashValue(entry), undefined);
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
     listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
     listCompanyMatches: (...args: unknown[]) => mockMatches(...args),
@@ -61,6 +68,7 @@ jest.mock("@launchstack/pipelines/accelerators/db", () => ({
     catalogueVersion: (...args: unknown[]) => mockVersion(...args),
     getCatalogueProgram: (...args: unknown[]) => mockGetProgram(...args),
     getCompanyMatch: (...args: unknown[]) => mockGetMatch(...args),
+    listFitInputVersions: (...args: unknown[]) => mockFitInputVersions(...args),
 }));
 const VERSION_A = {
     programs: { count: 1, changedAt: "2026-12-01T00:00:00.000Z", fingerprint: "a" },
@@ -75,15 +83,26 @@ jest.mock("@launchstack/pipelines/proposals/db", () => ({
     loadOrgProfile: (...args: unknown[]) => mockProfile(...args),
 }));
 /** The scheduler as a subapp sees it: jobs and runs of the workspace it names. */
-const mockJobs = { list: jest.fn(), create: jest.fn(), runNow: jest.fn() };
-const mockRuns = { get: jest.fn() };
+const mockJobs = { list: jest.fn(), create: jest.fn(), runNow: jest.fn(), archive: jest.fn() };
+const mockRuns = { get: jest.fn(), list: jest.fn() };
 jest.mock("~/server/scheduler", () => ({
     getScheduler: () => ({ jobs: mockJobs, runs: mockRuns }),
 }));
 const mockLock = jest.fn();
+const mockDatabaseClock = jest.fn();
+const DATABASE_NOW = new Date("2026-12-08T10:00:00Z");
+const mockDialect = new PgDialect();
 jest.mock("~/server/db", () => ({
     db: {
-        transaction: (work: (tx: unknown) => Promise<unknown>) => work({ execute: mockLock }),
+        transaction: (work: (tx: unknown) => Promise<unknown>) =>
+            work({
+                execute(query: SQL) {
+                    const { sql } = mockDialect.sqlToQuery(query);
+                    if (sql.includes("pg_advisory_xact_lock")) return mockLock();
+                    if (sql.includes("clock_timestamp()")) return mockDatabaseClock();
+                    throw new Error(`Unexpected query: ${sql}`);
+                },
+            }),
     },
 }));
 jest.mock("~/server/workspace-models/scope", () => ({
@@ -96,7 +115,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { GET as home } from "~/app/api/accelerators/route";
 import { POST as match } from "~/app/api/accelerators/match/route";
 import { GET as preview } from "~/app/api/accelerators/programs/[id]/route";
+import { GET as similar } from "~/app/api/accelerators/programs/[id]/similar/route";
 import { GET as progress } from "~/app/api/accelerators/runs/[id]/route";
+import { POST as saveToTracker } from "~/app/api/accelerators/tracker/route";
 import { resetCatalogueCache } from "~/server/accelerators/catalogue-cache";
 
 const mockRecheck = jest.mocked(resolveAcceleratorMember);
@@ -194,6 +215,7 @@ beforeEach(() => {
     mockCatalogue.mockResolvedValue([{ program, contentHash: hashValue(program) }]);
     mockIntelligence.mockResolvedValue([]);
     mockMatches.mockResolvedValue({});
+    mockFitInputVersions.mockResolvedValue(new Map());
     mockVersion.mockResolvedValue(VERSION_A);
     mockGetProgram.mockImplementation(async (id: string) =>
         id === program.id ? { program, contentHash: hashValue(program) } : null
@@ -205,9 +227,13 @@ beforeEach(() => {
     });
     mockProfile.mockResolvedValue(profile);
     mockSharedScope.mockResolvedValue(SHARED_SCOPE);
+    mockLock.mockResolvedValue(undefined);
+    mockDatabaseClock.mockResolvedValue([{ ms: DATABASE_NOW.getTime() }]);
     mockJobs.list.mockResolvedValue([]);
     mockJobs.create.mockResolvedValue({ id: 7 });
     mockJobs.runNow.mockResolvedValue({ run: schedulerRun(), created: true });
+    mockJobs.archive.mockResolvedValue(undefined);
+    mockRuns.list.mockResolvedValue([]);
     mockRuns.get.mockResolvedValue(schedulerRun());
     mockRecheck.mockResolvedValue(makeWorkspaceContext({ companyId: 9n, authUserId: "u1" }));
 });
@@ -285,7 +311,7 @@ describe("discovery reads", () => {
         const fit: StoredFit = {
             assessment: ratedAssessment,
             profileHash: "previous-profile",
-            programHash: hashValue(program),
+            programHash: fitHash(program),
             rubricVersion: FIT_RUBRIC_VERSION,
             checkedAt: "2026-10-24T00:00:00Z",
         };
@@ -313,7 +339,7 @@ describe("discovery reads", () => {
             [program.id]: {
                 assessment: ratedAssessment,
                 profileHash: "profile-with-private-sources",
-                programHash: hashValue(program),
+                programHash: fitHash(program),
                 rubricVersion: FIT_RUBRIC_VERSION,
                 checkedAt: "2026-10-24T00:00:00Z",
             } satisfies StoredFit,
@@ -333,7 +359,7 @@ describe("discovery reads", () => {
             [program.id]: {
                 assessment: null,
                 profileHash: "previous-profile",
-                programHash: hashValue(program),
+                programHash: fitHash(program),
                 rubricVersion: null,
                 checkedAt: "2026-10-24T00:00:00Z",
             } satisfies StoredFit,
@@ -354,7 +380,7 @@ describe("discovery reads", () => {
             [program.id]: {
                 assessment: ratedAssessment,
                 profileHash: hashProfile({ ...profile, builtAt: "2026-10-01T00:00:00.000Z" }),
-                programHash: hashValue(program),
+                programHash: fitHash(program),
                 rubricVersion: FIT_RUBRIC_VERSION,
                 checkedAt: "2026-10-24T00:00:00Z",
             } satisfies StoredFit,
@@ -370,7 +396,7 @@ describe("discovery reads", () => {
             [program.id]: {
                 assessment,
                 profileHash: hashProfile(profile),
-                programHash: hashValue(program),
+                programHash: fitHash(program),
                 rubricVersion: FIT_RUBRIC_VERSION,
                 checkedAt: "2026-11-09T00:00:00Z",
             } satisfies StoredFit,
@@ -437,6 +463,34 @@ describe("discovery reads", () => {
         expect(mockJobs.create).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ["a changed dossier", { dossierHash: "new-dossier", portfolioHash: null }],
+        ["newly collected past companies", { dossierHash: null, portfolioHash: "new-portfolio" }],
+    ])(
+        "marks fit out of date on the list and the Program page after %s",
+        async (_name, versions) => {
+            mockMatches.mockResolvedValue({
+                [program.id]: {
+                    assessment: ratedAssessment,
+                    profileHash: hashProfile(profile),
+                    programHash: fitHash(program),
+                    rubricVersion: FIT_RUBRIC_VERSION,
+                    checkedAt: "2026-11-09T00:00:00Z",
+                } satisfies StoredFit,
+            });
+            mockFitInputVersions.mockResolvedValue(new Map([[program.id, versions]]));
+            const stale = { status: "out_of_date", reasons: ["program_changed"] };
+            const listed = await home(new NextRequest("http://x/api/accelerators"));
+            expect((await listed.json()).programs[0].freshness).toMatchObject(stale);
+            const detail = await preview(
+                new NextRequest(`http://x/api/accelerators/programs/${program.id}`),
+                { params: Promise.resolve({ id: program.id }) }
+            );
+            expect((await detail.json()).program.freshness).toMatchObject(stale);
+            expect(mockFitInputVersions).toHaveBeenCalledWith([program.id]);
+        }
+    );
+
     it("returns 404 for a Program that is not in the catalogue", async () => {
         const response = await preview(
             new NextRequest("http://x/api/accelerators/programs/missing"),
@@ -497,7 +551,7 @@ describe("discovery reads", () => {
                             kind === "current"
                                 ? hashProfile(profile)
                                 : "profile-with-private-sources",
-                        programHash: hashValue(program),
+                        programHash: fitHash(program),
                         rubricVersion: FIT_RUBRIC_VERSION,
                         checkedAt: "2026-11-09T00:00:00Z",
                     } satisfies StoredFit,
@@ -613,6 +667,37 @@ describe("discovery reads", () => {
         expect(response.status).toBe(404);
         expect(mockRuns.get).not.toHaveBeenCalled();
     });
+
+    it.each(["%00", "x".repeat(65)])(
+        "returns Program not found for a malformed similar-companies id (%s)",
+        async encodedId => {
+            const response = await similar(
+                new NextRequest(`http://x/api/accelerators/programs/${encodedId}/similar`),
+                { params: Promise.resolve({ id: decodeURIComponent(encodedId) }) }
+            );
+            expect(response.status).toBe(404);
+            expect(await response.json()).toMatchObject({ code: "program_not_found" });
+            expect(mockGetProgram).not.toHaveBeenCalled();
+        }
+    );
+
+    it.each([
+        ["\u0000", 404, "program_not_found"],
+        ["x".repeat(65), 400, "invalid_input"],
+    ] as const)(
+        "rejects a malformed Program id in tracker saves (%p)",
+        async (programId, status, code) => {
+            const response = await saveToTracker(
+                new NextRequest("http://x/api/accelerators/tracker", {
+                    method: "POST",
+                    body: JSON.stringify({ programId }),
+                })
+            );
+            expect(response.status).toBe(status);
+            expect(await response.json()).toMatchObject({ code });
+            expect(mockGetProgram).not.toHaveBeenCalled();
+        }
+    );
 });
 
 describe("catalogue cache", () => {
@@ -674,7 +759,7 @@ describe("catalogue cache", () => {
         const saved: StoredFit = {
             assessment: ratedAssessment,
             profileHash: hashProfile(profile),
-            programHash: hashValue(program),
+            programHash: fitHash(program),
             rubricVersion: FIT_RUBRIC_VERSION,
             checkedAt: "2026-11-09T00:00:00Z",
         };
@@ -690,6 +775,31 @@ describe("catalogue cache", () => {
         expect(ten.freshness.status).toBe("not_assessed");
         expect(JSON.stringify(ten)).not.toContain(ratedAssessment.dimensions.sector.note);
         expect(mockIntelligence).toHaveBeenCalledTimes(1);
+    });
+
+    it("rebuilds fit hashes when the portfolio changes, so a result graded before reads out of date", async () => {
+        mockMatches.mockResolvedValue({
+            [program.id]: {
+                assessment: ratedAssessment,
+                profileHash: hashProfile(profile),
+                programHash: fitHash(program),
+                rubricVersion: FIT_RUBRIC_VERSION,
+                checkedAt: "2026-11-09T00:00:00Z",
+            } satisfies StoredFit,
+        });
+        expect((await (await get()).json()).programs[0].freshness.status).toBe("current");
+        mockVersion.mockResolvedValue({
+            ...VERSION_A,
+            portfolio: { count: 3, changedAt: "2026-12-03T00:00:00.000Z", fingerprint: "p" },
+        });
+        mockFitInputVersions.mockResolvedValue(
+            new Map([[program.id, { dossierHash: null, portfolioHash: "collected" }]])
+        );
+        expect((await (await get()).json()).programs[0].freshness).toMatchObject({
+            status: "out_of_date",
+            reasons: ["program_changed"],
+        });
+        expect(mockFitInputVersions).toHaveBeenCalledTimes(2);
     });
 
     it("retries after a failed rebuild", async () => {
@@ -807,7 +917,7 @@ describe("matching access and admission", () => {
         }
     );
 
-    it("starts one one-time scheduler job per click and runs it at once", async () => {
+    it("queues one one-time scheduler job per click for the worker to deliver", async () => {
         const response = await post({ programIds: [program.id] });
         expect(response.status).toBe(200);
         expect(mockJobs.create).toHaveBeenCalledTimes(1);
@@ -822,8 +932,11 @@ describe("matching access and admission", () => {
             jobKey: expect.stringMatching(/^fit-score:/),
         });
         expect(created).not.toHaveProperty("missedRunPolicy");
-        expect(created.schedule).toEqual({ kind: "once", at: expect.any(Date) });
-        expect(mockJobs.runNow).toHaveBeenCalledWith(9n, 7, { at: created.schedule.at });
+        expect(created.schedule).toEqual({ kind: "once", at: DATABASE_NOW });
+        expect(mockJobs.runNow).toHaveBeenCalledWith(9n, 7, {
+            at: DATABASE_NOW,
+            deliver: false,
+        });
         expect((await response.json()).run).toMatchObject({ id: "41", status: "queued" });
 
         await post({ programIds: [program.id] });
@@ -833,27 +946,135 @@ describe("matching access and admission", () => {
     it("checks for a live run under a per-company lock, before creating the job", async () => {
         const order: string[] = [];
         mockLock.mockImplementation(async () => order.push("lock"));
-        mockJobs.list.mockImplementation(async () => {
-            order.push("list");
+        mockRuns.list.mockImplementation(async ({ status }: { status: string }) => {
+            order.push(status);
             return [];
+        });
+        mockDatabaseClock.mockImplementation(async () => {
+            order.push("clock");
+            return [{ ms: DATABASE_NOW.getTime() }];
         });
         mockJobs.create.mockImplementation(async () => {
             order.push("create");
             return { id: 7 };
         });
         await post({ programIds: [program.id] });
-        expect(order).toEqual(["lock", "list", "create"]);
-        expect(mockJobs.list).toHaveBeenCalledWith(
-            expect.objectContaining({ companyId: 9n, subapp: "accelerators", status: "active" })
-        );
+        expect(order).toEqual([
+            "lock",
+            "queued",
+            "running",
+            "waiting_for_children",
+            "clock",
+            "create",
+        ]);
+        expect(mockRuns.list.mock.calls).toEqual([
+            [{ companyId: 9n, status: "queued", limit: 200 }],
+            [{ companyId: 9n, status: "running", limit: 200 }],
+            [{ companyId: 9n, status: "waiting_for_children", limit: 200 }],
+        ]);
     });
 
-    it("does not start another scoring run while one is live", async () => {
-        mockJobs.list.mockResolvedValue([{ id: 6 }]);
+    it.each(["queued", "running", "waiting_for_children"] as const)(
+        "does not start another scoring run while one is %s",
+        async status => {
+            mockRuns.list.mockImplementation(async (input: { status: string }) =>
+                input.status === status ? [schedulerRun({ status })] : []
+            );
+            const response = await post({ programIds: [program.id] });
+            expect(response.status).toBe(409);
+            expect(await response.json()).toMatchObject({ code: "run_in_progress" });
+            expect(mockJobs.create).not.toHaveBeenCalled();
+        }
+    );
+
+    it("scores again after a run ends even if its one-time job is still active", async () => {
+        mockJobs.list.mockResolvedValue([{ id: 6, subapp: "accelerators", status: "active" }]);
+        mockRuns.list.mockImplementation(async (input: { status: string }) =>
+            input.status === "succeeded" ? [schedulerRun({ jobId: 6, status: "succeeded" })] : []
+        );
+        const response = await post({ programIds: [program.id] });
+        expect(response.status).toBe(200);
+        expect(mockJobs.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not block scoring on live runs from other subapps or workflows", async () => {
+        mockRuns.list.mockResolvedValueOnce([
+            schedulerRun({ id: 40, subapp: "other" }),
+            schedulerRun({ id: 39, workflow: "other" }),
+        ]);
+        const response = await post({ programIds: [program.id] });
+        expect(response.status).toBe(200);
+    });
+
+    it("finds a live scoring run behind a page of other workflows", async () => {
+        mockRuns.list
+            .mockResolvedValueOnce(
+                Array.from({ length: 200 }, (_, i) =>
+                    schedulerRun({ id: 201 - i, subapp: "other" })
+                )
+            )
+            .mockResolvedValueOnce([schedulerRun({ id: 1 })]);
         const response = await post({ programIds: [program.id] });
         expect(response.status).toBe(409);
         expect(await response.json()).toMatchObject({ code: "run_in_progress" });
+        expect(mockRuns.list).toHaveBeenNthCalledWith(2, {
+            companyId: 9n,
+            status: "queued",
+            limit: 200,
+            beforeId: 2,
+        });
         expect(mockJobs.create).not.toHaveBeenCalled();
+    });
+
+    it("serializes scoring transactions in this process even for different companies", async () => {
+        // This project targets ES2022, before Promise.withResolvers.
+        let finishFirst!: () => void;
+        const firstRunning = new Promise<void>(resolve => {
+            mockJobs.runNow.mockImplementationOnce(
+                () =>
+                    new Promise(resolveRun => {
+                        finishFirst = () => resolveRun({ run: schedulerRun(), created: true });
+                        resolve();
+                    })
+            );
+        });
+        const first = post({ programIds: [program.id] });
+        await firstRunning;
+        mockRequireWorkspaceContext.mockResolvedValueOnce({
+            success: true,
+            data: makeWorkspaceContext({ companyId: 10n, authUserId: "u1" }),
+        });
+        const secondValidated = new Promise<void>(resolve => {
+            mockMatches.mockImplementationOnce(async () => {
+                resolve();
+                return {};
+            });
+        });
+        const second = post({ programIds: [program.id] });
+        await secondValidated;
+        // Let the second request continue from its last read before admission.
+        await Promise.resolve();
+        const locksWhileFirstIsRunning = mockLock.mock.calls.length;
+        finishFirst();
+
+        const responses = await Promise.all([first, second]);
+        expect(locksWhileFirstIsRunning).toBe(1);
+        expect(mockLock).toHaveBeenCalledTimes(2);
+        expect(responses.map(response => response.status)).toEqual([200, 200]);
+    });
+
+    it("tries to archive a job after failing to queue its run and preserves the original failure", async () => {
+        mockJobs.runNow.mockRejectedValueOnce(
+            Object.assign(new Error("Could not queue run"), { status: 409, code: "queue_failed" })
+        );
+        mockJobs.archive.mockRejectedValueOnce(new Error("Could not archive job"));
+        const response = await post({ programIds: [program.id] });
+        expect(mockJobs.archive).toHaveBeenCalledWith(9n, 7);
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ code: "queue_failed" });
+
+        const next = await post({ programIds: [program.id] });
+        expect(next.status).toBe(200);
     });
 
     it("lets a member who cannot see a private file score, from what the whole company can read", async () => {
@@ -912,7 +1133,7 @@ describe("matching access and admission", () => {
         const current = (): StoredFit => ({
             assessment: ratedAssessment,
             profileHash: hashProfile(profile),
-            programHash: hashValue(program),
+            programHash: fitHash(program),
             rubricVersion: FIT_RUBRIC_VERSION,
             checkedAt: "2026-11-14T00:00:00.000Z",
         });
@@ -951,6 +1172,18 @@ describe("matching access and admission", () => {
             });
             const response = await post({ programIds: [program.id] });
             expect(response.status).toBe(200);
+            expect(scheduled()).toEqual({ programIds: [program.id] });
+        });
+
+        it.each([
+            ["an imported dossier", { dossierHash: "new-dossier", portfolioHash: null }],
+            ["a collected portfolio", { dossierHash: null, portfolioHash: "new-portfolio" }],
+        ])("re-scores a result graded before %s without being asked", async (_name, versions) => {
+            mockMatches.mockResolvedValue({ [program.id]: current() });
+            mockFitInputVersions.mockResolvedValue(new Map([[program.id, versions]]));
+            const response = await post({ programIds: [program.id] });
+            expect(response.status).toBe(200);
+            expect(mockFitInputVersions).toHaveBeenCalledWith([program.id]);
             expect(scheduled()).toEqual({ programIds: [program.id] });
         });
     });

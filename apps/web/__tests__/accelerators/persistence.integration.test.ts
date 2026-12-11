@@ -10,20 +10,28 @@ import {
     CatalogueProgramSchema,
     FIT_DIMENSION_KEYS,
     FIT_RUBRIC_VERSION,
+    fitInputHash,
     hashProfile,
     hashValue,
     type CatalogueProgram,
     type FitAssessmentV1,
+    type PastCompany,
 } from "@launchstack/pipelines/accelerators";
+import { loadPublishedCatalogue } from "@launchstack/pipelines/accelerators/catalogue";
 import {
     getCatalogueProgram,
     importCatalogue,
+    importPortfolioCompanies,
+    importProgramIntelligence,
     listCatalogue,
     listCompanyMatches,
+    savePortfolioEmbeddings,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
 import {
+    acceleratorPortfolioCompanies,
     acceleratorProfileEmbeddings,
+    acceleratorProgramIntelligence,
     acceleratorPrograms,
     acceleratorTrackerOpportunities,
 } from "@launchstack/pipelines/accelerators/schema";
@@ -134,6 +142,8 @@ jest.mock("~/server/notes/embedding-config", () => ({
 
 const describeDb = process.env.LAUNCHSTACK_TEST_DATABASE_URL ? describe : describe.skip;
 
+const FIXTURES = join(__dirname, "../../../../fixtures/accelerators");
+
 const NO_EVIDENCE = { sourceIds: [], companyEvidenceIds: [] };
 
 /** A saved fit-v1 result, distinguishable from a new run by its rated sector. */
@@ -210,13 +220,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         env.server.DEPLOYMENT_MODE = "cloud";
         program = CatalogueProgramSchema.parse(
             JSON.parse(
-                await readFile(
-                    join(
-                        __dirname,
-                        "../../../../fixtures/accelerators/programs/abovea-startup-accelerator.json"
-                    ),
-                    "utf8"
-                )
+                await readFile(join(FIXTURES, "programs/abovea-startup-accelerator.json"), "utf8")
             )
         );
         scheduler = createScheduler({
@@ -624,7 +628,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
                     dimensions: { portfolio: { score: null, applicable: false } },
                 },
                 profileHash: hashProfile(profile!),
-                programHash: hashValue(program),
+                programHash: fitInputHash(hashValue(program), undefined),
             },
         });
         expect(await listCompanyMatches(otherCompanyId)).toEqual({});
@@ -681,23 +685,133 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             assessment: storedAssessment(),
         };
         const newer = new Date("2026-12-11T10:30:00.000Z");
-        await saveCompanyMatches(companyId, "newer-profile", [result], newer);
-        await saveCompanyMatches(
-            companyId,
-            "older-profile",
-            [result],
-            new Date(newer.getTime() - 60_000)
-        );
+        expect(await saveCompanyMatches(companyId, "newer-profile", [result], newer)).toEqual([
+            program.id,
+        ]);
+        // Fenced out: nothing is written, and the save says so.
+        expect(
+            await saveCompanyMatches(
+                companyId,
+                "older-profile",
+                [result],
+                new Date(newer.getTime() - 60_000)
+            )
+        ).toEqual([]);
         expect((await listCompanyMatches(companyId))[program.id]).toMatchObject({
             profileHash: "newer-profile",
             checkedAt: newer.toISOString(),
         });
 
         // The same run retrying its batch still overwrites.
-        await saveCompanyMatches(companyId, "retried-profile", [result], newer);
+        expect(await saveCompanyMatches(companyId, "retried-profile", [result], newer)).toEqual([
+            program.id,
+        ]);
         expect((await listCompanyMatches(companyId))[program.id]!.profileHash).toBe(
             "retried-profile"
         );
+    });
+
+    describe("fit freshness after the Program's imported data changes", () => {
+        afterEach(async () => {
+            // Other tests grade this Program without a dossier or past companies.
+            await fixture.db
+                .delete(acceleratorProgramIntelligence)
+                .where(eq(acceleratorProgramIntelligence.programId, program.id));
+            await fixture.db
+                .delete(acceleratorPortfolioCompanies)
+                .where(eq(acceleratorPortfolioCompanies.programId, program.id));
+        });
+
+        /** Grades the Program through the scheduler: the real write path. */
+        async function score() {
+            const view = await matchPrograms(member(), [program.id]);
+            expect((await work(Number(view.id))).status).toBe("succeeded");
+        }
+
+        /** The saved result's freshness on the list and on the Program page. */
+        async function freshness() {
+            const [home, page] = await Promise.all([
+                loadAccelerators(member()),
+                loadAcceleratorProgram(member(), program.id),
+            ]);
+            const listed = home.programs.find(view => view.program.id === program.id)!;
+            expect(page.freshness).toEqual(listed.freshness);
+            return listed.freshness;
+        }
+
+        it("reads a current fit as out of date once the Program's dossier changes", async () => {
+            const dossier = loadPublishedCatalogue(FIXTURES).dossiers.find(
+                item => item.programId === program.id
+            );
+            if (!dossier) throw new Error(`No dossier for ${program.id}`);
+            await importProgramIntelligence([dossier]);
+            await score();
+            expect(await freshness()).toMatchObject({ status: "current" });
+            await expect(matchPrograms(member(), [program.id])).rejects.toMatchObject({
+                code: "all_current",
+            });
+
+            await importProgramIntelligence([
+                {
+                    ...dossier,
+                    checkedAt: new Date(Date.parse(dossier.checkedAt) + 60_000).toISOString(),
+                },
+            ]);
+            expect(await freshness()).toMatchObject({
+                status: "out_of_date",
+                reasons: ["program_changed"],
+            });
+            // Score no longer skips it, and the new grade is current again.
+            await score();
+            expect(await freshness()).toMatchObject({ status: "current" });
+        });
+
+        it("reads a current fit as out of date once the Program's past companies are embedded", async () => {
+            await score();
+            expect(await freshness()).toMatchObject({ status: "current" });
+
+            const past: PastCompany = {
+                id: `${program.id}:fixture-co`,
+                programId: program.id,
+                slug: "fixture-co",
+                externalId: "fixture-co",
+                name: "Fixture Co",
+                formerNames: [],
+                batch: "Winter 2020",
+                batchStartsOn: "2020-01-01",
+                oneLiner: "Software for growing companies.",
+                description: null,
+                industries: [],
+                tags: [],
+                location: null,
+                regions: [],
+                status: "Active",
+                teamSize: null,
+                website: null,
+                profileUrl: null,
+                sourceUrl: "https://example.com/fixture-co",
+            };
+            await importPortfolioCompanies(program.id, [past]);
+            // Grading compares embedded past companies only, so collecting alone changes nothing.
+            expect(await freshness()).toMatchObject({ status: "current" });
+
+            await savePortfolioEmbeddings([
+                {
+                    id: past.id,
+                    embedding: Array.from({ length: 1536 }, (_, i) => (i % 8) / 8),
+                    embeddingHash: "e".repeat(64),
+                },
+            ]);
+            expect(await freshness()).toMatchObject({
+                status: "out_of_date",
+                reasons: ["program_changed"],
+            });
+            await score();
+            expect(await freshness()).toMatchObject({ status: "current" });
+            expect(
+                (await listCompanyMatches(companyId))[program.id]!.assessment!.dimensions.portfolio
+            ).toMatchObject({ applicable: true });
+        });
     });
 
     it("embeds a profile once, stores it for every reader, and replaces it when the profile changes", async () => {

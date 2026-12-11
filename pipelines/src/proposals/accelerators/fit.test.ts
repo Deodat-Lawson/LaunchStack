@@ -6,7 +6,6 @@ import {
     FitAssessmentV1Schema,
     FitDimensionResultSchema,
     fitFreshness,
-    fitInputHash,
     portfolioDimension,
     portfolioRating,
     type PortfolioEvidence,
@@ -18,6 +17,7 @@ import {
     type FitDimensionResult,
     type FitDimensions,
 } from "./fit";
+import { fitInputHash } from "./hash";
 
 const evidence = { sourceIds: ["official"], companyEvidenceIds: [1] };
 const rated = (score: 0 | 25 | 50 | 75 | 100): FitDimensionResult => ({

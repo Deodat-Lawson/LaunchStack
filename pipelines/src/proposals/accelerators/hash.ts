@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { OrgProfile } from "../types";
+import type { FitInputVersions } from "./fit";
 
 /** Object keys are canonical; array order (including ordered Form Fields) is significant. */
 function canonicalJson(value: unknown): string {
@@ -33,4 +34,21 @@ export function hashProfile(profile: OrgProfile): string {
     return hashValue(
         Object.fromEntries(Object.entries(profile).filter(([key]) => key !== "builtAt"))
     );
+}
+
+/**
+ * The `programHash` a fit result is saved with and compared against: everything about
+ * the Program that grading reads. A changed catalogue row, an imported dossier, or a
+ * newly collected or re-embedded portfolio therefore makes a saved result out of date
+ * (`program_changed`). `undefined` means neither a dossier nor a portfolio.
+ * Results saved while this was the catalogue `contentHash` alone read out of date once;
+ * that one re-score is accepted. Kept here, beside `node:crypto`, so the browser-safe
+ * `fit.ts` never imports it.
+ */
+export function fitInputHash(contentHash: string, versions: FitInputVersions | undefined): string {
+    return hashValue({
+        program: contentHash,
+        dossier: versions?.dossierHash ?? null,
+        portfolio: versions?.portfolioHash ?? null,
+    });
 }

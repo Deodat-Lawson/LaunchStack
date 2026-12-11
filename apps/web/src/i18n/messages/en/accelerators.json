@@ -153,7 +153,7 @@
       "neverStarted": "Scoring never started: no worker picked it up in time. Nothing was charged; try again, and if it happens again ask an admin to check the background worker.",
       "timedOut": "Scoring ran out of time. Results saved before then were kept; try again with fewer Programs.",
       "modelUnavailable": "Scoring could not use an AI model: you may have reached your AI allowance, or the workspace's model is unavailable. Results saved before then were kept.",
-      "providerUnavailable": "Scoring stopped: the AI provider could not be reached. Results saved before then were kept; try again later.",
+      "providerUnavailable": "The grading model could not be reached, so no Program was scored. Previous results were kept; try again later.",
       "outputInvalid": "Scoring stopped: the AI model's answer could not be used. Results saved before then were kept; try again.",
       "workerUnreachable": "Scoring stopped: the background worker stayed unavailable. Results saved before then were kept; try again, and if it happens again ask an admin to check the worker.",
       "attemptsExhausted": "Scoring stopped after several failed attempts. Results saved before then were kept; try again later."

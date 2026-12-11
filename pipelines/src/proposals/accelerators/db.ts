@@ -1,4 +1,4 @@
-import { and, asc, cosineDistance, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, cosineDistance, eq, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb } from "@launchstack/store/client";
@@ -290,10 +290,17 @@ export async function getCompanyMatch(
     return row ? toStoredFit(row) : null;
 }
 
+/**
+ * Upserts one result per company and Program. `checkedAt` is when the scoring
+ * run started: a row is replaced only by a run that started at the same time or
+ * later, so a batch from a run that timed out cannot overwrite a newer run's
+ * result when it finishes late.
+ */
 export async function saveCompanyMatches(
     companyId: bigint,
     profileHash: string,
-    results: { programId: string; programHash: string; assessment: FitAssessmentV1 }[]
+    results: { programId: string; programHash: string; assessment: FitAssessmentV1 }[],
+    checkedAt: Date = new Date()
 ): Promise<void> {
     const parsed = z
         .array(
@@ -314,7 +321,6 @@ export async function saveCompanyMatches(
         );
     }
     await getDb().transaction(async db => {
-        const checkedAt = new Date();
         for (const result of [...parsed].sort((a, b) => a.programId.localeCompare(b.programId))) {
             await db
                 .insert(acceleratorCompanyMatches)
@@ -337,6 +343,7 @@ export async function saveCompanyMatches(
                         rubricVersion: result.assessment.rubricVersion,
                         checkedAt,
                     },
+                    setWhere: lte(acceleratorCompanyMatches.checkedAt, checkedAt),
                 });
         }
     });

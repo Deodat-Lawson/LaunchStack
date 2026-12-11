@@ -595,6 +595,32 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         });
     });
 
+    it("keeps a newer run's result when a batch from an older run saves late", async () => {
+        const result = {
+            programId: program.id,
+            programHash: hashValue(program),
+            assessment: storedAssessment(),
+        };
+        const newer = new Date("2026-12-11T10:30:00.000Z");
+        await saveCompanyMatches(companyId, "newer-profile", [result], newer);
+        await saveCompanyMatches(
+            companyId,
+            "older-profile",
+            [result],
+            new Date(newer.getTime() - 60_000)
+        );
+        expect((await listCompanyMatches(companyId))[program.id]).toMatchObject({
+            profileHash: "newer-profile",
+            checkedAt: newer.toISOString(),
+        });
+
+        // The same run retrying its batch still overwrites.
+        await saveCompanyMatches(companyId, "retried-profile", [result], newer);
+        expect((await listCompanyMatches(companyId))[program.id]!.profileHash).toBe(
+            "retried-profile"
+        );
+    });
+
     it("embeds a profile once, stores it for every reader, and replaces it when the profile changes", async () => {
         const storedRows = () =>
             fixture.db

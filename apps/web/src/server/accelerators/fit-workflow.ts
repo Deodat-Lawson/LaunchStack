@@ -123,6 +123,7 @@ export const fitScoreWorkflow = defineWorkflow({
                 {
                     ports: createProposalPorts(context.companyId),
                     assertAccess: () => assertCreatorAccess(context),
+                    checkedAt: context.scheduledInstant,
                 }
             );
             return { ...score } satisfies JsonObject;

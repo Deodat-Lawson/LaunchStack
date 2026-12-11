@@ -256,6 +256,8 @@ export interface ScoreBatchDeps {
     ports: Pick<ProposalPorts, "structured">;
     /** Re-resolves the run's member; throws when they lost access. */
     assertAccess: () => Promise<void>;
+    /** When the scoring run started; saved results from an older run never replace newer ones. */
+    checkedAt?: Date;
     /** Injectable so grading does not depend on where past-company data lives. */
     portfolioFor?: (companyId: bigint, profile: OrgProfile) => PortfolioEvidenceLookup;
 }
@@ -443,7 +445,7 @@ export async function scoreProgramBatch(
 
     // Gate the write as well as grading, using current membership.
     await deps.assertAccess();
-    if (results.length) await saveCompanyMatches(companyId, profileHash, results);
+    if (results.length) await saveCompanyMatches(companyId, profileHash, results, deps.checkedAt);
     const scored = new Set(results.map(result => result.programId));
     return {
         scored: ids.filter(id => scored.has(id)),

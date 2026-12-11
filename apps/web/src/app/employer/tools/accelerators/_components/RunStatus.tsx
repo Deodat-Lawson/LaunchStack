@@ -24,6 +24,10 @@ const KNOWN_FAILURES = {
     deadline_exceeded: "failure.timedOut",
     phase_time_limit: "failure.timedOut",
     model_unavailable: "failure.modelUnavailable",
+    provider_unavailable: "failure.providerUnavailable",
+    output_invalid: "failure.outputInvalid",
+    worker_unreachable: "failure.workerUnreachable",
+    attempts_exhausted: "failure.attemptsExhausted",
     cancelled: "failure.cancelled",
     run_cancelled: "failure.cancelled",
 } as const;

@@ -48,13 +48,15 @@ Run from the repository root. `DATABASE_URL` must be your own development databa
 
 ```sh
 pnpm --filter @launchstack/web accelerators:import -- --validate \
-  ../../fixtures/accelerators/programs/*.json
+  "$PWD"/fixtures/accelerators/programs/*.json
 
 pnpm --filter @launchstack/web accelerators:import -- --installation local-accelerators \
-  ../../fixtures/accelerators/programs/*.json
+  "$PWD"/fixtures/accelerators/programs/*.json
 ```
 
 Run the import a second time. The second run should report the same identities unchanged rather than inserted again.
+
+Imports do not delete Programs by default. To remove Programs no longer in the catalogue, add `--prune` to the import command (not `--validate`) and pass the full `programs/*.json` set. The result lists removed IDs as `pruned` and IDs kept because a Tracker opportunity or proposal application still references them as `keptReferenced`. Removing a Program also removes its saved matches, intelligence, portfolio companies, and example applications. If more Programs would be removed than supplied, the entire import is rolled back.
 
 Then open `/employer/documents?feature=accelerators&at=/programs` and check logos, sources, dates, and Form state. None of the Forms added in this delivery can start an Application.
 
@@ -76,7 +78,7 @@ The shared Program record stays schema version 2. Program intelligence is a sepa
 | `examples/historical-applications.json` | The public Dropbox Summer 2007 YC application. Acceptance is a separate excerpt. The answers are not copied.                                                                         |
 | `gaps.json`                             | Conflicts and checks that came back unavailable or partial.                                                                                                                          |
 | `intelligence/manifest.json`            | Stable Program, Cycle, portfolio-company, and tag ids, plus the content hash.                                                                                                        |
-| `intelligence/review.json`              | Open conflicts, stale excerpts, and unreachable sources for an operator.                                                                                                                                                   |
+| `intelligence/review.json`              | Open conflicts, stale excerpts, and unreachable sources for an operator.                                                                                                             |
 | `COVERAGE.md`                           | Counts by information group.                                                                                                                                                         |
 
 ```sh
@@ -118,14 +120,14 @@ A Program file is written only when its content changed, because the Program has
 
 `refresh --due` follows the refresh proposal: daily for a Program with a known deadline in the next 30 days, weekly for a current intake (a future deadline, a rolling Cycle, or applications stated open), and monthly otherwise. Every attempt is recorded in `intelligence/check-ledger.json`, which is local run state and is not part of the catalogue; a machine with no ledger refreshes every Program once. A refresh that could not read a selected homepage exits 2 after writing what it did reach. Scheduling the command (cron or CI) is not set up in this repository.
 
-| File | What it holds |
-| --- | --- |
-| `checks/` | Per-Program findings from the official pages, each with its excerpt. |
-| `discoveries/` | Linked official pages by kind, with fetch and robots outcome. |
-| `tag-vocabulary.json` | The controlled tag list: stable ids, facets, labels, aliases. |
-| `intelligence/refresh-observations.json` | Stale and inaccessible sources from the latest refresh of each Program. |
-| `intelligence/logo-review.json` | Logos that may belong to a partner or portfolio company. |
-| `intelligence/check-ledger.json` | Last attempt and last successful check per Program. Local run state, gitignored. |
+| File                                     | What it holds                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| `checks/`                                | Per-Program findings from the official pages, each with its excerpt.             |
+| `discoveries/`                           | Linked official pages by kind, with fetch and robots outcome.                    |
+| `tag-vocabulary.json`                    | The controlled tag list: stable ids, facets, labels, aliases.                    |
+| `intelligence/refresh-observations.json` | Stale and inaccessible sources from the latest refresh of each Program.          |
+| `intelligence/logo-review.json`          | Logos that may belong to a partner or portfolio company.                         |
+| `intelligence/check-ledger.json`         | Last attempt and last successful check per Program. Local run state, gitignored. |
 
 ### Finding US accelerators, incubators, and university and state programs
 
@@ -133,16 +135,16 @@ The catalogue is a worldwide sample, not a census; about 40 of the 249 Programs 
 
 `scrape.py discover` builds a review list from the public lists in `discovery-sources.json`. Each source names its URL, where it came from, and a parser: `directory-links` reads any directory page of outside links (with start and end markers so navigation is ignored), and small parsers read the SBA winner lists and the state PDFs. A source whose layout changes fails loudly instead of yielding nothing. Current sources:
 
-| Source | What it lists |
-| --- | --- |
-| Library of Congress evaluation of the SBA Growth Accelerator Fund, Appendix IV | 2014–16 winners |
-| SBIR.gov | 2021 Growth Accelerator Fund winners |
-| FORGE's copy of SBA's 2025 announcement | 2025 Lab-to-Market winners only |
-| National Science Foundation | the 13 NSF I-Corps Hubs, with websites |
-| New York State (Empire State Development / NYSTAR) | Certified Business Incubators and Innovation Hot Spots, with websites |
-| Kentucky Cabinet for Economic Development | accelerators and incubators, with websites |
-| Oklahoma Department of Commerce | Directory of Certified Incubators, with websites |
-| Office of the Texas Governor | Business Incubators directory (April 2015), with websites |
+| Source                                                                         | What it lists                                                         |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Library of Congress evaluation of the SBA Growth Accelerator Fund, Appendix IV | 2014–16 winners                                                       |
+| SBIR.gov                                                                       | 2021 Growth Accelerator Fund winners                                  |
+| FORGE's copy of SBA's 2025 announcement                                        | 2025 Lab-to-Market winners only                                       |
+| National Science Foundation                                                    | the 13 NSF I-Corps Hubs, with websites                                |
+| New York State (Empire State Development / NYSTAR)                             | Certified Business Incubators and Innovation Hot Spots, with websites |
+| Kentucky Cabinet for Economic Development                                      | accelerators and incubators, with websites                            |
+| Oklahoma Department of Commerce                                                | Directory of Certified Incubators, with websites                      |
+| Office of the Texas Governor                                                   | Business Incubators directory (April 2015), with websites             |
 
 Not used: Maine's directory (robots.txt refuses crawlers), Wikidata's query service (disallows crawlers), the America's Seed Fund and PR Newswire copies of the SBA lists (the names are not in their HTML), and the NYC Open Data incubator view (a 2018 company map without an incubator field).
 
@@ -159,17 +161,17 @@ Every entry waits for an operator. Entries a directory listed with a website sta
 
 Every published dossier now carries `tags`: a list of `{ id, facet, label, evidenceIds }` that reads on its own, alongside the existing `tagIds`. `evidenceIds` are the Program's own source ids (the quote that contains the tag's wording), so they are valid citations wherever a Program `sourceId` is accepted. The dossiers are in `accelerator_program_intelligence` after `accelerators:import-intelligence`; the vocabulary is `tag-vocabulary.json` and the derived set is `taxonomy.json`. 247 of 249 Programs have at least one tag (median 3). StartupYard and Innovation Labs have none: StartupYard's stored quote is testimonials only, and Innovation Labs' is an unsupported-browser notice, so neither states anything a tag could cite.
 
-| Facet | Tags | Programs |
-| --- | ---: | ---: |
-| `program_type` (accelerator, incubator, venture studio, residency or fellowship, venture investor, corporate innovation, university, government, founder community, founder education, competition, grant program) | 12 | 166 |
-| `sector` | 21 | 109 |
-| `geography` | 28 | 122 |
-| `stage` | 8 | 78 |
-| `technology` | 4 | 70 |
-| `benefit` | 6 | 56 |
-| `customer_type` | 4 | 38 |
-| `business_model` | 4 | 15 |
-| `instrument` | 5 | 8 |
+| Facet                                                                                                                                                                                                              | Tags | Programs |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---: | -------: |
+| `program_type` (accelerator, incubator, venture studio, residency or fellowship, venture investor, corporate innovation, university, government, founder community, founder education, competition, grant program) |   12 |      166 |
+| `sector`                                                                                                                                                                                                           |   21 |      109 |
+| `geography`                                                                                                                                                                                                        |   28 |      122 |
+| `stage`                                                                                                                                                                                                            |    8 |       78 |
+| `technology`                                                                                                                                                                                                       |    4 |       70 |
+| `benefit`                                                                                                                                                                                                          |    6 |       56 |
+| `customer_type`                                                                                                                                                                                                    |    4 |       38 |
+| `business_model`                                                                                                                                                                                                   |    4 |       15 |
+| `instrument`                                                                                                                                                                                                       |    5 |        8 |
 
 A tag means the Program's own page uses that wording. It is not an eligibility rule, and a missing tag is not a negative finding. Not changed here, for the owners to decide:
 

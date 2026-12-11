@@ -2,10 +2,11 @@
  * Trusted installation operator only; never expose this command through a company API.
  *
  * pnpm --filter @launchstack/web accelerators:import -- --validate <record.json> [...]
- * DATABASE_URL=... pnpm --filter @launchstack/web accelerators:import -- --installation <name> <record.json> [...]
+ * DATABASE_URL=... pnpm --filter @launchstack/web accelerators:import -- --installation <name> [--prune] <record.json> [...]
  *
  * DATABASE_URL selects the installation. --installation names that target in the output.
  * Validation needs no database; imports validate all files before one idempotent transaction.
+ * Imports do not delete Programs by default. Use --prune only with the full catalogue.
  * Files contain a single schemaVersion:2 Program or an array of Programs, with committed logo assets.
  */
 import { readFile, stat } from "node:fs/promises";
@@ -23,21 +24,27 @@ import { configureDatabase, createDb } from "@launchstack/store/client";
 
 dotenv.config({ path: fileURLToPath(new URL("../../../.env", import.meta.url)) });
 
+const USAGE =
+    "Usage: accelerators:import [--validate | --installation <name> [--prune]] <record.json> [...]";
+
 async function main(): Promise<void> {
     const args = process.argv.slice(2).filter(arg => arg !== "--");
     const files: string[] = [];
     let validateOnly = false;
+    let prune = false;
     let installation: string | null = null;
     for (let index = 0; index < args.length; index++) {
         const arg = args[index]!;
         if (arg === "--help") {
-            console.log(
-                "Usage: accelerators:import [--validate | --installation <name>] <record.json> [...]"
-            );
+            console.log(USAGE);
             return;
         }
         if (arg === "--validate") {
             validateOnly = true;
+            continue;
+        }
+        if (arg === "--prune") {
+            prune = true;
             continue;
         }
         if (arg === "--installation") {
@@ -50,11 +57,8 @@ async function main(): Promise<void> {
         if (arg.startsWith("--")) throw new Error(`Unknown option: ${arg}`);
         files.push(arg);
     }
-    if (files.length === 0 || (!validateOnly && !installation)) {
-        throw new Error(
-            "Usage: accelerators:import [--validate | --installation <name>] <record.json> [...]"
-        );
-    }
+    if (prune && validateOnly) throw new Error(`--prune cannot be used with --validate\n${USAGE}`);
+    if (files.length === 0 || (!validateOnly && !installation)) throw new Error(USAGE);
     const records: CatalogueProgram[] = [];
     for (const file of files) {
         let raw: unknown;
@@ -99,7 +103,7 @@ async function main(): Promise<void> {
     const database = createDb({ url, maxConnections: 1 });
     try {
         configureDatabase(database.db);
-        const result = await importCatalogue(records);
+        const result = await importCatalogue(records, { prune });
         console.log(JSON.stringify({ installation, ...result }, null, 2));
     } finally {
         await database.close();

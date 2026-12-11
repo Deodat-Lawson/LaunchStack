@@ -1,8 +1,22 @@
-import { and, asc, cosineDistance, eq, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
+import {
+    and,
+    asc,
+    cosineDistance,
+    eq,
+    exists,
+    inArray,
+    isNotNull,
+    lte,
+    ne,
+    notInArray,
+    or,
+    sql,
+} from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb } from "@launchstack/store/client";
 
+import { proposalApplications } from "../schema";
 import { FitAssessmentV1Schema, type FitAssessmentV1 } from "./fit";
 import { hashValue } from "./hash";
 import { ProgramIntelligenceSchema, type ProgramIntelligence } from "./intelligence";
@@ -13,6 +27,7 @@ import {
     acceleratorProgramIntelligence,
     acceleratorProfileEmbeddings,
     acceleratorPrograms,
+    acceleratorTrackerOpportunities,
 } from "./schema";
 import type { ApplicationResponse, PastCompany } from "./similar-companies";
 import {
@@ -50,8 +65,15 @@ export async function getCatalogueProgram(
 
 /** Validate the entire batch before opening the one import transaction. No company API calls this. */
 export async function importCatalogue(
-    records: CatalogueProgram[]
-): Promise<{ inserted: number; updated: number; unchanged: number }> {
+    records: CatalogueProgram[],
+    options?: { prune?: boolean }
+): Promise<{
+    inserted: number;
+    updated: number;
+    unchanged: number;
+    pruned?: string[];
+    keptReferenced?: string[];
+}> {
     const parsed = z.array(CatalogueProgramSchema).parse(records);
     if (new Set(parsed.map(program => program.id)).size !== parsed.length) {
         throw new AcceleratorError(
@@ -101,7 +123,70 @@ export async function importCatalogue(
                 .where(eq(acceleratorPrograms.id, value.id));
             counts.updated++;
         }
-        return counts;
+        if (!options?.prune) return counts;
+
+        // Lock first so a new foreign-key reference cannot appear after we check for references.
+        const candidates = await tx
+            .select({ id: acceleratorPrograms.id })
+            .from(acceleratorPrograms)
+            .where(
+                notInArray(
+                    acceleratorPrograms.id,
+                    values.map(value => value.id)
+                )
+            )
+            .orderBy(asc(acceleratorPrograms.id))
+            .for("update");
+        if (candidates.length === 0) return { ...counts, pruned: [], keptReferenced: [] };
+
+        const references = await tx
+            .select({ id: acceleratorPrograms.id })
+            .from(acceleratorPrograms)
+            .where(
+                and(
+                    inArray(
+                        acceleratorPrograms.id,
+                        candidates.map(({ id }) => id)
+                    ),
+                    or(
+                        exists(
+                            tx
+                                .select({ id: acceleratorTrackerOpportunities.id })
+                                .from(acceleratorTrackerOpportunities)
+                                .where(
+                                    eq(
+                                        acceleratorTrackerOpportunities.programId,
+                                        acceleratorPrograms.id
+                                    )
+                                )
+                        ),
+                        exists(
+                            tx
+                                .select({ id: proposalApplications.id })
+                                .from(proposalApplications)
+                                .where(eq(proposalApplications.programId, acceleratorPrograms.id))
+                        )
+                    )
+                )
+            );
+        const referencedIds = new Set(references.map(({ id }) => id));
+        const pruned: string[] = [];
+        const keptReferenced: string[] = [];
+        for (const { id } of candidates) {
+            if (referencedIds.has(id)) keptReferenced.push(id);
+            else pruned.push(id);
+        }
+        if (pruned.length > values.length) {
+            throw new AcceleratorError(
+                `Refusing to prune ${pruned.length} Programs when only ${values.length} were supplied. Import the full catalogue with --prune.`,
+                400,
+                "partial_catalogue"
+            );
+        }
+        if (pruned.length > 0) {
+            await tx.delete(acceleratorPrograms).where(inArray(acceleratorPrograms.id, pruned));
+        }
+        return { ...counts, pruned, keptReferenced };
     });
 }
 

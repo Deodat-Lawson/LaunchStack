@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { configureDatabase, createDb, type Db, type DbClient } from "@launchstack/store/client";
 import { company } from "@launchstack/store/schema";
@@ -18,10 +18,15 @@ import {
 import {
     getCatalogueProgram,
     importCatalogue,
+    listCatalogue,
     listCompanyMatches,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
-import { acceleratorProfileEmbeddings } from "@launchstack/pipelines/accelerators/schema";
+import {
+    acceleratorProfileEmbeddings,
+    acceleratorPrograms,
+    acceleratorTrackerOpportunities,
+} from "@launchstack/pipelines/accelerators/schema";
 import {
     applyFactEdit,
     createEmptyMetadata,
@@ -259,7 +264,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
     const member = () =>
         makeWorkspaceContext({ companyId, authUserId: "regression-author", role: "owner" });
 
-    async function historicalApplication() {
+    async function historicalApplication(source = program) {
         const applicationId = randomUUID();
         const sectionId = randomUUID();
         await fixture.db.insert(proposalApplications).values({
@@ -267,8 +272,8 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             companyId,
             title: "Private historical Accelerator Form",
             kind: "accelerator",
-            programId: program.id,
-            cycleId: program.cycles[0]!.id,
+            programId: source.id,
+            cycleId: source.cycles[0]!.id,
             formHash: "historical-form-hash",
             createdByUserId: "historical-author",
         });
@@ -321,6 +326,80 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         expect(preview.program).toEqual(program);
         expect(preview.program.cycles[0]).not.toHaveProperty("form");
         expect(preview).toMatchObject({ fit: null, freshness: { status: "not_assessed" } });
+    });
+
+    describe("catalogue pruning", () => {
+        const absentId = "prune-absent";
+        const proposalId = "prune-proposal";
+        const incomingId = "prune-incoming";
+
+        afterEach(async () => {
+            await fixture.db.delete(company).where(eq(company.id, Number(companyId)));
+            await fixture.db
+                .delete(acceleratorPrograms)
+                .where(inArray(acceleratorPrograms.id, [absentId, proposalId, incomingId]));
+        });
+
+        it("prunes an absent, unreferenced Program and cascades its saved matches", async () => {
+            const absent = { ...program, id: absentId };
+            await importCatalogue([absent]);
+            await saveCompanyMatches(companyId, "prune-profile", [
+                {
+                    programId: absentId,
+                    programHash: hashValue(absent),
+                    assessment: storedAssessment(),
+                },
+            ]);
+            expect(await listCompanyMatches(companyId)).toHaveProperty(absentId);
+
+            expect(await importCatalogue([program], { prune: true })).toEqual({
+                inserted: 0,
+                updated: 0,
+                unchanged: 1,
+                pruned: [absentId],
+                keptReferenced: [],
+            });
+            expect(await getCatalogueProgram(absentId)).toBeNull();
+            expect(await listCompanyMatches(companyId)).toEqual({});
+        });
+
+        it("keeps absent Programs referenced by the Tracker or a proposal", async () => {
+            const proposalProgram = { ...program, id: proposalId };
+            await importCatalogue([{ ...program, id: absentId }, proposalProgram]);
+            await fixture.db
+                .insert(acceleratorTrackerOpportunities)
+                .values({ companyId, programId: absentId });
+            await historicalApplication(proposalProgram);
+
+            expect(await importCatalogue([program], { prune: true })).toMatchObject({
+                pruned: [],
+                keptReferenced: [absentId, proposalId],
+            });
+            expect(await getCatalogueProgram(absentId)).not.toBeNull();
+            expect(await getCatalogueProgram(proposalId)).not.toBeNull();
+        });
+
+        it("rolls back the import if more Programs would be pruned than supplied", async () => {
+            await importCatalogue([{ ...program, id: absentId }]);
+            const before = await listCatalogue();
+
+            await expect(
+                importCatalogue([{ ...program, id: incomingId }], { prune: true })
+            ).rejects.toMatchObject({ code: "partial_catalogue" });
+
+            expect(await listCatalogue()).toEqual(before);
+        });
+
+        it("does not delete absent Programs by default", async () => {
+            await importCatalogue([{ ...program, id: absentId }]);
+
+            expect(await importCatalogue([program])).toEqual({
+                inserted: 0,
+                updated: 0,
+                unchanged: 1,
+            });
+            expect(await getCatalogueProgram(absentId)).not.toBeNull();
+        });
     });
 
     it("keeps historical private Forms outside discovery and Grants without deleting their answers", async () => {

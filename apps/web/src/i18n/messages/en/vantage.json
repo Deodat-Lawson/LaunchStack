@@ -870,6 +870,7 @@
     "loading": "Loading your plan…",
     "unavailable": "The plan could not be loaded or saved. Refresh and try again.",
     "temporarilyUnavailable": "The plan is temporarily unavailable. Refresh the plan to check whether your change was saved before trying again.",
+    "noTasksProposed": "No tasks could be drawn from this brief. Nothing was saved; try creating the plan again.",
     "stale": "This plan changed. The latest version has been loaded. Review it before approving again.",
     "refreshFailed": "This plan changed, but refresh failed. Refresh before making another change.",
     "degraded": "Some topic research was unavailable. This accepted brief uses the available document context.",

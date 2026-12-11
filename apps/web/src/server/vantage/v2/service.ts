@@ -1,7 +1,7 @@
 import { HumanMessage } from "@langchain/core/messages";
 import { weeklyReviewDatabase, weeklyReviewServices } from "../weekly-review-service";
 import type { VantagePlan } from "./contracts";
-import type { WeeklyReviewActor } from "../weekly-review-types";
+import { WeeklyReviewConflict, type WeeklyReviewActor } from "../weekly-review-types";
 import { retryVantageContention } from "../weekly-review-contention";
 import { createVantageV2Repository } from "./repository";
 import { getVantageV2Settings } from "./settings";
@@ -32,6 +32,9 @@ export async function createVantageV2Plan(actor: WeeklyReviewActor, id: string) 
             settings.goals,
             prompt => generateVantageV2Tasks(actor, id, [new HumanMessage(prompt)])
         );
+        // An empty plan would be saved for good (there is no regenerate), so a
+        // decomposition that yields no task is refused and the owner can try again.
+        if (!proposed.tasks.length) throw new WeeklyReviewConflict("plan_decomposition_empty", 503);
         return vantageV2Repository.create(actor, id, proposed);
     })();
     pendingPlans.set(key, work);

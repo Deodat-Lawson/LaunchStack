@@ -154,3 +154,32 @@ test("reassignment wakes the new persona while the edited plan awaits approval",
         "assignment"
     );
 });
+
+test("a decomposition that yields no task is refused and nothing is saved", async () => {
+    const actor = { companyId: "1", userId: "owner" };
+    jest.mocked(vantageV2Repository.get).mockResolvedValue({
+        plan: null,
+        carryover: [],
+        unavailableCarryoverCount: 0,
+    });
+    jest.mocked(vantageV2Repository.create).mockClear();
+    jest.mocked(weeklyReviewServices).mockReturnValue({
+        repository: {
+            get: jest.fn(async () => ({
+                report: { topics: [{ id: "topic" }] },
+                evidence: { inputSnapshot: { sources: [] } },
+            })),
+        },
+    } as unknown as ReturnType<typeof weeklyReviewServices>);
+    jest.mocked(getVantageV2Settings).mockResolvedValue({
+        goals: [],
+        personaIds: [],
+        personas: [],
+    });
+    jest.mocked(generateVantageV2Tasks).mockResolvedValue("I could not find any tasks.");
+    await expect(createVantageV2Plan(actor, "review-empty")).rejects.toMatchObject({
+        code: "plan_decomposition_empty",
+        status: 503,
+    });
+    expect(vantageV2Repository.create).not.toHaveBeenCalled();
+});

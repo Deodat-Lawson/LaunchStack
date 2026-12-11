@@ -237,6 +237,14 @@ export const schedulerRuns = pgTable(
          * time nor overwrite its outcome.
          */
         claimToken: varchar("claim_token", { length: 128 }),
+        /**
+         * How many times the current phase's step has started work: the
+         * first phase until the plan is saved, then the last phase. Inngest
+         * counts an attempt it could not deliver (the worker was down) as a
+         * try too; this counts only the ones that reached a worker, so an
+         * outage uses Inngest's retries and never the run's own.
+         */
+        phaseAttempts: integer("phase_attempts").notNull().default(0),
         // What was loaded for the run (model, prompts, skills), for audit.
         definitionVersion: varchar("definition_version", { length: 64 }),
         definitionHash: varchar("definition_hash", { length: 64 }),
@@ -290,6 +298,7 @@ export const schedulerChildTasks = pgTable(
             .default("pending"),
         /** The Inngest run executing the child; fences its writes like a run's. */
         claimToken: varchar("claim_token", { length: 128 }),
+        /** How many times the child's step has started work: each one that reached a worker. */
         attempts: integer("attempts").notNull().default(0),
         timeoutSeconds: integer("timeout_seconds").notNull(),
         result: jsonb("result").$type<JsonValue>(),

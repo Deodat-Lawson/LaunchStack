@@ -109,6 +109,14 @@ export interface SchedulerConfig {
      * hours and runs it again; a phase has to end before that.
      */
     phaseMaxMs: number;
+    /**
+     * How many times a phase's work (a run's first or last phase, or a
+     * child) may be started before a fault nobody classified ends it. Only
+     * attempts that reached a worker count: the host's retries ride out a
+     * worker that is down, and a fault in the work itself still costs at
+     * most this many rounds of model calls.
+     */
+    phaseAttempts: number;
     limits: SchedulerLimits;
 }
 
@@ -135,6 +143,7 @@ export const DEFAULT_SCHEDULER_CONFIG: SchedulerConfig = {
     reconcileLockWaitMs: 250,
     heldRowReportMs: 60_000,
     phaseMaxMs: 110 * 60_000,
+    phaseAttempts: 3,
     limits: {
         maxChildren: 12,
         maxInputBytes: 64 * 1024,

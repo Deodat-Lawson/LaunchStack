@@ -325,7 +325,25 @@ Errors, all exported from the package: `ValidationError` /
 `InvalidScheduleError` (the caller's input), `SchedulerNotFoundError`,
 `SchedulerStateError` (the job's state does not allow it). Inside a
 workflow's own code, throw `WorkflowError(code, message)` to end a phase with
-a reason of your choosing; anything else is retried.
+a reason of your choosing; anything else is retried. Two of these name the
+model's part in a failure, so a reader can tell them apart:
+`ProviderUnavailableError` (the provider could not be reached or kept
+failing; retried, and the last attempt ends `provider_unavailable`) and
+`OutputInvalidError` (it answered with something that cannot be used; final
+at once, `output_invalid`). A structured-output failure from
+`@launchstack/llm` is `output_invalid` without being wrapped.
+
+A phase's work is attempted at most `phaseAttempts` times (three by
+default), counted in Postgres: a child's `attempts`, a run's
+`phaseAttempts`. Only attempts that reached a worker count, so the host can
+give its steps enough retries to wait out a worker that is down without a
+fault in the work being paid for more often. The last attempt records a
+fault nobody classified rather than throwing it.
+
+A run's `usage` is what its own phases spent, every attempt of them, code
+phases included (their model calls are counted through the chat scope's
+usage recorder). Each child's is on the child, and `runs.get` adds them up
+in `totalUsage`.
 
 What a caller hands in is checked before it reaches the database, and
 refused by name with a `ValidationError`: a job or run id, `afterId` or

@@ -14,6 +14,7 @@ import type { SchedulerDeps } from "./ports";
 import {
     toJob,
     toRun,
+    withChildren,
     type SchedulerJob,
     type SchedulerRun,
     type SchedulerRunWithChildren,
@@ -68,7 +69,7 @@ export async function findRun(
 ): Promise<SchedulerRunWithChildren | null> {
     const row = await loadRunRow(deps.db, runId);
     if (!row) return null;
-    return { ...toRun(row), children: await listChildTasks(deps.db, row.id) };
+    return withChildren(toRun(row), await listChildTasks(deps.db, row.id));
 }
 
 export async function listAllJobs(

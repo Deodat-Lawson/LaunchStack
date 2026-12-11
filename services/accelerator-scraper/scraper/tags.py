@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 
 from . import CHECKS, PROGRAMS, TAXONOMY, VOCABULARY, iso
-from .records import dump
+from .records import atomic_write, dump
 from .text import collapse
 
 DEFAULT_NOTE = "A tag is present only where the named source quote supports it. Aliases are labels for the same tag, not extra claims. No tag is a company-fit score."
@@ -85,5 +85,5 @@ def derive_tags(now: datetime) -> tuple[int, int]:
     record = {"schemaVersion": 1, "checkedAt": taxonomy["checkedAt"], "note": taxonomy.get("note") or DEFAULT_NOTE, "tags": tags}
     if {**record, "checkedAt": None} != {**taxonomy, "checkedAt": None}:
         record["checkedAt"] = iso(now)
-        TAXONOMY.write_text(dump(record))
+        atomic_write(TAXONOMY, dump(record))
     return len(tags), len({item["programId"] for tag in tags for item in tag["evidence"]})

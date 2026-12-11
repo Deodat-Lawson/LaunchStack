@@ -7,21 +7,23 @@ from datetime import datetime
 from pathlib import Path
 
 from . import LOGO_REVIEW, OBSERVATIONS, PROGRAMS, iso
+from .cadence import refresh_interval
 from .logos import NONE_PATH, refresh_logo
 from .net import Fetcher, unreachable
 from .outcome import Outcome
 from .parse import Page
-from .records import _junk_narrative, _without, dump, is_homepage_record, load_program, narrative_from
+from .records import _junk_narrative, _without, atomic_write, dump, is_homepage_record, load_program, narrative_from
 from .render import render_gap_for
 from .text import bot_wall, clip, collapse, mostly_quoted, needs_render, searchable, still_quoted
 
 
-def read(fetcher: Fetcher, url: str) -> tuple[str, Page]:
+def read(fetcher: Fetcher, url: str, program: dict | None = None, now: datetime | None = None) -> tuple[str, Page]:
     response = fetcher.fetch(url)
     html = response.text()
     page = Page.read(response.url, html)
     if needs_render(html, page.visible()) or bot_wall(page.visible()):
-        rendered, gap = render_gap_for(fetcher, response.url)
+        max_age = refresh_interval(program, now) if program is not None and now is not None else None
+        rendered, gap = render_gap_for(fetcher, response.url, max_age=max_age, now=now)
         if rendered:
             rendered_page = Page.read(response.url, rendered)
             if not bot_wall(rendered_page.visible()) and len(rendered_page.visible()) >= len(page.visible()):
@@ -46,7 +48,7 @@ def refresh_homepage(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: b
     if _strip_form(program):
         outcome.changed = True
     try:
-        html, page = read(fetcher, source["url"])
+        html, page = read(fetcher, source["url"], program, now)
     except Exception as error:
         status, detail = unreachable(error)
         outcome.note(status, f"{source['url']}\t{error}")
@@ -101,7 +103,7 @@ def recheck_curated(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: bo
         url = source["url"]
         if url not in pages:
             try:
-                html, page = read(fetcher, url)
+                html, page = read(fetcher, url, outcome.program, now)
                 pages[url] = searchable(page.visible(), html)
                 outcome.reached = True
             except Exception as error:
@@ -138,7 +140,7 @@ def commit(outcomes: list[Outcome]) -> None:
             target, png = outcome.logo
             target.parent.mkdir(parents=True, exist_ok=True)
             if not target.exists() or target.read_bytes() != png:
-                target.write_bytes(png)
+                atomic_write(target, png)
             old = outcome.old_logo
             # none.png is shared by every Program without a mark; replacing one Program's
             # placeholder must never delete it for the others.
@@ -153,7 +155,7 @@ def commit(outcomes: list[Outcome]) -> None:
             unchanged = _without(previous, ("checkedAt",)) == _without(outcome.program, ("checkedAt",))
             if unchanged and not outcome.stamped:
                 continue
-        outcome.path.write_text(dump(outcome.program))
+        atomic_write(outcome.path, dump(outcome.program))
 
 
 def merge_report(path, outcomes: list[Outcome], items: list[dict], header: dict) -> None:
@@ -168,8 +170,7 @@ def merge_report(path, outcomes: list[Outcome], items: list[dict], header: dict)
     document = {**header, "items": merged}
     if path.exists() and _without(json.loads(path.read_text()), ("checkedAt",)) == _without(document, ("checkedAt",)):
         return
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n")
+    atomic_write(path, json.dumps(document, indent=2, ensure_ascii=False) + "\n")
 
 
 def record_observations(outcomes: list[Outcome], now: datetime) -> None:

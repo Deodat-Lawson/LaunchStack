@@ -7,8 +7,9 @@ Rendered HTML is cached on disk so a second run does not launch a browser.
 from __future__ import annotations
 
 import threading
+from datetime import datetime, timedelta, timezone
 
-from . import USER_AGENT
+from . import USER_AGENT, iso
 from .cache import HttpCache
 from .net import Fetcher
 
@@ -16,15 +17,42 @@ _LOCK = threading.Lock()
 _MISSING: bool | None = None
 
 
-def rendered_html(url: str, cache: HttpCache) -> tuple[str | None, str | None]:
-    """Return (html, gap). gap is playwright_missing or render_failed when html is None."""
+def rendered_html(
+    url: str,
+    cache: HttpCache,
+    max_age: timedelta | None = None,
+    now: datetime | None = None,
+) -> tuple[str | None, str | None]:
+    """Return (html, gap). gap is playwright_missing or render_failed when html is None.
+
+    A stored render is reused only while it is younger than max_age. Without an age, or
+    without renderedAt, the page is rendered again.
+    """
+    moment = now or datetime.now(timezone.utc).replace(microsecond=0)
     cached = cache.load(url, rendered=True)
-    if cached:
+    if cached and _rendered_fresh(cached, max_age, moment):
         return cached["body"].decode("utf-8", "replace"), None
     html, gap = _render(url)
     if html:
-        cache.store(url, html.encode("utf-8"), "text/html; charset=utf-8", None, None, url, rendered=True)
+        cache.store(
+            url,
+            html.encode("utf-8"),
+            "text/html; charset=utf-8",
+            None,
+            None,
+            url,
+            rendered=True,
+            rendered_at=iso(moment),
+        )
     return html, gap
+
+
+def _rendered_fresh(cached: dict, max_age: timedelta | None, now: datetime) -> bool:
+    stamp = cached.get("renderedAt")
+    if max_age is None or not stamp:
+        return False
+    age = now - datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return age < max_age
 
 
 def _render(url: str) -> tuple[str | None, str | None]:
@@ -75,5 +103,10 @@ def browser_fetch(url: str) -> tuple[str, bytes, str]:
                 browser.close()
 
 
-def render_gap_for(fetcher: Fetcher, url: str) -> tuple[str | None, str | None]:
-    return rendered_html(url, fetcher.cache)
+def render_gap_for(
+    fetcher: Fetcher,
+    url: str,
+    max_age: timedelta | None = None,
+    now: datetime | None = None,
+) -> tuple[str | None, str | None]:
+    return rendered_html(url, fetcher.cache, max_age=max_age, now=now)

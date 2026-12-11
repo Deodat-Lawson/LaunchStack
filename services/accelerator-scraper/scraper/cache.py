@@ -10,6 +10,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from .records import atomic_write
+
 
 class HttpCache:
     def __init__(self, directory: Path) -> None:
@@ -25,7 +27,10 @@ class HttpCache:
         if not meta_path.exists() or not body_path.exists():
             return None
         record = json.loads(meta_path.read_text())
-        record["body"] = body_path.read_bytes()
+        body = body_path.read_bytes()
+        if record.get("bodySha256") != hashlib.sha256(body).hexdigest():
+            return None
+        record["body"] = body
         return record
 
     def store(
@@ -37,20 +42,19 @@ class HttpCache:
         last_modified: str | None,
         final_url: str,
         rendered: bool = False,
+        rendered_at: str | None = None,
     ) -> None:
+        """Replace the body first, then the metadata, so a reader never pairs a new body with old validators."""
         base = self.path_for(url, rendered)
-        base.parent.mkdir(parents=True, exist_ok=True)
-        base.with_suffix(".body").write_bytes(body)
-        base.with_suffix(".json").write_text(
-            json.dumps(
-                {
-                    "url": url,
-                    "final_url": final_url,
-                    "content_type": content_type,
-                    "etag": etag,
-                    "last_modified": last_modified,
-                },
-                indent=2,
-            )
-            + "\n"
-        )
+        metadata = {
+            "url": url,
+            "final_url": final_url,
+            "content_type": content_type,
+            "etag": etag,
+            "last_modified": last_modified,
+            "bodySha256": hashlib.sha256(body).hexdigest(),
+        }
+        if rendered_at:
+            metadata["renderedAt"] = rendered_at
+        atomic_write(base.with_suffix(".body"), body)
+        atomic_write(base.with_suffix(".json"), json.dumps(metadata, indent=2) + "\n")

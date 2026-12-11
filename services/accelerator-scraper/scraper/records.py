@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -14,6 +16,24 @@ ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 def dump(record: object) -> str:
     return json.dumps(record, indent=2, ensure_ascii=False) + "\n"
+
+
+def atomic_write(path: Path, data: str | bytes) -> None:
+    """Replace path in one step. A failure before the replace leaves the previous file in place."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = data.encode("utf-8") if isinstance(data, str) else data
+    descriptor, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        if temporary.exists():
+            temporary.unlink()
+        raise
 
 
 def _without(value: object, ignore: tuple[str, ...]) -> object:
@@ -29,8 +49,7 @@ def write_if_changed(path: Path, record: dict, ignore: tuple[str, ...] = ("check
     """Write only when something other than the ignored fields changed, so git stays quiet."""
     if path.exists() and _without(json.loads(path.read_text()), ignore) == _without(record, ignore):
         return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dump(record))
+    atomic_write(path, dump(record))
     return True
 
 

@@ -3,10 +3,11 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
-from scraper import PROGRAMS
+from scraper import CHECKS, DISCOVERIES, PROGRAMS
 from scraper.cadence import refresh_interval
-from scraper.records import ID_PATTERN, is_homepage_record, skeleton, write_if_changed
+from scraper.records import ID_PATTERN, atomic_write, is_homepage_record, skeleton, write_if_changed
 
 NOW = datetime(2026, 11, 11, tzinfo=timezone.utc)
 
@@ -31,6 +32,32 @@ class Records(unittest.TestCase):
             self.assertTrue(write_if_changed(path, {"checkedAt": "a", "value": 1}))
             self.assertFalse(write_if_changed(path, {"checkedAt": "b", "value": 1}))
             self.assertTrue(write_if_changed(path, {"checkedAt": "c", "value": 2}))
+
+    def test_a_failed_write_leaves_the_previous_file_and_no_temp_file(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "record.json"
+            path.write_text("old")
+            with patch("scraper.records.os.fsync", side_effect=OSError("disk")):
+                with self.assertRaises(OSError):
+                    atomic_write(path, "new")
+            self.assertEqual(path.read_text(), "old")
+            self.assertEqual([item.name for item in Path(folder).iterdir()], ["record.json"])
+
+
+class FixtureIntegrity(unittest.TestCase):
+    def test_rejected_candidates_have_no_program_and_every_program_has_its_files(self) -> None:
+        from scraper import CANDIDATES
+
+        if CANDIDATES.exists():
+            for entry in json.loads(CANDIDATES.read_text())["candidates"]:
+                if entry["status"] != "rejected":
+                    continue
+                program_id = entry.get("programId")
+                if program_id:
+                    self.assertFalse((PROGRAMS / f"{program_id}.json").exists(), program_id)
+        for path in PROGRAMS.glob("*.json"):
+            self.assertTrue((CHECKS / f"{path.stem}.json").exists(), path.stem)
+            self.assertTrue((DISCOVERIES / f"{path.stem}.json").exists(), path.stem)
 
 
 class Cadence(unittest.TestCase):

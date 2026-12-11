@@ -40,6 +40,20 @@ def now() -> datetime:
     return datetime.now(timezone.utc).replace(microsecond=0)
 
 
+def clamp_workers(value: int) -> int:
+    return min(8, max(1, value))
+
+
+def unreachable_reason(outcome: Outcome) -> str | None:
+    """Why a Program's homepage could not be read, or None when this attempt reached it."""
+    for item in outcome.observations:
+        if item.get("evidenceId") == "homepage" and item.get("outcome") == "inaccessible":
+            return item.get("detail") or "homepage inaccessible"
+    if not outcome.reached:
+        return "homepage inaccessible"
+    return None
+
+
 def refresh(args: argparse.Namespace) -> int:
     moment = now()
     fetcher = Fetcher()
@@ -49,7 +63,8 @@ def refresh(args: argparse.Namespace) -> int:
     if not ids:
         print("nothing is due")
         return 0
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+    workers = clamp_workers(args.workers)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         outcomes = list(pool.map(lambda program_id: scrape_program(program_id, fetcher, moment, args.stamp), ids))
     for outcome in outcomes:
         print("\n".join(outcome.lines))
@@ -74,13 +89,20 @@ def refresh(args: argparse.Namespace) -> int:
                 print(f"enrich-failed\t{program_id}\tthe homepage could not be read; earlier checks were kept")
             return save(program_id, checks, discovery)
 
-        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
             changed = [path for paths in pool.map(attempt, ids) for path in paths]
         print(f"enriched {len(ids)} programs: wrote {len(changed)} check and discovery files")
     tags, tagged = derive_tags(moment)
     print(f"taxonomy: {tags} tags on {tagged} programs")
     record_ledger(outcomes, moment)
-    return 0
+    missed = 0
+    for outcome in outcomes:
+        reason = unreachable_reason(outcome)
+        if reason is None:
+            continue
+        missed += 1
+        print(f"unreachable\t{outcome.program_id}\t{reason}")
+    return 2 if missed else 0
 
 
 def add(args: argparse.Namespace) -> int:
@@ -113,6 +135,7 @@ def add(args: argparse.Namespace) -> int:
 
 
 def run_discover(args: argparse.Namespace) -> int:
+    args.workers = clamp_workers(args.workers)
     if args.action == "harvest":
         discover.harvest(now())
     elif args.action == "add-confirmed":

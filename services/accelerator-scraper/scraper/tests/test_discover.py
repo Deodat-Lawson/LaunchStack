@@ -1,5 +1,11 @@
+import io
+import json
 import unittest
+from contextlib import ExitStack, redirect_stdout
 from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from scraper.discover import (
     STARTUP_WORDS,
@@ -7,6 +13,7 @@ from scraper.discover import (
     aliases_for,
     ap_state_list,
     directory_links,
+    add_confirmed,
     display_name,
     key_for,
     kind_for,
@@ -157,6 +164,47 @@ class ReviewFile(unittest.TestCase):
         self.assertTrue(STARTUP_WORDS.search("We help founders build companies"))
         self.assertTrue(STARTUP_WORDS.search("Our incubation program"))
         self.assertFalse(STARTUP_WORDS.search("We sell office furniture to small businesses"))
+
+    def test_a_rerun_after_a_written_program_does_not_create_a_suffixed_id(self) -> None:
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            programs = root / "programs"
+            programs.mkdir()
+            candidates = root / "us-candidates.json"
+            (programs / "acme-labs.json").write_text(
+                json.dumps({"id": "acme-labs", "name": "Acme Labs", "websiteUrl": "https://acme.example/"})
+            )
+            document = {
+                "harvestedAt": "2026-11-16T00:00:00.000Z",
+                "sources": [],
+                "candidates": [
+                    {"key": "acme-labs", "name": "Acme Labs", "status": "confirmed", "website": "https://acme.example/", "kind": "accelerator", "sources": []},
+                    {"key": "beta-labs", "name": "Beta Labs", "status": "confirmed", "website": "https://beta.example/", "kind": "accelerator", "sources": []},
+                ],
+            }
+            candidates.write_text(json.dumps(document))
+
+            def add_one(entry, program_id, fetcher, moment):
+                self.assertFalse(str(program_id).endswith("-2"), program_id)
+                (programs / f"{program_id}.json").write_text(
+                    json.dumps({"id": program_id, "name": entry["name"], "websiteUrl": entry["website"]})
+                )
+                return "added", "collected"
+
+            with ExitStack() as stack:
+                stack.enter_context(patch("scraper.discover.PROGRAMS", programs))
+                stack.enter_context(patch("scraper.discover.CANDIDATES", candidates))
+                stack.enter_context(patch("scraper.discover.derive_tags", return_value=(0, 0)))
+                stack.enter_context(patch("scraper.discover.add_one", side_effect=add_one))
+                stack.enter_context(redirect_stdout(io.StringIO()))
+                added = add_confirmed(NOW, fetcher=object(), workers=2)
+            saved = {entry["key"]: entry for entry in json.loads(candidates.read_text())["candidates"]}
+            self.assertEqual(saved["acme-labs"]["status"], "added")
+            self.assertEqual(saved["acme-labs"]["programId"], "acme-labs")
+            self.assertEqual(saved["beta-labs"]["status"], "added")
+            self.assertEqual(saved["beta-labs"]["programId"], "beta-labs")
+            self.assertEqual(sorted(path.stem for path in programs.glob("*.json")), ["acme-labs", "beta-labs"])
+            self.assertEqual(added, ["acme-labs", "beta-labs"])
 
 
 if __name__ == "__main__":

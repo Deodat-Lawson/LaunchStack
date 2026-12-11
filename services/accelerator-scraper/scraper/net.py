@@ -40,6 +40,7 @@ class Response:
     url: str
     body: bytes
     content_type: str
+    truncated: bool = False
 
     def text(self) -> str:
         match = re.search(r"charset=([\w-]+)", self.content_type, re.I)
@@ -110,6 +111,10 @@ class Fetcher:
                         etag = response.headers.get("ETag")
                         modified = response.headers.get("Last-Modified")
                         final = response.geturl()
+                        # A body that fills the cap is a fragment. Caching it would let a later
+                        # 304 replay the cut page as if it were complete.
+                        if len(body) >= max_bytes:
+                            return Response(final, body, content_type, truncated=True)
                         if cached and _same_visible(cached["body"], cached.get("content_type", ""), body, content_type):
                             self.cache.store(url, cached["body"], cached.get("content_type", content_type), etag, modified, cached.get("final_url", final))
                             return Response(cached.get("final_url", final), cached["body"], cached.get("content_type", content_type))
@@ -142,9 +147,11 @@ class Fetcher:
         from .render import browser_fetch
 
         final, body, content_type = browser_fetch(url)
+        truncated = len(body) >= max_bytes
         body = body[:max_bytes]
-        self.cache.store(url, body, content_type, None, None, final)
-        return Response(final, body, content_type)
+        if not truncated:
+            self.cache.store(url, body, content_type, None, None, final)
+        return Response(final, body, content_type, truncated=truncated)
 
     def allowed(self, url: str) -> bool:
         parsed = urlparse(url)

@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -29,7 +30,7 @@ from .net import Fetcher
 from .outcome import Outcome
 from .parse import Page
 from .quotes import commit, read, refresh_homepage
-from .records import skeleton
+from .records import atomic_write, skeleton
 from .tags import derive_tags
 from .text import window
 
@@ -480,7 +481,8 @@ def load() -> dict[str, dict]:
 
 
 def save_candidates(entries: dict[str, dict], now: datetime, sources: list[dict], harvested_at: str | None = None) -> None:
-    CANDIDATES.write_text(
+    atomic_write(
+        CANDIDATES,
         json.dumps(
             {
                 "note": (
@@ -496,7 +498,7 @@ def save_candidates(entries: dict[str, dict], now: datetime, sources: list[dict]
             indent=2,
             ensure_ascii=False,
         )
-        + "\n"
+        + "\n",
     )
 
 
@@ -602,31 +604,78 @@ def add_one(entry: dict, program_id: str, fetcher: Fetcher, now: datetime) -> tu
     return "added", f"Startup wording on the official site: {excerpt}"
 
 
+def program_on_site(website: str | None) -> str | None:
+    """The Program id whose file already records this official site, if one exists."""
+    wanted = site_key(website_of(website) or "")
+    if not wanted:
+        return None
+    for path in sorted(PROGRAMS.glob("*.json")):
+        program = json.loads(path.read_text())
+        if site_key(program.get("websiteUrl")) == wanted:
+            return str(program.get("id") or path.stem)
+    return None
+
+
+def _write_candidates(entries: dict[str, dict], now: datetime) -> None:
+    raw = json.loads(CANDIDATES.read_text()) if CANDIDATES.exists() else {}
+    save_candidates(entries, now, raw.get("sources", []), harvested_at=raw.get("harvestedAt"))
+
+
+def _mark_added(entry: dict, program_id: str, note: str) -> None:
+    reason = (entry.get("vetting") or {}).get("reason")
+    entry["status"] = "added"
+    entry["programId"] = program_id
+    entry["note"] = f"{reason} {note}" if reason else note
+
+
 def add_confirmed(now: datetime, fetcher: Fetcher | None = None, workers: int = 6) -> list[str]:
     """Scrape each confirmed entry into a homepage record. The official pages must speak to
-    startups or founders, and the usual text and logo checks must pass; otherwise 'held'."""
+    startups or founders, and the usual text and logo checks must pass; otherwise 'held'.
+
+    Each added Program is recorded on its candidate as soon as that Program is written, and a
+    site that already has a Program file is linked instead of written again.
+    """
     fetcher = fetcher or Fetcher()
     entries = load()
     taken = {path.stem for path in PROGRAMS.glob("*.json")}
+    added: list[str] = []
+    scraped = False
     queue: list[tuple[dict, str]] = []
     for entry in entries.values():
-        if entry["status"] == "confirmed":
-            program_id = program_id_for(entry, taken)
-            taken.add(program_id)
-            queue.append((entry, program_id))
+        if entry["status"] != "confirmed":
+            continue
+        existing = program_on_site(entry.get("website"))
+        if existing:
+            _mark_added(entry, existing, "Program file already exists for this site.")
+            added.append(existing)
+            _write_candidates(entries, now)
+            print(f"added\t{existing}\t{entry['note'][:160]}")
+            continue
+        program_id = program_id_for(entry, taken)
+        taken.add(program_id)
+        queue.append((entry, program_id))
+
+    lock = threading.Lock()
+
+    def finish(entry: dict, program_id: str) -> None:
+        nonlocal scraped
+        status, note = add_one(entry, program_id, fetcher, now)
+        with lock:
+            if status == "added":
+                _mark_added(entry, program_id, note)
+                added.append(program_id)
+                scraped = True
+                _write_candidates(entries, now)
+            else:
+                entry["status"], entry["note"] = status, note
+            print(f"{status}\t{program_id if status == 'added' else entry['key']}\t{note[:160]}")
+
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        results = list(pool.map(lambda item: add_one(item[0], item[1], fetcher, now), queue))
-    added: list[str] = []
-    for (entry, program_id), (status, note) in zip(queue, results):
-        reason = (entry.get("vetting") or {}).get("reason")
-        entry["status"], entry["note"] = status, f"{reason} {note}" if reason and status == "added" else note
-        if status == "added":
-            entry["programId"] = program_id
-            added.append(program_id)
-        print(f"{status}\t{program_id if status == 'added' else entry['key']}\t{note[:160]}")
-    if added:
+        list(pool.map(lambda item: finish(item[0], item[1]), queue))
+    if scraped:
         derive_tags(now)
-    save_candidates(entries, now, json.loads(CANDIDATES.read_text()).get("sources", []) if CANDIDATES.exists() else [])
+    if queue:
+        _write_candidates(entries, now)
     print(f"added {len(added)} programs\n{summary(entries)}")
     return added
 

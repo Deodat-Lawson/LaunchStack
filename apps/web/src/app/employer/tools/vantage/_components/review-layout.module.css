@@ -125,16 +125,6 @@
     background: var(--panel);
     gap: var(--s-3);
 }
-.stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 160px));
-    gap: var(--s-4);
-}
-.stat {
-    background: var(--bg-2);
-    border-radius: var(--r-md);
-    padding: var(--s-3);
-}
 .segments {
     display: flex;
     gap: var(--s-1);

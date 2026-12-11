@@ -107,7 +107,7 @@ def enrich(program: dict, fetcher: Fetcher, now: datetime) -> tuple[dict | None,
     seeds = [home_url, program["applyUrl"]]
     origin = f"{urlparse(home_url).scheme}://{urlparse(home_url).netloc}"
     try:
-        _, home = read(fetcher, home_url)
+        _, home = read(fetcher, home_url, program, now)
     except Exception as error:
         discovery["pages"].append(
             {"url": home_url, "page": "details", "anchor": "", "fetched": False, "blocked": blocked_reason(error), "origin": "official"}
@@ -149,7 +149,7 @@ def enrich(program: dict, fetcher: Fetcher, now: datetime) -> tuple[dict | None,
         if article and articles >= MAX_ARTICLES:
             continue
         try:
-            _, page = read(fetcher, href)
+            _, page = read(fetcher, href, program, now)
         except Exception as error:
             status[href] = (False, blocked_reason(error))
             continue

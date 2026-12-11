@@ -193,7 +193,8 @@
     "eligibility": {
       "eligible": "未发现资格问题",
       "unknown": "申请资格未确认",
-      "ineligible": "不符合资格"
+      "ineligible": "不符合资格",
+      "unconfirmedIneligible": "评估结果称该项目不符合资格，但未引用公司未满足的已公布要求，因此申请资格按未确认处理。"
     },
     "names": {
       "sector": "行业与技术",

@@ -109,7 +109,12 @@ const batch = (scored: string[], notAssessed: string[] = []) => ({
 /** A model answer: sector rated with evidence, everything else unknown. */
 function modelAnswer(sector: { sourceIds: string[]; companyEvidenceIds: string[] }) {
     return {
-        eligibility: { status: "unknown", note: "Incorporation is not stated." },
+        eligibility: {
+            note: "Incorporation is not stated.",
+            sourceIds: [],
+            companyEvidenceIds: [],
+            status: "unknown",
+        },
         dimensions: Object.fromEntries(
             FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
                 key,
@@ -130,6 +135,23 @@ const goodAnswer = () =>
 
 type Answer = (programId: string) => unknown;
 
+/**
+ * The model sees evidence IDs scoped to their Program ("<programId>:<id>"); tests write
+ * the catalogue's own IDs and this scopes every `sourceIds` entry as the model would.
+ */
+function scoped(programId: string, value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(item => scoped(programId, item));
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(
+        Object.entries(value).map(([key, child]) => [
+            key,
+            key === "sourceIds" && Array.isArray(child)
+                ? child.map(id => `${programId}:${String(id)}`)
+                : scoped(programId, child),
+        ])
+    );
+}
+
 /** Answers every Program the payload names; the schema check is the real one. */
 function answering(answer: Answer = goodAnswer, overrides: Partial<ScoreBatchDeps> = {}) {
     const structured = jest.fn(
@@ -142,7 +164,9 @@ function answering(answer: Answer = goodAnswer, overrides: Partial<ScoreBatchDep
             const { programs } = JSON.parse(user) as { programs: { id: string }[] };
             return {
                 result: schema.parse({
-                    assessments: Object.fromEntries(programs.map(({ id }) => [id, answer(id)])),
+                    assessments: Object.fromEntries(
+                        programs.map(({ id }) => [id, scoped(id, answer(id))])
+                    ),
                 }),
                 modelId: "fixture",
             };
@@ -205,7 +229,11 @@ it("completes the assessment by rubric rule and saves the batch under the curren
             programHash: hashValue(program),
             assessment: expect.objectContaining({
                 rubricVersion: FIT_RUBRIC_VERSION,
-                eligibility: { status: "unknown", note: "Incorporation is not stated." },
+                eligibility: {
+                    status: "unknown",
+                    note: "Incorporation is not stated.",
+                    evidence: { sourceIds: [], companyEvidenceIds: [] },
+                },
             }),
         },
     ]);
@@ -447,10 +475,13 @@ it("sends structured dossier facts and lets the model cite their evidence", asyn
     expect(sent.programs[0]!.facts).toMatchObject({
         location: { value: "Berlin" },
         sectors: { value: ["AI"] },
-        deal: { summary: { value: "$150k for 5%", evidenceIds: ["check-deal-1"] } },
+        deal: {
+            summary: { value: "$150k for 5%", evidenceIds: [`${program.id}:check-deal-1`] },
+        },
         tags: [{ facet: "sector", label: "AI" }],
     });
-    expect(sent.programs[0]!.evidence.map(item => item.id)).toEqual(["check-deal-1"]);
+    // Scoped to the Program in the prompt, stored under the catalogue's own ID.
+    expect(sent.programs[0]!.evidence.map(item => item.id)).toEqual([`${program.id}:check-deal-1`]);
     const [, , results] = mockSave.mock.calls[0]!;
     expect(results[0].assessment.dimensions.sector.evidence.sourceIds).toEqual(["check-deal-1"]);
 });

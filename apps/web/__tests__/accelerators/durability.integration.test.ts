@@ -115,7 +115,7 @@ function answer(note: string, sector: (id: string) => number = () => 75) {
             programs.map(({ id, sources }) => [
                 id,
                 {
-                    eligibility: { status: "unknown", note },
+                    eligibility: { status: "unknown", note, sourceIds: [], companyEvidenceIds: [] },
                     dimensions: Object.fromEntries(
                         FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
                             key,

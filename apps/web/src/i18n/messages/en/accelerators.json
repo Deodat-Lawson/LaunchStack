@@ -193,7 +193,8 @@
     "eligibility": {
       "eligible": "No known eligibility problems",
       "unknown": "Eligibility not confirmed",
-      "ineligible": "Not eligible"
+      "ineligible": "Not eligible",
+      "unconfirmedIneligible": "The assessment called this Program ineligible without citing a published requirement the company fails, so eligibility is treated as unknown."
     },
     "names": {
       "sector": "Sector and technology",

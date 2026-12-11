@@ -12,6 +12,7 @@ import {
     FIT_RUBRIC_VERSION,
     hashProfile,
     hashValue,
+    sanitizeCatalogueProgram,
     type CatalogueProgram,
     type FitAssessmentV1,
 } from "@launchstack/pipelines/accelerators";
@@ -153,10 +154,6 @@ function storedAssessment(): FitAssessmentV1 {
 }
 
 /**
- * The grading model: answers every Program it is sent. The fixture profile's only
- * evidence is a typed value, so every grade here is unknown; `note` tells runs apart.
- */
-/**
  * Answers every Program with one cited grade (sector) and the rest unknown: an
  * answer with no grade at all is not an assessment and is never saved.
  */
@@ -173,7 +170,7 @@ function answerEveryProgram(note: string) {
                 availableCompanyEvidenceIds: string[];
             };
             const assessment = (sources: { id: string }[]) => ({
-                eligibility: { status: "unknown", note },
+                eligibility: { status: "unknown", note, ...NO_EVIDENCE },
                 dimensions: Object.fromEntries(
                     FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
                         key,
@@ -219,14 +216,18 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         mockActiveDb = connection.db;
         previousMode = env.server.DEPLOYMENT_MODE;
         env.server.DEPLOYMENT_MODE = "cloud";
-        program = CatalogueProgramSchema.parse(
-            JSON.parse(
-                await readFile(
-                    join(
-                        __dirname,
-                        "../../../../fixtures/accelerators/programs/abovea-startup-accelerator.json"
-                    ),
-                    "utf8"
+        // As the import stores it: this fixture's form-page quotes hold raw HTML, which the
+        // import strips (review finding A8).
+        program = sanitizeCatalogueProgram(
+            CatalogueProgramSchema.parse(
+                JSON.parse(
+                    await readFile(
+                        join(
+                            __dirname,
+                            "../../../../fixtures/accelerators/programs/abovea-startup-accelerator.json"
+                        ),
+                        "utf8"
+                    )
                 )
             )
         );

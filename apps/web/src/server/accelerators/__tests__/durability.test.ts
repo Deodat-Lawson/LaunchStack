@@ -164,7 +164,12 @@ type Dim = {
 
 function answer(dim: (key: string) => Dim) {
     return {
-        eligibility: { status: "unknown", note: "Not verified." },
+        eligibility: {
+            status: "unknown",
+            note: "Not verified.",
+            sourceIds: [],
+            companyEvidenceIds: [],
+        },
         dimensions: Object.fromEntries(
             FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [key, dim(key)])
         ),
@@ -186,6 +191,20 @@ const good = () => answer(() => cited(75));
 /** Off the 0/25/50/75/100 anchors: fails the schema. */
 const offAnchor = () => answer(key => (key === "sector" ? cited(60) : unknown));
 
+/** Program evidence IDs as the prompt scopes them: "<programId>:<source>". */
+function forProgram(id: string, raw: unknown): unknown {
+    const value = raw as { dimensions: Record<string, Dim> };
+    return {
+        ...value,
+        dimensions: Object.fromEntries(
+            Object.entries(value.dimensions).map(([key, dim]) => [
+                key,
+                { ...dim, sourceIds: dim.sourceIds.map(ref => `${id}:${ref}`) },
+            ])
+        ),
+    };
+}
+
 const programsIn = (call: unknown[]) =>
     (JSON.parse(call[3] as string) as { programs: { id: string }[] }).programs.map(({ id }) => id);
 
@@ -200,7 +219,7 @@ function model(answerFor: (id: string, batchSize: number) => unknown) {
         ) => {
             const { programs } = JSON.parse(user) as { programs: { id: string }[] };
             const raw = Object.fromEntries(
-                programs.map(({ id }) => [id, answerFor(id, programs.length)])
+                programs.map(({ id }) => [id, forProgram(id, answerFor(id, programs.length))])
             );
             return { result: schema.parse({ assessments: raw }), modelId: "fixture" };
         }
@@ -254,9 +273,13 @@ describe("A3: what one batch costs", () => {
                     user: string
                 ) => {
                     const { programs } = JSON.parse(user) as { programs: { id: string }[] };
-                    const raw = Object.fromEntries(programs.map(({ id }) => [id, good()]));
+                    const raw = Object.fromEntries(
+                        programs.map(({ id }) => [id, forProgram(id, good())])
+                    );
                     return {
-                        result: schema.parse({ assessments: { ...raw, "not-asked": good() } }),
+                        result: schema.parse({
+                            assessments: { ...raw, "not-asked": forProgram("not-asked", good()) },
+                        }),
                         modelId: "fixture",
                     };
                 }
@@ -283,7 +306,7 @@ describe("A3: what one batch costs", () => {
                 const raw = Object.fromEntries(
                     programs.map(({ id }) => [
                         id,
-                        id === "p01" || id === "p02" ? offAnchor() : good(),
+                        forProgram(id, id === "p01" || id === "p02" ? offAnchor() : good()),
                     ])
                 );
                 return { result: schema.parse({ assessments: raw }), modelId: "fixture" };

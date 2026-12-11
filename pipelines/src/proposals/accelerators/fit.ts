@@ -127,6 +127,17 @@ export const FitEligibilitySchema = z
     .object({
         status: z.enum(["eligible", "unknown", "ineligible"]),
         note: z.string().trim().min(1).max(500),
+        /**
+         * The published requirement (Program sources) and the company evidence the verdict
+         * rests on. Optional only for rows saved before evidence was required; such a row
+         * can never confirm ineligibility (see `settleEligibility`).
+         */
+        evidence: FitEvidenceSchema.optional(),
+        /**
+         * Set when the model answered "ineligible" but the fixed rule did not confirm it, so
+         * the status was settled to "unknown". `note` is then the model's unconfirmed claim.
+         */
+        demotedFrom: z.literal("ineligible").optional(),
     })
     .strict();
 export type FitEligibility = z.infer<typeof FitEligibilitySchema>;
@@ -275,6 +286,53 @@ export async function portfolioDimension(
     };
 }
 
+/**
+ * Dimensions whose 0 anchor means a published hard requirement or exclusion is failed. A
+ * confirmed "ineligible" must show in one of them; `value` (0 = nothing relevant) and the
+ * rule-graded `portfolio` never prove ineligibility.
+ */
+export const REQUIREMENT_DIMENSIONS = [
+    "sector",
+    "stage",
+    "businessModel",
+    "deal",
+    "operations",
+] as const satisfies readonly FitDimensionKey[];
+
+/**
+ * The fixed eligibility rule. "ineligible" holds only when the verdict cites both the
+ * Program's published requirement and the company evidence that fails it, and a
+ * requirement dimension is graded 0 from cited evidence. A model's bare "ineligible", or
+ * one its own grades contradict, says nothing more than "unknown".
+ */
+export function confirmsIneligibility(
+    assessment: Pick<FitAssessmentV1, "eligibility" | "dimensions">
+): boolean {
+    const { eligibility, dimensions } = assessment;
+    if (eligibility.status !== "ineligible") return false;
+    const evidence = eligibility.evidence;
+    if (!evidence?.sourceIds.length || !evidence.companyEvidenceIds.length) return false;
+    return REQUIREMENT_DIMENSIONS.some(key => {
+        const dimension = dimensions[key];
+        return dimension.applicable && dimension.score === 0;
+    });
+}
+
+/**
+ * Eligibility as it may be saved and served: an "ineligible" the fixed rule does not
+ * confirm becomes "unknown", keeping the claim's note and marking `demotedFrom`.
+ * Idempotent, so it runs both when a result is saved and when an older row is read.
+ */
+export function settleEligibility(
+    assessment: Pick<FitAssessmentV1, "eligibility" | "dimensions">
+): FitEligibility {
+    const { eligibility } = assessment;
+    if (eligibility.status !== "ineligible" || confirmsIneligibility(assessment)) {
+        return eligibility;
+    }
+    return { ...eligibility, status: "unknown", demotedFrom: "ineligible" };
+}
+
 /** One Program's fit as served: the stored assessment plus the computed overall result. */
 export type ProgramFit = FitAssessmentV1 & { overall: FitOverall };
 
@@ -324,7 +382,13 @@ export function programFit(
     const { assessment } = saved;
     const freshness = fitFreshness(assessment ? saved : { ...saved, rubricVersion: null }, current);
     return {
-        fit: assessment ? { ...assessment, overall: summarizeFit(assessment.dimensions) } : null,
+        fit: assessment
+            ? {
+                  ...assessment,
+                  eligibility: settleEligibility(assessment),
+                  overall: summarizeFit(assessment.dimensions),
+              }
+            : null,
         freshness,
     };
 }

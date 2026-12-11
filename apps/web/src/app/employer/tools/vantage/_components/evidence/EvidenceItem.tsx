@@ -22,6 +22,7 @@ import { useId } from "react";
 import { Button } from "~/components/ui/button";
 
 import type { EvidenceDto, VantageEvidenceKind } from "../../api";
+import { evidenceHref } from "../../_lib/evidenceLog";
 import { todayIso, useVantageFormat } from "../../_lib/format";
 import { MoreMenu, type MoreMenuItem } from "../look/MoreMenu";
 
@@ -38,7 +39,8 @@ export const KIND_ICON: Record<VantageEvidenceKind, LucideIcon> = {
  * One piece of evidence in the log: its kind as an icon tile, the title
  * (which opens its text in place) over where it came from, and who can see
  * it. Its creator gets the … menu: edit, share or make private, open the
- * link, remove.
+ * link, remove. Only an http(s) link is linked or opened; any other address
+ * on file is shown as plain text.
  */
 export function EvidenceItem({
     evidence,
@@ -69,6 +71,7 @@ export function EvidenceItem({
     // A blank source reads as none: the kind stands in for it.
     const named = evidence.source?.trim() ?? "";
     const source = named.length > 0 ? named : tk(`label.${evidence.kind}`);
+    const href = evidenceHref(evidence.sourceUrl);
     const Chevron = open ? ChevronUp : ChevronDown;
     const items: MoreMenuItem[] = [
         {
@@ -83,14 +86,14 @@ export function EvidenceItem({
             icon: shared ? <Lock aria-hidden="true" /> : <Users aria-hidden="true" />,
             onSelect: onToggleShared,
         },
-        ...(evidence.sourceUrl
+        ...(href
             ? [
                   {
                       key: "link",
                       label: t("openLink"),
                       icon: <ExternalLink aria-hidden="true" />,
                       onSelect: () => {
-                          window.open(evidence.sourceUrl!, "_blank", "noopener,noreferrer");
+                          window.open(href, "_blank", "noopener,noreferrer");
                       },
                   },
               ]
@@ -146,9 +149,9 @@ export function EvidenceItem({
                                     date: fmt.dateLong(todayIso(new Date(evidence.createdAt))),
                                 })}
                             </span>
-                            {evidence.sourceUrl ? (
+                            {href ? (
                                 <a
-                                    href={evidence.sourceUrl}
+                                    href={href}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="text-brand-ink @max-sm:min-h-10 inline-flex min-h-6 min-w-0 items-center gap-1 break-all underline-offset-2 hover:underline"
@@ -156,6 +159,8 @@ export function EvidenceItem({
                                     {evidence.sourceUrl}
                                     <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
                                 </a>
+                            ) : evidence.sourceUrl ? (
+                                <span className="min-w-0 break-all">{evidence.sourceUrl}</span>
                             ) : null}
                         </p>
                     </div>

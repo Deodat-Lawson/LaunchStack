@@ -103,7 +103,9 @@ export function CommitmentsScreen() {
                           })
                         : undefined
                 }
-                actions={canEdit && res.data && !empty ? addButton : undefined}
+                // From the first render, so a slow or failed read still lets an editor add one;
+                // with nothing on file the empty block carries it instead.
+                actions={canEdit && !empty ? addButton : undefined}
             />
 
             {res.error ? (
@@ -126,13 +128,7 @@ export function CommitmentsScreen() {
             ) : null}
 
             {followThrough.length > 0 ? (
-                <WeekSuggestions
-                    bare
-                    groups={followThrough}
-                    act={act}
-                    gone={gone}
-                    className="mt-6"
-                />
+                <WeekSuggestions groups={followThrough} act={act} gone={gone} className="mt-6" />
             ) : null}
 
             {res.loading && !res.data ? (

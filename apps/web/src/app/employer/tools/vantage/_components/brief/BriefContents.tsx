@@ -7,7 +7,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 
 import { linkClass, Mono } from "../look/parts";
-import { BriefLink } from "./BriefLink";
+import { ScreenLink } from "../look/ScreenLink";
 
 export type ContentsItem = {
     id: string;
@@ -87,10 +87,10 @@ export function DecidedNote({
     return (
         <div className={cn("text-ink-2 text-[13px] leading-[19px]", className)}>
             {total ? <p>{t.rich("count", { decided, total, mono })}</p> : null}
-            <BriefLink href={href} className={cn(linkClass, "@max-sm:min-h-10 mt-1.5")}>
+            <ScreenLink href={href} className={cn(linkClass, "@max-sm:min-h-10 mt-1.5")}>
                 {t(decided < total ? "decide" : "open")}
                 <ArrowRight aria-hidden="true" />
-            </BriefLink>
+            </ScreenLink>
         </div>
     );
 }

@@ -139,13 +139,8 @@ export function SourceScopeEditor({
     return (
         <Collapsible className="w-full">
             <CollapsibleTrigger asChild>
-                <TextAction className="group text-[14px] font-normal">
-                    {tc("documents.limit")}
-                    <ChevronDown
-                        aria-hidden="true"
-                        className="transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
-                    />
-                </TextAction>
+                {/* Drawn as a plain link, as on the board; the form opens under it. */}
+                <TextAction className="text-[14px] font-normal">{tc("documents.limit")}</TextAction>
             </CollapsibleTrigger>
             <CollapsibleContent>
                 <FormCard label={tc("documents.limit")} className="mt-2">

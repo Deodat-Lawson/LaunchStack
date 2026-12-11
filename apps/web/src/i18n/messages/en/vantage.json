@@ -109,9 +109,7 @@
       "unknown": "Unknown",
       "conflict": "Conflict"
     },
-    "noSource": "no source on file",
-    "shared": "shared",
-    "private": "private"
+    "noSource": "no source on file"
   },
   "checkIn": {
     "status": {
@@ -128,9 +126,6 @@
       "dropped": "Dropped"
     },
     "saveError": "That did not save",
-    "wasDue": "was due {date}",
-    "test": "Test: {test}",
-    "learned": "Learned: {outcome}",
     "checkIn": "Check in",
     "change": "Change",
     "wasResolved": "Was it resolved? {test}",
@@ -169,6 +164,7 @@
     "sourcePlaceholder": "Mixpanel · Dana, Acme · Seed deck v3",
     "date": "Date it is about",
     "link": "Link",
+    "linkNotWeb": "That link is not a web address. Use one that starts with https:// or http://.",
     "visible": "Visible to a mentor or administrator",
     "visibleHint": "Private evidence is only visible to you."
   },
@@ -278,13 +274,6 @@
       "followThrough": "Follow through",
       "record": "Keep the record current"
     },
-    "meetingWithWeek": "For the meeting · {range}",
-    "aside": {
-      "topics": "{count, plural, one {# topic to review} other {# topics to review}}",
-      "ready": "ready to go",
-      "toSettle": "{count, number} to settle",
-      "record": "so the next draft has more to go on"
-    },
     "suggestedForAgenda": "Suggested for the agenda",
     "markReadyLabel": "Mark the agenda ready",
     "markReadyTitle": "{count, plural, one {Every suggestion is answered and # topic is on the agenda. Mark it ready for the meeting?} other {Every suggestion is answered and # topics are on the agenda. Mark it ready for the meeting?}}",
@@ -298,8 +287,6 @@
     "hiddenWeek": "Hidden for the rest of the week",
     "ignore": "Ignore",
     "logConversation": "Log a conversation",
-    "nothingLogged": "Nothing is logged yet. A conversation or a link gives the draft its first source.",
-    "nothingLoggedFor": "{count, plural, one {Nothing logged for # day. Two minutes now makes the next draft worth reading.} other {Nothing logged for # days. Two minutes now makes the next draft worth reading.}}",
     "checkInLabel": "Check in: {title}",
     "didItHappen": "Did “{title}” happen?",
     "done": "Done",
@@ -316,7 +303,7 @@
     "sub": "{count, plural, one {# open commitment} other {# open commitments}} · {resolved, number} resolved",
     "add": "Add a commitment",
     "emptyTitle": "No commitments yet",
-    "emptyBody": "A commitment is made when a decision is recorded on an agenda topic: an action, an owner, a date, and the test that would settle it. Next week's agenda checks whether it happened.",
+    "emptyBody": "A commitment is a promise with an owner, a due date and the test that would settle it. When one comes due, Vantage asks here whether it happened.",
     "added": "Commitment added",
     "addDescription": "A promise with a due date. Vantage asks whether it happened when it comes due.",
     "actionPlaceholder": "Ship the shorter onboarding",
@@ -331,13 +318,17 @@
     "add": "Add evidence",
     "searchLabel": "Search evidence",
     "emptyTitle": "Nothing here yet",
-    "emptyBody": "Paste a customer conversation, drop in a note from a call, keep a link, or record a claim from a deck so it can be checked against the numbers. Everything you add carries a date and a source, which is what makes it citable.",
+    "emptyBody": "Paste a customer conversation, drop in a note from a call, keep a link, or write down a claim from a deck. Each item keeps the day it is about and where it came from.",
     "noMatch": "Nothing matches that filter.",
     "actionsFor": "Actions for {title}",
     "makePrivate": "Make private",
     "share": "Share with the program",
     "openLink": "Open link",
-    "addedOn": "Added {date}"
+    "addedOn": "Added {date}",
+    "nudge": {
+      "none": "Nothing is logged yet. A note from a call or a link is a good first one.",
+      "quiet": "{count, plural, one {Nothing logged for # day. A note from a call or a link keeps the record current.} other {Nothing logged for # days. A note from a call or a link keeps the record current.}}"
+    }
   },
   "metrics": {
     "removed": "Metric removed",
@@ -596,7 +587,6 @@
       "setupTitle": "Set up your company context",
       "setupBody": "Choose a company architecture document before generating your first review.",
       "decisionCount": "{decided} of {total} topics decided",
-      "needsDecision": "Needs decision",
       "decided": "Decided",
       "confidence": "{level} confidence",
       "confidenceLevel": {
@@ -610,13 +600,11 @@
       "owner": "Owner",
       "due": "Due",
       "help": "Help requested",
-      "humanDecision": "Your latest decision",
       "decisionDraft": "Your decision",
       "decisionPlaceholder": "Write the decision you want to record",
       "recordDecision": "Record decision",
       "changeDecision": "Change decision",
       "previousDecisions": "Previous decisions",
-      "decisionVersion": "Version {version} — {date}",
       "whyEvidence": "Why and evidence",
       "facts": "Facts",
       "conflicts": "Conflicts",
@@ -625,10 +613,8 @@
       "whyNow": "Why now",
       "rationale": "Rationale",
       "cautionCount": "{conflicts, plural, =0 {} one {# conflict} other {# conflicts}}{conflicts, plural, =0 {} other {{unknowns, plural, =0 {} other { — }}}}{unknowns, plural, =0 {} one {# unknown} other {# unknowns}}",
-      "excerptOffsets": "Excerpt used, characters {start}–{end}",
       "topicExcerptQualification": "Selected excerpts from the exact indexed version.",
       "sourcesUsed": "Sources used",
-      "otherReadable": "Readable, but not selected for this report",
       "sourceVersion": "{title} — version {version}",
       "technicalDetails": "Technical details",
       "citationTitle": "Source evidence",
@@ -657,8 +643,7 @@
         "pending": "Waiting",
         "active": "In progress",
         "done": "Completed",
-        "failedStatus": "Failed",
-        "failedBeforeStart": "The report could not be started"
+        "failedStatus": "Failed"
       },
       "derivation": {
         "sum": "Sum",
@@ -671,23 +656,15 @@
         "count": "Count"
       },
       "savingDecision": "Recording decision",
-      "reportVersion": "Version {version} — {date}",
       "unknownSource": "Document title unavailable",
-      "originalComplete": "Original source completeness was verified.",
       "regenerate": "Regenerate",
       "weekOf": "Week of {date}",
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
       "injectedBadge": "Injected report",
-      "briefLabel": "Weekly brief",
-      "readSummary": "Read summary",
-      "suggestedDecision": "Suggested decision",
-      "confirmDecision": "Confirm and save",
       "resetSuggestion": "Reset to suggestion",
-      "topicNumber": "Decision {number}: {question}",
-      "citationLabel": "Source {number}: {title}, version {version}",
-      "progressSegment": "Decision {number}: {status}",
-      "citationRefLabel": "Source {number}: {reference}",
+      "sourceNumber": "Source {number}",
+      "sourceNumberVersion": "Source {number}, version {version}",
       "versionShort": "Version {version}"
     },
     "setupChecklist": "Setup checklist",
@@ -828,7 +805,9 @@
       },
       "wake": "Wake the agent",
       "wakeFailed": "Could not wake the agent. Try again.",
-      "unavailable": "Agent status is unavailable. It refreshes every few seconds."
+      "unavailable": "Agent status is unavailable. It refreshes every few seconds.",
+      "more": "Queue and recent",
+      "moreCounts": "<mono>{queued}</mono> queued · <mono>{recent}</mono> recent"
     },
     "source": {
       "label": "Source: {title}, version {version}",
@@ -849,6 +828,7 @@
         "decided": "{count, plural, one {You decided this week’s topic.} other {You decided all #.}}",
         "planNext": "Next, turn them into a plan.",
         "planReady": "<b>{tasks, plural, one {# task} other {# tasks}}</b>{agents, plural, =0 {, all for you} other {, # for your agents}}. Nothing runs until you approve.",
+        "planReadyAgent": "<b>{tasks, plural, one {# task} other {# tasks}}</b>{all, select, yes {, all for {agent}} other {, {agents} for {agent}}}. Nothing runs until you approve.",
         "forYou": "<b>{count, plural, one {# task} other {# tasks}}</b> {count, plural, one {waits} other {wait}} for you: {list}.",
         "question": "{count, plural, one {a question} other {# questions}}",
         "draft": "{count, plural, one {a draft to review} other {# drafts to review}}",
@@ -864,6 +844,7 @@
       "work": "Work",
       "ready": "Ready",
       "notYet": "Not yet",
+      "notLoaded": "Not loaded",
       "briefMeta": "{date} · {count, plural, one {# source} other {# sources}}",
       "briefToday": "Today {time} · {count, plural, one {# source} other {# sources}}",
       "sources": "{count, plural, one {# source} other {# sources}}",
@@ -892,7 +873,9 @@
       "open": "Open",
       "change": "Change",
       "changeLabel": "Change decision {number}: {question}",
-      "openLabel": "Open decision {number}: {question}"
+      "openLabel": "Open decision {number}: {question}",
+      "close": "Close",
+      "closeLabel": "Close decision {number}: {question}"
     },
     "plan": {
       "title": "Plan",
@@ -987,6 +970,8 @@
       "openQuestion": "Open question: {question}",
       "notesHint": "Saved as your account of the work.",
       "runNow": "Run now",
+      "unsaved": "Unsaved edit on Plan: save or cancel it before acting on this task.",
+      "goToPlan": "Go to Plan",
       "yourNote": "Your note: {note}",
       "accepted": "Result accepted.",
       "more": "More: cancel this task"
@@ -1130,7 +1115,11 @@
       "noDocuments": "There are no documents to watch yet.",
       "save": "Save topic",
       "failed": "Could not save the topic. Try again.",
-      "conflict": "This topic changed somewhere else. Cancel, then edit it again to start from the latest version."
+      "conflict": "This topic changed somewhere else. Cancel, then edit it again to start from the latest version.",
+      "closeFailed": "Could not close this topic. Try again.",
+      "reopenFailed": "Could not reopen this topic. Try again.",
+      "closeConflict": "This topic changed somewhere else, so it wasn’t closed. Its latest version is shown.",
+      "reopenConflict": "This topic changed somewhere else, so it wasn’t reopened. Its latest version is shown."
     },
     "role": {
       "sub": "Tells Vantage which decisions are yours.",
@@ -1148,6 +1137,7 @@
       "change": "Change",
       "changeName": "Change company documents",
       "architecture": "Company architecture",
+      "architectureHidden": "Not visible to you",
       "required": "Required",
       "star": "Your brief only",
       "yourStar": "Your star",
@@ -1156,6 +1146,7 @@
       "companyEmpty": "No company documents yet.",
       "companyEmptyBody": "Vantage needs a company architecture document before it can write a brief.",
       "companyEmptyMember": "Ask an admin to choose them.",
+      "companyMember": "Set by an admin for everyone’s brief. Only admins can see the list.",
       "choose": "Choose documents",
       "policyHint": "Everyone’s brief reads these, so choose documents every member can open.",
       "requiredLabel": "Other required documents",
@@ -1165,6 +1156,7 @@
       "starredEmpty": "None yet. A star brings a document into your brief only.",
       "starAction": "Star a document",
       "remove": "Remove {title} from your starred documents",
+      "unstarred": "Removed from your starred documents",
       "starPicker": "Documents to star",
       "starHint": "Up to 8. Only your brief reads them.",
       "saveStars": "Save starred documents",
@@ -1203,7 +1195,9 @@
         "noTest": "No test yet",
         "learned": "Learned: {outcome}",
         "noNote": "No note yet",
-        "private": "Private"
+        "private": "Private",
+        "from": "from “{topic}”",
+        "wasDue": "was due {date}"
       },
       "track": {
         "ahead": "<b>{date}</b>, {days, plural, =0 {due today} =1 {tomorrow} other {in # days}}",
@@ -1250,7 +1244,7 @@
     },
     "metrics": {
       "title": "Metrics",
-      "sub": "{count, plural, one {# number} other {# numbers}} by week, with each weekly brief marked on the lines so you can see what followed a decision.",
+      "sub": "{count, plural, =1 {One number} =2 {Two numbers} =3 {Three numbers} =4 {Four numbers} =5 {Five numbers} =6 {Six numbers} =7 {Seven numbers} =8 {Eight numbers} =9 {Nine numbers} other {# numbers}} by week. Dashed lines mark each weekly brief, so you can see what followed a decision.",
       "subEmpty": "Say what you count, then record a number each week.",
       "importCsv": "Import a CSV",
       "defineMetric": "Define a metric",
@@ -1262,6 +1256,7 @@
         "remove": "Remove the metric"
       },
       "chartLabel": "{name} by week",
+      "latestFor": "for {range}",
       "noNumbers": "No numbers yet.",
       "noNumbersOnAxis": "No numbers in these weeks; the latest is for {range}.",
       "conflict": "Two numbers for {range}: {sourceA} says {a}, {sourceB} says {b}.",

@@ -1,11 +1,6 @@
 "use client";
 
-import { Lock, Users } from "lucide-react";
-import { useTranslations } from "next-intl";
-
 import { cn } from "~/lib/utils";
-
-import type { VantageEvidenceKind, VantageEvidenceRef } from "../api";
 
 export type Tone = "neutral" | "quiet" | "brand" | "success" | "warn" | "danger";
 
@@ -43,93 +38,6 @@ export function StatusWord({
         >
             <span className={cn("size-[7px] shrink-0 rounded-full", TONE_DOT[tone])} />
             {children}
-        </span>
-    );
-}
-
-/**
- * Observed fact, founder interpretation, generator suggestion — the three
- * things an agenda mixes, kept apart with a word rather than a colour.
- */
-export type Basis = "observed" | "interpretation" | "suggestion" | "unknown" | "conflict";
-
-export function BasisTag({ basis, className }: { basis: Basis; className?: string }) {
-    const t = useTranslations("vantage.primitives");
-    return (
-        <span
-            className={cn(
-                "border-line text-ink-3 inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] font-medium",
-                basis === "conflict" && "border-warn/40 text-warn-ink",
-                basis === "unknown" && "border-dashed",
-                className
-            )}
-        >
-            {t(`basis.${basis}`)}
-        </span>
-    );
-}
-
-/** An outline chip naming a kind of evidence; never a colour. */
-export function KindPill({ kind, className }: { kind: VantageEvidenceKind; className?: string }) {
-    const t = useTranslations("vantage.evidenceKind");
-    return (
-        <span
-            className={cn(
-                "border-line text-ink-2 inline-flex h-5 items-center rounded-md border px-1.5 text-[11px]",
-                className
-            )}
-        >
-            {t(`label.${kind}`)}
-        </span>
-    );
-}
-
-/** The sources a fact rests on, as small chips: label and date. */
-export function EvidenceChips({
-    refs,
-    unsupported,
-    className,
-}: {
-    refs: VantageEvidenceRef[];
-    unsupported?: boolean;
-    className?: string;
-}) {
-    const t = useTranslations("vantage.primitives");
-    if (refs.length === 0 && !unsupported) return null;
-    return (
-        <span className={cn("inline-flex flex-wrap gap-1", className)}>
-            {refs.map(r => (
-                <span
-                    key={r.ref}
-                    title={r.ref}
-                    className="bg-panel-2 text-ink-2 inline-flex max-w-[280px] items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px]"
-                >
-                    <span className="truncate">{r.label}</span>
-                    {r.date && (
-                        <span className="text-ink-3 shrink-0 whitespace-nowrap font-mono tabular-nums">
-                            {r.date}
-                        </span>
-                    )}
-                </span>
-            ))}
-            {unsupported && (
-                <span className="border-warn/50 text-warn-ink inline-flex items-center rounded-md border border-dashed px-1.5 py-0.5 text-[11px]">
-                    {t("noSource")}
-                </span>
-            )}
-        </span>
-    );
-}
-
-export function SharedMark({ shared, className }: { shared: boolean; className?: string }) {
-    const t = useTranslations("vantage.primitives");
-    return shared ? (
-        <span className={cn("text-ink-3 inline-flex items-center gap-1 text-[11.5px]", className)}>
-            <Users className="size-3" aria-hidden="true" /> {t("shared")}
-        </span>
-    ) : (
-        <span className={cn("text-ink-3 inline-flex items-center gap-1 text-[11.5px]", className)}>
-            <Lock className="size-3" aria-hidden="true" /> {t("private")}
         </span>
     );
 }

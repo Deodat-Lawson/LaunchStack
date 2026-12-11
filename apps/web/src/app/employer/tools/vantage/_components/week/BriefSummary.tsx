@@ -10,7 +10,7 @@ import type { WeeklyReviewContextDto, WeeklyReviewDto } from "../../api";
 import { useVantageFormat } from "../../_lib/format";
 import { ReviewCitationChips, type ReviewSource } from "../ReviewCitationChips";
 import { Notice, SectionHeading, linkClass } from "../look/parts";
-import { WeekLink } from "./WeekLink";
+import { ScreenLink } from "../look/ScreenLink";
 
 /**
  * The week's brief at the top of This week: its headline, its key figures
@@ -42,10 +42,10 @@ export function BriefSummary({
             <SectionHeading
                 id={id}
                 aside={
-                    <WeekLink href={briefHref} className={cn(linkClass, "@max-sm:min-h-10")}>
+                    <ScreenLink href={briefHref} className={cn(linkClass, "@max-sm:min-h-10")}>
                         {t("brief.readIt")}
                         <ArrowRight aria-hidden="true" />
-                    </WeekLink>
+                    </ScreenLink>
                 }
             >
                 {t("brief.title")}

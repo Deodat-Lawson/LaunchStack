@@ -42,7 +42,6 @@ import { weekSuggestions } from "~/app/employer/tools/vantage/_lib/suggestions";
 import {
     LAST_WEEK,
     WEEK,
-    WEEK_END,
     agenda,
     commitment,
     overview,
@@ -169,7 +168,6 @@ function Harness() {
                 groups={groups}
                 act={answer}
                 gone={gone}
-                meetingWeek={{ start: WEEK, end: WEEK_END }}
                 onDecide={onDecide}
                 onLogEvidence={onLogEvidence}
                 onRecordNumbers={onRecordNumbers}
@@ -624,11 +622,14 @@ describe("nudges", () => {
 });
 
 describe("grouping on the page", () => {
-    it("shows the meeting first while it is ahead, with its week in the heading", () => {
+    it("shows the meeting first while it is ahead, each group a named region with no heading of its own", () => {
         renderCards();
 
         const sections = screen.getAllByRole("region").map(s => s.getAttribute("aria-label"));
         expect(sections).toEqual(["For the meeting", "Follow through"]);
-        expect(screen.getByText("2 topics to review")).toBeInTheDocument();
+        // The screen above names what the cards are about; the groups draw no
+        // heading and no count beside one (the "2 topics to review" aside is gone).
+        expect(screen.queryAllByRole("heading")).toHaveLength(0);
+        expect(screen.queryByText("2 topics to review")).toBeNull();
     });
 });

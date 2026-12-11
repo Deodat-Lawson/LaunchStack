@@ -10,7 +10,7 @@ import {
     type SetStateAction,
 } from "react";
 
-import type { WeeklyReviewDto } from "../../api";
+import type { WeeklyReviewContextDto, WeeklyReviewDto } from "../../api";
 import { ReviewCitationChips, reviewSources, type ReviewSource } from "../ReviewCitationChips";
 import { ReviewCitationDialog } from "../ReviewCitationDialog";
 import { SourcePassage } from "../look/SourcePassage";
@@ -40,9 +40,14 @@ export interface BriefCitations {
 
 /**
  * The brief's citations: one passage open at a time, under the sentence
- * whose chip opened it. Raw refs never reach the page; chips name the source.
+ * whose chip opened it. Raw refs never reach the page; chips name the source,
+ * by its title where the brief or `documents` (the context the page has
+ * loaded, if any) give one, else by its number.
  */
-export function useBriefCitations(review: WeeklyReviewDto): BriefCitations {
+export function useBriefCitations(
+    review: WeeklyReviewDto,
+    documents?: WeeklyReviewContextDto["documents"]
+): BriefCitations {
     const sources = useMemo(() => reviewSources(review), [review]);
     const known = useMemo(() => new Set(sources.map(source => source.ref)), [sources]);
     const [open, setOpen] = useState<OpenPassage | null>(null);
@@ -55,6 +60,7 @@ export function useBriefCitations(review: WeeklyReviewDto): BriefCitations {
             <ReviewCitationChips
                 refs={unique}
                 sources={sources}
+                documents={documents}
                 active={at === undefined ? undefined : open?.at === at ? open.ref : null}
                 onInspect={ref => {
                     if (at === undefined) setDialogRef(ref);

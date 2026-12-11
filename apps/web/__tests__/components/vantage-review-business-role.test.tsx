@@ -145,12 +145,17 @@ describe("your role", () => {
             "en"
         );
         fireEvent.click(screen.getByRole("button", { name: "Change your role" }));
+        expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
         rerender(<ReviewBusinessRoleForm role={role} disabled={true} onSave={jest.fn()} />);
         expect(screen.getByLabelText("Primary business role")).toBeDisabled();
         expect(screen.getByLabelText("Responsibilities")).toBeDisabled();
         expect(screen.getByLabelText("Priorities")).toBeDisabled();
         expect(screen.getByRole("checkbox", { name: confirmName })).toBeDisabled();
         expect(screen.getByRole("button", { name: "Confirm and save" })).toBeDisabled();
+        // Cancel waits too: a save that fails comes back to the form, not to nothing.
+        expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+        rerender(<ReviewBusinessRoleForm role={role} disabled={false} onSave={jest.fn()} />);
+        expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
     });
 
     it("offers no change to someone who cannot edit their role", () => {

@@ -122,10 +122,16 @@ export function useWeekPlan({
         return true;
     }, []);
 
-    /** Reads the plan again; false when the answer arrived for a brief no longer shown. */
+    /**
+     * Reads the plan again for the brief `mine` belongs to: the epoch taken
+     * when the change, the manual refresh or the polling started, never the
+     * one current when this runs. False, with nothing read or drawn, once
+     * that brief is no longer shown, so an answer for one week cannot land
+     * on another.
+     */
     const refresh = useCallback(
-        async (discardDrafts = false) => {
-            const mine = epoch.current.value;
+        async (mine: number, discardDrafts = false) => {
+            if (epoch.current.value !== mine) return false;
             const response = reviewId ? await v2Api.plan(reviewId) : null;
             if (epoch.current.value !== mine) return false;
             const next = response?.plan ?? null;
@@ -176,8 +182,24 @@ export function useWeekPlan({
         return () => void ++counter.value;
     }, [reviewId, requireRegeneration]);
 
-    /** Sends one change; true once the server accepted it and the plan was read again. */
-    async function mutate(operation: () => Promise<unknown>): Promise<boolean> {
+    const closeDraft = (taskId: string) =>
+        setDrafts(previous => {
+            if (!previous[taskId]) return previous;
+            const next = { ...previous };
+            delete next[taskId];
+            return next;
+        });
+
+    /**
+     * Sends one change; true once the server accepted it and the plan was read
+     * again. The change belongs to the brief shown when it started: if the
+     * brief changes before the server answers, the answer, the reload and
+     * `accepted` (what follows a success) are all dropped, and it says false.
+     */
+    async function mutate(
+        operation: () => Promise<unknown>,
+        accepted?: () => void
+    ): Promise<boolean> {
         if (!canEdit || pending.current || refreshRequired) return false;
         const mine = epoch.current.value;
         pending.current = true;
@@ -185,14 +207,16 @@ export function useWeekPlan({
         setError(null);
         try {
             await operation();
-            return await refresh();
+            if (epoch.current.value !== mine) return false;
+            accepted?.();
+            return await refresh(mine);
         } catch (cause) {
             if (epoch.current.value !== mine || requireRegeneration(cause)) return false;
             if (cause instanceof VantageApiError && cause.status === 409) {
                 // Approval is never replayed automatically against a newly fetched version.
                 setError("stale");
                 try {
-                    await refresh(true);
+                    await refresh(mine, true);
                 } catch (refreshCause) {
                     if (epoch.current.value === mine && !requireRegeneration(refreshCause))
                         setError("refreshFailed");
@@ -216,7 +240,7 @@ export function useWeekPlan({
         pending.current = true;
         setBusy(true);
         try {
-            if (!(await refresh())) return;
+            if (!(await refresh(mine))) return;
             setError(null);
             setRefreshRequired(false);
         } catch (cause) {
@@ -236,9 +260,10 @@ export function useWeekPlan({
         plan?.tasks.some(task => task.status === "queued" || task.status === "running") === true;
     useEffect(() => {
         if (!active || busy || refreshRequired || dirty) return;
+        // The brief polling started for: a tick that fires after it changed reads nothing.
         const mine = epoch.current.value;
         const timer = setInterval(() => {
-            void refresh().catch(cause => {
+            void refresh(mine).catch(cause => {
                 if (epoch.current.value === mine && !requireRegeneration(cause))
                     setError("unavailable");
             });
@@ -256,6 +281,11 @@ export function useWeekPlan({
         error,
         refreshRequired,
         approved,
+        /**
+         * The plan could not be read (or its brief must be written again): there
+         * may be one, so nothing may say "not yet" or offer to create it.
+         */
+        unread: !loading && plan === null && (error === "unavailable" || error === "regenerate"),
         hasUnavailableCarryover,
         /** Last week's tasks still to choose from. */
         offered: items.filter(item => !isIncluded(plan, item.task.id)),
@@ -296,13 +326,7 @@ export function useWeekPlan({
                     ? { ...previous, [taskId]: { ...previous[taskId], ...patch, changed: true } }
                     : previous
             ),
-        closeDraft: (taskId: string) =>
-            setDrafts(previous => {
-                if (!previous[taskId]) return previous;
-                const next = { ...previous };
-                delete next[taskId];
-                return next;
-            }),
+        closeDraft,
         refreshPlan,
         create: () => (review ? mutate(() => v2Api.create(review.id)) : Promise.resolve(false)),
         approve: () => (plan ? mutate(() => v2Api.approve(plan)) : Promise.resolve(false)),
@@ -317,23 +341,20 @@ export function useWeekPlan({
         save: (task: V2Task) => {
             const draft = drafts[task.id];
             if (!draft) return Promise.resolve(false);
-            return mutate(async () => {
-                await v2Api.edit(task, {
-                    title: draft.title,
-                    description: draft.description,
-                    acceptanceCriterion: draft.acceptanceCriterion,
-                    workType: draft.workType,
-                    priority: draft.priority,
-                    assigneeType: draft.assignee === "owner" ? "owner" : "persona",
-                    assigneeId: draft.assignee === "owner" ? "" : draft.assignee,
-                });
+            return mutate(
+                () =>
+                    v2Api.edit(task, {
+                        title: draft.title,
+                        description: draft.description,
+                        acceptanceCriterion: draft.acceptanceCriterion,
+                        workType: draft.workType,
+                        priority: draft.priority,
+                        assigneeType: draft.assignee === "owner" ? "owner" : "persona",
+                        assigneeId: draft.assignee === "owner" ? "" : draft.assignee,
+                    }),
                 // Saved: the editor closes before the plan is read again.
-                setDrafts(previous => {
-                    const next = { ...previous };
-                    delete next[task.id];
-                    return next;
-                });
-            });
+                () => closeDraft(task.id)
+            );
         },
         remove: (task: V2Task) => mutate(() => v2Api.remove(task)),
         act: (task: V2Task, action: V2Action, result?: string) =>

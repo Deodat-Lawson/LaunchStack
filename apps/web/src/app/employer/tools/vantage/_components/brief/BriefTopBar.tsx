@@ -16,7 +16,7 @@ import {
 import type { WeeklyReviewListDto } from "../../api";
 import { briefVersions } from "../../_lib/briefVersions";
 import { Mono } from "../look/parts";
-import { BriefLink } from "./BriefLink";
+import { ScreenLink } from "../look/ScreenLink";
 
 type Run = WeeklyReviewListDto["runs"][number];
 
@@ -67,10 +67,10 @@ export function BriefTopBar({
                 size="sm"
                 className="border-line bg-panel text-ink-2 hover:bg-panel hover:text-ink dark:bg-panel-2 dark:hover:bg-panel-2 @max-sm:h-10 h-7 gap-1 rounded-lg pl-1.5 pr-2.5 text-[13px] font-normal has-[>svg]:pl-1.5 has-[>svg]:pr-2.5"
             >
-                <BriefLink href={backHref} aria-label={t("reading.back")}>
+                <ScreenLink href={backHref} aria-label={t("reading.back")}>
                     <ChevronLeft aria-hidden="true" className="size-3.5" />
                     {t("founder.title")}
-                </BriefLink>
+                </ScreenLink>
             </Button>
             {reportId ? (
                 <div className="flex min-w-0 flex-wrap items-center gap-2">

@@ -284,6 +284,16 @@ it("keeps advanced scope inspection closed until requested", () => {
     expect(read).not.toHaveBeenCalled();
 });
 
+it("draws the Limit control as a plain link, without a chevron, as on the board", () => {
+    renderEditor();
+    const limit = screen.getByRole("button", { name: "Limit a document to certain passages" });
+    expect(limit.querySelector("svg")).toBeNull();
+    expect(limit).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(limit);
+    expect(limit).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Source to inspect")).toBeInTheDocument();
+});
+
 it("does not approve an unchanged persisted scope", async () => {
     read.mockResolvedValue(
         inspection({

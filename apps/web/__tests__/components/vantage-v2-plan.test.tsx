@@ -1,12 +1,13 @@
 /** @jest-environment jsdom */
 import React from "react";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { renderWithLocale } from "~/i18n/testing/render";
 import { ThisWeekScreen } from "~/app/employer/tools/vantage/_screens/ThisWeekScreen";
 import { useWeeklyReviewData } from "~/app/employer/tools/vantage/_lib/useWeeklyReviewData";
 import { v2Api, type V2Plan } from "~/app/employer/tools/vantage/v2-api";
 import { VantageApiError } from "~/app/employer/tools/vantage/api";
+import type * as AgentCardModule from "~/app/employer/tools/vantage/_components/look/AgentCard";
 
 jest.mock("~/app/employer/tools/vantage/v2-api", () => ({
     v2Api: {
@@ -651,10 +652,15 @@ test("editing an approved task's criterion withdraws approval after the server r
     const criterion = screen.getByRole("textbox", { name: "Done when" });
     expect(criterion).toBeEnabled();
     fireEvent.change(criterion, { target: { value: "Document the trade-offs" } });
-    // The task's own buttons wait for its unsaved edit, on the Work stage too.
+    // The task's own buttons wait for its unsaved edit, on the Work stage too, and its row says why.
     fireEvent.click(strip().getByRole("button", { name: /Work/ }));
     expect(screen.getByRole("button", { name: "Mark done" })).toBeDisabled();
-    fireEvent.click(strip().getByRole("button", { name: /Plan/ }));
+    const row = screen.getByRole("button", { name: "Mark done" }).closest("li")!;
+    expect(
+        within(row).getByText("Unsaved edit on Plan: save or cancel it before acting on this task.")
+    ).toBeVisible();
+    fireEvent.click(within(row).getByRole("button", { name: "Go to Plan" }));
+    expect(strip().getByRole("button", { name: /Plan/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("textbox", { name: "Done when" })).toHaveValue(
         "Document the trade-offs"
     );
@@ -817,6 +823,69 @@ test("an agent's typed result shows its findings with sources and open questions
     expect(screen.getByText("Inspecting doc:1@v1")).toBeVisible();
 });
 
+test.each(["accepted", "conflict"] as const)(
+    "an approval %s after the week moved on leaves the new week's plan alone",
+    async outcome => {
+        const second: any = {
+            ...review,
+            id: "review-2",
+            report: { ...review.report, headline: "The second week" },
+        };
+        const secondPlan: V2Plan = {
+            ...plan,
+            id: "plan-2",
+            reviewId: "review-2",
+            version: 1,
+            hash: "hash-second",
+            tasks: [{ ...plan.tasks[0]!, id: "second-task", title: "Draft the investor update" }],
+        };
+        let approvedFirst = false;
+        let finish!: () => void;
+        jest.mocked(v2Api.approve).mockReturnValue(
+            new Promise((resolve, reject) => {
+                finish = () => {
+                    approvedFirst = outcome === "accepted";
+                    if (outcome === "accepted") resolve({});
+                    else reject(new VantageApiError("stale_plan", 409, null));
+                };
+            })
+        );
+        jest.mocked(v2Api.plan).mockImplementation(async reviewId =>
+            reviewId === "review-2"
+                ? { plan: secondPlan }
+                : { plan: approvedFirst ? approved(plan) : plan }
+        );
+        renderWeek();
+        fireEvent.click(await screen.findByRole("button", { name: "Approve the plan" }));
+        expect(v2Api.approve).toHaveBeenCalledTimes(1);
+        // ‹ before the approval answers: the arrow shows the week before, with its own brief.
+        data = { ...data, review: second, runs: [{ ...data.runs[0], id: "review-2" }] };
+        fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
+        expect(await screen.findByText("Draft the investor update")).toBeVisible();
+        await act(async () => {
+            finish();
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(screen.getByText("Draft the investor update")).toBeVisible();
+        expect(screen.queryByText("Compare options")).not.toBeInTheDocument();
+        expect(screen.queryByText(/This plan changed/)).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Approve the plan" })).toBeEnabled();
+        expect(strip().getByRole("button", { name: /Plan/ })).toHaveAttribute(
+            "aria-pressed",
+            "true"
+        );
+        expect(strip().getByRole("button", { name: /Plan/ })).toHaveTextContent(
+            "1 taskNeeds your approval"
+        );
+        // The first week's plan is never read again for the second week.
+        expect(jest.mocked(v2Api.plan).mock.calls.map(([id]) => id)).toEqual([
+            "review-1",
+            "review-2",
+        ]);
+        expect(v2Api.approve).toHaveBeenCalledTimes(1);
+    }
+);
+
 test("an accepted result stays visible without asking the owner to review it again", async () => {
     plan = approved({
         ...plan,
@@ -839,4 +908,220 @@ test("an accepted result stays visible without asking the owner to review it aga
     fireEvent.click(screen.getByRole("button", { name: "Compare options" }));
     expect(screen.getByText("A comparison the owner accepted")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Accept result" })).not.toBeInTheDocument();
+});
+
+test("a task's details show under its title on Plan, last week's included task too", async () => {
+    const previous = {
+        ...plan.tasks[0]!,
+        id: "previous-task",
+        title: "Previous comparison",
+        description: "Price both vendors for\n140 seats",
+        status: "failed" as const,
+    };
+    const item = {
+        task: previous,
+        sourcePlanId: "previous-plan",
+        sourceReviewId: "previous-review",
+        sourceWeek: "2026-11-23",
+        included: true,
+    };
+    plan.includedCarryover = [{ ...item, taskId: previous.id, taskVersion: previous.version }];
+    jest.mocked(v2Api.plan).mockImplementation(async () => ({ plan, carryover: [item] }));
+    renderWeek();
+    const row = (await screen.findByRole("button", { name: "Edit task: Compare options" })).closest(
+        "li"
+    )!;
+    expect(within(row).getByText("Review the options")).toBeVisible();
+    const included = screen.getByRole("button", { name: "Remove from this plan" }).closest("li")!;
+    // In full, line breaks kept.
+    expect(within(included).getByText(/^Price both vendors for\s+140 seats$/)).toBeVisible();
+});
+
+test("on Work a task with details opens to them, and a member can open it too", async () => {
+    data.roleContext = { canEdit: false };
+    plan = approved({
+        ...plan,
+        tasks: [
+            { ...plan.tasks[0]!, assigneeType: "persona", assigneeId: "agent", status: "running" },
+        ],
+    });
+    renderWeek();
+    const title = await screen.findByRole("button", { name: "Compare options" });
+    expect(title).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Review the options")).not.toBeInTheDocument();
+    fireEvent.click(title);
+    expect(title).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Review the options")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /More: cancel/ })).not.toBeInTheDocument();
+    fireEvent.click(title);
+    expect(screen.queryByText("Review the options")).not.toBeInTheDocument();
+});
+
+test("a plan that could not be loaded reads Not loaded, never asks for a plan, and Refresh plan brings it back", async () => {
+    jest.mocked(v2Api.plan).mockRejectedValueOnce(new VantageApiError("server_error", 500, null));
+    renderWeek();
+    expect(
+        await screen.findByText("The plan could not be loaded or saved. Refresh and try again.")
+    ).toBeVisible();
+    const planStep = strip().getByRole("button", { name: /Plan/ });
+    expect(planStep).toHaveTextContent("Not loaded");
+    expect(strip().getByRole("button", { name: /Work/ })).toHaveTextContent("Not loaded");
+    expect(strip().queryByText("Not yet")).not.toBeInTheDocument();
+    // The sentence says what was decided and nothing about a plan it cannot see.
+    expect(screen.getByText("You decided this week’s topic.")).toBeVisible();
+    expect(screen.queryByText(/turn them into a plan/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create the plan" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh plan" }));
+    expect(await screen.findByRole("button", { name: "Approve the plan" })).toBeEnabled();
+    expect(planStep).toHaveTextContent("1 taskNeeds your approval");
+    expect(strip().getByRole("button", { name: /Work/ })).toHaveTextContent("Not yet");
+});
+
+test("when every agent task goes to one agent the header names it, and otherwise counts them", async () => {
+    jest.mocked(v2Api.settings).mockResolvedValue({
+        goals: [],
+        personaIds: ["agent", "writer"],
+        personas: [
+            { id: "agent", name: "Analyst", role: "Research lead" },
+            { id: "writer", name: "Writer", role: "Drafts" },
+        ],
+    });
+    const agentTask = {
+        ...plan.tasks[0]!,
+        id: "agent-task",
+        title: "Size the market",
+        assigneeType: "persona" as const,
+        assigneeId: "agent",
+        workType: "analysis" as const,
+    };
+    const header = async (locale: "en" | "zh-CN" = "en") => {
+        const view = renderWeek(locale);
+        const text = (await screen.findByText(/Nothing runs until you approve|批准前不会执行/))
+            .textContent;
+        view.unmount();
+        return text;
+    };
+    plan.tasks = [plan.tasks[0]!, agentTask, { ...agentTask, id: "agent-task-2" }];
+    expect(await header()).toBe(
+        "You decided this week’s topic. 3 tasks, 2 for Analyst. Nothing runs until you approve."
+    );
+    expect(await header("zh-CN")).toContain("3 项任务，其中 2 项交给 Analyst。");
+    plan.tasks = [agentTask];
+    expect(await header()).toBe(
+        "You decided this week’s topic. 1 task, all for Analyst. Nothing runs until you approve."
+    );
+    plan.tasks = [agentTask, { ...agentTask, id: "writer-task", assigneeId: "writer" }];
+    expect(await header()).toBe(
+        "You decided this week’s topic. 2 tasks, 2 for your agents. Nothing runs until you approve."
+    );
+});
+
+test("an open topic closes from its own Close, one open at a time, and saves nothing", async () => {
+    const vendor = {
+        ...topic,
+        id: "topic-2",
+        title: "Pick a vendor",
+        decisionQuestion: "Which vendor?",
+    };
+    data.review = {
+        ...review,
+        decisions: [],
+        report: { ...review.report, topics: [topic, vendor] },
+    };
+    jest.mocked(v2Api.plan).mockImplementation(async () => ({ plan: null }));
+    renderWeek();
+    // The first undecided topic opens on its own, with Close in its header.
+    const close = await screen.findByRole("button", { name: "Close decision 1: Which option?" });
+    expect(close).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("heading", { name: "Which option?" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Open decision 2: Which vendor?" })).toHaveAttribute(
+        "aria-expanded",
+        "false"
+    );
+    // Close folds it away, and then none is open.
+    fireEvent.click(close);
+    expect(screen.queryByRole("heading", { name: "Which option?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Close decision/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open decision 1: Which option?" })).toHaveAttribute(
+        "aria-expanded",
+        "false"
+    );
+    // Opening one closes the one that was open.
+    fireEvent.click(screen.getByRole("button", { name: "Open decision 2: Which vendor?" }));
+    expect(screen.getByRole("heading", { name: "Which vendor?" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Open decision 1: Which option?" }));
+    expect(screen.getByRole("heading", { name: "Which option?" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Which vendor?" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close decision 1: Which option?" }));
+    expect(screen.queryByRole("heading", { name: /Which/ })).not.toBeInTheDocument();
+    expect(data.recordDecision).not.toHaveBeenCalled();
+});
+
+test("an agent card stays as drawn and lists every queued title and the last ten outcomes under Queue and recent", async () => {
+    const { AgentCard } = jest.requireActual<typeof AgentCardModule>(
+        "~/app/employer/tools/vantage/_components/look/AgentCard"
+    );
+    const status = {
+        lastHeartbeat: "2026-11-16T10:00:00Z",
+        currentTask: { id: "run-1", title: "Draft the summary", status: "running" },
+        currentTasks: [{ id: "run-1", title: "Draft the summary", status: "running" }],
+        queue: [
+            { id: "queued-1", title: "Compare the vendors", status: "queued" },
+            { id: "queued-2", title: "Check the renewal date", status: "queued" },
+        ],
+        recentOutcomes: Array.from({ length: 12 }, (_, index) => ({
+            id: `outcome-${index + 1}`,
+            title: `Outcome ${index + 1}`,
+            status: index === 0 ? "failed" : index === 1 ? "waiting_input" : "completed",
+        })),
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = jest.fn(async () => ({ ok: true, json: async () => status })) as any;
+    try {
+        renderWithLocale(
+            <AgentCard personaId="agent" name="Analyst" canEdit rows={["now", "queue"]} />,
+            "en"
+        );
+        const toggle = await screen.findByRole("button", { name: /^Queue and recent/ });
+        expect(toggle).toHaveAccessibleName("Queue and recent 2 queued · 10 recent");
+        expect(toggle).toHaveAttribute("aria-expanded", "false");
+        // Closed, the rows are the card's: what it does now and how many wait.
+        expect(screen.getByText("Draft the summary")).toBeVisible();
+        expect(screen.getByText("2 tasks")).toBeVisible();
+        expect(screen.queryByText("Compare the vendors")).not.toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute("aria-expanded", "true");
+        expect(screen.getByText("Compare the vendors")).toBeVisible();
+        expect(screen.getByText("Check the renewal date")).toBeVisible();
+        expect(screen.getByText("Outcome 1: could not finish")).toBeVisible();
+        expect(screen.getByText("Outcome 2: waiting for your answer")).toBeVisible();
+        expect(screen.getByText("Outcome 10: done")).toBeVisible();
+        expect(screen.queryByText("Outcome 11: done")).not.toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(screen.queryByText("Compare the vendors")).not.toBeInTheDocument();
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test("an agent with nothing queued and nothing recent has no Queue and recent", async () => {
+    const { AgentCard } = jest.requireActual<typeof AgentCardModule>(
+        "~/app/employer/tools/vantage/_components/look/AgentCard"
+    );
+    const idle = {
+        lastHeartbeat: null,
+        currentTask: null,
+        currentTasks: [],
+        queue: [],
+        recentOutcomes: [],
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = jest.fn(async () => ({ ok: true, json: async () => idle })) as any;
+    try {
+        renderWithLocale(<AgentCard personaId="agent" name="Analyst" canEdit />, "zh-CN");
+        expect(await screen.findByText("空闲")).toBeVisible();
+        expect(screen.queryByRole("button", { name: /队列与近期/ })).not.toBeInTheDocument();
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
 });

@@ -48,10 +48,12 @@ export function WeeklyBrief({
     const t = useTranslations("vantage.weeklyReview");
     const tb = useTranslations("vantage.brief");
     const fmt = useVantageFormat();
-    const cite = useBriefCitations(review);
-    const base = useId().replace(/[^\w-]/g, "");
     const [context, setContext] = useState<WeeklyReviewContextDto | null>(null);
     const contextAsked = useRef(false);
+    // Once the page has the context (What was read asks for it), a chip whose
+    // source the brief did not record can still find its title there.
+    const cite = useBriefCitations(review, context?.documents);
+    const base = useId().replace(/[^\w-]/g, "");
     const { report } = review;
     const mono = (chunks: ReactNode) => <Mono>{chunks}</Mono>;
 
@@ -68,7 +70,10 @@ export function WeeklyBrief({
         whyNows.size === 1 ? (topics.find(topic => topic.whyNow.trim())?.whyNow ?? null) : null;
     // Said once, it keeps every topic's sources for it.
     const whyNowRefs = topics.flatMap(topic => cite.cited(topic.whyNow));
-    const documents = sourceDocuments(review);
+    const documents = sourceDocuments(review, context?.documents);
+    // The lead under the title, large and grey: the one-line brief, then the summary.
+    const lead =
+        "text-ink-2 @max-sm:text-[16px] @max-sm:leading-[25px] mt-2.5 text-[20px] leading-[30px]";
 
     const ids = {
         summary: `${base}-summary`,
@@ -113,7 +118,7 @@ export function WeeklyBrief({
                             </h1>
                             {report.brief.trim() ? (
                                 <>
-                                    <p className="text-ink-2 @max-sm:text-[16px] @max-sm:leading-[25px] mt-2.5 text-[20px] leading-[30px]">
+                                    <p data-brief-lead="brief" className={lead}>
                                         {cite.prose(report.brief, [], "brief")}
                                     </p>
                                     {cite.passage("brief")}
@@ -121,7 +126,7 @@ export function WeeklyBrief({
                             ) : null}
                             {report.summary.trim() ? (
                                 <>
-                                    <p className="text-ink mt-3 text-[16px] leading-[25px]">
+                                    <p data-brief-lead="summary" className={lead}>
                                         {cite.prose(report.summary, [], "summary")}
                                     </p>
                                     {cite.passage("summary")}

@@ -10,8 +10,9 @@ import { useVantageFormat } from "../../_lib/format";
 
 /**
  * Every number on file, newest period first (the order the API lists them),
- * each with its period, source and note, and Remove. A table on a wide
- * screen; a list on a phone, where five columns do not fit.
+ * each with its period, source and note, and Remove for someone who may
+ * write (without `onRemove`, no Remove and no column for it). A table on a
+ * wide screen; a list on a phone, where five columns do not fit.
  */
 export function RecordedNumbers({
     id,
@@ -22,7 +23,7 @@ export function RecordedNumbers({
     id: string;
     observations: readonly MetricObservationDto[];
     definitions: readonly MetricDefinitionDto[];
-    onRemove: (o: MetricObservationDto) => void;
+    onRemove?: (o: MetricObservationDto) => void;
 }) {
     const t = useTranslations("vantage.metrics");
     const tx = useTranslations("vantage.capture.metrics");
@@ -36,11 +37,11 @@ export function RecordedNumbers({
             : fmt.weekRange(o.periodStart, o.periodEnd);
     const source = (o: MetricObservationDto): ReactNode =>
         o.source ?? <span className="text-warn-ink">{tx("noSource")}</span>;
-    const remove = (o: MetricObservationDto) => (
+    const remove = (o: MetricObservationDto, removeIt: (o: MetricObservationDto) => void) => (
         <Button
             variant="ghost"
             size="sm"
-            onClick={() => onRemove(o)}
+            onClick={() => removeIt(o)}
             aria-label={tx("removeNumber", {
                 value: fmt.number(o.value, unitOf(o)),
                 name: o.metricName,
@@ -84,9 +85,11 @@ export function RecordedNumbers({
                             <th scope="col" className="px-3.5 py-2 font-medium">
                                 {t("table.note")}
                             </th>
-                            <th scope="col" className="px-2 py-2">
-                                <span className="sr-only">{tx("tableActions")}</span>
-                            </th>
+                            {onRemove ? (
+                                <th scope="col" className="px-2 py-2">
+                                    <span className="sr-only">{tx("tableActions")}</span>
+                                </th>
+                            ) : null}
                         </tr>
                     </thead>
                     <tbody>
@@ -107,9 +110,11 @@ export function RecordedNumbers({
                                 <td className="border-line-2 text-ink-2 h-10 max-w-[320px] truncate border-t px-3.5">
                                     {o.note ?? ""}
                                 </td>
-                                <td className="border-line-2 h-10 w-[1%] border-t px-2 text-right">
-                                    {remove(o)}
-                                </td>
+                                {onRemove ? (
+                                    <td className="border-line-2 h-10 w-[1%] border-t px-2 text-right">
+                                        {remove(o, onRemove)}
+                                    </td>
+                                ) : null}
                             </tr>
                         ))}
                     </tbody>
@@ -140,7 +145,7 @@ export function RecordedNumbers({
                                 ) : null}
                             </p>
                         </div>
-                        {remove(o)}
+                        {onRemove ? remove(o, onRemove) : null}
                     </li>
                 ))}
             </ul>

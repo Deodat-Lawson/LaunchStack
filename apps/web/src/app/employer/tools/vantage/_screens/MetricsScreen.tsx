@@ -10,6 +10,7 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useErrorText } from "~/lib/tools/errorText";
 import { useResource } from "~/lib/tools/useResource";
+import { usePermissions } from "~/lib/use-permissions";
 
 import { vantageApi, type MetricDefinitionDto, type MetricObservationDto } from "../api";
 import { EmptyBlock, Notice, Page, PageHeader } from "../_components/look/parts";
@@ -33,7 +34,9 @@ import { MAX_WEEKS, briefMarks, weekAxis, weeklyNumbers } from "../_lib/metricsC
  * so what followed a decision is there to see. Each card says the latest
  * number and its change, what the metric counts, and what Vantage asks
  * about it: two sources to settle, or no number yet this week. The numbers
- * on file are one click away, in a table under the cards.
+ * on file are one click away, in a table under the cards. Every metric write
+ * needs `documents.edit` on the server, so a viewer without it reads the same
+ * cards and table with no way to write.
  */
 export function MetricsScreen() {
     const errorText = useErrorText();
@@ -41,6 +44,8 @@ export function MetricsScreen() {
     const tm = useTranslations("vantage.metrics");
     const tc = useTranslations("common");
     const fmt = useVantageFormat();
+    const { can } = usePermissions();
+    const canEdit = can("documents.edit");
     const metrics = useResource("vantage:metrics", () => vantageApi.metrics());
     const overview = useResource("vantage:overview", () => vantageApi.overview());
     const briefRuns = useBriefRuns();
@@ -134,8 +139,10 @@ export function MetricsScreen() {
                             : t("subEmpty")
                         : undefined
                 }
+                // From the first render, so a slow or failed read still lets an editor import
+                // or define; with nothing defined the empty block carries them instead.
                 actions={
-                    loaded && !empty ? (
+                    canEdit && !empty ? (
                         <>
                             {importButton}
                             <Button
@@ -197,17 +204,19 @@ export function MetricsScreen() {
                     title={t("empty.title")}
                     body={t("empty.body")}
                     action={
-                        <>
-                            <Button
-                                variant="outline"
-                                onClick={() => setDefining("new")}
-                                className="@max-sm:h-10"
-                            >
-                                <Plus aria-hidden="true" />
-                                {t("defineMetric")}
-                            </Button>
-                            {importButton}
-                        </>
+                        canEdit ? (
+                            <>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setDefining("new")}
+                                    className="@max-sm:h-10"
+                                >
+                                    <Plus aria-hidden="true" />
+                                    {t("defineMetric")}
+                                </Button>
+                                {importButton}
+                            </>
+                        ) : undefined
                     }
                 />
             ) : loaded ? (
@@ -226,6 +235,7 @@ export function MetricsScreen() {
                                 missing={questions.missing.has(definition.id)}
                                 week={agendaWeek}
                                 observations={observations}
+                                canEdit={canEdit}
                                 act={act}
                                 onRecord={setRecording}
                                 onEdit={() => setDefining(definition)}
@@ -245,44 +255,48 @@ export function MetricsScreen() {
                             id={tableId}
                             observations={observations}
                             definitions={definitions}
-                            onRemove={o => void removeObservation(o)}
+                            onRemove={canEdit ? o => void removeObservation(o) : undefined}
                         />
                     ) : null}
                 </>
             ) : null}
 
-            <DefineMetricDialog
-                open={defining !== null}
-                onOpenChange={o => !o && setDefining(null)}
-                initial={defining === "new" ? null : defining}
-                onSaved={() => void refresh()}
-            />
-            <RecordDialog
-                open={recording !== null}
-                onOpenChange={o => !o && setRecording(null)}
-                definitions={definitions}
-                initialMetricId={recording}
-                onSaved={() => void refresh()}
-            />
-            <ImportDialog
-                open={importing}
-                onOpenChange={setImporting}
-                onDone={() => void refresh()}
-            />
-            <ConfirmDialog
-                open={removing !== null}
-                onOpenChange={next => {
-                    if (!next) setRemoving(null);
-                }}
-                title={tm("removeTitle", { name: removing?.name ?? "" })}
-                description={tm("removeBody")}
-                confirmLabel={tm("removeMetric")}
-                onConfirm={() => {
-                    const target = removing;
-                    setRemoving(null);
-                    if (target) void removeDefinition(target);
-                }}
-            />
+            {canEdit ? (
+                <>
+                    <DefineMetricDialog
+                        open={defining !== null}
+                        onOpenChange={o => !o && setDefining(null)}
+                        initial={defining === "new" ? null : defining}
+                        onSaved={() => void refresh()}
+                    />
+                    <RecordDialog
+                        open={recording !== null}
+                        onOpenChange={o => !o && setRecording(null)}
+                        definitions={definitions}
+                        initialMetricId={recording}
+                        onSaved={() => void refresh()}
+                    />
+                    <ImportDialog
+                        open={importing}
+                        onOpenChange={setImporting}
+                        onDone={() => void refresh()}
+                    />
+                    <ConfirmDialog
+                        open={removing !== null}
+                        onOpenChange={next => {
+                            if (!next) setRemoving(null);
+                        }}
+                        title={tm("removeTitle", { name: removing?.name ?? "" })}
+                        description={tm("removeBody")}
+                        confirmLabel={tm("removeMetric")}
+                        onConfirm={() => {
+                            const target = removing;
+                            setRemoving(null);
+                            if (target) void removeDefinition(target);
+                        }}
+                    />
+                </>
+            ) : null}
         </Page>
     );
 }

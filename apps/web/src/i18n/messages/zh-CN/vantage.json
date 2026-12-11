@@ -109,9 +109,7 @@
       "unknown": "未知",
       "conflict": "冲突"
     },
-    "noSource": "无记录来源",
-    "shared": "已共享",
-    "private": "私密"
+    "noSource": "无记录来源"
   },
   "checkIn": {
     "status": {
@@ -128,9 +126,6 @@
       "dropped": "已放弃"
     },
     "saveError": "保存失败",
-    "wasDue": "原定 {date}到期",
-    "test": "检验标准：{test}",
-    "learned": "收获：{outcome}",
     "checkIn": "跟进",
     "change": "更改",
     "wasResolved": "问题解决了吗？{test}",
@@ -169,6 +164,7 @@
     "sourcePlaceholder": "Mixpanel · Dana，Acme · 种子轮演示 v3",
     "date": "涉及的日期",
     "link": "链接",
+    "linkNotWeb": "这个链接不是网址。请使用以 https:// 或 http:// 开头的链接。",
     "visible": "导师或管理员可见",
     "visibleHint": "私密证据只有你能看到。"
   },
@@ -278,13 +274,6 @@
       "followThrough": "跟进落实",
       "record": "保持记录最新"
     },
-    "meetingWithWeek": "用于会议 · {range}",
-    "aside": {
-      "topics": "{count, plural, other {# 个议题待查看}}",
-      "ready": "可以开会了",
-      "toSettle": "{count, number} 项待处理",
-      "record": "让下一份草稿有更多依据"
-    },
     "suggestedForAgenda": "建议加入议程",
     "markReadyLabel": "将议程标记为可以开会",
     "markReadyTitle": "{count, plural, other {所有建议都已处理，议程上有 # 个议题。要标记为可以开会吗？}}",
@@ -298,8 +287,6 @@
     "hiddenWeek": "本周剩余时间内隐藏",
     "ignore": "忽略",
     "logConversation": "记录一次对话",
-    "nothingLogged": "还没有任何记录。一次对话或一个链接就能为草稿提供第一个来源。",
-    "nothingLoggedFor": "{count, plural, other {已经 # 天没有记录了。现在花两分钟，下一份草稿就更有参考价值。}}",
     "checkInLabel": "跟进：{title}",
     "didItHappen": "“{title}”完成了吗？",
     "done": "已完成",
@@ -316,7 +303,7 @@
     "sub": "{count, plural, other {# 个进行中的承诺}} · {resolved, number} 个已了结",
     "add": "添加承诺",
     "emptyTitle": "还没有承诺",
-    "emptyBody": "在议程议题上记录决定时就会产生承诺：一个行动、一位负责人、一个日期，以及能检验结果的标准。下周的议程会检查它是否完成。",
+    "emptyBody": "一项承诺包括负责人、截止日期，以及能检验结果的标准。到期时，Vantage 会在这里问你是否已经做到。",
     "added": "承诺已添加",
     "addDescription": "一项有截止日期的承诺。到期时，Vantage 会问你是否已经做到。",
     "actionPlaceholder": "上线更简短的新手引导",
@@ -331,13 +318,17 @@
     "add": "添加证据",
     "searchLabel": "搜索证据",
     "emptyTitle": "这里还什么都没有",
-    "emptyBody": "粘贴一段客户对话、放入一条通话笔记、保存一个链接，或记录融资演示中的一条声明，以便和数字核对。你添加的每条内容都带有日期和出处，这正是它可被引用的原因。",
+    "emptyBody": "粘贴一段客户对话、放入一条通话笔记、保存一个链接，或记下融资演示中的一条声明。每条内容都会记下它所涉及的日期和出处。",
     "noMatch": "没有符合筛选条件的内容。",
     "actionsFor": "{title} 的操作",
     "makePrivate": "设为私密",
     "share": "与项目方共享",
     "openLink": "打开链接",
-    "addedOn": "添加于 {date}"
+    "addedOn": "添加于 {date}",
+    "nudge": {
+      "none": "还没有任何记录。可以先记下一次通话的笔记或一个链接。",
+      "quiet": "{count, plural, other {已经 # 天没有记录了。记下一次通话的笔记或一个链接，让记录保持最新。}}"
+    }
   },
   "metrics": {
     "removed": "指标已移除",
@@ -596,7 +587,6 @@
       "setupTitle": "设置公司上下文",
       "setupBody": "生成首次回顾前，请选择公司架构文档。",
       "decisionCount": "已对 {decided}/{total} 个议题作出决策",
-      "needsDecision": "待决策",
       "decided": "已决策",
       "confidence": "{level}置信度",
       "confidenceLevel": {
@@ -610,13 +600,11 @@
       "owner": "负责人",
       "due": "截止日期",
       "help": "所需帮助",
-      "humanDecision": "你的最新决策",
       "decisionDraft": "你的决策",
       "decisionPlaceholder": "写下你要记录的决策",
       "recordDecision": "记录决策",
       "changeDecision": "更改决策",
       "previousDecisions": "此前的决策",
-      "decisionVersion": "第 {version} 版 · {date}",
       "whyEvidence": "原因与证据",
       "facts": "事实",
       "conflicts": "冲突",
@@ -626,9 +614,7 @@
       "rationale": "理由",
       "cautionCount": "{conflicts, plural, =0 {} other {# 处冲突}}{conflicts, plural, =0 {} other {{unknowns, plural, =0 {} other { · }}}}{unknowns, plural, =0 {} other {# 项待确认}}",
       "topicExcerptQualification": "来自该索引版本的选定摘录。",
-      "excerptOffsets": "使用的摘录，字符 {start}–{end}",
       "sourcesUsed": "使用的来源",
-      "otherReadable": "可读取但未选入此报告",
       "sourceVersion": "{title} · 第 {version} 版",
       "technicalDetails": "技术详情",
       "citationTitle": "来源证据",
@@ -657,8 +643,7 @@
         "pending": "等待中",
         "active": "进行中",
         "done": "已完成",
-        "failedStatus": "失败",
-        "failedBeforeStart": "无法开始生成报告"
+        "failedStatus": "失败"
       },
       "derivation": {
         "sum": "求和",
@@ -671,23 +656,15 @@
         "count": "计数"
       },
       "savingDecision": "正在记录决策",
-      "reportVersion": "第 {version} 版 · {date}",
       "unknownSource": "文档标题不可用",
-      "originalComplete": "已验证原始文档的完整性。",
       "regenerate": "重新生成",
       "weekOf": "{date} 所在周",
       "previousWeek": "上一周",
       "nextWeek": "下一周",
       "injectedBadge": "注入式报告",
-      "briefLabel": "本周简报",
-      "readSummary": "阅读摘要",
-      "suggestedDecision": "建议的决策",
-      "confirmDecision": "确认并保存",
       "resetSuggestion": "恢复建议",
-      "topicNumber": "第 {number} 项决策：{question}",
-      "citationLabel": "来源 {number}：{title}，版本 {version}",
-      "progressSegment": "决策 {number}：{status}",
-      "citationRefLabel": "来源 {number}：{reference}",
+      "sourceNumber": "来源 {number}",
+      "sourceNumberVersion": "来源 {number}，版本 {version}",
       "versionShort": "版本 {version}"
     },
     "setupChecklist": "设置清单",
@@ -828,7 +805,9 @@
       },
       "wake": "唤醒智能体",
       "wakeFailed": "无法唤醒智能体，请重试。",
-      "unavailable": "暂时无法获取智能体状态，每隔几秒会自动刷新。"
+      "unavailable": "暂时无法获取智能体状态，每隔几秒会自动刷新。",
+      "more": "队列与近期",
+      "moreCounts": "排队 <mono>{queued}</mono> 项 · 近期 <mono>{recent}</mono> 项"
     },
     "source": {
       "label": "来源：{title}，版本 {version}",
@@ -849,6 +828,7 @@
         "decided": "你已完成全部 {count} 项决定。",
         "planNext": "下一步：把这些决定变成计划。",
         "planReady": "<b>{tasks} 项任务</b>{agents, plural, =0 {，全部由你负责} other {，其中 # 项交给智能体}}。批准前不会执行任何任务。",
+        "planReadyAgent": "<b>{tasks} 项任务</b>{all, select, yes {，全部交给 {agent}} other {，其中 {agents} 项交给 {agent}}}。批准前不会执行任何任务。",
         "forYou": "<b>{count} 项任务</b>等你处理：{list}。",
         "question": "{count, plural, =1 {一个问题} other {# 个问题}}",
         "draft": "{count, plural, =1 {一份待审核的草稿} other {# 份待审核的草稿}}",
@@ -864,6 +844,7 @@
       "work": "执行",
       "ready": "已就绪",
       "notYet": "尚未开始",
+      "notLoaded": "未能加载",
       "briefMeta": "{date} · {count} 个来源",
       "briefToday": "今天 {time} · {count} 个来源",
       "sources": "{count} 个来源",
@@ -892,7 +873,9 @@
       "open": "展开",
       "change": "修改",
       "changeLabel": "修改决定 {number}：{question}",
-      "openLabel": "展开决定 {number}：{question}"
+      "openLabel": "展开决定 {number}：{question}",
+      "close": "收起",
+      "closeLabel": "收起决定 {number}：{question}"
     },
     "plan": {
       "title": "计划",
@@ -987,6 +970,8 @@
       "openQuestion": "待解问题：{question}",
       "notesHint": "将保存为你对这项工作的说明。",
       "runNow": "立即运行",
+      "unsaved": "这项任务在「计划」中有未保存的修改，保存或取消后才能操作。",
+      "goToPlan": "前往计划",
       "yourNote": "你的备注：{note}",
       "accepted": "结果已接受。",
       "more": "更多：取消这项任务"
@@ -1130,7 +1115,11 @@
       "noDocuments": "还没有可关注的文档。",
       "save": "保存主题",
       "failed": "无法保存主题，请重试。",
-      "conflict": "此主题已在别处更改。请先取消，再重新编辑，从最新版本开始。"
+      "conflict": "此主题已在别处更改。请先取消，再重新编辑，从最新版本开始。",
+      "closeFailed": "无法关闭此主题，请重试。",
+      "reopenFailed": "无法重新打开此主题，请重试。",
+      "closeConflict": "此主题已在别处更改，因此未关闭。现在显示的是它的最新版本。",
+      "reopenConflict": "此主题已在别处更改，因此未重新打开。现在显示的是它的最新版本。"
     },
     "role": {
       "sub": "告诉 Vantage 哪些决定由你负责。",
@@ -1148,6 +1137,7 @@
       "change": "更改",
       "changeName": "更改公司文档",
       "architecture": "公司架构",
+      "architectureHidden": "你无权查看",
       "required": "必需",
       "star": "仅用于你的简报",
       "yourStar": "你的星标",
@@ -1156,6 +1146,7 @@
       "companyEmpty": "还没有公司文档。",
       "companyEmptyBody": "Vantage 需要一份公司架构文档才能撰写简报。",
       "companyEmptyMember": "请让管理员来选择。",
+      "companyMember": "由管理员为每个人的简报设置。只有管理员能看到这份清单。",
       "choose": "选择文档",
       "policyHint": "每个人的简报都会读取这些文档，请选择所有成员都能打开的文档。",
       "requiredLabel": "其他必需文档",
@@ -1165,6 +1156,7 @@
       "starredEmpty": "暂无。星标文档只会纳入你自己的简报。",
       "starAction": "星标文档",
       "remove": "从你的星标文档中移除「{title}」",
+      "unstarred": "已从你的星标文档中移除",
       "starPicker": "要星标的文档",
       "starHint": "最多 8 份，只有你的简报会读取。",
       "saveStars": "保存星标文档",
@@ -1203,7 +1195,9 @@
         "noTest": "还没有检验标准",
         "learned": "收获：{outcome}",
         "noNote": "还没有记录",
-        "private": "私密"
+        "private": "私密",
+        "from": "来自“{topic}”",
+        "wasDue": "原定 {date} 到期"
       },
       "track": {
         "ahead": "<b>{date}</b>，{days, plural, =0 {今天到期} =1 {明天到期} other {# 天后到期}}",
@@ -1250,7 +1244,7 @@
     },
     "metrics": {
       "title": "指标",
-      "sub": "{count, plural, one {# 个数字} other {# 个数字}}按周排列，每条线上都标出了每周简报，看得到每个决定之后发生了什么。",
+      "sub": "{count, plural, other {# 个数字}}按周排列。虚线标出每份每周简报，让你看到每个决定之后发生了什么。",
       "subEmpty": "先说清楚统计什么，再每周记录一个数字。",
       "importCsv": "导入 CSV",
       "defineMetric": "定义指标",
@@ -1262,6 +1256,7 @@
         "remove": "移除指标"
       },
       "chartLabel": "{name}（按周）",
+      "latestFor": "统计期 {range}",
       "noNumbers": "还没有数字。",
       "noNumbersOnAxis": "这几周没有数字；最近一次是 {range}。",
       "conflict": "{range} 有两个数字：{sourceA} 是 {a}，{sourceB} 是 {b}。",

@@ -27,6 +27,7 @@ import { cn } from "~/lib/utils";
 import type { WeeklyReviewContextDto } from "../../api";
 import type { V2Task } from "../../v2-api";
 import { ReviewCitationChips, type ReviewSource } from "../ReviewCitationChips";
+import { TextAction } from "../context/fields";
 import { MoreMenu } from "../look/MoreMenu";
 import { Columns, EmptyBlock, Missing, Mono, Who } from "../look/parts";
 import { safeReason, workOrder, workState, type WorkState } from "./plan-logic";
@@ -167,6 +168,7 @@ export function WorkStage({
                                     open={open === task.id}
                                     onOpen={() => setOpened(task.id)}
                                     onClose={() => setOpened(null)}
+                                    onSeePlan={onSeePlan}
                                     {...shared}
                                 />
                             ))}
@@ -179,13 +181,20 @@ export function WorkStage({
     );
 }
 
-/** One task at work: its status, who has it, what is happening, and what it needs from you. */
+/**
+ * One task at work: its status, who has it, what is happening, and what it
+ * needs from you. Its title opens what the task asks for (its details), and
+ * then the question, the draft or your completion notes. While the task has
+ * an unsaved edit on Plan its buttons wait, and the row says so with the way
+ * back to Plan.
+ */
 function WorkRow({
     task,
     state,
     open,
     onOpen,
     onClose,
+    onSeePlan,
     plan,
     member,
     sources,
@@ -197,6 +206,7 @@ function WorkRow({
     open: boolean;
     onOpen: () => void;
     onClose: () => void;
+    onSeePlan: () => void;
 }) {
     const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
@@ -210,7 +220,8 @@ function WorkRow({
     const finished = task.status === "completed" || task.status === "cancelled";
     const canAct = !member && plan.approved && (ownerTodo || (persona && !finished));
     // Approval and this task's buttons wait while its editor has unsaved changes.
-    const disabled = plan.locked || plan.drafts[task.id]?.changed === true;
+    const unsaved = plan.drafts[task.id]?.changed === true;
+    const disabled = plan.locked || unsaved;
     const runnable =
         canAct &&
         persona &&
@@ -220,8 +231,11 @@ function WorkRow({
             state === "stalled");
     const question = task.status === "waiting_input" && task.question ? task.question : null;
     const hasResult = Boolean(task.structuredResult ?? (persona && task.result));
-    const hasBody =
+    const details = task.description.trim();
+    // What the open row holds after the details: a question, a draft, your notes.
+    const needs =
         question !== null || task.status === "submitted" || (ownerTodo && canAct) || hasResult;
+    const hasBody = details !== "" || needs;
     const { icon: Icon, tone } = STATUS[state];
     const attempt = task.latestAttempt?.number;
 
@@ -331,14 +345,15 @@ function WorkRow({
             />
             <div className="@max-sm:col-span-2 @max-sm:col-start-2 @max-sm:row-start-2 min-w-0">
                 {hasBody ? (
-                    <button
+                    <Button
                         type="button"
+                        variant="link"
                         aria-expanded={open}
                         aria-controls={bodyId}
                         onClick={open ? onClose : onOpen}
                         className={cn(
                             // 24px to press on a desktop, a 40px row on a phone; the layout keeps its place.
-                            "focus-visible:ring-brand/50 @max-sm:my-0 @max-sm:flex @max-sm:min-h-10 @max-sm:w-full @max-sm:items-center @max-sm:justify-between @max-sm:py-0 group -mx-1 -my-0.5 inline-flex min-h-6 max-w-full items-start gap-1 rounded px-1 py-0.5 text-left text-[14px] font-medium leading-5 outline-none focus-visible:ring-[3px]",
+                            "@max-sm:my-0 @max-sm:flex @max-sm:min-h-10 @max-sm:w-full @max-sm:items-center @max-sm:justify-between @max-sm:py-0 group -mx-1 -my-0.5 h-auto min-h-6 max-w-full items-start justify-start gap-1 whitespace-normal rounded px-1 py-0.5 text-left text-[14px] font-medium leading-5 hover:no-underline has-[>svg]:px-1",
                             finished ? "text-ink-2" : "text-ink"
                         )}
                     >
@@ -352,7 +367,7 @@ function WorkRow({
                                 open && "rotate-180"
                             )}
                         />
-                    </button>
+                    </Button>
                 ) : (
                     <p
                         className={cn(
@@ -372,8 +387,30 @@ function WorkRow({
                         {note}
                     </p>
                 ))}
+                {unsaved && canAct ? (
+                    <p className="text-ink-2 mt-1 flex flex-wrap items-center gap-x-2 text-[13px] leading-[19px]">
+                        <span className="inline-flex min-w-0 items-start gap-1.5">
+                            <Pencil
+                                aria-hidden="true"
+                                className="text-warn-ink mt-[3px] size-3.5 shrink-0"
+                            />
+                            {t("work.unsaved")}
+                        </span>
+                        <TextAction onClick={onSeePlan}>{t("work.goToPlan")}</TextAction>
+                    </p>
+                ) : null}
                 {open && hasBody ? (
                     <div id={bodyId} className="border-line-2 mt-2.5 border-t pt-3">
+                        {details ? (
+                            <p
+                                className={cn(
+                                    "text-ink-2 whitespace-pre-wrap break-words text-[13px] leading-[19px]",
+                                    needs && "mb-3"
+                                )}
+                            >
+                                {details}
+                            </p>
+                        ) : null}
                         {question !== null ? (
                             <Answer
                                 task={task}

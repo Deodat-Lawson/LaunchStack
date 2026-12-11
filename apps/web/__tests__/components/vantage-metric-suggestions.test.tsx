@@ -285,6 +285,14 @@ describe("numbers that disagree", () => {
         expect(within(answers).getByRole("button", { name: "Keep 120 · Stripe" })).toBeVisible();
         expect(within(answers).getByRole("button", { name: "Keep 95 · no source" })).toBeVisible();
     });
+
+    it("say which sources disagree, with no answers, to a viewer who may not write", () => {
+        render(<ConflictCaption conflict={signups} observations={[]} />);
+
+        expect(screen.getByText(CONFLICT)).toBeInTheDocument();
+        expect(screen.queryByRole("group")).toBeNull();
+        expect(screen.queryByRole("button")).toBeNull();
+    });
 });
 
 describe("no number this week", () => {

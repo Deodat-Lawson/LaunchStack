@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { CircleCheck } from "lucide-react";
 
+import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 export type StepState = "done" | "current" | "later";
@@ -75,19 +76,24 @@ export function StepStrip({
                         )}
                     >
                         {onSelect ? (
-                            <button
+                            <Button
                                 type="button"
+                                variant="ghost"
                                 aria-pressed={selected === step.key}
                                 onClick={() => onSelect(step.key)}
                                 className={cn(
                                     pad,
-                                    "focus-visible:ring-brand/50 w-full text-left outline-none focus-visible:ring-[3px] focus-visible:ring-inset",
-                                    current ? "bg-brand-soft" : "hover:bg-panel-2",
+                                    // The kit button, laid out as the strip's cell: full width, top-left, no rounding.
+                                    "h-auto w-full shrink items-stretch justify-start whitespace-normal rounded-none text-left font-normal focus-visible:ring-inset",
+                                    current
+                                        ? "bg-brand-soft hover:bg-brand-soft dark:hover:bg-brand-soft"
+                                        : "hover:bg-panel-2 dark:hover:bg-panel-2",
+                                    "hover:text-inherit",
                                     selected === step.key && !current && "bg-panel-2"
                                 )}
                             >
                                 {body}
-                            </button>
+                            </Button>
                         ) : (
                             body
                         )}
@@ -132,7 +138,8 @@ function StepBody({
             </span>
             <span
                 className={cn(
-                    "flex items-center gap-2.5 text-[20px] tabular-nums leading-7",
+                    // 16px on a phone, as the board's two-by-two strip, so the ticks fit beside "1 of 3".
+                    "@max-sm:text-[16px] @max-sm:leading-[22px] flex items-center gap-2.5 text-[20px] tabular-nums leading-7",
                     step.state === "later" ? "text-ink-3 font-medium" : "font-semibold",
                     current ? "text-brand-ink" : step.state === "done" && "text-ink"
                 )}
@@ -154,10 +161,10 @@ function StepBody({
     );
 }
 
-/** One small bar per item: solid for done, dashed for still to do. */
+/** One small bar per item: solid for done, dashed for still to do (a brief has at most three topics). */
 function Ticks({ done, total }: { done: number; total: number }) {
     return (
-        <span aria-hidden="true" className="@max-sm:hidden inline-flex gap-1">
+        <span aria-hidden="true" className="inline-flex shrink-0 gap-1">
             {Array.from({ length: total }, (_, i) => (
                 <i
                     key={i}

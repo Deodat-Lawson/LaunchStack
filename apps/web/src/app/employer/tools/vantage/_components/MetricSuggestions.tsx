@@ -82,7 +82,11 @@ async function keepOne(
     };
 }
 
-/** "Two numbers for Nov 30 – Dec 6: Stripe 162, PostHog 149." with Keep, Keep and Ignore under it. */
+/**
+ * "Two numbers for Nov 30 – Dec 6: Stripe 162, PostHog 149." with Keep, Keep
+ * and Ignore under it. Without `act`, for a viewer who may not write, only the
+ * sentence: it still says why the chart has two dots for that week.
+ */
 export function ConflictCaption({
     conflict,
     unit,
@@ -93,7 +97,7 @@ export function ConflictCaption({
     conflict: MetricConflict;
     unit?: string;
     observations: readonly MetricObservationDto[];
-    act: Act;
+    act?: Act;
     className?: string;
 }) {
     const t = useTranslations("vantage.metricSuggestions");
@@ -106,7 +110,7 @@ export function ConflictCaption({
     const source = (s: string | null) => s ?? t("noSource");
     const range = fmt.weekRange(a.periodStart, a.periodEnd);
     const keep = (kept: MetricConflict["a"], drop: MetricConflict["b"]) =>
-        void act(id, () =>
+        void act?.(id, () =>
             keepOne(fmt, kept, drop, conflict.metricId, conflict.name, observations, unit)
         );
     return (
@@ -128,38 +132,42 @@ export function ConflictCaption({
                         : tx("conflictUnsourced", { range, a: value(a.value), b: value(b.value) })}
                 </span>
             </p>
-            <div
-                role="group"
-                aria-labelledby={textId}
-                className="mt-2.5 flex flex-wrap items-center gap-2"
-            >
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => keep(a, b)}
-                    className="@max-sm:h-10"
+            {act ? (
+                <div
+                    role="group"
+                    aria-labelledby={textId}
+                    className="mt-2.5 flex flex-wrap items-center gap-2"
                 >
-                    {t("keep", { value: value(a.value), source: source(a.source) })}
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => keep(b, a)}
-                    className="@max-sm:h-10"
-                >
-                    {t("keep", { value: value(b.value), source: source(b.source) })}
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                        void act(id, () => setAside(id, SET_ASIDE_DAYS.conflict, t("ignoredBoth")))
-                    }
-                    className="text-ink-2 @max-sm:h-10"
-                >
-                    {t("ignore")}
-                </Button>
-            </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => keep(a, b)}
+                        className="@max-sm:h-10"
+                    >
+                        {t("keep", { value: value(a.value), source: source(a.source) })}
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => keep(b, a)}
+                        className="@max-sm:h-10"
+                    >
+                        {t("keep", { value: value(b.value), source: source(b.source) })}
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                            void act(id, () =>
+                                setAside(id, SET_ASIDE_DAYS.conflict, t("ignoredBoth"))
+                            )
+                        }
+                        className="text-ink-2 @max-sm:h-10"
+                    >
+                        {t("ignore")}
+                    </Button>
+                </div>
+            ) : null}
         </div>
     );
 }

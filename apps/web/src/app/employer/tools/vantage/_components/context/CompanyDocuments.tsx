@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, FileText } from "lucide-react";
+import { Building2, EyeOff, FileText } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "~/components/ui/button";
@@ -45,6 +45,9 @@ export function matchingDocuments(documents: Documents, query: string): Document
  * "Company documents": the architecture document and the other required
  * documents every brief in the workspace reads. Admins change them here
  * (Change opens the editor in place of the list); everyone else reads them.
+ * A document this viewer cannot open is left out by the server; the list
+ * still shows the ones they can, and says when the architecture is one of
+ * the hidden ones. Members are sent no list at all, and are told who sets it.
  */
 export function CompanyDocuments({
     context,
@@ -69,6 +72,10 @@ export function CompanyDocuments({
     const requiredIds = (policy?.required_document_ids ?? []).filter(id => id !== architectureId);
     const scopes = policy?.required_source_scopes ?? {};
     const hidden = Boolean(policy?.hasHiddenSources);
+    // The server sends no id for an architecture document this viewer cannot
+    // read: one is chosen, it just is not visible here.
+    const architectureHidden = !architectureId && hidden;
+    const listed = Boolean(architectureId) || architectureHidden || requiredIds.length > 0;
     const canChange = context.canConfigure && !hidden;
     const title = (id: string) =>
         context.documents.find(document => document.id === id)?.title ?? id;
@@ -110,15 +117,24 @@ export function CompanyDocuments({
                     onCancel={() => setEditingVersion(null)}
                     onSave={onSave}
                 />
-            ) : architectureId ? (
+            ) : listed ? (
                 <>
                     <DocList>
-                        <DocRow
-                            icon={<Building2 />}
-                            title={title(architectureId)}
-                            label={label(architectureId, t("documents.architecture"))}
-                            version={pinnedVersion(architectureId)}
-                        />
+                        {architectureId ? (
+                            <DocRow
+                                icon={<Building2 />}
+                                title={title(architectureId)}
+                                label={label(architectureId, t("documents.architecture"))}
+                                version={pinnedVersion(architectureId)}
+                            />
+                        ) : architectureHidden ? (
+                            <DocRow
+                                icon={<EyeOff />}
+                                title={t("documents.architectureHidden")}
+                                label={t("documents.architecture")}
+                                muted
+                            />
+                        ) : null}
                         {requiredIds.map(id => (
                             <DocRow
                                 key={id}
@@ -133,6 +149,12 @@ export function CompanyDocuments({
                         {t("documents.note")}
                     </p>
                 </>
+            ) : !context.canConfigure && !policy ? (
+                // The server sends members no company choice at all, so
+                // whether any are chosen is not known here: say who sets them.
+                <p className="text-ink-3 mt-2.5 text-[13px] leading-[19px]">
+                    {t("documents.companyMember")}
+                </p>
             ) : (
                 <QuietEmpty className="mt-2.5 text-[13px] leading-[19px]">
                     <p className="text-ink font-medium">{t("documents.companyEmpty")}</p>
@@ -166,7 +188,8 @@ export function CompanyDocuments({
 /**
  * The company documents, drafted: the architecture from a list, the other
  * required documents as checkboxes, both narrowed by one search. Choosing a
- * document as the architecture takes it off the required list.
+ * document as the architecture takes it off the required list. Cancel waits
+ * for a save on its way, so a save that fails comes back to the draft.
  */
 function PolicyEditor({
     context,
@@ -284,6 +307,7 @@ function PolicyEditor({
                     variant="ghost"
                     size="sm"
                     className={ghostSm}
+                    disabled={busy}
                     onClick={onCancel}
                 >
                     {t("cancel")}

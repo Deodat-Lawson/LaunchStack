@@ -8,6 +8,8 @@ import { parseIsoDate, weekStartOf } from "@launchstack/pipelines/vantage/week";
 import { Button } from "~/components/ui/button";
 
 import { weeklyReviewApi, type WeeklyReviewContextDto, type WeeklyReviewRoleDto } from "../api";
+import { undoToast } from "../_lib/actions";
+import { useVantageFormat } from "../_lib/format";
 import { useWeeklyReviewData } from "../_lib/useWeeklyReviewData";
 import { useWeeklyReviewErrorText } from "../_lib/weekly-review-errors";
 import { PersonalTopics } from "../_components/PersonalTopics";
@@ -25,6 +27,9 @@ import { ContextSection, outlineSm } from "../_components/context/fields";
 import { useV2Settings } from "../_components/context/useV2Settings";
 import { Columns, InlineAlert, Notice, Page, PageHeader } from "../_components/look/parts";
 
+/** Fired once an Undo lands (`undoToast`), so whichever Vantage screen is open re-reads. */
+const CHANGED = "vantage:changed";
+
 /**
  * Context: what Vantage reads and weighs before it writes your brief. Your
  * goals, the topics you follow and your role on the left; the company's
@@ -36,6 +41,14 @@ export function ContextScreen({ week: initialWeek }: { week?: string | null }) {
     const errorText = useWeeklyReviewErrorText();
     const week = weekStartOf(parseIsoDate(initialWeek) ?? new Date());
     const data = useWeeklyReviewData(week, { includeReport: false });
+    const { reloadContext } = data;
+    // An Undo re-reads what Context shows, even one clicked after leaving
+    // Context and coming back.
+    useEffect(() => {
+        const reread = () => void reloadContext();
+        window.addEventListener(CHANGED, reread);
+        return () => window.removeEventListener(CHANGED, reread);
+    }, [reloadContext]);
     const context = data.context;
     const role = data.roleContext;
     const failure = data.contextError ?? data.loadError;
@@ -88,8 +101,14 @@ function ContextBody({
 }) {
     const t = useTranslations("vantage.context");
     const tw = useTranslations("vantage.weeklyReview");
+    const fmt = useVantageFormat();
     const errorText = useWeeklyReviewErrorText();
-    const [busy, setBusy] = useState(false);
+    // Writes still on their way. Each waits for the one before it (an Undo
+    // can be clicked while a form saves, and both move the same version), and
+    // every list stays disabled until the last one has been read back.
+    const [pending, setPending] = useState(0);
+    const busy = pending > 0;
+    const queue = useRef<Promise<unknown>>(Promise.resolve());
     const [errors, setErrors] = useState<Partial<Record<Action, string>>>({});
     const mounted = useRef(true);
     useEffect(() => {
@@ -105,20 +124,29 @@ function ContextBody({
     const scopesFor = (scopes: Record<string, SourceScope> | undefined, ids: string[]) =>
         Object.fromEntries(Object.entries(scopes ?? {}).filter(([id]) => ids.includes(id)));
 
+    /** Runs a write once the ones before it are done; the lists wait for it. */
+    function write(work: () => Promise<unknown>) {
+        setPending(count => count + 1);
+        const run = queue.current.then(work, work);
+        queue.current = run.catch(() => undefined);
+        return run.finally(() => {
+            if (mounted.current) setPending(count => count - 1);
+        });
+    }
+
     /** One change at a time: save, read everything back (versions move), then say so. */
-    async function act(action: Action, success: string, work: () => Promise<unknown>) {
+    async function act(action: Action, work: () => Promise<unknown>, done: () => void) {
         if (busy) return;
-        setBusy(true);
         setErrors(previous => ({ ...previous, [action]: "" }));
         try {
-            await work();
-            await reload();
-            toast.success(success);
+            await write(async () => {
+                await work();
+                await reload();
+            });
+            done();
         } catch (error) {
             if (mounted.current)
                 setErrors(previous => ({ ...previous, [action]: errorText(error) }));
-        } finally {
-            if (mounted.current) setBusy(false);
         }
     }
 
@@ -156,9 +184,8 @@ function ContextBody({
     /** Approve or clear a limit; failures go back to the editor, which shows them. */
     async function saveScope(source: SourceChoice, scope: SourceScope | null, version: number) {
         if (busy || source.hasHiddenSources) return;
-        setBusy(true);
-        try {
-            const personal = source.purpose === "personal-star";
+        const personal = source.purpose === "personal-star";
+        await write(async () => {
             const scopes = {
                 ...(personal ? preferences?.star_source_scopes : policy?.required_source_scopes),
             };
@@ -178,10 +205,58 @@ function ContextBody({
                     requiredSourceScopes: scopes,
                 });
             await reload();
-            toast.success(tw(personal ? "savedStars" : "savedContext"));
-        } finally {
-            if (mounted.current) setBusy(false);
-        }
+        });
+        toast.success(tw(personal ? "savedStars" : "savedContext"));
+    }
+
+    /**
+     * Undo an unstar: on the starred list as it is saved now, put the
+     * document back where it was, with the passage limit it had.
+     */
+    function restoreStar(id: string, place: number, scope: SourceScope | undefined) {
+        return write(async () => {
+            const latest = (await weeklyReviewApi.context()).preferences;
+            // A save from here would drop the stars this viewer cannot see.
+            if (latest?.hasHiddenSources) throw Error("partially_visible_configuration");
+            const stars = latest?.star_document_ids ?? [];
+            if (!stars.includes(id)) {
+                const next = [...stars];
+                next.splice(Math.max(0, Math.min(place, next.length)), 0, id);
+                await weeklyReviewApi.saveStars({
+                    expectedVersion: latest?.version ?? 0,
+                    starDocumentIds: next,
+                    starSourceScopes: {
+                        ...scopesFor(latest?.star_source_scopes, next),
+                        ...(scope ? { [id]: scope } : {}),
+                    },
+                });
+            }
+            await reload();
+        });
+    }
+
+    /** Unstar at once; the toast's Undo stars it again, passage limit and all. */
+    function removeStar(id: string) {
+        const stars = preferences?.star_document_ids ?? [];
+        const kept = stars.filter(star => star !== id);
+        const scope = preferences?.star_source_scopes[id];
+        return act(
+            "stars",
+            () =>
+                weeklyReviewApi.saveStars({
+                    expectedVersion: preferences?.version ?? 0,
+                    starDocumentIds: kept,
+                    starSourceScopes: scopesFor(preferences?.star_source_scopes, kept),
+                }),
+            () =>
+                undoToast(
+                    fmt,
+                    t("documents.unstarred"),
+                    () => restoreStar(id, stars.indexOf(id), scope),
+                    title(id),
+                    error => errorText(error)
+                )
+        );
     }
 
     const main = (
@@ -207,12 +282,15 @@ function ContextBody({
                         disabled={busy || !roleContext.canEdit}
                         readOnly={!roleContext.canEdit}
                         onSave={role =>
-                            act("role", tw("savedRole"), () =>
-                                weeklyReviewApi.saveRole(
-                                    role
-                                        ? { ...role, expectedVersion: roleContext.version }
-                                        : { role: null, expectedVersion: roleContext.version }
-                                )
+                            act(
+                                "role",
+                                () =>
+                                    weeklyReviewApi.saveRole(
+                                        role
+                                            ? { ...role, expectedVersion: roleContext.version }
+                                            : { role: null, expectedVersion: roleContext.version }
+                                    ),
+                                () => toast.success(tw("savedRole"))
                             )
                         }
                     />
@@ -238,16 +316,19 @@ function ContextBody({
                 busy={busy}
                 error={errors.company}
                 onSave={(architecture, required) =>
-                    act("company", tw("savedContext"), () =>
-                        weeklyReviewApi.savePolicy({
-                            expectedVersion: policy?.version ?? 0,
-                            architectureDocumentId: architecture,
-                            requiredDocumentIds: required,
-                            requiredSourceScopes: scopesFor(policy?.required_source_scopes, [
-                                architecture,
-                                ...required,
-                            ]),
-                        })
+                    act(
+                        "company",
+                        () =>
+                            weeklyReviewApi.savePolicy({
+                                expectedVersion: policy?.version ?? 0,
+                                architectureDocumentId: architecture,
+                                requiredDocumentIds: required,
+                                requiredSourceScopes: scopesFor(policy?.required_source_scopes, [
+                                    architecture,
+                                    ...required,
+                                ]),
+                            }),
+                        () => toast.success(tw("savedContext"))
                     )
                 }
             />
@@ -256,14 +337,18 @@ function ContextBody({
                 busy={busy}
                 error={errors.stars}
                 onSave={stars =>
-                    act("stars", tw("savedStars"), () =>
-                        weeklyReviewApi.saveStars({
-                            expectedVersion: preferences?.version ?? 0,
-                            starDocumentIds: stars,
-                            starSourceScopes: scopesFor(preferences?.star_source_scopes, stars),
-                        })
+                    act(
+                        "stars",
+                        () =>
+                            weeklyReviewApi.saveStars({
+                                expectedVersion: preferences?.version ?? 0,
+                                starDocumentIds: stars,
+                                starSourceScopes: scopesFor(preferences?.star_source_scopes, stars),
+                            }),
+                        () => toast.success(tw("savedStars"))
                     )
                 }
+                onRemove={removeStar}
                 after={
                     sourceChoices.length ? (
                         <SourceScopeEditor

@@ -25,6 +25,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { useErrorText } from "~/lib/tools/errorText";
 
 import { EVIDENCE_KINDS, vantageApi, type EvidenceDto, type VantageEvidenceKind } from "../api";
+import { evidenceHref } from "../_lib/evidenceLog";
 import { todayIso } from "../_lib/format";
 import { DIALOG_FIELD, DIALOG_SELECT, Field, FormError, SharedChoice } from "./evidence/fields";
 
@@ -33,6 +34,9 @@ import { DIALOG_FIELD, DIALOG_SELECT, Field, FormError, SharedChoice } from "./e
  * a title, what happened, and the date it is about. Source and link are
  * there but not required — a rough note now beats a perfect one never.
  * A text or Markdown file can be dropped in; its contents become the body.
+ * A link must be a web address (http or https): anything else, such as a
+ * `javascript:` URL, is refused here, under the field, before it is saved,
+ * and the dialog stays open with everything as typed.
  */
 export function EvidenceDialog({
     open,
@@ -58,7 +62,10 @@ export function EvidenceDialog({
     const [shared, setShared] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    /** Why the link was refused, under the link field, until it is changed. */
+    const [linkError, setLinkError] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
+    const linkRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (!open) return;
@@ -70,6 +77,7 @@ export function EvidenceDialog({
         setObservedAt(initial?.observedAt ?? todayIso());
         setShared(initial?.visibility === "shared");
         setError(null);
+        setLinkError(null);
     }, [open, initial]);
 
     const readFile = async (file: File) => {
@@ -84,6 +92,15 @@ export function EvidenceDialog({
     };
 
     const save = async () => {
+        const link = sourceUrl.trim();
+        // The log only ever links or opens a web address (evidenceHref), and
+        // the server stores any URL, so anything else stops here.
+        if (link && !evidenceHref(link)) {
+            setError(null);
+            setLinkError(t("linkNotWeb"));
+            linkRef.current?.focus();
+            return;
+        }
         setBusy(true);
         setError(null);
         try {
@@ -92,7 +109,7 @@ export function EvidenceDialog({
                 title,
                 body,
                 source: source || null,
-                sourceUrl: sourceUrl || null,
+                sourceUrl: link || null,
                 observedAt,
                 visibility: shared ? ("shared" as const) : ("private" as const),
             };
@@ -220,15 +237,26 @@ export function EvidenceDialog({
                             />
                         </Field>
                     </div>
-                    <Field label={t("link")} htmlFor="ev-url" hint={tc("status.optional")}>
+                    <Field
+                        label={t("link")}
+                        htmlFor="ev-url"
+                        hint={linkError ? undefined : tc("status.optional")}
+                    >
                         <Input
+                            ref={linkRef}
                             id="ev-url"
                             type="url"
                             value={sourceUrl}
-                            onChange={e => setSourceUrl(e.target.value)}
+                            onChange={e => {
+                                setSourceUrl(e.target.value);
+                                setLinkError(null);
+                            }}
+                            aria-invalid={linkError ? true : undefined}
+                            aria-describedby={linkError ? "ev-url-error" : undefined}
                             placeholder="https://"
                             className={DIALOG_FIELD}
                         />
+                        <FormError id="ev-url-error" message={linkError} />
                     </Field>
                     <div className="border-line-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t pt-3">
                         <div className="min-w-0 flex-1 basis-[16rem]">

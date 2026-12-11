@@ -44,11 +44,14 @@ export function Field({
     );
 }
 
-/** The one line a dialog uses to say a request failed, next to the control. */
-export function FormError({ message }: { message: string | null }) {
+/**
+ * The one line a dialog uses to say a request failed, or a field was refused,
+ * next to the control. `id` lets that field name it (`aria-describedby`).
+ */
+export function FormError({ message, id }: { message: string | null; id?: string }) {
     if (!message) return null;
     return (
-        <p role="alert" className="text-danger-ink text-[13px] leading-[19px]">
+        <p id={id} role="alert" className="text-danger-ink text-[13px] leading-[19px]">
             {message}
         </p>
     );

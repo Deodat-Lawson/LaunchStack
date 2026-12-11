@@ -3,7 +3,7 @@ import type React from "react";
 import * as mockReact from "react";
 import { createHash, webcrypto } from "node:crypto";
 import { TextEncoder } from "node:util";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { toast } from "sonner";
 import { renderWithLocale } from "~/i18n/testing/render";
@@ -15,7 +15,9 @@ import {
 } from "~/app/employer/tools/vantage/api";
 import { v2Api, type V2Settings } from "~/app/employer/tools/vantage/v2-api";
 
-jest.mock("sonner", () => ({ toast: { success: jest.fn() } }));
+jest.mock("sonner", () => ({
+    toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn() }),
+}));
 jest.mock("~/app/employer/tools/vantage/v2-api", () => ({
     v2Api: { settings: jest.fn(), saveSettings: jest.fn() },
 }));
@@ -117,9 +119,35 @@ function reply(body: unknown, status = 200) {
     return Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body });
 }
 
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((done, fail) => {
+        resolve = done;
+        reject = fail;
+    });
+    return { promise, resolve, reject };
+}
+
+type ToastOptions = {
+    description?: string;
+    action?: { label: string; onClick: () => void };
+};
+
+/** The last plain toast (the one an Undo rides on): its words and its options. */
+function lastToast() {
+    const call = jest.mocked(toast).mock.calls.at(-1) as unknown as
+        | [string, ToastOptions]
+        | undefined;
+    if (!call) throw new Error("no toast was shown");
+    return { message: call[0], options: call[1] };
+}
+
 beforeEach(() => {
     jest.restoreAllMocks();
+    jest.mocked(toast).mockClear();
     jest.mocked(toast.success).mockClear();
+    jest.mocked(toast.error).mockClear();
     version = 3;
     context = {
         enabled: true,
@@ -255,6 +283,9 @@ beforeAll(() => {
 });
 
 const region = (name: string) => screen.getByRole("region", { name });
+/** How many times the topics list has been read (a GET has no init). */
+const topicReads = () =>
+    fetchMock.mock.calls.filter(([url, init]) => url === topicsUrl && !init).length;
 
 async function renderContext() {
     renderWithLocale(<ContextScreen week="2026-11-12" />, "en");
@@ -424,7 +455,176 @@ describe("company and starred documents", () => {
                 starSourceScopes: {},
             })
         );
+        // The star saved with a plain "saved"; the removal says so with an Undo.
+        expect(toast.success).toHaveBeenCalledTimes(1);
         expect(toast.success).toHaveBeenCalledWith("Starred documents saved");
+        await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+        expect(lastToast().message).toBe("Removed from your starred documents");
+    });
+
+    it("unstars at once and Undo stars it again where it was, with its passage limit", async () => {
+        context = {
+            ...context,
+            preferences: {
+                ...context.preferences!,
+                star_document_ids: ["303", "404"],
+                star_source_scopes: { "303": pin },
+            },
+        };
+        await renderContext();
+        const finance = within(region("Your starred documents"))
+            .getByText("Finance")
+            .closest("li")!;
+        // Limited to passages: the row shows the version it reads beside its remove control.
+        expect(within(finance).getByText("v22")).toBeInTheDocument();
+        expect(
+            within(finance).getByText("Your brief only · chosen passages only")
+        ).toBeInTheDocument();
+        fireEvent.click(
+            within(finance).getByRole("button", {
+                name: "Remove Finance from your starred documents",
+            })
+        );
+        await waitFor(() =>
+            expect(weeklyReviewApi.saveStars).toHaveBeenCalledWith({
+                expectedVersion: 3,
+                starDocumentIds: ["404"],
+                starSourceScopes: {},
+            })
+        );
+        await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+        const { message, options } = lastToast();
+        expect(message).toBe("Removed from your starred documents");
+        expect(options.description).toBe("Finance");
+        expect(options.action?.label).toBe("Undo");
+        expect(toast.success).not.toHaveBeenCalled();
+        await waitFor(() =>
+            expect(
+                within(region("Your starred documents")).queryByText("Finance")
+            ).not.toBeInTheDocument()
+        );
+        act(() => options.action!.onClick());
+        await waitFor(() =>
+            expect(weeklyReviewApi.saveStars).toHaveBeenLastCalledWith({
+                expectedVersion: 4,
+                starDocumentIds: ["303", "404"],
+                starSourceScopes: { "303": pin },
+            })
+        );
+        const restored = (
+            await within(region("Your starred documents")).findByText("Finance")
+        ).closest("li")!;
+        expect(within(restored).getByText("v22")).toBeInTheDocument();
+        expect(region("Your starred documents")).toHaveTextContent("2 of 8");
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("says when an Undo cannot star a document again, and tries again on request", async () => {
+        await renderContext();
+        fireEvent.click(
+            screen.getByRole("button", { name: "Remove Finance from your starred documents" })
+        );
+        await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+        const undo = lastToast().options.action!;
+        // A star this viewer can no longer see would be dropped by a save: refuse it.
+        const visible = context.preferences!;
+        context = { ...context, preferences: { ...visible, hasHiddenSources: true } };
+        act(() => undo.onClick());
+        await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+        const [text, failure] = jest.mocked(toast.error).mock.calls[0] as unknown as [
+            string,
+            ToastOptions,
+        ];
+        expect(text).toBe(
+            "Some configured documents are not visible to you. Ask an administrator to update this selection."
+        );
+        expect(failure.description).toBe("Finance");
+        expect(failure.action?.label).toBe("Try again");
+        expect(weeklyReviewApi.saveStars).toHaveBeenCalledTimes(1);
+        context = { ...context, preferences: visible };
+        act(() => failure.action!.onClick());
+        await waitFor(() =>
+            expect(weeklyReviewApi.saveStars).toHaveBeenLastCalledWith({
+                expectedVersion: 4,
+                starDocumentIds: ["303"],
+                starSourceScopes: { "303": pin },
+            })
+        );
+        expect(
+            await within(region("Your starred documents")).findByText("Finance")
+        ).toBeInTheDocument();
+    });
+
+    it("lists the required documents a viewer can read when the architecture is hidden from them", async () => {
+        context = {
+            ...context,
+            policy: {
+                ...context.policy!,
+                architecture_document_id: null,
+                required_document_ids: ["202"],
+                required_source_scopes: { "202": pin },
+                hasHiddenSources: true,
+            },
+        };
+        await renderContext();
+        const company = region("Company documents");
+        expect(within(company).getByText("Customer findings")).toBeInTheDocument();
+        expect(within(company).getByText("Required · chosen passages only")).toBeInTheDocument();
+        const hidden = within(company).getByText("Not visible to you").closest("li")!;
+        expect(within(hidden).getByText("Company architecture")).toBeInTheDocument();
+        expect(company).toHaveTextContent("Set by an admin, for everyone’s brief.");
+        expect(within(company).queryByText("No company documents yet.")).not.toBeInTheDocument();
+        expect(
+            within(company).queryByRole("button", { name: "Choose documents" })
+        ).not.toBeInTheDocument();
+        expect(
+            within(company).queryByRole("button", { name: "Change company documents" })
+        ).not.toBeInTheDocument();
+    });
+
+    it("tells a member who sets the company documents instead of calling them unset", async () => {
+        // The server sends members no policy at all, chosen or not.
+        context = { ...context, canConfigure: false, policy: null };
+        await renderContext();
+        const company = region("Company documents");
+        expect(company).toHaveTextContent(
+            "Set by an admin for everyone’s brief. Only admins can see the list."
+        );
+        expect(within(company).queryByText("No company documents yet.")).not.toBeInTheDocument();
+        expect(company).not.toHaveTextContent("Ask an admin to choose them.");
+        expect(within(company).queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("keeps Cancel waiting while documents save, so a failed save keeps the draft", async () => {
+        const policySave = deferred<{ version: number }>();
+        const starsSave = deferred<{ version: number }>();
+        jest.spyOn(weeklyReviewApi, "savePolicy").mockImplementationOnce(() => policySave.promise);
+        jest.spyOn(weeklyReviewApi, "saveStars").mockImplementationOnce(() => starsSave.promise);
+        await renderContext();
+
+        fireEvent.click(screen.getByRole("button", { name: "Change company documents" }));
+        const editor = within(screen.getByRole("group", { name: "Company documents" }));
+        fireEvent.click(editor.getByRole("checkbox", { name: "Roadmap" }));
+        fireEvent.click(editor.getByRole("button", { name: "Save company documents" }));
+        await waitFor(() => expect(editor.getByRole("button", { name: "Cancel" })).toBeDisabled());
+        policySave.reject(Error("review_unavailable"));
+        expect(await within(region("Company documents")).findByRole("alert")).toHaveTextContent(
+            "This action could not be completed."
+        );
+        expect(editor.getByRole("button", { name: "Cancel" })).toBeEnabled();
+        expect(editor.getByRole("checkbox", { name: "Roadmap" })).toBeChecked();
+
+        fireEvent.click(screen.getByRole("button", { name: "Star a document" }));
+        const picker = within(screen.getByRole("group", { name: "Star a document" }));
+        fireEvent.click(picker.getByRole("checkbox", { name: "Roadmap" }));
+        fireEvent.click(picker.getByRole("button", { name: "Save starred documents" }));
+        await waitFor(() => expect(picker.getByRole("button", { name: "Cancel" })).toBeDisabled());
+        starsSave.reject(Error("review_unavailable"));
+        expect(
+            await within(region("Your starred documents")).findByRole("alert")
+        ).toHaveTextContent("This action could not be completed.");
+        expect(picker.getByRole("button", { name: "Cancel" })).toBeEnabled();
+        expect(picker.getByRole("checkbox", { name: "Roadmap" })).toBeChecked();
     });
 
     it("refreshes shared preference versions after saving stars and role", async () => {
@@ -1022,18 +1222,104 @@ describe("topics you follow", () => {
             "This topic changed somewhere else. Cancel, then edit it again to start from the latest version."
         );
         expect(form.getByLabelText("Topic")).toHaveValue("Mine");
-        await waitFor(() =>
-            expect(
-                fetchMock.mock.calls.filter(([url, init]) => url === topicsUrl && !init).length
-            ).toBe(2)
-        );
+        await waitFor(() => expect(topicReads()).toBe(2));
+        await waitFor(() => expect(form.getByRole("button", { name: "Save topic" })).toBeEnabled());
         fireEvent.click(form.getByRole("button", { name: "Save topic" }));
         await waitFor(() => expect(topicWrite).toHaveBeenCalledTimes(2));
         expect(topicWrite.mock.calls[1]![1]).toEqual(
             expect.objectContaining({ expectedRevision: 1 })
         );
+        // Cancel waits for the save on its way, then closes the form over the latest version.
+        await waitFor(() => expect(form.getByRole("button", { name: "Cancel" })).toBeEnabled());
         fireEvent.click(form.getByRole("button", { name: "Cancel" }));
         expect(screen.getByText("Theirs")).toBeInTheDocument();
+    });
+
+    it("keeps Cancel waiting while a topic saves, so a failed save keeps your words", async () => {
+        const gate = deferred<void>();
+        const answer = fetchMock.getMockImplementation()!;
+        fetchMock.mockImplementation((input: string, init?: RequestInit) =>
+            init?.method === "POST"
+                ? gate.promise.then(() => answer(input, init))
+                : answer(input, init)
+        );
+        topicWrite.mockReturnValue({ status: 503, body: { error: "review_unavailable" } });
+        await renderContext();
+        fireEvent.click(screen.getByRole("button", { name: "New topic" }));
+        const form = within(screen.getByRole("group", { name: "New topic" }));
+        fireEvent.change(form.getByLabelText("Topic"), { target: { value: "Churn" } });
+        fireEvent.click(form.getByRole("button", { name: "Save topic" }));
+        await waitFor(() => expect(form.getByRole("button", { name: "Cancel" })).toBeDisabled());
+        gate.resolve();
+        expect(await form.findByRole("alert")).toHaveTextContent(
+            "Could not save the topic. Try again."
+        );
+        expect(form.getByRole("button", { name: "Cancel" })).toBeEnabled();
+        expect(form.getByLabelText("Topic")).toHaveValue("Churn");
+    });
+
+    it.each([
+        ["Close Activation", "Could not close this topic. Try again."],
+        ["Reopen Pricing", "Could not reopen this topic. Try again."],
+    ])("says on the topic itself when %s did not go through", async (name, message) => {
+        topics = [
+            topic(),
+            topic({ id: pricingId, title: "Pricing", status: "closed", revision: 2 }),
+        ];
+        topicWrite.mockReturnValue({ status: 503, body: { error: "review_unavailable" } });
+        await renderContext();
+        fireEvent.click(screen.getByRole("button", { name }));
+        const alert = await within(region("Topics you follow")).findByRole("alert");
+        expect(alert).toHaveTextContent(message);
+        // On the row that was acted on, not at the top of the list or in a form.
+        expect(alert.closest("li")).toBe(screen.getByRole("button", { name }).closest("li"));
+        expect(within(region("Topics you follow")).getAllByRole("alert")).toHaveLength(1);
+        await waitFor(() => expect(screen.getByRole("button", { name })).toBeEnabled());
+        expect(topicReads()).toBe(1);
+    });
+
+    it("says on the topic when Close met a newer version, and shows that version", async () => {
+        topics = [topic(), topic({ id: pricingId, title: "Pricing", revision: 2 })];
+        topicWrite.mockReturnValue({ status: 409, body: { error: "stale_personal_topic" } });
+        await renderContext();
+        topics = [
+            topic({ title: "Activation, renamed", revision: 2 }),
+            topic({ id: pricingId, title: "Pricing", revision: 2 }),
+        ];
+        fireEvent.click(screen.getByRole("button", { name: "Close Activation" }));
+        const row = (await screen.findByText("Activation, renamed")).closest("li")!;
+        expect(within(row).getByRole("alert")).toHaveTextContent(
+            "This topic changed somewhere else, so it wasn’t closed. Its latest version is shown."
+        );
+        expect(within(row).getByRole("alert")).not.toHaveTextContent("Cancel, then edit it again");
+        expect(within(region("Topics you follow")).getAllByRole("alert")).toHaveLength(1);
+        expect(topicReads()).toBe(2);
+        await waitFor(() =>
+            expect(
+                within(row).getByRole("button", { name: "Close Activation, renamed" })
+            ).toBeEnabled()
+        );
+    });
+
+    it("keeps a draft open on one topic while another is closed", async () => {
+        topics = [topic(), topic({ id: pricingId, title: "Pricing", revision: 2 })];
+        await renderContext();
+        fireEvent.click(screen.getByRole("button", { name: "Edit Pricing" }));
+        fireEvent.change(
+            within(screen.getByRole("group", { name: "Edit topic" })).getByLabelText("Topic"),
+            { target: { value: "Pricing, half written" } }
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Close Activation" }));
+        await waitFor(() =>
+            expect(topicWrite).toHaveBeenCalledWith(
+                "PATCH",
+                expect.objectContaining({ id: activationId, status: "closed" })
+            )
+        );
+        await waitFor(() => expect(topicReads()).toBe(2));
+        const form = within(screen.getByRole("group", { name: "Edit topic" }));
+        await waitFor(() => expect(form.getByRole("button", { name: "Save topic" })).toBeEnabled());
+        expect(form.getByLabelText("Topic")).toHaveValue("Pricing, half written");
     });
 
     it("says when a topic could not be saved", async () => {

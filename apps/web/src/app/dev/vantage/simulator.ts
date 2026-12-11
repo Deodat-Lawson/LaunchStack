@@ -233,7 +233,14 @@ function seed(): World {
     );
     observations.push(posthog);
 
+    // Promised on an earlier agenda's topic: its row says where it came from ("from “…”").
+    const fromTopic = (topicTitle: string) => ({
+        agendaId: id("ag"),
+        topicId: id("tp"),
+        topicTitle,
+    });
     // The Commitments board: three open (one late, one private), three settled.
+    // The late one and the missed one were promised on a topic.
     const commitments = [
         makeCommitment({
             title: "Interview five teams stalled at bank connection",
@@ -242,6 +249,7 @@ function seed(): World {
             test: "Five customer calls logged",
             shared: true,
             createdAt: stamp(ago(8)),
+            ...fromTopic("Activation stalls at bank connection"),
         }),
         makeCommitment({
             title: "Send the November investor update",
@@ -277,6 +285,7 @@ function seed(): World {
             shared: true,
             resolvedAt: stamp(ago(8)),
             createdAt: stamp(ago(18)),
+            ...fromTopic("Duplicate invoices from CSV import"),
         }),
         makeCommitment({
             title: "Close the pricing-page experiment",

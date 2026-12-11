@@ -6,9 +6,9 @@ import { ArrowRight } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { cn } from "~/lib/utils";
 
-import { Card, CardText, CardTitle, Mono, Notice, SideHeading, linkClass } from "../look/parts";
+import { TextAction } from "../context/fields";
+import { Card, CardText, CardTitle, Mono, Notice, SideHeading } from "../look/parts";
 import type { WeekPlan } from "./useWeekPlan";
 
 /**
@@ -34,14 +34,10 @@ export function DecideSide({
     const planId = useId();
     const carryId = useId();
     const see = (label: string) => (
-        <button
-            type="button"
-            className={cn(linkClass, "@max-sm:min-h-10 mt-2")}
-            onClick={onSeePlan}
-        >
+        <TextAction className="mt-2" onClick={onSeePlan}>
             {label}
             <ArrowRight aria-hidden="true" />
-        </button>
+        </TextAction>
     );
     return (
         <>

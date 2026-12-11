@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, RotateCcw } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
@@ -12,7 +12,7 @@ import { cn } from "~/lib/utils";
 import type { WeeklyReviewContextDto, WeeklyReviewDto } from "../api";
 import { useVantageFormat } from "../_lib/format";
 import { ReviewCitationChips, type ReviewSource } from "./ReviewCitationChips";
-import { InlineAlert, Missing, Mono, Proposal } from "./look/parts";
+import { InlineAlert, linkClass, Missing, Mono, Proposal } from "./look/parts";
 import { useWhen } from "./week/useWhen";
 
 type Topic = WeeklyReviewDto["report"]["topics"][number];
@@ -21,8 +21,10 @@ type Topic = WeeklyReviewDto["report"]["topics"][number];
  * One topic to decide, as a slot in the week's run of show: dashed with its
  * number until it is decided, solid with a check after. One topic is open at
  * a time. Open, it asks its question under Vantage's suggestion (Agree, or
- * Write my own); a decided topic shows what was decided and Change, which
- * opens it again with the earlier decisions listed under the text box.
+ * Write my own, which opens Your decision with the suggestion in it to edit;
+ * once the text differs, Reset to suggestion puts the suggestion back). A
+ * decided topic shows what was decided and Change, which opens it again
+ * with the earlier decisions listed under the text box.
  *
  * Nothing is saved until a button is pressed: Agree records the suggestion
  * exactly as shown, Save decision the text in the box.
@@ -72,6 +74,18 @@ export function WeeklyReviewTopicCard({
     const tc = useTranslations("common");
     const { when } = useWhen();
     const id = useId();
+    const box = useRef<HTMLTextAreaElement>(null);
+    // Set by a button that opens or refills the box (and disappears doing
+    // it), so the next render puts the cursor at the end of the text.
+    const focusBox = useRef(false);
+    useEffect(() => {
+        if (!focusBox.current) return;
+        focusBox.current = false;
+        const field = box.current;
+        if (!field) return;
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+    });
     const versions = decisions
         .filter(item => item.topicId === topic.id)
         .sort((a, b) => b.version - a.version);
@@ -82,6 +96,9 @@ export function WeeklyReviewTopicCard({
     const expanded = open && (!latest || draft !== undefined);
     const label = { number, question: topic.decisionQuestion };
     const text = draft ?? "";
+    // Your decision starts from the suggestion; once it differs, it can go back.
+    const fromSuggestion = !latest && recommendation ? recommendation.call : null;
+    const canReset = fromSuggestion !== null && draft !== undefined && draft !== fromSuggestion;
     const actionClass = "@max-sm:h-10";
 
     let body: ReactNode;
@@ -141,10 +158,28 @@ export function WeeklyReviewTopicCard({
     } else {
         body = (
             <>
-                <p className="text-ink-3 text-[12px] leading-4">{topic.title}</p>
-                <h3 className="text-ink mt-0.5 text-[16px] font-semibold leading-[23px]">
-                    {topic.decisionQuestion}
-                </h3>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-ink-3 text-[12px] leading-4">{topic.title}</p>
+                        <h3 className="text-ink mt-0.5 text-[16px] font-semibold leading-[23px]">
+                            {topic.decisionQuestion}
+                        </h3>
+                    </div>
+                    {/* An undecided topic folds away again; a decided one leaves by Cancel. */}
+                    {latest ? null : (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-ink-2 @max-sm:h-10 -mr-2 -mt-1 h-7 shrink-0 px-2 text-[13px]"
+                            aria-expanded={true}
+                            aria-label={t("decide.closeLabel", label)}
+                            onClick={onOpen}
+                        >
+                            {t("decide.close")}
+                        </Button>
+                    )}
+                </div>
                 {recommendation && !latest ? (
                     <Proposal
                         className="mt-3"
@@ -167,10 +202,37 @@ export function WeeklyReviewTopicCard({
                 ) : null}
                 {writing ? (
                     <div className="mt-3 space-y-1.5">
-                        <Label htmlFor={id} className="text-ink-2 text-[13px] font-medium">
-                            {tr("founder.decisionDraft")}
-                        </Label>
+                        {/* The row keeps its height, so Reset appearing never moves the box. */}
+                        <div
+                            className={cn(
+                                "flex flex-wrap items-center justify-between gap-x-3 gap-y-1",
+                                fromSuggestion !== null && "@max-sm:min-h-10 min-h-6"
+                            )}
+                        >
+                            <Label htmlFor={id} className="text-ink-2 text-[13px] font-medium">
+                                {tr("founder.decisionDraft")}
+                            </Label>
+                            {canReset ? (
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    disabled={disabled || saving}
+                                    onClick={() => {
+                                        focusBox.current = true;
+                                        onDraft(fromSuggestion);
+                                    }}
+                                    className={cn(
+                                        linkClass,
+                                        "@max-sm:min-h-10 h-auto rounded-sm p-0 has-[>svg]:px-0"
+                                    )}
+                                >
+                                    <RotateCcw aria-hidden="true" />
+                                    {tr("founder.resetSuggestion")}
+                                </Button>
+                            ) : null}
+                        </div>
                         <Textarea
+                            ref={box}
                             id={id}
                             rows={2}
                             value={text}
@@ -178,7 +240,8 @@ export function WeeklyReviewTopicCard({
                             disabled={disabled}
                             placeholder={tr("founder.decisionPlaceholder")}
                             onChange={event => onDraft(event.target.value)}
-                            className="min-h-16 text-[14px] leading-[21px]"
+                            // Grows with the text, so a suggestion opened to edit shows whole.
+                            className="max-h-72 min-h-16 text-[14px] leading-[21px] [field-sizing:content]"
                         />
                     </div>
                 ) : null}
@@ -232,7 +295,10 @@ export function WeeklyReviewTopicCard({
                                 size="sm"
                                 className={actionClass}
                                 disabled={disabled || saving}
-                                onClick={() => onDraft("")}
+                                onClick={() => {
+                                    focusBox.current = true;
+                                    onDraft(recommendation?.call ?? "");
+                                }}
                             >
                                 {t("decide.writeOwn")}
                             </Button>
@@ -346,12 +412,13 @@ function WhyAndEvidence({
     ].filter(Boolean);
     return (
         <div className="mt-2.5">
-            <button
+            <Button
                 type="button"
+                variant="ghost"
                 aria-expanded={open}
                 aria-controls={id}
                 onClick={() => setOpen(previous => !previous)}
-                className="text-ink-2 hover:bg-line-2 hover:text-ink focus-visible:ring-brand/50 @max-sm:min-h-10 -ml-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium outline-none focus-visible:ring-[3px]"
+                className="text-ink-2 hover:bg-line-2 hover:text-ink dark:hover:bg-line-2 @max-sm:min-h-10 -ml-1.5 h-auto min-h-7 justify-start gap-1.5 whitespace-normal px-1.5 py-0 text-left text-[13px] font-medium has-[>svg]:px-1.5"
             >
                 {tr("founder.whyEvidence")}
                 {caution ? (
@@ -369,7 +436,7 @@ function WhyAndEvidence({
                         open && "rotate-180"
                     )}
                 />
-            </button>
+            </Button>
             {open ? (
                 <div id={id} className="border-line-2 mt-2.5 space-y-2.5 border-t pt-3">
                     {recommendation ? section("because", recommendation.because) : null}

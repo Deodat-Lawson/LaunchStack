@@ -175,10 +175,12 @@ test("Agree sends the displayed suggestion unchanged only after the click", asyn
     );
 });
 
-test("Write my own opens Your decision, and Cancel brings the suggestion back without saving", () => {
+test("Write my own opens Your decision with the suggestion in it, and Cancel brings the suggestion back without saving", () => {
     renderWithLocale(<ThisWeekScreen />, "en");
     fireEvent.click(card().getByRole("button", { name: "Write my own" }));
-    expect(field()).toHaveValue("");
+    expect(field()).toHaveValue(proposal);
+    expect(field()).toHaveFocus();
+    expect(card().queryByRole("button", { name: "Reset to suggestion" })).not.toBeInTheDocument();
     fireEvent.change(field(), { target: { value: "My edited decision" } });
     expect(field()).toHaveValue("My edited decision");
     expect(card().getByRole("button", { name: "Save decision" })).toBeEnabled();
@@ -186,6 +188,39 @@ test("Write my own opens Your decision, and Cancel brings the suggestion back wi
     expect(card().queryByRole("textbox")).not.toBeInTheDocument();
     expect(card().getByRole("button", { name: "Agree" })).toBeVisible();
     expect(mockRecord).not.toHaveBeenCalled();
+});
+
+test("Reset to suggestion shows once the text differs, puts the suggestion back, and Save sends the edited text", async () => {
+    renderWithLocale(<ThisWeekScreen />, "en");
+    fireEvent.click(card().getByRole("button", { name: "Write my own" }));
+    fireEvent.change(field(), { target: { value: "Five calls, and pause the paid test" } });
+    fireEvent.click(card().getByRole("button", { name: "Reset to suggestion" }));
+    expect(field()).toHaveValue(proposal);
+    expect(field()).toHaveFocus();
+    expect(card().queryByRole("button", { name: "Reset to suggestion" })).not.toBeInTheDocument();
+    expect(mockRecord).not.toHaveBeenCalled();
+    // Change one word of the suggestion and save it.
+    const edited = proposal.replace("five", "six");
+    fireEvent.change(field(), { target: { value: edited } });
+    expect(card().getByRole("button", { name: "Reset to suggestion" })).toBeEnabled();
+    fireEvent.click(card().getByRole("button", { name: "Save decision" }));
+    await waitFor(() => expect(mockRecord).toHaveBeenCalledWith("topic-0", edited));
+});
+
+test("changing a decided topic starts from the decision, with no Reset to suggestion", () => {
+    data.review.decisions = [
+        {
+            topicId: "topic-0",
+            decision: "Hold paid spend",
+            version: 2,
+            recordedAt: "2026-11-16T10:00:00Z",
+        },
+    ];
+    renderWithLocale(<ThisWeekScreen />, "en");
+    fireEvent.click(card().getByRole("button", { name: "Change decision 1: Question 0" }));
+    expect(field()).toHaveValue("Hold paid spend");
+    fireEvent.change(field(), { target: { value: "Hold paid spend until the calls are done" } });
+    expect(card().queryByRole("button", { name: "Reset to suggestion" })).not.toBeInTheDocument();
 });
 
 test("a deliberately cleared draft stays empty and disabled after opening another topic and coming back", () => {
@@ -240,6 +275,8 @@ test("a topic without a suggestion opens on an empty Your decision", () => {
     expect(card().getByRole("button", { name: "Save decision" })).toBeDisabled();
     expect(card().queryByRole("button", { name: "Agree" })).not.toBeInTheDocument();
     expect(card().queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: "My own decision" } });
+    expect(card().queryByRole("button", { name: "Reset to suggestion" })).not.toBeInTheDocument();
 });
 
 test("Change prefills the latest decision, lists the earlier ones, and appends only on an explicit save", async () => {

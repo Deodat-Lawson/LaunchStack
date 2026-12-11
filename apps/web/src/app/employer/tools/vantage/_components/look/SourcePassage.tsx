@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Building2, ChevronDown, ChevronUp, FileText, Star } from "lucide-react";
 
+import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
@@ -104,11 +105,12 @@ export function SourcePassage({
                                 : evidence.scope.coverage.qualification}
                         </p>
                     ) : null}
-                    <button
+                    <Button
                         type="button"
+                        variant="ghost"
                         aria-expanded={details}
                         onClick={() => setDetails(open => !open)}
-                        className="text-ink-2 hover:bg-line-2 hover:text-ink @max-sm:min-h-10 -ml-1.5 mt-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] font-medium"
+                        className="text-ink-2 hover:bg-line-2 hover:text-ink dark:hover:bg-line-2 @max-sm:h-10 -ml-1.5 mt-1.5 h-7 gap-1 px-1.5 text-[13px] font-medium has-[>svg]:px-1.5"
                     >
                         {details ? (
                             <ChevronUp aria-hidden="true" className="size-3.5" />
@@ -116,7 +118,7 @@ export function SourcePassage({
                             <ChevronDown aria-hidden="true" className="size-3.5" />
                         )}
                         {t("founder.technicalDetails")}
-                    </button>
+                    </Button>
                     {details ? (
                         <div className="text-ink-3 mt-1 space-y-1 text-[12px] leading-[17px]">
                             <p>

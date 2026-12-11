@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+    type RefObject,
+} from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -30,7 +38,9 @@ function useWidth(ref: RefObject<HTMLElement | null>, fallback: number): number 
 /**
  * A metric's numbers by week as a line, with each weekly brief marked on it.
  * Takes the whole shared axis and shows as many of its latest weeks as fit
- * the width it is given; drawn at that width, so the text stays 12 px.
+ * the width it is given; drawn at that width, so the text stays 12 px. When
+ * none of the weeks that fit has a number, it shows `empty` instead of an
+ * empty plot (when given), and goes back to the line if it widens.
  */
 export function LineChart({
     weekLabels,
@@ -42,6 +52,7 @@ export function LineChart({
     integer = false,
     maxWeeks,
     label,
+    empty,
     className,
 }: {
     /** One label per axis week ("Nov 9"), oldest first. */
@@ -58,6 +69,8 @@ export function LineChart({
     maxWeeks: number;
     /** What a screen reader hears: "Signups by week". */
     label: string;
+    /** Shown in the chart's place when none of the weeks drawn has a number; it fills the height left. */
+    empty?: ReactNode;
     className?: string;
 }) {
     const ref = useRef<HTMLDivElement>(null);
@@ -84,6 +97,18 @@ export function LineChart({
             ? compact
             : g.ticks.map(tick => format(tick.value));
     }, [g.ticks, axisFormat, format]);
+
+    // Decided on the weeks drawn, not the whole axis: numbers only in weeks cut
+    // off for width would otherwise leave a 0–1 axis with no dots. The same
+    // element keeps the ref, so it is still measured and the line comes back
+    // when the card widens.
+    if (empty !== undefined && g.points.length === 0 && g.alts.length === 0) {
+        return (
+            <div ref={ref} className={cn("flex w-full min-w-0 flex-1 flex-col", className)}>
+                {empty}
+            </div>
+        );
+    }
 
     return (
         <div ref={ref} className={cn("w-full min-w-0", className)}>

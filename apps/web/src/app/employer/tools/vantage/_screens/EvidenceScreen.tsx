@@ -106,7 +106,9 @@ export function EvidenceScreen() {
             <PageHeader
                 title={tx("title")}
                 sub={tx("sub")}
-                actions={canEdit && list.data && !empty ? addButton : undefined}
+                // From the first render, so a slow or failed read still lets an editor add one;
+                // with nothing on file the empty block carries it instead.
+                actions={canEdit && !empty ? addButton : undefined}
             />
 
             {list.error ? (
@@ -130,7 +132,6 @@ export function EvidenceScreen() {
 
             {nudges.length > 0 ? (
                 <WeekSuggestions
-                    bare
                     groups={nudges}
                     act={act}
                     gone={gone}

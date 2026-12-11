@@ -27,7 +27,9 @@ import { InlineAlert, Mono, Notice } from "./look/parts";
 type TopicInput = Omit<PersonalTopic, "id" | "revision">;
 type TopicDocument = { id: string; title: string };
 type ListField = "openQuestions" | "decisionChangers" | "keywords" | "people" | "metrics";
-type Failure = { kind: "failed" | "conflict"; inForm: boolean };
+type FailureKind = "failed" | "conflict";
+/** A Close or Reopen that did not go through, said on the topic it was for. */
+type RowFailure = { id: string; action: "close" | "reopen"; kind: FailureKind };
 
 const endpoint = "/api/vantage/reviews/context/topics";
 /** The server's limits (PersonalTopicInput): items per list, characters per item and title. */
@@ -41,11 +43,18 @@ const LIMITS: Record<ListField, number> = {
 const ITEM_LENGTH = 400;
 const TITLE_LENGTH = 200;
 const WATCH_LIMIT = 50;
+const ROW_FAILURE = {
+    close: { failed: "topics.closeFailed", conflict: "topics.closeConflict" },
+    reopen: { failed: "topics.reopenFailed", conflict: "topics.reopenConflict" },
+} as const;
 
 /**
  * "Topics you follow": the topics Vantage watches documents for. New topic
  * opens a form above the list; Edit opens it in place of the topic. A
- * topic is closed rather than deleted, and can be reopened.
+ * topic is closed rather than deleted, and can be reopened. Whatever goes
+ * wrong is said where it was done: in the open form, or on the topic whose
+ * Close or Reopen did not go through. Closing or reopening a topic leaves
+ * a form open on another one as it is.
  */
 export function PersonalTopics() {
     const t = useTranslations("vantage.context");
@@ -58,7 +67,8 @@ export function PersonalTopics() {
     // elsewhere since is never overwritten by a form that did not show it.
     const [openedAt, setOpenedAt] = useState(0);
     const [busy, setBusy] = useState(false);
-    const [failure, setFailure] = useState<Failure | null>(null);
+    const [formFailure, setFormFailure] = useState<FailureKind | null>(null);
+    const [rowFailure, setRowFailure] = useState<RowFailure | null>(null);
 
     const reload = useCallback(async () => {
         const response = await fetch(endpoint);
@@ -81,10 +91,13 @@ export function PersonalTopics() {
 
     useEffect(load, [load]);
 
-    async function save(value: TopicInput & { id?: string; revision?: number }, inForm: boolean) {
-        if (busy) return;
-        setBusy(true);
-        setFailure(null);
+    /** Reads the list back; if that fails, the list says so with Try again. */
+    const reread = () => reload().catch(() => setLoadFailed(true));
+
+    /** Sends a new topic or a change to one: null when saved, else what went wrong. */
+    async function send(
+        value: TopicInput & { id?: string; revision?: number }
+    ): Promise<FailureKind | null> {
         try {
             const { id, revision, ...input } = value;
             const response = await fetch(endpoint, {
@@ -92,28 +105,56 @@ export function PersonalTopics() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(id ? { ...input, id, expectedRevision: revision } : input),
             });
-            if (!response.ok) {
-                const conflict = response.status === 409;
-                setFailure({ kind: conflict ? "conflict" : "failed", inForm });
-                // Show what changed; an open form keeps your words.
-                if (conflict) void reload().catch(() => undefined);
+            if (response.ok) return null;
+            return response.status === 409 ? "conflict" : "failed";
+        } catch {
+            return "failed";
+        }
+    }
+
+    /** New topic or Edit: saved, the form closes; refused, it stays open with your words. */
+    async function saveForm(value: TopicInput & { id?: string; revision?: number }) {
+        if (busy) return;
+        setBusy(true);
+        setFormFailure(null);
+        setRowFailure(null);
+        try {
+            const failure = await send(value);
+            if (failure) {
+                setFormFailure(failure);
+                // Show what changed; the open form keeps your words.
+                if (failure === "conflict") await reread();
                 return;
             }
             setEditing(null);
-            // Saved; if reading the list back fails, say so there.
-            await reload().catch(() => setLoadFailed(true));
-        } catch {
-            setFailure({ kind: "failed", inForm });
+            await reread();
         } finally {
             setBusy(false);
         }
     }
 
-    const message = failure
-        ? t(failure.kind === "conflict" ? "topics.conflict" : "topics.failed")
-        : "";
+    /** Close or Reopen from a topic's own row; a form open elsewhere is left alone. */
+    async function toggle(topic: PersonalTopic) {
+        if (busy) return;
+        const action = topic.status === "active" ? "close" : "reopen";
+        setBusy(true);
+        setRowFailure(null);
+        try {
+            const failure = await send({
+                ...topic,
+                status: action === "close" ? "closed" : "active",
+            });
+            if (failure) setRowFailure({ id: topic.id, action, kind: failure });
+            // Saved, or changed somewhere else: show where the topic stands now.
+            if (failure !== "failed") await reread();
+        } finally {
+            setBusy(false);
+        }
+    }
+
     const open = (topic?: PersonalTopic) => {
-        setFailure(null);
+        setFormFailure(null);
+        setRowFailure(null);
         setEditing(topic ? topic.id : "new");
         setOpenedAt(topic?.revision ?? 0);
     };
@@ -122,13 +163,17 @@ export function PersonalTopics() {
             topic={topic}
             documents={documents}
             busy={busy}
-            error={failure?.inForm ? message : ""}
+            error={
+                formFailure
+                    ? t(formFailure === "conflict" ? "topics.conflict" : "topics.failed")
+                    : ""
+            }
             onCancel={() => {
-                setFailure(null);
+                setFormFailure(null);
                 setEditing(null);
             }}
             onSave={value =>
-                save(topic ? { ...value, id: topic.id, revision: openedAt } : value, true)
+                saveForm(topic ? { ...value, id: topic.id, revision: openedAt } : value)
             }
         />
     );
@@ -154,11 +199,6 @@ export function PersonalTopics() {
                 ) : null
             }
         >
-            {failure && !failure.inForm ? (
-                <div className="mt-3">
-                    <InlineAlert>{message}</InlineAlert>
-                </div>
-            ) : null}
             {loadFailed ? (
                 <Notice
                     tone="bad"
@@ -195,16 +235,13 @@ export function PersonalTopics() {
                                 topic={topic}
                                 canEdit={canEdit}
                                 busy={busy}
-                                onEdit={() => open(topic)}
-                                onToggle={() =>
-                                    void save(
-                                        {
-                                            ...topic,
-                                            status: topic.status === "active" ? "closed" : "active",
-                                        },
-                                        false
-                                    )
+                                error={
+                                    rowFailure?.id === topic.id
+                                        ? t(ROW_FAILURE[rowFailure.action][rowFailure.kind])
+                                        : ""
                                 }
+                                onEdit={() => open(topic)}
+                                onToggle={() => void toggle(topic)}
                             />
                         )
                     )}
@@ -219,17 +256,23 @@ export function PersonalTopics() {
     );
 }
 
-/** A topic: its title, its first open question, how many documents it watches and who. */
+/**
+ * A topic: its title, its first open question, how many documents it
+ * watches and who; under them, why its last Close or Reopen did not go
+ * through.
+ */
 function TopicRow({
     topic,
     canEdit,
     busy,
+    error,
     onEdit,
     onToggle,
 }: {
     topic: PersonalTopic;
     canEdit: boolean;
     busy: boolean;
+    error: string;
     onEdit: () => void;
     onToggle: () => void;
 }) {
@@ -307,13 +350,22 @@ function TopicRow({
                     </Button>
                 </div>
             ) : null}
+            {error ? (
+                <div className="col-span-full">
+                    <InlineAlert>{error}</InlineAlert>
+                </div>
+            ) : null}
         </li>
     );
 }
 
 const FIELDS: ListField[] = ["openQuestions", "decisionChangers", "keywords", "people", "metrics"];
 
-/** New topic or Edit: the title, five one-per-line lists and the documents to watch. */
+/**
+ * New topic or Edit: the title, five one-per-line lists and the documents
+ * to watch. Cancel waits for a save on its way, so a save that fails comes
+ * back to your words.
+ */
 function TopicForm({
     topic,
     documents,
@@ -455,6 +507,7 @@ function TopicForm({
                     variant="ghost"
                     size="sm"
                     className={ghostSm}
+                    disabled={busy}
                     onClick={onCancel}
                 >
                     {t("cancel")}

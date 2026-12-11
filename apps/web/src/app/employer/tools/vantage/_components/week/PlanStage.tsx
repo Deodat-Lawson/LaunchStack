@@ -33,8 +33,9 @@ import type { WeeklyReviewContextDto, WeeklyReviewDto } from "../../api";
 import { useVantageFormat } from "../../_lib/format";
 import type { V2Carryover, V2Task } from "../../v2-api";
 import { ReviewCitationChips, type ReviewSource } from "../ReviewCitationChips";
+import { TextAction } from "../context/fields";
 import { MoreMenu } from "../look/MoreMenu";
-import { Card, Columns, EmptyBlock, Mono, SideHeading, Who, linkClass } from "../look/parts";
+import { Card, Columns, EmptyBlock, Mono, SideHeading, Who } from "../look/parts";
 import { tasksByTopic } from "./plan-logic";
 import { AgentsSide, CarryDetails, PlanHeading, PlanNotices, Priority, useTaskWho } from "./parts";
 import type { TaskDraft, WeekPlan } from "./useWeekPlan";
@@ -176,16 +177,15 @@ export function PlanStage({
                                 title={carried ? tv("carriedTasks") : (topic?.title ?? null)}
                                 action={
                                     topic && !member ? (
-                                        <button
-                                            type="button"
-                                            className={cn(linkClass, "@max-sm:min-h-10 ml-1.5")}
+                                        <TextAction
+                                            className="ml-1.5"
                                             aria-label={t("plan.changeDecisionLabel", {
                                                 topic: topic.title,
                                             })}
                                             onClick={() => onChangeDecision(topic.id)}
                                         >
                                             {t("plan.changeDecision")}
-                                        </button>
+                                        </TextAction>
                                     ) : null
                                 }
                             />
@@ -321,7 +321,20 @@ function Overlap({ titles }: { titles: Set<string> | undefined }) {
     );
 }
 
-/** One task of the plan: who, what, when it is done, its sources and priority, then edit and remove. */
+/** What a task asks for, under its title: its details in full, as written. */
+function TaskDetails({ text }: { text: string }) {
+    const details = text.trim();
+    return details ? (
+        <p className="text-ink-2 mt-1 whitespace-pre-wrap break-words text-[13px] leading-[19px]">
+            {details}
+        </p>
+    ) : null;
+}
+
+/**
+ * One task of the plan: who, what it asks for, when it is done, its sources
+ * and priority, then edit and remove.
+ */
 function TaskRow({ task, plan, member, sources, documents, onInspect }: Shared & { task: V2Task }) {
     const t = useTranslations("vantage.week");
     const tv = useTranslations("vantage.v2");
@@ -352,6 +365,7 @@ function TaskRow({ task, plan, member, sources, documents, onInspect }: Shared &
                             : t("plan.carriedWeek", { week: fmt.date(task.originWeek) })}
                     </p>
                 ) : null}
+                <TaskDetails text={task.description} />
                 <p className="text-ink-2 mt-0.5 text-[13px] leading-[19px]">
                     {t("plan.doneWhen", { criterion: task.acceptanceCriterion })}
                 </p>
@@ -621,6 +635,7 @@ function IncludedRow({ item, plan, member }: Shared & { item: V2Carryover }) {
                 <p className="text-ink-2 mt-0.5 text-[13px] leading-[19px]">
                     {t("plan.carryFrom", { week: fmt.date(item.sourceWeek), status: task.status })}
                 </p>
+                <TaskDetails text={task.description} />
                 <Overlap titles={plan.overlaps.get(task.id)} />
                 <p className="text-ink-3 mt-1.5 text-[12px] leading-[17px]">{assignment(task)}</p>
                 <CarryDetails briefId={item.sourceReviewId} taskId={task.id} />

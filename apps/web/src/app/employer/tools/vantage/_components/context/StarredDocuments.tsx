@@ -27,20 +27,24 @@ export const MAX_STARS = 8;
 
 /**
  * "Your starred documents": up to eight documents only your own brief reads.
- * Each can be removed from the list; Star a document opens the choice in
- * place. `after` goes under the actions (Limit a document to certain passages).
+ * Each row shows its pinned version, when it is limited to passages, beside
+ * its × (`onRemove` unstars it at once and offers Undo). Star a document
+ * opens the choice in place. `after` goes under the actions (Limit a
+ * document to certain passages).
  */
 export function StarredDocuments({
     context,
     busy,
     error,
     onSave,
+    onRemove,
     after,
 }: {
     context: WeeklyReviewContextDto;
     busy: boolean;
     error?: string;
     onSave: (starIds: string[]) => Promise<void>;
+    onRemove: (id: string) => Promise<void>;
     after?: ReactNode;
 }) {
     const t = useTranslations("vantage.context");
@@ -77,6 +81,7 @@ export function StarredDocuments({
                 <StarPicker
                     documents={context.documents}
                     stars={stars}
+                    busy={busy}
                     blocked={blocked}
                     onCancel={() => setPickingVersion(null)}
                     onSave={onSave}
@@ -104,7 +109,7 @@ export function StarredDocuments({
                                     className="text-ink-3 hover:text-ink @max-sm:size-10 @max-sm:-my-2.5 -my-0.5 size-6"
                                     aria-label={t("documents.remove", { title: title(id) })}
                                     disabled={blocked}
-                                    onClick={() => void onSave(stars.filter(star => star !== id))}
+                                    onClick={() => void onRemove(id)}
                                 >
                                     <X aria-hidden="true" className="size-3.5" />
                                 </Button>
@@ -139,16 +144,22 @@ export function StarredDocuments({
     );
 }
 
-/** Every readable document as a checkbox, up to eight checked, narrowed by a search. */
+/**
+ * Every readable document as a checkbox, up to eight checked, narrowed by a
+ * search. Cancel waits for a save on its way, so a save that fails comes
+ * back to the choice.
+ */
 function StarPicker({
     documents,
     stars,
+    busy,
     blocked,
     onCancel,
     onSave,
 }: {
     documents: WeeklyReviewContextDto["documents"];
     stars: string[];
+    busy: boolean;
     blocked: boolean;
     onCancel: () => void;
     onSave: (starIds: string[]) => Promise<void>;
@@ -230,6 +241,7 @@ function StarPicker({
                     variant="ghost"
                     size="sm"
                     className={ghostSm}
+                    disabled={busy}
                     onClick={onCancel}
                 >
                     {t("cancel")}

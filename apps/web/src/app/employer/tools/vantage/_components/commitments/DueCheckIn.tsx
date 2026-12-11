@@ -46,6 +46,7 @@ export function DueCheckIn({
         ? tx("due.late", { date, days: -days })
         : tx("due.ahead", { date, days: Math.max(0, days) });
     const sep = tx("separator");
+    const topic = commitment.topicTitle?.trim() ?? "";
 
     const save = async () => {
         if (!status || !outcome.trim()) return;
@@ -90,6 +91,12 @@ export function DueCheckIn({
                         {commitment.owner}
                         {sep}
                         <span className={cn(late && "text-warn-ink")}>{due}</span>
+                        {topic ? (
+                            <>
+                                {sep}
+                                {tx("meta.from", { topic })}
+                            </>
+                        ) : null}
                         {commitment.test ? (
                             <>
                                 {sep}

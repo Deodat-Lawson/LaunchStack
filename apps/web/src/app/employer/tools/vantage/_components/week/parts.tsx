@@ -172,12 +172,13 @@ export function CarryDetails({ briefId, taskId }: { briefId: string; taskId: str
     const id = useId();
     return (
         <div className="mt-1.5">
-            <button
+            <Button
                 type="button"
+                variant="ghost"
                 aria-expanded={open}
                 aria-controls={id}
                 onClick={() => setOpen(previous => !previous)}
-                className="text-ink-3 hover:text-ink focus-visible:ring-brand/50 @max-sm:min-h-10 -ml-1 inline-flex min-h-6 items-center gap-1 rounded px-1 text-[12px] outline-none focus-visible:ring-[3px]"
+                className="text-ink-3 hover:text-ink @max-sm:min-h-10 -ml-1 h-auto min-h-6 gap-1 rounded px-1 py-0 text-[12px] font-normal hover:bg-transparent has-[>svg]:px-1 dark:hover:bg-transparent"
             >
                 <ChevronDown
                     aria-hidden="true"
@@ -187,7 +188,7 @@ export function CarryDetails({ briefId, taskId }: { briefId: string; taskId: str
                     )}
                 />
                 {tv("carryoverDetails")}
-            </button>
+            </Button>
             {open ? (
                 <p id={id} className="text-ink-3 break-all text-[12px] leading-[17px]">
                     {t.rich("plan.carryIds", {

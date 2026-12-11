@@ -637,7 +637,9 @@ export async function simulateWeeklyReview(
             };
             return json(result);
         }
-        if (!path[1] && method === "GET") return json({ ...context, canConfigure: admin });
+        // As the server does: only admins read the company policy; a member gets null.
+        if (!path[1] && method === "GET")
+            return json({ ...context, canConfigure: admin, policy: admin ? context.policy : null });
         if (!path[1] && (method === "POST" || method === "PATCH")) {
             const personal = method === "PATCH";
             if (!personal && !admin) return fail("review_policy_forbidden", 403);

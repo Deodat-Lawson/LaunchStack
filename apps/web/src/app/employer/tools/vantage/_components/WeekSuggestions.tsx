@@ -18,36 +18,31 @@ import {
 import { useVantageFormat } from "../_lib/format";
 import type { SuggestionGroup, WeekSuggestion } from "../_lib/suggestions";
 import { DueCheckIn } from "./commitments/DueCheckIn";
-import { SectionHeading } from "./look/parts";
 import { SuggestionCard, SuggestionNudge } from "./Suggestion";
 import { TopicDetails, TopicSuggestion } from "./TopicCard";
 
 type Act = (id: string, work: () => Promise<Outcome>) => Promise<void>;
 
 /**
- * This week's suggestions, in the groups `weekSuggestions` made, each card
- * answered in one click through `act` (see `useOneClick`). The screen owns
- * the dialogs and navigation a few answers lead to. `bare` leaves out the
- * group headings, for a screen that shows one kind of suggestion above its
- * own content.
+ * Vantage's suggestions above a screen's own content, in the groups
+ * `weekSuggestions` made, each card answered in one click through `act` (see
+ * `useOneClick`). Each group is a region named for it, with no heading of its
+ * own: the screen's heading says what the cards are about. The screen owns
+ * the dialogs and navigation a few answers lead to.
  */
 export function WeekSuggestions({
     groups,
     act,
     gone,
-    meetingWeek,
     onDecide,
     onLogEvidence,
     onRecordNumbers,
     onOpenTopic,
-    bare = false,
     className,
 }: {
     groups: SuggestionGroup[];
     act: Act;
     gone: ReadonlySet<string>;
-    /** The next meeting's week, for the group heading. */
-    meetingWeek?: { start: string; end: string };
     /** Open the decision dialog: a next step without an owner, or a different decision. */
     onDecide?: (topic: TopicDto) => void;
     /** For the "log a conversation" nudge; screens without that group leave it out. */
@@ -55,40 +50,17 @@ export function WeekSuggestions({
     /** For the "record this week's numbers" nudge. */
     onRecordNumbers?: () => void;
     onOpenTopic?: (topic: TopicDto) => void;
-    bare?: boolean;
     className?: string;
 }) {
     const t = useTranslations("vantage.weekSuggestions");
-    const fmt = useVantageFormat();
     const shown = groups
         .map(g => ({ ...g, items: g.items.filter(s => !gone.has(s.id)) }))
         .filter(g => g.items.length > 0);
     if (shown.length === 0) return null;
-    const aside = (g: SuggestionGroup) => {
-        switch (g.id) {
-            case "meeting": {
-                const n = g.items.filter(s => s.kind === "topic").length;
-                return n > 0 ? t("aside.topics", { count: n }) : t("aside.ready");
-            }
-            case "follow-through":
-                return t("aside.toSettle", { count: g.items.length });
-            case "record":
-                return t("aside.record");
-        }
-    };
     return (
-        <div className={cn("flex flex-col", bare ? "gap-2.5" : "gap-6", className)}>
+        <div className={cn("flex flex-col gap-2.5", className)}>
             {shown.map(g => (
                 <section key={g.id} aria-label={t(`group.${GROUP_KEY[g.id]}`)}>
-                    {bare ? null : (
-                        <SectionHeading aside={aside(g)}>
-                            {g.id === "meeting" && meetingWeek
-                                ? t("meetingWithWeek", {
-                                      range: fmt.weekRange(meetingWeek.start, meetingWeek.end),
-                                  })
-                                : t(`group.${GROUP_KEY[g.id]}`)}
-                        </SectionHeading>
-                    )}
                     <div className="flex flex-col gap-2.5">
                         {g.items.map(s => (
                             <Suggestion
@@ -139,6 +111,7 @@ function Suggestion({
     onOpenTopic?: (topic: TopicDto) => void;
 }) {
     const t = useTranslations("vantage.weekSuggestions");
+    const te = useTranslations("vantage.evidence.nudge");
     const fmt = useVantageFormat();
     switch (s.kind) {
         case "topic":
@@ -233,11 +206,8 @@ function Suggestion({
                 <SuggestionNudge
                     label={t("logConversation")}
                     icon={<Clock />}
-                    title={
-                        s.days === null
-                            ? t("nothingLogged")
-                            : t("nothingLoggedFor", { count: s.days })
-                    }
+                    // The V2 brief does not read the evidence log, so this promises it nothing.
+                    title={s.days === null ? te("none") : te("quiet", { count: s.days })}
                     actions={
                         <>
                             <Button

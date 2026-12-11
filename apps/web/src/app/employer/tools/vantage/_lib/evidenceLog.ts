@@ -9,10 +9,26 @@
  * - The kind filter lists only the kinds on file, in `KIND_ORDER`.
  * - Search looks for the whole query, in any case, in the title, text or
  *   source, as V2's list did.
+ * - A piece's link opens only when it is an http(s) address (`evidenceHref`).
  */
 import type { EvidenceDto, VantageEvidenceKind } from "../api";
 import { addDaysIso } from "./format";
 import { mondayOf } from "./isoWeeks";
+
+/**
+ * The address a piece's link may open: an http(s) URL, or null. The server
+ * stores any URL it is given, and a `javascript:` URL is a URL too, so
+ * anything else is shown as plain text and never linked or opened.
+ */
+export function evidenceHref(url: string | null | undefined): string | null {
+    if (!url) return null;
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+    } catch {
+        return null;
+    }
+}
 
 /** The order the kind filter lists kinds in. */
 export const KIND_ORDER: readonly VantageEvidenceKind[] = [

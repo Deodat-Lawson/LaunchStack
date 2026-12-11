@@ -81,7 +81,11 @@ function response(payload: unknown, status = 200) {
     });
 }
 
-function serve(brief: unknown = acceptedBrief(), refusal?: { code: string; status: number }) {
+function serve(
+    brief: unknown = acceptedBrief(),
+    refusal?: { code: string; status: number },
+    documents: { id: string; title: string; category: string }[] = []
+) {
     fetcher.mockImplementation((url: string, init?: RequestInit) => {
         expect(init?.method ?? "GET").toBe("GET");
         if (url === reviews + "?weekStart=" + week) {
@@ -109,7 +113,7 @@ function serve(brief: unknown = acceptedBrief(), refusal?: { code: string; statu
             return response({ ...source, scope: null });
         }
         if (url === reviews + "/context") {
-            return response({ enabled: true, v2Enabled: false, documents: [], policy: null });
+            return response({ enabled: true, v2Enabled: false, documents, policy: null });
         }
         if (url === reviews + "/context/role") {
             return response({ enabled: true, canEdit: false, role: null });
@@ -145,6 +149,16 @@ test("full brief renders in reading order and opens each exact passage in place"
             .map(h => h.textContent)
     ).toEqual(["Key figures", "Approval scope", "Sources used"]);
     expect(article).toHaveTextContent("Weekly brief · Week of Nov 23–29");
+    // Under the title, the one-line brief and then the summary, both drawn as the large grey lead.
+    const lead = [...article.querySelectorAll("[data-brief-lead]")];
+    expect(lead.map(paragraph => paragraph.getAttribute("data-brief-lead"))).toEqual([
+        "brief",
+        "summary",
+    ]);
+    expect(lead[0]).toHaveTextContent("Staging can proceed under the listed conditions.");
+    expect(lead[1]).toHaveTextContent("The launch approval covers staging only.");
+    expect(lead[1]).toHaveClass("text-ink-2", "text-[20px]", "leading-[30px]");
+    expect(lead[1]!.className).toBe(lead[0]!.className);
     expect(article).toHaveTextContent("Written by Vantage from 2 sources.");
     expect(article).toHaveTextContent("Decision 1 of 1 · not decided yet");
     // Why now is said once, under the title.
@@ -206,6 +220,63 @@ test("full brief renders in reading order and opens each exact passage in place"
     fireEvent.click(title);
     expect(title).toHaveAttribute("aria-expanded", "true");
     expect(await within(sources).findByText(quote)).toBeVisible();
+});
+
+test("a source the brief did not record shows its number, never its ref, until the page has its title", async () => {
+    const brief = acceptedBrief();
+    const unrecorded = "doc:101@202";
+    serve(
+        {
+            ...brief,
+            report: {
+                ...brief.report,
+                topics: [
+                    { ...topic, facts: [{ text: "Staging was approved.", refs: [unrecorded] }] },
+                ],
+            },
+        },
+        undefined,
+        [{ id: "101", title: "Company architecture", category: "Shared" }]
+    );
+    renderWithLocale(<WeeklyBriefScreen week={week} reportId={reportId} />, "en");
+    const article = await screen.findByRole("article");
+    const numbered = within(article).getByRole("button", { name: "Source 3, version 202" });
+    expect(numbered).toHaveTextContent(/^Source 3$/);
+    expect(article).not.toHaveTextContent(unrecorded);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+        reviews + "?weekStart=" + week,
+        reviews + "/" + reportId,
+    ]);
+
+    // What was read loads the context; the chip and the source row then take its title.
+    fireEvent.click(
+        within(article).getByRole("button", { name: "What was read from each source" })
+    );
+    const named = await within(article).findByRole("button", {
+        name: "Source: Company architecture, version 202",
+    });
+    expect(named).toHaveTextContent(/^Company architecture$/);
+    const sources = within(article).getByRole("heading", { name: "Sources used" }).parentElement!;
+    expect(within(sources).getByRole("button", { name: "Company architecture" })).toBeVisible();
+    expect(article).not.toHaveTextContent(unrecorded);
+});
+
+test("Rationale shows only on a topic that has one", async () => {
+    const brief = acceptedBrief();
+    serve({
+        ...brief,
+        report: {
+            ...brief.report,
+            topics: [topic, { ...topic, id: "second-topic", title: "Second scope", rationale: "" }],
+        },
+    });
+    renderWithLocale(<WeeklyBriefScreen week={week} reportId={reportId} />, "en");
+    const first = await screen.findByRole("region", { name: "Approval scope" });
+    const second = screen.getByRole("region", { name: "Second scope" });
+    expect(within(first).getByText("Rationale")).toBeVisible();
+    expect(within(first).getByText("The approval has a limited scope.")).toBeVisible();
+    expect(within(second).getByText("Why it matters")).toBeVisible();
+    expect(within(second).queryByText("Rationale")).not.toBeInTheDocument();
 });
 
 test("a decided topic reads as agreed, with its owner, due date and help requested", async () => {

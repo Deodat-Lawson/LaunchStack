@@ -4,9 +4,10 @@
  * Commitments as a timeline: open and settled rows with the weekly briefs
  * drawn as dashed lines, a check-in in place under any open row, Change with
  * Reopen inside it for a settled one, the "did it happen?" card for a promise
- * that is late or nearly due, and adding a commitment by hand. Every write
- * carries the version the row was read at; a member without edit rights
- * reads the same timeline with no way to write.
+ * that is late or nearly due, and adding a commitment by hand, offered from
+ * the first render. A row names the topic it was promised on, and a settled
+ * one when it was due. Every write carries the version the row was read at;
+ * a member without edit rights reads the same timeline with no way to write.
  */
 import "@testing-library/jest-dom";
 import React from "react";
@@ -41,6 +42,7 @@ jest.mock("~/lib/use-permissions", () => ({
 }));
 
 import { CommitmentsScreen } from "~/app/employer/tools/vantage/_screens/CommitmentsScreen";
+import { fmtDate } from "~/app/employer/tools/vantage/_lib/format";
 
 import { briefList, daysFromToday, mondaysAgo, noonOn, TODAY } from "../vantage/capture-factories";
 import { commitment, overview } from "../vantage/factories";
@@ -364,7 +366,76 @@ describe("adding a commitment", () => {
         render(<CommitmentsScreen />);
 
         expect(await screen.findByText("No commitments yet")).toBeInTheDocument();
+        // What V2 does: it asks here when one comes due (no agenda, no topic).
+        expect(
+            screen.getByText(
+                "A commitment is a promise with an owner, a due date and the test that would settle it. When one comes due, Vantage asks here whether it happened."
+            )
+        ).toBeInTheDocument();
+        // One way to add: the empty block's, not the header's as well.
+        expect(screen.getAllByRole("button", { name: "Add a commitment" })).toHaveLength(1);
+    });
+});
+
+describe("adding before the ledger is read", () => {
+    it("offers Add a commitment while the ledger is still being read", async () => {
+        mockApi.commitments.mockReturnValue(new Promise(() => undefined));
+        render(<CommitmentsScreen />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Add a commitment" }));
+        expect(await screen.findByRole("dialog", { name: "Add a commitment" })).toBeInTheDocument();
+    });
+
+    it("still offers it when the ledger cannot be read", async () => {
+        mockApi.commitments.mockRejectedValue(new Error("Network down"));
+        render(<CommitmentsScreen />);
+
+        expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Add a commitment" })).toBeInTheDocument();
+    });
+
+    it("never offers it to a member without edit rights", async () => {
+        mockCanEdit = false;
+        mockApi.commitments.mockRejectedValue(new Error("Network down"));
+        render(<CommitmentsScreen />);
+
+        expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Add a commitment" })).toBeNull();
+    });
+});
+
+describe("where a promise came from", () => {
+    const rowOf = (title: string) => screen.getByText(title).closest("li")!;
+
+    it("names the topic it was promised on, on the row and on the due card", async () => {
+        ledger = [
+            { ...late, topicTitle: "Investor relations" },
+            { ...ahead, topicTitle: "SOC 2 for the bank pilot" },
+            done,
+        ];
+        await renderScreen();
+
+        // The desktop line and the phone line both say it.
+        expect(
+            within(rowOf(ahead.title)).getAllByText(/from “SOC 2 for the bank pilot”/)
+        ).toHaveLength(2);
+        // A commitment added by hand has no topic, and says nothing about one.
+        expect(within(rowOf(done.title)).queryByText(/from “/)).toBeNull();
+        const card = await screen.findByRole("article", { name: `Check in: ${late.title}` });
+        expect(within(card).getByText(/from “Investor relations”/)).toBeInTheDocument();
+    });
+
+    it("says when a settled one was due, beside when it was settled", async () => {
+        const dueEarlier = { ...done, dueOn: daysFromToday(-5) };
+        ledger = [dueEarlier, ahead];
+        await renderScreen();
+
+        const row = rowOf(done.title);
+        const wasDue = `was due ${fmtDate(dueEarlier.dueOn, "en")}`;
+        expect(within(row).getAllByText(new RegExp(wasDue))).toHaveLength(2);
+        expect(within(row).getByText(/Learned: Live for three pilot teams/)).toBeInTheDocument();
+        // An open row says its due date its own way.
+        expect(within(rowOf(ahead.title)).queryByText(/was due/)).toBeNull();
     });
 });
 

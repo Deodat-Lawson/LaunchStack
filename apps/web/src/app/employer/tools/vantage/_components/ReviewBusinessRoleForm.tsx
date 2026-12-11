@@ -249,6 +249,8 @@ function RoleEditor({
                     variant="ghost"
                     size="sm"
                     className={ghostSm}
+                    // A save on its way may fail: keep the form open to come back to.
+                    disabled={disabled}
                     onClick={onCancel}
                 >
                     {t("cancel")}

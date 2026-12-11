@@ -2,13 +2,19 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { ChevronDown } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
+import { cn } from "~/lib/utils";
 import type { VantageAgentStatus } from "~/server/vantage/v2/heartbeat-repository";
 
 import { useVantageFormat } from "../../_lib/format";
 import type { V2Task } from "../../v2-api";
-import { Notice, Who } from "./parts";
+import { Mono, Notice, Who } from "./parts";
+
+/** The most recent outcomes "Queue and recent" lists (the server sends no more). */
+const RECENT_LIMIT = 10;
 
 export type AgentRow = "now" | "lastActive" | "queue" | "recent";
 
@@ -29,6 +35,10 @@ const OUTCOMES = new Set<V2Task["status"]>([
  *
  * `extra` adds rows the screen knows and the agent does not ("On approval:
  * 3 tasks, high first"); `control` sits in the header (Context's switch).
+ *
+ * Under the rows, closed until asked, "Queue and recent" lists every queued
+ * title and the last ten outcomes with how each ended; `more={false}` leaves
+ * it out. It shows only when there is something to list.
  */
 export function AgentCard({
     personaId,
@@ -39,6 +49,7 @@ export function AgentCard({
     extra = [],
     control,
     wake = true,
+    more = true,
 }: {
     personaId: string;
     name: string;
@@ -48,6 +59,7 @@ export function AgentCard({
     extra?: { label: string; value: ReactNode }[];
     control?: ReactNode;
     wake?: boolean;
+    more?: boolean;
 }) {
     const t = useTranslations("vantage.look.agent");
     const fmt = useVantageFormat();
@@ -55,6 +67,7 @@ export function AgentCard({
     const [readFailed, setReadFailed] = useState(false);
     const [busy, setBusy] = useState(false);
     const [wakeFailed, setWakeFailed] = useState(false);
+    const [listing, setListing] = useState(false);
     const url = `/api/vantage/planning/agents/${encodeURIComponent(personaId)}/heartbeat`;
 
     useEffect(() => {
@@ -124,16 +137,21 @@ export function AgentCard({
         if (s.queue.length === 1) return t("queueOne", { title: s.queue[0]!.title });
         return t("queueMany", { count: s.queue.length });
     }
+    function outcomeLine(task: { title: string; status: string }) {
+        const outcome = OUTCOMES.has(task.status as V2Task["status"])
+            ? t(`outcome.${task.status as "completed"}`)
+            : task.status;
+        return t("recentLine", { title: task.title, outcome });
+    }
     function recentText(s: VantageAgentStatus): ReactNode {
         const last = s.recentOutcomes[0];
-        if (!last) return null;
-        const outcome = OUTCOMES.has(last.status as V2Task["status"])
-            ? t(`outcome.${last.status as "completed"}`)
-            : last.status;
-        return t("recentLine", { title: last.title, outcome });
+        return last ? outcomeLine(last) : null;
     }
 
     const shown = rows.filter(row => values[row] !== null);
+    const queued = status?.queue ?? [];
+    const recent = status?.recentOutcomes.slice(0, RECENT_LIMIT) ?? [];
+    const listed = more && !readFailed && (queued.length > 0 || recent.length > 0);
 
     return (
         <section aria-label={name} className="border-line bg-panel rounded-xl border px-4 py-3.5">
@@ -160,6 +178,61 @@ export function AgentCard({
                         <Row key={row.label} label={row.label} value={row.value} />
                     ))}
                 </dl>
+            ) : null}
+            {listed ? (
+                <Collapsible open={listing} onOpenChange={setListing} className="mt-2">
+                    <CollapsibleTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className="text-ink-2 hover:bg-line-2 hover:text-ink dark:hover:bg-line-2 @max-sm:min-h-10 -ml-1.5 h-auto min-h-7 max-w-full justify-start gap-1 whitespace-normal px-1.5 py-1 text-left text-[13px] font-medium leading-[19px] has-[>svg]:px-1.5"
+                        >
+                            <ChevronDown
+                                aria-hidden="true"
+                                className={cn(
+                                    "size-3.5 transition-transform motion-reduce:transition-none",
+                                    listing && "rotate-180"
+                                )}
+                            />
+                            <span className="min-w-0">
+                                {t("more")}{" "}
+                                <span className="text-ink-3 font-normal">
+                                    {t.rich("moreCounts", {
+                                        queued: queued.length,
+                                        recent: recent.length,
+                                        mono: chunks => <Mono>{chunks}</Mono>,
+                                    })}
+                                </span>
+                            </span>
+                        </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="mt-1.5 space-y-2.5 text-[13px] leading-[19px]">
+                        {queued.length ? (
+                            <div>
+                                <p className="text-ink-3">{t("rows.queue")}</p>
+                                <ol className="mt-0.5 space-y-1.5">
+                                    {queued.map(task => (
+                                        <li key={task.id} className="text-ink break-words">
+                                            {task.title}
+                                        </li>
+                                    ))}
+                                </ol>
+                            </div>
+                        ) : null}
+                        {recent.length ? (
+                            <div>
+                                <p className="text-ink-3">{t("rows.recent")}</p>
+                                <ul className="mt-0.5 space-y-1.5">
+                                    {recent.map(task => (
+                                        <li key={task.id} className="text-ink break-words">
+                                            {outcomeLine(task)}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ) : null}
+                    </CollapsibleContent>
+                </Collapsible>
             ) : null}
             {wakeFailed ? (
                 <p role="alert" className="text-danger-ink mt-2 text-[13px] leading-[19px]">

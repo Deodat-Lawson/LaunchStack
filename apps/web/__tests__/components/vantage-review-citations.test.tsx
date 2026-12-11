@@ -30,8 +30,20 @@ const evidence = (title: string) => ({
     purpose: "company-architecture",
     scope: null,
 });
+const originalResizeObserver = globalThis.ResizeObserver;
+beforeAll(() => {
+    // Radix measures the focused Tooltip trigger; jsdom has no layout observer.
+    globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    };
+});
+afterAll(() => {
+    globalThis.ResizeObserver = originalResizeObserver;
+});
 beforeEach(() => jest.clearAllMocks());
-test("chips name their source; labels keep title and version; an unknown ref falls back to the ref", () => {
+test("chips name their source; labels keep title and version; an unknown source is named by its number, never its ref", () => {
     const inspect = jest.fn();
     renderWithLocale(
         <ReviewCitationChips
@@ -45,12 +57,61 @@ test("chips name their source; labels keep title and version; an unknown ref fal
     expect(chip).toHaveTextContent(/^Architecture$/);
     fireEvent.click(chip);
     expect(inspect).toHaveBeenCalledWith("doc:1@7");
-    expect(screen.getByRole("button", { name: "Source: unknown-ref" })).toHaveTextContent(
-        /^unknown-ref$/
-    );
+    const unknown = screen.getByRole("button", { name: "Source 2" });
+    expect(unknown).toHaveTextContent(/^Source 2$/);
+    fireEvent.click(unknown);
+    expect(inspect).toHaveBeenLastCalledWith("unknown-ref");
+    expect(document.body).not.toHaveTextContent("unknown-ref");
 });
 
-test("one report inventory deduplicates frozen refs and keeps missing metadata after them", () => {
+test("a chip's tooltip gives the whole title and version", async () => {
+    renderWithLocale(
+        <ReviewCitationChips
+            refs={["doc:1@7"]}
+            sources={[{ ref: "doc:1@7", title: "Architecture", version: "7" }]}
+            onInspect={jest.fn()}
+        />,
+        "en"
+    );
+    const chip = screen.getByRole("button", { name: "Source: Architecture, version 7" });
+    expect(chip).not.toHaveAttribute("title");
+    act(() => chip.focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Source: Architecture, version 7");
+});
+
+test("a source the brief did not record takes its title from the page's documents or another version of it, else its number", () => {
+    renderWithLocale(
+        <>
+            <ReviewCitationChips
+                refs={["doc:101@202"]}
+                sources={[]}
+                documents={[{ id: "101", title: "Company architecture", category: "Shared" }]}
+                onInspect={jest.fn()}
+            />
+            <ReviewCitationChips
+                refs={["doc:5@3"]}
+                sources={[{ ref: "doc:5@2", title: "Funnel notes", version: "2" }]}
+                onInspect={jest.fn()}
+            />
+            <ReviewCitationChips
+                refs={["doc:9@4"]}
+                sources={[{ ref: "doc:1@7", title: "Architecture", version: "7" }]}
+                onInspect={jest.fn()}
+            />
+        </>,
+        "zh-CN"
+    );
+    expect(
+        screen.getByRole("button", { name: "来源：Company architecture，版本 202" })
+    ).toHaveTextContent(/^Company architecture$/);
+    expect(screen.getByRole("button", { name: "来源：Funnel notes，版本 3" })).toHaveTextContent(
+        /^Funnel notes$/
+    );
+    expect(screen.getByRole("button", { name: "来源 2，版本 4" })).toHaveTextContent(/^来源 2$/);
+    expect(document.body).not.toHaveTextContent(/doc:\d+@/);
+});
+
+test("one report inventory deduplicates frozen refs and numbers missing metadata after them", () => {
     const report = {
         report: {
             keyFigures: [{ refs: ["doc:2@8"] }],
@@ -95,9 +156,8 @@ test("one report inventory deduplicates frozen refs and keeps missing metadata a
     expect(
         screen.getByRole("button", { name: "Source: QA evidence, version 8" })
     ).toHaveTextContent(/^QA evidence$/);
-    expect(screen.getByRole("button", { name: "Source: unavailable-ref" })).toHaveTextContent(
-        /^unavailable-ref$/
-    );
+    expect(screen.getByRole("button", { name: "Source 3" })).toHaveTextContent(/^Source 3$/);
+    expect(document.body).not.toHaveTextContent("unavailable-ref");
 });
 
 test("clicking a chip opens the exact passage with its version and purpose", async () => {
@@ -121,7 +181,6 @@ test("clicking a chip opens the exact passage with its version and purpose", asy
     }
     renderWithLocale(<Harness />, "en");
     const chip = screen.getByRole("button", { name: "Source: Architecture, version 7" });
-    expect(chip).toHaveAttribute("title", "Source: Architecture, version 7");
     fireEvent.click(chip);
     expect(await screen.findByText("“Frozen excerpt”")).toBeVisible();
     expect(screen.getByRole("dialog")).toHaveTextContent(

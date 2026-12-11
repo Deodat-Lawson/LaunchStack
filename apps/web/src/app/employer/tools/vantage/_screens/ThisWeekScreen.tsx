@@ -45,7 +45,7 @@ import {
 import { BriefSummary } from "../_components/week/BriefSummary";
 import { DecideSide } from "../_components/week/DecideSide";
 import { PlanStage } from "../_components/week/PlanStage";
-import { WeekLink } from "../_components/week/WeekLink";
+import { ScreenLink } from "../_components/look/ScreenLink";
 import { WorkStage } from "../_components/week/WorkStage";
 import type { StageKey } from "../_components/week/parts";
 import { workCounts } from "../_components/week/plan-logic";
@@ -159,17 +159,20 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
     const degraded =
         v2 && degradation !== null && typeof degradation === "object" && "reason" in degradation;
 
-    // Where the week stands, and the stage it opens on.
+    // Where the week stands, and the stage it opens on. "unread": the plan could
+    // not be loaded, so whether there is one is not known.
     const counts = workCounts(plan.plan);
     const planState = !v2
         ? "off"
         : plan.loading
           ? "loading"
-          : !plan.plan
-            ? "none"
-            : plan.approved
-              ? "approved"
-              : "proposed";
+          : plan.unread
+            ? "unread"
+            : !plan.plan
+              ? "none"
+              : plan.approved
+                ? "approved"
+                : "proposed";
     const autoStage: StageKey =
         undecided || planState === "off" ? "decide" : planState === "approved" ? "work" : "plan";
     const pinned = review ? pins[review.id] : undefined;
@@ -180,17 +183,37 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
     };
     const needsYou: StageKey | null = undecided
         ? "decide"
-        : planState === "none" || planState === "proposed" || planState === "loading"
+        : planState === "none" ||
+            planState === "proposed" ||
+            planState === "loading" ||
+            planState === "unread"
           ? "plan"
           : planState === "approved" && counts.unfinished > 0
             ? "work"
             : null;
+    // Every agent task for one agent: the header names it ("3 for Research analyst").
+    const agentIds = new Set(
+        plan.plan?.tasks
+            .filter(task => task.assigneeType === "persona")
+            .map(task => task.assigneeId) ?? []
+    );
+    const soleAgent = agentIds.size === 1 ? plan.personaName([...agentIds][0]!) : null;
     const order: StageKey[] = v2 ? ["brief", "decide", "plan", "work"] : ["brief", "decide"];
     const reached = needsYou ? order.indexOf(needsYou) : order.length;
     const stepState = (key: StageKey): StepState => {
         const index = order.indexOf(key);
         return index < reached ? "done" : index === reached ? "current" : "later";
     };
+
+    /**
+     * A topic's header: opens it (closing the one that was open), or closes it
+     * when it is the open one. What was typed in it stays.
+     */
+    function toggleTopic(topicId: string) {
+        if (!review) return;
+        const next = openTopic === topicId ? null : topicId;
+        setExpanded(previous => ({ ...previous, [review.id]: next }));
+    }
 
     /** Opens a decided topic again with its latest decision in the box. */
     function startChange(topicId: string) {
@@ -266,11 +289,19 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
             status = (
                 <>
                     {decidedAll}{" "}
-                    {t.rich("header.status.planReady", {
-                        tasks: counts.tasks,
-                        agents: counts.agentTasks,
-                        ...bold,
-                    })}
+                    {soleAgent
+                        ? t.rich("header.status.planReadyAgent", {
+                              tasks: counts.tasks,
+                              agents: counts.agentTasks,
+                              agent: soleAgent,
+                              all: counts.agentTasks === counts.tasks ? "yes" : "no",
+                              ...bold,
+                          })
+                        : t.rich("header.status.planReady", {
+                              tasks: counts.tasks,
+                              agents: counts.agentTasks,
+                              ...bold,
+                          })}
                 </>
             );
         else if (planState === "approved") {
@@ -290,7 +321,9 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                   : counts.running + counts.queued
                     ? t("header.status.working")
                     : t("header.status.quiet");
-        } else status = decidedAll;
+        }
+        // Loading, or not loaded: what the plan holds is not known, so the sentence says no more.
+        else status = decidedAll;
     }
 
     // The strip: one step per stage, with where each stands.
@@ -335,11 +368,13 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                     value:
                         planState === "loading"
                             ? "…"
-                            : planState === "none"
-                              ? t("steps.notYet")
-                              : planState === "approved"
-                                ? t("plan.approved")
-                                : t("steps.tasks", { count: counts.tasks }),
+                            : planState === "unread"
+                              ? t("steps.notLoaded")
+                              : planState === "none"
+                                ? t("steps.notYet")
+                                : planState === "approved"
+                                  ? t("plan.approved")
+                                  : t("steps.tasks", { count: counts.tasks }),
                     meta:
                         planState === "proposed" ? (
                             t("plan.needsApproval")
@@ -352,11 +387,15 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                     key: "work",
                     label: t("steps.work"),
                     value:
-                        planState !== "approved"
-                            ? t("steps.notYet")
-                            : counts.unfinished === 0
-                              ? t("steps.allDone")
-                              : t("steps.forYou", { count: counts.questions + counts.drafts }),
+                        planState === "loading"
+                            ? "…"
+                            : planState === "unread"
+                              ? t("steps.notLoaded")
+                              : planState !== "approved"
+                                ? t("steps.notYet")
+                                : counts.unfinished === 0
+                                  ? t("steps.allDone")
+                                  : t("steps.forYou", { count: counts.questions + counts.drafts }),
                     meta:
                         planState === "approved" && parts.length ? (
                             <Mono>{parts.join(" · ")}</Mono>
@@ -543,7 +582,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                         body={t("empty.setupBody")}
                         action={
                             <Button asChild variant="outline" size="sm" className="@max-sm:h-10">
-                                <WeekLink href={contextHref}>{tr("openContext")}</WeekLink>
+                                <ScreenLink href={contextHref}>{tr("openContext")}</ScreenLink>
                             </Button>
                         }
                     />
@@ -636,12 +675,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                                                         topic={topic}
                                                         number={index + 1}
                                                         open={openTopic === topic.id}
-                                                        onOpen={() =>
-                                                            setExpanded(previous => ({
-                                                                ...previous,
-                                                                [review.id]: topic.id,
-                                                            }))
-                                                        }
+                                                        onOpen={() => toggleTopic(topic.id)}
                                                         decisions={review.decisions}
                                                         draft={drafts[key]?.text}
                                                         onDraft={text =>
@@ -675,6 +709,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                             side={
                                 v2 ? (
                                     <DecideSide
+                                        key={review.id}
                                         plan={plan}
                                         member={readOnly}
                                         onCreate={() => {
@@ -687,8 +722,10 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                             }
                         />
                     ) : null}
+                    {/* Keyed by brief: an open dialog, menu or row of one week never acts on another's plan. */}
                     {stage === "plan" ? (
                         <PlanStage
+                            key={review.id}
                             review={review}
                             plan={plan}
                             member={readOnly}
@@ -705,6 +742,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                     ) : null}
                     {stage === "work" ? (
                         <WorkStage
+                            key={review.id}
                             plan={plan}
                             member={readOnly}
                             sources={sources}

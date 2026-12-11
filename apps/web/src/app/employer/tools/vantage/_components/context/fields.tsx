@@ -89,19 +89,25 @@ export function DocList({ children }: { children: ReactNode }) {
     return <ul className="border-line mt-2.5 border-t">{children}</ul>;
 }
 
-/** A document: its icon, title, what it is for, its pinned version and an action. */
+/**
+ * A document: its icon, title, what it is for, its pinned version and an
+ * action. `muted` draws the title quieter, for a line that stands in for a
+ * document (one this viewer cannot open).
+ */
 export function DocRow({
     icon,
     title,
     label,
     version,
     action,
+    muted = false,
 }: {
     icon: ReactNode;
     title: string;
     label: string;
     version?: string | null;
     action?: ReactNode;
+    muted?: boolean;
 }) {
     return (
         <li className="border-line-2 grid grid-cols-[16px_minmax(0,1fr)_auto] items-start gap-2.5 border-b py-[9px]">
@@ -109,7 +115,14 @@ export function DocRow({
                 {icon}
             </span>
             <div className="min-w-0">
-                <p className="text-ink break-words text-[13px] leading-[19px]">{title}</p>
+                <p
+                    className={cn(
+                        "break-words text-[13px] leading-[19px]",
+                        muted ? "text-ink-2" : "text-ink"
+                    )}
+                >
+                    {title}
+                </p>
                 <p className="text-ink-3 text-[12px] leading-[17px]">{label}</p>
             </div>
             {version || action ? (

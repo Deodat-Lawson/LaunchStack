@@ -423,8 +423,13 @@ function Row({
 
     const clip = (text: string | null) => (text ?? "").trim();
     const privacy = c.shared ? [] : [t("meta.private")];
+    // When a settled one was due, and the topic it was promised on (when it came from one).
+    const wasDue = settled ? [t("meta.wasDue", { date: fmt.date(c.dueOn) })] : [];
+    const topic = clip(c.topicTitle) ? [t("meta.from", { topic: clip(c.topicTitle) })] : [];
     const desktopMeta = [
         c.owner,
+        ...wasDue,
+        ...topic,
         settled
             ? clip(c.outcome)
                 ? t("meta.learned", { outcome: clip(c.outcome) })
@@ -435,12 +440,19 @@ function Row({
         ...privacy,
     ].join(sep);
     const phoneMeta = settled
-        ? [plain, ...(clip(c.outcome) ? [clip(c.outcome)] : []), ...privacy].join(sep)
+        ? [
+              plain,
+              ...wasDue,
+              ...topic,
+              ...(clip(c.outcome) ? [clip(c.outcome)] : []),
+              ...privacy,
+          ].join(sep)
         : [
               c.owner,
               late
                   ? t("due.late", { date, days: -item.days })
                   : t("due.ahead", { date, days: Math.max(0, item.days) }),
+              ...topic,
               ...privacy,
               ...(clip(c.test) ? [] : [t("meta.noTest")]),
           ].join(sep);

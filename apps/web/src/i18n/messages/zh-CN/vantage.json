@@ -807,6 +807,7 @@
       "temporarilyUnavailable": "周报暂时无法加载。请重试。",
       "notFound": "此报告在此工作区中已不可用。",
       "alreadyRequested": "此请求已用于其他更改。请重新加载后重试。",
+      "inProgress": "本周的报告正在生成中。请等待其完成后再重新加载。",
       "uncertain": "请求已中断。再次生成报告前请检查报告历史。"
     },
     "openContextSection": "打开{section}",

@@ -807,6 +807,7 @@
       "temporarilyUnavailable": "The review is temporarily unavailable. Try loading it again.",
       "notFound": "This report is no longer available in this workspace.",
       "alreadyRequested": "This request was already used for different changes. Reload before trying again.",
+      "inProgress": "A review for this week is already being generated. Wait for it to finish, then reload.",
       "uncertain": "The request was interrupted. Check report history before generating another report."
     },
     "openContextSection": "Open {section}",

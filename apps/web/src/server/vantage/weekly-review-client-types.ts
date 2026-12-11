@@ -114,6 +114,7 @@ export type WeeklyReviewFailureSummary = Pick<
     | "recovery"
 >;
 export type WeeklyReviewEvent =
+    | { type: "run"; runId: string }
     | { type: "stage"; stage: WeeklyReviewStage; count?: number }
     | { type: "result"; result: WeeklyReviewDto }
     | { type: "error"; error: string; status: number; failure?: WeeklyReviewFailureSummary };

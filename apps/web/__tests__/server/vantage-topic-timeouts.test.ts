@@ -80,6 +80,7 @@ it("bounds context collection separately before any reservation or provider call
     try {
         jest.mocked(createWeeklyReviewRepository).mockReturnValue({
             findByKey: async () => null,
+            liveRun: async () => null,
             reserveTopic,
         } as never);
         jest.mocked(createWeeklyReviewAuthority).mockReturnValue({
@@ -160,6 +161,7 @@ it.each(["digest", "exploring", "writing", "checking", "authority", ...timingFai
             const state = { active: "previous" };
             const repository = {
                 findByKey: jest.fn(async () => null),
+                liveRun: jest.fn(async () => null),
                 reserveTopic: jest.fn(async () => ({ created: true, id: "candidate" })),
                 beginDigestPreparation: jest.fn(),
                 recordDigestPreparation: jest.fn(async () => {

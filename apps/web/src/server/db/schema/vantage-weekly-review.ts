@@ -47,6 +47,8 @@ export const vantageWeeklyReviewRuns = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         acceptedAt: timestamp("accepted_at", { withTimezone: true }),
         failureRecord: jsonb("failure_record"),
+        /** The active pointer's version this run reserved against; activation compares it. */
+        expectedActiveVersion: bigint("expected_active_version", { mode: "bigint" }),
     },
     t => ({
         operation: unique("pdr_ai_v2_vantage_weekly_revi_company_id_owner_id_idempoten_key").on(
@@ -90,6 +92,9 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         outcome: jsonb("outcome"),
         startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
         settledAt: timestamp("settled_at", { withTimezone: true }),
+        /** When an expired run's unsettled attempt was metered at an estimate; a late
+         * settlement still journals its outcome but does not meter a second time. */
+        estimateMeteredAt: timestamp("estimate_metered_at", { withTimezone: true }),
         recoverySlot: integer("recovery_slot"),
         recoveryStep: jsonb("recovery_step"),
         reservedMaximumUsd: numeric("reserved_maximum_usd", { precision: 18, scale: 8 }),
@@ -180,6 +185,10 @@ export const vantageWeeklyReviewActive = pgTable(
         ownerId: text("owner_id").notNull(),
         weekStart: date("week_start").notNull(),
         runId: uuid("run_id").notNull(),
+        /** Bumped on every pointer write, so a restore-and-back cannot pass for "unchanged". */
+        version: bigint("version", { mode: "bigint" })
+            .notNull()
+            .default(sql`1`),
     },
     t => ({
         pk: primaryKey({

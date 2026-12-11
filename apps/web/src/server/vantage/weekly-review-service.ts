@@ -78,6 +78,9 @@ export function weeklyReviewEnabled() {
 const COMPACTION_REPAIR_TIMEOUT_MS = 60_000;
 const GATHER_CONTEXT_LIMIT_MS = 30_000;
 export const REVIEW_DIGEST_PREPARATION_LIMIT_MS = 600_000;
+/** How long a request follows a run another request is driving (the route allows 960 s). */
+export const REVIEW_ATTACH_LIMIT_MS = 900_000;
+const REVIEW_ATTACH_POLL_MS = 2_000;
 export const weeklyReviewDatabase: WeeklyReviewDatabase = {
     async transaction(work) {
         return getEngine().db.transaction(async tx => {
@@ -167,7 +170,8 @@ export async function generateWeeklyReview(
     actor: WeeklyReviewActor,
     args: { weekStart: string; key: string; expectedActiveId: string | null },
     onStage?: (stage: WeeklyReviewStage, count?: number) => void,
-    onFailure?: (failure: WeeklyReviewFailureRecord) => void
+    onFailure?: (failure: WeeklyReviewFailureRecord) => void,
+    onRun?: (runId: string) => void
 ) {
     const gatheringDeadlineAt = Date.now() + GATHER_CONTEXT_LIMIT_MS;
     const checkGatheringDeadline = () => {
@@ -185,15 +189,41 @@ export async function generateWeeklyReview(
     };
     if (!weeklyReviewEnabled()) throw new WeeklyReviewConflict("weekly_review_disabled", 404);
     const { authority, repository } = weeklyReviewServices();
-    const replay = (run: { id: string; status: string }) => {
-        if (run.status === "accepted") return repository.get(actor, run.id);
-        throw new WeeklyReviewConflict(
-            run.status === "failed" ? "review_failed_use_new_key" : "review_dispatch_uncertain"
-        );
+    const announce = (runId: string) => {
+        try {
+            onRun?.(runId);
+        } catch {
+            /* An observer cannot change the run. */
+        }
+    };
+    /** Follow a run another request is driving (the same key after a dropped stream, or
+     * a second tab) to its end, instead of paying for a second run of the same week. */
+    const attach = async (runId: string) => {
+        announce(runId);
+        const until = Date.now() + REVIEW_ATTACH_LIMIT_MS;
+        for (;;) {
+            const state = await repository.runState(actor, runId);
+            if (state.status === "accepted") return repository.get(actor, runId);
+            if (state.status === "failed") {
+                // The owner-visible record rechecks read authority for frozen source addresses.
+                const visible = await repository.status(actor, runId).catch(() => null);
+                const failure = visible?.failureRecord ?? state.failure;
+                try {
+                    if (failure) onFailure?.(failure);
+                } catch {
+                    /* An observer cannot change the run. */
+                }
+                throw new WeeklyReviewConflict(failure?.code ?? "review_failed_use_new_key");
+            }
+            if (Date.now() >= until) throw new WeeklyReviewConflict("review_dispatch_uncertain");
+            await new Promise(resolve => setTimeout(resolve, REVIEW_ATTACH_POLL_MS));
+        }
     };
     const prior = await repository.findByKey(actor, args.weekStart, args.key);
     checkGatheringDeadline();
-    if (prior) return replay(prior);
+    if (prior) return attach(prior.id);
+    const live = await repository.liveRun(actor, args.weekStart);
+    if (live) return attach(live);
     const topicProvider = topicFirstProvider();
     const v2 = vantageV2Enabled();
     const identity = { candidateId: randomUUID(), asOf: new Date().toISOString() };
@@ -251,13 +281,27 @@ export async function generateWeeklyReview(
         ...(context.scopedEvidence?.length ? { scopedEvidence: context.scopedEvidence } : {}),
         ...(context.retrievalContext ? { retrievalContext: context.retrievalContext } : {}),
     };
-    const reserved = await repository.reserveTopic(
-        current,
-        args.key,
-        input.candidateId,
-        seed.manifest
-    );
-    if (!reserved.created) return replay(reserved);
+    let reserved: Awaited<ReturnType<typeof repository.reserveTopic>>;
+    try {
+        reserved = await repository.reserveTopic(
+            current,
+            args.key,
+            input.candidateId,
+            seed.manifest
+        );
+    } catch (error) {
+        // Another key reserved this week while we gathered: follow that run instead.
+        if (
+            error instanceof WeeklyReviewConflict &&
+            error.code === "review_in_progress" &&
+            error.runId
+        )
+            return attach(error.runId);
+        throw error;
+    }
+    if (!reserved.created) return attach(reserved.id);
+    // Before any paid stage: a client that loses the stream can still name its run.
+    announce(reserved.id);
     input.candidateId = reserved.id;
     const preparationDeadlineAt =
         rankingDeadlineAt ?? Date.now() + REVIEW_DIGEST_PREPARATION_LIMIT_MS;

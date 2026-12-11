@@ -141,6 +141,7 @@ function fixture(
     jest.mocked(createWeeklyReviewAuthority).mockReturnValue(authority as never);
     const repository = {
         findByKey: jest.fn(async () => null),
+        liveRun: jest.fn(async () => null),
         reserveTopic: jest.fn(async () => ({ created: true, id: "run" })),
         beginDigestPreparation: jest.fn(),
         recordDigestPreparation: jest.fn(),

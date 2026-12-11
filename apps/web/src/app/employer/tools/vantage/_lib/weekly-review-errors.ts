@@ -49,6 +49,7 @@ const messages = {
     idempotency_conflict: "alreadyRequested",
     dispatch_uncertain: "uncertain",
     review_dispatch_uncertain: "uncertain",
+    review_in_progress: "inProgress",
     dispatch_uncertain_expired: "uncertain",
 } as const;
 

@@ -73,7 +73,9 @@ export type AssertWeeklyReviewAuthority = (
 export class WeeklyReviewConflict extends Error {
     constructor(
         readonly code: string,
-        readonly status = 409
+        readonly status = 409,
+        /** The run this conflict is about, when the caller can attach to it. */
+        readonly runId?: string
     ) {
         super(code);
     }

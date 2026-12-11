@@ -284,6 +284,35 @@ import type {
 const reviewRoot = "/api/vantage/reviews";
 const reviewKey = (key?: string) => ({ "Idempotency-Key": key ?? crypto.randomUUID() });
 
+/** One Generate key per week and tab, kept until the run ends, so pressing Generate
+ * again after a dropped stream follows the same run instead of paying for another. */
+const generationSlot = (week: string) => "vantage:weekly-review:generate:" + week;
+const storedGenerationKey = (week: string) => {
+    try {
+        return sessionStorage.getItem(generationSlot(week));
+    } catch {
+        return null;
+    }
+};
+const storeGenerationKey = (week: string, key: string | null) => {
+    try {
+        if (key === null) sessionStorage.removeItem(generationSlot(week));
+        else sessionStorage.setItem(generationSlot(week), key);
+    } catch {
+        /* Without storage a retry mints a new key; the server still allows one run per week. */
+    }
+};
+/** Errors after which the stored key can only replay the same outcome. */
+const finishedGeneration = (error: unknown) =>
+    error instanceof WeeklyReviewStreamError
+        ? error.message !== "review_dispatch_uncertain"
+        : error instanceof VantageApiError &&
+          [
+              "review_failed_use_new_key",
+              "idempotency_conflict",
+              "idempotency_key_required",
+          ].includes(error.message);
+
 export class WeeklyReviewStreamError extends VantageApiError {
     constructor(
         code: string,
@@ -297,7 +326,8 @@ export class WeeklyReviewStreamError extends VantageApiError {
 /** Decode records across arbitrary byte/chunk boundaries, including split UTF-8 characters. */
 export async function readWeeklyReviewStream(
     response: Response,
-    onStage?: (stage: WeeklyReviewStage, count?: number) => void
+    onStage?: (stage: WeeklyReviewStage, count?: number) => void,
+    onRun?: (runId: string) => void
 ): Promise<WeeklyReviewDto> {
     if (!response.body) throw new VantageApiError("review_unavailable", 503, null);
     const reader = response.body.getReader();
@@ -314,7 +344,15 @@ export async function readWeeklyReviewStream(
         }
         if (!event || typeof event !== "object" || result)
             throw new VantageApiError("review_unavailable", 503, event);
-        if (event.type === "stage") {
+        if (event.type === "run") {
+            if (typeof event.runId !== "string" || !/^[0-9a-f-]{36}$/i.test(event.runId))
+                throw new VantageApiError("review_unavailable", 503, event);
+            try {
+                onRun?.(event.runId);
+            } catch {
+                /* Observation cannot cancel a running review. */
+            }
+        } else if (event.type === "stage") {
             if (
                 ![
                     "gathering",
@@ -404,28 +442,39 @@ export const weeklyReviewApi = {
     generate: async (
         input: WeeklyReviewGenerateInput,
         onStage?: (stage: WeeklyReviewStage, count?: number) => void,
-        key?: string
+        key?: string,
+        onRun?: (runId: string) => void
     ): Promise<WeeklyReviewDto> => {
-        const response = await fetch(reviewRoot, {
-            method: "POST",
-            body: JSON.stringify(input),
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/x-ndjson",
-                ...reviewKey(key),
-            },
-        });
-        if (!response.ok) {
-            const body: unknown = await response.json().catch(() => null);
-            const code =
-                body &&
-                typeof body === "object" &&
-                "error" in body &&
-                typeof body.error === "string"
-                    ? body.error
-                    : "review_unavailable";
-            throw new VantageApiError(code, response.status, body);
+        const idempotencyKey = key ?? storedGenerationKey(input.weekStart) ?? crypto.randomUUID();
+        storeGenerationKey(input.weekStart, idempotencyKey);
+        try {
+            const response = await fetch(reviewRoot, {
+                method: "POST",
+                body: JSON.stringify(input),
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/x-ndjson",
+                    ...reviewKey(idempotencyKey),
+                },
+            });
+            if (!response.ok) {
+                const body: unknown = await response.json().catch(() => null);
+                const code =
+                    body &&
+                    typeof body === "object" &&
+                    "error" in body &&
+                    typeof body.error === "string"
+                        ? body.error
+                        : "review_unavailable";
+                throw new VantageApiError(code, response.status, body);
+            }
+            const result = await readWeeklyReviewStream(response, onStage, onRun);
+            storeGenerationKey(input.weekStart, null);
+            return result;
+        } catch (error) {
+            // A dropped stream keeps the key: the run may still be going on the server.
+            if (finishedGeneration(error)) storeGenerationKey(input.weekStart, null);
+            throw error;
         }
-        return readWeeklyReviewStream(response, onStage);
     },
 };

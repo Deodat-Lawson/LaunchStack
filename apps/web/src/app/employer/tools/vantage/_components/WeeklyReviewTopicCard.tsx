@@ -58,8 +58,12 @@ export function WeeklyReviewTopicCard({
     onDraft: (text: string) => void;
     /** Drop the text being written. */
     onReset: () => void;
-    /** Record the draft, or the suggestion when nothing is being written. */
-    onRecord: () => void;
+    /**
+     * Record the draft, or the suggestion when nothing is being written.
+     * `stillHere` says, once the save lands, whether you are still on this
+     * topic: false after you focused or clicked anything outside it.
+     */
+    onRecord: (stillHere: () => boolean) => void;
     /** Change a decided topic: open it with its latest decision in the box. */
     onChange: () => void;
     saving: boolean;
@@ -112,6 +116,24 @@ export function WeeklyReviewTopicCard({
                   }[target].current;
         next?.focus();
     });
+    // Focusing or clicking anything outside this topic while a hand-off waits
+    // (a save is the long one) means you have moved on: drop it, so a save
+    // that lands later can't pull you back here.
+    useEffect(() => {
+        function movedOn(event: Event) {
+            if (!focusNext.current) return;
+            const target = event.target;
+            if (target instanceof Node && root.current && !root.current.contains(target))
+                focusNext.current = null;
+        }
+        document.addEventListener("focusin", movedOn, true);
+        document.addEventListener("click", movedOn, true);
+        return () => {
+            document.removeEventListener("focusin", movedOn, true);
+            document.removeEventListener("click", movedOn, true);
+        };
+    }, []);
+    const stillHere = () => focusNext.current === "record";
     const versions = decisions
         .filter(item => item.topicId === topic.id)
         .sort((a, b) => b.version - a.version);
@@ -314,7 +336,7 @@ export function WeeklyReviewTopicCard({
                             disabled={disabled || saving || !text.trim()}
                             onClick={() => {
                                 focusNext.current = "record";
-                                onRecord();
+                                onRecord(stillHere);
                             }}
                         >
                             {saving ? tr("founder.savingDecision") : t("decide.save")}
@@ -330,7 +352,7 @@ export function WeeklyReviewTopicCard({
                                 disabled={disabled || saving || !recommendation?.call.trim()}
                                 onClick={() => {
                                     focusNext.current = "record";
-                                    onRecord();
+                                    onRecord(stillHere);
                                 }}
                             >
                                 {saving ? tr("founder.savingDecision") : t("decide.agree")}

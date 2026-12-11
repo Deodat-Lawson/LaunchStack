@@ -302,6 +302,85 @@ test("topic drafts survive moving between topics and briefs, including newer edi
     expect(field(1)).toHaveValue("Other topic");
 });
 
+/** A third topic, and a save that waits until `finish` is called; true saves it. */
+function slowSaveWithThreeTopics() {
+    data.review.report.topics.push({
+        ...data.review.report.topics[1],
+        id: "topic-2",
+        title: "Topic 2",
+        decisionQuestion: "Question 2",
+    });
+    const save: { finish: (saved: boolean) => void } = { finish: () => undefined };
+    mockRecord.mockImplementation(
+        (topicId: string, decision: string) =>
+            new Promise<boolean>(resolve => {
+                save.finish = saved => {
+                    if (saved)
+                        data.review = {
+                            ...data.review,
+                            decisions: [
+                                {
+                                    topicId,
+                                    decision,
+                                    version: 1,
+                                    recordedAt: "2026-11-16T10:00:00Z",
+                                },
+                            ],
+                        };
+                    resolve(saved);
+                };
+            })
+    );
+    return save;
+}
+
+test("a save that lands after you moved into a later topic leaves that topic open and your focus in it", async () => {
+    const save = slowSaveWithThreeTopics();
+    renderWithLocale(<ThisWeekScreen />, "en");
+    const agree = card().getByRole("button", { name: "Agree" });
+    agree.focus();
+    fireEvent.click(agree);
+    open(2);
+    fireEvent.click(card(2).getByRole("button", { name: "Write my own" }));
+    fireEvent.change(field(2), { target: { value: "Third topic" } });
+    expect(field(2)).toHaveFocus();
+    await act(async () => {
+        save.finish(true);
+    });
+    expect(screen.getByTestId("review-topic-topic-0")).toHaveAttribute("data-decided", "true");
+    expect(field(2)).toHaveFocus();
+    expect(field(2)).toHaveValue("Third topic");
+    expect(screen.getByTestId("review-topic-topic-2")).toHaveAttribute("data-state", "open");
+    expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "closed");
+});
+
+test("a save that lands while you rest on another topic's Open leaves you there, with nothing opened", async () => {
+    const save = slowSaveWithThreeTopics();
+    renderWithLocale(<ThisWeekScreen />, "en");
+    const agree = card().getByRole("button", { name: "Agree" });
+    agree.focus();
+    fireEvent.click(agree);
+    const openNext = card(1).getByRole("button", { name: "Open decision 2: Question 1" });
+    openNext.focus();
+    await act(async () => {
+        save.finish(true);
+    });
+    expect(screen.getByTestId("review-topic-topic-0")).toHaveAttribute("data-decided", "true");
+    expect(openNext).toHaveFocus();
+    expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "closed");
+    // Staying on the topic you saved still opens the next one and lands on Change.
+    fireEvent.click(openNext);
+    expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "open");
+    const agreeNext = card(1).getByRole("button", { name: "Agree" });
+    agreeNext.focus();
+    fireEvent.click(agreeNext);
+    await act(async () => {
+        save.finish(true);
+    });
+    expect(card(1).getByRole("button", { name: "Change decision 2: Question 1" })).toHaveFocus();
+    expect(screen.getByTestId("review-topic-topic-2")).toHaveAttribute("data-state", "open");
+});
+
 test("a topic without a suggestion opens on an empty Your decision", () => {
     data.review.report.topics[0].recommendation = null;
     renderWithLocale(<ThisWeekScreen />, "en");

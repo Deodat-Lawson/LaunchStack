@@ -226,7 +226,12 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
         setExpanded(previous => ({ ...previous, [review.id]: topicId }));
     }
 
-    async function record(topicId: string) {
+    /**
+     * Saves a topic's decision. When it lands, the next undecided topic opens,
+     * unless you have moved on meanwhile (`stillHere` is false): then the page
+     * stays as you have it.
+     */
+    async function record(topicId: string, stillHere: () => boolean = () => true) {
         if (!review) return;
         const topic = review.report.topics.find(item => item.id === topicId);
         if (!topic) return;
@@ -247,12 +252,20 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                     delete next[key];
                     return next;
                 });
+                // Someone who moved on meanwhile keeps the page as they have it:
+                // the topic they opened stays open, and none opens by itself (not
+                // even the one that has just become the first undecided).
+                const here = stillHere();
                 const index = review.report.topics.findIndex(item => item.id === topicId);
                 const next = [
                     ...review.report.topics.slice(index + 1),
                     ...review.report.topics.slice(0, index),
                 ].find(item => !decidedIds.has(item.id));
-                setExpanded(previous => ({ ...previous, [review.id]: next?.id ?? null }));
+                setExpanded(previous => {
+                    if (here) return { ...previous, [review.id]: next?.id ?? null };
+                    if (Object.prototype.hasOwnProperty.call(previous, review.id)) return previous;
+                    return { ...previous, [review.id]: null };
+                });
                 // Stay on the decisions: the last one decided does not move the page.
                 pin("decide");
             }
@@ -691,7 +704,9 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                                                                 return next;
                                                             })
                                                         }
-                                                        onRecord={() => void record(topic.id)}
+                                                        onRecord={stillHere =>
+                                                            void record(topic.id, stillHere)
+                                                        }
                                                         onChange={() => startChange(topic.id)}
                                                         saving={saving[key] ?? false}
                                                         disabled={decideDisabled}

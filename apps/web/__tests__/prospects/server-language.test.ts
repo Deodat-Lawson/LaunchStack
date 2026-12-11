@@ -127,6 +127,7 @@ const run = (over: Partial<RunRecord>): RunRecord => ({
     startedAt: new Date("2026-09-17T09:00:00Z"),
     completedAt: new Date("2026-09-17T09:04:00Z"),
     input: null,
+    endReason: null,
     ...over,
 });
 

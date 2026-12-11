@@ -145,7 +145,7 @@ export function RunSheet() {
     return (
         <Sheet open={runSheetOpen} onOpenChange={open => !open && closeRunSheet()}>
             <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[460px]">
-                <SheetHeader className="px-6 pt-6 pb-2">
+                <SheetHeader className="px-6 pb-2 pt-6">
                     <SheetTitle className="text-ink text-lg font-semibold tracking-[-0.02em]">
                         {run?.status === "completed"
                             ? t("titleCompleted")
@@ -170,7 +170,9 @@ export function RunSheet() {
                                 ))}
                             </div>
                             {run.errorMessage && (
-                                <p className="text-danger mt-3 text-sm">{run.errorMessage}</p>
+                                <p className="text-danger mt-3 text-sm">
+                                    {word(run.errorCopy, run.errorMessage)}
+                                </p>
                             )}
                             <div className="border-line text-ink-3 mt-4 flex items-center justify-between border-t pt-3 text-xs tabular-nums">
                                 <span>

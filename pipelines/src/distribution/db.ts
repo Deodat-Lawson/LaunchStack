@@ -56,7 +56,13 @@ import {
     STAGE_ORDER,
     StageTransitionError,
 } from "./stages";
-import { FINISHED_RUN_STATUSES, MAX_LOOKALIKE_SEEDS, WON_STAGES } from "./types";
+import {
+    FINISHED_RUN_STATUSES,
+    MAX_LOOKALIKE_SEEDS,
+    RUN_ERRORS,
+    STALE_INLINE_MS,
+    WON_STAGES,
+} from "./types";
 import type {
     AgreementInput,
     AgreementRecord,
@@ -125,6 +131,7 @@ function toRun(row: DistributionRunRow): RunRecord {
         startedAt: row.startedAt ?? null,
         completedAt: row.completedAt ?? null,
         input: row.input ?? null,
+        endReason: row.endReason ?? null,
     };
 }
 
@@ -327,20 +334,58 @@ export async function createRun(args: {
     plan?: DiscoveryPlan | null;
 }): Promise<RunRecord> {
     const db = getDb();
-    const [row] = await db
-        .insert(distributionRuns)
-        .values({
-            id: args.id ?? randomUUID(),
-            companyId: args.companyId,
-            programId: args.programId,
-            userId: args.userId,
-            options: args.options,
-            input: args.input ?? null,
-            plan: args.plan ?? null,
-        })
-        .returning();
+    const [row] = await db.insert(distributionRuns).values(runValues(args)).returning();
     if (!row) throw new Error("Failed to create distribution run");
     return toRun(row);
+}
+
+function runValues(args: Parameters<typeof createRun>[0]) {
+    return {
+        id: args.id ?? randomUUID(),
+        companyId: args.companyId,
+        programId: args.programId,
+        userId: args.userId,
+        options: args.options,
+        input: args.input ?? null,
+        plan: args.plan ?? null,
+    };
+}
+
+/**
+ * Creates a run unless the segment already has one going: one at a time per
+ * segment. Throws `RunInProgressError` (with that run) when it has. Two starts
+ * at once are serialised on the segment, so exactly one of them gets in.
+ */
+export async function createRunIfIdle(args: Parameters<typeof createRun>[0]): Promise<RunRecord> {
+    const db = getDb();
+    return db.transaction(async tx => {
+        await tx.execute(
+            sql`SELECT pg_advisory_xact_lock(hashtextextended(${`distribution-run:${args.programId}`}, 0))`
+        );
+        const [live] = await tx
+            .select({ id: distributionRuns.id })
+            .from(distributionRuns)
+            .where(
+                and(
+                    eq(distributionRuns.programId, args.programId),
+                    eq(distributionRuns.companyId, args.companyId),
+                    notInArray(distributionRuns.status, [...FINISHED_RUN_STATUSES])
+                )
+            )
+            .limit(1);
+        if (live) throw new RunInProgressError(live.id);
+        const [row] = await tx.insert(distributionRuns).values(runValues(args)).returning();
+        if (!row) throw new Error("Failed to create distribution run");
+        return toRun(row);
+    });
+}
+
+/** A segment already has a run going: only one at a time (G14). */
+export class RunInProgressError extends Error {
+    constructor(readonly runId: string | null) {
+        super("A run is already going for this segment");
+        this.name = "RunInProgressError";
+    }
 }
 
 export async function getRun(id: string, companyId: bigint): Promise<RunRecord | null> {
@@ -469,14 +514,20 @@ export async function failStaleRuns(companyId: bigint, now = new Date()): Promis
     const db = getDb();
     const queuedBefore = new Date(now.getTime() - STALE_QUEUED_MS);
     const silentBefore = new Date(now.getTime() - STALE_RUNNING_MS);
+    // An inline run beats its row every INLINE_HEARTBEAT_MS, from before it
+    // leaves "queued": silence means its process is gone.
+    const inlineSilentBefore = new Date(now.getTime() - STALE_INLINE_MS);
+    const lastSign = sql`coalesce(${distributionRuns.updatedAt}, ${distributionRuns.startedAt}, ${distributionRuns.createdAt})`;
+    const isInline = sql`coalesce(${distributionRuns.options}->>'executor', '') = 'inline'`;
     const rows = await db
         .update(distributionRuns)
         .set({
             status: "failed",
             completedAt: now,
-            errorMessage: sql`CASE WHEN ${distributionRuns.status} = 'queued'
-                THEN 'Never started: no worker picked this run up.'
-                ELSE 'Stopped responding before it finished.' END`,
+            // An inline run that never got going died with its process, too.
+            errorMessage: sql`CASE WHEN ${distributionRuns.status} = 'queued' AND NOT (${isInline})
+                THEN ${RUN_ERRORS.neverStarted}
+                ELSE ${RUN_ERRORS.stoppedResponding} END`,
         })
         .where(
             and(
@@ -489,7 +540,11 @@ export async function failStaleRuns(companyId: bigint, now = new Date()): Promis
                     ),
                     and(
                         sql`${distributionRuns.status} <> 'queued'`,
-                        sql`coalesce(${distributionRuns.updatedAt}, ${distributionRuns.startedAt}, ${distributionRuns.createdAt}) < ${silentBefore.toISOString()}::timestamptz`
+                        sql`${lastSign} < ${silentBefore.toISOString()}::timestamptz`
+                    ),
+                    and(
+                        isInline,
+                        sql`${lastSign} < ${inlineSilentBefore.toISOString()}::timestamptz`
                     )
                 )
             )
@@ -551,6 +606,45 @@ export async function listRunResults(runId: string, companyId: bigint): Promise<
         domain: r.domain ?? null,
         ruledOut: fitBreakdown?.excludedBecause ?? null,
     }));
+}
+
+/**
+ * Sets what the run was charged, from the ledger (`creditsForRun`), so a step
+ * repeated after a lost result, or a debit that was refused, cannot make the
+ * run's figure disagree with what was taken.
+ */
+export async function setRunCredits(id: string, companyId: bigint, amount: number): Promise<void> {
+    const db = getDb();
+    await db
+        .update(distributionRuns)
+        .set({ creditsUsed: Math.max(0, Math.round(amount)) })
+        .where(and(eq(distributionRuns.id, id), eq(distributionRuns.companyId, companyId)));
+}
+
+/**
+ * Ends a run the workspace can no longer pay for: "completed" with what it
+ * did, and why it stopped there. The companies still waiting are skipped
+ * (each step reads the row first). Null when it had already finished.
+ */
+export async function endRunOutOfCredits(id: string, companyId: bigint): Promise<RunRecord | null> {
+    const db = getDb();
+    const [row] = await db
+        .update(distributionRuns)
+        .set({
+            status: "completed",
+            endReason: "out_of_credits",
+            completedAt: new Date(),
+            errorMessage: null,
+        })
+        .where(
+            and(
+                eq(distributionRuns.id, id),
+                eq(distributionRuns.companyId, companyId),
+                notInArray(distributionRuns.status, [...FINISHED_RUN_STATUSES])
+            )
+        )
+        .returning();
+    return row ? toRun(row) : null;
 }
 
 export async function addRunCredits(id: string, companyId: bigint, amount: number): Promise<void> {

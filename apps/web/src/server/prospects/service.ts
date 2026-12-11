@@ -1066,7 +1066,7 @@ const staleCheckedAt = new Map<string, number>();
  * every 2s. Per server instance, so best-effort where there are several;
  * the check is idempotent, so a repeat only costs one cheap query.
  */
-async function endStaleRunsNowAndThen(companyId: bigint): Promise<void> {
+export async function endStaleRunsNowAndThen(companyId: bigint): Promise<void> {
     const key = companyId.toString();
     const now = Date.now();
     if (now - (staleCheckedAt.get(key) ?? 0) < STALE_CHECK_EVERY_MS) return;

@@ -8,6 +8,7 @@
  */
 import {
     DistributionRunEventDataSchema,
+    couldNotResearch,
     createDbPlacePoolStore,
     createDefaultPorts,
     createKeylessPorts,
@@ -25,7 +26,8 @@ import { getRun } from "@launchstack/pipelines/distribution/db";
 
 import { inngest } from "../client";
 import { uploadFile } from "~/lib/storage";
-import { debitTokens } from "~/lib/credits";
+import { debitTokensOnce, debitedForReferencePrefix, hasTokens } from "~/lib/credits";
+import { isMeteringEnforced } from "~/server/deployment";
 import { canPublishToSources } from "~/server/prospects/keyless-run";
 import { prospectEmbedder, prospectFitJudge } from "~/server/prospects/matching";
 import { processDocumentUpload } from "~/server/services/document-upload";
@@ -44,6 +46,9 @@ function toErrorMessage(error: unknown): string {
 /** Candidates researched at once in a live run (a model call and page reads each). */
 const ENRICH_PARALLEL = 5;
 
+/** Retries after the first attempt; a company's step that fails on the last one is recorded as failed. */
+const RETRIES = 2;
+
 export const distributionRunJob = inngest.createFunction(
     {
         id: "distribution-run",
@@ -51,7 +56,7 @@ export const distributionRunJob = inngest.createFunction(
         // Steps are memoised and their writes repeatable (results upsert, a
         // company's research fails on its own), so a retry only repeats the
         // step that hit a passing database or network error.
-        retries: 2,
+        retries: RETRIES,
         // A person's Stop: the stop route marks the row and sends this.
         cancelOn: [{ event: "distribution/run.cancel", match: "data.runId" }],
         // A run nobody picked up, or one that hangs, ends instead of sitting
@@ -84,7 +89,7 @@ export const distributionRunJob = inngest.createFunction(
         },
     },
     { event: "distribution/run.requested" },
-    async ({ event, step }) => {
+    async ({ event, step, attempt }) => {
         const data = DistributionRunEventDataSchema.parse(event.data);
         const companyId = BigInt(data.companyId);
         const ctx = { runId: data.runId, companyId, programId: data.programId };
@@ -128,20 +133,28 @@ export const distributionRunJob = inngest.createFunction(
                     judgeFit: await prospectFitJudge(companyId),
                     placePools: createDbPlacePoolStore(),
                 });
-            return createDefaultPorts({
+            const ports = createDefaultPorts({
                 publishDossier,
                 embed,
-                debitCredits: async ({ amount, description, referenceId }) => {
-                    await debitTokens({
-                        companyId,
-                        amount,
-                        service: "distribution_research",
-                        description,
-                        referenceId,
-                    });
-                },
+                // Once per (run, company): a step repeated after its result
+                // was lost is not charged again, and a refused debit says so.
+                debitCredits: async ({ amount, description, referenceId }) =>
+                    (
+                        await debitTokensOnce({
+                            companyId,
+                            amount,
+                            service: "distribution_research",
+                            description,
+                            referenceId,
+                        })
+                    ).status,
             });
+            if (isMeteringEnforced()) ports.hasCredits = amount => hasTokens(companyId, amount);
+            return ports;
         };
+        // The run's credits are what the ledger took for it (references `<runId>:…`).
+        const creditsForRun = async (runId: string) =>
+            debitedForReferencePrefix(companyId, "distribution_research", `${runId}:`);
 
         const startedAtIso = await step.run("start", async () => new Date().toISOString());
 
@@ -168,7 +181,17 @@ export const distributionRunJob = inngest.createFunction(
                                     relationshipId,
                                     profile: prepared.profile,
                                 })
-                            )
+                            ).catch((error: unknown) => {
+                                // Earlier attempts throw, so a passing error is
+                                // retried; on the last one, this company is
+                                // recorded as not researched and the run goes on.
+                                if (attempt < RETRIES) throw error;
+                                console.warn(
+                                    `[distribution] research failed for ${relationshipId}:`,
+                                    error
+                                );
+                                return couldNotResearch(relationshipId);
+                            })
                         )
                     )
                 ))
@@ -186,7 +209,9 @@ export const distributionRunJob = inngest.createFunction(
         );
 
         const summary = await step.run("finalize", () =>
-            finalizeRun(ctx, prepared, results, new Date(startedAtIso))
+            finalizeRun(ctx, prepared, results, new Date(startedAtIso), {
+                creditsForRun: data.mode === "keyless" ? undefined : creditsForRun,
+            })
         );
         return {
             status: "completed",

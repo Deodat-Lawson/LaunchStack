@@ -30,6 +30,7 @@ import type {
     DiscoveryPlan,
     Dossier,
     FitBreakdown,
+    RunEndReason,
     RunInput,
     RunOptions,
     RunSummary,
@@ -109,6 +110,8 @@ export const distributionRuns = pgTable(
         // CI compares the migrated table with one built from this file.
         /** The segment and answers the run works from, frozen at creation. */
         input: jsonb("input").$type<RunInput>(),
+        /** Why a run ended before its shortlist was done ("out_of_credits"); null otherwise. */
+        endReason: varchar("end_reason", { length: 32 }).$type<RunEndReason>(),
     },
     table => ({
         companyIdx: index("distribution_runs_company_idx").on(table.companyId),

@@ -14,13 +14,21 @@
  * of seconds), which is why this never runs inline in the request.
  */
 import {
+    INLINE_HEARTBEAT_MS,
+    RUN_ERRORS,
     createDbPlacePoolStore,
     createKeylessPorts,
+    failRun,
     runDistributionPipeline,
     type PublishDossierInput,
     type RunSummary,
 } from "@launchstack/pipelines/distribution";
-import { getProgram, getRun } from "@launchstack/pipelines/distribution/db";
+import {
+    STALE_RUNNING_MS,
+    getProgram,
+    getRun,
+    touchRun,
+} from "@launchstack/pipelines/distribution/db";
 
 import { uploadFile } from "~/lib/storage";
 import { prospectEmbedder, prospectFitJudge } from "~/server/prospects/matching";
@@ -57,7 +65,62 @@ export function canPublishToSources(): boolean {
     return Boolean(process.env.FILE_ACCESS_TOKEN_SECRET);
 }
 
-export async function runKeylessProspects(args: KeylessRunArgs): Promise<RunSummary> {
+/**
+ * An inline run that is still going after this is ended as "took too long":
+ * kept below the worker's silence limit (`STALE_RUNNING_MS`), so a run that
+ * hangs while its heartbeat still beats cannot hold the segment for good.
+ */
+export const INLINE_RUN_DEADLINE_MS = STALE_RUNNING_MS - 5 * 60 * 1000;
+
+/**
+ * Runs a keyless run in this process and ends its row however the work ends:
+ * the pipeline fails the row for errors inside it, and this does for anything
+ * before it (a segment gone, a workspace model key that cannot be opened) and
+ * for a run that outlives `INLINE_RUN_DEADLINE_MS`. While it runs, it beats
+ * the row every `INLINE_HEARTBEAT_MS`; if this process dies (a deploy, a
+ * restart), the beats stop and `failStaleRuns` ends the run within minutes.
+ */
+export async function runKeylessProspects(
+    args: KeylessRunArgs,
+    timing: { heartbeatMs?: number; deadlineMs?: number; stopPollMs?: number } = {}
+): Promise<RunSummary> {
+    const ctx = { runId: args.runId, companyId: args.companyId };
+    const beat = () =>
+        void touchRun(args.runId, args.companyId).catch(error =>
+            console.warn("[prospects] run heartbeat failed:", error)
+        );
+    beat();
+    const heartbeat = setInterval(beat, timing.heartbeatMs ?? INLINE_HEARTBEAT_MS);
+    heartbeat.unref?.();
+    const stop = watchForStop(args.runId, args.companyId, timing.stopPollMs);
+    // Past the deadline the row is ended first, then the work is aborted, so
+    // nothing the pipeline writes afterwards changes its status.
+    let timedOut = false;
+    const deadline = setTimeout(() => {
+        timedOut = true;
+        void failRun(ctx, RUN_ERRORS.tooLong)
+            .catch(error => console.error("[prospects] could not end the run:", error))
+            .finally(() => stop.abort(new Error("Run took too long")));
+    }, timing.deadlineMs ?? INLINE_RUN_DEADLINE_MS);
+    deadline.unref?.();
+    try {
+        return await keylessPipeline(args, stop.signal);
+    } catch (error) {
+        // A person's stop, or the deadline, already ended the row.
+        if (!stop.signal.aborted && !timedOut)
+            await failRun(
+                ctx,
+                error instanceof Error && error.message ? error.message : RUN_ERRORS.couldNotStart
+            ).catch(failError => console.error("[prospects] could not fail the run:", failError));
+        throw error;
+    } finally {
+        clearInterval(heartbeat);
+        clearTimeout(deadline);
+        stop.dispose();
+    }
+}
+
+async function keylessPipeline(args: KeylessRunArgs, signal: AbortSignal): Promise<RunSummary> {
     const program = await getProgram(args.programId, args.companyId);
     if (!program) throw new Error("Segment not found");
 
@@ -100,22 +163,17 @@ export async function runKeylessProspects(args: KeylessRunArgs): Promise<RunSumm
     });
     // The fit check resolves the workspace's models when it runs.
     const aiUse = { feature: "prospects", userId: args.userId, enforce: false } as const;
-    const stop = watchForStop(args.runId, args.companyId);
-    try {
-        return await withWorkspaceChatModels(args.companyId, aiUse, () =>
-            runDistributionPipeline(
-                {
-                    runId: args.runId,
-                    companyId: args.companyId,
-                    programId: args.programId,
-                    signal: stop.signal,
-                },
-                ports
-            )
-        );
-    } finally {
-        stop.dispose();
-    }
+    return withWorkspaceChatModels(args.companyId, aiUse, () =>
+        runDistributionPipeline(
+            {
+                runId: args.runId,
+                companyId: args.companyId,
+                programId: args.programId,
+                signal,
+            },
+            ports
+        )
+    );
 }
 
 /** How often an inline run checks whether someone stopped it. */
@@ -129,7 +187,7 @@ export function watchForStop(
     runId: string,
     companyId: bigint,
     pollMs = STOP_POLL_MS
-): { signal: AbortSignal; dispose: () => void } {
+): { signal: AbortSignal; abort: (reason: Error) => void; dispose: () => void } {
     const controller = new AbortController();
     let checking = false;
     const timer = setInterval(() => {
@@ -145,5 +203,9 @@ export function watchForStop(
             });
     }, pollMs);
     timer.unref?.();
-    return { signal: controller.signal, dispose: () => clearInterval(timer) };
+    return {
+        signal: controller.signal,
+        abort: reason => controller.abort(reason),
+        dispose: () => clearInterval(timer),
+    };
 }

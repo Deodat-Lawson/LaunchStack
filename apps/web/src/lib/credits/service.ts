@@ -195,6 +195,147 @@ export async function debitTokens(
     return { newBalance };
 }
 
+/**
+ * Services whose debits are charged at most once per reference: the ledger
+ * holds a unique index on (company, service, reference) for these debits
+ * (`token_tx_debit_once_unique`), and `debitTokensOnce` relies on it. Add a
+ * service here only together with a migration that widens that index.
+ */
+export const DEBIT_ONCE_SERVICES = ["distribution_research"] as const;
+export type DebitOnceService = (typeof DEBIT_ONCE_SERVICES)[number];
+
+/** What a once-only debit did. */
+export type DebitOnceOutcome =
+    | { status: "charged"; newBalance: number }
+    /** This reference was charged before (a retried step); nothing was taken now. */
+    | { status: "already_charged"; newBalance: number }
+    /** Metering is enforced and the balance cannot cover it; nothing was taken. */
+    | { status: "refused" };
+
+/** Thrown inside the debit's transaction to roll its ledger row back. */
+class DebitRefused extends Error {}
+
+/**
+ * Debits `amount` once per (company, service, reference). A retry with the same
+ * reference — a step re-executed after its result was lost — takes nothing
+ * and says so, instead of charging again.
+ *
+ * The ledger row goes in first, in one transaction with the balance change:
+ * the unique index makes a concurrent or repeated insert of the same reference
+ * a no-op (ON CONFLICT DO NOTHING), and a balance that cannot cover the debit
+ * rolls the row back.
+ */
+export async function debitTokensOnce(
+    opts: Omit<DebitOptions, "service" | "referenceId"> & {
+        service: DebitOnceService;
+        referenceId: string;
+    }
+): Promise<DebitOnceOutcome> {
+    if (opts.amount <= 0)
+        return { status: "charged", newBalance: await getBalance(opts.companyId) };
+    const allowNegative = opts.allowNegative ?? !isMeteringEnforced();
+    // A workspace that predates the ledger has no account row yet; the guarded
+    // update below would read that as "cannot afford".
+    if (allowNegative) await ensureTokenAccount(opts.companyId);
+
+    try {
+        return await db.transaction(async tx => {
+            const [row] = await tx
+                .insert(tokenTransactions)
+                .values({
+                    companyId: opts.companyId,
+                    type: "debit",
+                    amount: -opts.amount,
+                    // Set below, once the balance has moved.
+                    balanceAfter: 0,
+                    description: opts.description,
+                    service: opts.service,
+                    referenceId: opts.referenceId,
+                    metadata: opts.metadata ?? null,
+                })
+                .onConflictDoNothing()
+                .returning({ id: tokenTransactions.id });
+            if (!row)
+                return {
+                    status: "already_charged" as const,
+                    newBalance: await getBalance(opts.companyId, tx),
+                };
+
+            const [account] = await tx
+                .update(tokenAccounts)
+                .set({
+                    balanceTokens: sql`${tokenAccounts.balanceTokens} - ${opts.amount}`,
+                    lifetimeTokensUsed: sql`${tokenAccounts.lifetimeTokensUsed} + ${opts.amount}`,
+                })
+                .where(
+                    allowNegative
+                        ? eq(tokenAccounts.companyId, opts.companyId)
+                        : and(
+                              eq(tokenAccounts.companyId, opts.companyId),
+                              gte(tokenAccounts.balanceTokens, opts.amount)
+                          )
+                )
+                .returning({ newBalance: tokenAccounts.balanceTokens });
+            // Rolls the ledger row back with it.
+            if (!account) throw new DebitRefused();
+
+            await tx
+                .update(tokenTransactions)
+                .set({ balanceAfter: account.newBalance })
+                .where(eq(tokenTransactions.id, row.id));
+            await tx
+                .insert(tokenUsageDaily)
+                .values({
+                    companyId: opts.companyId,
+                    date: new Date().toISOString().slice(0, 10),
+                    service: opts.service,
+                    operationCount: 1,
+                    tokensUsed: opts.amount,
+                })
+                .onConflictDoUpdate({
+                    target: [
+                        tokenUsageDaily.companyId,
+                        tokenUsageDaily.date,
+                        tokenUsageDaily.service,
+                    ],
+                    set: {
+                        operationCount: sql`${tokenUsageDaily.operationCount} + 1`,
+                        tokensUsed: sql`${tokenUsageDaily.tokensUsed} + ${opts.amount}`,
+                    },
+                });
+            return { status: "charged" as const, newBalance: account.newBalance };
+        });
+    } catch (error) {
+        if (error instanceof DebitRefused) return { status: "refused" };
+        throw error;
+    }
+}
+
+/**
+ * What the ledger says was charged for references starting with `prefix`
+ * (a run's id and a colon, for its research). The ledger, not a counter kept
+ * beside it, so a repeated or lost step cannot make the two disagree.
+ */
+export async function debitedForReferencePrefix(
+    companyId: bigint,
+    service: DebitOnceService,
+    prefix: string
+): Promise<number> {
+    const escaped = prefix.replace(/[\\%_]/g, m => `\\${m}`);
+    const [row] = await db
+        .select({ total: sql<string | null>`sum(-${tokenTransactions.amount})` })
+        .from(tokenTransactions)
+        .where(
+            and(
+                eq(tokenTransactions.companyId, companyId),
+                eq(tokenTransactions.type, "debit"),
+                eq(tokenTransactions.service, service),
+                sql`${tokenTransactions.referenceId} LIKE ${`${escaped}%`}`
+            )
+        );
+    return Number(row?.total ?? 0);
+}
+
 // ── Grant ───────────────────────────────────────────────────────────
 
 export interface GrantOptions {

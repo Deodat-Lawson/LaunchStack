@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import {
+    ProspectsApiError,
     prospectsApi,
     type Clarification,
     type ClarifyingQuestionDto,
@@ -163,8 +164,17 @@ export function ProspectsProvider({
     } | null>(null);
     const launch = useCallback(
         async (target: string, body: Parameters<typeof prospectsApi.startRun>[1]) => {
-            const { run } = await prospectsApi.startRun(target, body);
-            setActiveRunId(run.id);
+            let runId: string;
+            try {
+                runId = (await prospectsApi.startRun(target, body)).run.id;
+            } catch (startError) {
+                // The segment already has a run going (one at a time): show
+                // that one instead of an error.
+                const live = liveRunOf(startError);
+                if (!live) throw startError;
+                runId = live;
+            }
+            setActiveRunId(runId);
             setRunSheetOpen(true);
         },
         []
@@ -257,4 +267,11 @@ export function useProspects(): ProspectsContextValue {
     const value = useContext(Ctx);
     if (!value) throw new Error("useProspects must be used inside ProspectsProvider");
     return value;
+}
+
+/** The run already going, when starting another was refused for it (409 `run_in_progress`). */
+function liveRunOf(error: unknown): string | null {
+    if (!(error instanceof ProspectsApiError) || error.status !== 409) return null;
+    const body = error.body as { code?: unknown; runId?: unknown } | null;
+    return body?.code === "run_in_progress" && typeof body.runId === "string" ? body.runId : null;
 }

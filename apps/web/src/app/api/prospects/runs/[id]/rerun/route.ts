@@ -14,9 +14,9 @@ import { withRateLimit } from "~/lib/rate-limit-middleware";
 import { refuseAtAiAllowance } from "~/server/ai-usage/refusal";
 import { toRunDto } from "~/server/prospects/adapter";
 import {
-    canAffordRun,
     insufficientCreditsResponse,
     rerunOf,
+    runBudget,
     startProspectsRun,
 } from "~/server/prospects/run-dispatch";
 
@@ -67,13 +67,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 if (program.status !== "active") return error(t("confirmBeforeRun"), 409);
 
                 const from = await rerunOf(source, program, parsed.data);
-                if (!(await canAffordRun(ctx.companyId, from.mode)))
-                    return insufficientCreditsResponse(t("notEnoughCredits"));
+                const budget = await runBudget(ctx.companyId, from.mode);
+                if (!budget.affordable) return insufficientCreditsResponse(t("notEnoughCredits"));
                 const { run, status } = await startProspectsRun({
                     companyId: ctx.companyId,
                     userId: ctx.userId,
                     programId: program.id,
                     ...from,
+                    maxCandidates: budget.maxCandidates,
                     freshResearch: parsed.data.freshResearch,
                     requestUrl: request.url,
                 });

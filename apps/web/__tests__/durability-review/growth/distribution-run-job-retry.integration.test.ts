@@ -385,9 +385,9 @@ describeReviewDb("Growth review: live Prospects job, retries and the ledger", ()
         const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
         // Earlier attempts throw, so Inngest retries a passing error.
         for (const attempt of [0, 1]) {
-            await expect(
-                job.handler({ event, step: runner.step, attempt })
-            ).rejects.toThrow("connection terminated unexpectedly");
+            await expect(job.handler({ event, step: runner.step, attempt })).rejects.toThrow(
+                "connection terminated unexpectedly"
+            );
             await runner.settle();
         }
         const done = await job.handler({ event, step: runner.step, attempt: 2 });

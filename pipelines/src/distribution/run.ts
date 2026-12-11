@@ -142,10 +142,31 @@ export interface DistributionPorts {
     compliance: ComplianceScreenProvider | null;
     /** Host-owned: store the markdown and run it through document ingestion. */
     publishDossier: ((input: PublishDossierInput) => Promise<{ documentId: number }>) | null;
-    /** Host-owned metering; called once per completed candidate. */
+    /**
+     * Host-owned metering; called once per completed candidate, with a
+     * reference unique to the run and company. Says what the ledger did:
+     * "already_charged" for a reference charged before (a repeated step),
+     * "refused" when an enforced balance cannot cover it. Nothing returned
+     * reads as "charged".
+     */
     debitCredits:
-        | ((args: { amount: number; description: string; referenceId: string }) => Promise<void>)
+        | ((args: {
+              amount: number;
+              description: string;
+              referenceId: string;
+          }) => Promise<void | DebitResult>)
         | null;
+    /**
+     * Host-owned: whether the workspace can pay for one more company now.
+     * Asked before research starts, so a run that cannot be paid for stops
+     * instead of researching for free. Absent: not metered.
+     */
+    hasCredits?: (amount: number) => Promise<boolean>;
+    /**
+     * Host-owned: what the ledger charged this run (its references start with
+     * `<runId>:`). The run's credits are set from it when the run finishes.
+     */
+    creditsForRun?: (runId: string) => Promise<number>;
     /** Rationale writer; null → template rationale. */
     writeRationale: ((input: string) => Promise<string>) | null;
     creditsPerCandidate: number;
@@ -863,10 +884,17 @@ export async function prepareRun(
 
 // ─── enrichCandidate ─────────────────────────────────────────────────────────
 
+/** What the ledger did with one company's debit (see `DistributionPorts.debitCredits`). */
+export type DebitResult = "charged" | "already_charged" | "refused";
+
 export interface EnrichCandidateResult {
     relationshipId: string;
-    /** "skipped": the run was stopped before or while this company was researched. */
-    status: "ok" | "budget_exhausted" | "gate_failed" | "skipped";
+    /**
+     * "skipped": the run was stopped (or ran out of credits) before or while
+     * this company was researched. "failed": its research could not be done
+     * (a provider error, a timeout, a step that kept failing); the run goes on.
+     */
+    status: "ok" | "budget_exhausted" | "gate_failed" | "skipped" | "failed";
     fitScore: number;
     evidenceCount: number;
     flagged: boolean;
@@ -884,16 +912,24 @@ export interface EnrichCandidateResult {
  */
 export function reusableResearch(
     relationship: Pick<RelationshipRecord, "dossier" | "researchedAt" | "researchedFor">,
-    run: Pick<RunRecord, "options">,
+    run: Pick<RunRecord, "options"> & Partial<Pick<RunRecord, "createdAt">>,
     inputKey: string,
     now = Date.now()
 ): DossierAgentResult | null {
     // The segment's own research, for this same input (an edited segment or
     // different answers research again), done by the agent less than
     // REUSE_RESEARCH_DAYS ago. Reuse never renews that clock.
-    if (run.options.freshResearch || !relationship.dossier || !relationship.researchedAt)
-        return null;
+    if (!relationship.dossier || !relationship.researchedAt) return null;
     if (relationship.researchedFor !== inputKey) return null;
+    // Researched by this very run: a step repeated after a restart (its
+    // result lost before it was reported) does not research or bill again,
+    // even in a run that asked for fresh research.
+    if (run.createdAt && relationship.researchedAt.getTime() >= run.createdAt.getTime())
+        return emptyAgentResult(
+            { status: "ok", dossier: relationship.dossier, repaired: false },
+            "reused"
+        );
+    if (run.options.freshResearch) return null;
     if (now - relationship.researchedAt.getTime() > REUSE_RESEARCH_DAYS * 24 * 60 * 60 * 1000)
         return null;
     return emptyAgentResult(
@@ -915,11 +951,23 @@ function emptyAgentResult(outcome: DossierAgentResult["outcome"], tag: string): 
     };
 }
 
+/**
+ * A company whose research could not be done at all (its step kept failing):
+ * recorded as that company's result, so the run still finishes and says how
+ * many could not be researched. Nothing was charged for it.
+ */
+export function couldNotResearch(relationshipId: string): EnrichCandidateResult {
+    return skipped(relationshipId, "failed");
+}
+
 /** A company the run did not get to: stopped before or during its research. */
-function skipped(relationshipId: string): EnrichCandidateResult {
+function skipped(
+    relationshipId: string,
+    status: "skipped" | "failed" = "skipped"
+): EnrichCandidateResult {
     return {
         relationshipId,
-        status: "skipped",
+        status,
         fitScore: 0,
         evidenceCount: 0,
         flagged: false,
@@ -975,6 +1023,23 @@ export async function enrichCandidate(
     const research = ports.profile ?? runDossierAgent;
     const inputKey = researchInputKey(program);
     const reused = reusableResearch(relationship, run, inputKey);
+    // This step already ran for this company in this run (a restart lost its
+    // result): what it wrote stands; its timeline entry is not written twice.
+    const repeatedStep =
+        reused !== null &&
+        relationship.researchedAt != null &&
+        relationship.researchedAt.getTime() >= run.createdAt.getTime();
+    // Metered and the next company cannot be paid for: the run ends here,
+    // as "out of credits", instead of researching companies nobody pays for.
+    if (
+        !reused &&
+        ports.debitCredits &&
+        ports.hasCredits &&
+        !(await ports.hasCredits(ports.creditsPerCandidate))
+    ) {
+        await db.endRunOutOfCredits(ctx.runId, ctx.companyId);
+        return skipped(relationship.id);
+    }
     let researchFailed = false;
     const agentResult: DossierAgentResult =
         reused ??
@@ -1277,19 +1342,20 @@ export async function enrichCandidate(
             dossier?.sizeBand && dossier.sizeBand !== "unknown" ? dossier.sizeBand : org.sizeBand,
         roles: dossier ? [...new Set([...org.roles, ...dossier.roles])] : org.roles,
     });
-    await db.addEvent({
-        companyId: ctx.companyId,
-        relationshipId: relationship.id,
-        type: "researched",
-        payload: {
-            runId: ctx.runId,
-            status: agentResult.outcome.status,
-            fitScore: breakdown.total,
-            evidence: evidence.length,
-            turns: agentResult.turns,
-        },
-        touch: true,
-    });
+    if (!repeatedStep)
+        await db.addEvent({
+            companyId: ctx.companyId,
+            relationshipId: relationship.id,
+            type: "researched",
+            payload: {
+                runId: ctx.runId,
+                status: agentResult.outcome.status,
+                fitScore: breakdown.total,
+                evidence: evidence.length,
+                turns: agentResult.turns,
+            },
+            touch: true,
+        });
 
     // report: publish the dossier as a Source (host port; a failure keeps the rows)
     let published = false;
@@ -1344,13 +1410,22 @@ export async function enrichCandidate(
         agentResult.outcome.status !== "gate_failed"
     ) {
         try {
-            await ports.debitCredits({
-                amount: ports.creditsPerCandidate,
-                description: `Distribution research: ${org.name}`,
-                referenceId: `${ctx.runId}:${relationship.id}`,
-            });
-            await db.addRunCredits(ctx.runId, ctx.companyId, ports.creditsPerCandidate);
-            creditsDebited = ports.creditsPerCandidate;
+            const debit =
+                (await ports.debitCredits({
+                    amount: ports.creditsPerCandidate,
+                    description: `Distribution research: ${org.name}`,
+                    referenceId: `${ctx.runId}:${relationship.id}`,
+                })) ?? "charged";
+            if (debit === "refused") {
+                // Only what the ledger accepted counts, and the run goes no
+                // further: the companies still waiting are skipped.
+                await db.endRunOutOfCredits(ctx.runId, ctx.companyId);
+            } else {
+                // Charged now, or by the first try of this step: counted once.
+                if (debit === "charged")
+                    await db.addRunCredits(ctx.runId, ctx.companyId, ports.creditsPerCandidate);
+                creditsDebited = ports.creditsPerCandidate;
+            }
         } catch (error) {
             console.warn(`${LOG_PREFIX} credit debit failed:`, error);
         }
@@ -1358,7 +1433,9 @@ export async function enrichCandidate(
 
     return {
         relationshipId: relationship.id,
-        status: agentResult.outcome.status,
+        // Research that threw or timed out is this company's failure, not a
+        // budget the agent spent: the run says it could not be researched.
+        status: researchFailed ? "failed" : agentResult.outcome.status,
         fitScore: breakdown.total,
         evidenceCount: evidence.length,
         flagged: screening.status === "flagged",
@@ -1379,7 +1456,8 @@ export async function finalizeRun(
     > &
         Pick<Partial<PrepareRunResult>, "fitCheck">,
     enriched: EnrichCandidateResult[],
-    startedAt: Date
+    startedAt: Date,
+    ports?: Pick<DistributionPorts, "creditsForRun">
 ): Promise<RunSummary> {
     const tokens = enriched.reduce(
         (acc, e) => ({
@@ -1398,6 +1476,7 @@ export async function finalizeRun(
         enriched: enriched.filter(e => e.status === "ok").length,
         gateRejections: enriched.filter(e => e.status === "gate_failed").length,
         budgetExhausted: enriched.filter(e => e.status === "budget_exhausted").length,
+        unresearched: enriched.filter(e => e.status === "failed").length,
         screened: enriched.filter(e => e.screened).length,
         flagged: enriched.filter(e => e.flagged).length,
         published: enriched.filter(e => e.published).length,
@@ -1414,6 +1493,9 @@ export async function finalizeRun(
         summary,
         errorMessage: null,
     });
+    // What the run cost is what the ledger took for it.
+    if (ports?.creditsForRun)
+        await db.setRunCredits(ctx.runId, ctx.companyId, await ports.creditsForRun(ctx.runId));
     return summary;
 }
 
@@ -1460,13 +1542,22 @@ export async function runDistributionPipeline(
             prepared.candidateRelationshipIds,
             ports.enrichConcurrency ?? 1,
             relationshipId =>
-                enrichCandidate(ctx, ports, { relationshipId, profile: prepared.profile }),
+                enrichCandidate(ctx, ports, {
+                    relationshipId,
+                    profile: prepared.profile,
+                }).catch((error: unknown) => {
+                    // One company that cannot be researched is that company's
+                    // result; the others still are, and the run finishes.
+                    if (ctx.signal?.aborted) throw error;
+                    console.warn(`${LOG_PREFIX} research failed for ${relationshipId}:`, error);
+                    return couldNotResearch(relationshipId);
+                }),
             () => ctx.signal?.aborted ?? false
         );
         // Stopped: keep the summary of what was done (the status stays
         // "stopped"), and read no more websites for pictures.
         if (!ctx.signal?.aborted) await fillPicturesAfterRun(ctx, ports);
-        return await finalizeRun(ctx, prepared, enriched, startedAt);
+        return await finalizeRun(ctx, prepared, enriched, startedAt, ports);
     } catch (error) {
         // A stop is not a failure: the row already says "stopped".
         if (!ctx.signal?.aborted)

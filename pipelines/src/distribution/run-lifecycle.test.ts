@@ -138,6 +138,18 @@ describe("reusing research", () => {
         expect(reusableResearch(researched(1), { options }, edited, now)).toBeNull();
     });
 
+    it("never researches a company twice in one run, even when fresh research was asked for", () => {
+        // A step repeated after a restart: the company was researched after the run began.
+        const fresh = { options: { ...options, freshResearch: true } };
+        const thisRun = { ...fresh, createdAt: new Date(now - day) };
+        expect(reusableResearch(researched(0.5), thisRun, key, now)?.outcome.status).toBe("ok");
+        // Researched before this run began: fresh research still means fresh.
+        expect(reusableResearch(researched(2), thisRun, key, now)).toBeNull();
+        // Researched in this run but for another input: not this run's research.
+        const edited = researchInputKey({ ...program, offering: "Garden furniture" });
+        expect(reusableResearch(researched(0.5, edited), thisRun, key, now)).toBeNull();
+    });
+
     it("keys research by what it depends on, not by wording or order", () => {
         const answered = (answer: string) =>
             researchInputKey({

@@ -119,6 +119,7 @@ export function RunsScreen() {
     const t = useTranslations("growth.prospects");
     const tc = useTranslations("common.fields");
     const errorText = useErrorText();
+    const word = useCopyText();
     const { relativeTime, money, duration } = useGrowthFormat();
     const { segmentId, startRun, activeRun, openRunSheet, samplePreferred, setSamplePreferred } =
         useProspects();
@@ -292,7 +293,7 @@ export function RunsScreen() {
                                                     <YieldTable sources={run.summary.sources} />
                                                     {run.errorMessage && (
                                                         <p className="text-danger mt-2 text-xs">
-                                                            {run.errorMessage}
+                                                            {word(run.errorCopy, run.errorMessage)}
                                                         </p>
                                                     )}
                                                 </TableCell>

@@ -179,6 +179,7 @@ const run = {
     startedAt: null,
     completedAt: null,
     input: null,
+    endReason: null,
 } satisfies RunRecord;
 
 const ctx = { runId: "run-1", companyId: 1n, programId: "prog-1" };
@@ -1316,10 +1317,12 @@ describe("runDistributionPipeline research", () => {
         const summary = await runDistributionPipeline(ctx, { ...ports, enrichConcurrency: 3 });
 
         // Every company was tried: eleven went through research as usual, and
-        // the one that threw is left unresearched instead of failing the run.
+        // the one that threw is left unresearched instead of failing the run,
+        // and is counted as such (not as a spent budget).
         expect(seen.orgs).toHaveLength(12);
         expect(summary.gateRejections).toBe(11);
-        expect(summary.budgetExhausted).toBe(1);
+        expect(summary.budgetExhausted).toBe(0);
+        expect(summary.unresearched).toBe(1);
         expect(store.statuses.at(-1)).toBe("completed");
     });
 });

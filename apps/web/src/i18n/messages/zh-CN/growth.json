@@ -1393,7 +1393,8 @@
       "notFitTooLong": "“不合适”有 {count, number} 个字符，最多 {max, number} 个。",
       "batchFailed": "未能创建这些细分市场，因此一个都没有保留。请重试。",
       "runAlreadyFinished": "此次运行已经结束",
-      "invalidRerun": "无法理解这次重新运行的请求"
+      "invalidRerun": "无法理解这次重新运行的请求",
+      "runInProgress": "这个细分市场已有一次运行正在进行。请等它结束或将其停止后，再开始新的运行。"
     },
     "stageErrors": {
       "unknownStage": "未知阶段“{to}”。",
@@ -1598,7 +1599,14 @@
       "failedGrounding": "{count} 个未通过依据核验",
       "caps": "{count} 个候选",
       "capsSample": "{count} 个候选 · 示例数据",
-      "capsKeyless": "{count} 个候选 · 公开来源，无需密钥"
+      "capsKeyless": "{count} 个候选 · 公开来源，无需密钥",
+      "outOfCredits": "完成 {done} 家后额度用尽",
+      "unresearched": "{count} 家无法调研",
+      "errorNeverStarted": "未能开始：没有后台进程接手这次运行。",
+      "errorStoppedResponding": "在完成前停止了响应。",
+      "errorNotQueued": "无法开始：后台进程未接受这次运行。",
+      "errorTooLong": "耗时过长，已被结束。",
+      "errorCouldNotStart": "无法开始。"
     },
     "outreach": {
       "notFound": "未找到",

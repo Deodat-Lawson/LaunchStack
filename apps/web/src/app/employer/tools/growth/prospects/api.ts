@@ -344,6 +344,8 @@ export interface RunDto {
         sources: SourceYield[];
     } | null;
     errorMessage: string | null;
+    /** `errorMessage` in the reader's language, when the server wrote a known one. */
+    errorCopy?: Copy;
 }
 
 export interface OutreachResult {

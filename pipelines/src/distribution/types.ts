@@ -116,6 +116,26 @@ export const RUN_STATUSES = [
 
 /** Statuses a run never leaves. */
 export const FINISHED_RUN_STATUSES = ["completed", "failed", "stopped"] as const;
+
+/**
+ * Why a run ended before its shortlist was done. "out_of_credits": metering
+ * is enforced and the workspace's balance could not pay for the next company.
+ */
+export const RUN_END_REASONS = ["out_of_credits"] as const;
+export type RunEndReason = (typeof RUN_END_REASONS)[number];
+
+/**
+ * What the host writes on a run that ended without the pipeline saying why.
+ * Kept in English on the row (API readers); the run sheet shows each in the
+ * reader's language by matching these (`toRunDto`).
+ */
+export const RUN_ERRORS = {
+    neverStarted: "Never started: no worker picked this run up.",
+    stoppedResponding: "Stopped responding before it finished.",
+    notQueued: "Could not be started: the background worker did not accept it.",
+    tooLong: "Took too long and was ended.",
+    couldNotStart: "Could not be started.",
+} as const;
 export const RunStatusSchema = z.enum(RUN_STATUSES);
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
@@ -142,6 +162,13 @@ export const MAX_LOOKALIKE_SEEDS = 5;
 export const REUSE_RESEARCH_DAYS = 7;
 /** One company's research gives up after this; the run goes on without it. */
 export const RESEARCH_TIMEOUT_MS = 3 * 60 * 1000;
+/** How often a run executing in the web process beats its row (`touchRun`). */
+export const INLINE_HEARTBEAT_MS = 30 * 1000;
+/**
+ * An inline run whose row has been silent this long died with its process (a
+ * deploy, a restart): six missed heartbeats. `failStaleRuns` ends it.
+ */
+export const STALE_INLINE_MS = 3 * 60 * 1000;
 
 /**
  * What a segment is for. `partners`: businesses that would buy, stock or
@@ -313,6 +340,13 @@ export const RunOptionsSchema = z.object({
      * again against this run's input.
      */
     freshResearch: z.boolean().optional(),
+    /**
+     * "inline": the run executes in the web process after the response (keyless
+     * runs by default) and beats its row every `INLINE_HEARTBEAT_MS`, so one
+     * that dies with its process is ended within minutes, not the hour a
+     * worker run is given. Absent: the worker runs it.
+     */
+    executor: z.enum(["inline", "worker"]).optional(),
 });
 export type RunOptions = z.infer<typeof RunOptionsSchema>;
 
@@ -401,6 +435,12 @@ export interface RunSummary {
     wallMs?: number;
     /** Absent on runs without a fit check, and on runs from before it was counted. */
     fitCheck?: FitCheckSummary;
+    /**
+     * Shortlisted companies whose research failed (a provider error, a timeout,
+     * a step that kept failing): recorded as that company's result, so the
+     * run still finishes. Absent on runs from before it was counted.
+     */
+    unresearched?: number;
 }
 
 export interface RunRecord {
@@ -420,6 +460,8 @@ export interface RunRecord {
     completedAt: Date | null;
     /** Null for runs created before inputs were frozen: those read the live segment. */
     input: RunInput | null;
+    /** Why the run ended before its shortlist was done; null when it did not. */
+    endReason: RunEndReason | null;
 }
 
 /** One company a run researched, as that run scored it. */

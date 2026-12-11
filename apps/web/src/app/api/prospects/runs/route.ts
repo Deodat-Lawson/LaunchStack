@@ -18,8 +18,8 @@ import { getProgram } from "@launchstack/pipelines/distribution/db";
 import { withRateLimit } from "~/lib/rate-limit-middleware";
 import { toRunDto } from "~/server/prospects/adapter";
 import {
-    canAffordRun,
     insufficientCreditsResponse,
+    runBudget,
     runModeFor,
     startProspectsRun,
 } from "~/server/prospects/run-dispatch";
@@ -90,13 +90,14 @@ export async function POST(request: NextRequest) {
 
                 const requested = parsed.data.sample ? "sample" : (parsed.data.mode ?? "auto");
                 const mode = await runModeFor(ctx.companyId, requested);
-                if (!(await canAffordRun(ctx.companyId, mode)))
-                    return insufficientCreditsResponse(t("notEnoughCredits"));
+                const budget = await runBudget(ctx.companyId, mode);
+                if (!budget.affordable) return insufficientCreditsResponse(t("notEnoughCredits"));
                 const { run, status } = await startProspectsRun({
                     companyId: ctx.companyId,
                     userId: ctx.userId,
                     programId: program.id,
                     mode,
+                    maxCandidates: budget.maxCandidates,
                     input: {
                         program: snapshotProgram(program),
                         clarifications: parsed.data.clarifications ?? [],

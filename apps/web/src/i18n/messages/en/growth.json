@@ -1393,7 +1393,8 @@
       "notFitTooLong": "“Not a fit” is {count, number} characters; it can be up to {max, number}.",
       "batchFailed": "The segments couldn't be created, so none were kept. Try again.",
       "runAlreadyFinished": "This run has already finished",
-      "invalidRerun": "That request to run again was not understood"
+      "invalidRerun": "That request to run again was not understood",
+      "runInProgress": "This segment already has a run going. Wait for it to finish, or stop it, before starting another."
     },
     "stageErrors": {
       "unknownStage": "Unknown stage \"{to}\".",
@@ -1598,7 +1599,14 @@
       "failedGrounding": "{count} failed grounding",
       "caps": "{count} candidates",
       "capsSample": "{count} candidates · sample data",
-      "capsKeyless": "{count} candidates · public sources, no keys"
+      "capsKeyless": "{count} candidates · public sources, no keys",
+      "outOfCredits": "Out of credits after {done}",
+      "unresearched": "{count} could not be researched",
+      "errorNeverStarted": "Never started: no worker picked this run up.",
+      "errorStoppedResponding": "Stopped responding before it finished.",
+      "errorNotQueued": "Could not be started: the background worker did not accept it.",
+      "errorTooLong": "Took too long and was ended.",
+      "errorCouldNotStart": "Could not be started."
     },
     "outreach": {
       "notFound": "Not found",

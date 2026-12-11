@@ -23,6 +23,7 @@ import {
 import {
     MAX_CUSTOMER_DOMAINS,
     RELATIONSHIP_STAGES,
+    RUN_ERRORS,
     RUN_STATUSES,
     SOURCE_IDS,
     TERMINAL_STAGES,
@@ -1320,7 +1321,7 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
                   ? `${progress.profiled} of ${progress.shortlisted}`
                   : `0 of ${profileTotal}`,
             status: statusOf(run, "enriching", "completed"),
-            right: summary?.gateRejections ? `${summary.gateRejections} failed grounding` : null,
+            right: profilesNote(run, summary)?.text ?? null,
             labelCopy: stepLabel("profiles"),
             detailCopy: copy(
                 "growth.server.runs.profilesOf",
@@ -1330,9 +1331,7 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
                       ? { done: n(progress.profiled), total: n(progress.shortlisted) }
                       : { done: "0", total: n(profileTotal) }
             ),
-            rightCopy: summary?.gateRejections
-                ? copy("growth.server.runs.failedGrounding", { count: n(summary.gateRejections) })
-                : null,
+            rightCopy: profilesNote(run, summary)?.copy ?? null,
         },
         {
             id: "people",
@@ -1387,7 +1386,59 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
               }
             : null,
         errorMessage: run.errorMessage,
+        errorCopy: runErrorCopy(run.errorMessage),
     };
+}
+
+/**
+ * The note beside "Profiles": why the run stopped short (out of credits),
+ * else the companies that could not be researched, else those whose research
+ * failed grounding. One note: the row is one line.
+ */
+function profilesNote(
+    run: RunRecord,
+    summary: RunSummary | null
+): { text: string; copy: Copy } | null {
+    if (run.endReason === "out_of_credits") {
+        const done = String(summary?.enriched ?? 0);
+        return {
+            text: `Out of credits after ${done}`,
+            copy: copy("growth.server.runs.outOfCredits", { done }),
+        };
+    }
+    if (summary?.unresearched) {
+        const count = String(summary.unresearched);
+        return {
+            text: `${count} could not be researched`,
+            copy: copy("growth.server.runs.unresearched", { count }),
+        };
+    }
+    if (summary?.gateRejections) {
+        const count = String(summary.gateRejections);
+        return {
+            text: `${count} failed grounding`,
+            copy: copy("growth.server.runs.failedGrounding", { count }),
+        };
+    }
+    return null;
+}
+
+/** The reader's-language version of an error the host wrote on the row (`RUN_ERRORS`). */
+function runErrorCopy(message: string | null): Copy | undefined {
+    switch (message) {
+        case RUN_ERRORS.neverStarted:
+            return copy("growth.server.runs.errorNeverStarted");
+        case RUN_ERRORS.stoppedResponding:
+            return copy("growth.server.runs.errorStoppedResponding");
+        case RUN_ERRORS.notQueued:
+            return copy("growth.server.runs.errorNotQueued");
+        case RUN_ERRORS.tooLong:
+            return copy("growth.server.runs.errorTooLong");
+        case RUN_ERRORS.couldNotStart:
+            return copy("growth.server.runs.errorCouldNotStart");
+        default:
+            return undefined;
+    }
 }
 
 export function latestCompleted(runs: RunRecord[]): RunRecord | null {

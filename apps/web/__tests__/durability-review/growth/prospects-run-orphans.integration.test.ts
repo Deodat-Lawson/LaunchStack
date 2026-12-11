@@ -139,7 +139,9 @@ describeReviewDb("Growth review: Prospects runs always end", () => {
                 await GET_RUN(new NextRequest(`http://localhost/api/prospects/runs/${id}`), {
                     params: Promise.resolve({ id }),
                 })
-            ).json()) as { run: { status: string; errorMessage: string | null; errorCopy?: unknown } }
+            ).json()) as {
+                run: { status: string; errorMessage: string | null; errorCopy?: unknown };
+            }
         ).run;
     const listRuns = async (programId: string) =>
         (

@@ -14,7 +14,11 @@ import {
     type StoredFit,
 } from "@launchstack/pipelines/accelerators";
 import type { OrgProfile } from "@launchstack/pipelines/proposals";
-import type { SchedulerChildTask, SchedulerRunWithChildren } from "@launchstack/scheduler";
+import {
+    SchedulerJobBusyError,
+    type SchedulerChildTask,
+    type SchedulerRunWithChildren,
+} from "@launchstack/scheduler";
 
 import type * as MockRequireWorkspaceContext from "../../../../__tests__/helpers/mock-require-workspace-context";
 import { makeWorkspaceContext } from "../../../../__tests__/helpers/workspace-context";
@@ -61,16 +65,15 @@ jest.mock("@launchstack/pipelines/proposals/db", () => ({
     loadOrgProfile: (...args: unknown[]) => mockProfile(...args),
 }));
 /** The scheduler as a subapp sees it: jobs and runs of the workspace it names. */
-const mockJobs = { list: jest.fn(), create: jest.fn(), runNow: jest.fn() };
+const mockJobs = { create: jest.fn(), runNow: jest.fn() };
 const mockRuns = { get: jest.fn() };
 jest.mock("~/server/scheduler", () => ({
     getScheduler: () => ({ jobs: mockJobs, runs: mockRuns }),
 }));
-const mockLock = jest.fn();
+/** Score holds no transaction of its own across the scheduler's calls (review finding A1). */
+const mockTransaction = jest.fn();
 jest.mock("~/server/db", () => ({
-    db: {
-        transaction: (work: (tx: unknown) => Promise<unknown>) => work({ execute: mockLock }),
-    },
+    db: { transaction: (...args: unknown[]) => mockTransaction(...args) },
 }));
 jest.mock("~/server/workspace-models/scope", () => ({
     withWorkspaceChatModels: (_companyId: bigint, _feature: string, work: () => Promise<unknown>) =>
@@ -180,7 +183,6 @@ beforeEach(() => {
     mockMatches.mockResolvedValue({});
     mockProfile.mockResolvedValue(profile);
     mockSharedScope.mockResolvedValue(SHARED_SCOPE);
-    mockJobs.list.mockResolvedValue([]);
     mockJobs.create.mockResolvedValue({ id: 7 });
     mockJobs.runNow.mockResolvedValue({ run: schedulerRun(), created: true });
     mockRuns.get.mockResolvedValue(schedulerRun());
@@ -576,30 +578,21 @@ describe("matching access and admission", () => {
         expect(mockJobs.create.mock.calls[1]![0].jobKey).not.toBe(created.jobKey);
     });
 
-    it("checks for a live run under a per-company lock, before creating the job", async () => {
-        const order: string[] = [];
-        mockLock.mockImplementation(async () => order.push("lock"));
-        mockJobs.list.mockImplementation(async () => {
-            order.push("list");
-            return [];
-        });
-        mockJobs.create.mockImplementation(async () => {
-            order.push("create");
-            return { id: 7 };
-        });
-        await post({ programIds: [program.id] });
-        expect(order).toEqual(["lock", "list", "create"]);
-        expect(mockJobs.list).toHaveBeenCalledWith(
-            expect.objectContaining({ companyId: 9n, subapp: "accelerators", status: "active" })
-        );
+    it("leaves one-live-run to the scheduler: an exclusive job, and no transaction held around it", async () => {
+        const response = await post({ programIds: [program.id] });
+        expect(response.status).toBe(200);
+        expect(mockJobs.create).toHaveBeenCalledWith(expect.objectContaining({ exclusive: true }));
+        expect(mockTransaction).not.toHaveBeenCalled();
     });
 
     it("does not start another scoring run while one is live", async () => {
-        mockJobs.list.mockResolvedValue([{ id: 6 }]);
+        mockJobs.create.mockRejectedValue(
+            new SchedulerJobBusyError("accelerators", "fit-score", 6)
+        );
         const response = await post({ programIds: [program.id] });
         expect(response.status).toBe(409);
         expect(await response.json()).toMatchObject({ code: "run_in_progress" });
-        expect(mockJobs.create).not.toHaveBeenCalled();
+        expect(mockJobs.runNow).not.toHaveBeenCalled();
     });
 
     it("lets a member who cannot see a private file score, from what the whole company can read", async () => {

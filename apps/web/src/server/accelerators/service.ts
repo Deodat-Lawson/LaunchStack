@@ -1,5 +1,3 @@
-import { sql } from "drizzle-orm";
-
 import {
     AcceleratorError,
     hashProfile,
@@ -9,12 +7,11 @@ import {
 } from "@launchstack/pipelines/accelerators";
 import { listCatalogue, listCompanyMatches } from "@launchstack/pipelines/accelerators/db";
 import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
-import type { SchedulerRunWithChildren } from "@launchstack/scheduler";
+import { SchedulerJobBusyError, type SchedulerRunWithChildren } from "@launchstack/scheduler";
 
 import type { AcceleratorRunView, AcceleratorsHome } from "~/app/employer/tools/accelerators/api";
 
 import type { WorkspaceContext } from "~/lib/require-workspace-context";
-import { db } from "~/server/db";
 import { getScheduler } from "~/server/scheduler";
 
 import { companySharedScope } from "./access";
@@ -155,28 +152,18 @@ export async function matchPrograms(
         }
     }
 
+    // No transaction here: each scheduler call takes and returns its own
+    // connection, and the publish to Inngest runs after its commit holding
+    // none. (Holding a pooled transaction across those calls let ten
+    // overlapping clicks take every connection and wait on each other.)
     const scheduler = getScheduler();
-    const runId = await db.transaction(async tx => {
-        // Held until the job exists, so two requests cannot both find no live run.
-        await tx.execute(
-            sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accelerators.match:${member.companyId.toString()}`}, 0))`
-        );
-        // A one-time job stays active until its run has ended.
-        const live = await scheduler.jobs.list({
-            companyId: member.companyId,
-            subapp: FIT_SCORE_SUBAPP,
-            status: "active",
-            limit: 1,
-        });
-        if (live.length) {
-            throw new AcceleratorError(
-                "A scoring run is already in progress",
-                409,
-                "run_in_progress"
-            );
-        }
-        const at = new Date();
-        const job = await scheduler.jobs.create({
+    const at = new Date();
+    // `exclusive`: the scheduler refuses a second active job of this
+    // workflow in the same transaction that inserts it, so of any number
+    // of overlapping clicks exactly one starts a run. A one-time job stays
+    // active until its run has ended.
+    const job = await scheduler.jobs
+        .create({
             companyId: member.companyId,
             subapp: FIT_SCORE_SUBAPP,
             workflow: FIT_SCORE_WORKFLOW,
@@ -186,11 +173,22 @@ export async function matchPrograms(
             jobKey: `fit-score:${crypto.randomUUID()}`,
             allowPartialResults: true,
             createdBy: member.authUserId,
+            exclusive: true,
+        })
+        .catch((error: unknown) => {
+            if (error instanceof SchedulerJobBusyError) {
+                throw new AcceleratorError(
+                    "A scoring run is already in progress",
+                    409,
+                    "run_in_progress"
+                );
+            }
+            throw error;
         });
-        const { run } = await scheduler.jobs.runNow(member.companyId, job.id, { at });
-        return run.id;
-    });
-    return loadAcceleratorRun(member, String(runId));
+    // Should this fail, the job is still due at `at` and the worker's tick
+    // starts it in the same slot.
+    const { run } = await scheduler.jobs.runNow(member.companyId, job.id, { at });
+    return loadAcceleratorRun(member, String(run.id));
 }
 
 export async function loadAcceleratorRun(

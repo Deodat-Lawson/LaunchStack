@@ -35,8 +35,35 @@ export interface Db {
  * this directly; inside the monorepo, apps/web reaches it through
  * createEngine + getEngine().
  */
+export const DEFAULT_STATEMENT_TIMEOUT_MS = 120_000;
+export const DEFAULT_IDLE_IN_TRANSACTION_TIMEOUT_MS = 60_000;
+
+function timeoutSetting(value: number | undefined, fallback: number, name: string): number {
+    const ms = value ?? fallback;
+    if (!Number.isSafeInteger(ms) || ms < 0) {
+        throw new Error(`[@launchstack/store] ${name} must be a whole number of ms, 0 or more`);
+    }
+    return ms;
+}
+
 export function createDb(config: DbConfig): Db {
-    const client = postgres(config.url, { max: config.maxConnections ?? 10 });
+    const client = postgres(config.url, {
+        max: config.maxConnections ?? 10,
+        // Sent as startup parameters, so they hold for every session in the
+        // pool from its first statement.
+        connection: {
+            statement_timeout: timeoutSetting(
+                config.statementTimeoutMs,
+                DEFAULT_STATEMENT_TIMEOUT_MS,
+                "statementTimeoutMs"
+            ),
+            idle_in_transaction_session_timeout: timeoutSetting(
+                config.idleInTransactionTimeoutMs,
+                DEFAULT_IDLE_IN_TRANSACTION_TIMEOUT_MS,
+                "idleInTransactionTimeoutMs"
+            ),
+        },
+    });
     const db = drizzle(client, { schema });
     return {
         db,

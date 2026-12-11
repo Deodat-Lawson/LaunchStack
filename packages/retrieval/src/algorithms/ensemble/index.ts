@@ -7,8 +7,14 @@ export {
     documentEnsembleSearch,
     companyEnsembleSearch,
     multiDocEnsembleSearch,
-    mergeSiblingChunks,
 } from "./ensemble";
+
+export {
+    fuseRankedLists,
+    PassageFusionRetriever,
+    type PassageFusionRetrieverFields,
+    type PieceCredit,
+} from "./fusion";
 
 export {
     configureEnsemble,

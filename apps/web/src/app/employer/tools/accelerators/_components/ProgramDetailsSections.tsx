@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import type { TagFacet } from "@launchstack/pipelines/accelerators/intelligence";
 
 import MarkdownMessage from "~/app/_components/MarkdownMessage";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { cn } from "~/lib/utils";
@@ -347,11 +348,19 @@ const NARRATIVE_CLAMP = 320;
 /** Who the Program is for: the first lines, the rest on request. */
 function AudienceNarrative({ details }: { details: ProgramDetails | undefined }) {
     const t = useTranslations("accelerators.overview");
+    const tp = useTranslations("accelerators.program");
     const [expanded, setExpanded] = useState(false);
-    const text = publishedValue(details?.audience.narrative);
+    const narrative = details?.audience.narrative;
+    const text = publishedValue(narrative);
     const long = (text?.length ?? 0) > NARRATIVE_CLAMP;
     return (
         <div className="space-y-1">
+            {/* readableNarrative drops the "AI-written interpretation" lead-in; this says it instead. */}
+            {text !== null && narrative?.claim === "interpretation" && (
+                <Badge role="note" variant="outline" className="text-ink-3 font-normal">
+                    {tp("interpretation")}
+                </Badge>
+            )}
             <div
                 className={cn(
                     "text-ink-2 text-sm leading-relaxed",

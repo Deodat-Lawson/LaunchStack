@@ -79,7 +79,13 @@ describe("Program intelligence contract", () => {
         expect(speedrun!.batches.residencyEnd.state).toBe("conflicting");
         expect(speedrun!.batches.residencyEnd.value).toBeNull();
         expect(speedrun!.batches.cycles.map(cycle => cycle.id)).toEqual(["sr008", "sr009"]);
-        expect(speedrun!.batches.cycles[1]!.announcedDeadline.value).toBeNull();
+        // No SR009 deadline is published; the FAQ's rolling review is the only timing fact.
+        expect(speedrun!.batches.cycles[1]!.announcedDeadline.value).toEqual({
+            at: null,
+            dateOnly: null,
+            timezone: null,
+            rolling: true,
+        });
         expect(speedrun!.batches.nextDeadline.value).toBe("2026-11-01T23:59:00-08:00");
         expect(speedrun!.portfolio.state).toBe("unavailable");
         expect(speedrun!.selectivity.value).toBeNull();

@@ -40,19 +40,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["homepage"],
-      "form": {
-        "id": "startx-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://web.startx.com/",
-        "checkedAt": "2026-10-27T00:25:00.000Z",
-        "supported": false,
-        "limitations": [
-          "The application questions were not opened. No account was created, no terms were accepted, and nothing was submitted. Fields stay empty and Start Application stays blocked.",
-          "\"Apply to StartX Fellows by Nov 1\" has no year, clock, or timezone. deadlineAt and dateOnly stay empty. The page's $200K fundraising banner is a donation campaign and is not an accelerator investment."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["homepage"]
     }
   ],
   "schemaVersion": 2

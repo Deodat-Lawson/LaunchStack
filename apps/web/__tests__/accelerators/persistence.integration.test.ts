@@ -282,7 +282,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             draft: "Private historical answer",
             revision: 4,
             status: "edited",
-            formField: program.cycles[0]!.form?.fields[0] ?? null,
+            formField: { key: "private-answer", question: "Private historical question" },
         });
         return { applicationId, sectionId };
     }
@@ -307,27 +307,18 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         return { accounts, transactions };
     }
 
-    it("imports a discovery Program with no Form while retaining its sourced preview and hash", async () => {
-        const discovery = CatalogueProgramSchema.parse({
-            ...program,
-            cycles: program.cycles.map(({ form: _form, ...cycle }) => cycle),
-        });
-        expect(await importCatalogue([discovery])).toEqual({
-            inserted: 0,
-            updated: 1,
-            unchanged: 0,
-        });
-        expect(await importCatalogue([discovery])).toEqual({
+    it("re-imports an unchanged Program idempotently and previews it as stored", async () => {
+        expect(await importCatalogue([program])).toEqual({
             inserted: 0,
             updated: 0,
             unchanged: 1,
         });
         expect(await getCatalogueProgram(program.id)).toEqual({
-            program: discovery,
-            contentHash: hashValue(discovery),
+            program,
+            contentHash: hashValue(program),
         });
         const preview = await loadAcceleratorProgram(member(), program.id);
-        expect(preview.program).toEqual(discovery);
+        expect(preview.program).toEqual(program);
         expect(preview.program.cycles[0]).not.toHaveProperty("form");
         expect(preview).toMatchObject({ fit: null, freshness: { status: "not_assessed" } });
     });

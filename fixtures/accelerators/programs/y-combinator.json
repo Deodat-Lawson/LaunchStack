@@ -161,21 +161,7 @@
       "deadlineAt": null,
       "deadlineTimezone": "America/Los_Angeles",
       "rolling": false,
-      "sourceIds": ["yc-apply-cycle"],
-      "form": {
-        "id": "yc-w2027-application",
-        "status": "unavailable",
-        "sourceUrl": "https://apply.ycombinator.com/home",
-        "checkedAt": "2026-10-25T07:43:02.304Z",
-        "supported": false,
-        "limitations": [
-          "Anonymous access to https://apply.ycombinator.com/home redirected to https://account.ycombinator.com/?continue=https%3A%2F%2Fapply.ycombinator.com%2Fhome. The page says 'Log in or sign up to access the YC Application'. The timestamp records this access check, not a review of the live Form behind login. No account was created, no sign-in was attempted, and no application or external agreement was submitted.",
-          "The complete current Winter 2027 Form could not be checked publicly. Its exact questions, order, required flags, choice options, limits, founder subforms, and conditional structure remain unconfirmed. Fields are intentionally empty; Start Application must remain blocked. A current official public blank Form/export or an authorized user-supplied blank export with constraints is needed, not credentials or private applicant answers.",
-          "The official howtoapply page is narrative guidance and links a Summer 2007 example. The official video page publishes only part of the application requirements. Neither establishes the complete current Winter 2027 Form, so neither was converted into an approximate checked Form.",
-          "The official application page states Winter 2027 and November 2 at 8pm PT but does not explicitly state the deadline's calendar year. deadlineAt stays null; America/Los_Angeles records the stated Pacific Time context without inventing an instant. This is an on-time deadline, not evidence that applications close afterward: the page says late applications are still considered without a promised response date."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["yc-apply-cycle"]
     }
   ]
 }

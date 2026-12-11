@@ -47,19 +47,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["flagship"],
-      "form": {
-        "id": "alchemist-flagship-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://www.alchemist.vc/apply",
-        "checkedAt": "2026-10-27T00:25:00.000Z",
-        "supported": false,
-        "limitations": [
-          "The apply page was retrieved and its visible text was navigation plus \"Apply Now\". No application questions, options, or limits were in that text. Nothing was submitted. Fields stay empty and Start Application stays blocked.",
-          "Chicago, Doha, and Japan are listed as separate programs and were not opened. No flagship deadline was published on the pages that were read."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["flagship"]
     }
   ],
   "schemaVersion": 2

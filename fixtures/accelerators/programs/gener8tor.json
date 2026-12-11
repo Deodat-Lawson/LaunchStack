@@ -40,19 +40,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["investment"],
-      "form": {
-        "id": "gener8tor-investment-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://www.gener8tor.com/investment-accelerators",
-        "checkedAt": "2026-10-27T00:25:00.000Z",
-        "supported": false,
-        "limitations": [
-          "The page lists many city and vertical programs and tells the reader to apply to the one that fits. Those applications were not opened, so there is no single Form. Fields stay empty and Start Application stays blocked.",
-          "No deadline was published on this overview. The $100K figure is the overview's figure and was not re-checked on each city page."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["investment"]
     }
   ],
   "schemaVersion": 2

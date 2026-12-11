@@ -502,7 +502,6 @@ function assembleProgram(
     }
 
     const cycles = program.cycles.map(cycle => {
-        const limitation = cycle.form?.limitations.join("\n") ?? "";
         const cited = cycle.sourceIds.filter(id => byId.has(id));
         if (cycle.deadlineAt) {
             return {
@@ -550,7 +549,7 @@ function assembleProgram(
             };
         }
         const citedText = cited.map(id => byId.get(id)?.excerpt ?? "").join("\n");
-        if (noDeadline(`${limitation}\n${citedText}`)) {
+        if (noDeadline(citedText)) {
             return {
                 id: cycle.id,
                 label: cycle.label,

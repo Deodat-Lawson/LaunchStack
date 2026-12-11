@@ -8,7 +8,6 @@ import {
     Loader2,
     Search,
 } from "lucide-react";
-import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -26,7 +25,7 @@ import { useErrorText } from "~/lib/tools/errorText";
 import { cn } from "~/lib/utils";
 
 import type { ProgramView, TrackerOpportunity, TrackerPriority, TrackerStatus } from "../api";
-import { Notice } from "../_components/ProgramFacts";
+import { Notice, ProgramLogo } from "../_components/ProgramFacts";
 import { OpportunityEditor } from "../_components/TrackerControls";
 import { useAccelerators } from "../_lib/context";
 import { programPath } from "../_lib/screens";
@@ -281,13 +280,7 @@ export function TrackerScreen() {
                             <SheetHeader className="border-line border-b">
                                 <div className="flex items-center gap-3">
                                     {openView && (
-                                        <Image
-                                            src={openView.program.logo.path}
-                                            alt=""
-                                            width={36}
-                                            height={36}
-                                            className="size-9 rounded-lg bg-[var(--paper-panel)] object-contain p-1"
-                                        />
+                                        <ProgramLogo program={openView.program} size="sm" />
                                     )}
                                     <div className="min-w-0">
                                         <SheetTitle className="truncate">
@@ -400,15 +393,9 @@ function ApplicationRow({
                 className={`${ROW_GRID} hover:bg-panel-2 focus-visible:ring-brand/50 w-full py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset`}
             >
                 {view ? (
-                    <Image
-                        src={view.program.logo.path}
-                        alt=""
-                        width={32}
-                        height={32}
-                        className="size-8 rounded-md bg-[var(--paper-panel)] object-contain p-0.5"
-                    />
+                    <ProgramLogo program={view.program} size="sm" />
                 ) : (
-                    <span className="size-8" />
+                    <span className="size-9" />
                 )}
                 <span className="min-w-0">
                     <span className="text-ink block truncate text-sm font-medium">

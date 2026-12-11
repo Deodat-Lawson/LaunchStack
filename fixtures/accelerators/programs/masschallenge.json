@@ -40,19 +40,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["accelerators"],
-      "form": {
-        "id": "masschallenge-accelerators-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://masschallenge.org/our-accelerators/",
-        "checkedAt": "2026-10-27T00:25:00.000Z",
-        "supported": false,
-        "limitations": [
-          "The application questions were not opened. No account was created, no terms were accepted, and nothing was submitted. Fields stay empty and Start Application stays blocked.",
-          "The page lists more than one accelerator. They were not split into separate Forms, and no per-program deadline was published in the text that was kept. Placeholder lines reading \"Short one liner description here\" were ignored."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["accelerators"]
     }
   ],
   "schemaVersion": 2

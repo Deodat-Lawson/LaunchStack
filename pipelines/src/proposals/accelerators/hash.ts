@@ -30,6 +30,7 @@ export function hashValue(value: unknown): string {
  * `builtAt`, which must not make every saved result out of date.
  */
 export function hashProfile(profile: OrgProfile): string {
-    const { builtAt: _builtAt, ...content } = profile;
-    return hashValue(content);
+    return hashValue(
+        Object.fromEntries(Object.entries(profile).filter(([key]) => key !== "builtAt"))
+    );
 }

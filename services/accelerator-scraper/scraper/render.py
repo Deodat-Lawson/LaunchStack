@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import USER_AGENT, iso
 from .cache import HttpCache
-from .net import Fetcher
+from .net import Fetcher, ensure_public
 
 _LOCK = threading.Lock()
 _MISSING: bool | None = None
@@ -47,6 +47,20 @@ def rendered_html(
     return html, gap
 
 
+def _guard_route(route):
+    """Abort anything that is not http(s) to a public host. The same rule as Fetcher.get."""
+    try:
+        ensure_public(route.request.url)
+    except Exception:
+        route.abort()
+        return
+    route.continue_()
+
+
+def _install_guard(page):
+    page.route("**/*", _guard_route)
+
+
 def _rendered_fresh(cached: dict, max_age: timedelta | None, now: datetime) -> bool:
     stamp = cached.get("renderedAt")
     if not stamp:
@@ -71,6 +85,7 @@ def _render(url: str) -> tuple[str | None, str | None]:
                 browser = playwright.chromium.launch(headless=True)
                 try:
                     page = browser.new_page()
+                    _install_guard(page)
                     page.goto(url, wait_until="domcontentloaded", timeout=20000)
                     page.wait_for_timeout(400)
                     return page.content(), None
@@ -94,6 +109,7 @@ def browser_fetch(url: str) -> tuple[str, bytes, str]:
             browser = playwright.chromium.launch(headless=True)
             try:
                 page = browser.new_page(user_agent=USER_AGENT)
+                _install_guard(page)
                 response = page.goto(url, wait_until="domcontentloaded", timeout=25000)
                 if response is None:
                     raise RuntimeError("no response")

@@ -22,7 +22,7 @@ from .parse import Page
 from .quotes import read
 from .records import write_if_changed
 from .tags import alias_pattern
-from .text import clip
+from .text import bot_wall, clip
 
 MAX_PAGES = 20
 # Posts and listings report on a Program rather than state its terms; a few are read for
@@ -68,13 +68,26 @@ def _empty_checks(program: dict, now: datetime, pages: list[str]) -> dict:
     }
 
 
+def _http_same_site(url: str, seeds: list[str]) -> bool:
+    """Sitemap documents and their locs stay on the seed site, and only over http(s)."""
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return False
+    return same_site(url, seeds)
+
+
 def _sitemap_candidates(fetcher: Fetcher, origin: str, seeds: list[str]) -> list[tuple[str, str]]:
-    queue = [origin + "/sitemap.xml"]
+    queue = []
+    own = origin + "/sitemap.xml"
+    if _http_same_site(own, seeds):
+        queue.append(own)
     try:
         robots = fetcher.get(origin + "/robots.txt", attempts=1).text()
         for line in robots.splitlines():
             if line.lower().startswith("sitemap:"):
-                queue.append(line.split(":", 1)[1].strip())
+                candidate = line.split(":", 1)[1].strip()
+                if _http_same_site(candidate, seeds):
+                    queue.append(candidate)
     except Exception:
         pass
     found: list[tuple[str, str]] = []
@@ -90,12 +103,13 @@ def _sitemap_candidates(fetcher: Fetcher, origin: str, seeds: list[str]) -> list
             continue
         locs = [item.strip() for item in LOC.findall(body)]
         if "<sitemapindex" in body[:800].lower() or any(item.lower().endswith(".xml") for item in locs[:3]):
-            queue.extend(item for item in locs if item.lower().endswith(".xml"))
+            queue.extend(item for item in locs if item.lower().endswith(".xml") and _http_same_site(item, seeds))
             continue
         for loc in locs:
-            kind = classify(loc, "")
-            if kind != "other" and same_site(loc, seeds):
-                found.append((loc.split("#")[0], kind))
+            cleaned = loc.split("#")[0]
+            kind = classify(cleaned, "")
+            if kind != "other" and _http_same_site(cleaned, seeds):
+                found.append((cleaned, kind))
     return found
 
 
@@ -111,6 +125,15 @@ def enrich(program: dict, fetcher: Fetcher, now: datetime) -> tuple[dict | None,
     except Exception as error:
         discovery["pages"].append(
             {"url": home_url, "page": "details", "anchor": "", "fetched": False, "blocked": blocked_reason(error), "origin": "official"}
+        )
+        if (CHECKS / f"{program['id']}.json").exists():
+            return None, discovery
+        return _empty_checks(program, now, []), discovery
+    # A 200 bot wall is not the Program's page. Replacing the checks with it would erase
+    # the last real read, the same way the quote pass keeps the stored excerpt.
+    if bot_wall(home.visible()):
+        discovery["pages"].append(
+            {"url": home_url, "page": "details", "anchor": "", "fetched": False, "blocked": "bot_wall", "origin": "official"}
         )
         if (CHECKS / f"{program['id']}.json").exists():
             return None, discovery

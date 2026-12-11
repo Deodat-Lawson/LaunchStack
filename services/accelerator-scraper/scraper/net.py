@@ -2,25 +2,79 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
+import socket
 import ssl
 import threading
 import time
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 
 from . import CACHE, USER_AGENT
 from .cache import HttpCache
-from .parse import Page
 
 HOST_DELAY_SECONDS = 1.0
 MAX_CRAWL_DELAY_SECONDS = 30.0
 MAX_RETRY_AFTER_SECONDS = 60.0
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 PAGE_BYTES = 8_000_000
+
+
+def ensure_public(url: str) -> None:
+    """Raise URLError unless url is http(s) and every resolved address is public.
+
+    Loopback, private, link-local (including 169.254.169.254), multicast, reserved,
+    unspecified, and the IPv4-mapped form of any of those are refused. A refusal's
+    reason is ``blocked: private address`` or ``blocked: unsupported scheme``.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise URLError("blocked: unsupported scheme")
+    host = parsed.hostname
+    if not host:
+        raise URLError("blocked: private address")
+    try:
+        port = parsed.port
+    except ValueError as error:
+        raise URLError("blocked: private address") from error
+    if port is None:
+        port = 443 if parsed.scheme == "https" else 80
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as error:
+        raise URLError(error) from error
+    if not infos or any(_address_blocked(info[4][0]) for info in infos):
+        raise URLError("blocked: private address")
+
+
+def _address_blocked(raw: str) -> bool:
+    """True for a non-public address. IPv4-mapped IPv6 is judged as the IPv4 address."""
+    try:
+        ip = ipaddress.ip_address(raw.split("%", 1)[0])
+    except ValueError:
+        return True
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return bool(
+        ip.is_loopback
+        or ip.is_private
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+class PublicRedirectHandler(HTTPRedirectHandler):
+    """Check each redirect hop the same way as the URL that started the fetch."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        ensure_public(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def robots_policy(status: int | None) -> str:
@@ -58,6 +112,10 @@ class Fetcher:
     allows it (RFC 9309). A site whose certificate chain Python cannot complete is read through
     headless Chromium, which still verifies the certificate. Responses are cached on disk with
     ETag and Last-Modified so a second run reuses the same bytes.
+
+    Only http and https are fetched, and only when every address the host resolves to is
+    public. Each redirect hop is checked again. A blocked URL fails like a page that could
+    not be reached.
     """
 
     def __init__(self, delay: float = HOST_DELAY_SECONDS, cache: HttpCache | None = None) -> None:
@@ -69,6 +127,7 @@ class Fetcher:
         self.robots: dict[str, RobotFileParser] = {}
         self.robots_failed: dict[str, str] = {}
         self.context = ssl.create_default_context()
+        self.opener = build_opener(HTTPSHandler(context=self.context), PublicRedirectHandler)
 
     def host_lock(self, host: str) -> threading.Lock:
         with self.lock:
@@ -95,6 +154,7 @@ class Fetcher:
         return headers
 
     def get(self, url: str, attempts: int = 3, max_bytes: int = PAGE_BYTES) -> Response:
+        ensure_public(url)
         host = urlparse(url).netloc.lower()
         cached = self.cache.load(url)
         for attempt in range(attempts):
@@ -105,7 +165,7 @@ class Fetcher:
                     time.sleep(wait)
                 try:
                     request = Request(url, headers=self._conditional_headers(cached))
-                    with urlopen(request, timeout=25, context=self.context) as response:
+                    with self.opener.open(request, timeout=25) as response:
                         body = response.read(max_bytes)
                         content_type = response.headers.get("Content-Type", "")
                         etag = response.headers.get("ETag")
@@ -115,9 +175,6 @@ class Fetcher:
                         # 304 replay the cut page as if it were complete.
                         if len(body) >= max_bytes:
                             return Response(final, body, content_type, truncated=True)
-                        if cached and _same_visible(cached["body"], cached.get("content_type", ""), body, content_type):
-                            self.cache.store(url, cached["body"], cached.get("content_type", content_type), etag, modified, cached.get("final_url", final))
-                            return Response(cached.get("final_url", final), cached["body"], cached.get("content_type", content_type))
                         self.cache.store(url, body, content_type, etag, modified, final)
                         return Response(final, body, content_type)
                 except HTTPError as error:
@@ -129,6 +186,8 @@ class Fetcher:
                     if retry_after.isdigit():
                         backoff = min(float(retry_after), MAX_RETRY_AFTER_SECONDS)
                 except URLError as error:
+                    if isinstance(error.reason, str) and error.reason.startswith("blocked:"):
+                        raise
                     if isinstance(error.reason, ssl.SSLCertVerificationError):
                         return self._verified_by_browser(url, max_bytes)
                     if attempt == attempts - 1:
@@ -179,34 +238,6 @@ class Fetcher:
                 raise RobotsUnavailable(self.robots_failed[origin] + ". The page was not fetched.")
             raise PermissionError("robots.txt disallows this URL")
         return self.get(url, attempts=attempts, max_bytes=max_bytes)
-
-
-def _same_visible(previous: bytes, previous_type: str, new: bytes, new_type: str) -> bool:
-    """Same bytes, or the same visible text. Script nonces must not churn a warm cache."""
-    if previous == new:
-        return True
-    if _binary(previous_type) or _binary(new_type) or _binary_body(previous) or _binary_body(new):
-        return False
-    old = Page.read("https://cache.invalid/", _decode(previous, previous_type)).visible()
-    fresh = Page.read("https://cache.invalid/", _decode(new, new_type)).visible()
-    return bool(old) and old == fresh
-
-
-def _binary(content_type: str) -> bool:
-    lowered = (content_type or "").lower()
-    return lowered.startswith("image/") or "octet-stream" in lowered or "pdf" in lowered
-
-
-def _binary_body(body: bytes) -> bool:
-    return body.startswith((b"\x89PNG", b"\xff\xd8", b"GIF8", b"%PDF", b"RIFF"))
-
-
-def _decode(body: bytes, content_type: str) -> str:
-    match = re.search(r"charset=([\w-]+)", content_type or "", re.I)
-    try:
-        return body.decode(match.group(1) if match else "utf-8", "replace")
-    except LookupError:
-        return body.decode("utf-8", "replace")
 
 
 def unreachable(error: Exception) -> tuple[str, str]:

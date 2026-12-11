@@ -1,7 +1,7 @@
 """On-disk HTTP cache. Conditional requests use ETag and Last-Modified.
 
-A warm cache keeps reruns cheap. When a revalidated body has the same visible
-text as the stored body, the stored body is kept so extraction stays stable.
+A warm cache keeps reruns cheap. A changed response always replaces the stored
+body with its new validators; unchanged records are not rewritten downstream.
 """
 
 from __future__ import annotations

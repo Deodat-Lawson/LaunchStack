@@ -1,0 +1,5 @@
+{
+  "title": "What do you need to get done?",
+  "lede": "Each job is a line through the apps that do it. Pick one and follow it, stop by stop.",
+  "stops": "{n, plural, one {# stop} other {# stops}}"
+}

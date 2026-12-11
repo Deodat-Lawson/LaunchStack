@@ -1,0 +1,46 @@
+{
+  "groups": {
+    "start": "入门",
+    "configure": "配置",
+    "operate": "运维"
+  },
+  "main": {
+    "title": "部署你的工作区"
+  },
+  "docker": {
+    "title": "本地 Docker 部署"
+  },
+  "production": {
+    "title": "用 Compose 部署到生产环境"
+  },
+  "local-dev": {
+    "title": "本地开发"
+  },
+  "ai-providers": {
+    "title": "对话与嵌入模型"
+  },
+  "storage": {
+    "title": "文件与对象存储"
+  },
+  "auth": {
+    "title": "账户与访问权限"
+  },
+  "workers": {
+    "title": "Worker 与定时任务"
+  },
+  "processing": {
+    "title": "文档、音频与编辑"
+  },
+  "connections": {
+    "title": "工作区连接"
+  },
+  "capabilities": {
+    "title": "搜索、图像与营销活动"
+  },
+  "operations": {
+    "title": "健康检查、更新与备份"
+  },
+  "vercel": {
+    "title": "Vercel 与分离部署"
+  }
+}

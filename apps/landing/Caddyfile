@@ -10,7 +10,9 @@
 #
 #   /pricing             pricing.html (the export writes <route>.html)
 #   /deployment/storage  deployment/storage.html
+#   /zh-CN/pricing       zh-CN/pricing.html (the Chinese site, the same paths under /zh-CN)
 #   /pricing/            308 to /pricing (canonical URLs have no trailing slash)
+#   /zh-CN/anything-else zh-CN/not-found.html with status 404 (the Chinese 404)
 #   anything else        404.html with status 404
 {
 	# Nothing reloads or inspects this server, and it holds no certificates:
@@ -38,9 +40,16 @@
 	# never changes meaning. Everything else is revalidated on every use: a
 	# deploy replaces the HTML and the hashed files it points at together, and
 	# a page cached from the previous build would ask for files that are gone.
+	# The icon sprite is asked for by an address that carries a hash of its
+	# content (/icons.svg?v=…), so it is cached for good too.
+	@sprite {
+		path /icons.svg
+		query v=*
+	}
 	route {
 		header Cache-Control "public, max-age=0, must-revalidate"
 		header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
+		header @sprite Cache-Control "public, max-age=31536000, immutable"
 	}
 
 	# The export writes each Open Graph card without a file extension
@@ -57,19 +66,28 @@
 	@trailingSlash path_regexp slash ^((?:/[A-Za-z0-9._~-]+)+)/$
 	redir @trailingSlash {re.slash.1}{?query} 308
 
-	# The not-found page is only ever the answer to something that is missing,
-	# never a page of its own with status 200.
-	@notFoundPage path /404 /404.html
+	# The not-found pages are only ever the answer to something that is
+	# missing, never pages of their own with status 200.
+	@notFoundPage path /404 /404.html /zh-CN/not-found /zh-CN/not-found.html
 	error @notFoundPage 404
 
 	try_files {path} {path}.html
 	file_server
 
 	# An error is never cached as if it were the file that was asked for, and
-	# anything missing gets the exported 404 page.
+	# anything missing gets the exported 404 page: the Chinese one under
+	# /zh-CN, the English one everywhere else.
 	handle_errors {
 		header Cache-Control "public, max-age=0, must-revalidate"
 		encode zstd gzip
+		@notFoundZh {
+			expression `{err.status_code} == 404`
+			path /zh-CN /zh-CN/*
+		}
+		handle @notFoundZh {
+			rewrite * /zh-CN/not-found.html
+			file_server
+		}
 		@notFound `{err.status_code} == 404`
 		handle @notFound {
 			rewrite * /404.html

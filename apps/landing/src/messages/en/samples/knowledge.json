@@ -1,0 +1,165 @@
+{
+  "app": {
+    "title": "Knowledge",
+    "heading": "Everything this workspace can reason over",
+    "addKnowledge": "Add knowledge"
+  },
+  "queue": {
+    "title": "In progress",
+    "running": "Running now",
+    "waiting": "Waiting",
+    "attention": "Needs attention",
+    "stopped": "Stopped while reading"
+  },
+  "folders": {
+    "customers": "Customers",
+    "interviews": "Interviews",
+    "product": "Product",
+    "launchPlan": "Launch plan",
+    "finance": "Finance",
+    "boardUpdates": "Board updates",
+    "designPartners": "Design partners",
+    "drafts": "Drafts"
+  },
+  "sections": {
+    "workspace": "Workspace",
+    "shared": "Shared",
+    "private": "Private"
+  },
+  "types": {
+    "doc": "File",
+    "audio": "Audio",
+    "video": "Video",
+    "web": "Website",
+    "youtube": "YouTube",
+    "mindmap": "Mindmap",
+    "gmail": "Gmail",
+    "notion": "Notion"
+  },
+  "when": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "days2": "2 days ago",
+    "days3": "3 days ago",
+    "days4": "4 days ago",
+    "monday": "Monday",
+    "lastWeek": "Last week",
+    "weeks3": "3 weeks ago"
+  },
+  "list": {
+    "type": "Type",
+    "allTypes": "All types",
+    "count": "{where} · {count, plural, one {# file} other {# files}}",
+    "empty": "Nothing matches those filters",
+    "select": "Select {name}",
+    "deselect": "Deselect {name}",
+    "actionsFor": "Actions for {title}",
+    "selected": "{count} selected",
+    "ask": "Ask about these",
+    "askNote": "In the app, this opens Chat to ask about the files you picked.",
+    "extract": "Extract fields",
+    "extractNote": "In the app, this starts a new Extract table with {count, plural, one {this document} other {these # documents}} as its rows.",
+    "clear": "Clear"
+  },
+  "menu": {
+    "open": "Open",
+    "reembed": "Re-embed",
+    "share": "Share…",
+    "shareNote": "In the app, this opens the file’s sharing: people, groups and a public link."
+  },
+  "notes": {
+    "doc": "Ready to search",
+    "audio": "Transcribed from the recording",
+    "video": "Transcribed from the recording",
+    "web": "Page text, crawled from the link",
+    "youtube": "Transcript pulled from the video",
+    "mindmap": "A diagram you can cite",
+    "gmail": "From Gmail, read-only",
+    "notion": "From Notion. Only you, until you share it"
+  },
+  "docs": {
+    "report": {
+      "toc1": "1. Summary",
+      "toc2": "2. Who we spoke to",
+      "toc3": "3. What they said",
+      "toc4": "4. Pricing options",
+      "toc5": "5. Next steps",
+      "p4a": "Three tiers confused people on calls. Most teams asked which plan they were on.",
+      "p4b": "Option B: one plan for small teams, priced per workspace, with no feature gates.",
+      "p4c": "Larger teams talk to us about volume pricing."
+    },
+    "board": {
+      "toc1": "Summary",
+      "toc2": "Details",
+      "toc3": "Next steps"
+    }
+  },
+  "viewer": {
+    "close": "Close {name}",
+    "find": "Find in document",
+    "findCount": "{current} of {total}",
+    "findNone": "No matches",
+    "contents": "Contents",
+    "outline": "Outline",
+    "thumbs": "Thumbnails",
+    "pageTitle": "Page {label}",
+    "pageNumber": "Page number",
+    "ofPages": "of {count}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "highlight": "Highlight",
+    "highlightIn": "Highlight in {color}",
+    "colors": {
+      "yellow": "yellow",
+      "green": "green",
+      "blue": "blue",
+      "pink": "pink"
+    }
+  },
+  "conn": {
+    "title": "Connected",
+    "drive": "Google Drive",
+    "synced": "Synced {count, plural, one {# minute} other {# minutes}} ago",
+    "note": "Each re-syncs every 15 minutes"
+  },
+  "add": {
+    "title": "Add a source",
+    "close": "Close",
+    "groups": {
+      "create": "Create",
+      "upload": "Upload",
+      "connect": "Connect"
+    },
+    "items": {
+      "mindmap": { "label": "Mindmap", "desc": "Diagram it, then cite it" },
+      "file": { "label": "File", "desc": "Write it here or in Google Docs" },
+      "paste": { "label": "Paste text", "desc": "Drop in notes or excerpts" },
+      "files": { "label": "Files", "desc": "PDF, DOCX, XLSX, images" },
+      "folder": { "label": "Folder", "desc": "Bulk — keeps structure" },
+      "audio": { "label": "Audio", "desc": "MP3, M4A, WAV and more — transcribed" },
+      "video": { "label": "Video", "desc": "MP4 — transcribed" },
+      "url": { "label": "URL", "desc": "Crawls the page" },
+      "youtube": { "label": "YouTube", "desc": "Pulls the transcript" },
+      "artifact": {
+        "label": "Claude artifact",
+        "desc": "A page, diagram or component built in Claude"
+      },
+      "microsoft365": {
+        "label": "OneDrive and SharePoint",
+        "desc": "Files and folders stay in sync"
+      },
+      "gmail": { "label": "Gmail", "desc": "Your mailbox, private to you" },
+      "outlook": { "label": "Outlook", "desc": "Your mailbox, private to you" },
+      "notion": { "label": "Notion", "desc": "Pick pages or databases" },
+      "obsidian": { "label": "Obsidian", "desc": "Import a vault — re-import to update" },
+      "slack": { "label": "Slack", "desc": "Mirror agent meetings to a channel" },
+      "sessions": { "label": "Coding sessions", "desc": "Claude Code & Codex transcripts" }
+    },
+    "notes": {
+      "open": "In the app, {item} opens here, and you choose the folder it goes to.",
+      "connect": "In the app, this connects {item}, once the instance operator has added its keys.",
+      "obsidian": "In the app, this imports an Obsidian vault into a folder only you can see.",
+      "sessions": "In the app, this reads Claude Code and Codex sessions from the server that hosts the workspace, once the operator turns it on."
+    }
+  }
+}

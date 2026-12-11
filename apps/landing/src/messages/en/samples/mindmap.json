@@ -1,0 +1,99 @@
+{
+  "app": {
+    "title": "Mindmap"
+  },
+  "steps": {
+    "title": "Steps",
+    "example": "Start\nReceive the order\nCheck stock\nIn stock?\n  Yes: Pick and pack\n  No: Reorder from supplier -> Check stock\nShip and send tracking\nEnd",
+    "useExample": "Use an example",
+    "count": "{count, plural, =0 {nothing drawn yet} one {# box} other {# boxes}}",
+    "syntax": {
+      "decisionCode": "In stock?",
+      "decision": "ends in ? — a decision",
+      "branchCode": "  Yes: Ship it",
+      "branch": "indented under it — a branch",
+      "jumpCode": "-> Pack the order",
+      "jump": "goes to that step instead"
+    }
+  },
+  "outline": {
+    "title": "Outline"
+  },
+  "generate": {
+    "label": "Describe it and AI draws it",
+    "placeholder": "e.g. How a customer refund works, from the request to the payout",
+    "prompt": "How we fulfil an order, from checkout to tracking",
+    "kindLabel": "Diagram type",
+    "kinds": {
+      "auto": "Any type",
+      "mindmap": "Mind map",
+      "flowchart": "Flowchart",
+      "org_chart": "Org chart",
+      "tree": "Tree"
+    },
+    "generate": "Generate",
+    "otherKinds": "This sample draws flowcharts and mind maps. In the app, the same box also draws org charts and trees.",
+    "ownWords": "In the app, AI draws the diagram from your description. This sample draws its own example."
+  },
+  "tools": {
+    "theme": "Theme",
+    "themes": {
+      "default": "Launchstack",
+      "mono": "Monochrome",
+      "ocean": "Ocean",
+      "sunset": "Sunset",
+      "forest": "Forest"
+    },
+    "themeAria": "{name} theme",
+    "present": "Present",
+    "presentNote": "In the app, Present shows the diagram full screen, and Copy presentation link opens it straight into Present for anyone in the workspace.",
+    "export": "Export",
+    "exportNote": "In the app, this exports the diagram as {format}.",
+    "hints": {
+      "png": "Raster image for slides and chat",
+      "svg": "Vector — scales and stays editable",
+      "pdf": "One page, sized to the diagram",
+      "json": "Lossless — re-imports into Mindmap",
+      "markdown": "Indented outline of every topic",
+      "mermaid": "Flowchart code for READMEs"
+    },
+    "addToSources": "Add to sources",
+    "addToSourcesNote": "In the app, this publishes the diagram as a citable source, so answers in the workspace can quote it.",
+    "inSources": "In your sources"
+  },
+  "canvas": {
+    "label": "Diagram",
+    "emptyTitle": "Start your flowchart",
+    "emptyGhost": "Type your first step",
+    "keys": {
+      "next": "{key} next step",
+      "branch": "{key} branch",
+      "decision": "end with {key} for a decision"
+    },
+    "new": "New",
+    "flowAria": "{count, plural, one {Flowchart with # box} other {Flowchart with # boxes}}",
+    "mapAria": "{count, plural, one {Mind map with # topic} other {Mind map with # topics}}",
+    "select": "Select {label}",
+    "expand": "Expand with AI",
+    "thinking": "Thinking of subtopics for “{topic}”…",
+    "expanded": "{count, plural, one {Added # subtopic} other {Added # subtopics}}. ⌘Z takes them back.",
+    "undo": "Undo",
+    "more": "{count, plural, one {+ # more line not drawn in this sample} other {+ # more lines not drawn in this sample}}",
+    "expandOther": "In the app, Expand with AI suggests subtopics for any topic. This sample has them for the four main topics only.",
+    "expandDone": "This topic is already expanded in the sample."
+  },
+  "map": {
+    "root": "Order fulfilment",
+    "receive": "Receive the order",
+    "stock": "Check stock",
+    "pack": "Pick and pack",
+    "ship": "Ship and send tracking",
+    "confirm": "Confirm the payment",
+    "notify": "Send an order confirmation",
+    "reserve": "Reserve the items",
+    "label": "Print the shipping label",
+    "weigh": "Weigh the parcel",
+    "email": "Email the customer",
+    "close": "Close the order"
+  }
+}

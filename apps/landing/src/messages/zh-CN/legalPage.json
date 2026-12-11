@@ -1,0 +1,6 @@
+{
+  "kicker": "法律条款",
+  "effective": "生效日期：{date, date, long}",
+  "contents": "本页内容",
+  "englishNote": "本页正文仅提供英文版本，具有约束力的是英文文本。"
+}

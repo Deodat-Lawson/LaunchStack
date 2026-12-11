@@ -6,7 +6,7 @@ import { OgMark } from "./_components/og-mark";
 // static export, so there is no runtime to draw it per request.
 export const dynamic = "force-static";
 export const alt =
-    "Launchstack — The open-source startup operating system. A place for your next big thing.";
+    "Launchstack — The AI workspace that knows your startup. For startup founders and small teams.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -34,7 +34,7 @@ export default async function OGImage() {
                 </div>
                 <div style={{ display: "flex", flexDirection: "column" }}>
                     <span style={{ fontSize: 21, color: "#c8c4d0", marginBottom: 21 }}>
-                        The open-source startup operating system
+                        For startup founders and small teams
                     </span>
                     <span
                         style={{
@@ -44,7 +44,7 @@ export default async function OGImage() {
                             letterSpacing: -4,
                         }}
                     >
-                        A place for your
+                        The AI workspace that
                     </span>
                     <span
                         style={{
@@ -55,7 +55,7 @@ export default async function OGImage() {
                             letterSpacing: -4,
                         }}
                     >
-                        next big thing<span style={{ color: "#a78bfa" }}>.</span>
+                        knows your startup<span style={{ color: "#a78bfa" }}>.</span>
                     </span>
                 </div>
                 <div
@@ -69,7 +69,7 @@ export default async function OGImage() {
                         fontSize: 18,
                     }}
                 >
-                    <span>Your knowledge. Your next move. One workspace.</span>
+                    <span>Cited answers from your docs, notes, recordings and code.</span>
                     <span>launchstack.app</span>
                 </div>
             </div>

@@ -1,0 +1,316 @@
+{
+  "app": {
+    "title": "提案",
+    "nav": "提案页面"
+  },
+  "screens": {
+    "home": "首页",
+    "write": "撰写",
+    "funders": "资助方",
+    "profile": "档案",
+    "library": "答案库"
+  },
+  "common": {
+    "source": "来源 {n}",
+    "fit": "契合度 {value}/100",
+    "page": "第 {page} 页",
+    "twoDaysAgo": "2 天前",
+    "fourMinutesAgo": "4 分钟前"
+  },
+  "home": {
+    "title": "你的提案，",
+    "accent": "本周概览",
+    "subOpen": "{count, plural, other {# 个申请进行中}}",
+    "subSaved": "{count, plural, other {已保存 # 个资助方}}",
+    "subProfileBuilt": "档案：{time}建立",
+    "todo": "待办",
+    "todoCount": "{count, plural, other {# 项}}",
+    "deadline": "{days, plural, =0 {{application}今天截止} other {{application}还有 # 天截止}}",
+    "deadlineDetail": "已完成 {readiness}% · 已写 {written}/{total} 个章节{blockers, plural, =0 {} other { · # 个阻碍}}",
+    "open": "打开",
+    "fundersToDecide": "有 {count} 个高度匹配的资助方待决定",
+    "sectionsToWrite": "{application}还有 {count} 个章节待写",
+    "draft": "撰写",
+    "fundersWorth": "值得一看的资助方",
+    "strongOf": "已找到 {candidates} 个，其中 {strong} 个高度契合",
+    "profileNote": "每份草稿都从你的档案出发：来自 {documents, plural, other {# 个来源}}的 {facts, plural, other {# 条事实}}，{time}建立。添加报告或提案后，记得{review}。",
+    "reviewIt": "复查一下"
+  },
+  "profile": {
+    "title": "你的来源",
+    "accent": "能证明什么",
+    "sub": "来自 {sources, plural, other {# 个来源}}的 {facts, plural, other {# 条事实}} · 生成于 {when}",
+    "note": "从来源中读出的每条事实，都附有证明它的片段。管理员也可以添加文档中没有提到的事实。",
+    "sources": "来源",
+    "read": "{count} 个已读取用于档案",
+    "facts": "{count, plural, other {# 条事实}}"
+  },
+  "facts": {
+    "mission": {
+      "label": "使命",
+      "value": "帮助每个 K–5 年级的孩子达到年级阅读水平。",
+      "quote": "我们的使命是{m1}，在放学后提供免费辅导。",
+      "m1": "帮助每个 K–5 年级的孩子达到年级阅读水平"
+    },
+    "programs": {
+      "label": "项目",
+      "value": "在五所小学开设阅读俱乐部，夏季运营流动图书车，并举办家庭阅读之夜。",
+      "quote": "Acme Reads {m1}，夏季运营流动图书车，每月举办家庭阅读之夜。",
+      "m1": "在五所小学开设阅读俱乐部"
+    },
+    "serves": {
+      "label": "服务对象",
+      "value": "412 名 K–5 年级的孩子，其中 71% 符合免费或减价午餐资格。",
+      "quote": "2025–26 学年共有 {m1}报名，其中 {m2} 符合免费或减价午餐资格。",
+      "m1": "412 名孩子",
+      "m2": "71%"
+    },
+    "outcomes": {
+      "label": "成果",
+      "value": "2025–26 学年，78% 的固定参加者阅读水平至少提高了一级。",
+      "quote": "在每周至少参加两次的 318 名孩子中，{m1}。",
+      "m1": "78% 的阅读水平提高了一级或以上"
+    },
+    "budget": {
+      "label": "年度预算",
+      "value": "2026 财年预算 $486,000，其中 58% 来自基金会。",
+      "quote": "2026 财年运营总预算：{m1}。基金会资助占收入的 {m2}。",
+      "m1": "$486,000",
+      "m2": "58%"
+    }
+  },
+  "funders": {
+    "title": "契合你的",
+    "accent": "资助方",
+    "subWeb": "搜索 Grants.gov 和网页",
+    "subNoWeb": "搜索 Grants.gov · 网页搜索未开启",
+    "searchingWeb": "正在搜索 Grants.gov 和网页…",
+    "searching": "正在搜索 Grants.gov…",
+    "scoring": "正在评估契合度…",
+    "focus": "关注方向——留空则根据你的档案规划",
+    "focusValue": "青少年阅读, 课后辅导",
+    "where": "地区",
+    "whereValue": "俄勒冈州",
+    "includeWeb": "包含网页",
+    "find": "寻找资助方",
+    "source": {
+      "grants_gov": "Grants.gov",
+      "web": "网页"
+    },
+    "upTo": "最高 {amount}",
+    "closesIn": "{days, plural, other {# 天后截止}}",
+    "noCloseDate": "无截止日期",
+    "whyFits": "契合原因",
+    "concerns": "顾虑",
+    "apply": "申请",
+    "applyTo": "申请 {title}",
+    "footer": "{count, plural, other {# 个资助方}} · 契合度高于 70 表示与你的档案高度匹配",
+    "equity": "想做股权融资而不是申请资助？{link}可以找到正在募资的风投基金，并根据同样的来源起草路演材料。",
+    "investors": "投资人关系",
+    "investorsNote": "在应用中，这会打开“投资人关系”。",
+    "data": {
+      "resilience": {
+        "why": "资助 K–5 年级的课后阅读项目，并优先支持乡村学校，你们有三所合作学校就在乡村。",
+        "concern": "要求 25% 的配套资金，现金或实物均可。",
+        "date": "2026年11月30日",
+        "by": "在 2026年11月30日太平洋时间下午 5 点前提交"
+      },
+      "cascade": {
+        "why": "把孩子三年级前学会阅读放在首位，并资助预算低于 100 万美元的俄勒冈州机构。",
+        "concern": "去年它的资助都给了学区，而不是非营利组织。",
+        "date": "2027年1月4日",
+        "by": "在 2027年1月4日太平洋时间下午 5 点前提交"
+      },
+      "alderwen": {
+        "why": "支持俄勒冈州乡村地区的儿童项目。",
+        "concern": "它的最高资助额低于你的需求，而且不资助人员工资。",
+        "by": "没有截止日期，每季度审阅一次申请"
+      }
+    }
+  },
+  "library": {
+    "title": "值得复用的",
+    "accent": "回答",
+    "sub": "{count, plural, other {# 个已保存的回答}} · 问题匹配时会自动复用",
+    "from": "来自 {title} · 尚未复用",
+    "show": "显示回答",
+    "hide": "隐藏回答"
+  },
+  "application": {
+    "status": {
+      "in_progress": "进行中",
+      "in_review": "审阅中",
+      "ready": "就绪"
+    },
+    "dueIn": "{days} 天后截止",
+    "noDeadline": "无截止日期",
+    "ready": "就绪度 {value}%",
+    "draftEvery": "起草所有章节",
+    "draftSome": "{count, plural, other {起草 # 个章节}}",
+    "allDrafted": "已全部起草",
+    "exportToSources": "导出到来源",
+    "tabsLabel": "申请",
+    "tabs": {
+      "write": "撰写",
+      "checklist": "清单",
+      "review": "审阅",
+      "request": "征集要求",
+      "preview": "预览"
+    }
+  },
+  "write": {
+    "position": "第 {n} 节，共 {total} 节",
+    "status": {
+      "empty": "未撰写",
+      "drafted": "已起草",
+      "edited": "已编辑",
+      "approved": "已批准"
+    },
+    "drafting": "正在起草",
+    "rewriting": "正在改写",
+    "empty": "还没有内容。",
+    "draftFromSources": "根据来源起草",
+    "answerLabel": "回答：{question}",
+    "wordsOf": "{words, plural, other {# 词}}/{limit}",
+    "overLimit": "超出限制",
+    "drafted": "{time}起草",
+    "rewrite": "改写",
+    "presets": {
+      "tighten": "精简到字数限制内",
+      "specific": "写得更具体",
+      "plainer": "写得更通俗",
+      "stronger": "写得更有力",
+      "custom": "按说明改写…"
+    },
+    "customLabel": "改写说明",
+    "customPlaceholder": "先写对家庭的成效，再给出数字。",
+    "customNote": "在应用中，这会按你的说明改写回答，并把来源无法支撑的内容列为缺口。",
+    "saveToLibrary": "保存到答案库",
+    "savedToLibrary": "已保存到答案库",
+    "approve": "批准",
+    "unapprove": "取消批准",
+    "approved": "章节已批准",
+    "evidence": "证据",
+    "cited": "已引用 {count} 条",
+    "noneCited": "无引用",
+    "page": "第 {page} 页",
+    "gaps": "还需要你提供",
+    "evidenceEmpty": "章节起草后，来自你的来源的片段会显示在这里。"
+  },
+  "sections": {
+    "background": {
+      "q": "机构背景",
+      "text": "Acme Reads 是一家成立于 2014 年的俄勒冈州非营利组织。我们在五所小学开设免费的课后阅读俱乐部，夏季运营流动图书车，每月举办家庭阅读之夜[1]。项目由十一名员工和约六十名受过培训的志愿者共同实施[2]。"
+    },
+    "need": {
+      "q": "需求陈述",
+      "base": "在 Acme Reads 合作的五所小学里，每五名三年级学生中就有三名阅读低于年级水平，低收入家庭孩子的差距最大[1]。三年级是转折点：到三年级结束时还在学认字的孩子，之后每门课都会吃力。这五所学校下午 3 点后都没有校内阅读辅导，家长也告诉我们，他们负担不起课外辅导[1]。我们免费的课后阅读俱乐部正好填补了这个空缺。去年有 412 名孩子参加，其中每周至少来两次的孩子里，78% 的阅读水平提高了一级或以上[2]。目前还有 96 名孩子在候补名单上[2]。",
+      "tighten": "在 Acme Reads 合作的五所小学里，每五名三年级学生中就有三名阅读低于年级水平，低收入家庭孩子的差距最大[1]。这些学校下午 3 点后都没有校内阅读辅导，家长也负担不起课外辅导[1]。我们免费的课后阅读俱乐部正好填补了这个空缺。去年有 412 名孩子参加，其中每周至少来两次的孩子里，78% 的阅读水平提高了一级或以上[2]。还有 96 名孩子在候补名单上[2]。",
+      "specific": "2025 年春季，Acme Reads 五所合作学校中 61% 的三年级学生阅读成绩低于年级水平；在符合免费或减价午餐资格的孩子中，这一比例为 74%[1]。这五所学校下午 3 点后都没有校内阅读辅导[1]。我们免费的课后阅读俱乐部正好填补了这个空缺。2025–26 学年共有 412 名孩子报名，其中 318 名每周至少来两次；这 318 名孩子中有 78% 的阅读水平提高了一级或以上[2]。截至 2026 年 6 月，候补名单上有 96 名孩子[2]。",
+      "plainer": "我们这五所学校的三年级学生，大多数还读不到年级水平。每五个人里有三个落后，低收入家庭的孩子落后最多[1]。三年级很关键。过了三年级，孩子学什么都得靠阅读。这些学校下午 3 点后没有阅读辅导，家长也请不起家教[1]。我们的阅读俱乐部免费，放学后上课。去年来了 412 个孩子。每周来两次以上的孩子里，78% 的阅读水平至少提高了一级[2]。还有 96 个孩子在等名额[2]。",
+      "stronger": "去年，每周至少来阅读俱乐部两次的孩子中，78% 的阅读水平提高了一级或以上[2]。他们的起点落后：在我们的五所合作学校里，每五名三年级学生中就有三名阅读低于年级水平，低收入家庭的孩子落后最多[1]。这些学校下午 3 点后都没有校内阅读辅导，家长也负担不起课外辅导[1]。阅读俱乐部免费、有效，而且已经满员：412 名孩子参加，另有 96 名在候补名单上[2]。",
+      "ev1": "2025 年春季，五所合作学校中 61% 的三年级学生阅读低于年级水平（享受免费或减价午餐的学生中为 74%）。没有一所学校在下午 3 点后提供阅读辅导，大多数受访家长负担不起课外辅导。",
+      "ev2": "412 名孩子报名；318 名每周至少来两次，其中 78% 的阅读水平提高了一级或以上。2026 年 6 月候补名单：96 人。",
+      "gap": "接受调查的家庭有多少"
+    },
+    "programme": {
+      "q": "项目说明",
+      "text": "阅读俱乐部每周有四个下午上课，共 32 周。孩子们四人一组，在受过培训的辅导员带领下学习系统的自然拼读课程，然后朗读二十分钟[1]。每个孩子在 9 月、1 月和 5 月各接受一次评估[2]。"
+    },
+    "serves": {
+      "q": "服务对象",
+      "text": "俄勒冈州五所乡村和小镇学校的 412 名 K–5 年级孩子。其中 71% 符合免费或减价午餐资格，34% 正在学校学习英语[1]。"
+    },
+    "outcomes": {
+      "q": "成果与评估",
+      "text": "2025–26 学年，每周至少参加两次的孩子中，78% 的阅读水平提高了一级或以上，采用的是学校原本就在用的测评[1]。每年夏天，外部评估方都会审阅数据并发布报告[1]。"
+    },
+    "budget": {
+      "q": "预算说明",
+      "text": "我们申请 {ask}，用于总额 $186,000 的阅读俱乐部预算。这笔资助将用于各校点协调员、辅导员培训和图书；教室由学校以实物形式提供[1]。"
+    },
+    "plan": {
+      "q": "可持续发展计划",
+      "text": "目前基金会资助占我们收入的 58%。我们计划在三年内通过扩大学区合同和个人捐赠，把这一比例降到一半以下[1]。已有两个学区承担了其阅读俱乐部的部分费用[2]。",
+      "ev1": "基金会资助：占收入的 58%。2029 财年目标：通过学区合同和个人捐赠降至 50% 以下。",
+      "ev2": "目前已有两个合作学区为本区学校的阅读俱乐部分担费用。",
+      "gap": "已签署的 2027–28 学年学区合同"
+    }
+  },
+  "checklist": {
+    "reading": "正在读取征集要求…",
+    "extracting": "正在提取要求…",
+    "building": "正在生成清单…",
+    "doneOf": "{done}/{total}",
+    "builtFrom": "根据资助方的征集要求生成。",
+    "kinds": {
+      "eligibility": "申请资格",
+      "deadline": "截止日期",
+      "budget": "预算",
+      "attachments": "附件",
+      "sections": "章节",
+      "format": "格式"
+    },
+    "rows": {
+      "e1": "已注册的 501(c)(3) 非营利组织",
+      "e2": "服务俄勒冈州的儿童",
+      "b1": "申请金额在 ${min} 至 ${max} 之间",
+      "a1": "美国国税局（IRS）免税资格认定函",
+      "a2": "董事会名单",
+      "f1": "单个 PDF 文件，12 号字，最多 10 页"
+    },
+    "open": "打开",
+    "openLabel": "打开“{question}”",
+    "sectionTicks": "章节获得批准后会自动打勾。"
+  },
+  "review": {
+    "checking": "核对清单",
+    "reviewing": "审阅草稿",
+    "headline": "就绪度 {readiness}/100 · {findings, plural, other {# 条审阅意见}}",
+    "blockers": "{count, plural, other {# 个阻断问题}}",
+    "reviewNow": "立即审阅",
+    "readinessLabel": "就绪度 {readiness}/100",
+    "weights": "必填章节占 70%，清单占 30%",
+    "nothing": "没有需要修改的地方。",
+    "severity": {
+      "blocker": "阻断问题",
+      "warning": "警告",
+      "note": "提示"
+    },
+    "missing": "“{question}”还没有回答。",
+    "missingTip": "根据你的来源起草，或手动撰写。",
+    "overLimit": "{section}：共 {words} 词，限制为 {limit} 词。",
+    "overLimitTip": "删减到限制以内；资助方常会截断或拒收超长的回答。",
+    "eligibility": "申请资格尚未确认：{rule}",
+    "eligibilityTip": "核实后在清单中打勾；如果这一条不适用于你，就放弃这个申请。",
+    "attachment": "附件尚未准备：{item}",
+    "goTo": "前往章节"
+  },
+  "request": {
+    "title": "资助方的征集要求",
+    "modesLabel": "征集要求的提供方式",
+    "modes": {
+      "paste": "粘贴",
+      "link": "链接",
+      "sources": "从来源选择"
+    },
+    "urlLabel": "征集要求的 URL",
+    "urlHint": "页面只读取一次；需要登录的门户网站无法打开。",
+    "inSources": "你来源中的一个文件",
+    "text": "{title}：项目征集\n\n申请资格：服务俄勒冈州儿童、已注册的 501(c)(3) 非营利组织。\n资助金额 ${min} 至 ${max}，用于 K–5 年级的课后阅读项目。\n{by}。\n\n回答七个问题，每题都有字数限制。请附上美国国税局（IRS）免税资格认定函和董事会名单。提交单个 PDF 文件，12 号字，最多 10 页。",
+    "start": "开始并读取征集要求",
+    "startNote": "它会变成一份清单，列出对方要求的所有内容。"
+  },
+  "preview": {
+    "label": "提案预览",
+    "written": "已写 {written}/{total}",
+    "exported": "已导出到来源——现在它可以被引用了",
+    "copy": "复制为 Markdown",
+    "copyNote": "在应用中，这会把整份提案复制为 Markdown。",
+    "inSources": "在来源中",
+    "inSourcesNote": "在应用中，这会在“来源”中打开导出的提案。",
+    "exporting": "正在导出…",
+    "exportNote": "完成的提案可以导出回来源。",
+    "library": "答案库"
+  }
+}

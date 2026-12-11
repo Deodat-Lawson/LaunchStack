@@ -1,0 +1,546 @@
+/* =====================================================================
+   Sample kit: the pieces every sample is built from, so fourteen samples
+   read as one product. Colours are design tokens only. A sample sits in
+   `.d-root`, which is a size container: samples adapt to their slot, not
+   the page. Ported from the prototypes (job 2026-11-24-landing-app-redesign).
+   ===================================================================== */
+.d-root,
+.ls-toast {
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* What the prototypes' base styles gave every sample beyond Tailwind's preflight. */
+.d-root [hidden] {
+    /* A sample's own class can set display, and its styles load after the site's. */
+    display: none !important;
+}
+.d-root button {
+    text-align: inherit;
+}
+.d-root svg {
+    flex-shrink: 0;
+}
+.d-root :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--r-xs);
+}
+.d-root {
+    container-type: inline-size;
+    container-name: demo;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+    min-width: 0;
+}
+.d-win {
+    display: flex;
+    flex-direction: column;
+    min-height: var(--d-h, 440px);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-3);
+    overflow: hidden;
+}
+.d-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+    min-height: 40px;
+}
+.d-bar__app {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ink);
+    white-space: nowrap;
+}
+.d-bar__app svg {
+    color: var(--accent);
+}
+.d-bar__app b {
+    font-weight: 600;
+}
+.d-bar__fill {
+    flex: 1;
+    min-width: 0;
+}
+.d-tabs {
+    display: inline-flex;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+}
+.d-tab {
+    padding: 3px 9px;
+    border-radius: var(--r-sm);
+    color: var(--ink-3);
+    white-space: nowrap;
+}
+/* The bar names the screen you are on. Other screens are reached from the
+   controls inside the sample, so they are not listed here as tabs that do nothing. */
+.d-tab:not(.is-on) {
+    display: none;
+}
+.d-tab.is-on {
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+.d-sample {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    color: var(--ink-3);
+    border: 1px dashed var(--line);
+    border-radius: var(--r-full);
+    padding: 2px 8px;
+    white-space: nowrap;
+}
+.d-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+}
+.d-fail {
+    padding: 24px;
+    color: var(--ink-3);
+}
+
+/* In a height-limited slot a sample taller than its window scrolls inside it,
+   under a bar that stays put. Samples that scroll their own columns never
+   overflow the window, so they are left as they are (see LSDemos.fit). */
+.d-fit > .d-win {
+    overflow: auto;
+    scrollbar-width: thin;
+}
+.d-fit > .d-win > .d-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+.d-fit.is-tall > .d-win > .d-body {
+    flex: 1 0 auto;
+}
+
+/* Layout helpers */
+.d-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+.d-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.d-grow {
+    flex: 1;
+    min-width: 0;
+}
+.d-pad {
+    padding: 12px;
+}
+.d-side {
+    width: 232px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--line);
+    background: var(--bg-2);
+}
+.d-scroll {
+    overflow: auto;
+    min-height: 0;
+}
+.d-sep {
+    height: 1px;
+    background: var(--line);
+    border: 0;
+    margin: 0;
+}
+
+/* Type */
+.d-h {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+}
+.d-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+    color: var(--ink-3);
+}
+.d-muted {
+    color: var(--ink-3);
+}
+.d-small {
+    font-size: 11.5px;
+}
+.d-mono {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+}
+.d-trunc {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+/* Controls */
+.d-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+        background 0.15s var(--ease),
+        border-color 0.15s var(--ease);
+}
+.d-btn:hover {
+    background: var(--panel-2);
+    border-color: var(--ink-4);
+}
+.d-btn--primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+}
+.d-btn--primary:hover {
+    background: var(--accent-2);
+    border-color: var(--accent-2);
+}
+.d-btn--ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-2);
+}
+.d-btn[disabled] {
+    opacity: 0.5;
+    cursor: default;
+}
+.d-seg {
+    display: inline-flex;
+    padding: 2px;
+    gap: 2px;
+    border-radius: var(--r-md);
+    background: var(--bg-sunk);
+    border: 1px solid var(--line-2);
+}
+.d-seg button {
+    padding: 3px 9px;
+    border-radius: var(--r-sm);
+    font-size: 12px;
+    color: var(--ink-2);
+}
+.d-seg button[aria-pressed="true"] {
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow:
+        var(--shadow-1),
+        inset 0 0 0 1px var(--line);
+}
+.d-input {
+    width: 100%;
+    padding: 6px 9px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 12.5px;
+}
+.d-input::placeholder {
+    color: var(--ink-4);
+}
+.d-check {
+    width: 14px;
+    height: 14px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+}
+
+/* Chips and badges */
+.d-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--r-full);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    white-space: nowrap;
+    max-width: 100%;
+}
+.d-chip--accent {
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+}
+.d-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border-radius: var(--r-full);
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--bg-sunk);
+    color: var(--ink-2);
+}
+.d-badge--ok {
+    background: var(--ok-soft);
+    color: var(--ok-ink);
+}
+.d-badge--warn {
+    background: var(--warn-soft);
+    color: var(--warn-ink);
+}
+.d-badge--danger {
+    background: var(--danger-soft);
+    color: var(--danger-ink);
+}
+.d-badge--info {
+    background: var(--info-soft);
+    color: var(--info-ink);
+}
+.d-badge--accent {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+}
+.d-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink-4);
+    flex-shrink: 0;
+}
+.d-dot--ok {
+    background: var(--ok);
+}
+.d-dot--warn {
+    background: var(--warn);
+}
+.d-dot--accent {
+    background: var(--accent);
+}
+.d-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    font-weight: 700;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    flex-shrink: 0;
+}
+.d-kbd {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: var(--r-xs);
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    background: var(--panel);
+    color: var(--ink-2);
+}
+
+/* Lists, tables, cards */
+.d-list > * + * {
+    border-top: 1px solid var(--line-2);
+}
+.d-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    min-width: 0;
+}
+button.d-item {
+    width: 100%;
+}
+button.d-item:hover {
+    background: var(--panel-2);
+}
+.d-card {
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--panel);
+    padding: 10px 12px;
+    min-width: 0;
+}
+.d-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.d-table th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--ink-3);
+    font-size: 11px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+}
+.d-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line-2);
+    vertical-align: top;
+}
+.d-quote {
+    border-left: 2px solid var(--accent);
+    padding: 2px 0 2px 10px;
+    color: var(--ink-2);
+}
+.d-quote mark {
+    background: var(--paper-hl-yellow);
+    color: inherit;
+    border-radius: 2px;
+    padding: 0 2px;
+}
+[data-theme="dark"] .d-quote mark {
+    background: color-mix(in oklch, var(--warn) 28%, transparent);
+}
+.d-bar-track {
+    height: 6px;
+    border-radius: var(--r-full);
+    background: var(--bg-sunk);
+    overflow: hidden;
+}
+.d-bar-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 0.5s var(--ease);
+}
+.d-skel {
+    height: 8px;
+    border-radius: var(--r-full);
+    background: var(--line-2);
+}
+.d-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 24px;
+    text-align: center;
+    color: var(--ink-3);
+}
+
+/* The part of the UI the current step is about */
+.d-root [data-part] {
+    transition:
+        box-shadow 0.25s var(--ease),
+        background 0.25s var(--ease);
+    border-radius: var(--r-sm);
+}
+.d-root [data-part].is-focus {
+    box-shadow:
+        0 0 0 2px var(--accent),
+        0 0 0 6px var(--accent-glow);
+    position: relative;
+    z-index: 2;
+}
+.d-fade {
+    animation: d-fade 0.35s var(--ease) both;
+}
+@keyframes d-fade {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .d-fade {
+        animation: none;
+    }
+}
+
+@container demo (max-width: 560px) {
+    .d-body {
+        flex-direction: column;
+    }
+    .d-side {
+        width: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+    }
+    .d-tabs {
+        display: none;
+    }
+}
+
+/* ── Chrome shared by the samples and the site ─────────────────────── */
+.ls-beta {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: var(--r-full);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--warn-ink);
+    background: var(--warn-soft);
+    white-space: nowrap;
+}
+.ls-kbd {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: var(--r-xs);
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    background: var(--panel);
+    color: var(--ink-3);
+}
+.ls-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 16px);
+    max-width: min(520px, calc(100vw - 32px));
+    padding: 10px 14px;
+    border-radius: var(--r-md);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 13px;
+    box-shadow: var(--shadow-3);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        opacity 0.2s var(--ease),
+        transform 0.2s var(--ease);
+    z-index: 1100;
+}
+.ls-toast.is-on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}

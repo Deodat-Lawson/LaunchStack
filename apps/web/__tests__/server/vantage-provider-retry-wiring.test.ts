@@ -16,6 +16,9 @@ import { getEngine } from "~/server/engine";
 import { resolveDocumentDigestProvider } from "~/server/vantage/document-digest-provider";
 import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
 import type { ChatProviderRetryPolicy, ResolveChatModelOptions } from "@launchstack/llm";
+import { getAppChatModelsConfig } from "~/server/chat-models";
+import { loadWorkspaceChatModelsScope } from "~/server/workspace-models/scope";
+import { env as appEnv } from "~/env";
 
 jest.mock("~/server/engine", () => ({ getEngine: jest.fn() }));
 jest.mock("~/server/beta-apps", () => ({
@@ -35,6 +38,7 @@ jest.mock("~/server/vantage/weekly-review-generation-effort", () => ({
     weeklyReviewGenerationReasoningControl: () => undefined,
 }));
 jest.mock("~/server/workspace-models/scope", () => ({
+    loadWorkspaceChatModelsScope: jest.fn(async () => ({ source: "deployment" })),
     withWorkspaceChatModels: async (_company: unknown, _scope: unknown, work: () => unknown) =>
         work(),
 }));
@@ -642,6 +646,33 @@ it("journals one physical repair on the Generation deployment and keeps the resu
         f.restore();
     }
 });
+it.each([false, true])(
+    "refuses a Judge sharing the Generation model before reserving unless allowed (%s)",
+    async allowed => {
+        const f = fixture();
+        process.env.VANTAGE_ALLOW_SHARED_JUDGE_DEPLOYMENT = String(allowed);
+        const deployment = getAppChatModelsConfig(appEnv.server);
+        const models = new Map(deployment.models);
+        models.delete("judge");
+        jest.mocked(loadWorkspaceChatModelsScope).mockResolvedValueOnce({
+            source: "workspace",
+            config: { ...deployment, models },
+        });
+        try {
+            if (allowed) {
+                await f.run();
+                expect(f.repository.reserveTopic).toHaveBeenCalled();
+            } else {
+                await expect(f.run()).rejects.toThrow("independent_judge_required");
+                expect(f.authority.collectWeeklyReviewContext).not.toHaveBeenCalled();
+                expect(f.repository.reserveTopic).not.toHaveBeenCalled();
+                expect(runWeeklyReviewV21).not.toHaveBeenCalled();
+            }
+        } finally {
+            f.restore();
+        }
+    }
+);
 it.each([false, true])("captures the shared Judge switch %s before dispatch", async enabled => {
     const f = fixture();
     process.env.VANTAGE_ALLOW_SHARED_JUDGE_DEPLOYMENT = String(enabled);

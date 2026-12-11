@@ -10,6 +10,7 @@
 # Every route runs on Gemini 3.8 Flash, whose behavior is a verified catalog
 # entry in packages/llm/src/presets.ts. Google publishes no 3.8 Pro or 3.8
 # Flash-Lite, so the tiers differ by reasoning effort rather than by model.
+# The one exception is the `judge` entry below, which no route uses.
 # A model with neither a preset nor a `behavior` block is a startup error by
 # design — an unknown model is never silently classified as text-only.
 #
@@ -49,6 +50,18 @@ models:
                     medium: { reasoning_effort: "medium" }
                     high: { reasoning_effort: "high" }
                 default: "high"
+
+    # The Vantage weekly-review judge. It grades the report the primary model
+    # wrote, so it must be a different model: a judge sharing the writer's
+    # model is refused before a review starts (independent_judge_required)
+    # unless VANTAGE_ALLOW_SHARED_JUDGE_DEPLOYMENT=true. No route points here;
+    # the weekly review picks this entry by name (override with
+    # VANTAGE_WEEKLY_REVIEW_JUDGE_MODEL). A deployment on Google's own endpoint
+    # cannot serve this id: give it another model that endpoint serves, or set
+    # the shared-judge switch knowingly.
+    judge:
+        id: openai/gpt-6-luna
+        preset: openai/gpt-6-luna
 
 routes:
     default: primary

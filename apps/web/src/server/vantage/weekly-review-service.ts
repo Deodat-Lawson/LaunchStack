@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import pLimit from "p-limit";
 import { createSlot } from "@launchstack/runtime/slot";
 import {
-    isChatRoute,
     type ChatProviderRetryPolicy,
     type ChatProviderAttemptOutcome,
     type ChatProviderAttemptUsageIdentity,
@@ -28,7 +27,10 @@ import { requireBetaAppContext } from "~/server/beta-apps";
 import { recordAiUsage } from "~/server/ai-usage/record";
 import { vantageV2Enabled } from "./v2/enabled";
 import { resolveConfiguredChatModel } from "~/lib/models";
-import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
+import {
+    loadWorkspaceChatModelsScope,
+    withWorkspaceChatModels,
+} from "~/server/workspace-models/scope";
 import {
     createWeeklyReviewAuthority,
     type TopicAuthorityCheckpoint,
@@ -56,6 +58,11 @@ import {
     topicFirstEvidenceStrategy,
 } from "./weekly-review-topic-types";
 import { weeklyReviewTestPorts } from "./weekly-review-test-provider";
+import {
+    assertIndependentJudge,
+    currentChatModelsConfig,
+    weeklyReviewModelPlan,
+} from "./weekly-review-models";
 import { weeklyReviewGenerationReasoningControl } from "./weekly-review-generation-effort";
 import { prepareTopicRankingContext } from "./weekly-review-ranking-preparation";
 import { createWeeklyReviewQuery } from "./weekly-review-query";
@@ -163,6 +170,20 @@ export function assertWeeklyReviewWeek(week: string) {
     if (!date || toIsoDate(date) !== week || weekStartOf(date) !== week)
         throw new WeeklyReviewConflict("invalid_review_week", 400);
 }
+/**
+ * The pre-reservation judge check, against the configuration this workspace's
+ * review would use. The injected test provider brings its own models, and a
+ * workspace scope that cannot be used fails later with its own error.
+ */
+async function assertWorkspaceJudgeIndependence(companyId: WeeklyReviewActor["companyId"]) {
+    if (process.env.VANTAGE_WEEKLY_REVIEW_TEST_PROVIDER === "true") return;
+    const scope = await loadWorkspaceChatModelsScope(BigInt(companyId));
+    if (scope.error) return;
+    assertIndependentJudge(
+        weeklyReviewModelPlan(scope.config ?? currentChatModelsConfig()),
+        allowSharedJudgeDeployment()
+    );
+}
 export async function generateWeeklyReview(
     actor: WeeklyReviewActor,
     args: { weekStart: string; key: string; expectedActiveId: string | null },
@@ -194,6 +215,9 @@ export async function generateWeeklyReview(
     const prior = await repository.findByKey(actor, args.weekStart, args.key);
     checkGatheringDeadline();
     if (prior) return replay(prior);
+    // Refuse a judge that shares generation's model before anything is gathered,
+    // reserved or paid for; runWeeklyReviewV21 would only find out after the freeze.
+    await assertWorkspaceJudgeIndependence(actor.companyId);
     const topicProvider = topicFirstProvider();
     const v2 = vantageV2Enabled();
     const identity = { candidateId: randomUUID(), asOf: new Date().toISOString() };
@@ -703,11 +727,9 @@ export async function generateWeeklyReview(
                             recovery: recoveryPorts,
                         });
                     }
-                    const generationRoute =
-                        process.env.VANTAGE_WEEKLY_REVIEW_GENERATION_ROUTE ?? "default";
-                    const judgeRoute = process.env.VANTAGE_WEEKLY_REVIEW_JUDGE_ROUTE ?? "reasoning";
-                    if (!isChatRoute(generationRoute) || !isChatRoute(judgeRoute))
-                        throw Error("review_model_unavailable");
+                    // Inside the workspace scope: a refused scope throws here.
+                    const plan = weeklyReviewModelPlan(currentChatModelsConfig());
+                    const { generationRoute, judgeRoute } = plan;
                     const generation = resolveConfiguredChatModel({
                         route: generationRoute,
                         reasoningControl: weeklyReviewGenerationReasoningControl(generationRoute),
@@ -718,6 +740,7 @@ export async function generateWeeklyReview(
                     });
                     const judge = resolveConfiguredChatModel({
                         route: judgeRoute,
+                        ...(plan.judgeConfig ? { config: plan.judgeConfig } : {}),
                         maxRetries: 0,
                         maxOutputTokens: 6000,
                         timeoutMs: TOPIC_FIRST_LIMITS.judgeMs,

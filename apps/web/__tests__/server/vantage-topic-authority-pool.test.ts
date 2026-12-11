@@ -28,6 +28,7 @@ jest.mock("~/server/auth", () => ({
 jest.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 jest.mock("~/lib/models", () => ({ resolveConfiguredChatModel: jest.fn() }));
 jest.mock("~/server/workspace-models/scope", () => ({
+    loadWorkspaceChatModelsScope: async () => ({ source: "deployment" }),
     withWorkspaceChatModels: (_company: unknown, _scope: unknown, work: () => unknown) => work(),
 }));
 jest.mock("~/server/vantage/weekly-review-test-provider", () => ({
@@ -199,7 +200,7 @@ function installPool(max: number) {
                             id: params[0],
                             title: content,
                             category: "Shared",
-                        head_version: String(params[0]) + ":" + String(params[0]),
+                            head_version: String(params[0]) + ":" + String(params[0]),
                             content_hash: hash,
                         },
                     ];

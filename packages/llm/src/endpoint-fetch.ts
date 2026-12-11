@@ -29,6 +29,7 @@ import {
 type Fetch = typeof globalThis.fetch;
 type PreparedRequestGuard = (body: string) => Promise<void>;
 const guardedFetchFactories = new WeakMap<Fetch, (guard: PreparedRequestGuard) => Fetch>();
+const retryingFetchFactories = new WeakMap<Fetch, (policy: ChatProviderRetryPolicy) => Fetch>();
 
 /** Preserve endpoint policy and metering while checking the final request before any I/O. */
 export function guardEndpointFetch(fetch: Fetch, guard: PreparedRequestGuard): Fetch {
@@ -36,6 +37,17 @@ export function guardEndpointFetch(fetch: Fetch, guard: PreparedRequestGuard): F
     if (!factory)
         throw new Error("A prepared-request guard requires the configured endpoint transport.");
     return factory(guard);
+}
+
+/**
+ * The same endpoint transport, with the package's own physical retry (429 and
+ * 503, honouring Retry-After; connection failures before any reply) in place of
+ * the SDK's. A transport that already carries a retry policy keeps its own.
+ */
+export function retryingEndpointFetch(fetch: Fetch, policy: ChatProviderRetryPolicy): Fetch {
+    const factory = retryingFetchFactories.get(fetch);
+    if (!factory) throw new Error("Provider retry requires the configured endpoint transport.");
+    return factory(policy);
 }
 
 interface WireMessage {
@@ -212,6 +224,11 @@ export function createEndpointFetch(
     };
     guardedFetchFactories.set(endpointFetch, guard =>
         createEndpointFetch(endpoint, behavior, baseFetch, meter, guard, providerRetry)
+    );
+    retryingFetchFactories.set(endpointFetch, policy =>
+        providerRetry
+            ? endpointFetch
+            : createEndpointFetch(endpoint, behavior, baseFetch, meter, guard, policy)
     );
     return endpointFetch;
 }

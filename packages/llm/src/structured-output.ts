@@ -9,9 +9,14 @@
  *
  * One repair, not a loop — a model that cannot satisfy the schema twice in a
  * row will not satisfy it on the fifth try either, and a retry loop turns a
- * clear failure into an expensive one.
+ * clear failure into an expensive one. The same holds for a malformed,
+ * truncated or refused reply: it gets the one repair, then a
+ * {@link StructuredOutputError} with its reason. The transport never re-sends a
+ * reply that arrived; it retries only a 429 or 503 (see `structuredCallChat`),
+ * and every call has a timeout and honours the caller's AbortSignal.
  */
 
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { BaseMessageLike } from "@langchain/core/messages";
 import { HumanMessage } from "@langchain/core/messages";
 import { z } from "zod";
@@ -19,6 +24,7 @@ import { zodToJsonSchema, type JsonSchema7Type } from "zod-to-json-schema";
 import type { ResolvedChatModel } from "./chat-model-factory";
 import { applyMessageBehavior, systemMessageFor } from "./messages";
 import { modelContentToText } from "./normalize-content";
+import { structuredCallChat } from "./openai-compatible-transport";
 import type { NativeStructuredOutputMode } from "./types";
 import type { ChatTokenUsage } from "./usage";
 import { addTokenUsage, normalizeTokenUsage } from "./usage";
@@ -26,21 +32,122 @@ import { addTokenUsage, normalizeTokenUsage } from "./usage";
 export interface StructuredOutputOptions {
     /** Schema/tool name; some endpoints surface it in logs. */
     name: string;
+    /**
+     * Cancels the call, including a reply still being waited for. Pass the
+     * caller's deadline here so a provider that never answers cannot outlive it.
+     */
+    signal?: AbortSignal;
+    /**
+     * Longest wait for each model call (the first and the repair). Defaults to
+     * the timeout the model was resolved with when its caller set one, else 90 s.
+     */
+    timeoutMs?: number;
 }
+
+/** Why the model's reply could not be used. */
+export type StructuredOutputFailureReason =
+    | "json_invalid"
+    | "schema_invalid"
+    | "output_truncated"
+    | "refusal";
 
 /** Raised when the model could not produce a schema-valid result. */
 export class StructuredOutputError extends Error {
     override readonly name = "StructuredOutputError";
     readonly modelId: string;
+    readonly reason: StructuredOutputFailureReason;
 
-    constructor(modelId: string, cause: string) {
+    constructor(
+        modelId: string,
+        cause: string,
+        reason: StructuredOutputFailureReason = "schema_invalid"
+    ) {
         // The message travels to screens (run histories, answer bubbles), so it
         // never names the model; `modelId` stays on the error for logs.
         super(
             `The model did not return a result matching the requested schema after one repair attempt. Last validation error: ${cause}`
         );
         this.modelId = modelId;
+        this.reason = reason;
     }
+}
+
+/** A reply that arrived but cannot be used; it earns the one repair. */
+class UnusableReply extends Error {
+    constructor(
+        readonly reason: StructuredOutputFailureReason,
+        message: string
+    ) {
+        super(message);
+    }
+}
+
+const REASON_TEXT: Record<StructuredOutputFailureReason, string> = {
+    json_invalid: "the response was not valid JSON",
+    schema_invalid: "the response did not match the schema",
+    output_truncated: "the response was cut off at the output-token limit",
+    refusal: "the model refused to answer",
+};
+
+/**
+ * The reply problem behind `error`, or undefined for anything else (HTTP
+ * status, timeout, abort), which is the caller's to handle and is rethrown.
+ */
+function unusableReply(error: unknown): UnusableReply | undefined {
+    if (error instanceof UnusableReply) return error;
+    if (error instanceof z.ZodError) return new UnusableReply("schema_invalid", error.message);
+    if (!(error instanceof Error)) return undefined;
+    const kind = `${error.constructor.name}/${error.name}`;
+    // The OpenAI SDK's strict parser throws these before LangChain sees a message.
+    if (kind.includes("LengthFinishReasonError"))
+        return new UnusableReply("output_truncated", REASON_TEXT.output_truncated);
+    if (kind.includes("ContentFilterFinishReasonError"))
+        return new UnusableReply("refusal", REASON_TEXT.refusal);
+    if (error instanceof SyntaxError || kind.includes("SyntaxError"))
+        return new UnusableReply("json_invalid", `${REASON_TEXT.json_invalid}: ${error.message}`);
+    // LangChain's JSON and tool-call output parsers.
+    if (kind.includes("OutputParserException"))
+        return new UnusableReply("json_invalid", `${REASON_TEXT.json_invalid}: ${error.message}`);
+    return undefined;
+}
+
+interface ReplyLike {
+    content?: unknown;
+    response_metadata?: { finish_reason?: unknown };
+    additional_kwargs?: { refusal?: unknown };
+}
+
+/** A refusal or truncation the reply reports about itself. */
+function replyProblem(reply: ReplyLike | undefined): UnusableReply | undefined {
+    const finish = reply?.response_metadata?.finish_reason;
+    if (finish === "content_filter" || Boolean(reply?.additional_kwargs?.refusal))
+        return new UnusableReply("refusal", REASON_TEXT.refusal);
+    if (finish === "length")
+        return new UnusableReply("output_truncated", REASON_TEXT.output_truncated);
+    return undefined;
+}
+
+/** One model call with the per-call limits; a new chat each time, so each gets its own deadline. */
+function callChat(resolved: ResolvedChatModel, options: StructuredOutputOptions): BaseChatModel {
+    return structuredCallChat(resolved.chat, { timeoutMs: options.timeoutMs });
+}
+
+function callOptions(options: StructuredOutputOptions) {
+    return options.signal ? { signal: options.signal } : undefined;
+}
+
+function repairMessage(problem: UnusableReply, previous: string | undefined): HumanMessage {
+    const intro =
+        problem.reason === "refusal"
+            ? "Your previous response did not answer the request."
+            : problem.reason === "output_truncated"
+              ? "Your previous response was cut off before the JSON was complete. Keep it shorter."
+              : "Your previous response was invalid.";
+    return new HumanMessage(
+        `${intro} Validation error:\n${problem.message}\n\n` +
+            (previous !== undefined ? `Previous response:\n${previous}\n\n` : "") +
+            "Return a corrected JSON value only."
+    );
 }
 
 /** Native mechanism to use, in descending order of schema enforcement. */
@@ -122,38 +229,53 @@ async function invokeJsonFallback<T>(
         ...systemMessageFor(resolved.behavior, jsonInstruction(schema, options.name)),
         ...messages,
     ]);
+    let usage: ChatTokenUsage = {};
 
-    const first = await resolved.chat.invoke(instructed);
-    const firstText = modelContentToText(first.content);
-    let usage = normalizeTokenUsage(first);
-
-    try {
-        return { result: schema.parse(extractJson(firstText)), usage, modelId: resolved.modelId };
-    } catch (firstError) {
-        const issue = firstError instanceof Error ? firstError.message : String(firstError);
-        const repair = applyMessageBehavior(resolved.behavior, [
-            ...instructed,
-            new HumanMessage(
-                `Your previous response was invalid. Validation error:\n${issue}\n\n` +
-                    `Previous response:\n${firstText}\n\nReturn a corrected JSON value only.`
-            ),
-        ]);
-
+    /** One call; a reply that cannot be used comes back as an UnusableReply. */
+    const attempt = async (prompt: BaseMessageLike[]) => {
+        let reply: ReplyLike;
         try {
-            const second = await resolved.chat.invoke(repair);
-            usage = addTokenUsage(usage, normalizeTokenUsage(second));
-            return {
-                result: schema.parse(extractJson(modelContentToText(second.content))),
-                usage,
-                modelId: resolved.modelId,
-            };
-        } catch (repairError) {
-            throw new StructuredOutputError(
-                resolved.modelId,
-                repairError instanceof Error ? repairError.message : String(repairError)
-            );
+            reply = (await callChat(resolved, options).invoke(
+                prompt,
+                callOptions(options)
+            )) as ReplyLike;
+        } catch (error) {
+            const problem = unusableReply(error);
+            if (!problem) throw error;
+            return { problem, text: undefined };
         }
-    }
+        usage = addTokenUsage(usage, normalizeTokenUsage(reply));
+        const text = modelContentToText(reply.content);
+        const reported = replyProblem(reply);
+        if (reported) return { problem: reported, text };
+        try {
+            return { result: schema.parse(extractJson(text)), text };
+        } catch (error) {
+            const problem =
+                unusableReply(error) ??
+                new UnusableReply(
+                    "json_invalid",
+                    error instanceof Error ? error.message : String(error)
+                );
+            return { problem, text };
+        }
+    };
+
+    const first = await attempt(instructed);
+    if (!first.problem) return { result: first.result, usage, modelId: resolved.modelId };
+
+    const repaired = await attempt(
+        applyMessageBehavior(resolved.behavior, [
+            ...instructed,
+            repairMessage(first.problem, first.text),
+        ])
+    );
+    if (!repaired.problem) return { result: repaired.result, usage, modelId: resolved.modelId };
+    throw new StructuredOutputError(
+        resolved.modelId,
+        repaired.problem.message,
+        repaired.problem.reason
+    );
 }
 
 /** JSON Schema keywords that bound a size; they drive an endpoint's complexity limit. */
@@ -440,30 +562,47 @@ export async function invokeStructuredWithUsage<T>(
     // Only json-schema mode requests strict endpoint enforcement. It receives
     // a plain schema so OpenAI's Zod helper cannot reject optional fields before
     // we make them required/nullable; the Zod parse still enforces their contract.
-    const invokeNative = (endpointSchema: z.ZodType<unknown> | Record<string, unknown>) =>
-        resolved.chat
+    const invokeNative = (
+        endpointSchema: z.ZodType<unknown> | Record<string, unknown>,
+        extra: BaseMessageLike[] = []
+    ) =>
+        callChat(resolved, options)
             .withStructuredOutput(endpointSchema, {
                 name: options.name,
                 method: LANGCHAIN_METHOD[native],
                 includeRaw: true,
                 ...(native === "json-schema" ? { strict: true } : {}),
             })
-            .invoke(applyMessageBehavior(resolved.behavior, prompt));
+            .invoke(
+                applyMessageBehavior(resolved.behavior, [...prompt, ...extra]),
+                callOptions(options)
+            );
 
-    let response: Awaited<ReturnType<typeof invokeNative>>;
+    let endpointSchema: z.ZodType<unknown> | Record<string, unknown> = schema;
+    const nativeAttempt = async (extra?: BaseMessageLike[]) => {
+        try {
+            return { response: await invokeNative(endpointSchema, extra) };
+        } catch (error) {
+            const problem = unusableReply(error);
+            if (!problem) throw error;
+            return { problem };
+        }
+    };
+
+    let first: Awaited<ReturnType<typeof nativeAttempt>>;
     if (native !== "json-schema") {
-        response = await invokeNative(schema);
+        first = await nativeAttempt();
     } else {
         // Close fixed object shapes and encode optional values as required,
         // nullable properties for strict endpoints. Keep constAsEnum for Gemini.
-        const jsonSchema = constAsEnum(
+        endpointSchema = constAsEnum(
             zodToJsonSchema(schema, {
                 $refStrategy: "none",
                 postProcess: strictObjectSchema,
             })
-        );
+        ) as Record<string, unknown>;
         try {
-            response = await invokeNative(jsonSchema);
+            first = await nativeAttempt();
         } catch (error) {
             if (statusOf(error) !== 400) throw error;
             // Endpoints take a subset of JSON Schema and refuse one they judge
@@ -473,18 +612,35 @@ export async function invokeStructuredWithUsage<T>(
             // that is not about the schema (a bad key) fails the prompt path
             // too, so nothing is masked.
             warnSchemaRefusedOnce(resolved.modelId, options.name);
+            endpointSchema = withoutSizeBounds(endpointSchema) as Record<string, unknown>;
             try {
-                response = await invokeNative(
-                    withoutSizeBounds(jsonSchema) as Record<string, unknown>
-                );
+                first = await nativeAttempt();
             } catch (relaxedError) {
                 if (statusOf(relaxedError) !== 400) throw relaxedError;
                 return invokeJsonFallback(resolved, schema, messages, options);
             }
         }
     }
-    const usage = normalizeTokenUsage(response.raw);
-    if (response.parsed === undefined || response.parsed === null) {
+
+    const validator = native === "json-schema" ? withOptionalNullsAsMissing(schema) : schema;
+    let usage: ChatTokenUsage = {};
+    /** The parsed result, or the reason the reply cannot be used. */
+    const settle = (attempt: Awaited<ReturnType<typeof nativeAttempt>>) => {
+        if (attempt.problem) return { problem: attempt.problem };
+        const { parsed, raw } = attempt.response;
+        usage = addTokenUsage(usage, normalizeTokenUsage(raw));
+        const reported = replyProblem(raw as ReplyLike);
+        if (reported) return { problem: reported };
+        if (parsed === undefined || parsed === null) return { ignored: true as const };
+        const checked = validator.safeParse(parsed);
+        if (checked.success) return { result: checked.data };
+        return { problem: new UnusableReply("schema_invalid", checked.error.message) };
+    };
+
+    const outcome = settle(first);
+    if ("result" in outcome)
+        return { result: outcome.result as T, usage, modelId: resolved.modelId };
+    if ("ignored" in outcome) {
         // The endpoint accepted the request but answered without the structure
         // it was asked for: some compatible servers silently ignore
         // `response_format`. The model never saw the schema then, so ask again
@@ -493,12 +649,12 @@ export async function invokeStructuredWithUsage<T>(
         const fallback = await invokeJsonFallback(resolved, schema, messages, options);
         return { ...fallback, usage: addTokenUsage(usage, fallback.usage) };
     }
-    return {
-        result:
-            native === "json-schema"
-                ? withOptionalNullsAsMissing(schema).parse(response.parsed)
-                : schema.parse(response.parsed),
-        usage,
-        modelId: resolved.modelId,
-    };
+
+    // The one repair, through the same native mechanism the endpoint accepted.
+    const repaired = settle(await nativeAttempt([repairMessage(outcome.problem, undefined)]));
+    if ("result" in repaired)
+        return { result: repaired.result as T, usage, modelId: resolved.modelId };
+    const problem =
+        repaired.problem ?? new UnusableReply("json_invalid", "the repair returned no structure");
+    throw new StructuredOutputError(resolved.modelId, problem.message, problem.reason);
 }

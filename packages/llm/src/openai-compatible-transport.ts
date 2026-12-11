@@ -15,7 +15,7 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { ChatOpenAI } from "@langchain/openai";
 import OpenAI, { type ClientOptions } from "openai";
-import { createEndpointFetch, guardEndpointFetch } from "./endpoint-fetch";
+import { createEndpointFetch, guardEndpointFetch, retryingEndpointFetch } from "./endpoint-fetch";
 import { longWaitFetch } from "./long-wait-fetch";
 import type { ChatProviderRetryPolicy } from "./provider-retry";
 import type { UsageMeterContext } from "./usage-meter";
@@ -35,6 +35,23 @@ export const KEYLESS_PLACEHOLDER_API_KEY = "launchstack-no-key";
 
 const DEFAULT_TIMEOUT_MS = 600_000;
 const WORKSPACE_ENDPOINT_MAX_RETRIES = 2;
+
+/**
+ * How long one structured-output model call may take when its caller set no
+ * timeout. A provider that accepts the connection and never answers is cut
+ * here, not at Node's five-minute header limit, and the call is not re-sent.
+ */
+export const STRUCTURED_CALL_TIMEOUT_MS = 90_000;
+/** Physical sends per structured call: the first plus two 429/503 retries. */
+const STRUCTURED_CALL_MAX_ATTEMPTS = 3;
+
+/** What the caller chose explicitly, so per-call limits can tell it from a default. */
+interface ExplicitChatOptions {
+    timeoutMs?: number;
+    maxRetries?: number;
+    providerRetry: boolean;
+}
+const explicitOptions = new WeakMap<BaseChatModel, ExplicitChatOptions>();
 
 export interface CreateCompatibleChatOptions {
     endpoint: ChatEndpointConfig;
@@ -137,7 +154,7 @@ export function createOpenAiCompatibleChat(options: CreateCompatibleChatOptions)
     const usesDefaultCapField = capField === DEFAULT_MAX_OUTPUT_TOKENS_FIELD;
     const modelKwargs = buildModelKwargs(options);
 
-    return new ChatOpenAI({
+    const chat = new ChatOpenAI({
         apiKey: endpoint.apiKey ?? KEYLESS_PLACEHOLDER_API_KEY,
         modelName: modelId,
         configuration: {
@@ -169,6 +186,12 @@ export function createOpenAiCompatibleChat(options: CreateCompatibleChatOptions)
             : {}),
         ...(Object.keys(modelKwargs).length > 0 ? { modelKwargs } : {}),
     });
+    explicitOptions.set(chat, {
+        timeoutMs: options.timeoutMs,
+        maxRetries: options.maxRetries,
+        providerRetry: options.providerRetry !== undefined,
+    });
+    return chat;
 }
 
 /**
@@ -363,5 +386,53 @@ export function singleAttemptChat(
             ...chat.modelKwargs,
             ...(supported && field !== DEFAULT_MAX_OUTPUT_TOKENS_FIELD ? { [field]: cap } : {}),
         },
+    });
+}
+
+/**
+ * The chat for one structured-output call: no SDK retries, a per-call timeout,
+ * and the package's own provider retry for 429 and 503 only.
+ *
+ * LangChain's own caller retries every failure six times, a malformed or
+ * truncated answer included, so one bad reply cost seven paid calls and a
+ * hung provider was re-sent every five minutes. Here a reply that arrived is
+ * never re-sent; the structured-output layer decides about one repair.
+ *
+ * The timeout is the caller's `timeoutMs`, else the timeout the model was
+ * resolved with when its caller set one (a slow self-hosted model asked for
+ * more), else {@link STRUCTURED_CALL_TIMEOUT_MS}. A caller that resolved the
+ * model with `maxRetries: 0` (it retries in its own journal) gets one send; one
+ * that passed its own `providerRetry` policy keeps it.
+ *
+ * Other transports (test doubles, custom models) are returned unchanged.
+ */
+export function structuredCallChat(
+    chat: BaseChatModel,
+    limits: { timeoutMs?: number } = {}
+): BaseChatModel {
+    if (!(chat instanceof ChatOpenAI)) return chat;
+    const explicit = explicitOptions.get(chat);
+    const timeoutMs =
+        limits.timeoutMs ??
+        (explicit?.timeoutMs !== undefined
+            ? (chat.timeout ?? explicit.timeoutMs)
+            : STRUCTURED_CALL_TIMEOUT_MS);
+    const configuration = chat.lc_kwargs.configuration as
+        | (ClientOptions & { fetch?: typeof globalThis.fetch })
+        | undefined;
+    const singleSend = explicit?.maxRetries === 0;
+    const fetch =
+        configuration?.fetch && !explicit?.providerRetry && !singleSend
+            ? retryingEndpointFetch(configuration.fetch, {
+                  deadlineAt: Date.now() + timeoutMs,
+                  maxAttempts: STRUCTURED_CALL_MAX_ATTEMPTS,
+                  beforeAttempt: () => Promise.resolve(() => Promise.resolve()),
+              })
+            : configuration?.fetch;
+    return new ChatOpenAI({
+        ...chat.lc_kwargs,
+        ...(fetch ? { configuration: { ...configuration, fetch } } : {}),
+        maxRetries: 0,
+        timeout: timeoutMs,
     });
 }

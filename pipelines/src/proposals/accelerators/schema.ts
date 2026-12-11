@@ -9,6 +9,7 @@ import {
     primaryKey,
     text,
     timestamp,
+    unique,
     uniqueIndex,
     varchar,
     uuid,
@@ -159,7 +160,7 @@ export const acceleratorTrackerOpportunities = pgTable(
         uniqueIndex("accelerator_tracker_company_program_only_unique")
             .on(table.companyId, table.programId)
             .where(sql`${table.cycleId} IS NULL`),
-        uniqueIndex("accelerator_tracker_id_company_unique").on(table.id, table.companyId),
+        unique("accelerator_tracker_id_company_unique").on(table.id, table.companyId),
     ]
 );
 

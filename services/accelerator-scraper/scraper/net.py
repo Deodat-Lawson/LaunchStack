@@ -59,8 +59,11 @@ def _address_blocked(raw: str) -> bool:
         return True
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
+    # is_global also excludes ranges that are neither private nor reserved, such as
+    # 100.64.0.0/10 (carrier-grade NAT) and 192.0.0.0/24.
     return bool(
-        ip.is_loopback
+        not ip.is_global
+        or ip.is_loopback
         or ip.is_private
         or ip.is_link_local
         or ip.is_multicast

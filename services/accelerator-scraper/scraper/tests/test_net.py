@@ -197,6 +197,10 @@ class PublicEgress(unittest.TestCase):
                 with self.assertRaises(URLError) as caught:
                     fetcher.get(url, attempts=1)
             self.assertEqual(caught.exception.reason, "blocked: private address")
+            with patch("scraper.net.socket.getaddrinfo", return_value=mapped("::ffff:100.64.0.1")):
+                with self.assertRaises(URLError) as caught:
+                    fetcher.get(url, attempts=1)
+            self.assertEqual(caught.exception.reason, "blocked: private address")
             with patch("scraper.net.socket.getaddrinfo", return_value=mapped("::ffff:1.1.1.1")):
                 with patch.object(fetcher.opener, "open", return_value=_Body(b"ok", url)):
                     response = fetcher.get(url, attempts=1)

@@ -3,6 +3,7 @@ import {
     weeklyReviewDerivationMatches,
     weeklyReviewSourceNumber,
 } from "./weekly-review-source-numbers";
+import { weeklyReviewUngroundedClaimNumbers } from "./weekly-review-grounding";
 import type { WeeklyReviewScalarRejectionReason } from "./weekly-review-scalar-reasons";
 import {
     inspectWeeklyReviewSentenceFit,
@@ -25,7 +26,9 @@ export type WeeklyReviewFitReason =
     | "topic_scalar_rewrite_failed"
     | "topic_scalar_rewrite_unavailable"
     | "scalar_sentences_dropped"
-    | "scalar_citations_dropped";
+    | "scalar_citations_dropped"
+    | "claim_citation_invalid"
+    | "ungrounded_number";
 export interface WeeklyReviewFitRecord {
     dropped: { path: string; reason: WeeklyReviewFitReason; count: number }[];
     counts: Partial<Record<WeeklyReviewFitReason, number>>;
@@ -309,15 +312,32 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
     };
     const items = (rawItems: unknown, maximum: number, path: string, stringLimit?: number) => {
         if (!Array.isArray(rawItems)) return rawItems;
+        const claim = /\.(?:facts|conflicts)$/.test(path);
         const kept: unknown[] = [];
         const originalIndexes: number[] = [];
         rawItems.forEach((value, index) => {
             const itemPath = path + "[" + index + "]";
             let entry = object(value);
             if (entry) {
-                entry = cleanRefs(entry, itemPath);
-                if (Array.isArray(entry.refs) && entry.refs.length === 0) {
+                const cleaned = cleanRefs(entry, itemPath);
+                if (Array.isArray(cleaned.refs) && cleaned.refs.length === 0) {
                     drop(itemPath, "unsupported_item");
+                    return;
+                }
+                // A claim that named a source which does not exist is not kept on
+                // its remaining citations: those were not offered as its support.
+                if (claim && cleaned !== entry) {
+                    drop(itemPath, "claim_citation_invalid");
+                    return;
+                }
+                entry = cleaned;
+                if (
+                    claim &&
+                    typeof entry.text === "string" &&
+                    weeklyReviewUngroundedClaimNumbers(entry.text, strings(entry.refs), sources)
+                        .length
+                ) {
+                    drop(itemPath, "ungrounded_number");
                     return;
                 }
             }
@@ -331,7 +351,17 @@ export function fitWeeklyReview(raw: unknown, input: WeeklyReviewFitInput): Week
             }
             if (entry) {
                 if (path === "keyFigures") {
-                    const issue = derivationIssue(entry);
+                    const issue =
+                        derivationIssue(entry) ??
+                        (entry.derivation == null &&
+                        typeof entry.value === "string" &&
+                        weeklyReviewUngroundedClaimNumbers(
+                            entry.value,
+                            strings(entry.refs),
+                            sources
+                        ).length
+                            ? ("ungrounded_number" as const)
+                            : undefined);
                     if (issue) {
                         drop(itemPath, issue);
                         reject("$." + itemPath + ".value", "numeric");

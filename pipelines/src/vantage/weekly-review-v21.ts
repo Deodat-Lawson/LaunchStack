@@ -62,6 +62,7 @@ import {
 } from "./validation/contracts";
 import type { PreparedScopedEvidence } from "./scoped-evidence";
 import { weeklyReviewCitationCounts } from "./weekly-review-citation-repair";
+import { weeklyReviewUngroundedClaimNumbers } from "./weekly-review-grounding";
 import {
     applyWeeklyReviewScalarRewrite,
     fitWeeklyReview,
@@ -232,8 +233,19 @@ function validateWeeklyReviewCandidate(
         if (!checkingRepairEligibility)
             for (const ref of refs) if (!sources.has(ref)) throw Error("invalid_source_citation");
     };
+    // Repair eligibility is about citations; ungrounded numbers need a new draft.
+    const assertGrounded = (text: string, refs: string[]) => {
+        if (
+            !checkingRepairEligibility &&
+            weeklyReviewUngroundedClaimNumbers(text, refs, sources).length
+        )
+            throw Error("ungrounded_number");
+    };
     for (const topic of report.topics) {
-        for (const item of [...topic.facts, ...topic.conflicts]) assertRefs(item.refs);
+        for (const item of [...topic.facts, ...topic.conflicts]) {
+            assertRefs(item.refs);
+            assertGrounded(item.text, item.refs);
+        }
         if (topic.recommendation) assertRefs(topic.recommendation.refs);
         for (const value of [topic.proposedOwner, topic.proposedDue, topic.helpRequested]) {
             if (value && !input.sources.some(source => source.text.includes(value)))
@@ -242,7 +254,9 @@ function validateWeeklyReviewCandidate(
     }
     for (const figure of report.keyFigures) {
         assertRefs(figure.refs);
-        if (figure.derivation) {
+        // A figure is either stated by a cited source or computed by a derivation.
+        if (!figure.derivation) assertGrounded(figure.value, figure.refs);
+        else {
             const values = figure.derivation.inputs.map(item => {
                 if (!figure.refs.includes(item.ref)) throw Error("derivation_reference_mismatch");
                 const source = sources.get(item.ref);
@@ -698,6 +712,7 @@ export async function runWeeklyReviewV21(
         "invalid_numeric_derivation",
         "derivation_reference_mismatch",
         "unsupported_proposal_detail",
+        "ungrounded_number",
         "compaction_repair_failed",
         "generation_validation_failed",
         "judge_admission_failed",

@@ -156,6 +156,10 @@ function storedAssessment(): FitAssessmentV1 {
  * The grading model: answers every Program it is sent. The fixture profile's only
  * evidence is a typed value, so every grade here is unknown; `note` tells runs apart.
  */
+/**
+ * Answers every Program with one cited grade (sector) and the rest unknown: an
+ * answer with no grade at all is not an assessment and is never saved.
+ */
 function answerEveryProgram(note: string) {
     mockStructured.mockImplementation(
         async (
@@ -164,19 +168,31 @@ function answerEveryProgram(note: string) {
             _s: string,
             user: string
         ) => {
-            const { programs } = JSON.parse(user) as { programs: { id: string }[] };
-            const assessment = {
+            const { programs, availableCompanyEvidenceIds } = JSON.parse(user) as {
+                programs: { id: string; sources: { id: string }[] }[];
+                availableCompanyEvidenceIds: string[];
+            };
+            const assessment = (sources: { id: string }[]) => ({
                 eligibility: { status: "unknown", note },
                 dimensions: Object.fromEntries(
                     FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
                         key,
-                        { score: null, note: "The profile does not say.", ...NO_EVIDENCE },
+                        key === "sector"
+                            ? {
+                                  score: 75,
+                                  note: "Graded from the cited evidence.",
+                                  sourceIds: [sources[0]!.id],
+                                  companyEvidenceIds: [availableCompanyEvidenceIds[0]!],
+                              }
+                            : { score: null, note: "The profile does not say.", ...NO_EVIDENCE },
                     ])
                 ),
-            };
+            });
             return {
                 result: schema.parse({
-                    assessments: Object.fromEntries(programs.map(({ id }) => [id, assessment])),
+                    assessments: Object.fromEntries(
+                        programs.map(({ id, sources }) => [id, assessment(sources)])
+                    ),
                 }),
                 modelId: "matching-fixture",
             };

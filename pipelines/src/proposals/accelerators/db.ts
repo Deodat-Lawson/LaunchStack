@@ -1,4 +1,4 @@
-import { and, asc, cosineDistance, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, cosineDistance, eq, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb } from "@launchstack/store/client";
@@ -203,11 +203,25 @@ export async function listCompanyMatches(companyId: bigint): Promise<Record<stri
     );
 }
 
+export interface SaveMatchesOptions {
+    /**
+     * When the run that graded these started. A row checked at or after this
+     * instant was saved by a newer run (or by this run's earlier attempt) and is
+     * kept: a slow, older run never overwrites newer grades.
+     */
+    notBefore?: Date;
+}
+
+/**
+ * Upserts one result per company and Program. Returns the Program IDs actually
+ * written; with `notBefore`, newer rows are left as they are and not returned.
+ */
 export async function saveCompanyMatches(
     companyId: bigint,
     profileHash: string,
-    results: { programId: string; programHash: string; assessment: FitAssessmentV1 }[]
-): Promise<void> {
+    results: { programId: string; programHash: string; assessment: FitAssessmentV1 }[],
+    options: SaveMatchesOptions = {}
+): Promise<string[]> {
     const parsed = z
         .array(
             z
@@ -226,10 +240,12 @@ export async function saveCompanyMatches(
             "invalid_matches"
         );
     }
-    await getDb().transaction(async db => {
+    const { notBefore } = options;
+    return getDb().transaction(async db => {
         const checkedAt = new Date();
+        const written: string[] = [];
         for (const result of [...parsed].sort((a, b) => a.programId.localeCompare(b.programId))) {
-            await db
+            const rows = await db
                 .insert(acceleratorCompanyMatches)
                 .values({
                     companyId,
@@ -250,8 +266,14 @@ export async function saveCompanyMatches(
                         rubricVersion: result.assessment.rubricVersion,
                         checkedAt,
                     },
-                });
+                    ...(notBefore
+                        ? { setWhere: lt(acceleratorCompanyMatches.checkedAt, notBefore) }
+                        : {}),
+                })
+                .returning({ programId: acceleratorCompanyMatches.programId });
+            if (rows.length) written.push(result.programId);
         }
+        return written;
     });
 }
 

@@ -22,6 +22,10 @@ jest.mock("~/server/accelerators/run", () => ({
     ...jest.requireActual("~/server/accelerators/run"),
     scoreProgramBatch: (...args: unknown[]) => mockScoreBatch(...args),
 }));
+const mockRunGet = jest.fn();
+jest.mock("~/server/scheduler", () => ({
+    getScheduler: () => ({ runs: { get: (...args: unknown[]) => mockRunGet(...args) } }),
+}));
 const mockStructured = jest.fn();
 jest.mock("~/server/proposals/ports", () => ({
     createProposalPorts: () => ({ structured: mockStructured }),
@@ -117,6 +121,29 @@ describe("runChild", () => {
         expect(mockResolveMember).toHaveBeenCalledWith("u1", 9n, "documents.edit");
     });
 
+    it("hands the batch the phase's signal, the run's start and a check that the run still waits", async () => {
+        mockScoreBatch.mockResolvedValue({ scored: [], notAssessed: [] });
+        const controller = new AbortController();
+        const scheduledInstant = new Date("2026-12-01T10:00:00Z");
+        await fitScoreWorkflow.runChild!(
+            { ...context(), runId: 41, signal: controller.signal, scheduledInstant },
+            task(["program-00"])
+        );
+        const [, , deps] = mockScoreBatch.mock.calls[0]!;
+        expect(deps.signal).toBe(controller.signal);
+        expect(deps.startedAt).toBe(scheduledInstant);
+
+        mockRunGet.mockResolvedValueOnce({ status: "waiting_for_children" });
+        await expect(deps.isLive()).resolves.toBe(true);
+        expect(mockRunGet).toHaveBeenCalledWith(9n, 41);
+        for (const ended of ["failed", "succeeded", "partial", "cancelled", "timed_out"]) {
+            mockRunGet.mockResolvedValueOnce({ status: ended });
+            await expect(deps.isLive()).resolves.toBe(false);
+        }
+        mockRunGet.mockResolvedValueOnce(null);
+        await expect(deps.isLive()).resolves.toBe(false);
+    });
+
     it("ends the child for good when access is lost mid-run", async () => {
         mockScoreBatch.mockRejectedValue(new AcceleratorAccessError());
         const failure = await fitScoreWorkflow.runChild!(context(), task(["program-00"])).catch(
@@ -150,6 +177,58 @@ describe("synthesize", () => {
             fitScoreWorkflow.synthesize!(context(), [
                 outcome("batch-1", "succeeded", { scored: [], notAssessed: ids.slice(0, 10) }),
                 outcome("batch-2", "timed_out"),
+            ])
+        ).rejects.toMatchObject({ code: "nothing_scored" });
+    });
+
+    it("reads batches recorded before unavailable and removed were reported", async () => {
+        const result = await fitScoreWorkflow.synthesize!(context(ids.slice(0, 10)), [
+            outcome("batch-1", "succeeded", { scored: ids.slice(0, 10), notAssessed: [] }),
+        ]);
+        expect(result).toEqual({ scored: 10, notAssessed: 0, unscored: 0 });
+    });
+
+    it("counts Programs the provider could not answer, or that left the catalogue, as unscored", async () => {
+        const result = await fitScoreWorkflow.synthesize!(context(ids.slice(0, 10)), [
+            outcome("batch-1", "succeeded", {
+                scored: ids.slice(0, 7),
+                notAssessed: [ids[7]],
+                unavailable: [ids[8]],
+                removed: [ids[9]],
+            }),
+        ]);
+        expect(result).toEqual({ scored: 7, notAssessed: 1, unscored: 2 });
+    });
+
+    it("ends a run the provider never answered as provider_unavailable, not nothing_scored", async () => {
+        await expect(
+            fitScoreWorkflow.synthesize!(context(), [
+                outcome("batch-1", "succeeded", {
+                    scored: [],
+                    notAssessed: [],
+                    unavailable: ids.slice(0, 10),
+                    removed: [],
+                }),
+                outcome("batch-2", "succeeded", {
+                    scored: [],
+                    notAssessed: [],
+                    unavailable: ids.slice(10, 20),
+                    removed: [],
+                }),
+                outcome("batch-3", "failed"),
+            ])
+        ).rejects.toMatchObject({ code: "provider_unavailable", retryable: false });
+    });
+
+    it("keeps nothing_scored when the model answered but no answer was usable", async () => {
+        await expect(
+            fitScoreWorkflow.synthesize!(context(), [
+                outcome("batch-1", "succeeded", {
+                    scored: [],
+                    notAssessed: ids.slice(0, 5),
+                    unavailable: ids.slice(5, 10),
+                    removed: [],
+                }),
             ])
         ).rejects.toMatchObject({ code: "nothing_scored" });
     });

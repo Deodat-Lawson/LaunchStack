@@ -64,7 +64,8 @@ export interface ProposalPorts {
         schema: z.ZodType<T>,
         system: string,
         user: string,
-        name: string
+        name: string,
+        options?: StructuredCallOptions
     ): Promise<{ result: T; modelId: string }>;
     searchGrants(query: GrantSearchQuery): Promise<GrantSearchResult>;
     /** A funder's page as readable text; null in hosts without egress. */
@@ -77,6 +78,43 @@ export interface ProposalPorts {
           ) => Promise<void>)
         | null;
     now(): Date;
+}
+
+export interface StructuredCallOptions {
+    /**
+     * Stops waiting for the answer: the call rejects with the signal's reason
+     * once it aborts. The request itself runs on until the shared model layer
+     * takes a signal of its own.
+     */
+    signal?: AbortSignal;
+}
+
+/** `work`, abandoned (rejected with the abort reason) once `signal` aborts. */
+function abandonOnAbort<T>(work: () => Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+    if (!signal) return work();
+    if (signal.aborted) return Promise.reject(abortReason(signal));
+    return new Promise<T>((resolve, reject) => {
+        const onAbort = () => reject(abortReason(signal));
+        signal.addEventListener("abort", onAbort, { once: true });
+        work().then(
+            value => {
+                signal.removeEventListener("abort", onAbort);
+                resolve(value);
+            },
+            (error: unknown) => {
+                signal.removeEventListener("abort", onAbort);
+                reject(error instanceof Error ? error : new Error(String(error)));
+            }
+        );
+    });
+}
+
+function abortReason(signal: AbortSignal): Error {
+    const reason: unknown = signal.reason;
+    if (reason instanceof Error) return reason;
+    const error = new Error("The model call was abandoned: its work is no longer wanted");
+    error.name = "AbortError";
+    return error;
 }
 
 export interface CreateDefaultPortsOptions {
@@ -98,10 +136,15 @@ export function createDefaultPorts(options: CreateDefaultPortsOptions = {}): Pro
                     onError: "empty",
                 })
             ).results,
-        structured: async (stage, schema, system, user, name) => {
+        structured: async (stage, schema, system, user, name, callOptions) => {
+            const signal = callOptions?.signal;
+            if (signal?.aborted) throw abortReason(signal);
             const resolved = resolveChatModel(PROPOSALS_MODELS[stage]);
             const messages: BaseMessageLike[] = [new SystemMessage(system), new HumanMessage(user)];
-            const result = await invokeStructured(resolved, schema, messages, { name });
+            const result = await abandonOnAbort(
+                () => invokeStructured(resolved, schema, messages, { name }),
+                signal
+            );
             return { result, modelId: resolved.modelId };
         },
         searchGrants: query => findGrants(query),

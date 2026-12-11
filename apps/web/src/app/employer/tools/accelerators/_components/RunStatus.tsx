@@ -15,6 +15,7 @@ const KNOWN_FAILURES = {
     profile_required: "failure.profileRequired",
     invalid_programs: "failure.invalidPrograms",
     nothing_scored: "failure.nothingScored",
+    provider_unavailable: "failure.providerUnavailable",
 } as const;
 
 export function RunStatus() {

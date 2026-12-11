@@ -17,6 +17,7 @@ import {
 } from "@launchstack/pipelines/accelerators";
 import {
     listCatalogue,
+    listCompanyMatches,
     listProgramIntelligence,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
@@ -35,6 +36,20 @@ const MODEL_DIMENSIONS = FIT_DIMENSION_KEYS.filter(
 export const SCORING_BATCH_SIZE = 10;
 /** One-Program retries in flight at once, after a batch fails validation. */
 const PARALLEL_RETRIES = 3;
+/**
+ * Most model calls one batch attempt may make: the batch call and one retry per
+ * Program. Programs saved by an earlier attempt of the same run are not asked
+ * again, so a retried step only pays for what is still missing.
+ */
+export const MAX_CALLS_PER_BATCH = SCORING_BATCH_SIZE + 1;
+/**
+ * Fewest dimensions the model must grade, with valid citations, for an answer to
+ * count as an assessment. Below it the answer is empty: it is reported as not
+ * assessed and saved nowhere, so it never reads as current and a later Score asks
+ * again. One grade is enough because the rubric already deducts for each area
+ * it lacks (`summarizeFit`); with none, the rubric has no overall to give.
+ */
+export const MIN_GRADED_DIMENSIONS = 1;
 /** Longest evidence excerpt sent to the model. */
 const EXCERPT_LIMIT = 400;
 
@@ -63,12 +78,8 @@ const RatingSchema = z
     .nullable();
 const NoteSchema = z.string().trim().min(1).max(500);
 
-/**
- * The Program IDs a scoring run may take: non-empty, unique, at most
- * MAX_PROGRAMS_PER_RUN, every one in the catalogue. Returns them sorted, so the
- * same selection always forms the same batches.
- */
-export function validateProgramIds(input: unknown, catalogueIds: ReadonlySet<string>): string[] {
+/** Non-empty, unique, at most MAX_PROGRAMS_PER_RUN; sorted, so the same choice forms the same batches. */
+function parseProgramIds(input: unknown): string[] {
     const parsed = z
         .array(z.string().trim().min(1).max(64))
         .min(1)
@@ -89,6 +100,16 @@ export function validateProgramIds(input: unknown, catalogueIds: ReadonlySet<str
             "invalid_programs"
         );
     }
+    return [...ids].sort();
+}
+
+/**
+ * The Program IDs a scoring run may take: non-empty, unique, at most
+ * MAX_PROGRAMS_PER_RUN, every one in the catalogue. Returns them sorted, so the
+ * same selection always forms the same batches.
+ */
+export function validateProgramIds(input: unknown, catalogueIds: ReadonlySet<string>): string[] {
+    const ids = parseProgramIds(input);
     if (ids.some(id => !catalogueIds.has(id))) {
         throw new AcceleratorError(
             "A chosen Program is not in the catalogue",
@@ -96,7 +117,7 @@ export function validateProgramIds(input: unknown, catalogueIds: ReadonlySet<str
             "invalid_programs"
         );
     }
-    return [...ids].sort();
+    return ids;
 }
 
 type ProgramEntry = { program: CatalogueProgram; contentHash: string };
@@ -225,12 +246,48 @@ async function pool<T, R>(items: T[], limit: number, work: (item: T) => Promise<
     return results;
 }
 
-/** The model failed the schema (after its one repair): a per-Program fallback may still succeed. */
-function isValidationFailure(error: unknown): boolean {
+/**
+ * The model answered, but not usably: it failed the schema (after its one
+ * repair), wrote broken JSON, or ran out of output room. Asking the Programs
+ * one at a time may still work. The shared model layer reports some of these
+ * as their own classes rather than StructuredOutputError, so all are named here.
+ */
+export function isValidationFailure(error: unknown): boolean {
+    if (error instanceof ZodError || error instanceof SyntaxError) return true;
+    if (!(error instanceof Error)) return false;
     return (
-        error instanceof ZodError ||
-        (error instanceof Error && error.name === "StructuredOutputError")
+        error.name === "StructuredOutputError" ||
+        error.name === "OutputParserException" ||
+        error.name === "LengthFinishReasonError" ||
+        error.name === "ContentFilterFinishReasonError" ||
+        /\b(?:finish_reason|stop_reason)\W+(?:length|max_tokens)\b|length limit was reached/i.test(
+            error.message
+        )
     );
+}
+
+/**
+ * The model provider could not answer: rate limits, overload, server errors and
+ * dropped connections, after the model layer's own retries were spent.
+ */
+export function isProviderFailure(error: unknown): boolean {
+    if (!(error instanceof Error) || isValidationFailure(error) || isAbort(error)) return false;
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number") {
+        return status === 408 || status === 409 || status === 429 || status >= 500;
+    }
+    return (
+        /^(?:RateLimitError|APIConnectionError|APIConnectionTimeoutError|InternalServerError|TimeoutError)$/.test(
+            error.name
+        ) ||
+        /\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN)\b|fetch failed|socket hang up/i.test(
+            error.message
+        )
+    );
+}
+
+function isAbort(error: unknown): boolean {
+    return error instanceof Error && error.name === "AbortError";
 }
 
 /** The sorted selection in batches of SCORING_BATCH_SIZE, so the same choice repeats its batches. */
@@ -243,12 +300,16 @@ export function scoringBatches(programIds: readonly string[]): string[][] {
     return batches;
 }
 
-/** What one batch did; Programs left out keep their previous results. */
+/** What one batch did; Programs not saved keep their previous results. */
 export interface BatchScore {
-    /** Saved with a fresh result. */
+    /** Saved with a fresh result, by this attempt or an earlier attempt of the same run. */
     scored: string[];
-    /** The model could not assess them validly. */
+    /** The model answered, but not with a usable assessment (invalid, or mostly unknown). */
     notAssessed: string[];
+    /** The model provider failed for these, or the batch's call cap was reached. */
+    unavailable: string[];
+    /** Left the catalogue after the run was planned: dropped from the batch. */
+    removed: string[];
 }
 
 export interface ScoreBatchDeps {
@@ -258,21 +319,59 @@ export interface ScoreBatchDeps {
     assertAccess: () => Promise<void>;
     /** Injectable so grading does not depend on where past-company data lives. */
     portfolioFor?: (companyId: bigint, profile: OrgProfile) => PortfolioEvidenceLookup;
+    /** Aborts when the batch is out of time or no longer wanted: no further model call or save. */
+    signal?: AbortSignal;
+    /**
+     * Is the run still waiting for this batch? Asked before every save: once the
+     * run has ended, a newer run may own these Programs, so nothing more is saved.
+     */
+    isLive?: () => Promise<boolean>;
+    /**
+     * When the run started. A saved row checked at or after it is newer than
+     * this run (or is this run's own, from an earlier attempt): it is never
+     * overwritten, and a Program this run already saved is not asked again.
+     */
+    startedAt?: Date;
 }
 
+/** Note stored when the model gave a grade without citing evidence it was given. */
+const UNSUPPORTED_NOTE = "No valid evidence was cited for this grade, so it is treated as unknown.";
+
+function abortError(signal: AbortSignal): Error {
+    const reason: unknown = signal.reason;
+    if (reason instanceof Error) return reason;
+    const error = new Error("Scoring stopped: the batch is no longer wanted");
+    error.name = "AbortError";
+    return error;
+}
+
+type MatchResult = { programId: string; programHash: string; assessment: FitAssessmentV1 };
+
 /**
- * Grades one batch of Programs against the company-shared profile and saves the
- * batch's results (an upsert per company and Program, so a retried batch overwrites).
- * The portfolio lookup runs before any model call, so an embedding outage fails the
- * batch before paid work. A Program the model cannot assess validly is left out
- * rather than failing the batch. Access is checked before grading and again before
- * saving.
+ * Grades one batch of Programs against the company-shared profile and saves each
+ * result as soon as it is known (an upsert per company and Program).
+ *
+ * The batch is asked in one call. A Program whose part of the answer is invalid
+ * or missing is asked again on its own; the rest of the batch is kept. An answer
+ * that grades fewer than MIN_GRADED_DIMENSIONS dimensions, or cites evidence it
+ * was not given, does not count as an assessment. When the provider fails, the
+ * Programs it could not answer are reported as unavailable and no more calls are
+ * made. A batch never makes more than MAX_CALLS_PER_BATCH model calls.
+ *
+ * The portfolio lookup runs before any model call, so an embedding outage fails
+ * the batch before paid work. Access, the abort signal and the run's liveness
+ * are checked before grading and again before every save.
  */
 export async function scoreProgramBatch(
     companyId: bigint,
     programIds: unknown,
     deps: ScoreBatchDeps
 ): Promise<BatchScore> {
+    const { signal } = deps;
+    const checkSignal = () => {
+        if (signal?.aborted) throw abortError(signal);
+    };
+    checkSignal();
     await deps.assertAccess();
     const profile = await loadOrgProfile(companyId, await companySharedScope(companyId));
     if (!profile || profile.evidence.length === 0) {
@@ -283,86 +382,108 @@ export async function scoreProgramBatch(
         );
     }
     const [catalogue, dossiers] = await Promise.all([listCatalogue(), listProgramIntelligence()]);
-    const ids = validateProgramIds(programIds, new Set(catalogue.map(({ program }) => program.id)));
+    const requested = parseProgramIds(programIds);
     const byId = new Map(catalogue.map(entry => [entry.program.id, entry]));
-    const dossierOf = new Map(dossiers.map(({ dossier }) => [dossier.programId, dossier]));
-    const selected = ids.map(id => byId.get(id)!);
+    const removed = requested.filter(id => !byId.has(id));
+    if (removed.length) {
+        console.warn(
+            `[accelerators] left the catalogue during the run, not scored: ${removed.join(", ")}`
+        );
+    }
+    const ids = requested.filter(id => byId.has(id));
+    const profileHash = hashProfile(profile);
 
+    // Programs this run saved in an earlier attempt (or a newer run has since saved).
+    const done = new Set<string>();
+    if (deps.startedAt && ids.length) {
+        const saved = await listCompanyMatches(companyId);
+        for (const id of ids) {
+            const row = saved[id];
+            if (
+                row &&
+                row.profileHash === profileHash &&
+                row.programHash === byId.get(id)!.contentHash &&
+                new Date(row.checkedAt).getTime() >= deps.startedAt.getTime()
+            ) {
+                done.add(id);
+            }
+        }
+    }
+    const outcome: BatchScore = { scored: [...done], notAssessed: [], unavailable: [], removed };
+    const finish = (): BatchScore => ({
+        scored: [...outcome.scored].sort(),
+        notAssessed: [...outcome.notAssessed].sort(),
+        unavailable: [...outcome.unavailable].sort(),
+        removed: [...outcome.removed].sort(),
+    });
+    const pending = ids.filter(id => !done.has(id));
+    if (!pending.length) return finish();
+
+    const dossierOf = new Map(dossiers.map(({ dossier }) => [dossier.programId, dossier]));
     const portfolio = (deps.portfolioFor ?? portfolioEvidenceFor)(companyId, profile);
     const portfolioOf = new Map(
         await Promise.all(
-            ids.map(async id => [id, await portfolioDimension(id, portfolio)] as const)
+            pending.map(async id => [id, await portfolioDimension(id, portfolio)] as const)
         )
     );
 
-    const profileHash = hashProfile(profile);
     const availableCompanyEvidenceIds = profile.evidence.map(evidence => String(evidence.n));
-    const companyEvidenceSchema = availableCompanyEvidenceIds.length
-        ? z.array(z.enum(availableCompanyEvidenceIds as [string, ...string[]]))
-        : z.array(z.string()).length(0);
+    const companyEvidence = new Set(availableCompanyEvidenceIds);
     const prepared = new Map(
-        selected.map(entry => {
-            const { payload, evidenceIds } = programPayload(entry, dossierOf.get(entry.program.id));
-            const citable = [...entry.program.sources.map(source => source.id), ...evidenceIds] as [
-                string,
-                ...string[],
-            ];
-            return [entry.program.id, { entry, payload, citable }] as const;
+        pending.map(id => {
+            const entry = byId.get(id)!;
+            const { payload, evidenceIds } = programPayload(entry, dossierOf.get(id));
+            const citable = new Set([
+                ...entry.program.sources.map(source => source.id),
+                ...evidenceIds,
+            ]);
+            return [id, { entry, payload, citable }] as const;
         })
     );
 
-    // Both-sides evidence is part of the output schema, so the model's one repair
-    // attempt sees the violation and can fix it.
-    const programSchema = (citable: [string, ...string[]]) => {
-        const graded = z
-            .object({
-                // Note and evidence come before the score, so the grade follows its reasoning.
-                note: NoteSchema,
-                sourceIds: z.array(z.enum(citable)),
-                companyEvidenceIds: companyEvidenceSchema,
-                score: RatingSchema,
-            })
-            .strict()
-            .superRefine((dimension, issue) => {
-                if (dimension.score === null) return;
-                if (!dimension.sourceIds.length || !dimension.companyEvidenceIds.length) {
-                    issue.addIssue({
-                        code: z.ZodIssueCode.custom,
-                        message:
-                            "A non-null score needs at least one sourceId and one companyEvidenceId; otherwise use score null",
-                    });
-                }
-            });
-        return z
-            .object({
-                eligibility: z
-                    .object({
-                        status: z.enum(["eligible", "unknown", "ineligible"]),
-                        note: NoteSchema,
-                    })
-                    .strict(),
-                dimensions: z
-                    .object(
-                        Object.fromEntries(MODEL_DIMENSIONS.map(key => [key, graded])) as Record<
-                            (typeof MODEL_DIMENSIONS)[number],
-                            typeof graded
-                        >
-                    )
-                    .strict(),
-            })
-            .strict();
-    };
+    // Citations are plain strings here and checked against the evidence below:
+    // enums of every evidence ID in every grade slot overflow strict-mode limits.
+    const graded = z
+        .object({
+            // Note and evidence come before the score, so the grade follows its reasoning.
+            note: NoteSchema,
+            sourceIds: z.array(z.string()),
+            companyEvidenceIds: z.array(z.string()),
+            score: RatingSchema,
+        })
+        .strict();
+    const programSchema = z
+        .object({
+            eligibility: z
+                .object({
+                    status: z.enum(["eligible", "unknown", "ineligible"]),
+                    note: NoteSchema,
+                })
+                .strict(),
+            dimensions: z
+                .object(
+                    Object.fromEntries(MODEL_DIMENSIONS.map(key => [key, graded])) as Record<
+                        (typeof MODEL_DIMENSIONS)[number],
+                        typeof graded
+                    >
+                )
+                .strict(),
+        })
+        .strict();
+    // One Program's invalid or missing answer reads as null instead of failing the batch.
+    const programAnswer = programSchema.catch(() => null as unknown as ModelOutput);
 
-    const ask = async (batch: string[]): Promise<Record<string, ModelOutput>> => {
+    let calls = 0;
+    let providerFailure: unknown = null;
+    /** The run stopped waiting for this batch: nothing more is asked or saved. */
+    let ended = false;
+
+    const ask = async (batch: string[]): Promise<Record<string, ModelOutput | null>> => {
+        checkSignal();
+        calls += 1;
         const outputSchema = z
             .object({
-                assessments: z
-                    .object(
-                        Object.fromEntries(
-                            batch.map(id => [id, programSchema(prepared.get(id)!.citable)])
-                        )
-                    )
-                    .strict(),
+                assessments: z.object(Object.fromEntries(batch.map(id => [id, programAnswer]))),
             })
             .strict();
         const { result } = await deps.ports.structured(
@@ -374,44 +495,32 @@ export async function scoreProgramBatch(
                 availableCompanyEvidenceIds,
                 programs: batch.map(id => prepared.get(id)!.payload),
             }),
-            "accelerator_matches"
+            "accelerator_matches",
+            { signal }
         );
-        return result.assessments as Record<string, ModelOutput>;
+        return result.assessments as Record<string, ModelOutput | null>;
     };
 
-    /** The whole batch at once; when it fails validation, each Program is retried alone. */
-    const answer = async (): Promise<Map<string, ModelOutput | null>> => {
-        try {
-            const answers = await ask(ids);
-            return new Map(ids.map(id => [id, answers[id] ?? null]));
-        } catch (error) {
-            if (!isValidationFailure(error)) throw error;
-            if (ids.length === 1) return new Map([[ids[0]!, null]]);
-            const alone = await pool(ids, PARALLEL_RETRIES, async id => {
-                try {
-                    return [id, (await ask([id]))[id] ?? null] as const;
-                } catch (retryError) {
-                    if (!isValidationFailure(retryError)) throw retryError;
-                    return [id, null] as const;
-                }
-            });
-            return new Map(alone);
-        }
-    };
-    const answers = await answer();
-
-    const results = selected.flatMap(({ program, contentHash }) => {
-        const output = answers.get(program.id);
-        if (!output) return [];
-        const graded = Object.fromEntries(
+    /** Arithmetic, citation checks and rubric rules, not the model, complete the assessment. */
+    const assess = (id: string, output: ModelOutput): MatchResult | null => {
+        const { entry, citable } = prepared.get(id)!;
+        let gradedCount = 0;
+        const dimensions = Object.fromEntries(
             MODEL_DIMENSIONS.map(key => {
-                const { score, note, sourceIds, companyEvidenceIds } = output.dimensions[key];
+                const answer = output.dimensions[key];
+                const sourceIds = [...new Set(answer.sourceIds)].filter(ref => citable.has(ref));
+                const companyEvidenceIds = [...new Set(answer.companyEvidenceIds)].filter(ref =>
+                    companyEvidence.has(ref)
+                );
+                const supported =
+                    answer.score !== null && sourceIds.length > 0 && companyEvidenceIds.length > 0;
+                if (supported) gradedCount += 1;
                 return [
                     key,
                     {
-                        score,
+                        score: supported ? answer.score : null,
                         applicable: true,
-                        note,
+                        note: answer.score !== null && !supported ? UNSUPPORTED_NOTE : answer.note,
                         evidence: {
                             sourceIds,
                             companyEvidenceIds: companyEvidenceIds.map(Number),
@@ -420,26 +529,107 @@ export async function scoreProgramBatch(
                 ];
             })
         );
+        if (gradedCount < MIN_GRADED_DIMENSIONS) return null;
         try {
-            // Arithmetic and rubric rules, not the model, complete the assessment.
             const assessment: FitAssessmentV1 = FitAssessmentV1Schema.parse({
                 rubricVersion: FIT_RUBRIC_VERSION,
                 eligibility: output.eligibility,
-                dimensions: { ...graded, portfolio: portfolioOf.get(program.id) },
+                dimensions: { ...dimensions, portfolio: portfolioOf.get(id) },
             });
-            return [{ programId: program.id, programHash: contentHash, assessment }];
+            return { programId: id, programHash: entry.contentHash, assessment };
         } catch (error) {
-            console.warn(`[accelerators] ${program.id} not assessed:`, error);
-            return [];
+            console.warn(`[accelerators] ${id} not assessed:`, error);
+            return null;
+        }
+    };
+
+    /** Saves as results arrive, gated on the signal, the run and the member, every time. */
+    const save = async (results: MatchResult[]): Promise<void> => {
+        if (!results.length || ended) return;
+        checkSignal();
+        if (deps.isLive && !(await deps.isLive())) {
+            ended = true;
+            console.warn(
+                `[accelerators] run ended before its batch saved; kept newer results for ${results.map(result => result.programId).join(", ")}`
+            );
+            return;
+        }
+        await deps.assertAccess();
+        const written = await saveCompanyMatches(
+            companyId,
+            profileHash,
+            results,
+            deps.startedAt ? { notBefore: deps.startedAt } : {}
+        );
+        outcome.scored.push(...written);
+    };
+
+    const take = (id: string, output: ModelOutput | null | undefined, ready: MatchResult[]) => {
+        const result = output ? assess(id, output) : null;
+        if (result) ready.push(result);
+        else outcome.notAssessed.push(id);
+    };
+
+    // 1. The whole batch in one call.
+    let retry: string[] = [];
+    try {
+        const answers = await ask(pending);
+        const ready: MatchResult[] = [];
+        for (const id of pending) {
+            const output = answers[id];
+            if (output) take(id, output, ready);
+            else retry.push(id);
+        }
+        await save(ready);
+    } catch (error) {
+        if (isProviderFailure(error)) {
+            providerFailure = error;
+        } else if (isValidationFailure(error)) {
+            retry = [...pending];
+        } else {
+            throw error;
+        }
+    }
+    if (providerFailure) {
+        console.warn("[accelerators] model provider failed for the batch:", providerFailure);
+        outcome.unavailable.push(...pending);
+        return finish();
+    }
+    // A batch of one has had its one attempt.
+    if (pending.length === 1) {
+        outcome.notAssessed.push(...retry);
+        retry = [];
+    }
+
+    // 2. Programs without a usable answer, each on its own, saved as they arrive.
+    /** A fault that is neither the provider nor the answer: it fails the step once lanes stop. */
+    const failed: { fault: Error | null } = { fault: null };
+    await pool(retry, PARALLEL_RETRIES, async id => {
+        if (ended || failed.fault || signal?.aborted) return;
+        if (providerFailure !== null || calls >= MAX_CALLS_PER_BATCH) {
+            outcome.unavailable.push(id);
+            return;
+        }
+        try {
+            const answers = await ask([id]);
+            const ready: MatchResult[] = [];
+            take(id, answers[id], ready);
+            await save(ready);
+        } catch (error) {
+            if (isProviderFailure(error)) {
+                providerFailure ??= error;
+                outcome.unavailable.push(id);
+            } else if (isValidationFailure(error)) {
+                outcome.notAssessed.push(id);
+            } else {
+                failed.fault ??= error instanceof Error ? error : new Error(String(error));
+            }
         }
     });
-
-    // Gate the write as well as grading, using current membership.
-    await deps.assertAccess();
-    if (results.length) await saveCompanyMatches(companyId, profileHash, results);
-    const scored = new Set(results.map(result => result.programId));
-    return {
-        scored: ids.filter(id => scored.has(id)),
-        notAssessed: ids.filter(id => !scored.has(id)),
-    };
+    checkSignal();
+    if (failed.fault) throw failed.fault;
+    if (providerFailure) {
+        console.warn("[accelerators] model provider failed during retries:", providerFailure);
+    }
+    return finish();
 }

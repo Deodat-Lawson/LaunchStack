@@ -148,6 +148,7 @@
       "profileRequired": "Scoring stopped: build the company profile before scoring Programs.",
       "invalidPrograms": "Scoring stopped: a chosen Program is no longer in the catalogue. Choose again and retry.",
       "nothingScored": "No chosen Program could be scored. Previous results were kept.",
+      "providerUnavailable": "The grading model could not be reached, so no Program was scored. Previous results were kept; try again later.",
       "cancelled": "Scoring was cancelled. Results saved before then were kept.",
       "generic": "Scoring failed. Results saved before then were kept; try again."
     },

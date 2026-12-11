@@ -5,8 +5,12 @@
  *
  *   plan        checks the member and the profile, then splits the chosen Programs
  *               into batches of SCORING_BATCH_SIZE, one child task each.
- *   runChild    grades one batch and saves that batch's results.
+ *   runChild    grades one batch and saves each Program's result as it arrives.
  *   synthesize  counts what was scored and closes the run.
+ *
+ * A child saves only while its run still waits for it: it stops at the phase's
+ * signal, checks the run is live before each save, and never overwrites a row
+ * saved after its run started (a newer run's grades win over a slow, older one).
  *
  * Every phase re-resolves the job's creator: a member who lost access (or the
  * permission to edit) stops the run. Children that have not started grading fail
@@ -27,6 +31,7 @@ import {
 } from "@launchstack/scheduler";
 
 import { createProposalPorts } from "~/server/proposals/ports";
+import { getScheduler } from "~/server/scheduler";
 
 import { AcceleratorAccessError, companySharedScope, resolveAcceleratorMember } from "./access";
 import { scoreProgramBatch, scoringBatches, validateProgramIds, type BatchScore } from "./run";
@@ -43,9 +48,23 @@ export const FitScoreInputSchema = z
     })
     .strict();
 
+/** Children recorded before `unavailable` and `removed` existed read with them empty. */
 const BatchScoreSchema = z
-    .object({ scored: z.array(z.string()), notAssessed: z.array(z.string()) })
+    .object({
+        scored: z.array(z.string()),
+        notAssessed: z.array(z.string()),
+        unavailable: z.array(z.string()).default([]),
+        removed: z.array(z.string()).default([]),
+    })
     .strict();
+
+const LIVE_RUN_STATUSES: readonly string[] = ["queued", "running", "waiting_for_children"];
+
+/** Is the run still waiting for its children? A run that is gone is not. */
+async function runIsLive(context: WorkflowContext): Promise<boolean> {
+    const run = await getScheduler().runs.get(context.companyId, context.runId);
+    return run !== null && LIVE_RUN_STATUSES.includes(run.status);
+}
 
 /** The run's result, counted in Programs. */
 export const FitScoreResultSchema = z
@@ -123,6 +142,10 @@ export const fitScoreWorkflow = defineWorkflow({
                 {
                     ports: createProposalPorts(context.companyId),
                     assertAccess: () => assertCreatorAccess(context),
+                    signal: context.signal,
+                    isLive: () => runIsLive(context),
+                    // A one-time job's run is for the instant of the Score click.
+                    startedAt: context.scheduledInstant,
                 }
             );
             return { ...score } satisfies JsonObject;
@@ -133,12 +156,21 @@ export const fitScoreWorkflow = defineWorkflow({
             const { programIds } = FitScoreInputSchema.parse(context.input);
             let scored = 0;
             let notAssessed = 0;
+            let unavailable = 0;
             for (const outcome of outcomes) {
                 if (outcome.status !== "succeeded") continue;
                 const batch = BatchScoreSchema.safeParse(outcome.result);
                 if (!batch.success) continue;
                 scored += batch.data.scored.length;
                 notAssessed += batch.data.notAssessed.length;
+                unavailable += batch.data.unavailable.length;
+            }
+            // The model never answered: an outage, not answers that could not be used.
+            if (scored === 0 && notAssessed === 0 && unavailable > 0) {
+                throw new WorkflowError(
+                    "provider_unavailable",
+                    "The grading model could not be reached; previous results were kept"
+                );
             }
             if (scored === 0) {
                 throw new WorkflowError(

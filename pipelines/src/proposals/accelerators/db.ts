@@ -465,6 +465,22 @@ export async function isSupportedAccelerator(programId: string): Promise<boolean
     return row !== undefined;
 }
 
+/** Whether any of these Programs has embedded past companies to compare with. */
+export async function hasSupportedAccelerator(programIds: readonly string[]): Promise<boolean> {
+    if (!programIds.length) return false;
+    const [row] = await getDb()
+        .select({ id: acceleratorPortfolioCompanies.id })
+        .from(acceleratorPortfolioCompanies)
+        .where(
+            and(
+                inArray(acceleratorPortfolioCompanies.programId, [...programIds]),
+                isNotNull(acceleratorPortfolioCompanies.embedding)
+            )
+        )
+        .limit(1);
+    return row !== undefined;
+}
+
 /** Nearest past companies by cosine similarity. */
 export async function findSimilarPortfolioCompanies(
     programId: string,

@@ -30,7 +30,7 @@
  * what failed is returned so the host can show it, and a run found held pass
  * after pass is named.
  */
-import { asc, and, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { asc, and, eq, gt, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { toRows } from "@launchstack/store/client";
 import { company } from "@launchstack/store/schema";
 
@@ -231,14 +231,49 @@ async function endRuns(
     return ended;
 }
 
+/** A workflow whose runs expire sooner than the service's `queuedExpiryMs`. */
+export interface QueuedExpiry {
+    subapp: string;
+    workflow: string;
+    ms: number;
+}
+
+/** Workflows of the registry that declare a queued expiry shorter than the service's. */
+export function queuedExpiriesOf(
+    workflows: readonly { subapp: string; name: string; queuedExpiryMs?: number }[],
+    serviceMs: number
+): QueuedExpiry[] {
+    return workflows.flatMap(workflow =>
+        workflow.queuedExpiryMs !== undefined && workflow.queuedExpiryMs < serviceMs
+            ? [{ subapp: workflow.subapp, workflow: workflow.name, ms: workflow.queuedExpiryMs }]
+            : []
+    );
+}
+
+/** Created before its expiry: the service's, or its workflow's when that is shorter. */
+function createdBeforeExpiry(deps: SchedulerDeps, now: Date, shorter: readonly QueuedExpiry[]) {
+    const before = (ms: number) => lt(schedulerRuns.createdAt, new Date(now.getTime() - ms));
+    const conditions: SQL[] = [before(deps.config.queuedExpiryMs)];
+    for (const expiry of shorter) {
+        conditions.push(
+            and(
+                eq(schedulerRuns.subapp, expiry.subapp),
+                eq(schedulerRuns.workflow, expiry.workflow),
+                before(expiry.ms)
+            )!
+        );
+    }
+    return conditions.length === 1 ? conditions[0]! : or(...conditions)!;
+}
+
 function expireQueuedRuns(
     deps: SchedulerDeps,
     state: ReconcileState,
     now: Date,
     errors: string[],
-    book: PassBook
+    book: PassBook,
+    shorter: readonly QueuedExpiry[]
 ): Promise<number> {
-    const cutoff = new Date(now.getTime() - deps.config.queuedExpiryMs);
     return endRuns(
         deps,
         state,
@@ -250,7 +285,7 @@ function expireQueuedRuns(
                 .where(
                     and(
                         eq(schedulerRuns.status, "queued"),
-                        lt(schedulerRuns.createdAt, cutoff),
+                        createdBeforeExpiry(deps, now, shorter),
                         gt(schedulerRuns.id, afterId)
                     )
                 )
@@ -500,7 +535,9 @@ async function closeSilentChildren(deps: SchedulerDeps, now: Date): Promise<numb
 
 export async function reconcileRuns(
     deps: SchedulerDeps,
-    state: ReconcileState = newReconcileState()
+    state: ReconcileState = newReconcileState(),
+    /** Workflows whose runs expire sooner than `config.queuedExpiryMs`. */
+    shorterExpiries: readonly QueuedExpiry[] = []
 ): Promise<ReconcileResult> {
     const now = deps.clock.now();
     const result: ReconcileResult = {
@@ -529,7 +566,14 @@ export async function reconcileRuns(
         }
     };
     await step("expire", async () => {
-        result.expired = await expireQueuedRuns(deps, state, now, result.errors, book);
+        result.expired = await expireQueuedRuns(
+            deps,
+            state,
+            now,
+            result.errors,
+            book,
+            shorterExpiries
+        );
     });
     await step("redispatch", async () => {
         const { redispatched, dispatchIds } = await redispatchStalledRuns(

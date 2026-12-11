@@ -62,7 +62,7 @@ jest.mock("@launchstack/pipelines/proposals/db", () => ({
 }));
 /** The scheduler as a subapp sees it: jobs and runs of the workspace it names. */
 const mockJobs = { list: jest.fn(), create: jest.fn(), runNow: jest.fn() };
-const mockRuns = { get: jest.fn() };
+const mockRuns = { get: jest.fn(), list: jest.fn(), cancel: jest.fn() };
 jest.mock("~/server/scheduler", () => ({
     getScheduler: () => ({ jobs: mockJobs, runs: mockRuns }),
 }));
@@ -72,9 +72,11 @@ jest.mock("~/server/db", () => ({
         transaction: (work: (tx: unknown) => Promise<unknown>) => work({ execute: mockLock }),
     },
 }));
+const mockAllowance = jest.fn();
 jest.mock("~/server/workspace-models/scope", () => ({
     withWorkspaceChatModels: (_companyId: bigint, _feature: string, work: () => Promise<unknown>) =>
         work(),
+    loadAiAllowance: (...args: unknown[]) => mockAllowance(...args),
 }));
 
 import { NextRequest, NextResponse } from "next/server";
@@ -83,6 +85,7 @@ import { GET as home } from "~/app/api/accelerators/route";
 import { POST as match } from "~/app/api/accelerators/match/route";
 import { GET as preview } from "~/app/api/accelerators/programs/[id]/route";
 import { GET as progress } from "~/app/api/accelerators/runs/[id]/route";
+import { POST as cancel } from "~/app/api/accelerators/runs/[id]/cancel/route";
 
 const mockRecheck = jest.mocked(resolveAcceleratorMember);
 const mockSharedScope = jest.mocked(companySharedScope);
@@ -184,6 +187,8 @@ beforeEach(() => {
     mockJobs.create.mockResolvedValue({ id: 7 });
     mockJobs.runNow.mockResolvedValue({ run: schedulerRun(), created: true });
     mockRuns.get.mockResolvedValue(schedulerRun());
+    mockRuns.list.mockResolvedValue([]);
+    mockAllowance.mockResolvedValue({ blocked: false });
     mockRecheck.mockResolvedValue(makeWorkspaceContext({ companyId: 9n, authUserId: "u1" }));
 });
 
@@ -225,6 +230,7 @@ describe("discovery reads", () => {
                 },
             ],
             profileReady: true,
+            activeRun: null,
             canEdit: true,
             details: {},
         });
@@ -699,5 +705,119 @@ describe("matching access and admission", () => {
             expect(response.status).toBe(200);
             expect(scheduled()).toEqual({ programIds: [program.id] });
         });
+    });
+});
+
+describe("the AI allowance at the Score click (A4)", () => {
+    const post = () =>
+        match(
+            new NextRequest("http://x/api/accelerators/match", {
+                method: "POST",
+                body: JSON.stringify({ programIds: [program.id] }),
+            })
+        );
+    const reached = {
+        blocked: true,
+        binding: "workspace",
+        resetsAt: "2027-01-01T00:00:00.000Z",
+        percent: 100,
+        used: 500,
+        workspace: { limit: 500, source: "default" },
+        server: null,
+    };
+
+    it("answers 429 before reading anything or queuing a run", async () => {
+        mockAllowance.mockResolvedValue(reached);
+        const response = await post();
+        expect(response.status).toBe(429);
+        expect(await response.json()).toMatchObject({ code: "ai_allowance_reached" });
+        expect(mockAllowance).toHaveBeenCalledWith(9n, "u1");
+        expect(mockProfile).not.toHaveBeenCalled();
+        expect(mockJobs.create).not.toHaveBeenCalled();
+    });
+
+    it("lets the click through when the allowance cannot be read", async () => {
+        jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        mockAllowance.mockRejectedValue(new Error("database away"));
+        const response = await post();
+        expect(response.status).toBe(200);
+        expect(mockJobs.create).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("the live run and cancelling it (A6)", () => {
+    const cancelRequest = (id: string) =>
+        cancel(new NextRequest(`http://x/api/accelerators/runs/${id}/cancel`, { method: "POST" }), {
+            params: Promise.resolve({ id }),
+        });
+
+    it("comes with the page, for every tab and teammate", async () => {
+        mockJobs.list.mockResolvedValue([{ id: 7 }]);
+        mockRuns.list.mockResolvedValue([schedulerRun()]);
+        const response = await home(new NextRequest("http://x/api/accelerators"));
+        expect((await response.json()).activeRun).toMatchObject({ id: "41", status: "queued" });
+        expect(mockRuns.list).toHaveBeenCalledWith({ companyId: 9n, jobId: 7, limit: 1 });
+    });
+
+    it("is not reported once the job's run has ended", async () => {
+        mockJobs.list.mockResolvedValue([{ id: 7 }]);
+        mockRuns.list.mockResolvedValue([schedulerRun({ status: "failed" })]);
+        mockRuns.get.mockResolvedValue(schedulerRun({ status: "failed" }));
+        const response = await home(new NextRequest("http://x/api/accelerators"));
+        expect((await response.json()).activeRun).toBeNull();
+    });
+
+    it("cancels the company's scoring run and returns it as it now stands", async () => {
+        mockRuns.get
+            .mockResolvedValueOnce(schedulerRun())
+            .mockResolvedValueOnce(schedulerRun({ status: "cancelled", errorCode: "cancelled" }));
+        mockRuns.cancel.mockResolvedValue({ cancelled: true });
+        const response = await cancelRequest("41");
+        expect(response.status).toBe(200);
+        expect(mockRuns.cancel).toHaveBeenCalledWith(9n, 41, expect.any(String));
+        expect((await response.json()).run).toMatchObject({ id: "41", status: "cancelled" });
+    });
+
+    it("never cancels another subapp's run, and needs edit permission", async () => {
+        mockRuns.get.mockResolvedValue(schedulerRun({ subapp: "proposals" }));
+        expect((await cancelRequest("41")).status).toBe(404);
+        mockRequireWorkspaceContext.mockResolvedValue({
+            success: true,
+            data: makeWorkspaceContext({ companyId: 9n, permissions: ["documents.read"] }),
+        });
+        expect((await cancelRequest("41")).status).toBe(403);
+        expect(mockRuns.cancel).not.toHaveBeenCalled();
+    });
+});
+
+describe("refusal wording (A6)", () => {
+    it.each([
+        ["all_current", "already has a current result"],
+        ["catalogue_empty", "no Programs to score"],
+        ["invalid_programs", "no longer in the catalogue"],
+    ])("words %s in its own sentence", async (code, words) => {
+        if (code === "catalogue_empty") mockCatalogue.mockResolvedValue([]);
+        if (code === "all_current") {
+            mockMatches.mockResolvedValue({
+                [program.id]: {
+                    assessment: ratedAssessment,
+                    profileHash: hashProfile(profile),
+                    programHash: hashValue(program),
+                    rubricVersion: FIT_RUBRIC_VERSION,
+                    checkedAt: "2026-11-14T00:00:00.000Z",
+                },
+            });
+        }
+        const response = await match(
+            new NextRequest("http://x/api/accelerators/match", {
+                method: "POST",
+                body: JSON.stringify({
+                    programIds: code === "invalid_programs" ? ["gone"] : [program.id],
+                }),
+            })
+        );
+        const body = await response.json();
+        expect(body.code).toBe(code);
+        expect(body.error).toContain(words);
     });
 });

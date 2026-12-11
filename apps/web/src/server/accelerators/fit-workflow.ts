@@ -3,10 +3,14 @@
  * click, run by the worker. Every phase is code; the model is called only by the
  * grading inside each child.
  *
- *   plan        checks the member and the profile, then splits the chosen Programs
+ *   plan        checks the member and the profile, embeds the profile once when
+ *               several batches would need it, then splits the chosen Programs
  *               into batches of SCORING_BATCH_SIZE, one child task each.
  *   runChild    grades one batch and saves that batch's results.
  *   synthesize  counts what was scored and closes the run.
+ *
+ * The plan is where a person at their AI allowance is refused (`spendsModel`):
+ * the children run unenforced, so nothing later would stop them.
  *
  * Every phase re-resolves the job's creator: a member who lost access (or the
  * permission to edit) stops the run. Children that have not started grading fail
@@ -29,10 +33,18 @@ import {
 import { createProposalPorts } from "~/server/proposals/ports";
 
 import { AcceleratorAccessError, companySharedScope, resolveAcceleratorMember } from "./access";
+import { warmProfileVector } from "./portfolio-evidence";
 import { scoreProgramBatch, scoringBatches, validateProgramIds, type BatchScore } from "./run";
 
 export const FIT_SCORE_SUBAPP = "accelerators";
 export const FIT_SCORE_WORKFLOW = "fit-score";
+
+/**
+ * Someone clicked Score and is watching: a run no worker claims by then ends as
+ * never started (after one re-dispatch at the scheduler's 10 minutes), freeing
+ * the company's Score instead of holding it for the scheduler's day-long expiry.
+ */
+export const FIT_SCORE_QUEUED_EXPIRY_MS = 20 * 60_000;
 
 /** Batches per run; MAX_PROGRAMS_PER_RUN / SCORING_BATCH_SIZE is 10. */
 const MAX_BATCHES = 12;
@@ -82,6 +94,11 @@ export const fitScoreWorkflow = defineWorkflow({
     version: "1",
     description: "Grades the chosen accelerator Programs against the company-shared profile.",
     usageFeature: "proposals",
+    // Every phase is code, but each child calls the grading model: the plan step
+    // asks for a model on their behalf, so a person at their AI allowance is
+    // refused before any batch spends.
+    spendsModel: true,
+    queuedExpiryMs: FIT_SCORE_QUEUED_EXPIRY_MS,
     inputSchema: FitScoreInputSchema,
     maxChildren: MAX_BATCHES,
     plan: context =>
@@ -105,6 +122,8 @@ export const fitScoreWorkflow = defineWorkflow({
                 new Set(catalogue.map(({ program }) => program.id))
             );
             const batches = scoringBatches(ids);
+            // Once here, rather than once in each batch running beside the others.
+            if (batches.length > 1) await warmProfileVector(context.companyId, profile, ids);
             return {
                 kind: "delegate",
                 tasks: batches.map((batch, index) => ({

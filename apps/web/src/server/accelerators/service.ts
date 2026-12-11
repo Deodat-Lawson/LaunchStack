@@ -61,13 +61,38 @@ export function toAcceleratorRunView(run: SchedulerRunWithChildren): Accelerator
     };
 }
 
+/**
+ * The company's scoring run that has not ended, if any: the one a Score click is
+ * refused for. Read from the scheduler, so every tab, device and teammate sees it,
+ * not only the tab that started it.
+ */
+export async function loadLiveAcceleratorRun(
+    companyId: bigint
+): Promise<AcceleratorRunView | null> {
+    const scheduler = getScheduler();
+    const [job] = await scheduler.jobs.list({
+        companyId,
+        subapp: FIT_SCORE_SUBAPP,
+        status: "active",
+        limit: 1,
+    });
+    if (!job) return null;
+    const [latest] = await scheduler.runs.list({ companyId, jobId: job.id, limit: 1 });
+    if (!latest || latest.workflow !== FIT_SCORE_WORKFLOW) return null;
+    const run = await scheduler.runs.get(companyId, latest.id);
+    if (!run) return null;
+    const view = toAcceleratorRunView(run);
+    return view.status === "queued" || view.status === "running" ? view : null;
+}
+
 export async function loadAccelerators(member: WorkspaceContext): Promise<AcceleratorsHome> {
     const sharedScope = await companySharedScope(member.companyId);
-    const [catalogue, matches, profile, details] = await Promise.all([
+    const [catalogue, matches, profile, details, activeRun] = await Promise.all([
         listCatalogue(),
         listCompanyMatches(member.companyId),
         loadOrgProfile(member.companyId, sharedScope),
         loadProgramDetails(),
+        loadLiveAcceleratorRun(member.companyId),
     ]);
     const profileHash = profile ? hashProfile(profile) : null;
     // A saved result's notes can quote whatever profile it was scored from. Where the
@@ -91,6 +116,7 @@ export async function loadAccelerators(member: WorkspaceContext): Promise<Accele
         profileReady: profile !== null && profile.evidence.length > 0,
         canEdit: member.can("documents.edit"),
         details,
+        activeRun,
     };
 }
 
@@ -193,10 +219,7 @@ export async function matchPrograms(
     return loadAcceleratorRun(member, String(runId));
 }
 
-export async function loadAcceleratorRun(
-    member: WorkspaceContext,
-    id: string
-): Promise<AcceleratorRunView> {
+async function loadScoringRun(member: WorkspaceContext, id: string) {
     const runId = Number(id);
     const run =
         Number.isSafeInteger(runId) && runId > 0
@@ -205,5 +228,26 @@ export async function loadAcceleratorRun(
     if (!run || run.subapp !== FIT_SCORE_SUBAPP || run.workflow !== FIT_SCORE_WORKFLOW) {
         throw new AcceleratorError("Run not found", 404, "run_not_found");
     }
-    return toAcceleratorRunView(run);
+    return run;
+}
+
+export async function loadAcceleratorRun(
+    member: WorkspaceContext,
+    id: string
+): Promise<AcceleratorRunView> {
+    return toAcceleratorRunView(await loadScoringRun(member, id));
+}
+
+/**
+ * Stops a scoring run, queued or under way. Batches already saved keep their
+ * results; the company may score again at once. Cancelling a run that has
+ * already ended changes nothing and returns it as it is.
+ */
+export async function cancelAcceleratorRun(
+    member: WorkspaceContext,
+    id: string
+): Promise<AcceleratorRunView> {
+    const run = await loadScoringRun(member, id);
+    await getScheduler().runs.cancel(member.companyId, run.id, "Cancelled from Accelerators");
+    return loadAcceleratorRun(member, id);
 }

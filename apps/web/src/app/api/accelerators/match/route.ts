@@ -1,3 +1,4 @@
+import { assertWithinAiAllowance } from "~/server/ai-usage/refusal";
 import { matchPrograms } from "~/server/accelerators/service";
 
 import { acceleratorRequest } from "../_http";
@@ -17,9 +18,14 @@ async function scoringRequest(
     };
 }
 
-/** Creates the scoring job and starts its run; the worker grades the Programs. */
+/**
+ * Creates the scoring job and starts its run; the worker grades the Programs.
+ * A person at their AI allowance is answered 429 before anything is queued (the
+ * run's plan step refuses them too, should they reach it in between).
+ */
 export async function POST(request: Request) {
     return acceleratorRequest(request, "documents.edit", async member => {
+        await assertWithinAiAllowance(member.companyId, member.authUserId);
         const { programIds, rescore } = await scoringRequest(request);
         return { run: await matchPrograms(member, programIds, rescore) };
     });

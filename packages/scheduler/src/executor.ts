@@ -685,6 +685,23 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     })
                 );
             }
+            // A workflow with a short queued expiry: a run claimed after it
+            // (a late or repeated delivery) is as stale as one the reconciler
+            // ended, and its person has been told so.
+            if (
+                workflow.queuedExpiryMs !== undefined &&
+                run.startedAt &&
+                run.startedAt.getTime() - run.createdAt.getTime() >
+                    Math.min(workflow.queuedExpiryMs, deps.config.queuedExpiryMs)
+            ) {
+                return finished(
+                    await endRun(run, claimToken, {
+                        status: "failed",
+                        errorCode: "never_started",
+                        errorMessage: "No worker picked this run up before it expired",
+                    })
+                );
+            }
             const untilDeadline = (run.deadlineAt?.getTime() ?? 0) - deps.clock.now().getTime();
             if (untilDeadline <= 0) {
                 return finished(
@@ -715,13 +732,14 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     // person may not start one (they are at their AI
                     // allowance, say), and it refuses by refusing the model.
                     // A first phase that is code asks for no model, so ask
-                    // here on its behalf whenever a later phase will: the
-                    // children and the last phase are never refused, and
-                    // would otherwise spend on a run that should not have
-                    // started.
+                    // here on its behalf whenever a later phase will — an
+                    // agent phase, or code that declares it calls a model
+                    // itself: the children and the last phase are never
+                    // refused, and would otherwise spend on a run that
+                    // should not have started.
                     const laterPhaseIsAgent =
                         workflow.agent !== undefined && !(workflow.runChild && workflow.synthesize);
-                    if (laterPhaseIsAgent) {
+                    if (laterPhaseIsAgent || workflow.spendsModel === true) {
                         resolveModel({ models, agent, budgetMs: phase.budgetMs });
                     }
                     decision = await workflow.plan(phase.context);

@@ -149,10 +149,17 @@
       "invalidPrograms": "Scoring stopped: a chosen Program is no longer in the catalogue. Choose again and retry.",
       "nothingScored": "No chosen Program could be scored. Previous results were kept.",
       "cancelled": "Scoring was cancelled. Results saved before then were kept.",
-      "generic": "Scoring failed. Results saved before then were kept; try again."
+      "generic": "Scoring failed. Results saved before then were kept; try again.",
+      "neverStarted": "Scoring never started: no worker picked it up in time. Nothing was charged; try again, and if it happens again ask an admin to check the background worker.",
+      "timedOut": "Scoring ran out of time. Results saved before then were kept; try again with fewer Programs.",
+      "modelUnavailable": "Scoring could not use an AI model: you may have reached your AI allowance, or the workspace's model is unavailable. Results saved before then were kept."
     },
     "pollFailed": "Could not refresh scoring progress. The run may still be in progress.",
-    "resume": "Refresh run status"
+    "resume": "Refresh run status",
+    "cancel": "Cancel run",
+    "cancelling": "Cancelling…",
+    "cancelFailed": "Could not cancel the run. Refresh and try again.",
+    "queuedHint": "Waiting for a worker to start this run. If it has not started within 20 minutes it ends on its own and you can score again."
   },
   "similar": {
     "realData": "Real YC data",
@@ -376,6 +383,9 @@
     "notFound": "This Program or scoring run was not found.",
     "conflict": "The saved data changed. Refresh and try again.",
     "invalid": "The scoring request is not valid.",
-    "internal": "Could not complete the request."
+    "internal": "Could not complete the request.",
+    "allCurrent": "Every chosen Program already has a current result. Turn on re-scoring to score them again.",
+    "catalogueEmpty": "There are no Programs to score yet.",
+    "invalidPrograms": "A chosen Program is no longer in the catalogue, or too many were chosen. Choose again and retry."
   }
 }

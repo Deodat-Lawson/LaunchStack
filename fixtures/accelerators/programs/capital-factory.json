@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "capital-factory",
+  "name": "Capital Factory",
+  "logo": {
+    "path": "/accelerators/logos/capital-factory.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://capitalfactory.com/",
+  "applyUrl": "https://apply.workable.com/capital-factory/",
+  "description": {
+    "text": "A Texas venture firm backing the most ambitious founders working on the hardest problems.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We back the most ambitious founders in Texas — humanoid robots, autonomous ships, neural interfaces, rockets to the Moon — with cash, customers, and the most powerful network in the state.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://capitalfactory.com/",
+      "title": "Capital Factory — official mark on the retrieved page",
+      "quote": "https://capitalfactory.com/brand/cf-wordmark-white.svg",
+      "checkedAt": "2026-11-10T03:18:18.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://capitalfactory.com/",
+      "title": "Capital Factory — visible page text",
+      "quote": "We back the most ambitious founders in Texas — humanoid robots, autonomous ships, neural interfaces, rockets to the Moon — with cash, customers, and the most powerful network in the state. First investor in Apptronik · Cemvita · Colossal · Multicoin · Wander Early investor in Allen Control Systems · Firefly · ICON 3D · Paradromics · Saronic · X-Bow Apptronik Saronic Technologies Paradromics Inc. Colossal Biosciences Casimir Space Multicoin Capital Aceable Wander.com Firefly Aerospace ICON Living Security Pipedream TRAXyL, Inc. Intuitive Machines Voyager Space Storable (formerly SpareFoot) Apptronik Saronic Technologies Paradromics Inc. Colossal Biosciences Casimir Space Multicoin Capital Aceable Wander.com Firefly Aerospace ICON Living Security Pipedream TRAXyL, Inc. Intuitive Machines Voyager Space Storable (formerly SpareFoot) The most active early-stage investor backing America’s most ambitious founders — and we bring Texas to the table. 0 + Companies backed 0 Texas Fund I 0 Texas Fund II 0 All Access companies Portfolio by vehicle Texas Fund I · 133 Texas Fund II · 8 All Access · 559 We write the first check into the hardest problems. Cash investments in Texas deep tech — pitch us, no warm intro needed. → Money, customers, and talent for experienced founders ready to scale. →",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

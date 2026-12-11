@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "mars-discovery",
+  "name": "MaRS Discovery District",
+  "logo": {
+    "path": "/accelerators/logos/mars-discovery.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.marsdd.com/",
+  "applyUrl": "https://www.marsdd.com/",
+  "description": {
+    "text": "MaRS Discovery District is Canada’s leading urban innovation hub, helping startups in cleantech, health, fintech, and more.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "MaRS is Canada’s anchor innovation hub, a place where science, technology and entrepreneurship come together to solve the world’s toughest challenges. We provide startups and scale-ups with commercialization support, connections to capital, customers and talent, as well as access to an expansive community of advisors, researchers and partners.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.marsdd.com/",
+      "title": "MaRS Discovery District — official mark on the retrieved page",
+      "quote": "https://www.marsdd.com/wp-content/themes/marsdd-chapter/assets/img/favicon_package/favicon-32x32.png",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.marsdd.com/",
+      "title": "MaRS Discovery District — visible page text",
+      "quote": "MaRS is Canada’s anchor innovation hub, a place where science, technology and entrepreneurship come together to solve the world’s toughest challenges. We provide startups and scale-ups with commercialization support, connections to capital, customers and talent, as well as access to an expansive community of advisors, researchers and partners. Learn more about how we are driving transformation in health , climate , AI and other key sectors . Work with the people who are driving innovation forward Join Canada’s most connected innovation ecosystem. Founders, funders, researchers, policy-makers, corporates and advisors come together at the MaRS Centre and Waterfront hub to collaborate, spark new ideas and help startups grow. Find out more about our flexible office, lab and event spaces . Whether you’re raising capital, looking to shape your narrative, or testing new markets, MaRS opens doors to vetted investors, customers and partners. Explore our targeted programming for startups. Every founder needs a sounding board. Learn from seasoned advisors and industry experts who’ve built and scaled real companies. MaRS provides tailored support at every stage of growth. Meet our advisors .",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

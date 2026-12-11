@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "olean-business-development",
+  "name": "Olean Business Development",
+  "logo": {
+    "path": "/accelerators/logos/olean-business-development.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://oleanbd.com/",
+  "applyUrl": "https://oleanbd.com/",
+  "description": {
+    "text": "Olean Business Development Corporation is a not-for-profit business dedicated to the development of the Entrepreneurial Community in the Greater Olean Area. Supporting business & economic development in the Greater Olean Area since 2015",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Olean Business Development Corporation (OBDC) is a 501(c)(3) not-for-profit dedicated to the continued development of the Entrepreneurial Ecosystem in the greater Olean area. OBDC strives to help entrepreneurs and small business owners throughout their business journey, from startup to transition, by deploying programming, establishing connections to other support organizations that OBDC partners with, and continuous contact with these business owners.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://oleanbd.com/",
+      "title": "Olean Business Development — official mark on the retrieved page",
+      "quote": "https://www.oleanbd.com/favicon.ico",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://oleanbd.com/",
+      "title": "Olean Business Development — visible page text",
+      "quote": "Olean Business Development Corporation | Supporting business | 301 N. Union Street Olean, NY 14760 4th Floor | Suite 401 top of page Home About Us Laine Place Our Programs and Services Blog Contact Donate Olean Business Development Corporation Propelling Business and Community Development in the Greater Olean Area Contact Us 400+ Companies Served 10+ Years of Experience 100+ Programs Deployed Who We Are Olean Business Development Corporation (OBDC) is a 501(c)(3) not-for-profit dedicated to the continued development of the Entrepreneurial Ecosystem in the greater Olean area. OBDC strives to help entrepreneurs and small business owners throughout their business journey, from startup to transition, by deploying programming, establishing connections to other support organizations that OBDC partners with, and continuous contact with these business owners. Our Impact Our small town is full of big ideas, driven by amazing entrepreneurs and small business owners. Our programs and services have led to over 100 jobs being created in the Olean region, with increased revenue for these business owners, maintaining this impactful small business footprint in our region, and keeping these much-needed services in our communities. Our Collaborative Institutions Consistent with the concepts of the book Startup Communities, by Brad Feld, that OBDC continues to nurture, collaboration with higher",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

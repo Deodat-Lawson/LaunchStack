@@ -34,6 +34,13 @@ interface AcceleratorsContextValue {
 
 const Context = createContext<AcceleratorsContextValue | null>(null);
 
+/** How often a live run is read. */
+const POLL_MS = 2_000;
+/** A read that has not answered by then is abandoned and counts as a failure. */
+const REQUEST_TIMEOUT_MS = 10_000;
+/** Failed reads tried again (after 4 s, 8 s, 16 s) before the error is shown. */
+const POLL_RETRIES = 3;
+
 export function runIsLive(run: AcceleratorRunView | null): boolean {
     return run?.status === "queued" || run?.status === "running";
 }
@@ -59,7 +66,7 @@ export function AcceleratorsProvider({
     const runLiveRef = useRef(false);
     const requestSequence = useRef(0);
     const accessDenied = useRef(false);
-    const storageKey = storageScope ? `accelerators.match.v1:${storageScope}` : null;
+    const storageKey = storageScope ? `accelerators.match.v2:${storageScope}` : null;
 
     const clearStoredRun = useCallback(() => {
         if (!storageKey) return;
@@ -126,49 +133,80 @@ export function AcceleratorsProvider({
     const runId = activeRun?.id ?? restoredRunId;
     const live = activeRun ? runIsLive(activeRun) : restoredRunId !== null;
     useEffect(() => {
-        if (!runId || denied) return;
+        if (!runId || !live || denied) return;
         let disposed = false;
-        let timer: number;
+        // Settled, or failed for good: nothing more to read until resumePolling.
+        let stopped = false;
+        let inFlight = false;
+        let failures = 0;
+        let timer: number | undefined;
+        const schedule = (ms: number) => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => void poll(), ms);
+        };
         const poll = async () => {
+            if (disposed || stopped || inFlight || document.hidden) return;
+            inFlight = true;
             try {
-                const { run } = await acceleratorsApi.run(runId);
+                const { run } = await acceleratorsApi.run(
+                    runId,
+                    AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+                );
                 if (disposed || accessDenied.current) return;
-                if (!runIsLive(run)) clearStoredRun();
-                runLiveRef.current = runIsLive(run);
+                failures = 0;
+                const live = runIsLive(run);
+                if (!live) {
+                    stopped = true;
+                    clearStoredRun();
+                }
+                runLiveRef.current = live;
                 setActiveRun(run);
                 setRestoredRunId(null);
                 setPollError(null);
                 // The run-status poll is light; the home (every Program and fit) reloads
                 // once, when the run settles.
-                if (!runIsLive(run)) await refresh();
+                if (!live) await refresh();
                 if (disposed || accessDenied.current) return;
-                if (runIsLive(run))
-                    timer = window.setTimeout(() => {
-                        void poll();
-                    }, 1500);
+                if (live) schedule(POLL_MS);
             } catch (failure) {
                 if (disposed) return;
                 guardError(failure);
                 if (failure instanceof AcceleratorsApiError && failure.status === 404) {
+                    stopped = true;
                     clearStoredRun();
                     setActiveRun(null);
                     setRestoredRunId(null);
                     runLiveRef.current = false;
                     setPollError(null);
                     setError(failure);
-                } else {
-                    setPollError(failure);
+                    return;
                 }
+                // A network failure, a timeout or a server error may pass; a refusal will not.
+                const transient =
+                    !(failure instanceof AcceleratorsApiError) || failure.status >= 500;
+                if (transient && failures < POLL_RETRIES) {
+                    failures++;
+                    schedule(POLL_MS * 2 ** failures);
+                    return;
+                }
+                stopped = true;
+                setPollError(failure);
+            } finally {
+                inFlight = false;
             }
         };
-        timer = window.setTimeout(() => {
-            void poll();
-        }, 800);
+        const onVisibility = () => {
+            // A wake can skip the delay between reads, but not an in-flight read.
+            if (!stopped && !inFlight && !document.hidden) schedule(0);
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        schedule(800);
         return () => {
             disposed = true;
             window.clearTimeout(timer);
+            document.removeEventListener("visibilitychange", onVisibility);
         };
-    }, [runId, denied, pollNonce, refresh, guardError, clearStoredRun]);
+    }, [runId, live, denied, pollNonce, refresh, guardError, clearStoredRun]);
 
     const match = useCallback(
         async (programIds: string[], rescore: boolean) => {

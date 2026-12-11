@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "dogpatch-labs",
+  "name": "Dogpatch Labs",
+  "logo": {
+    "path": "/accelerators/logos/dogpatch-labs.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://dogpatchlabs.com/",
+  "applyUrl": "https://dogpatchlabs.com/",
+  "description": {
+    "text": "Dogpatch Labs is a startup hub, located in the historic chq Building and in the heart of Dublin’s Digital Docklands. Our mission is to accelerate the development of Ireland’s startup ecosystem by providing a valuable community from where you can grow, share knowledge and form connections.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Dogpatch Labs is a startup hub, located in the heart of Dublin’s Digital Docklands.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://dogpatchlabs.com/",
+      "title": "Dogpatch Labs — official mark on the retrieved page",
+      "quote": "https://dogpatchlabs.com/wp-content/uploads/2016/10/logo-white-1.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://dogpatchlabs.com/",
+      "title": "Dogpatch Labs — visible page text",
+      "quote": "Dogpatch Labs | Startup Hub Membership Plans & Pricing Hotdesking Dedicated Desks Private Offices Community In Our Community Mentorship Diversity & Inclusion Members' Job Board Programmes Founders 2050accelerator ESB Irish Rail FCAT Fellowship Irish Tech Challenge South Africa Corporate Innovation Accelerators Incubators NDRC About Our Story Blog Subscribe Newsroom Careers at Dogpatch Join Us Join + A Startup State of Mind Dogpatch Labs is a startup hub, located in the heart of Dublin’s Digital Docklands. Our Mission By providing a platform for entrepreneurship and innovation, our mission is to accelerate the development of Ireland’s startup ecosystem. Community & Ecosystem A unique and thriving community of Irish startups, international companies and innovative social enterprises Corporate Innovation We work with corporates on their innovation journey to help them effectively engage with the startup ecosystem Accelerators & Programmes We work with founders at every stage of their entrepreneurial journey, providing coaching and mentoring from top founders Become a Member Join Ireland’s largest tech community where you can meet and learn from a diverse mix of entrepreneurs, founders and freelancers. We offer flexible space and many perks, helping to accelerate the growth of your startup or scale-up. Join Us 250+ Startups 500+ Members 30+ Nationalities News ESB Incubator idea at",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

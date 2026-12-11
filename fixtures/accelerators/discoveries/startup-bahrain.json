@@ -1,0 +1,62 @@
+{
+  "programId": "startup-bahrain",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "anchor": "About",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://startupbahrain.com/blog/alrawi-wins-best-application-for-smart-devices-award",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://startupbahrain.com/blog/applications-are-open-for-bahrain-fintech-bays-ambitious-fintech-national-fintech-program",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://startupbahrain.com/blog/applications-are-open-now-for-georgetown-fintech-program-2-0",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "anchor": "Invest Find the best tech ideas to diversify and invest in. The riskiest ideas offer the highest rewards, jump in and help scale national innovation. 223+ Startups $50m Investments",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://startupbahrain.com/pitch",
+      "page": "other",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://startupbahrain.com/weekend",
+      "page": "other",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

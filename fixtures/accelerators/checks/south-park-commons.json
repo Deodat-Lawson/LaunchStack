@@ -1,0 +1,633 @@
+{
+  "programId": "south-park-commons",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pagesRead": [
+    "https://www.southparkcommons.com/",
+    "https://www.southparkcommons.com/apply",
+    "https://www.southparkcommons.com/apply?pathway=funding",
+    "https://www.southparkcommons.com/apply?pathway=residency",
+    "https://www.southparkcommons.com/faq",
+    "https://www.southparkcommons.com/terms-of-service",
+    "https://www.southparkcommons.com/companies",
+    "https://www.southparkcommons.com/companies/baseten",
+    "https://www.southparkcommons.com/companies/cognition-ai"
+  ],
+  "evidence": [
+    {
+      "id": "check-deal-6747c3681d",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "new requires more than just the people around you. We offer up to $1M in credits and perks from companies including Anthropic, OpenAI,",
+      "page": "details"
+    },
+    {
+      "id": "check-deal-675f8ada4e",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "to the best investors. We do not force strict timelines. We offer $400,000 in exchange for 7% equity via a SAFE, plus $600,000 guaranteed in",
+      "page": "terms"
+    },
+    {
+      "id": "check-deal-6c695825eb",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "We offer $400,000 in exchange for 7% equity via a SAFE, plus $600,000 guaranteed in your next venture round. We help you identify the right",
+      "page": "terms"
+    },
+    {
+      "id": "check-duration-3ccf52c41a",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "Residency last? Member Residency at SPC lasts 6 months. After these 6 months of exploration, many",
+      "page": "terms"
+    },
+    {
+      "id": "check-duration-431c40b082",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "Residency at SPC lasts 6 months. After these 6 months of exploration, many members join the Founder",
+      "page": "terms"
+    },
+    {
+      "id": "check-duration-63a512980e",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "early stage, SPC works in two ways: Residency 6 months · No cost or equity · Ideation & Exploration A",
+      "page": "details"
+    },
+    {
+      "id": "check-duration-6df038d3c7",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "and you'll generally hear from us within 1-3 weeks. If we're moving forward, we'll invite you to an",
+      "page": "terms"
+    },
+    {
+      "id": "check-duration-edec6e21c5",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "What is Member Residency? SPC membership is a 6 month exploratory residency. Members spend their time",
+      "page": "terms"
+    },
+    {
+      "id": "check-location-21148a2756",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "City, and Bangalore. Do I need to be located in San Francisco, New York City, or Bangalore to be a",
+      "page": "terms"
+    },
+    {
+      "id": "check-name-9dd3cdcf69",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "South Park Commons Apply Residency Companies Writing Our Story Residency",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-1120ada30e",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "Companies → https://www.southparkcommons.com/companies",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-2a95dd2466",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "See More → https://www.southparkcommons.com/companies",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-3b89f3be72",
+      "url": "https://www.southparkcommons.com/terms-of-service",
+      "title": "South Park Commons — terms page",
+      "excerpt": "Companies → https://www.southparkcommons.com/companies",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-5e90283280",
+      "url": "https://www.southparkcommons.com/companies/cognition-ai",
+      "title": "South Park Commons — portfolio page",
+      "excerpt": "Companies → https://www.southparkcommons.com/companies",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-7566413099",
+      "url": "https://www.southparkcommons.com/companies/baseten",
+      "title": "South Park Commons — portfolio page",
+      "excerpt": "Return to Companies → https://www.southparkcommons.com/companies",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-829e2364bf",
+      "url": "https://www.southparkcommons.com/apply",
+      "title": "South Park Commons — application page",
+      "excerpt": "Companies → https://www.southparkcommons.com/companies",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-86118dcf41",
+      "url": "https://www.southparkcommons.com/apply?pathway=funding",
+      "title": "South Park Commons — application page",
+      "excerpt": "Companies → https://www.southparkcommons.com/companies",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-88fa03ba23",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "Companies → https://www.southparkcommons.com/companies",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-e5167d9327",
+      "url": "https://www.southparkcommons.com/companies/baseten",
+      "title": "South Park Commons — portfolio page",
+      "excerpt": "Companies → https://www.southparkcommons.com/companies",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-eaca0900a1",
+      "url": "https://www.southparkcommons.com/apply?pathway=residency",
+      "title": "South Park Commons — application page",
+      "excerpt": "Companies → https://www.southparkcommons.com/companies",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-f3a454cedd",
+      "url": "https://www.southparkcommons.com/companies/cognition-ai",
+      "title": "South Park Commons — portfolio page",
+      "excerpt": "Return to Companies → https://www.southparkcommons.com/companies",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-rolling-c81f625e1e",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "throughout the year and welcome applications anytime. We accept new members on a rolling basis, but the Fellowship runs as defined cohorts in the spring and fall. We have",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-1d6383ff15",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "Apply to SPC → https://www.southparkcommons.com/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-route-285a994485",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "Get started → https://www.southparkcommons.com/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-route-3bee118250",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "Apply → https://www.southparkcommons.com/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-route-5f3d728ac8",
+      "url": "https://www.southparkcommons.com/terms-of-service",
+      "title": "South Park Commons — terms page",
+      "excerpt": "Apply → https://www.southparkcommons.com/apply",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-842306c07b",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "Funding $1M to $10M · Exploration & Conviction Funding from $1M to $10M for founders who want to build a venture-scale company. Not all our members are ready for funding; for those who are, we're ready to write the first check. → https://www.southparkcommons.com/apply?pathway=funding",
+      "page": "details"
+    },
+    {
+      "id": "check-route-8bc4a96469",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "Residency 6 months · No cost or equity · Ideation & Exploration A talent-dense community of technical founders, researchers, and domain-experts testing each other's ideas, finding collaborators, and reaching conviction on what to build and how to build it. → https://www.southparkcommons.com/apply?pathway=residency",
+      "page": "details"
+    },
+    {
+      "id": "check-route-a59a0e1107",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "Apply → https://www.southparkcommons.com/apply",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-b5d60b36af",
+      "url": "https://www.southparkcommons.com/",
+      "title": "South Park Commons — homepage",
+      "excerpt": "A P P L Y T O S P C → https://www.southparkcommons.com/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-route-d0d0a8e55c",
+      "url": "https://www.southparkcommons.com/companies",
+      "title": "South Park Commons — portfolio page",
+      "excerpt": "Apply → https://www.southparkcommons.com/apply",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-route-ea11972a9c",
+      "url": "https://www.southparkcommons.com/companies/cognition-ai",
+      "title": "South Park Commons — portfolio page",
+      "excerpt": "Apply → https://www.southparkcommons.com/apply",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-route-f315d7c8f7",
+      "url": "https://www.southparkcommons.com/companies/baseten",
+      "title": "South Park Commons — portfolio page",
+      "excerpt": "Apply → https://www.southparkcommons.com/apply",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-status-1cc2d2c422",
+      "url": "https://www.southparkcommons.com/apply?pathway=funding",
+      "title": "South Park Commons — application page",
+      "excerpt": "for those who need it. We accept applications for our $1M Founder Fellowship twice per year. Our Fall 2026 applications are closed; we will open applications for our Spring 2027 Fellowship later this year. Getting started About You",
+      "page": "application"
+    },
+    {
+      "id": "check-status-98ab697c5c",
+      "url": "https://www.southparkcommons.com/apply",
+      "title": "South Park Commons — application page",
+      "excerpt": "for those who need it. We accept applications for our $1M Founder Fellowship twice per year. Our Fall 2026 applications are closed; we will open applications for our Spring 2027 Fellowship later this year. Getting started About You",
+      "page": "application"
+    },
+    {
+      "id": "check-status-a4466d688e",
+      "url": "https://www.southparkcommons.com/faq",
+      "title": "South Park Commons — terms page",
+      "excerpt": "deadlines ahead of the cohort start date. Applications are reviewed on a rolling basis while the application is open. We fund teams immediately on acceptance to the program, even if the official start date isn't for a while.",
+      "page": "terms"
+    },
+    {
+      "id": "check-status-a8503dd074",
+      "url": "https://www.southparkcommons.com/apply?pathway=residency",
+      "title": "South Park Commons — application page",
+      "excerpt": "for those who need it. We accept applications for our $1M Founder Fellowship twice per year. Our Fall 2026 applications are closed; we will open applications for our Spring 2027 Fellowship later this year. Getting started About You",
+      "page": "application"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-be6173c51e",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "South Park Commons Apply Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Apply South Park Commons helps you go from -1 to 0 SPC is a home for the most talented founders and technologists exploring what's next. Our members turn the chaos of possibility into the clarity of conviction. What is -1? How to start Exploring the frontier? SPC helps at every step Exploring at the frontier? SPC helps at every step The path from -1 to 0 isn't a straight line. Our members range from pre-idea to pre-launch, but all are committed to finding their global max. For every step in the early stage, SPC works in two ways: Residency 6 months · No cost or equity · Ideation & Exploration A talent-dense community of technical founders, researchers, and domain-experts testing each other's ideas, finding collaborators, and reaching conviction on what to build and how to build it. Funding $1M to $10M · Exploration & Conviction Funding from $1M to $10M for founders who want to build a venture-scale company. Not all our members are ready for funding; for those who are, we're ready to write the first check. Get started Our Companies Baseten Goodfire"
+    },
+    {
+      "id": "check-page-f8b3dde18d",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "Get started Our Companies Baseten Goodfire Profound Gamma Luma Labs Render Density AI Cognition Socket Muon Space Replit Pilot Material Security Doppel Deep Cogito PlanetScale Nuance Labs Noble Machines See More Our Members Anurag Amit Waseem & Jeff Abiel & Andres Tom Ashton Trisha & Clarence James & Dylan Anurag Turning side-projects into a company."
+    },
+    {
+      "id": "check-page-1866b5c3e9",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "Employee #8 at Stripe, Anurag joined SPC and built apps around healthcare, deep learning, and real-time communication."
+    },
+    {
+      "id": "check-page-27245eef57",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "He saw a bigger shift coming: AI is going multi-modal."
+    },
+    {
+      "id": "check-page-a4d52bdfe0",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "That sparked Luma, where he's building models powering a new generation of AI-native creative work."
+    },
+    {
+      "id": "check-page-1cbf45826a",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "Abiel and Andres grew up just 30 minutes apart in Mexico, but only met during the Fellowship, where they bonded over the frustration of navigating U.S. banking as immigrants."
+    },
+    {
+      "id": "check-page-dc845c7e81",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "More About Comun Tom From consumer apps to AI research."
+    },
+    {
+      "id": "check-page-5c0faffcf9",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "He has since founded his own AI safety and research company, Anthropic."
+    },
+    {
+      "id": "check-page-5686390211",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "They met, discovered a shared interest in security and fintech, and started powerhouse anti-fraud platform Unit21."
+    },
+    {
+      "id": "check-page-454c6115ba",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "More About Unit21 James & Dylan Helping brands navigate the shift to AI."
+    },
+    {
+      "id": "check-page-e4b9059d8d",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "James and Dylan met at SPC NYC and bonded over a question: what happens when AI becomes the default interface to the internet?"
+    },
+    {
+      "id": "check-page-6514584226",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "They joined the Founder Fellowship to build Profound, where they're creating tools to help brands track and influence how they show up across AI systems."
+    },
+    {
+      "id": "check-page-262ea29c4e",
+      "url": "https://www.southparkcommons.com/",
+      "page": "details",
+      "excerpt": "More About Profound A P P L Y T O S P C Our Spaces San Francisco New York Bengaluru What Happens At SPC Talent Density Learning Forums Live Programming Partner Collaboration Social Scaffolding Resources Apply to SPC What Happens At SPC Talent Density Learning Forums Live Programming Partner Collaboration Social Scaffolding Resources Talent Density Our main product is talent curation."
+    },
+    {
+      "id": "check-page-a3281dd46c",
+      "url": "https://www.southparkcommons.com/apply",
+      "page": "application",
+      "excerpt": "Apply to South Park Commons Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ South Park Commons Application Building a company is challenging, especially in the initial stages. SPC supports founders, researchers, and technologists working on frontier problems. We offer community, programming, and venture funding for those who need it. We accept applications for our $1M Founder Fellowship twice per year. Our Fall 2026 applications are closed; we will open applications for our Spring 2027 Fellowship later this year. Getting started About You Background and Prior Work Staying in touch Required fields are marked * . Getting started Which best describes where you are in your journey today? * To connect you with the right resources, help us understand where you are today. Note that many founders start with us in the -1 exploration phase and then move directly into founding and funding their companies with us. Residency I'm exploring new ideas and looking to build conviction with a community Funding I've started a company and am actively fundraising About You Full Name * Email * Phone number * LinkedIn profile * linkedin.com/in/"
+    },
+    {
+      "id": "check-page-0e79e387c3",
+      "url": "https://www.southparkcommons.com/apply",
+      "page": "application",
+      "excerpt": "Our Story Residency Companies Team Writing FAQ Twitter LinkedIn YouTube Instagram Privacy Policy Terms of Service Our Story Residency Companies Team Writing FAQ Twitter LinkedIn YouTube Instagram Privacy Policy Terms of Service South Park Commons 380 Brannan St, San Francisco, CA © 2026 All rights reserved."
+    },
+    {
+      "id": "check-page-d4c56dbb04",
+      "url": "https://www.southparkcommons.com/apply?pathway=funding",
+      "page": "application",
+      "excerpt": "Apply to South Park Commons Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ South Park Commons Application Building a company is challenging, especially in the initial stages. SPC supports founders, researchers, and technologists working on frontier problems. We offer community, programming, and venture funding for those who need it. We accept applications for our $1M Founder Fellowship twice per year. Our Fall 2026 applications are closed; we will open applications for our Spring 2027 Fellowship later this year. Getting started About You Background and Prior Work Staying in touch Required fields are marked * . Getting started Which best describes where you are in your journey today? * To connect you with the right resources, help us understand where you are today. Note that many founders start with us in the -1 exploration phase and then move directly into founding and funding their companies with us. Residency I'm exploring new ideas and looking to build conviction with a community Funding I've started a company and am actively fundraising About You Full Name * Email * Phone number * LinkedIn profile * linkedin.com/in/"
+    },
+    {
+      "id": "check-page-052cba53a3",
+      "url": "https://www.southparkcommons.com/apply?pathway=funding",
+      "page": "application",
+      "excerpt": "Our Story Residency Companies Team Writing FAQ Twitter LinkedIn YouTube Instagram Privacy Policy Terms of Service Our Story Residency Companies Team Writing FAQ Twitter LinkedIn YouTube Instagram Privacy Policy Terms of Service South Park Commons 380 Brannan St, San Francisco, CA © 2026 All rights reserved."
+    },
+    {
+      "id": "check-page-144fd08429",
+      "url": "https://www.southparkcommons.com/apply?pathway=residency",
+      "page": "application",
+      "excerpt": "Apply to South Park Commons Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ South Park Commons Application Building a company is challenging, especially in the initial stages. SPC supports founders, researchers, and technologists working on frontier problems. We offer community, programming, and venture funding for those who need it. We accept applications for our $1M Founder Fellowship twice per year. Our Fall 2026 applications are closed; we will open applications for our Spring 2027 Fellowship later this year. Getting started About You Background and Prior Work Staying in touch Required fields are marked * . Getting started Which best describes where you are in your journey today? * To connect you with the right resources, help us understand where you are today. Note that many founders start with us in the -1 exploration phase and then move directly into founding and funding their companies with us. Residency I'm exploring new ideas and looking to build conviction with a community Funding I've started a company and am actively fundraising About You Full Name * Email * Phone number * LinkedIn profile * linkedin.com/in/"
+    },
+    {
+      "id": "check-page-757a416ca8",
+      "url": "https://www.southparkcommons.com/apply?pathway=residency",
+      "page": "application",
+      "excerpt": "Our Story Residency Companies Team Writing FAQ Twitter LinkedIn YouTube Instagram Privacy Policy Terms of Service Our Story Residency Companies Team Writing FAQ Twitter LinkedIn YouTube Instagram Privacy Policy Terms of Service South Park Commons 380 Brannan St, San Francisco, CA © 2026 All rights reserved."
+    },
+    {
+      "id": "check-page-04fa736476",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "FAQ - South Park Commons Apply Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Apply Frequently Asked Questions About SPC Applying to SPC Residency Funding Who are your members? Around 70% of our members are founders who aspire to start a company and 30% are researchers and experts looking to go deeper in new fields (e.g. contribute to open-source software, write books, conduct research, etc). While most members are technical, we do make exceptions. We have roughly 175 active members and over 1300 alumni. Our active members are primarily split between hubs in San Francisco, New York City, and Bangalore. Do I need to be located in San Francisco, New York City, or Bangalore to be a member? Yes. Members are expected to come into SPC throughout the week, which usually means that folks need to be located in SF, NYC, or Bangalore. What is the difference between residency and funding? We're purposefully flexible because going from -1 to 0 looks different for everyone. Some people join us before they've committed to starting a company, others come to us already ready for funding, many move from one to the other while they're here."
+    },
+    {
+      "id": "check-page-910048b810",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "Member Residency is open to technologists who may or may not know they want to start a company and aren't yet ready for funding."
+    },
+    {
+      "id": "check-page-dcdd6e3039",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "The Founder Fellowship supports technologists that are further along in their journey, usually with an early team and a high-conviction north star (market, idea, or product), offering $1M in total funding and more structured partner support to get you from -1 to 0 and then 0 to 1."
+    },
+    {
+      "id": "check-page-2ea159d39f",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "Many people also start as members and join the Fellowship once they have a firm idea."
+    },
+    {
+      "id": "check-page-75a0b9bca7",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "Beyond the Fellowship, we also write seed checks of up to $10M."
+    },
+    {
+      "id": "check-page-b70e1e52b4",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "First, apply on our website for either Member Residency or our Founder Fellowship."
+    },
+    {
+      "id": "check-page-1fcbed31b5",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "We accept new members on a rolling basis, but the Fellowship runs as defined cohorts in the spring and fall."
+    },
+    {
+      "id": "check-page-87df312649",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "We offer paths like our Founder Fellowship that serve technologists who want funding on their way into SPC."
+    },
+    {
+      "id": "check-page-16bdd6d249",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "In the past, we've had academics, from undergrads to PhDs to professors, join SPC."
+    },
+    {
+      "id": "check-page-37daf41236",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "We encourage applicants at this stage to consider our Founder Fellowship program, which offers a $1M investment ($400k upfront, $600k in your follow-on round), or pursue a seed round from our fund, with checks up to $10M."
+    },
+    {
+      "id": "check-page-59c92e8d0f",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "If applying to SPC for the member residency, please ask your co-founder to apply as well."
+    },
+    {
+      "id": "check-page-0bf5a64aaa",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "What is Member Residency?"
+    },
+    {
+      "id": "check-page-b8ba1ebc30",
+      "url": "https://www.southparkcommons.com/faq",
+      "page": "terms",
+      "excerpt": "SPC membership is a 6 month exploratory residency."
+    },
+    {
+      "id": "check-page-76ecab0412",
+      "url": "https://www.southparkcommons.com/terms-of-service",
+      "page": "terms",
+      "excerpt": "Terms of Service - South Park Commons Apply Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Apply Terms of Service Last Updated: March 20, 2025 1. Introduction Welcome to South Park Commons (the “Commons”). These Terms of Service (“Terms”) govern your use of our services, including our website, physical spaces, events, and any other services offered by South Park Commons (collectively, the “Services”). By accessing or using our Services, you agree to be bound by these Terms. If you do not agree to these Terms, please do not use our Services. 2. Eligibility You must be at least 18 years of age, or the legal age of majority in your jurisdiction, and have the legal capacity to enter into these Terms. By using the Services, you represent and warrant that you meet these requirements. 3. Membership and Access 3.1. Registration and Account Some areas or services provided by the Commons may require registration and the creation of an account. You agree to provide accurate, current, and complete information during registration and to update such information as necessary. You are responsible for maintaining the confidentiality of"
+    },
+    {
+      "id": "check-page-3aab2c5cf8",
+      "url": "https://www.southparkcommons.com/terms-of-service",
+      "page": "terms",
+      "excerpt": "Nothing in these Terms grants you any rights in such content."
+    },
+    {
+      "id": "check-page-b586d2a993",
+      "url": "https://www.southparkcommons.com/terms-of-service",
+      "page": "terms",
+      "excerpt": "Our Story Residency Companies Team Writing FAQ Twitter LinkedIn YouTube Instagram Privacy Policy Terms of Service Our Story Residency Companies Team Writing FAQ Twitter LinkedIn YouTube Instagram Privacy Policy Terms of Service South Park Commons 380 Brannan St, San Francisco, CA © 2026 All rights reserved."
+    },
+    {
+      "id": "check-page-1900c55e78",
+      "url": "https://www.southparkcommons.com/companies",
+      "page": "portfolio",
+      "excerpt": "Companies - South Park Commons Apply Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Apply We help founders find their global max We back highly ambitious founders building at the frontier. We actively seek technical risk and conviction. There is no point we consider too early. Apply Company Highlights Baseten Unicorn High-performance inference at scale Goodfire Unicorn The science of understanding AI Profound Unicorn Marketing for the age of AI search Gamma Unicorn AI design partner for presenting ideas beautifully Render Unicorn Cloud infrastructure for the modern web Luma Labs Unicorn Building multimodal general intelligence Cognition Unicorn The first AI software engineer Density AI Series A The fastest inference for frontier models Material Security Unicorn Detection and response for the cloud workspace PlanetScale Unicorn The database built for scale Replit Unicorn Software creation for everyone Pilot Unicorn The financial back office for startups Deep Cogito Series A Post-training research lab Noble Machines Series A General-purpose robots for industry Muon Space Unicorn Constellations for a safe and resilient world"
+    },
+    {
+      "id": "check-page-27ce2f103b",
+      "url": "https://www.southparkcommons.com/companies/baseten",
+      "page": "portfolio",
+      "excerpt": "Baseten - Companies - South Park Commons Apply Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Apply Return to Companies Baseten High-performance inference at scale Infrastructure · 2019 · San Francisco Baseten is a platform for high-performance AI inference. It runs open-source, custom, and fine-tuned models on infrastructure built for speed and scale, combining fast model runtimes with cross-cloud reliability and developer tooling to get AI products into production. Website LinkedIn X Founders Tuhin Srivastava Co-founder & CEO Amir Haghighat Co-founder & CTO Phil Howes Co-founder & Chief Scientist Media Baseten Announcing our Series F YouTube The Most Underrated Unicorn Founder In Silicon Valley Baseten Announcing Baseten's $300M Series E Open Roles Sales Analytics Engineer Software Engineer, Cloud Platform Legal, Partnerships View all Other Investors Spark Capital · Greylock · IVP · Jay Simons · Lachy Groom · Dev Ittycheria · Adam Bain · DJ Patil · Mustafa Suleyman · Jean-Denis Greze · Greg Brockman · Dylan Field · Cristina Cordova · Charles Zedlewski · Dick Costolo Why SPC Backed Baseten Powering a multi-model future"
+    },
+    {
+      "id": "check-page-ad3748eea9",
+      "url": "https://www.southparkcommons.com/companies/cognition-ai",
+      "page": "portfolio",
+      "excerpt": "Cognition - Companies - South Park Commons Apply Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Residency Companies Writing Our Story Residency Companies Team Writing Events India FAQ Menu Our Story Residency Companies Team Writing Events India FAQ Apply Return to Companies Cognition The first AI software engineer Frontier AI · 2023 · San Francisco Cognition builds autonomous software engineering agents and operates Devin, the first AI software engineer. Devin plans, writes, tests, and ships production code on its own inside a team's existing codebase and tools, letting engineers work more like architects who focus on system design and problem solving while agents handle the repetitive work. Website LinkedIn X Founders Scott Wu Co-founder & CEO Russell Kaplan Co-founder & President Steven Hao Co-founder & CTO Walden Yan Co-founder & Chief Product Officer Other Investors Founders Fund · General Catalyst · 8VC · Lux Capital · Karim Atiyeh · Nitesh Banta · John Collison · Elad Gil · Tony Xu · Sarah Guo · Eric Glyman · Patrick Collison · Fred Ehrsam · Erik Bernhardsson · Chris Re Stay in the Loop Get Updates You're on the list! We'll keep you posted. Oops! Something went wrong while submitting the form. South Park Commons 380 Brannan St, San Francisco, CA © 2026 All rights"
+    }
+  ],
+  "findings": {
+    "emails": [],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://www.southparkcommons.com/apply",
+        "evidenceId": "check-route-3bee118250"
+      },
+      {
+        "value": "https://www.southparkcommons.com/apply?pathway=residency",
+        "evidenceId": "check-route-8bc4a96469"
+      },
+      {
+        "value": "https://www.southparkcommons.com/apply?pathway=funding",
+        "evidenceId": "check-route-842306c07b"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://www.southparkcommons.com/apply",
+        "evidenceId": "check-route-3bee118250"
+      }
+    ],
+    "applicationsOpen": [
+      {
+        "value": false,
+        "evidenceId": "check-status-98ab697c5c"
+      },
+      {
+        "value": true,
+        "evidenceId": "check-status-a4466d688e"
+      }
+    ],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [
+      {
+        "value": true,
+        "evidenceId": "check-rolling-c81f625e1e"
+      }
+    ],
+    "announcedIntake": [],
+    "cohortStarts": [],
+    "durationWeeks": [
+      {
+        "value": "6 months",
+        "evidenceId": "check-duration-63a512980e"
+      },
+      {
+        "value": "3",
+        "evidenceId": "check-duration-6df038d3c7"
+      }
+    ],
+    "format": [],
+    "location": [
+      {
+        "value": "San Francisco",
+        "evidenceId": "check-location-21148a2756"
+      }
+    ],
+    "selectivity": [],
+    "dealText": [
+      {
+        "value": "new requires more than just the people around you. We offer up to $1M in credits and perks from companies including Anthropic, OpenAI,",
+        "evidenceId": "check-deal-6747c3681d"
+      },
+      {
+        "value": "to the best investors. We do not force strict timelines. We offer $400,000 in exchange for 7% equity via a SAFE, plus $600,000 guaranteed in",
+        "evidenceId": "check-deal-675f8ada4e"
+      },
+      {
+        "value": "We offer $400,000 in exchange for 7% equity via a SAFE, plus $600,000 guaranteed in your next venture round. We help you identify the right",
+        "evidenceId": "check-deal-6c695825eb"
+      }
+    ],
+    "dealComponents": [
+      {
+        "value": {
+          "kind": "cash",
+          "amount": "1000000",
+          "currency": "USD",
+          "equity": null,
+          "label": "Cash",
+          "contingent": true,
+          "condition": "up to"
+        },
+        "evidenceId": "check-deal-6747c3681d"
+      },
+      {
+        "value": {
+          "kind": "equity",
+          "amount": "400000",
+          "currency": "USD",
+          "equity": "7%",
+          "label": "Equity",
+          "contingent": false,
+          "condition": null
+        },
+        "evidenceId": "check-deal-675f8ada4e"
+      },
+      {
+        "value": {
+          "kind": "safe",
+          "amount": "600000",
+          "currency": "USD",
+          "equity": "7%",
+          "label": "SAFE",
+          "contingent": false,
+          "condition": null
+        },
+        "evidenceId": "check-deal-6c695825eb"
+      }
+    ],
+    "portfolioPages": [
+      {
+        "value": "https://www.southparkcommons.com/companies",
+        "evidenceId": "check-portfolio-88fa03ba23"
+      }
+    ],
+    "name": [
+      {
+        "value": "South Park Commons",
+        "evidenceId": "check-name-9dd3cdcf69"
+      }
+    ],
+    "examplePages": []
+  }
+}

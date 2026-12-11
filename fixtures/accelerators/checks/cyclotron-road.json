@@ -1,0 +1,481 @@
+{
+  "programId": "cyclotron-road",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pagesRead": [
+    "https://cyclotronroad.lbl.gov/",
+    "https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+    "https://cyclotronroad.lbl.gov/about-us/",
+    "https://cyclotronroad.lbl.gov/about-us/contact/",
+    "https://cyclotronroad.lbl.gov/about-us/scientific-resources/",
+    "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/",
+    "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/eligibility-for-berkeley-lab-access/",
+    "https://cyclotronroad.lbl.gov/engage/our-program/",
+    "https://cyclotronroad.lbl.gov/2024/09/04/applications-open-for-two-year-fellowships-at-cyclotron-road/",
+    "https://cyclotronroad.lbl.gov/2018/05/10/cyclotron-road-introduces-fourth-cohort/",
+    "https://cyclotronroad.lbl.gov/2021/06/07/cyclotron-road-announces-cohort-2021/"
+  ],
+  "evidence": [
+    {
+      "id": "check-deal-c95a567465",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Two Years of Funding Fellows receive a yearly living stipend of $115,000, health insurance, a relocation stipend, and a travel allowance. This",
+      "page": "details"
+    },
+    {
+      "id": "check-email-38d9b1a158",
+      "url": "https://cyclotronroad.lbl.gov/about-us/contact/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": ". Media Inquiries Media inquiries may be directed to media@lbl.gov . Mailing Address Cyclotron Road Program Lawrence Berkeley",
+      "page": "details"
+    },
+    {
+      "id": "check-email-9b72c898aa",
+      "url": "https://cyclotronroad.lbl.gov/about-us/contact/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "media@lbl.gov",
+      "page": "details"
+    },
+    {
+      "id": "check-name-62a5fec3bd",
+      "url": "https://cyclotronroad.lbl.gov/",
+      "title": "Cyclotron Road — homepage",
+      "excerpt": "Cyclotron Road – Cyclotron Road Skip to main content Applications are now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-17e78fbd67",
+      "url": "https://cyclotronroad.lbl.gov/about-us/contact/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-1ebcb9ae85",
+      "url": "https://cyclotronroad.lbl.gov/2018/05/10/cyclotron-road-introduces-fourth-cohort/",
+      "title": "Cyclotron Road — batches page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-3506600a94",
+      "url": "https://cyclotronroad.lbl.gov/",
+      "title": "Cyclotron Road — homepage",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-49e3560f74",
+      "url": "https://cyclotronroad.lbl.gov/2018/05/10/cyclotron-road-introduces-fourth-cohort/",
+      "title": "Cyclotron Road — batches page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-5983f11920",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-5f6612d799",
+      "url": "https://cyclotronroad.lbl.gov/about-us/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-6438d310ea",
+      "url": "https://cyclotronroad.lbl.gov/",
+      "title": "Cyclotron Road — homepage",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-64c03e94df",
+      "url": "https://cyclotronroad.lbl.gov/2024/09/04/applications-open-for-two-year-fellowships-at-cyclotron-road/",
+      "title": "Cyclotron Road — application page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "application"
+    },
+    {
+      "id": "check-route-76b8d286f5",
+      "url": "https://cyclotronroad.lbl.gov/about-us/contact/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-7c599eca55",
+      "url": "https://cyclotronroad.lbl.gov/2024/09/04/applications-open-for-two-year-fellowships-at-cyclotron-road/",
+      "title": "Cyclotron Road — application page",
+      "excerpt": "How to Apply page → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "application"
+    },
+    {
+      "id": "check-route-7d307b1cf0",
+      "url": "https://cyclotronroad.lbl.gov/about-us/scientific-resources/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-9b43581f55",
+      "url": "https://cyclotronroad.lbl.gov/about-us/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-9efe804ae2",
+      "url": "https://cyclotronroad.lbl.gov/about-us/scientific-resources/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-ac655288e4",
+      "url": "https://cyclotronroad.lbl.gov/2021/06/07/cyclotron-road-announces-cohort-2021/",
+      "title": "Cyclotron Road — batches page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-c515916adb",
+      "url": "https://cyclotronroad.lbl.gov/2024/09/04/applications-open-for-two-year-fellowships-at-cyclotron-road/",
+      "title": "Cyclotron Road — application page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "application"
+    },
+    {
+      "id": "check-route-cb22b53bda",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-cc674714df",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-ce427fbc35",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/eligibility-for-berkeley-lab-access/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "How to Apply → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-f36110ba6f",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/eligibility-for-berkeley-lab-access/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-fc7db00ba4",
+      "url": "https://cyclotronroad.lbl.gov/2021/06/07/cyclotron-road-announces-cohort-2021/",
+      "title": "Cyclotron Road — batches page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-fee3b87b64",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Apply now → https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "details"
+    },
+    {
+      "id": "check-status-0d0410fa0d",
+      "url": "https://cyclotronroad.lbl.gov/2024/09/04/applications-open-for-two-year-fellowships-at-cyclotron-road/",
+      "title": "Cyclotron Road — application page",
+      "excerpt": "Applications for Two-Year Fellowships at Cyclotron Road – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "application"
+    },
+    {
+      "id": "check-status-3aa0c4e9c5",
+      "url": "https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "title": "Cyclotron Road — application page",
+      "excerpt": "How to Apply – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "application"
+    },
+    {
+      "id": "check-status-4dd444a54a",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Eligibility and Selection Criteria – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "details"
+    },
+    {
+      "id": "check-status-5148637bb8",
+      "url": "https://cyclotronroad.lbl.gov/2021/06/07/cyclotron-road-announces-cohort-2021/",
+      "title": "Cyclotron Road — batches page",
+      "excerpt": "Cyclotron Road Announces Cohort 2021 – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "batches"
+    },
+    {
+      "id": "check-status-602205434c",
+      "url": "https://cyclotronroad.lbl.gov/about-us/contact/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Contact – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "details"
+    },
+    {
+      "id": "check-status-71aef8bf8d",
+      "url": "https://cyclotronroad.lbl.gov/2018/05/10/cyclotron-road-introduces-fourth-cohort/",
+      "title": "Cyclotron Road — batches page",
+      "excerpt": "Cyclotron Road Introduces Fourth Cohort – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "batches"
+    },
+    {
+      "id": "check-status-7a776814b0",
+      "url": "https://cyclotronroad.lbl.gov/",
+      "title": "Cyclotron Road — homepage",
+      "excerpt": "Cyclotron Road – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "details"
+    },
+    {
+      "id": "check-status-8dd9b2196d",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Our Program – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "details"
+    },
+    {
+      "id": "check-status-bbba55c513",
+      "url": "https://cyclotronroad.lbl.gov/about-us/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "About Us – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "details"
+    },
+    {
+      "id": "check-status-d3be0b75a8",
+      "url": "https://cyclotronroad.lbl.gov/about-us/scientific-resources/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Scientific Resources – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "details"
+    },
+    {
+      "id": "check-status-e4f537d8b9",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/eligibility-for-berkeley-lab-access/",
+      "title": "Cyclotron Road — program page",
+      "excerpt": "Eligibility for Berkeley Lab Access – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows",
+      "page": "details"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-d2a9c5cde7",
+      "url": "https://cyclotronroad.lbl.gov/",
+      "page": "details",
+      "excerpt": "Cyclotron Road – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply The solutions for the challenges of tomorrow are in the hands of today's innovators. We are now accepting applications for Cohort 2027! If you want to take your idea to impact, apply by October 30, 2026. Taking Innovation to Impact Our program empowers entrepreneurial scientists to take their innovation to impact by offering them knowledge, resources, and connections through a world-class fellowship. Fellows have launched companies across sectors like AI, energy, biomanufacturing, and critical materials that drive innovation and address societal challenges. Our program provides fellows with a living stipend, research funding, entrepreneurial training in collaboration with our non-profit partner Activate, and access to the multidisciplinary expertise and facilities at Lawrence Berkeley National Lab (Berkeley Lab). 10 Years of Cyclotron Road Helping Entrepreneurs Bring Technologies to Market Article Announcements Learn"
+    },
+    {
+      "id": "check-page-7337103d76",
+      "url": "https://cyclotronroad.lbl.gov/",
+      "page": "details",
+      "excerpt": "We manage dedicated, programmatic lab space with a variety of existing resources, which can complement collaborator and User Facility lab spaces."
+    },
+    {
+      "id": "check-page-0c825ed853",
+      "url": "https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+      "page": "application",
+      "excerpt": "How to Apply – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply How to Apply Thank you for your interest in applying to the Cyclotron Road LEEP fellowship. Cyclotron Road empowers entrepreneurial scientists to take their innovation to impact by offering knowledge, resources, and connections. Cyclotron Road applications are managed in partnership with the non-profit Activate, in conjunction with their Activate Berkeley community. Applications to Cyclotron Road are reviewed by Berkeley Lab staff in coordination with our partners and sponsors. Applications for the fellowship are collected every year between September and October. Read on to learn about the application timeline and how to begin your application. Join our mailing list for webinar invitations and application updates. If you have questions, please contact our team for further information. Application process The following shows the timeline of the application process. Application Overview Checklist Subscribe to our contact"
+    },
+    {
+      "id": "check-page-2ceaf89c2f",
+      "url": "https://cyclotronroad.lbl.gov/about-us/",
+      "page": "details",
+      "excerpt": "About Us – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Cyclotron Road Developing Entrepreneurial Science Cyclotron Road empowers entrepreneurial scientists to advance their ideas from concept to viable first product, positioning them for broad societal impact in the long term. Nestled within Berkeley Lab, Cyclotron Road is named for the Lab’s primary address, 1 Cyclotron Road. Like Sand Hill Road in Silicon Valley, notable for its high concentration of venture capitalist firms who provide funding for new companies, Cyclotron Road aims to provide funding and support to new scientific technologies, and facilitate bringing them to market. Recruits Founders Our program offers fellowships to innovators who are determined to drive their research projects to the market’s doorstep. The program allows them to advance their projects with the potential for global impact in fields such as energy, agriculture, and manufacturing. Empowers Innovation Our program offers entrepreneurs the"
+    },
+    {
+      "id": "check-page-f5a60f63aa",
+      "url": "https://cyclotronroad.lbl.gov/about-us/",
+      "page": "details",
+      "excerpt": "They gain access to world-class research facilities and expertise as well as training, mentorship, and networking programs tailored to their needs."
+    },
+    {
+      "id": "check-page-1dbca50757",
+      "url": "https://cyclotronroad.lbl.gov/about-us/",
+      "page": "details",
+      "excerpt": "Department of Energy’s (DOE) Office of Technology Commercialization’s (OTC) Lab-Embedded Entrepreneurship Program (LEEP) provides innovators with early-stage energy startups and/or emerging technologies a two-year funded fellowship in one of four National Laboratories (“nodes”), supporting them as they develop and transition their ideas into the market."
+    },
+    {
+      "id": "check-page-30e307cf9f",
+      "url": "https://cyclotronroad.lbl.gov/about-us/",
+      "page": "details",
+      "excerpt": "Cyclotron Road LEEP was the first node to establish an entrepreneurial fellowship at a National Lab."
+    },
+    {
+      "id": "check-page-b08275bb92",
+      "url": "https://cyclotronroad.lbl.gov/about-us/contact/",
+      "page": "details",
+      "excerpt": "Contact – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply Contact Partnership Opportunities Cyclotron Road is always looking for new faces to get involved with the program. As a Berkeley Lab researcher or technical expert, you can become a mentor or a collaborator for our fellows or support the program as a subject matter expert during the application process. As an external organization, there may be ways to partner or support our fellows in the Cyclotron Road program. If you are interested in partnerships with fellows or the program, please use this contact form . Contact General questions about the Cyclotron Road Program may be directed to cyclotronroad_admin@lbl.gov . Media Inquiries Media inquiries may be directed to media@lbl.gov . Mailing Address Cyclotron Road Program Lawrence Berkeley National Laboratory 1 Cyclotron Road, MS: 62R0203 Berkeley, CA 94720 Visiting Berkeley Lab Information about visiting Berkeley Lab is available from your Berkeley Lab host and on the Berkeley"
+    },
+    {
+      "id": "check-page-ef130ff024",
+      "url": "https://cyclotronroad.lbl.gov/about-us/scientific-resources/",
+      "page": "details",
+      "excerpt": "Scientific Resources – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply Scientific Resources Research at Berkeley Lab Explore Berkeley Lab’s research on discovery science and solutions for abundant and reliable energy supplies. Capabilities at Berkeley Lab Gain access to capabilities in computing and data science, chemical sciences, materials synthesis and characterization, and genomic science. Additional Facilities at Berkeley Lab Explore other facilities supporting research from quantum science to energy technologies available to fellows at Berkeley Lab. Written by the experts at Activate, and in partnership with the Gordon and Betty Moore Foundation, the Science Innovator’s Handbook provides invaluable assistance to any and all scientists who are making the leap to entrepreneurship. The Handbook helps scientists understand the unique challenges they will face, and how to overcome them. Links About Us Fellows News Engage Contact Us Contact Our Organization Lawrence Berkeley National"
+    },
+    {
+      "id": "check-page-ec600d5db4",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/",
+      "page": "details",
+      "excerpt": "Eligibility and Selection Criteria – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply Eligibility and Selection Criteria Research Experience A bachelor’s degree and four or more years of post-baccalaureate scientific research, engineering, or technology development experience. Project/Company Lead Leading a technical project or company relevant to our target industries and based in the physical or biological sciences or related engineering disciplines. First-time Entrepreneur Leading the commercial development of a hardware-based technology innovation for the first time i.e., not a repeat hard-tech founder. Co-applicants are welcome. Development Potential A project or company must be in development and not yet ready for full-scale product sales at the time of the application deadline. Funding Limits Must not have raised more than $2,000,000 in debt or equity funding from non-governmental sources for the proposed project at the time of the application deadline. A Work Authorization Must"
+    },
+    {
+      "id": "check-page-774bc813e5",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/",
+      "page": "details",
+      "excerpt": "A Work Authorization Must be able to work in the U.S. for the duration of the fellowship and qualify for access to Berkeley Lab."
+    },
+    {
+      "id": "check-page-c5d8e1e83a",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/",
+      "page": "details",
+      "excerpt": "Potential For Impact A project with potential for impact in one or more key industry areas in alignment with the mission of the fellowship."
+    },
+    {
+      "id": "check-page-1b8db74878",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/",
+      "page": "details",
+      "excerpt": "A Strong Case A strong case for why you and your project benefit from the fellowship and access to Berkeley Lab."
+    },
+    {
+      "id": "check-page-48c1286fe2",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/eligibility-for-berkeley-lab-access/",
+      "page": "details",
+      "excerpt": "Eligibility for Berkeley Lab Access – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply Eligibility for Berkeley Lab Access Generally, most prospective Cyclotron Road participants who want to access Berkeley Lab are able to do so in a timely manner through the normal onboarding process for US and non-US citizens. However, non-US citizens who are citizens of—or were born in—Iran, North Korea, Cuba, or Syria need U.S. Department of Energy (DOE) permission to work at Berkeley Lab. Participants affiliated with restricted entities and other countries of concern such as Belarus, the Russian Federation, and Ukraine (DNR, LNR and Crimea Regions) are also subject to additional review and approval. Additional reviews are also required by DOE to approve research at Berkeley Lab by participants’ companies that are owned, controlled or influenced by entities from Countries of Risk: the People’s Republic of China, the Islamic Republic of Iran, the Democratic People’s Republic of Korea (North Korea),"
+    },
+    {
+      "id": "check-page-501edb6259",
+      "url": "https://cyclotronroad.lbl.gov/engage/eligibility-selection-criteria/eligibility-for-berkeley-lab-access/",
+      "page": "details",
+      "excerpt": "Additional reviews are also required by DOE to approve research at Berkeley Lab by participants’ companies that are owned, controlled or influenced by entities from Countries of Risk: the People’s Republic of China, the Islamic Republic of Iran, the Democratic People’s Republic of Korea (North Korea), and the Russian Federation."
+    },
+    {
+      "id": "check-page-358c70e926",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "page": "details",
+      "excerpt": "Our Program – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply Our Program Empowering Tomorrow's Technology Leaders Cyclotron Road, the first node of the DOE’s Office of Technology Commercialization (OTC)’s Lab-Embedded Entrepreneurship Program (LEEP), supports leading entrepreneurial scientists as they advance technology projects with the potential for global impact. The program features a fellowship, located at Berkeley Lab, that supports these innovators, in partnership with the non-profit Activate, on their journey toward the development of commercially viable technology products. Fellows receive a living stipend, entrepreneurial training, and access to Berkeley Lab’s expertise and facilities. Two Years of Funding Fellows receive a yearly living stipend of $115,000, health insurance, a relocation stipend, and a travel allowance. This enables them to focus on their project full-time. Each project also receives $100,000 to $150,000 of research support at Berkeley Lab. World-class"
+    },
+    {
+      "id": "check-page-e92056bdaf",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "page": "details",
+      "excerpt": "Our program manages flexible lab space to complement the resources available through collaborators and User Facilities."
+    },
+    {
+      "id": "check-page-d13cbce17b",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "page": "details",
+      "excerpt": "Fellows fully own or jointly own all intellectual property developed during their two-year fellowship term."
+    },
+    {
+      "id": "check-page-941816d96b",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "page": "details",
+      "excerpt": "Our team works closely with fellows for networking opportunities, support, and mentorship."
+    },
+    {
+      "id": "check-page-d3c111cd4a",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "page": "details",
+      "excerpt": "Networking and Mentorship Our team meets with fellows one-on-one regularly to help develop priorities, provide guidance, and make connections to our broader network of advisors, industry experts, and investors."
+    },
+    {
+      "id": "check-page-02eaa8cee4",
+      "url": "https://cyclotronroad.lbl.gov/engage/our-program/",
+      "page": "details",
+      "excerpt": "We also facilitate connections between fellows and our broad network of Lab researchers, industry executives, investors, entrepreneurs, philanthropists, and other experts from academia, industry, government, and finance—any of whom can serve as advisors or partners."
+    },
+    {
+      "id": "check-page-1c7e14bd5c",
+      "url": "https://cyclotronroad.lbl.gov/2024/09/04/applications-open-for-two-year-fellowships-at-cyclotron-road/",
+      "page": "application",
+      "excerpt": "Applications for Two-Year Fellowships at Cyclotron Road – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply Applications for Two-Year Fellowships at Cyclotron Road Article Announcements Applications for two-year fellowships in the Cyclotron Road program – and all other U.S. Department of Energy (DOE) Lab-Embedded Entrepreneurship Programs (LEEPs) – were open . Scientists and engineers from diverse disciplines including energy, biosciences, and robotics were encouraged to explore this unique opportunity to validate, scale, and fund their ideas from prototype to production. Entering its 10th year, the Cyclotron Road program at Lawrence Berkeley National Lab (Berkeley Lab) was the first of four LEEPs across the U.S. Since the program’s inception, startups founded by participants have secured more than $1.9 billion in follow-on funding. With the addition of the 2024 cohort that began in July , 109 people have taken part in the program, founding 84 startups, and creating more than 1,400"
+    },
+    {
+      "id": "check-page-a8c8b83aca",
+      "url": "https://cyclotronroad.lbl.gov/2018/05/10/cyclotron-road-introduces-fourth-cohort/",
+      "page": "batches",
+      "excerpt": "Cyclotron Road Introduces Fourth Cohort – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply Cyclotron Road Introduces Fourth Cohort Article Announcements Comprising 13 PhD-level scientists and engineers, these fellows will spend the next two years embedded at the U.S. Department of Energy’s Lawrence Berkeley National Laboratory (Berkeley Lab), advancing their technology innovations from promising concepts to first products. While their areas of expertise range from clean power generation to electronics to material science and manufacturing, all share a common desire to apply their respective technologies toward creating positive societal impacts. “We rigorously evaluated applications from over 175 scientific innovators from around the world, and this group represents the best of the best,” says Cyclotron Road founder Ilan Gur. “Bringing a new cohort into the program is always exciting, and the diversity of experience and expertise among Cohort 4 will help amplify the efforts and reach"
+    },
+    {
+      "id": "check-page-f55b81a8f4",
+      "url": "https://cyclotronroad.lbl.gov/2021/06/07/cyclotron-road-announces-cohort-2021/",
+      "page": "batches",
+      "excerpt": "Cyclotron Road Announces Cohort 2021 – Cyclotron Road Skip to main content Applications are now open until October 30, 2026! Apply now ! About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply About Us Team Contact Scientific Resources Fellows Current Fellows Fellows by Year Fellows by Industry News Engage Our Program Eligibility and Selection Criteria How to Apply Cyclotron Road Announces Cohort 2021 Article Announcements Selected from a record pool of 300 applicants, the 11 individuals will make up Cohort 2021 of Cyclotron Road. As part of their two-year fellowship they will work to bring to market innovative, research-driven products to improve the sustainability and scalability of modern energy systems. The projects, listed below, include development of low-cost energy storage, nontoxic agricultural pest management and next-generation plastics designed for longevity and infinite recyclability. “This year’s cohort is made up of incredibly talented, passionate people solving many of today’s most important problems,” says Cyclotron Road Division Director Rachel Slaybaugh, who also serves as associate professor of nuclear engineering at UC Berkeley. “Our fellows work across a wide range of industrial sectors with global impact. Their early-stage companies"
+    }
+  ],
+  "findings": {
+    "emails": [
+      {
+        "value": "media@lbl.gov",
+        "evidenceId": "check-email-9b72c898aa"
+      }
+    ],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+        "evidenceId": "check-route-6438d310ea"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://cyclotronroad.lbl.gov/engage/how-to-apply/",
+        "evidenceId": "check-route-6438d310ea"
+      }
+    ],
+    "applicationsOpen": [
+      {
+        "value": true,
+        "evidenceId": "check-status-7a776814b0"
+      }
+    ],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [],
+    "announcedIntake": [],
+    "cohortStarts": [],
+    "durationWeeks": [],
+    "format": [],
+    "location": [],
+    "selectivity": [],
+    "dealText": [
+      {
+        "value": "Two Years of Funding Fellows receive a yearly living stipend of $115,000, health insurance, a relocation stipend, and a travel allowance. This",
+        "evidenceId": "check-deal-c95a567465"
+      }
+    ],
+    "dealComponents": [
+      {
+        "value": {
+          "kind": "cash",
+          "amount": "115000",
+          "currency": "USD",
+          "equity": null,
+          "label": "Cash",
+          "contingent": false,
+          "condition": null
+        },
+        "evidenceId": "check-deal-c95a567465"
+      }
+    ],
+    "portfolioPages": [],
+    "name": [
+      {
+        "value": "Cyclotron Road",
+        "evidenceId": "check-name-62a5fec3bd"
+      }
+    ],
+    "examplePages": []
+  }
+}

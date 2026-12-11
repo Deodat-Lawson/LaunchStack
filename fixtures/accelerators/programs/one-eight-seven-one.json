@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "one-eight-seven-one",
+  "name": "1871",
+  "logo": {
+    "path": "/accelerators/logos/one-eight-seven-one.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://1871.com/",
+  "applyUrl": "https://1871.com/",
+  "description": {
+    "text": "1871 is a private, global innovation hub of technology startup founders, leaders, innovators, investors, and supporters. Get involved!",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "1871 is a private collective of trailblazing founders , visionary leaders , resilient innovators , and steadfast supporters in tech. Immerse in our programs, resources, and community uniquely designed for growing a vibrant tech ecosystem.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://1871.com/",
+      "title": "1871 — official mark on the retrieved page",
+      "quote": "https://1871.com/wp-content/uploads/2021/01/1871-DC-brandAssetsPlateLogo_plateLogoGunmetal-300x181-1.webp",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://1871.com/",
+      "title": "1871 — visible page text",
+      "quote": "1871 - Independent Innovation hub Menu Join Membership Early Stage Growth Stage Corporate Innovator Events Upcoming Events 1871 Events Signature Events Momentum Awards International Women’s Day Campus Career Fair Juneteenth ScaleUp Tech Challenge Innovation Summits Climate Tech Innovation Showcase Construction Innovation Showcase FoodTech Innovation Showcase Emerging Tech Innovation Summit InsurTech Innovation Summit Sports & Entertainment Innovation Summit Supply Chain Innovation Summit FinTech Innovation Summit Pitch Competitions BLKtech Pitch Competition LTNtech Pitch Competition WMNtech Pitch Competition Talent Talks Programs Innovation Labs AI Innovation Lab Construction Tech Innovation Lab Climate Tech Innovation Lab Fintech Innovation Lab FoodTech Innovation Lab Health Tech Innovation Lab InsurTech Innovation Lab Sports Tech Innovation Lab Supply Chain Innovation Lab Web3 Innovation Lab Startup Roadmap Tech Founders BLKtech Founders LTNtech Founders WMNtech Founders Tech Leaders Fall Tech Leaders – BLKtech Leaders & LTNtech Leaders WMNtech Leaders 2025 WMNfintech Resources Community Resource Groups BLKtech Voices LTNtech Voices PRDtech Voices WMNtech Voices Job Network Our crew 1871 Board Our team Give Our Annual Fund 1871 Blog Blog Member Spotlight Vlog Shape what's next at 1871 Accelerate & collaborate at our global innovation hub 1871 is a private collective of",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

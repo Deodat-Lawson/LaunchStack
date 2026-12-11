@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "lawrence-berkeley",
+  "name": "Berkeley Lab IPO",
+  "logo": {
+    "path": "/accelerators/logos/lawrence-berkeley.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://ipo.lbl.gov/",
+  "applyUrl": "https://ipo.lbl.gov/",
+  "description": {
+    "text": "Whether your goal is to launch a company, improve a product line, or maintain industry competitiveness, cutting-edge Berkeley Lab technologies can be part of the solution.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Are you interested in licensing a Lawrence Berkeley National Laboratory (Berkeley Lab) technology, forming a startup based on Berkeley Lab technology, or hearing from us about new Berkeley Lab technologies?",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://ipo.lbl.gov/",
+      "title": "Berkeley Lab IPO — official mark on the retrieved page",
+      "quote": "https://ipo.lbl.gov/wp-content/uploads/2025/08/IPO_Logo_SVG-1.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://ipo.lbl.gov/",
+      "title": "Berkeley Lab IPO — visible page text",
+      "quote": "Berkeley Lab Intellectual Property Office – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Working with You to License Berkeley Lab Technology Industry Whether your goal is to launch a company, improve a product line, or maintain industry competitiveness, cutting-edge Berkeley Lab technologies can be part of the solution. Berkeley Lab Employees The Intellectual Property Office helps Lab researchers bring Berkeley Lab’s science solutions to the world through the following services: technology transfer and licensing, NDAs and MTAs, and entrepreneurship training. Grid Modernization Biomanufacturing Technologies & Tools Energy Storage Technologies Mineral Extraction and Recovery Technologies Microelectronics Technologies Quantum Technologies Explore licensing opportunities for our innovative,",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

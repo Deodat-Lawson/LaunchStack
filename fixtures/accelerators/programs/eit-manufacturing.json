@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "eit-manufacturing",
+  "name": "EIT Manufacturing",
+  "logo": {
+    "path": "/accelerators/logos/eit-manufacturing.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.eit.europa.eu/",
+  "applyUrl": "https://www.eit.europa.eu/",
+  "description": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.eit.europa.eu/",
+      "title": "EIT Manufacturing — official mark on the retrieved page",
+      "quote": "https://www.eit.europa.eu/themes/custom/eit_bootstrap_sass/logo.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.eit.europa.eu/",
+      "title": "EIT Manufacturing — visible page text",
+      "quote": "European Institute of Innovation & Technology (EIT) | EIT Skip to main content A body of the European Union EN English German French Spanish Italian Dutch Polish Portuguese Greek Czech Danish Estonian Finnish Hungarian Lithuanian Latvian Romanian Slovak Slovenian Swedish Bulgarian Croatian Maltese Irish Translating page... This may take 30-60 seconds Dark Theme Search Enter your keywords Apply Menu Global challenges About our communities Added value manufacturing Climate change Cultural & creative sectors & industries Digitalisation Future of food Health innovation Raw materials Sustainable energy Urban mobility Water resilience Activities EIT Community activities Entrepreneurial education Innovation driven research Business creation Regional innovation scheme Knowledge centre EIT Awards Opportunities Current opportunities Call for EIT Communities EIT Water EIT Culture & Creativity FAQs Invitations for KICs Work with us Vacancies Procurement Open calls Other calls and notices Newsroom News Events Past events Press Newsletter About Us EIT at a glance EIT Impact stories EIT Ecosystem Map EIT Governance EIT Governing Board EIT Management Team Public meetings record EIT Alumni Activities Stakeholders and partners EU institutions National authorities Member State representatives group Representatives and substitutes Documents Legal framework Data protection Conflicts of Interest",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "coastal-bend-business-innovation-center",
+  "name": "Coastal Bend Business Innovation Center (CBBIC) at Texas A&M University Corpus Christi",
+  "logo": {
+    "path": "/accelerators/logos/coastal-bend-business-innovation-center.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.coastalbendinnovation.com",
+  "applyUrl": "https://www.coastalbendinnovation.com",
+  "description": {
+    "text": "Coastal Bend Business Innovation Center Coastal Bend Business Innovation Center The Innovation Center is a catalyst for innovative ideas, providing business advice for entrepreneurs and supporting the creation of successful, sustainable Coastal Bend businesses at every stage of development. The Innovation Center plays a major role in promoting cross-disciplinary academic and entrepreneurial programs within the Texas A&M University-Corpus Christi (TAMU-CC) ... Read More",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "The Innovation Center is a catalyst for innovative ideas, providing business advice for entrepreneurs and supporting the creation of successful, sustainable Coastal Bend businesses at every stage of development. The Innovation Center plays a major role in promoting cross-disciplinary academic and entrepreneurial programs within the Texas A&M University-Corpus Christi (TAMU-CC) and bringing their benefit to the community.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.coastalbendinnovation.com",
+      "title": "Coastal Bend Business Innovation Center (CBBIC) at Texas A&M University Corpus Christi — official mark on the retrieved page",
+      "quote": "https://www.tamucc.edu/images/favicon.ico",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.coastalbendinnovation.com",
+      "title": "Coastal Bend Business Innovation Center (CBBIC) at Texas A&M University Corpus Christi — visible page text",
+      "quote": "Home - Coastal Bend Business Innovation Center Go to Sitemap Jump to Header Jump to Main Content Jump to Footer Skip to content What are you looking for? Search Academics Explore Areas of Study Academic Advising and Planning Academic Support Colleges Registrar Faculty Directory Library Admissions Apply Today! Admissions Counselors First-Time Freshmen Returning Students Transfer Students Graduate Students Admitted Students International Students Military & Veterans Visit TAMU-CC Cost & Aid Cost of Attendance Financial Aid Scholarships Net Price Calculator Tool Islander Guarantee Paying Your Bill Student Employment Student Life Get Involved Student Support Campus Safety Islander Housing Dining Campus Resources Sports & Recreation Health & Wellness Spirit & Traditions Research Overview Centers & Institutes Funding Opportunities Sponsored Projects Research Engagement Research Integrity About Us Campus Map Campus Directory Parents & Families Community Leadership The Arts Campus Divisions Campus Facilities Campus Initiatives History Contact Us Current Students Alumni Athletics Calendar Careers News MyTAMU-CC Academic Calendar Campus Store Islander Dining SAIL Banner Blackboard Web Mail Reset Password Faculty and Staff What are you looking for? Search CBBIC Home Coastal Bend Business Innovation Center Coastal Bend Business Innovation Center The Innovation Center is a catalyst for",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

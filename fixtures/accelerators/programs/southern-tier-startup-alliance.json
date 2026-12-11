@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "southern-tier-startup-alliance",
+  "name": "Southern Tier Startup Alliance",
+  "logo": {
+    "path": "/accelerators/logos/southern-tier-startup-alliance.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.ststartup.com/",
+  "applyUrl": "https://www.ststartup.com/",
+  "description": {
+    "text": "The Southern Tier Startup Alliance (STSA) is a member organization of business incubators in the Southern Tier region of New York, promoting business development resources for entrepreneurs and startups in the region. STSA also serves as Launch New York’s representative in the Southern Tier, helping connect startups with funding and mentorship.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "The Southern Tier Startup Alliance (STSA) is a member organization of business incubators in the Southern Tier region of New York, promoting business development resources for entrepreneurs and startups in the region. STSA also serves as Launch New York’s representative in the Southern Tier, helping connect startups with funding and mentorship.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.ststartup.com/",
+      "title": "Southern Tier Startup Alliance — official mark on the retrieved page",
+      "quote": "https://www.ststartup.com/wp-content/uploads/2016/01/STSA-logo-standard-green-grey-web.png",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.ststartup.com/",
+      "title": "Southern Tier Startup Alliance — visible page text",
+      "quote": "Southern Tier Startup Alliance – We support people starting and growing companies in the region. Contact Home Find an Incubator About Benefits Entrepreneurs-in-Residence Operational Team News Investment Reports Home Find an Incubator About Benefits Entrepreneurs-in-Residence Operational Team News Investment Reports Home Find an Incubator About Benefits Entrepreneurs-in-Residence Operational Team News Investment Reports Southern Tier Startup Alliance (STSA) The Southern Tier Startup Alliance (STSA) is a member organization of business incubators in the Southern Tier region of New York, promoting business development resources for entrepreneurs and startups in the region. STSA also serves as Launch New York’s representative in the Southern Tier, helping connect startups with funding and mentorship. Our objective is to help increase the number of jobs in the region by supporting new, scalable businesses, thus diversifying the employment base and strengthening the economy. Since 2016: 462 Financial Deals Supported Through STSA Over $1B Total Financial Deals Closed by STSA Startups 188 Total Groups Investing in the Southern Tier Partner Incubators IncubatorWorks Corning Rev: Ithaca Startup Works Center for Life Science Ventures at Cornell University Koffman Southern Tier Incubator Binghamton University Start-Up Suites Praxis Center for Venture Development Runway & Spinout Programs",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

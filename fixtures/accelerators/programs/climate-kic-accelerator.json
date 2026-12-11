@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "climate-kic-accelerator",
+  "name": "Climate-KIC Accelerator",
+  "logo": {
+    "path": "/accelerators/logos/climate-kic-accelerator.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.climate-kic.org/programmes/climate-entrepreneurship/",
+  "applyUrl": "https://www.climate-kic.org/programmes/climate-entrepreneurship/",
+  "description": {
+    "text": "Climate KIC's climate entrepreneurship is accelerating climate innovation to meet the needs of local climate challenges across the globe.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Realising the full potential of climate solutions requires a concerted global effort, a shift in mindsets, and a stronger focus on demand-driven initiatives. At Climate KIC, we prioritise bridging the gap between the supply of climate innovation and the demand for them, thereby accelerating this change across the globe. Our aim is to transform the start-up support landscape , ensuring that climate action is deeply embedded in the fabric of the entrepreneurial ecosystem.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.climate-kic.org/programmes/climate-entrepreneurship/",
+      "title": "Climate-KIC Accelerator — official mark on the retrieved page",
+      "quote": "https://www.climate-kic.org/wp-content/themes/climate-kic-2025/assets/img/favicons/favicon-96x96.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.climate-kic.org/programmes/climate-entrepreneurship/",
+      "title": "Climate-KIC Accelerator — visible page text",
+      "quote": "Climate entrepreneurship | Climate KIC Initiated by the EIT News & stories • Podcast • Media & press • Contact us Search for: Who we are Who we are BACK About Climate KIC Our governance Leadership team Board members How we work How we work BACK Our approach to MEL Our strategy Our community Our community BACK About our Community Our alumni Our members What we do What we do BACK Place-based transformations Learning by doing Climate entrepreneurship Europe 2030 missions Inclusive climate innovation Climate KIC Academy Our portfolio Get involved Get involved BACK Attend an event Join our team Open calls Procurement Invest with us Join the Community Skip to content What we do Climate entrepreneurship What we do Climate entrepreneurship Climate entrepreneurship Realising the full potential of climate solutions requires a concerted global effort, a shift in mindsets, and a stronger focus on demand-driven initiatives. At Climate KIC, we prioritise bridging the gap between the supply of climate innovation and the demand for them, thereby accelerating this change across the globe. Our aim is to transform the start-up support landscape , ensuring that climate action is deeply embedded in the fabric of the entrepreneurial ecosystem. We are developing a pipeline of innovation We work in support of both demand-side (government agencies, corporates and investors) and supply-side (start-ups,",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

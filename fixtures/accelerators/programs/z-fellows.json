@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "z-fellows",
+  "name": "Z Fellows",
+  "logo": {
+    "path": "/accelerators/logos/z-fellows.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.zfellows.com/",
+  "applyUrl": "https://www.zfellows.com/",
+  "description": {
+    "text": "We give you $10k to go all in on your project/idea for a week. Join a cohort of early technical thinkers and learn from Silicon Valley's smartest mentors. Helping people build in consumer, social, enterprise, healthcare, edtech, fintech, cloud infrastructure, cybersecurity, crypto, Web3, AI, ML, climate, biotech, and more.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "They all started by learning from those who have built multi billion dollar companies. Getting mentored by proven founders is the fastest way to accelerate.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.zfellows.com/",
+      "title": "Z Fellows — no rule-validated official mark",
+      "quote": "https://cdn.prod.website-files.com/638f3177988a2191df92b80b/67f415447abd1ee40e5ba49d_Ethan%201%202.png",
+      "checkedAt": "2026-11-14T20:18:03.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.zfellows.com/",
+      "title": "Z Fellows — visible page text",
+      "quote": "Z Fellows | Get Fast-Tracked into Silicon Valley Z Fellows About Mentors FAQs Blog Startup Workshop Apply Now 1 week. $10,000. with founders of multi billion dollar companies. Apply Now There's a pattern among the most successful founders. They all started by learning from those who have built multi billion dollar companies. Getting mentored by proven founders is the fastest way to accelerate. Success leaves clues—follow them. Sergey brin & Larry Page (Founders of google)",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

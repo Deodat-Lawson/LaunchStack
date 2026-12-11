@@ -105,7 +105,7 @@
     }
   },
   "scoring": {
-    "button": "评分 {count, number} 个项目 · {credits} 积分",
+    "button": "评分 {count, number} 个项目",
     "scoring": "正在为项目评分…",
     "title": "选择要评分的项目",
     "hint": "将所选项目与当前公司档案进行比较。其他项目保留已保存的结果。匹配分数不是录取概率。",
@@ -113,40 +113,46 @@
     "scopeTopCount": "要评分的前几个项目数量",
     "ofVisible": "共显示 {count, number} 个",
     "scopeFiltered": "全部 {count, number} 个筛选后的项目",
-    "estimate": "{count, number} 个项目 × {rate} 积分 = {credits} 积分",
-    "estimateHint": "只对成功评分的项目扣除积分。运行失败不收费。",
+    "count": "将为 {count, number} 个项目评分。",
+    "backgroundHint": "评分在后台按批次进行，您可以离开此页面。无法评分的项目保留其之前的结果。",
     "capped": "每次运行最多为 {max, number} 个项目评分。",
     "nothingSelected": "没有项目符合当前筛选条件。",
     "start": "开始为 {count, number} 个项目评分",
     "rescore": "重新评分当前结果",
-    "rescoreHint": "关闭时，已保存结果仍为最新的所选项目会被跳过，且不收费。",
+    "rescoreHint": "关闭时，已保存结果仍为最新的所选项目会被跳过。",
     "skippedCurrent": "所选项目中有 {count, number} 个已评分且为最新，将被跳过。",
     "allCurrent": "所选的 {count, number} 个项目均已评分且为最新。开启重新评分即可再次评分。",
     "allCurrentShort": "{count, number} 个均已评分且为最新",
     "running": "评分任务正在进行中。",
     "summary": "已为 {scored, number} 个项目评分。",
     "notAssessed": "{count, number} 个项目无法评估，已保留其之前的结果。",
+    "unscored": "{count, number} 个项目所在的批次失败，未能评分，已保留其之前的结果。",
     "portfolioMatches": "最相似的往期公司",
     "similarity": "相似度 {percent}",
-    "scoreOne": "为此项目评分 · {credits} 积分",
-    "updateOne": "更新评分 · {credits} 积分",
-    "rescoreOne": "重新评分 · {credits} 积分",
+    "scoreOne": "为此项目评分",
+    "updateOne": "更新评分",
+    "rescoreOne": "重新评分",
     "scoringOne": "正在为此项目评分…"
   },
   "run": {
-    "programs": "项目评分",
+    "programs": "正在为 {count, number} 个项目评分",
     "queued": "排队中",
     "running": "运行中",
     "completed": "已完成",
+    "partial": "已完成（部分缺失）",
     "failed": "失败",
-    "generate": "正在依据公司证据比较项目",
-    "save": "正在保存匹配结果",
-    "credits": "已使用 {credits} 积分",
+    "cancelled": "已取消",
+    "progress": "已完成 {done, number} / {total, number} 批",
+    "failure": {
+      "accessRevoked": "评分已停止：发起评分的人已无法编辑公司文档。此前保存的结果已保留。",
+      "profileRequired": "评分已停止：为项目评分前请先建立公司档案。",
+      "invalidPrograms": "评分已停止：所选项目中有项目已不在目录中。请重新选择后重试。",
+      "nothingScored": "所选项目均无法评分。已保留之前的结果。",
+      "cancelled": "评分已取消。此前保存的结果已保留。",
+      "generic": "评分失败。此前保存的结果已保留，请重试。"
+    },
     "pollFailed": "无法刷新评分进度。任务可能仍在运行。",
-    "resume": "刷新任务状态",
-    "waiting": "等待中",
-    "done": "完成",
-    "skipped": "已跳过"
+    "resume": "刷新任务状态"
   },
   "similar": {
     "realData": "真实 YC 数据",
@@ -364,13 +370,12 @@
     }
   },
   "errors": {
-    "runInProgress": "公司任务正在启动或运行。请等它完成后再为项目评分。",
+    "runInProgress": "评分任务正在启动或运行。请等它完成后再为项目评分。",
     "noAccess": "加速器仅向可以查看公司文档的在职公司成员开放。",
     "profileRequired": "为项目评分前请先建立公司档案。",
     "notFound": "找不到此项目或评分任务。",
     "conflict": "已保存的数据发生了变化。请刷新后重试。",
     "invalid": "评分请求无效。",
-    "credits": "积分不足，无法为这些项目评分。",
     "internal": "无法完成此请求。"
   }
 }

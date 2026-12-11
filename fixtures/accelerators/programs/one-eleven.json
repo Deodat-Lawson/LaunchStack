@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "one-eleven",
+  "name": "OneEleven",
+  "logo": {
+    "path": "/accelerators/logos/one-eleven.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://oneeleven.com/",
+  "applyUrl": "https://oneeleven.com/apply-here/",
+  "description": {
+    "text": "We are Canada's premier community of venture-backed tech companies. We provide unparalleled access to everything scaleups need in one place.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "for venture-backed tech companies with a proven track record to scale 5x-10x within 18-24 months. Home to ambitious founders, bold ideas, and big growth, it’s where companies like Wealthsimple, Borrowell, Clio, Koho, and 1Password found the momentum to go global.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://oneeleven.com/",
+      "title": "OneEleven — official mark on the retrieved page",
+      "quote": "https://oneeleven.com/wp-content/uploads/2021/03/logo.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://oneeleven.com/",
+      "title": "OneEleven — visible page text",
+      "quote": "Member Jobs Home Paris samiei 2026-03-06T17:49:29+00:00 for venture-backed tech companies with a proven track record to scale 5x-10x within 18-24 months. Home to ambitious founders, bold ideas, and big growth, it’s where companies like Wealthsimple, Borrowell, Clio, Koho, and 1Password found the momentum to go global. A community of elite founders who learn from each other, build exceptional teams, and shape the next generation of leaders. It’s where investors and partners gain direct access to Canada’s most promising ventures in a community built on trust, collaboration, and impact. OneEleven is where Canada’s top tech companies grow and scale together. At OneEleven, membership provides more than just workspace — it opens the door to community, resources, and programming designed to help scaling tech companies grow faster. Our ambitious founders and their teams motivate and support one another, leveraging the expertise of a strong peer network as they build something great. Our companies succeed because they don’t just share the same space, they share the same goals and experiences.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

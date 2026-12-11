@@ -1,0 +1,422 @@
+{
+  "programId": "eqt-ventures",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pages": [
+    {
+      "url": "https://eqtgroup.com/about/careers",
+      "page": "details",
+      "anchor": "Careers at EQT",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio/cleo",
+      "page": "portfolio",
+      "anchor": "See company page",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio/funds/eqt-ventures",
+      "page": "portfolio",
+      "anchor": "EQT Ventures I Launch 2016 Size 566M EUR Status Fully invested",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio/funds/eqt-ventures-ii",
+      "page": "portfolio",
+      "anchor": "EQT Ventures II Launch 2019 Size 660M EUR Status Fully invested",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio/funds/eqt-ventures-iii",
+      "page": "portfolio",
+      "anchor": "EQT Ventures III Launch 2022 Size 1.1B EUR Status Fully Invested",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio/parloa",
+      "page": "portfolio",
+      "anchor": "See company page",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio/sana-labs",
+      "page": "portfolio",
+      "anchor": "See company page",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio/starcloud",
+      "page": "portfolio",
+      "anchor": "See company page",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio/the-exploration-company",
+      "page": "portfolio",
+      "anchor": "See company page",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio?fund=eqt_ventures_i%2Ceqt_ventures_ii%2Ceqt_ventures_iii",
+      "page": "portfolio",
+      "anchor": "Browse all companies",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/current-portfolio?fund=eqt_ventures_i%2ceqt_ventures_ii%2ceqt_ventures_iii",
+      "page": "portfolio",
+      "anchor": "See all",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/offices",
+      "page": "details",
+      "anchor": "Offices",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/alexander-fred-ojala",
+      "page": "details",
+      "anchor": "Alexander Fred-Ojala Head of AI Early Stage Tech Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/anton-ask-astrom",
+      "page": "details",
+      "anchor": "Anton Åström AI Analytics Director Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/bjorn-strom",
+      "page": "details",
+      "anchor": "Björn Ström AI Engineering Director Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/carolina-brochado",
+      "page": "details",
+      "anchor": "Carolina Brochado Head of EQT Ventures & Head of Growth US Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/chloe-paramatti",
+      "page": "details",
+      "anchor": "Chloe Paramatti People Operations Lead Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/conrad-schoo",
+      "page": "details",
+      "anchor": "Conrad Schoo Associate Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/frankie-greenwell",
+      "page": "details",
+      "anchor": "Frankie Greenwell Early Stage Talent Lead Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/gustav-skarman",
+      "page": "details",
+      "anchor": "Gustav Skarman Analyst Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/gustav-von-sydow",
+      "page": "terms",
+      "anchor": "Gustav von Sydow Deal Partner Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/kaushik-subramanian",
+      "page": "details",
+      "anchor": "Kaushik Subramanian Partner Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/laurabeth-harvey",
+      "page": "details",
+      "anchor": "Laurabeth Harvey Managing Director - Head of Early Stage Platform Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/marnix-van-der-ploeg",
+      "page": "details",
+      "anchor": "Marnix Van der Ploeg Operating Partner Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/maximilian-samne",
+      "page": "details",
+      "anchor": "Maximilian Samne AI Engineering Associate Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/nitya-hinduja",
+      "page": "details",
+      "anchor": "Nitya Hinduja Associate Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/pierrick-cudonnec",
+      "page": "details",
+      "anchor": "Pierrick Cudonnec Director Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/polly-barnes",
+      "page": "details",
+      "anchor": "Polly Barnes Operating Partner Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/rania-belkahia",
+      "page": "details",
+      "anchor": "Rania Belkahia Partner Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/sofie-grant",
+      "page": "details",
+      "anchor": "Sofie Grant Head of Communications & Operating Partner Communications Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/ted-persson",
+      "page": "details",
+      "anchor": "Ted Persson Partner, Co-Head of Scaleup Europe Fund Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/tom-mendoza",
+      "page": "details",
+      "anchor": "Tom Mendoza Partner Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/people/victor-englesson",
+      "page": "details",
+      "anchor": "Victor Englesson Partner, Head of Early Stage Tech Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/about/scaleup-europe/investment-guidelines",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/eqt-foundation/breakthrough-science-program-faq",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/sv/nyheter/esml-intressenter-hojer-priset-i-erbjudandet-pa-securitas-direct-ab-till-27-50-kronor-per-aktie-eqt-v-kommer-att-kopa-ut-esml-intressenters-ovriga-aktieagare-saki-ab-melker-schorling-ab-och-investment-2008-02-05",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/sv/nyheter/investment-ab-latour-forvarvar-10-procent-av-aktierna-i-nederman-2007-05-16",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/terms-and-conditions",
+      "page": "terms",
+      "anchor": "Terms and Conditions of Use",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/Education/how-does-private-equity-compare-to-investment-banking",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/Education/what-are-alternative-investments",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/Education/what-is-a-co-investment",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/early-stage/cancer-cure-breakthrough-will-come-from-early-stage-investments-not-big-pharma",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/equity/anatomy-of-a-private-equity-deal",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/equity/done-deal-inside-the-indian-fertility-market-with-indira-ivf",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/equity/how-co-investments-are-used-in-private-equity",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/healthcare/bridging-the-investment-gap-in-rare-diseases",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/healthcare/building-on-three-decades-of-investment-in-life-sciences",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/infrastructure/six-transformational-infrastructure-investments-shaping-future-cities",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/opinion/europe-ai-and-deal-exits-an-eqt-guide-to-2026",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/opinion/there-is-a-full-pipeline-of-deals-despite-tariff-shock",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/real-estate/eqt-exits-minority-stake-in-real-estate-platform-idealista",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://eqtgroup.com/thinq/real-estate/the-sliding-scale-of-real-estate-investment",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

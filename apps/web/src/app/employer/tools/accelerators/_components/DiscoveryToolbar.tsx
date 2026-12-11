@@ -2,7 +2,7 @@
 
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useId, type ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -38,6 +38,19 @@ import {
 
 const CHIP = "h-8 w-auto gap-1.5 rounded-full px-3 text-xs";
 const VIEWS = ["any", "tracked", "pending", "untracked"] as const;
+const TAXONOMY_FACETS = [
+    { key: "technology", facet: "technology" },
+    { key: "businessModel", facet: "business_model" },
+    { key: "customerType", facet: "customer_type" },
+    { key: "instrument", facet: "instrument" },
+    { key: "benefit", facet: "benefit" },
+] as const;
+const FACETS: readonly TagFacet[] = [
+    "sector",
+    "stage",
+    "geography",
+    ...TAXONOMY_FACETS.map(({ facet }) => facet),
+];
 
 /**
  * Options with how many Programs each would show alongside the other filters. Options
@@ -186,20 +199,32 @@ export function DiscoveryToolbar({
 }) {
     const t = useTranslations("accelerators");
     const format = useFormatter();
-    const sectors = facetOptions(details, ["sector"]);
-    const stages = facetOptions(details, ["stage"]);
-    const regions = facetOptions(details, ["geography"]);
+    // Worked out once per details map, not on every keystroke in the search box.
+    const optionsByFacet = useMemo(
+        () => new Map(FACETS.map(facet => [facet, facetOptions(details, [facet])])),
+        [details]
+    );
+    const optionsFor = (facet: TagFacet) => optionsByFacet.get(facet) ?? [];
+    const sectors = optionsFor("sector");
+    const stages = optionsFor("stage");
+    const regions = optionsFor("geography");
     const labelFor = (options: { id: string; label: string }[], id: string) =>
         options.find(option => option.id === id)?.label ?? id;
     const sectorLabel = (sector: string) => labelFor(sectors, sector);
     const minScoreValue = catalogue.minScore === null ? "any" : String(catalogue.minScore);
-    const all = Object.values(details);
+    const { knownCounts, dealKnown } = useMemo(() => {
+        const all = Object.values(details);
+        return {
+            knownCounts: new Map(
+                FACETS.map(facet => [facet, all.filter(item => knowsFacet(item, facet)).length])
+            ),
+            dealKnown: all.filter(item => (publishedValue(item.deal.equity)?.length ?? 0) > 0)
+                .length,
+        };
+    }, [details]);
     /** "Known for 171 of 255": how much of the Catalogue a facet can filter at all. */
     const knownHint = (facet: TagFacet) =>
-        t("vision.knownFor", {
-            count: all.filter(item => knowsFacet(item, facet)).length,
-            total: totalCount,
-        });
+        t("vision.knownFor", { count: knownCounts.get(facet) ?? 0, total: totalCount });
     const visionCount =
         <K extends keyof VisionFilters>(key: K, none: VisionFilters[K]) =>
         (option: VisionFilters[K]) =>
@@ -301,18 +326,11 @@ export function DiscoveryToolbar({
             clear: () => onVision({ includeIneligible: false }),
         });
     }
-    const taxonomyFacets = [
-        { key: "technology", facet: "technology" },
-        { key: "businessModel", facet: "business_model" },
-        { key: "customerType", facet: "customer_type" },
-        { key: "instrument", facet: "instrument" },
-        { key: "benefit", facet: "benefit" },
-    ] as const;
-    for (const { key, facet } of taxonomyFacets) {
+    for (const { key, facet } of TAXONOMY_FACETS) {
         if (vision[key] !== "any")
             chips.push({
                 key,
-                label: labelFor(facetOptions(details, [facet]), vision[key]),
+                label: labelFor(optionsFor(facet), vision[key]),
                 clear: () => onVision({ [key]: "any" }),
             });
     }
@@ -452,12 +470,7 @@ export function DiscoveryToolbar({
                         </Field>
                         <Field
                             label={t("vision.deal")}
-                            hint={t("vision.knownFor", {
-                                count: all.filter(
-                                    item => (publishedValue(item.deal.equity)?.length ?? 0) > 0
-                                ).length,
-                                total: totalCount,
-                            })}
+                            hint={t("vision.knownFor", { count: dealKnown, total: totalCount })}
                         >
                             {id => (
                                 <FieldSelect
@@ -470,8 +483,8 @@ export function DiscoveryToolbar({
                                 />
                             )}
                         </Field>
-                        {taxonomyFacets.map(({ key, facet }) => {
-                            const options = facetOptions(details, [facet]);
+                        {TAXONOMY_FACETS.map(({ key, facet }) => {
+                            const options = optionsFor(facet);
                             return (
                                 <Field key={key} label={t(`vision.${key}`)} hint={knownHint(facet)}>
                                     {id => (

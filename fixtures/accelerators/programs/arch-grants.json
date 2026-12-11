@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "arch-grants",
+  "name": "Arch Grants",
+  "logo": {
+    "path": "/accelerators/logos/arch-grants.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://archgrants.org/",
+  "applyUrl": "https://archgrants.org/",
+  "description": {
+    "text": "We’re on a mission to accelerate place-based economic development through equity-free business startup funding. Our Startup Competition attracts innovative entrepreneurs […]",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "neXus isn’t just another event — it’s where investors, founders, civic leaders, and bold thinkers collide to shape what’s next for our city, our startups, and our region’s economy.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://archgrants.org/",
+      "title": "Arch Grants — official mark on the retrieved page",
+      "quote": "https://archgrants.org/wp-content/themes/archgrants/assets/public/images/apple-touch-icon.png",
+      "checkedAt": "2026-11-10T03:18:18.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://archgrants.org/",
+      "title": "Arch Grants — visible page text",
+      "quote": "Join us at neXus, an event showcasing how the innovation community is reshaping St. Louis. neXus isn’t just another event — it’s where investors, founders, civic leaders, and bold thinkers collide to shape what’s next for our city, our startups, and our region’s economy. Expect the unexpected. Big ideas. Powerful stories. Real momentum. 2026 neXus Gala Building a Future Economy in St. Louis Through Game-Changing Entrepreneurship Since 2012, Arch Grants has fueled big ideas shaping St. Louis’ future. Our unique venture philanthropy model provides critical startup capital and access to a robust support network for bold entrepreneurs challenging the status quo. We’ve awarded millions to audacious startups ready to make their mark here. Join us as we lead the movement inspiring St. Louis’ next generation of employers, leaders, and disruptors. 291 The Arch Grants team is passionate about the family of entrepreneurs they have nurtured and launched throughout the decade. Arch Grants’ creation in St. Louis speaks for itself. Our organization will be forever grateful for not just the monetary grant, but the trust, support, and confidence they provided over the years. Our organization will successfully remain in St. Louis and grow with Arch Grants’ always helping hand and friendship. Co-Founder Equine Smartbit See More Founder Stories",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

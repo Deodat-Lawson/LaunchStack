@@ -568,6 +568,27 @@
       "when": 1796515222000,
       "tag": "20261206000022_vantage_scalar_rewrite_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796785825068,
+      "tag": "20261209031025_accelerators",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796788301472,
+      "tag": "20261209035141_accelerator_profile_embeddings",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796992994193,
+      "tag": "20261211124314_accelerator_tracker_id_company_unique_constraint",
+      "breakpoints": true
     }
   ]
 }

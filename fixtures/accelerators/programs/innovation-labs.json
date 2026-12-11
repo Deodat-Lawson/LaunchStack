@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "innovation-labs",
+  "name": "Innovation Labs",
+  "logo": {
+    "path": "/accelerators/logos/innovation-labs.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.innovationlabs.ro/",
+  "applyUrl": "https://www.innovationlabs.ro/",
+  "description": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.innovationlabs.ro/",
+      "title": "Innovation Labs — official mark on the retrieved page",
+      "quote": "https://www.innovationlabs.ro/fav/apple-icon-57x57.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.innovationlabs.ro/",
+      "title": "Innovation Labs — visible page text",
+      "quote": "Innovation Labs 2026 You are using an unsupported browser. We cannot guarantee that the website will work properly. For best results, try using Microsoft Edge, Google Chrome, Mozilla Firefox or any currently updated browser.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

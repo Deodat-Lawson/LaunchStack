@@ -1,0 +1,166 @@
+{
+  "programId": "social-alpha",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pages": [
+    {
+      "url": "https://www.socialalpha.org/about-us-draft/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/about-us/",
+      "page": "details",
+      "anchor": "About",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/careers-portfolio/",
+      "page": "portfolio",
+      "anchor": "WORK AT A PORTFOLIO COMPANY",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/faq_terms-temp/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/fedex-accelerator/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/investment-model/",
+      "page": "terms",
+      "anchor": "INVESTMENT MODEL",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/medprimes-digital-microscopes-set-to-bring-about-sweeping-changes-in-pathology-services/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/mufg-accelerator/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/nidhi-sss/",
+      "page": "details",
+      "anchor": "DST Seed Support Program",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/optimising-investment-instruments-for-early-stage-climate-tech-founders/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/our-portfolio/",
+      "page": "portfolio",
+      "anchor": "Portfolio",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/pfizer-iit-delhi-innovation-and-intellectual-property-ip-program/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/press-releasae/accelerator-launched-for-startups-that-make-tech-for-disabled/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/press-releasae/social-alpha-entrepreneurs-for-impact-programme-designed-to-foster-science-and-tech-entrepreneurship-in-india/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/press-releasae/tata-power-and-social-alpha-announce-net-zero-industry-accelerator-for-clean-energy-transition/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/press-releasae/through-the-use-of-technology-kitablet-application-is-taking-homegrown-childrens-literature-to-a-wider-audience/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/programs-accelerators/",
+      "page": "details",
+      "anchor": "Accelerators",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/social-alpha-waste-innovations-accelerator/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/techtonic/",
+      "page": "details",
+      "anchor": "Programs",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.socialalpha.org/timeline/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

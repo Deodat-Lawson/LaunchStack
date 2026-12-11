@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "eqt-ventures",
+  "name": "EQT Ventures",
+  "logo": {
+    "path": "/accelerators/logos/eqt-ventures.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://eqtgroup.com/private-capital/eqt-ventures",
+  "applyUrl": "https://eqtgroup.com/private-capital/eqt-ventures",
+  "description": {
+    "text": "EQT Ventures partner with founders building Generation-Defining Companies (GDCs) – the ones who dream big and aim to shape the next decade.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We are an early-stage venture fund, partnering with founders from Seed and supporting companies on their journey to scale.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://eqtgroup.com/private-capital/eqt-ventures",
+      "title": "EQT Ventures — official mark on the retrieved page",
+      "quote": "https://eqtgroup.com/_next/static/media/eqt-logo-orange.0zt0_qpmjy2lm.svg?dpl=1794231804622",
+      "checkedAt": "2026-11-10T03:20:32.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://eqtgroup.com/private-capital/eqt-ventures",
+      "title": "EQT Ventures — visible page text",
+      "quote": "Striving to Be the Most Impactful Partner | EQT Skip to main content We are an early-stage venture fund, partnering with founders from Seed and supporting companies on their journey to scale. We've backed AI native companies such as Parloa, Sana, Cleo, 1X, Wolt, Flow Engineering and Small Giant Games. We've backed category-defining companies across other sectors, including The Exploration Company, Heart Aerospace, Handshake and Natural Cycles. As early-stage lead investors, operational advisors, and high-conviction capital providers, our goal is to be the most impactful partner for the founders we team up with. We’re here to help you scale fast, break through barriers with the support of the global EQT platform, and turn bold ideas into reality while building long-term resilience in your business. Most of our team is made up of ex-founders and operators, so we’ve been in your shoes. We know what it takes to build a company – the good, the bad, and everything in between. We've been through the trenches, and we get it. We use the disproportionate scale of EQT's platform, and give you access to customers and advisors at a scale and level that is unmatched. EQT Ventures is domiciled in Luxembourg, with investment advisors located in Europe and the US. Focused on European companies, we have backed over 140 founding teams to date.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

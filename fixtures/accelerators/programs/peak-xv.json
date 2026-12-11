@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "peak-xv",
+  "name": "Peak XV",
+  "logo": {
+    "path": "/accelerators/logos/peak-xv.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.peakxv.com/",
+  "applyUrl": "https://www.peakxv.com/",
+  "description": {
+    "text": "Peak XV is a global Venture Capital firm with over 20 years of experience partnering deeply with founders to build enduring companies.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "“For us this partnership has been more about the people than the brand… I know many founders who will say the same about this amazing team.”",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.peakxv.com/",
+      "title": "Peak XV — no rule-validated official mark",
+      "quote": "https://cdn.prod.website-files.com/69183d51704ed8e1b1c250fc/691c62dcfd08ee46e049e3d7_peak%20kv.avif",
+      "checkedAt": "2026-11-14T20:18:03.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.peakxv.com/",
+      "title": "Peak XV — visible page text",
+      "quote": "Peak XV Partners | Global Venture Capital Firm Investing Across Seed to Growth Stages Team Companies Surge News & Insights About Deep partnerships. Lalit Keshre Co-Founder , Groww Hande Cilingir Co-Founder , Insider One Paul Copplestone Co-Founder , Supabase Vidit Aatrey Co-Founder , Meesho Prukalpa Sankar Co-Founder , Atlan Kunal Shah Founder , CRED Amrish Rau CEO , Pine Labs Edward Tirtanata Co-Founder , Kopi Kenangan Hosam Arab‏ ‏Co-Founder , Tabby‏ Ghazal Alagh Co-Founder , Mamaearth Deepinder Goyal Founder , Eternal Lalit Keshre Co-Founder , Groww Hande Cilingir Co-Founder , Insider One Paul Copplestone Co-Founder , Supabase Vidit Aatrey Co-Founder , Meesho Prukalpa Sankar Co-Founder , Atlan Kunal Shah Founder , CRED Amrish Rau CEO , Pine Labs Edward Tirtanata Co-Founder , Kopi Kenangan Hosam Arab‏ ‏Co-Founder , Tabby‏ Ghazal Alagh Co-Founder , Mamaearth Deepinder Goyal Founder , Eternal We’re a partner across stages, borders, and breakthroughs. See More View more Airalo is the world’s first eSIM store that solves the pain of high roaming bills by giving you access to eSIMs (digital SIM cards). Read more CRED is a members-only credit card payment app. Read more GoTo Group is the largest digital ecosystem in Indonesia, with a mission to “empower progress” by offering technology infrastructure and solutions that help everyone to access and thrive in the digital economy. Read",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

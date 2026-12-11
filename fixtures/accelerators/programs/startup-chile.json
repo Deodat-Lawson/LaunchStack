@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "startup-chile",
+  "name": "Start-Up Chile",
+  "logo": {
+    "path": "/accelerators/logos/startup-chile.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.startupchile.org/",
+  "applyUrl": "https://www.startupchile.org/",
+  "description": {
+    "text": "En una década los emprendedores de Start-Up Chile han generado ventas por más de dos mil millones de dólares around the world, logrando conquistar los mercados más competitivos.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "En una década los emprendedores de Start-Up Chile han generado ventas por más de dos mil millones de dólares around the world, logrando conquistar los mercados más competitivos.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.startupchile.org/",
+      "title": "Start-Up Chile — official mark on the retrieved page",
+      "quote": "https://startupchile.org/content/uploads/startupchileblanco185px.png",
+      "checkedAt": "2026-11-10T03:12:20.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.startupchile.org/",
+      "title": "Start-Up Chile — visible page text",
+      "quote": "Start-Up Chile – We SUPport founders beyond businesses ☰ ESP_ ENG_ Back ESP_ ENG_ ¡POSTULA! Programas_ Build_ Ignite_ Growth_ Programas_ Build_ Ignite_ Growth_ Nosotros_ Nosotros_ Female Founder Factor_ Female Founder Factor_ Blog_ Blog_ ¡POSTULA! /0{{currentSlide + 1}} SAVE THE DATE! El proceso de postulación para la generación BIG 13 comenzará el 3 de noviembre a las 13:00 (GMT-3). Explora nuestros programas! add west east /0{{currentSlide + 1}} Conoce a nuestra generación BIG 12 Estas son las startups seleccionadas para Build, Ignite y Growth. Visita el Blog add west east /0{{currentSlide + 1}} Convocatoria Partners Convocatoria cerrada. add west east /0{{currentSlide + 1}} Lo nuestro es amor del bueno Te entregamos financiamiento equity-free porque entendemos que tu negocio es como un hijo y que no es fácil renunciar a una parte de él aunque sea para verlo crecer. En definitiva, nuestra consigna siempre será apoyar a los fundadores más allá de sus startups. ¡Cuéntenme más! add west east /0{{currentSlide + 1}} La primera aceleradora pública para startups Hace algunos años se pensaba que la innovación sólo ocurría en el sector privado, pero Start-Up Chile demostró lo contrario. Más de 3000 startups ya han pasado por alguno de nuestros programas. ¡Quiero ver ese impacto! add west east /0{{currentSlide + 1}}",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

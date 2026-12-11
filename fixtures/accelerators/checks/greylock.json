@@ -1,0 +1,97 @@
+{
+  "programId": "greylock",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pagesRead": [
+    "https://greylock.com/",
+    "https://greylock.com/change-agents/pioneering-agentic-application/",
+    "https://greylock.com/change-agents/why-the-fastest-ai-companies-post-train-their-own-models/",
+    "https://greylock.com/blog/next-generation-application-security/",
+    "https://greylock.com/blog/experts-on-day-one-our-investment-in-cresta/",
+    "https://greylock.com/blog/greylock-our-investment-in-gem/"
+  ],
+  "evidence": [
+    {
+      "id": "check-name-b9b301d7e1",
+      "url": "https://greylock.com/",
+      "title": "Greylock — homepage",
+      "excerpt": "Greylock Partners Skip to main content Portfolio Edge Team Firm",
+      "page": "details"
+    },
+    {
+      "id": "check-route-cc459a52c8",
+      "url": "https://greylock.com/",
+      "title": "Greylock — homepage",
+      "excerpt": "https://greylock.com/",
+      "page": "details"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-1c831e33c8",
+      "url": "https://greylock.com/",
+      "page": "details",
+      "excerpt": "Greylock Partners Skip to main content Portfolio Edge Team Firm Blog Jobs The map is blank again The map is blank again Your first believer in what doesn’t exist yet. We back category-defining teams. Figma was just seven people when we partnered with Dylan and Evan. Evan Wallace Dylan Field We backed Tuhin, Amir, and Phil to build AI infrastructure before ChatGPT made it obvious. Phil Howes Tuhin Srivastava Amir Haghighat Nir started Palo Alto Networks from a desk inside Greylock's office. Nir Zuk When we partnered with Mark, Facebook was still only for college students. Mark Zuckerberg Evan and Sanjay turned an improbable idea into Abnormal at Greylock's office. Sanjay Jeyakumar Evan Reiser Builders backing outliers Each Greylock partner makes only one or two new investments a year because the work demands depth. We bring our full attention, network, and resources to every partnership. Asheem Chandna with Rubrik cofounders Bipul Sinha, Arvind Nithrakashyap, Arvind Jain, and Soham Mazumdar Jerry Chen with Chronosphere cofounders Martin Mao and Rob Skillington “A Greylock partner should aspire to win the Oscar for the best supporting actor . That reputation must be earned every day.” Henry McCance Chairman Emeritus Your first believer in what doesn’t exist yet. Stay connected with us Email address Sign up Company Company Team Specialists Perspective Blog Contact us Programs"
+    },
+    {
+      "id": "check-page-043fb0afe8",
+      "url": "https://greylock.com/change-agents/pioneering-agentic-application/",
+      "page": "application",
+      "excerpt": "Pioneering Agentic Application | Greylock Skip to main content Portfolio Edge Team Firm Blog Jobs Pioneering Agentic Application “The reality is that building a demo in the agentic world is the easiest thing, but building a production-grade app is probably the hardest thing.” Jesse Zhang Co-founder and CEO Jesse Zhang Spiros Xanthos Co-founder and CEO Spiros Xanthos Varun Mohan Co-founder and CEO Varun Mohan We're seeing a rapid proliferation of agentic-first companies, as founders reimagine products from the ground up—built with autonomous, goal-driven agents at their core. In this conversation, Jesse Zhang (Decagon), Spiros Xanthos (Resolve AI), and Varun Mohan (Windsurf) dive into the evolution of copilot to agents, the \"build vs. buy\" debate, customizing agents, humans-in-the-loop, and agent-to-agent collaboration. Watch the Panel Discussion Corinne Riley Partner Corinne works with early-stage founders who are creating data and AI products at the infrastructure and application layers. Corinne Riley Your first believer in what doesn’t exist yet. Stay connected with us Email address Sign up Company Company Team Specialists Perspective Blog Contact us Programs Greylock Edge Greylock X Jobs Talent Network University Connect LinkedIn X YouTube Login LP Login © 2026 Greylock Partners Privacy Policy"
+    },
+    {
+      "id": "check-page-4522c5fd06",
+      "url": "https://greylock.com/change-agents/why-the-fastest-ai-companies-post-train-their-own-models/",
+      "page": "portfolio",
+      "excerpt": "Why the Fastest AI Companies Post-Train Their Own Models | Greylock Skip to main content Portfolio Edge Team Firm Blog Jobs Why the Fastest AI Companies Post-Train Their Own Models “As (companies) move from rented to owned intelligence, they'll not only own the quality of the model, but they'll own the performance of the model, the utilization and costs of the model, and the different tools the model needs to run.” Tuhin Srivastava Co-founder & CEO Tuhin Srivastava This Episode’s Guest Tuhin Srivastava is the co-founder & CEO of Baseten, an AI inference platform designed to give engineering teams the tooling, expertise, and hardware needed to bring AI products to market. Baseten provides production-grade inference infrastructure to some of the fastest-growing companies in the AI space. Should you be post-training your own AI models – and if you do, how does that change your inference needs? In this episode, learn what inference infrastructure leader Baseten is observing with their own customers, and how they’re thinking about the inference stack for the next generation of AI. Read on for the key takeaways from this episode, or to watch the full discussion. Key Takeaways Companies will move away from rented to owned intelligence Most AI companies start out “renting” their models, paying for tokens to use a model that someone else has trained. That’s fine for early-stage AI"
+    },
+    {
+      "id": "check-page-6c50267180",
+      "url": "https://greylock.com/blog/next-generation-application-security/",
+      "page": "application",
+      "excerpt": "Next Generation Application Security | Greylock Skip to main content Portfolio Edge Team Firm Blog Jobs Return to Blog Portfolio News Next Generation Application Security Article written by: Asheem Chandna Published: June 13, 2023 We are excited to announce that Greylock led a $18 million Series A in Kodem . Founded by three exceptional technologists, Aviv Mussinger, Idan Bartura, and Pavel Furman, Kodem is officially launching today: a next generation application security platform that leverages deep runtime intelligence to understand true application risk. We co-led the seed round at company founding with our friends at TPY Capital, and subsequently led Kodem’s Series A. As enterprises continue to shift their workloads to the cloud, application security has climbed the priority stack for IT cybersecurity teams. And as more and more companies outside of technology are building significant in-house software development teams, application security has become one of the fastest growing markets in security. Yet it also suffers from one of the largest gaps between evolving customer needs and the capabilities provided by existing vendors. Most security teams do not have visibility into vulnerabilities introduced by the components used in their software, and those that do are often left with an enormous list of potential vulnerabilities devoid of context. Given the limited"
+    },
+    {
+      "id": "check-page-f0400acf7c",
+      "url": "https://greylock.com/blog/experts-on-day-one-our-investment-in-cresta/",
+      "page": "terms",
+      "excerpt": "Experts on Day One: Our Investment in Cresta | Greylock Skip to main content Portfolio Edge Team Firm Blog Jobs Return to Blog Portfolio News Experts on Day One: Our Investment in Cresta Article written by: Saam Motamedi Published: February 3, 2020 With the personal computer and then the mobile phone, the past 40+ years have brought incredible technological advances to office work around the world. But despite these new computing platforms, basic tasks like data entry and fragmented expertise in functions like sales persist and strain worker productivity. There’s a real opportunity for AI to transform the way humans work through a combination of automation and augmentation , which can help workers spend less time on repetitive tasks, and more time on higher value work. This powerful duo can ultimately lead to step-function changes in productivity, and upskilled workers. Enter Cresta , which is pioneering a new expertise management platform that leverages state of the art AI techniques to make every employee an Expert on Day One. Cresta’s unique approach to using both automation and augmentation drives worker efficiency and effectiveness. Cresta’s initial target market for their expertise management platform is contact centers in retail, SaaS, financial services, and telecom verticals, which are undergoing significant technological transformations. There is an explosion in the"
+    },
+    {
+      "id": "check-page-281e618f55",
+      "url": "https://greylock.com/blog/greylock-our-investment-in-gem/",
+      "page": "terms",
+      "excerpt": "Modern Recruiting | Greylock Skip to main content Portfolio Edge Team Firm Blog Jobs Return to Blog Portfolio News Modern Recruiting Article written by: David Wadhwani Published: July 16, 2020 A company is as good as the people who work there. That’s why companies spend hundreds of billions of dollars every year looking for top talent. I know this first hand from my time at AppDynamics and Adobe; both companies spent an enormous amount of time and money finding, engaging and closing top candidates. Despite this, I was struck by our inability to comprehensively track recruiting activities and ROI on time or dollars spent. That’s why I’m excited to announce that we led the Series B investment in Gem , an amazing three-year-old company revolutionizing how talent teams source, engage and optimize their recruiting activities across multiple channels. And why I’m thrilled to be joining the Board. Gem is a software platform for modern recruiting that sits between LinkedIn and Workday , and leverages a data-driven approach commonly seen in marketing and sales. Their Talent Candidate Relationship Management (Talent CRM) platform transforms the way talent acquisition teams source, nurture, track, and manage passive talent. Gem can be used by an individual recruiter who can start to see the benefit in minutes. It doesn’t change the core tools and platforms recruiters use today, but"
+    }
+  ],
+  "findings": {
+    "emails": [],
+    "phones": [],
+    "routes": [],
+    "applicationUrl": [
+      {
+        "value": "https://greylock.com/",
+        "evidenceId": "check-route-cc459a52c8"
+      }
+    ],
+    "applicationsOpen": [],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [],
+    "announcedIntake": [],
+    "cohortStarts": [],
+    "durationWeeks": [],
+    "format": [],
+    "location": [],
+    "selectivity": [],
+    "dealText": [],
+    "dealComponents": [],
+    "portfolioPages": [],
+    "name": [
+      {
+        "value": "Greylock",
+        "evidenceId": "check-name-b9b301d7e1"
+      }
+    ],
+    "examplePages": []
+  }
+}

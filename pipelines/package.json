@@ -78,10 +78,13 @@
     "./vantage": "./src/vantage/index.ts",
     "./vantage/schema": "./src/vantage/schema.ts",
     "./accelerators": "./src/proposals/accelerators/index.ts",
+    "./accelerators/db": "./src/proposals/accelerators/db.ts",
     "./accelerators/fit": "./src/proposals/accelerators/fit.ts",
-    "./accelerators/intelligence": "./src/proposals/accelerators/intelligence.ts",
+    "./accelerators/tracker-db": "./src/proposals/accelerators/tracker-db.ts",
     "./accelerators/schema": "./src/proposals/accelerators/schema.ts",
     "./accelerators/types": "./src/proposals/accelerators/types.ts",
+    "./accelerators/intelligence": "./src/proposals/accelerators/intelligence.ts",
+    "./accelerators/catalogue": "./src/proposals/accelerators/catalogue.ts",
     "./vantage/week": "./src/vantage/week.ts",
     "./vantage/scoped-evidence": "./src/vantage/scoped-evidence.ts",
     "./vantage/weekly-review-v21": "./src/vantage/weekly-review-v21.ts",
@@ -355,6 +358,22 @@
         "types": "./dist/vantage/schema.d.ts",
         "default": "./dist/vantage/schema.js"
       },
+      "./accelerators": {
+        "types": "./dist/proposals/accelerators/index.d.ts",
+        "default": "./dist/proposals/accelerators/index.js"
+      },
+      "./accelerators/db": {
+        "types": "./dist/proposals/accelerators/db.d.ts",
+        "default": "./dist/proposals/accelerators/db.js"
+      },
+      "./accelerators/fit": {
+        "types": "./dist/proposals/accelerators/fit.d.ts",
+        "default": "./dist/proposals/accelerators/fit.js"
+      },
+      "./accelerators/tracker-db": {
+        "types": "./dist/proposals/accelerators/tracker-db.d.ts",
+        "default": "./dist/proposals/accelerators/tracker-db.js"
+      },
       "./accelerators/schema": {
         "types": "./dist/proposals/accelerators/schema.d.ts",
         "default": "./dist/proposals/accelerators/schema.js"
@@ -363,17 +382,13 @@
         "types": "./dist/proposals/accelerators/types.d.ts",
         "default": "./dist/proposals/accelerators/types.js"
       },
-      "./accelerators": {
-        "types": "./dist/proposals/accelerators/index.d.ts",
-        "default": "./dist/proposals/accelerators/index.js"
-      },
-      "./accelerators/fit": {
-        "types": "./dist/proposals/accelerators/fit.d.ts",
-        "default": "./dist/proposals/accelerators/fit.js"
-      },
       "./accelerators/intelligence": {
         "types": "./dist/proposals/accelerators/intelligence.d.ts",
         "default": "./dist/proposals/accelerators/intelligence.js"
+      },
+      "./accelerators/catalogue": {
+        "types": "./dist/proposals/accelerators/catalogue.d.ts",
+        "default": "./dist/proposals/accelerators/catalogue.js"
       },
       "./vantage/week": {
         "types": "./dist/vantage/week.d.ts",

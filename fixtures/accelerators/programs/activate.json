@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "activate",
+  "name": "Activate",
+  "logo": {
+    "path": "/accelerators/logos/activate.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://activate.org/",
+  "applyUrl": "https://activate.org/apply",
+  "description": {
+    "text": "At Activate, we build the community that drives science into impact, and we empower science innovators to transform hard tech into real-world solutions.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Through Activate’s expanded global programming, we’re supporting science entrepreneurs at every stage of their journey, offering the most comprehensive programming in the space.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://activate.org/",
+      "title": "Activate — official mark on the retrieved page",
+      "quote": "https://activate.org/hubfs/Activate%20Delta%20200px.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://activate.org/",
+      "title": "Activate — visible page text",
+      "quote": "Get Involved View Fellows Get Involved This is a search field with an auto-suggest feature attached. There are no suggestions because the search field is empty. Your browser does not support the video tag. Activate Fellows set a high bar for innovation and impact. Fellow Success Stories Where scientists become leaders of world-changing ventures. Activate's flagship fellowship program was the first fellowship for entrepreneurial scientists—providing the mindsets, skills, networks, and support needed to turn breakthrough hard tech into real-world impact. Through Activate’s expanded global programming, we’re supporting science entrepreneurs at every stage of their journey, offering the most comprehensive programming in the space.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

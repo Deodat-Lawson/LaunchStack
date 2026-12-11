@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "german-accelerator",
+  "name": "German Accelerator",
+  "logo": {
+    "path": "/accelerators/logos/german-accelerator.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.germanaccelerator.com/",
+  "applyUrl": "https://www.germanaccelerator.com/",
+  "description": {
+    "text": "German Accelerator empowers top German startups to grow beyond borders by providing access to international markets, expert mentorship, and industry connections.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "\"When it comes to choosing a startup accelerator for international expansion, Kellermann is clear: “In my opinion, I highly recommend German Accelerator,” he said.\"",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.germanaccelerator.com/",
+      "title": "German Accelerator — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/66c4eeef140356af21236fd7/68946eb369c998775d61df78_Federal_Ministry_for_Economic_Affairs_and_Energy_Logo.svg.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.germanaccelerator.com/",
+      "title": "German Accelerator — visible page text",
+      "quote": "U.S. Scale into the world’s largest and most competitive market. Asia Asia Unlock growth in the world’s fastest-evolving economies. Latin America Latin America Tap into the rising opportunities of dynamic emerging markets. Other Europe Kickstart - Scaling & Growth Lay the foundation for a scalable, global business from day one. Market Discovery Market Discovery Validate the suitability of your business model in new markets. Market Access Market Access Launch and expand your business in new markets across the globe. Focus Areas Life Sciences U.S.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

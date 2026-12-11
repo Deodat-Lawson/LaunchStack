@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "nus-enterprise",
+  "name": "NUS Enterprise",
+  "logo": {
+    "path": "/accelerators/logos/nus-enterprise.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://nusx.edu.sg/",
+  "applyUrl": "https://nusx.edu.sg/",
+  "description": {
+    "text": "NUSX builds the path from breakthrough research to global venture.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Build a startup inside the world's leading ecosystems through NUS Overseas Colleges.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://nusx.edu.sg/",
+      "title": "NUS Enterprise — official mark on the retrieved page",
+      "quote": "https://nusx.edu.sg/favicon.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://nusx.edu.sg/",
+      "title": "NUS Enterprise — visible page text",
+      "quote": "NUSX — Where deep tech grows Home Programmes Startups Partnerships Researchers Content About My corner Programmes Overview Find the right program for you [ Get Started ] NUS Overseas Colleges (NOC) Spend a year working at a startup abroad Summer Programme Get your first taste of startups GRIP Turn lab IP into a company MSc in Venture Creation ↗ Build a company and earn a master's [ Programmes ] Take the next step Build a startup inside the world's leading ecosystems through NUS Overseas Colleges. Apply for NOC → Startups Overview See how NUSX backs startups Start-Up Stories Learn from founder journeys [ General ] B71 Join a global innovation community PIER71 ↗ Grow a maritime tech startup CyberSG TIG ↗ Grow a cybersecurity startup [ Connect ] DVL Build a resilient future. SXF From PoC to product launch Societal Impact Build solutions for social good Funding (Startups) Find capital for your startup [ Support ] It is through 'blue sky' research that you get the real technological breakthroughs. Read story → Partnerships Overview Find the right way to partner Innovation Partner Solve problems with our research [ Work with us ] Research Partnerships License technology we've built [ Programmes & Team ] Partner or invest License breakthrough tech, sponsor research, or back ventures already in motion. Learn more → ITI Overview Start with the problem [ Research Impact ] For",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

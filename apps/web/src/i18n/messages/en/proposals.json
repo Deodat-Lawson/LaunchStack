@@ -40,6 +40,7 @@
     "note": "Note"
   },
   "runKind": {
+    "programs": "Matching Programs",
     "funders": "Finding funders",
     "extract": "Reading the request",
     "draft": "Drafting",
@@ -103,6 +104,7 @@
   "runSheet": {
     "noRun": "No run",
     "doneTitle": {
+      "programs": "Programs matched",
       "funders": "Funders found",
       "extract": "Requirements read",
       "draft": "Drafts written",
@@ -507,7 +509,8 @@
       "noSection": "This run names no section",
       "sectionNotFound": "Section not found",
       "noDraft": "There is no draft to rewrite yet.",
-      "profileOrKeywords": "Build the organisation profile first, or give keywords to search for."
+      "profileOrKeywords": "Build the organisation profile first, or give keywords to search for.",
+      "insufficientCredits": "Insufficient credits"
     },
     "findings": {
       "missing": "\"{question}\" has no answer yet.",

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "general-catalyst",
+  "name": "General Catalyst",
+  "logo": {
+    "path": "/accelerators/logos/general-catalyst.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.generalcatalyst.com/",
+  "applyUrl": "https://www.generalcatalyst.com/",
+  "description": {
+    "text": "General Catalyst is a global investment and transformation company that partners with the world’s most ambitious entrepreneurs to drive resilience and applied AI.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.generalcatalyst.com/",
+      "title": "General Catalyst — no rule-validated official mark",
+      "quote": "https://cdn.prod.website-files.com/66636e6bdd12f4f3d0617065/67212f1d0ac7c3d6b5b888a7_General%20Catalyst%20Symbol%20Purple.png",
+      "checkedAt": "2026-11-14T20:18:03.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.generalcatalyst.com/",
+      "title": "General Catalyst — visible page text",
+      "quote": "Transformations Percepta Health Assurance Transformation Company The Future of Services Portfolio Copy Logo as SVG Copy Wordmark as SVG Brand Assets Quadrupling DOWN ON ANTHROPIC We are early in an AI transformation that will touch every industry, institution, and life. Dario Amodei and team are building Anthropic with the ambition and seriousness this moment demands. 07 <div>https://www.youtube.com/embed/YykkqujifPE?si=2Nxk18cOoxhAhSXb&autoplay=1&mute=1&playsinline=1</div> A Blueprint for Healthcare Transformation In 2024, we made the unprecedented decision to acquire a hospital system and build a blueprint for proactive, accessible, affordable American healthcare. Now Summa Health and our Health Assurance Transformation Company (HATCo) have revealed their technology transformation stack, built with our portfolio companies Aidoc, Clarium, Commure, Fabric, Hippocratic AI, Judi Health, Transcarent, and Verse Medical, and unified by Percepta into a seamless AI-native operating system. 07 <div>https://www.youtube.com/embed/SLnKzhZ_mjY?si=jpdo3r2ScIU4hLnc&autoplay=1&mute=1&playsinline=1</div>",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

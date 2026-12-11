@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "setsquared",
+  "name": "SETsquared",
+  "logo": {
+    "path": "/accelerators/logos/setsquared.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.setsquared.co.uk/",
+  "applyUrl": "https://www.setsquared.co.uk/",
+  "description": {
+    "text": "The SETsquared Partnership is a global business incubator and Accelerator that helps startups and innovative business in the UK.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Explore what’s next for UK innovation investment with insights from investors, founders, policymakers and academics.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.setsquared.co.uk/",
+      "title": "SETsquared — official mark on the retrieved page",
+      "quote": "https://www.setsquared.co.uk/wp-content/uploads/2021/09/setsquared-partnership-logo-full-colour-rgb-1567px@144ppi.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.setsquared.co.uk/",
+      "title": "SETsquared — visible page text",
+      "quote": "SETsquared Partnership | the University Enterprise Collaboration About SETsquared Are you an Entrepreneur? Are you a Student? Are you a Researcher? Incubation & Acceleration Centres Investment Futures 2026 Investors & Corporates Innovation Hub Deal Readiness Toolkit Partnership Opportunities Support Programmes Student Enterprise ICURe Hydrogen Training Research Impact Training: Hydrogen Hydrogen Ecosystem Builder Hydrogen Webinar Series Opportunities in Hydrogen Mobility Past Programmes Cyber Invest Cyber Investment Report Investor Partnerships Future Economy Programme SpinOutWest Hydrogen & Sustainable Transport Economy Accelerator Transforming Telecoms The FWD Project Creative Tech Scale-Up News & Insights Events Locations & Contact Home About SETsquared Are you an Entrepreneur? Are you a Student? Are you a Researcher? Incubation & Acceleration Centres Investment Futures 2026 Investors & Corporates Innovation Hub Deal Readiness Toolkit Partnership Opportunities Support Programmes Student Enterprise ICURe Hydrogen Training Research Impact Training: Hydrogen Hydrogen Ecosystem Builder Hydrogen Webinar Series Opportunities in Hydrogen Mobility Past Programmes Cyber Invest Cyber Investment Report Investor Partnerships Future Economy Programme SpinOutWest Hydrogen & Sustainable Transport Economy Accelerator Transforming Telecoms The FWD Project Creative Tech Scale-Up Privacy",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

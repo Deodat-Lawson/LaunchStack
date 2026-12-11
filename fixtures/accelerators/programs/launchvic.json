@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "launchvic",
+  "name": "LaunchVic",
+  "logo": {
+    "path": "/accelerators/logos/launchvic.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://launchvic.org/",
+  "applyUrl": "https://launchvic.org/",
+  "description": {
+    "text": "LaunchVic funds some of Australia’s best accelerator programs to operate in Victoria and support local founders.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "LaunchVic funds some of Australia’s best accelerator programs to operate in Victoria and support local founders.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://launchvic.org/",
+      "title": "LaunchVic — official mark on the retrieved page",
+      "quote": "https://assets.launchvic.org/app/uploads/2022/11/16165418/Full-White.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://launchvic.org/",
+      "title": "LaunchVic — visible page text",
+      "quote": "Home | LaunchVic LaunchVic is now Innovation Victoria Explore innovationvictoria.com Startup Ecosystem About the Ecosystem Sector Analysis Startup Database Explore the ecosystem Startup Investors Accelerator & Pre Accelerators Universities Co-Working Spaces & Labs Government Partners Community Groups Research & Insights Ecosystem Reports Industry Insights For Startups Get Started Programs for New Startups CivVic Labs Innovation Challenge Grow Your Startup Product-Market Fit Get Ready for Investment Programs for Growing Startups Scale your Startup Build Your Team Enter New Markets Preparing for an Exit Programs for Scaling Startups 30X30 Scaleup Program Basecamp Startup Program Fund your Startup Types of Funding The Alice Anderson Fund Find an Investor Community Events & Networking Program Finder Community Groups Coworking Spaces & Labs Resources for Founders Success Stories Frequently Asked Questions Startup Glossary Investor Insights For Investors For Individual Investors Get started in Victoria Investor Education Connect with Funds & Angel Networks Find Investable Startups For Funds & Angel Networks Support available Fund & Angel Directory Startup Database Co-Investment Opportunities The Alice Anderson Fund For Programs Support for Programs LaunchVic Program Strategy Grants for Programs Explore Active Programs Find Program Participants Professional Development Join the",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

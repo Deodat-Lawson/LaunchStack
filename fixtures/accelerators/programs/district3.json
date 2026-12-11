@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "district3",
+  "name": "District 3",
+  "logo": {
+    "path": "/accelerators/logos/district3.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.district3.co/",
+  "applyUrl": "https://www.district3.co/apply",
+  "description": {
+    "text": "We help people turn ideas into startups, startups into companies, and companies into global impact. Based in Montreal. Apply to District 3 today.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Our support is aimed at all entrepreneurs using new technologies to innovate. District 3 offers expertise in specific sectors. Do you work in biotech, healthcare or social innovation? We can offer you support and resources specific to your sector.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.district3.co/",
+      "title": "District 3 — no rule-validated official mark",
+      "quote": "https://cdn.prod.website-files.com/669eaf79c66ae7f2040f1444/670fda11419eadef9694ba27_d310yearlight.webp",
+      "checkedAt": "2026-11-14T20:18:03.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.district3.co/",
+      "title": "District 3 — visible page text",
+      "quote": "District 3 | Montreal Startup Incubator for Bio, Health, Tech & Social What's happening next at D3? learn more about us about news annual reports partners biohub student residency Programs sectors all sectors Biotech Healthcare High Tech Social Innovation startups startup directory success stories startup jobs events connect Instagram linkedin youtube facebook mentorconnect get directions contact us apply EN FR EN FR about us about news annual reports partners biohub residency Programs sectors all sectors Biotech Healthcare High Tech Social Innovation startups startup directory success stories startup jobs events connect Instagram linkedin youtube facebook mentorconnect get directions contact us apply from idea to impact Transform your ideas into startups and companies with global impact. discover how what we do Everything you need to ideate, build, grow, and scale At District 3, we create an environment where innovation thrives. We equip our community with the essential tools, expertise, and connections needed to drive change and make a lasting impact. apply sector specific expertise Gain access to industry-specific events, partners, networks, funding, coaching, and knowledge in health, bio, high tech, and social innovation. investment ready support Fundraising strategies, pitch practice, introduction to key global investors. world class coaching Benefit from personalized guid",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

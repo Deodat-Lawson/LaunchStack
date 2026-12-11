@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "esa-bic",
+  "name": "ESA BIC",
+  "logo": {
+    "path": "/accelerators/logos/esa-bic.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://commercialisation.esa.int/esa-business-incubation-centres/",
+  "applyUrl": "https://commercialisation.esa.int/esa-business-incubation-centres/",
+  "description": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://commercialisation.esa.int/esa-business-incubation-centres/",
+      "title": "ESA BIC — official mark on the retrieved page",
+      "quote": "https://commercialisation.esa.int/wp-content/uploads/2025/11/favicon.png",
+      "checkedAt": "2026-11-14T20:38:33.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://commercialisation.esa.int/esa-business-incubation-centres/",
+      "title": "ESA BIC — visible page text",
+      "quote": "ESA BUSINESS INCUBATION CENTRES - ESA Commercialisation Gateway ESA Commercialisation Gateway SEARCH NETWORKS Business Networks ESA COMMERCIALISATION NETWORKS A single overview of ESA commercialisation networks to turn space ideas into market impact. INVESTOR NETWORK Brings together space startups, forward-thinking investors and ESA programmes to accelerate innovation in Europe. ESA BUSINESS INCUBATION CENTRES A network of incubators that nurture startups, providing technical and business support. TECHNOLOGY BROKER Facilitating transfer between space and non-space sectors. PHI-LABNET Innovative labs fostering collaboration between ESA, industry and researchers. ESA LABS Partnerships between ESA and Universities in the Engineering and Business domains. SERVICES Our Services ESA COMMERCIALISATION SERVICES An overview of ESA services supporting the commercialisation of space technologies and applications. SPACE TECH PLATFORM Digital platform providing insights into the global space innovation ecosystem. ESA SPACE HPC High‑Performance Computing services supporting space research, development, and commercial applications. TECHNICAL SUPPORT Guidance and testing in ESA's laboratories. EUROPEAN SPACE INDEX Virtual portfolio showcasing publicly traded space companies in Europe. MATCHMAKING ESA's matchmaking platform, designed to connect companies, SMEs, and organisations. LEARNING HUB T",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

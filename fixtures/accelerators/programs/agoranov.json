@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "agoranov",
+  "name": "Agoranov",
+  "logo": {
+    "path": "/accelerators/logos/agoranov.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.agoranov.com/",
+  "applyUrl": "https://www.agoranov.com/",
+  "description": {
+    "text": "Vous êtes porteur d'un projet de création d’entreprise innovante ? Rejoignez notre programme d'incubation axé sur trois verticales : Industrie & Greentech, Numérique et Santé. ‍ Chez Agoranov, vous intégrez une communauté d'entrepreneurs dans un environnement sécurisé et convivial. Nous facilitons votre accès aux compétences, outils et infrastructures indispensables au succès et à la croissance de votre entreprise !",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Vous êtes porteur d'un projet de création d’entreprise innovante ? Rejoignez notre programme d'incubation axé sur trois verticales : Industrie & Greentech, Numérique et Santé. ‍ Chez Agoranov, vous intégrez une communauté d'entrepreneurs dans un environnement sécurisé et convivial. Nous facilitons votre accès aux compétences, outils et infrastructures indispensables au succès et à la croissance de votre entreprise !",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.agoranov.com/",
+      "title": "Agoranov — no rule-validated official mark",
+      "quote": "https://cdn.prod.website-files.com/5d1395ae389a340b0cc7a0d6/5d1395ae389a346b5ec7a1c5_Agoranov_Logo_Miniature_CMJN_BLANC.png",
+      "checkedAt": "2026-11-14T20:18:03.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.agoranov.com/",
+      "title": "Agoranov — visible page text",
+      "quote": "Accueil Agoranov Offre Startups Équipe Startups à l'École Se connecter FR EN L'incubateur Sciences & Tech de Paris Candidater Notre offre Vous êtes porteur d'un projet de création d’entreprise innovante ? Rejoignez notre programme d'incubation axé sur trois verticales : Industrie & Greentech, Numérique et Santé. ‍ Chez Agoranov, vous intégrez une communauté d'entrepreneurs dans un environnement sécurisé et convivial. Nous facilitons votre accès aux compétences, outils et infrastructures indispensables au succès et à la croissance de votre entreprise ! Accompagnement personnalisé Un accompagnement personnalisé par une équipe expérimentée. Un chargé d'affaires sera votre interlocuteur privilégié et vous bénéficierez également de l'accès à une équipe aux profils variés. Hébergement clé en main 2300 m² d'infrastructures : bureaux privatifs, open-space, laboratoires secs et humides privatifs, salle froide climatisée, 2 hottes, salles de réunions équipées, espaces de convivialité, cafétéria et terrasse ! Programme d'accélération L'accès à un programme d'accélération composé de formations et d’événements : workshops et office hours animés par des experts externes, des industriels, des alumni et des événements de networking. Communauté d'entrepreneurs L'opportunité d'intégrer une communauté de plus de 1000 entrepreneurs Anciens d’Agoranov et de profiter de partages d’expérience et",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

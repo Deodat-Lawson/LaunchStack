@@ -79,7 +79,7 @@ function AcceleratorsFrame() {
                         className="text-brand inline-flex items-center gap-2 px-2 text-xs"
                     >
                         <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-                        {t("run.programs")}
+                        {t("run.programs", { count: activeRun?.programs ?? 0 })}
                     </span>
                 ) : undefined
             }

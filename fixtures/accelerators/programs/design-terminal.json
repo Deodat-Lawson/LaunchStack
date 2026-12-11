@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "design-terminal",
+  "name": "Design Terminal",
+  "logo": {
+    "path": "/accelerators/logos/design-terminal.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://civitta.com/hu",
+  "applyUrl": "https://civitta.com/hu",
+  "description": {
+    "text": "Vállalkozásfejlesztő programokat tervezünk és valósítunk meg, a legfiatalabbak pedig oktatási programokon keresztül ösztönözzük vállalkozás indításra.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://civitta.com/hu",
+      "title": "Design Terminal — official mark on the retrieved page",
+      "quote": "https://civitta.com/wp-content/themes/mp-wbpk-gutenberg/favicons/apple-touch-icon.png",
+      "checkedAt": "2026-11-10T03:18:18.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://civitta.com/hu",
+      "title": "Design Terminal — visible page text",
+      "quote": "Civitta Magyarország: Vállalkozásfejlesztés, forrásszerzési tanácsadás, digitális megoldások Ügyfeleink Szolgáltatásaink Aktív programok Csapatunk Karrier Kapcsolat Központi Civitta Kapcsolatfelvétel Ügyfeleink Szolgáltatásaink Aktív programok Csapatunk Karrier Kapcsolat Központi Civitta Vállalkozásfejlesztés, forrásszerzési tanácsadás, digitális megoldások A Civitta Közép- és Kelet-Európából indult, és büszkék vagyunk arra, hogy mára a legnagyobb e régióban alapított tanácsadó céggé váltunk, miközben világszerte valósítunk meg projekteket. Tehetséggondozás Vállalkozásfejlesztő programokat tervezünk és valósítunk meg, a legfiatalabbak pedig oktatási programokon keresztül ösztönözzük vállalkozás indításra. Közszektor tanácsadás Hazai és nemzetközi szinten is támogatunk intézményeket szakpolitika-alkotásban, gazdasági növekedés előmozdításában és transzformációs programok megvalósításában. Tanácsadás Stratégia, elemzések, fenntarthatóság, AI- és adatmegoldásokkal segítjük a szervezeteket. Az intézményeket szakpolitika-alkotásban és transzformációs programok megvalósításában támogatjuk. Forrásszerzési támogatás Támogatjuk ügyfeleinket a nemzetközi és hazai finanszírozási programokból származó források megszerzésében és kezelésében. Digitális megoldások Digitális termékeket, platformokat és élményeket tervezünk és fejlesztünk, beleértve a szoftverfejlesztést, a UX/UI design-t és a",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

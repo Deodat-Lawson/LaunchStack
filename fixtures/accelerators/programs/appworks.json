@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "appworks",
+  "name": "AppWorks",
+  "logo": {
+    "path": "/accelerators/logos/appworks.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://appworks.tw/",
+  "applyUrl": "https://appworks.tw/",
+  "description": {
+    "text": "In the making of a great company, founders make all the big calls. And investors play the supporting roles. As prior founders ourselves, we started AppWorks to play that role. So you can count on our support. We love founders with passion, grit, and determination. We want to be the first investor to fund you and we want to help you go all the way.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "In the making of a great company, founders make all the big calls. And investors play the supporting roles. As prior founders ourselves, we started AppWorks to play that role. So you can count on our support. We love founders with passion, grit, and determination. We want to be the first investor to fund you and we want to help you go all the way.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://appworks.tw/",
+      "title": "AppWorks — official mark on the retrieved page",
+      "quote": "https://appworks.tw/wp-content/uploads/2019/08/appworks_logo.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://appworks.tw/",
+      "title": "AppWorks — visible page text",
+      "quote": "Home - AppWorks 之初加速器 Toggle navigation Home Accelerator Investments Aiworks Team Join Us! Blog Wistron Accelerator By Founders, For Founders Helping tech startups disrupt the world since 2009 In the making of a great company, founders make all the big calls. And investors play the supporting roles. As prior founders ourselves, we started AppWorks to play that role. So you can count on our support. We love founders with passion, grit, and determination. We want to be the first investor to fund you and we want to help you go all the way. STATE OF THE APPWORKS NETWORK As of Q3 2026 680 ACTIVE STARTUPS 2,168 FOUNDERS 28,592 EMPLOYEES $ 8.2 B TOTAL RAISED $ 43.4 B TOTAL VALUATION $ 19.7 B ANNUAL REVENUES The Support We Provide AppWorks offers tailored support for founders across different stages of their journey. Through AppWorks Accelerator, we help early-stage startups find product-market fit and growth-stage startups expand across markets, with the resources, mentorship, and community to scale. For select startups, AppWorks Funds also provide capital to accelerate growth and long-term success. AppWorks Accelerator Started in 2010, AppWorks Accelerator helps early-stage startups find product-market fit and growth-stage startups expand across markets. Joining also connects you to our network of 680 active startups and 2,168 founders, one of the largest startup communities in",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

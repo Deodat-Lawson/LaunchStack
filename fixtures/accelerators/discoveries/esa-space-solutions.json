@@ -1,0 +1,206 @@
+{
+  "programId": "esa-space-solutions",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "http://business.esa.int/artes-applications-workshop-2014-presentations-day-1",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/artes-applications-workshop-2014-presentations-day-2",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/esa-space-applications",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/big-data-applications-to-boost-preparedness-and-response-to-migration",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-ideas/call-for-ideas-artes-satcom-applications",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-proposals-competitive/radio-frequency-analytics-applications",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-proposals-non-competitive/commercial-applications-space-enabled-robotics",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-proposals-non-competitive/commercial-applications-space-enabled-robotics-agriculture",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-proposals-non-competitive/commercial-applications-space-enabled-robotics-energy-and-utilities",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-proposals-non-competitive/commercial-applications-space-enabled-robotics-health-and-safety",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-proposals-non-competitive/commercial-applications-space-enabled-robotics-maritime-and-marine",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-proposals-non-competitive/commercial-applications-space-enabled-robotics-smart-cities-and",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/call-for-proposals-non-competitive/commercial-applications-space-enabled-robotics-transport-and-logistics",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/case-commercial-applications-enabled-space-environments",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/integrated-applications-using-ads-b",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/invitation-to-tender/esa-business-applications-ambassador-platform-business-developer-for-uk",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/invitation-to-tender/esa-business-applications-regional-ambassador-platform-for-uk",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/invitation-to-tender/integrated-applications-for-microgrids-developing-economies",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://business.esa.int/funding/open-competition/commercial-applications-space-weather-data",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://business.esa.int/about-us",
+      "page": "details",
+      "anchor": "About us",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://business.esa.int/how-to-apply",
+      "page": "application",
+      "anchor": "How to apply",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://business.esa.int/how-to-apply-to-kick-starts",
+      "page": "application",
+      "anchor": "Kick-starts",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://business.esa.int/how-to-apply-to-proof-concept-studies-and-pilot-projects",
+      "page": "application",
+      "anchor": "Proof-of-concept Studies and Pilot Projects",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://business.esa.int/projects",
+      "page": "portfolio",
+      "anchor": "Portfolio",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://business.esa.int/projects/theme/finance-investment-insurance",
+      "page": "terms",
+      "anchor": "Fintech View filtered projects",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

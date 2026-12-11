@@ -1,0 +1,78 @@
+{
+  "programId": "zone-startups",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://www.zonestartups.com/2016/11/10/zone-startups-indias-fourth-program-gateway91-international-entrepreneurs-indian-market/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.zonestartups.com/2017/12/01/startup-accelerator-ryerson-futures-expands-adding-ray-newal-as-managing-director/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.zonestartups.com/2020/05/22/ryerson-university-consolidates-dmz-and-rfi-to-better-serve-and-support-startups/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.zonestartups.com/?page_id=172",
+      "page": "other",
+      "anchor": "",
+      "fetched": false,
+      "blocked": "fetch_failed",
+      "origin": "official"
+    },
+    {
+      "url": "https://www.zonestartups.com/?page_id=174",
+      "page": "other",
+      "anchor": "",
+      "fetched": false,
+      "blocked": "fetch_failed",
+      "origin": "official"
+    },
+    {
+      "url": "https://www.zonestartups.com/?page_id=439",
+      "page": "other",
+      "anchor": "",
+      "fetched": false,
+      "blocked": "fetch_failed",
+      "origin": "official"
+    },
+    {
+      "url": "https://www.zonestartups.com/apply-now/",
+      "page": "application",
+      "anchor": "",
+      "fetched": false,
+      "blocked": "fetch_failed",
+      "origin": "official"
+    },
+    {
+      "url": "https://www.zonestartups.com/startup-programs/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.zonestartups.com/zone-startups-portfolio/",
+      "page": "portfolio",
+      "anchor": "",
+      "fetched": false,
+      "blocked": "fetch_failed",
+      "origin": "official"
+    }
+  ]
+}

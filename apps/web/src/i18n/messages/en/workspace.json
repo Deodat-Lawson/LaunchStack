@@ -161,6 +161,9 @@
     "proposals": {
       "description": "Write grant and funding proposals from what your sources prove: find the funders, turn the call into a checklist, draft every answer with citations"
     },
+    "accelerators": {
+      "description": "Explore accelerator Programs and understand how well they fit your company"
+    },
     "investors": {
       "label": "Investor relations",
       "description": "Find venture funds raising now, and draft the pitch from your sources"

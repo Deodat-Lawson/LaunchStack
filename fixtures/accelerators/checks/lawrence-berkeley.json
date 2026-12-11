@@ -1,0 +1,167 @@
+{
+  "programId": "lawrence-berkeley",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pagesRead": [
+    "https://ipo.lbl.gov/",
+    "https://ipo.lbl.gov/about-us/",
+    "https://ipo.lbl.gov/about-us/complaint-resolutionfeedback/",
+    "https://ipo.lbl.gov/about-us/contact-us/",
+    "https://ipo.lbl.gov/about-us/organizational-chart/",
+    "https://ipo.lbl.gov/about-us/startups-by-technology/",
+    "https://ipo.lbl.gov/2018/09/27/nontoxic-synthesis-of-highly-crystalline-sp2-bonded-boron-nitride-aerogels-for-energy-filtration-and-other-applications-2013-112/",
+    "https://ipo.lbl.gov/2022/03/31/mixed-electrolyte-for-li-s-batteries-for-transportation-applications/",
+    "https://ipo.lbl.gov/2025/08/12/spectracodec-a-hilbert-curve-based-method-for-encoding-metadata-in-mass-spectra-for-machine-learning-applications-2025-107-2025-121/"
+  ],
+  "evidence": [
+    {
+      "id": "check-email-7e8aede6fc",
+      "url": "https://ipo.lbl.gov/about-us/contact-us/",
+      "title": "Berkeley Lab IPO — program page",
+      "excerpt": ". Media Inquiries Media inquiries may be directed to media@lbl.gov . Mailing Address Lawrence Berkeley National Laboratory",
+      "page": "details"
+    },
+    {
+      "id": "check-email-8d9a2ded49",
+      "url": "https://ipo.lbl.gov/about-us/contact-us/",
+      "title": "Berkeley Lab IPO — program page",
+      "excerpt": "media@lbl.gov",
+      "page": "details"
+    },
+    {
+      "id": "check-format-adc60f7c14",
+      "url": "https://ipo.lbl.gov/about-us/startups-by-technology/",
+      "title": "Berkeley Lab IPO — program page",
+      "excerpt": "Seeo Lithium metal batteries for portable electronics and hybrid and electric vehicles Sepion Technologies Composite",
+      "page": "details"
+    },
+    {
+      "id": "check-route-902f65b470",
+      "url": "https://ipo.lbl.gov/",
+      "title": "Berkeley Lab IPO — homepage",
+      "excerpt": "https://ipo.lbl.gov",
+      "page": "details"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-7f55e7ab4f",
+      "url": "https://ipo.lbl.gov/",
+      "page": "details",
+      "excerpt": "Berkeley Lab Intellectual Property Office – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Working with You to License Berkeley Lab Technology Industry Whether your goal is to launch a company, improve a product line, or maintain industry competitiveness, cutting-edge Berkeley Lab technologies can be part of the solution. Berkeley Lab Employees The Intellectual Property Office helps Lab researchers bring Berkeley Lab’s science solutions to the world through the following services: technology transfer and licensing, NDAs and MTAs, and entrepreneurship training. Grid Modernization Biomanufacturing Technologies & Tools Energy Storage Technologies Mineral Extraction and Recovery Technologies Microelectronics Technologies Quantum Technologies Explore licensing opportunities for our innovative,"
+    },
+    {
+      "id": "check-page-b0ec3a7d38",
+      "url": "https://ipo.lbl.gov/",
+      "page": "details",
+      "excerpt": "Grid Modernization Biomanufacturing Technologies & Tools Energy Storage Technologies Mineral Extraction and Recovery Technologies Microelectronics Technologies Quantum Technologies Explore licensing opportunities for our innovative, Lab-developed intellectual property."
+    },
+    {
+      "id": "check-page-63743d379d",
+      "url": "https://ipo.lbl.gov/",
+      "page": "details",
+      "excerpt": "We partner with companies, at any stage, that have the technical and financial expertise to transform early-stage technologies into successful commercial products."
+    },
+    {
+      "id": "check-page-4e78c3310f",
+      "url": "https://ipo.lbl.gov/about-us/",
+      "page": "details",
+      "excerpt": "About Us – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About IPO At the Intellectual Property Office, we work to advance the development and commercialization of scientific discoveries at Berkeley Lab. We do this by evaluating Lab technologies, protecting intellectual property, and marketing these technologies. We also encourage the development of startup companies that aim to bring Berkeley Lab technologies to the market. Licensing We evaluate inventions, software, and other assets created at Berkeley Lab, build and protect intellectual property around these innovations, and identify licensing opportunities with established and startup companies to transform these technologies into successful commercial products. Agreements We facilitate collaboration with external partners while protecting Lab"
+    },
+    {
+      "id": "check-page-8e33b543e0",
+      "url": "https://ipo.lbl.gov/about-us/",
+      "page": "details",
+      "excerpt": "In this podcast, J esse Kindra, Chief Technology Transfer Officer at Berkeley Lab, talks about some of the many technologies from around the Lab that have made the transition to the marketplace."
+    },
+    {
+      "id": "check-page-718607a1b1",
+      "url": "https://ipo.lbl.gov/about-us/complaint-resolutionfeedback/",
+      "page": "details",
+      "excerpt": "Complaint Resolution & Whistleblower Protection Act – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Complaint Resolution & Whistleblower Protection Act Please feel free to contact ipo@lbl.gov with any feedback, questions, or complaints. If you would prefer to communicate any questions or concerns to our Ombuds, you may contact Cheri Toney in confidence at CToney@lbl.gov or 510-486-7585. The role of the Ombuds (ombudsperson) is to provide an informal means of communication and complaint resolution between industry and the Laboratory re: licensing, CRADAs, and other technology transfer issues. The Ombuds is a designated neutral party whose services are confidential and resolution focused. The mission of the Ombuds is to facilitate communication and problem solving between industry and Berkeley Lab as"
+    },
+    {
+      "id": "check-page-ae730ce6d0",
+      "url": "https://ipo.lbl.gov/about-us/contact-us/",
+      "page": "details",
+      "excerpt": "Contact Us – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Contact Us Contact Questions or concerns about licensing a Lawrence Berkeley National Laboratory (Berkeley Lab) technology, forming a startup based on Berkeley Lab technology, or receiving email announcements about new Berkeley Lab technologies? Submit an inquiry , or contact us at ipo@lbl.gov . Find specific contacts on our staff page . Research Partnership Inquiries If your company is interested in collaborating on research with Berkeley Lab, visit the Strategic Partnerships Office (SPO) website or contact them at spo@lbl.gov . Media Inquiries Media inquiries may be directed to media@lbl.gov . Mailing Address Lawrence Berkeley National Laboratory Mailstop 90R1995 1 Cyclotron Road, Berkeley, CA 94720 USA Visiting Berkeley Lab Information"
+    },
+    {
+      "id": "check-page-01c8ae57a4",
+      "url": "https://ipo.lbl.gov/about-us/contact-us/",
+      "page": "details",
+      "excerpt": "Mailing Address Lawrence Berkeley National Laboratory Mailstop 90R1995 1 Cyclotron Road, Berkeley, CA 94720 USA Visiting Berkeley Lab Information about visiting Berkeley Lab is available from your Berkeley Lab host and on the Berkeley Lab Site Access website."
+    },
+    {
+      "id": "check-page-420f6c7050",
+      "url": "https://ipo.lbl.gov/about-us/organizational-chart/",
+      "page": "details",
+      "excerpt": "Organization Chart – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Organization Chart Links About Us Industry News Archive For Lab Employees Connect Our Organization Lawrence Berkeley National Laboratory Intellectual Property Office"
+    },
+    {
+      "id": "check-page-e22a7eb8b6",
+      "url": "https://ipo.lbl.gov/about-us/startups-by-technology/",
+      "page": "details",
+      "excerpt": "Startups by Technology – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Startups by Technology Food and Water Carbon Management Computing, Electronics and Sensors Energy Generation, Conversion and Storage Buildings and Transportation Defense Advanced Materials and Circularity Life Sciences and Biotechnology Critical Resources Berkeley Yeast Engineered yeast for brewing and winemaking Simple Lab Arsenic removal for community water supplies WaterHealth International Arsenic removal for community water supplies Erg Bio Renewable feedstock to fuel the low carbon intensity bioeconomy SOLIDSKY Co-locating carbon capture and utilization systems for plastics and industrial chemicals Corelight An open-source network analysis framework that delivers actionable, real-time data for security teams Gamma Reality"
+    },
+    {
+      "id": "check-page-0e650b7773",
+      "url": "https://ipo.lbl.gov/about-us/startups-by-technology/",
+      "page": "details",
+      "excerpt": "Gas-filled panel insulated shipping containers Liminal Insights Data and analytics in EV battery manufacturing Mobiliti Labs Traffic assignment solutions and regional simulation capabilities Whisker Labs Energy use monitoring for homes and businesses Gamma Reality Inc."
+    },
+    {
+      "id": "check-page-e922b5149d",
+      "url": "https://ipo.lbl.gov/2018/09/27/nontoxic-synthesis-of-highly-crystalline-sp2-bonded-boron-nitride-aerogels-for-energy-filtration-and-other-applications-2013-112/",
+      "page": "application",
+      "excerpt": "Nontoxic Synthesis of Highly Crystalline sp2-bonded Boron Nitride Aerogels for Energy, Filtration and Other Applications 2013-112 – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Nontoxic Synthesis of Highly Crystalline sp2-bonded Boron Nitride Aerogels for Energy, Filtration and Other Applications 2013-112 APPLICATIONS OF TECHNOLOGY: A nontoxic, inexpensive process yielding boron nitride aerogels for Hydrogen storage Supporting catalyst particles Filters ADVANTAGES : Nontoxic synthesis process utilizing inexpensive raw materials supports the growing demand for new, nanostructured boron nitride materials Yields boron nitride-based material less susceptible to oxidation more stable than competitive aerogel materials with enhanced physisorption ABSTRACT: Researchers have synthesized highly crystalline"
+    },
+    {
+      "id": "check-page-7cbf4651c0",
+      "url": "https://ipo.lbl.gov/2022/03/31/mixed-electrolyte-for-li-s-batteries-for-transportation-applications/",
+      "page": "application",
+      "excerpt": "Mixed Electrolyte for Li-S Batteries for Transportation Applications 2022-018 – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Mixed Electrolyte for Li-S Batteries for Transportation Applications 2022-018 APPLICATIONS OF TECHNOLOGY: Energy storage for transportation applications BENEFITS: Superior cycling stability and higher coulombic efficiency Stability towards polysulfide and minimization of polysulfide dissolution BACKGROUND: The Li-ion rechargeable battery is costly with a low-energy density, creating a spur of research in lithium-sulfur rechargeable batteries. The lithium sulfur reaction is more than five times the theoretical energy of transition metal oxide cathode materials and graphite coupling. However, the major obstacle is the loss of sulfur cathode material as a result of polysulfide"
+    },
+    {
+      "id": "check-page-fa5301cf4f",
+      "url": "https://ipo.lbl.gov/2025/08/12/spectracodec-a-hilbert-curve-based-method-for-encoding-metadata-in-mass-spectra-for-machine-learning-applications-2025-107-2025-121/",
+      "page": "application",
+      "excerpt": "SpectraCodec: A Hilbert curve-based method for encoding metadata in mass spectra for machine learning applications 2025-107, 2025-121 – Intellectual Property Office Skip to main content About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees About Us Team Organization Chart Startups by Technology Contact Complaint Resolution & Whistleblower Protection Act Industry Available Technologies License Process Agreements Startup Opportunities Software Marketplace Submit Reports News Success Stories Awards News Archive For Lab Employees Applications Embeds experimental metadata directly into mass spectrometry (MS) spectral files for unified data handling Streamlines machine learning (ML) workflows by preserving metadata with spectral data Enables reproducible, version-controlled MS analyses across collaborative environments Fully compatible with standard mzML formats and existing MS software tools Advantages/Benefits Eliminates separate metadata files, reducing complexity and risk of data loss Maintains full compatibility with existing MS analysis software and pipelines Easy ML workflow integration available for open-source Python implementation Embeds"
+    }
+  ],
+  "findings": {
+    "emails": [
+      {
+        "value": "media@lbl.gov",
+        "evidenceId": "check-email-8d9a2ded49"
+      }
+    ],
+    "phones": [],
+    "routes": [],
+    "applicationUrl": [
+      {
+        "value": "https://ipo.lbl.gov",
+        "evidenceId": "check-route-902f65b470"
+      }
+    ],
+    "applicationsOpen": [],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [],
+    "announcedIntake": [],
+    "cohortStarts": [],
+    "durationWeeks": [],
+    "format": [
+      {
+        "value": "hybrid",
+        "evidenceId": "check-format-adc60f7c14"
+      }
+    ],
+    "location": [],
+    "selectivity": [],
+    "dealText": [],
+    "dealComponents": [],
+    "portfolioPages": [],
+    "name": [],
+    "examplePages": []
+  }
+}

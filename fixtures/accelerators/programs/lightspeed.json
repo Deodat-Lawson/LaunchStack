@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "lightspeed",
+  "name": "Lightspeed",
+  "logo": {
+    "path": "/accelerators/logos/lightspeed.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://lsvp.com/",
+  "applyUrl": "https://lsvp.com/",
+  "description": {
+    "text": "Lightspeed Venture Partners is a multi-stage VC firm backing bold founders and disruptive innovations from Seed to Series F.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Complete immersion is the heart of our philosophy on investing and we believe what separates us from speculators and opportunists. Creating together instead of funding from afar. Forging enduring companies with the power of one global team.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://lsvp.com/",
+      "title": "Lightspeed — official mark on the retrieved page",
+      "quote": "https://lsvp.com/wp-content/uploads/2023/03/logo-lsvp.webp",
+      "checkedAt": "2026-11-14T20:38:33.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://lsvp.com/",
+      "title": "Lightspeed — visible page text",
+      "quote": "Portfolio Jobs POSSIBILITY GROWS THE DEEPER YOU GO Too often VC only scratches the surface. Continually consuming until there’s a basic understanding of everything, and expertise in nothing. Depth is our center of gravity. It’s how we build and maintain a mastery that enables unwavering conviction in the companies we back. Our depth of commitment means rolling up our sleeves to earn our seat at the table. Depth of relationships means authenticity, transparency and trust. And depth of belief means navigating the peaks and valleys together, regardless of how the terrain unfolds. Complete immersion is the heart of our philosophy on investing and we believe what separates us from speculators and opportunists. Creating together instead of funding from afar. Forging enduring companies with the power of one global team. Because possibility grows the deeper you go. SERVING BOLD BUILDERS OF THE FUTURE.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

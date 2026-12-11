@@ -222,6 +222,12 @@ jobs:
       - name: Adeu docs-editing service tests (incl. protocol contract tests)
         run: python -m pytest services/adeu-ai-docs-editing/tests -q
 
+      - name: Install accelerator scraper deps
+        run: python -m pip install -r services/accelerator-scraper/requirements.txt
+
+      - name: Accelerator scraper tests (no network)
+        run: python services/accelerator-scraper/scrape.py test
+
   # The self-host installer and `launchstack` CLI (deploy/). Plain bash against
   # a fake `docker`, so it needs nothing installed. macOS still ships bash 3.2
   # and the CLI must run there, hence the second runner.

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "startuplab",
+  "name": "Startuplab",
+  "logo": {
+    "path": "/accelerators/logos/none.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.startuplab.no/",
+  "applyUrl": "https://www.startuplab.no/apply/incubator",
+  "description": {
+    "text": "Startuplab is Norway’s leading incubator, accelerator, and investor for early-stage tech startups. With locations in Oslo and Bergen, we support founders with funding, mentorship, workspaces, and a strong network of partners to help them scale globally.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "A 3-month sprint with top founders, investors, and experts to sharpen your edge and scale fast.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.startuplab.no/",
+      "title": "Startuplab — no rule-validated official mark",
+      "quote": "no-validated-logo",
+      "checkedAt": "2026-11-16T23:23:28.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.startuplab.no/",
+      "title": "Startuplab — visible page text",
+      "quote": "Startuplab | Empowering Tech Founders To Go Further Apply to incubator Apply to incubator Apply to incubator Go further, Go further, Go further, faster faster faster faster SCROLL SCROLL Startuplab is an incubator, accelerator, and early stage investor for Norway's most ambitious technology startups Accelerator Ready, set, grow! A 3-month sprint with top founders, investors, and experts to sharpen your edge and scale fast. Apply today Incubator Your launchpad. Join 110+ startups in Oslo or Bergen with office space, a strong network, and a community that’s got your back. Join our community Funding Supporting bold ideas. We invest in teams daring to change the game, both through our programs and directly. Get funding Accelerator Ready, set, grow! Incubator Your launchpad. Funding Supporting bold ideas. Accelerator Ready, set, grow! A 3-month sprint with top founders, investors, and experts to sharpen your edge and scale fast. Apply today Incubator Your launchpad. Join 110+ startups in Oslo or Bergen with office space, a strong network, and a community that’s got your back. Join our community Funding Supporting bold ideas. We invest in teams daring to change the game, both through our programs and directly. Get funding Accelerator Ready, set, grow! A 3-month sprint with top founders, investors, and experts to sharpen your edge and scale fast. Apply today Incubator Your launchpad.",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

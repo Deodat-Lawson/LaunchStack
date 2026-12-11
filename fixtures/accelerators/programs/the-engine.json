@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "the-engine",
+  "name": "The Engine",
+  "logo": {
+    "path": "/accelerators/logos/the-engine.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://engine.xyz/",
+  "applyUrl": "https://engine.xyz/landing/apply-for-residency",
+  "description": {
+    "text": "The Engine is a nonprofit incubator and accelerator built by MIT to support Tough Tech startups in biotech, climate tech and beyond — from idea to impact.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Call for Applications: Ignition Pass to Fund Residency for Up to Five Tough Tech Startups. Apply by December 21 ●",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://engine.xyz/",
+      "title": "The Engine — official mark on the retrieved page",
+      "quote": "https://engine.xyz/static/dist/img/favicon/apple-touch-icon.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://engine.xyz/",
+      "title": "The Engine — visible page text",
+      "quote": "The home for Tough Tech The Engine supports Tough Tech Tough Tech is transformational science and engineering that solves the world’s most important challenges. companies building solutions for a healthier, more productive, and more sustainable world. MacroCycle's pilot plant, poised to upcycle up to 200,000 plastic bottles annually. The ElastrodeTM by Axoft: A soft and high-bandwidth neural interface. Hyfé: Understanding impacts of feed variability on bioprocess. Commonwealth Fusion Systems' magnet factory in Devens.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

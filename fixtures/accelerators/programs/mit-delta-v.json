@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "mit-delta-v",
+  "name": "MIT delta v",
+  "logo": {
+    "path": "/accelerators/logos/mit-delta-v.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://entrepreneurship.mit.edu/accelerator/program/",
+  "applyUrl": "https://entrepreneurship.mit.edu/accelerator/program/",
+  "description": {
+    "text": "MIT's flagship accelerator for student founders. We back audacious founders building consequential companies.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "$75K equity-free funding MIT’s Flagship Accelerator for Builders Network & Community: High-Value Partners, Mentors, Investors Over $200K in Value Per Team in Perks & Partnerships",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://entrepreneurship.mit.edu/accelerator/program/",
+      "title": "MIT delta v — official mark on the retrieved page",
+      "quote": "https://entrepreneurship.mit.edu/wp-content/uploads/MTC-Hex.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://entrepreneurship.mit.edu/accelerator/program/",
+      "title": "MIT delta v — visible page text",
+      "quote": "Won’t be in Cambridge? Watch the livestream! Register for the webcast Network & Community: High-Value Partners, Mentors, Investors Over $200K in Value Per Team in Perks & Partnerships delta v Inaugural Partner Network Meet Our Partners Our delta v Partners are key components of the accelerator program. Partners are C-suite executives, founders, VCs, and domain experts across multiple industries. Each Partner will provide a range of monthly office hours, workshops, and mentorship.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

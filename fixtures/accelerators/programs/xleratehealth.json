@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "xleratehealth",
+  "name": "XLerateHealth",
+  "logo": {
+    "path": "/accelerators/logos/xleratehealth.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "http://www.xleratehealth.com",
+  "applyUrl": "http://www.xleratehealth.com",
+  "description": {
+    "text": "We strive to create a better, healthier future by progressing healthcare and life science innovations",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "http://www.xleratehealth.com",
+      "title": "XLerateHealth — official mark on the retrieved page",
+      "quote": "https://i0.wp.com/www.xleratehealth.com/wp-content/uploads/2019/07/xlh-logo-transparant.png?fit=302%2C78&ssl=1",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "http://www.xleratehealth.com",
+      "title": "XLerateHealth — visible page text",
+      "quote": "XLerateHealth – Making the companies that are remaking healthcare Skip to content About XLH About XLH Founders The Team Mentors Accelerator Accelerator Our Portfolio Investor Partners National Initiatives National Initiatives Corporate Innovation Newsroom Contact Us About XLH About XLH Founders The Team Mentors Accelerator Accelerator Our Portfolio Investor Partners National Initiatives National Initiatives Corporate Innovation Newsroom Contact Us I-RED Engine NEW → I-RED → XLERATEHEALTH COMMERCIALIZATION ENGINE → CLICK HERE NEW → I-RED → XLERATEHEALTH COMMERCIALIZATION ENGINE → CLICK HERE NEW → I-RED → XLERATEHEALTH COMMERCIALIZATION ENGINE → CLICK HERE Bringing Innovation to Life ® We strive to create a better, healthier future by progressing healthcare and life science innovations About Us Nationally Recognized Healthcare Accelerator XLerateHealth was one of the first half dozen healthcare accelerators in the United States and the first in the Southeastern United States Why XLerateHealth Healthcare Depth Risk is inherent in biomedical technology and life sciences. While other healthcare accelerators steer clear of these markets, XLerateHealth embraces this sector with a bench of experts. About Ecosystem XLerateHealth operates nationally and is headquartered in Louisville, KY, a strategically positioned hub of healthcare heritage, knowledge and innovation. Louisville Track",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

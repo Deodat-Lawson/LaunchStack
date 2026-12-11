@@ -1,0 +1,62 @@
+{
+  "programId": "launch-africa",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://www.launchafrica.vc/faqs",
+      "page": "terms",
+      "anchor": "FAQs",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.launchafrica.vc/news/african-fintech-investment-outlook-and-insights",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.launchafrica.vc/news/leading-the-charge-with-12-investments-in-h1-2024",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.launchafrica.vc/news/new-investment-bosso",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.launchafrica.vc/portfolio-2",
+      "page": "portfolio",
+      "anchor": "Folder: Portfolio",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.launchafrica.vc/seed-fund-i-portfolio",
+      "page": "portfolio",
+      "anchor": "Seed Fund I Portfolio",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.launchafrica.vc/seed-fund-ii-portfolio",
+      "page": "portfolio",
+      "anchor": "Seed Fund II Portfolio",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

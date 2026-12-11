@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "villgro-africa",
+  "name": "Villgro Africa",
+  "logo": {
+    "path": "/accelerators/logos/villgro-africa.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://villgroafrica.org/",
+  "applyUrl": "https://villgroafrica.org/innovators/apply-now/",
+  "description": {
+    "text": "Villgro Africa is an incubator and impact investor supporting emerging healthcare businesses in Africa.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We offer emerging companies a personalised incubation experience to help effectively scale ideas and navigate the African startup ecosystem.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://villgroafrica.org/",
+      "title": "Villgro Africa — official mark on the retrieved page",
+      "quote": "https://villgroafrica.org/wp-content/uploads/2022/03/villgro-logo.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://villgroafrica.org/",
+      "title": "Villgro Africa — visible page text",
+      "quote": "Villgro Africa | Supporting Emerging Healthcare Businesses Menu Innovators Incubation Program What We Offer Apply Now Investors Why Villgro Portfolio Advisory Resources Podcasts Blog News Reports Villgro Insights About Team Partnerships Careers FAQ’s Funding Calls Villgro at 10 close We help healthcare innovators Access Funds Scale Up Have An Impact Learn How Click below to access our Villgro at 10 report Villgro at 10 Innovations In Healthcare In Africa Villgro Africa is an incubator and impact investor supporting emerging healthcare businesses in Africa. We offer emerging companies a personalised incubation experience to help effectively scale ideas and navigate the African startup ecosystem. Apply Today Impact Delivered Our goal is to help innovators build viable and scalable health and life science solutions that improve quality of life for people across Africa. $3.3M+ Seed funding $49M+ Follow on funding 20M+ Lives Impacted How We Deliver Impact Our Services Villgro Africa acts as a growth guide. We rely on our deep sector knowledge and vast partner network to help innovators realise their full business potential while providing needed healthcare innovations that benefit society as a whole . Funding Seed funding and access to impact investors. Learn More Incubation Customised support for emerging health businesses. Learn More Advisory Industry expertise in the African",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -20,7 +20,6 @@ import previewData from "./preview-data.json";
 
 const DATA = previewData as unknown as { programs: ProgramView[]; details: ProgramDetailsMap };
 const RUN_MS = 4_000;
-const PRICE = 167;
 
 interface World {
     programs: ProgramView[];
@@ -113,12 +112,8 @@ function settleRuns(now: number): void {
         run.view = {
             ...run.view,
             status: "completed",
-            steps: run.view.steps.map(step => ({ ...step, status: "done", completedAt: iso(now) })),
-            summary: {
-                headline: `Scored ${scored} Programs`,
-                counts: { matched: scored, notAssessed: 0 },
-            },
-            creditsUsed: scored * PRICE,
+            progress: { done: run.view.progress.total, total: run.view.progress.total },
+            summary: { scored, notAssessed: 0, unscored: 0 },
             completedAt: iso(now),
         };
     }
@@ -126,7 +121,7 @@ function settleRuns(now: number): void {
 
 function startRun(programIds: string[], rescore: boolean, now: number): Response {
     if ([...world.runs.values()].some(run => run.view.status === "running")) {
-        return err(409, "A company run is already in progress", "run_in_progress");
+        return err(409, "A scoring run is already in progress", "run_in_progress");
     }
     const known = new Set(world.programs.map(view => view.program.id));
     const valid = [...new Set(programIds)].filter(id => known.has(id));
@@ -146,21 +141,11 @@ function startRun(programIds: string[], rescore: boolean, now: number): Response
     const id = `preview-run-${world.nextId++}`;
     const view: AcceleratorRunView = {
         id,
-        kind: "programs",
         status: "running",
-        steps: [
-            {
-                id: "generate",
-                label: "Score",
-                status: "running",
-                detail: null,
-                startedAt: iso(now),
-            },
-            { id: "save", label: "Save", status: "waiting", detail: null },
-        ],
+        programs: ids.length,
+        progress: { done: 0, total: Math.ceil(ids.length / 10) },
         summary: null,
-        error: null,
-        creditsUsed: 0,
+        errorCode: null,
         createdAt: iso(now),
         startedAt: iso(now),
         completedAt: null,
@@ -229,7 +214,6 @@ export async function simulateAccelerators(
             programs: world.programs,
             profileReady: true,
             canEdit: true,
-            costs: { matchPerProgram: PRICE },
             details: DATA.details,
         };
         return json(home);

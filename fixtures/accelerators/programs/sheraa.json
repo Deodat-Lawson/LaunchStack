@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "sheraa",
+  "name": "Sheraa",
+  "logo": {
+    "path": "/accelerators/logos/sheraa.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://sheraa.ae/",
+  "applyUrl": "https://sheraa.ae/",
+  "description": {
+    "text": "Build, test and grow your idea through hands-on workshops, mentorship and industry access, using the latest AI tools.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Whether you're exploring an idea, building a startup, or scaling a business, Sheraa Membership connects you to the right people, opportunities, and support that help your business move forward.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://sheraa.ae/",
+      "title": "Sheraa — official mark on the retrieved page",
+      "quote": "https://sheraa.ae/storage/settings/sheraa-logo-preloader_1776172630.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://sheraa.ae/",
+      "title": "Sheraa — visible page text",
+      "quote": "Home About us SWIF Events Sharjah Entrepreneurship Festival Deal Dock ERF Membership Our Startups Sharjah Perfume Reports English العربيـــة About us SWIF Events Sharjah Entrepreneurship Festival Deal Dock ERF Membership Our Startups Sharjah Perfume Reports English العربيـــة Not Visible Turn your idea into a venture built for the real world. Build, test and grow your idea through hands-on workshops, mentorship and industry access, using the latest AI tools. Apply Now Applications close 19 November 2026. Apply early. Applications are reviewed on a rolling basis. One Membership Endless Possibilities Whether you're exploring an idea, building a startup, or scaling a business, Sheraa Membership connects you to the right people, opportunities, and support that help your business move forward. Learn more We Are Sheraa UAE'S LEADING EARLY-STAGE STARTUP ECOSYSTEM Sheraa supports visionary founders on their journey from early traction to global scale. Since 2016, our founder-first programs, expert mentorship, and ecosystem access have helped startups grow, scale, and compete on a global platform 0 + Startups Supported 0 % Survival Rate for Incubated Startups 0 B Capital raised by Incubated Startups Why Founders Choose Sheraa BUSINESS OPPORTUNITIES Direct connections to government, corporate partners, investors, and ecosystem leaders Opportunities for partnerships, pilots, and market",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

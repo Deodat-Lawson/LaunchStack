@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "cubo",
+  "name": "Cubo",
+  "logo": {
+    "path": "/accelerators/logos/cubo.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://cubo.itau/",
+  "applyUrl": "https://cubo.itau/events-apply",
+  "description": {
+    "text": "Startups, corporates e parceiros estratégicos se reúnem no Cubo Itaú para fomentar o empreendedorismo tecnológico. Conheça o nosso ecossistema de inovação.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Desde 2015, conectamos startups e corporates para gerar oportunidades de negócios. Com curadoria, comunidade e conexões estratégicas, colocamos a América Latina no radar da inovação.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://cubo.itau/",
+      "title": "Cubo — official mark on the retrieved page",
+      "quote": "https://cubo.itau/hubfs/logo-cubo-nova.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://cubo.itau/",
+      "title": "Cubo — visible page text",
+      "quote": "Cubo Itaú - O ecossistema de inovação da América Latina Startups Cubo for Startups Nossos pilares Benefícios Processo Seletivo Preços e planos Soft Landing no Brasil Eventos e conteúdos Vitrine Startups Corporates Cubo for Corporates Nossos pilares Benefícios Jornada Corporate Preços e planos Eventos e conteúdos Vitrine Corporates Partners Cubo for Partners Nossos pilares Benefícios Processo seletivo Preços e planos Eventos e conteúdos Vitrine Partners Investors Cubo for Investors Nossos pilares Benefícios Eventos e conteúdos Vitrine Investors Hubs Hubs Agro AI Construliving Consumer Education Energy ESG Fintech Health Legal Logistics Media & Entertainment Smart Mobility Institucional Eventos Eventos Agenda de eventos Solicite seu evento Seja um patrocinador Os eventos Cubo: Cubo Conecta Brazil Climate Solutions Academy Área de membros Brasil O Cubo está em todo lugar. Selecione o país e o idioma: Brasil Português English Español Uruguay Español English Brasil Startups Corporates Partners Investors Hubs Institucional Eventos Academy Área de membros Cubo for Startups Nossos pilares Benefícios Processo Seletivo Preços e planos Soft Landing no Brasil Eventos e conteúdos Vitrine Startups Voltar Cubo for Corporates Nossos pilares Benefícios Jornada Corporate Preços e planos Eventos e conteúdos Vitrine Corporates Voltar Cubo for Partners Nossos pilares Benefícios Processo seletivo Pr",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

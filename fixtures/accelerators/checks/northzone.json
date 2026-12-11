@@ -1,0 +1,316 @@
+{
+  "programId": "northzone",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pagesRead": [
+    "https://northzone.com/",
+    "https://northzone.com/responsible-investment-policy",
+    "https://northzone.com/about",
+    "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award",
+    "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=2",
+    "https://northzone.com/insights/annoucing-investment-fubotv"
+  ],
+  "evidence": [
+    {
+      "id": "check-email-043563cf06",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award",
+      "title": "Northzone — application page",
+      "excerpt": "Contact (hello@northzone.com)",
+      "page": "application"
+    },
+    {
+      "id": "check-email-37e100c9b1",
+      "url": "https://northzone.com/",
+      "title": "Northzone — homepage",
+      "excerpt": "Contact (hello@northzone.com)",
+      "page": "details"
+    },
+    {
+      "id": "check-email-9713913c7d",
+      "url": "https://northzone.com/about",
+      "title": "Northzone — program page",
+      "excerpt": "Contact (hello@northzone.com)",
+      "page": "details"
+    },
+    {
+      "id": "check-email-a382c90aa8",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=2",
+      "title": "Northzone — application page",
+      "excerpt": "Contact (hello@northzone.com)",
+      "page": "application"
+    },
+    {
+      "id": "check-email-b188b2f639",
+      "url": "https://northzone.com/insights/annoucing-investment-fubotv",
+      "title": "Northzone — terms page",
+      "excerpt": "Contact (hello@northzone.com)",
+      "page": "terms"
+    },
+    {
+      "id": "check-email-e910406423",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "title": "Northzone — terms page",
+      "excerpt": "Contact (hello@northzone.com)",
+      "page": "terms"
+    },
+    {
+      "id": "check-name-6186669f26",
+      "url": "https://northzone.com/",
+      "title": "Northzone — homepage",
+      "excerpt": "Northzone About Portfolio Team Platform Insights Blitzy Growth 2026",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-0be4659e1d",
+      "url": "https://northzone.com/",
+      "title": "Northzone — homepage",
+      "excerpt": "View all → https://northzone.com/portfolio",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-1a5b80cc7c",
+      "url": "https://northzone.com/insights/annoucing-investment-fubotv",
+      "title": "Northzone — terms page",
+      "excerpt": "Portfolio → https://northzone.com/portfolio",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-1f1f882421",
+      "url": "https://northzone.com/",
+      "title": "Northzone — homepage",
+      "excerpt": "Portfolio → https://northzone.com/portfolio",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-2b63a834cd",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=2",
+      "title": "Northzone — application page",
+      "excerpt": "Portfolio → https://northzone.com/portfolio",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-7bd150f066",
+      "url": "https://northzone.com/about",
+      "title": "Northzone — program page",
+      "excerpt": "Portfolio → https://northzone.com/portfolio",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-ce69ac222e",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award",
+      "title": "Northzone — application page",
+      "excerpt": "Portfolio → https://northzone.com/portfolio",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-d4ac353bf9",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "title": "Northzone — terms page",
+      "excerpt": "Portfolio → https://northzone.com/portfolio",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-0d637d9a71",
+      "url": "https://northzone.com/",
+      "title": "Northzone — homepage",
+      "excerpt": "https://northzone.com/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-2957a863b3",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=2",
+      "title": "Northzone — application page",
+      "excerpt": "Previous → https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=1",
+      "page": "application"
+    },
+    {
+      "id": "check-route-3d90ad871d",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=2",
+      "title": "Northzone — application page",
+      "excerpt": "Load more → https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=3",
+      "page": "application"
+    },
+    {
+      "id": "check-route-d86ce8e4b9",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award",
+      "title": "Northzone — application page",
+      "excerpt": "Load more → https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=2",
+      "page": "application"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-83548533a4",
+      "url": "https://northzone.com/",
+      "page": "details",
+      "excerpt": "Northzone About Portfolio Team Platform Insights Blitzy Growth 2026 Build software in days Boston OpenFX Early 2025 Building global money rails San Francisco Xbow Growth 2026 Autonomous offensive security San Francisco Genesis AI Early 2025 Teaching machines to act San Francisco Tandem Health Early 2024 Unshackling doctors from admin Stockholm Spring Health Early 2020 Precision mental health care New York Spotify Early 2008 How the world listens Stockholm Personio Early 2017 Intelligent HR platform Munich Klarna Early 2015 Smoother payments Stockholm GC AI Growth 2025 Empowering in-house lawyers New York Black Forest Labs Early 2024 Building state-of-the-art AI Freiburg Cusp AI Early 2024 Designing breakthrough materials Cambridge Backing world-changing companies from inception to IPO 30 Years of compounding judgment $3.1B+ Assets under management 5 Offices: London · New York · Berlin · Stockholm · Amsterdam 250+ Investments (and counting) Portfolio View all Early · 2008 Spotify How the world listens Early · 2015 Klarna Smoother payments Early · 2024 Black Forest Labs Building state-of-the-art AI Early · 2025 Genesis AI Teaching machines to act Early · 2017 Personio Intelligent HR platform Early · 2024 Cusp AI Designing breakthrough materials Early · 2020 Spring Health Precision mental health care Growth · 2026 Blitzy Build software in days Growth · 2026 Xbow Autonomous"
+    },
+    {
+      "id": "check-page-de740eba8a",
+      "url": "https://northzone.com/",
+      "page": "details",
+      "excerpt": "We backed a Swedish music company that changed how the world listens, a Nordic payments company that changed how people pay, and an American mental health company that changed how people find care."
+    },
+    {
+      "id": "check-page-6bfde19999",
+      "url": "https://northzone.com/",
+      "page": "details",
+      "excerpt": "Location Latitude Longitude Since Stockholm N 59.3361° E 18.0658° 2003 London N 51.5173° W 0.1398° 2012 New York N 40.7375° W 73.9901° 2013 Berlin N 52.5273° E 13.3975° 2017 Amsterdam N 52.3658° E 4.8892° 2019 LinkedIn , X , Contact ©2026 All rights reserved."
+    },
+    {
+      "id": "check-page-41e55e3fa7",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "Responsible Investment Policy - Northzone About Portfolio Team Platform Insights Responsible Investment Policy Northzone has always grounded its success in sound business practices, responsible scaling, and strong investment decisions. We embed these principles throughout our investment process—from sourcing and screening to due diligence, portfolio management, and liquidity events—ensuring lasting value creation. We approach these areas with precision and analysis, continuously enhancing both our topical understanding and the returns on our funds. Following a thorough materiality analysis in 2023, we expanded our ESG policy into a more comprehensive Responsible Investment Policy. Building on that foundation, this document outlines the key aspects of our approach and how we integrate responsible investment and impact considerations across the investment lifecycle and within our firm’s operations, knowing they are essential for long-term success. A full version of the policy is available internally and to our stakeholders. Definitions We define Responsible Investment as “The integration of impact and ESG considerations into investment processes and ownership practices with the belief that these factors can have an impact on financial performance” (UNPRI). ESG is process driven—it focuses on the how—the internal principles, processes and practices that dictate the way in which"
+    },
+    {
+      "id": "check-page-6a78a542e8",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "SFDR : SFDR: Northzone is not currently subject to the European Union Sustainable Finance Disclosure Regulation 2019/2088 (“SFDR”)."
+    },
+    {
+      "id": "check-page-4f49a84bda",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "Invest Europe: As of 2025, we have adopted the Invest Europe framework in the hope of reducing the reporting burden for early-stage companies and harmonizing cross-investor reporting."
+    },
+    {
+      "id": "check-page-6f8ab875a7",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "How we operationalise ESG in the investment process The most important impact we can have as a venture capital fund is on our investment selection."
+    },
+    {
+      "id": "check-page-b70ae8a03c",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "This alignment doesn’t mean a company must define itself as impact-driven, but rather that its mission and operations have the potential to contribute to a better society."
+    },
+    {
+      "id": "check-page-37fbca4cd0",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "Sustainability Clause We aim to include a Sustainability Clause in the final deal documents for all rounds we lead, drawing on best practices from Leaders for Climate Action (LFCA) and VentureESG."
+    },
+    {
+      "id": "check-page-a2d4c1aa03",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "Environmental Footprint & Climate Action: We annually calculate our scope 1, 2 & 3 GHG emissions (including 3.15 financed emissions) with the support of a third-party verifier."
+    },
+    {
+      "id": "check-page-5ed91fb5ae",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "To reduce our impact, we implement initiatives focused on renewable energy adoption, procurement, waste management, and sustainable business practices related to travel, meetings, and events."
+    },
+    {
+      "id": "check-page-f6ceed278a",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "In line with SBTi guidelines, we aim to drive real impact toward global climate goals, rather than focusing solely on offsets or neutrality."
+    },
+    {
+      "id": "check-page-f10cea3151",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "Guided by Milkywire’s whitepaper on credible carbon pricing, we apply an internal carbon tax — and instead of relying on traditional carbon offsetting, we allocate the funds directly to pioneering climate solutions."
+    },
+    {
+      "id": "check-page-92380de8cc",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "We believe these contributions can create climate impact far beyond the Northzone footprint."
+    },
+    {
+      "id": "check-page-6ee1974b58",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "These are some of the collaborations that we actively promote: ImpactVC – A community of VCs accelerating impact in venture capital."
+    },
+    {
+      "id": "check-page-3b0a05fefa",
+      "url": "https://northzone.com/responsible-investment-policy",
+      "page": "terms",
+      "excerpt": "Built on the belief that the next decade’s most important companies will tackle global challenges—and VC plays a key role in scaling them."
+    },
+    {
+      "id": "check-page-b1cf8a02c7",
+      "url": "https://northzone.com/about",
+      "page": "details",
+      "excerpt": "About - Northzone About Portfolio Team Platform Insights Three decades of investing across cycles Swipe to explore ←→ 18 Unicorns backed 14 IPOS 30 Years of compounding judgment $3.1B+ Assets under management 5 Offices: London · New York · Berlin · Stockholm · Amsterdam 250+ Investments (and counting) “Northzone truly understands founders. They’ve been empathetic, supportive, and always respected our vision.” April Koh Co-founder & CEO, Spring Health “The trust we built with Northzone's team held strong through both good and bad times.” Francesco Simoneschi Co-Founder & CEO, Truelayer “Northzone is an incredible partner with an exceptional network of top professionals.” Andrey Petrov Co-founder & CEO, Finom LinkedIn , X , Contact ©2026 All rights reserved. Legal ."
+    },
+    {
+      "id": "check-page-8407ad92b5",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award",
+      "page": "application",
+      "excerpt": "Tobii Gaze Application Wins Microsoft Award - Northzone About Portfolio Team Platform Insights Press Tobii Gaze Application Wins Microsoft Award Stockholm, April 27, 2012 – Tobii Technology, the global leader in eye tracking and gaze interaction, has been awarded a 2012 Microsoft Award in the client category for its revolutionary new Tobii Gaze Selection application. Award winners were announced at Microsoft’s Tech Days 2012 developer conference in Sweden on April 25. The award-winning Tobii Gaze Selection is a feature of the Tobii Windows Control software application for hands-free access to Windows. Tobii’s best-in-class eye-tracking hardware—including Tobii PCEye—is used in combination with this innovative, Tobii-developed interface based on Microsoft core software technology. The feature has been developed specifically for people who, because of disabilities, can’t use a keyboard or a mouse, and therefore rely entirely on gaze, commonly referred to as eye-control, to access a computer. “For a person who is challenged with limb paralysis or limb loss due to an injury or disease, the ability to operate a computer is of profound importance to their emotional and physical rehabilitation process. By being able to access a computer, a person can reconnect with their world and more quickly regain some level of independence after traumatic injuries,” said Henrik Eskilsson, CEO of"
+    },
+    {
+      "id": "check-page-d6cd06b0c9",
+      "url": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=2",
+      "page": "application",
+      "excerpt": "Tobii Gaze Application Wins Microsoft Award - Northzone About Portfolio Team Platform Insights Press Tobii Gaze Application Wins Microsoft Award Stockholm, April 27, 2012 – Tobii Technology, the global leader in eye tracking and gaze interaction, has been awarded a 2012 Microsoft Award in the client category for its revolutionary new Tobii Gaze Selection application. Award winners were announced at Microsoft’s Tech Days 2012 developer conference in Sweden on April 25. The award-winning Tobii Gaze Selection is a feature of the Tobii Windows Control software application for hands-free access to Windows. Tobii’s best-in-class eye-tracking hardware—including Tobii PCEye—is used in combination with this innovative, Tobii-developed interface based on Microsoft core software technology. The feature has been developed specifically for people who, because of disabilities, can’t use a keyboard or a mouse, and therefore rely entirely on gaze, commonly referred to as eye-control, to access a computer. “For a person who is challenged with limb paralysis or limb loss due to an injury or disease, the ability to operate a computer is of profound importance to their emotional and physical rehabilitation process. By being able to access a computer, a person can reconnect with their world and more quickly regain some level of independence after traumatic injuries,” said Henrik Eskilsson, CEO of"
+    },
+    {
+      "id": "check-page-889eb7eda3",
+      "url": "https://northzone.com/insights/annoucing-investment-fubotv",
+      "page": "terms",
+      "excerpt": "Annoucing our investment in fuboTV - Northzone About Portfolio Team Platform Insights Investment Annoucing our investment in fuboTV FUBOTV CLOSES $55 MILLION SERIES C ROUND Fundraising to Enable Sports-First, Live Streaming TV Service to Invest in Additional Content, Engineering Talent and Expanded Marketing Efforts Round Led by Northzone, along with Investments from 21st Century Fox, Scripps Networks Interactive and Sky NEW YORK – June 19, 2017 – fuboTV ( fubo.tv ), the leading sports-first streaming TV service in the U.S., today announced it raised an additional $55 million (U.S. dollars). The Series C round was led by leading Europe and New York-based VC fund Northzone , which will take a board position at the company. Also participating in the round are 21st Century Fox and Sky – both previously part of fuboTV’s Series B round – and Scripps Networks Interactive . The total investment raised to date by fuboTV is now more than $75 million. Launched in January 2015 as a streaming soccer service, fuboTV has evolved into one of the top virtual MVPDs in the U.S., bringing subscribers access to dozens of sports, entertainment, and news channels. The company launched its expanded “ Fubo Premier ” entry-level bundle in April 2017 with a line-up of 55-plus channels, including 31 that feature sports content – more than any competitor’s similar package. This live streaming TV line-up"
+    }
+  ],
+  "findings": {
+    "emails": [
+      {
+        "value": "hello@northzone.com",
+        "evidenceId": "check-email-37e100c9b1"
+      }
+    ],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=2",
+        "evidenceId": "check-route-d86ce8e4b9"
+      },
+      {
+        "value": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=1",
+        "evidenceId": "check-route-2957a863b3"
+      },
+      {
+        "value": "https://northzone.com/insights/tobii-gaze-application-wins-microsoft-award?e99d84d8_page=3",
+        "evidenceId": "check-route-3d90ad871d"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://northzone.com/",
+        "evidenceId": "check-route-0d637d9a71"
+      }
+    ],
+    "applicationsOpen": [],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [],
+    "announcedIntake": [],
+    "cohortStarts": [],
+    "durationWeeks": [],
+    "format": [],
+    "location": [],
+    "selectivity": [],
+    "dealText": [],
+    "dealComponents": [],
+    "portfolioPages": [
+      {
+        "value": "https://northzone.com/portfolio",
+        "evidenceId": "check-portfolio-1f1f882421"
+      }
+    ],
+    "name": [
+      {
+        "value": "Northzone",
+        "evidenceId": "check-name-6186669f26"
+      }
+    ],
+    "examplePages": []
+  }
+}

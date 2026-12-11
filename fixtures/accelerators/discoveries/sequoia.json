@@ -1,0 +1,54 @@
+{
+  "programId": "sequoia",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://jobs.sequoiacap.com/jobs",
+      "page": "portfolio",
+      "anchor": "Find Jobs at Sequoia Companies",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://sequoiacap.com/article/lightstep-and-future-of-application-management",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://sequoiacap.com/article/open-source-fellowship-applications",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://sequoiacap.com/article/partnering-with-deno-application-development-for-the-modern-web",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://sequoiacap.com/our-companies",
+      "page": "portfolio",
+      "anchor": "our companies",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://sequoiacap.com/our-companies?spotlight=no",
+      "page": "portfolio",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

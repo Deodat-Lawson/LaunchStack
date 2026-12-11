@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import type { RunStatus, RunStep, RunSummary } from "../types";
 import type { FitAssessmentV1, FitFreshness, ProgramFit } from "./fit";
 
 export const IdSchema = z.string().trim().min(1).max(64);
@@ -181,17 +180,31 @@ export interface HomeResponse {
     programs: ProgramView[];
     profileReady: boolean;
     canEdit: boolean;
-    /** Credits per Program scored; a run's estimate and debit are count × this rate. */
-    costs: { matchPerProgram: number };
 }
+
+/** How a scoring run reads on screen; the scheduler's own statuses are mapped onto these. */
+export type RunViewStatus = "queued" | "running" | "completed" | "partial" | "failed" | "cancelled";
+
+/** What a finished scoring run reports, counted in Programs. */
+export interface RunViewSummary {
+    /** Saved with a fresh result. */
+    scored: number;
+    /** The model could not assess them validly; their previous results were kept. */
+    notAssessed: number;
+    /** In a batch that failed or never ran; their previous results were kept. */
+    unscored: number;
+}
+
 export interface RunView {
     id: string;
-    kind: "programs";
-    status: RunStatus;
-    steps: RunStep[];
-    summary: RunSummary | null;
-    error: string | null;
-    creditsUsed: number;
+    status: RunViewStatus;
+    /** Programs the run was asked to score. */
+    programs: number;
+    /** Batches of Programs: those that have finished, and all of them. */
+    progress: { done: number; total: number };
+    summary: RunViewSummary | null;
+    /** Why the run did not finish cleanly, as the scheduler recorded it (`access_revoked`, …). */
+    errorCode: string | null;
     createdAt: string;
     startedAt: string | null;
     completedAt: string | null;

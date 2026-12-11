@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "htgf",
+  "name": "High-Tech Gründerfonds",
+  "logo": {
+    "path": "/accelerators/logos/htgf.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.htgf.de/en/venture-capital-investor-2/",
+  "applyUrl": "https://www.htgf.de/en/venture-capital-investor-2/",
+  "description": {
+    "text": "We are Germany’s most active VC investor, funding deep-tech, life sciences and digital tech companies that secure technological sovereignty and build industrial strength.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We invest in tech founders building tomorrow’s technologies – Deep Tech, Life Sciences, Digital Tech. As a Multi-Stage VC Platform, we back them from Pre-Seed to Growth: with capital, network, and the conviction to invest where it’s early, complex, or long-term. Our mission goes beyond any single investment: together, we lay the foundation for a New Wirtschaftswunder – turning German and European innovation into global tech champions.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.htgf.de/en/venture-capital-investor-2/",
+      "title": "High-Tech Gründerfonds — official mark on the retrieved page",
+      "quote": "https://www.htgf.de/wp-content/uploads/2026/07/HTGF_Logo_696sq.jpg",
+      "checkedAt": "2026-11-14T20:38:33.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.htgf.de/en/venture-capital-investor-2/",
+      "title": "High-Tech Gründerfonds — visible page text",
+      "quote": "HTGF | Multi-Stage-VC Platform for Tech Startups | High-Tech Gründerfonds Skip to content Portfolio Investors Team News & Events Login My pitch Deutsch English Portfolio Investors Team News & Events Metanavigation About us Career Portfolio Jobs ESG Contact Login We believe in tech. We invest in people . Backing tech founders, building the future, early on. Europe’s Multi-Stage VC Platform for Tech Founders We invest in tech founders building tomorrow’s technologies – Deep Tech, Life Sciences, Digital Tech. As a Multi-Stage VC Platform, we back them from Pre-Seed to Growth: with capital, network, and the conviction to invest where it’s early, complex, or long-term. Our mission goes beyond any single investment: together, we lay the foundation for a New Wirtschaftswunder – turning German and European innovation into global tech champions. about us Igniting a New Wirtschaftswunder learn more The latest at a glance go to news Last update 17 hours ago zum Artikel News 9 November 2026 Where venture capital can fix Europe’s grid: HTGF and Vireo publish The European Grid Deep Dive News 9 November 2026 Where venture capital can fix Europe’s grid: HTGF and Vireo publish The European Grid Deep Dive zum Artikel News 15 October 2026 Rabot Energy raises $50M: Turning millions of households into a virtual power plant News 15 October 2026 Rabot Energy raises $50M: Turning millions of",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

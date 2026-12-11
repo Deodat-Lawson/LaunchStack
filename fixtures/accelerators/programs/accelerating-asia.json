@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "accelerating-asia",
+  "name": "Accelerating Asia",
+  "logo": {
+    "path": "/accelerators/logos/accelerating-asia.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.acceleratingasia.com/",
+  "applyUrl": "https://www.acceleratingasia.com/",
+  "description": {
+    "text": "Accelerating Asia Ventures is the leading early-stage venture capital accelerator in Southeast Asia and South Asia with a focus on pre-Series A startups.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We find high-potential founders in Southeast and South Asia—the ones with real traction and grit, but without the traditional background. Through our accelerator, we provide the capital, credibility, and hands-on partnership they need to get to the next level.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.acceleratingasia.com/",
+      "title": "Accelerating Asia — official mark on the retrieved page",
+      "quote": "https://images.squarespace-cdn.com/content/v1/66a224e901a5112a9af956e1/16479261-3499-49e6-b47c-050666dfecfa/Menu_Logo_AcceleratingAsiaVentures-min.png?format=1500w",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.acceleratingasia.com/",
+      "title": "Accelerating Asia — visible page text",
+      "quote": "Asia's early stage accelerator VC fund that invests in high growth startups . Accelerating Asia exists to back the undiscovered. We find high-potential founders in Southeast and South Asia—the ones with real traction and grit, but without the traditional background. Through our accelerator, we provide the capital, credibility, and hands-on partnership they need to get to the next level. For our investor partners, we offer a trusted, systematic way to access and meaningfully engage with the future of innovation in the world's most dynamic markets. Aunkur (iPage) is an AI-powered data mining company, providing farm analytics and linkage for small farmers and ecosystem actors in the agricultural industry. view portfolio ByteGenie helps hospitality companies increase sales revenue & cut procurement costs with our AI agent that can do the work of an entire data team. View Portfolio",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

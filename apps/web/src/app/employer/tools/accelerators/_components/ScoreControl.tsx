@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, Loader2, Sparkles } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 
 import { MAX_PROGRAMS_PER_RUN } from "@launchstack/pipelines/accelerators/fit";
@@ -33,13 +33,11 @@ export function chosenPrograms(visible: readonly ProgramView[], scope: Scope, to
  * Starts scoring for a user-chosen set: the top N of the list as currently filtered
  * and sorted, or everything filtered. Chosen Programs whose saved result is still
  * current are skipped unless the user asks to re-score them (the server applies the
- * same rule), so the button's count and credits are exactly what the run sends and
- * debits (per Program scored).
+ * same rule), so the button's count is exactly what the run grades.
  */
 export function ScoreControl({ visible }: { visible: readonly ProgramView[] }) {
     const t = useTranslations("accelerators.scoring");
     const tc = useTranslations("accelerators");
-    const format = useFormatter();
     const errorText = useErrorText();
     const { home, runBusy, match } = useAccelerators();
     const [scope, setScope] = useState<Scope>("top");
@@ -57,12 +55,10 @@ export function ScoreControl({ visible }: { visible: readonly ProgramView[] }) {
         .filter(view => rescore || view.freshness.status !== "current")
         .map(view => view.program.id);
     const skipped = chosen.length - ids.length;
-    const rate = home.costs.matchPerProgram;
-    const credits = format.number(ids.length * rate);
     const allCurrent = chosen.length > 0 && ids.length === 0;
     const label = allCurrent
         ? t("allCurrentShort", { count: chosen.length })
-        : t("button", { count: ids.length, credits });
+        : t("button", { count: ids.length });
     // Reasons that leave nothing to choose. "All current" is not one: the options
     // stay open so re-scoring can be turned on.
     const reason = !home.canEdit
@@ -189,11 +185,7 @@ export function ScoreControl({ visible }: { visible: readonly ProgramView[] }) {
                         </p>
                     ) : (
                         <p className="text-ink font-medium tabular-nums">
-                            {t("estimate", {
-                                count: ids.length,
-                                rate: format.number(rate),
-                                credits,
-                            })}
+                            {t("count", { count: ids.length })}
                         </p>
                     )}
                     {skipped > 0 && !allCurrent && (
@@ -202,7 +194,7 @@ export function ScoreControl({ visible }: { visible: readonly ProgramView[] }) {
                     {capped && (
                         <p className="text-warn">{t("capped", { max: MAX_PROGRAMS_PER_RUN })}</p>
                     )}
-                    <p className="text-ink-3 leading-relaxed">{t("estimateHint")}</p>
+                    <p className="text-ink-3 leading-relaxed">{t("backgroundHint")}</p>
                 </div>
                 {failure != null && (
                     <p role="alert" className="text-danger text-xs">

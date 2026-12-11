@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "microsoft-for-startups",
+  "name": "Microsoft for Startups",
+  "logo": {
+    "path": "/accelerators/logos/microsoft-for-startups.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.microsoft.com/en-us/startups",
+  "applyUrl": "https://www.microsoft.com/en-us/startups",
+  "description": {
+    "text": "Build fast, scale smart, and sell more with the cutting-edge AI, global customer experience, and deep enterprise experience of Microsoft. Get started today.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Take your startup further with Imagine Cup, Microsoft’s annual startup competition",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.microsoft.com/en-us/startups",
+      "title": "Microsoft for Startups — official mark on the retrieved page",
+      "quote": "https://www.microsoft.com/favicon.ico?v2",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.microsoft.com/en-us/startups",
+      "title": "Microsoft for Startups — visible page text",
+      "quote": "Microsoft for Startups | Microsoft This is the Trace Id: 7b28b14afa6f121ef4da65fa2652218d Skip to main content Microsoft for Startups Support Blog Success Stories Enterprise Readiness Investor information Startups hub Set up your Azure account Best ways to use Startup credits Introduction to Azure Build applications with Azure Azure documentation Microsoft Developer AI learning hub Microsoft Foundry Discord community Get started Sign in Microsoft 365 Azure Copilot Windows Surface XBOX Deals Small Business Support Windows Apps Outlook OneDrive Microsoft Teams OneNote Microsoft Edge Moving from Skype to Teams Computers Shop XBOX Accessories VR & mixed reality Certified Refurbished Trade-in for cash XBOX Game Pass Ultimate PC Game Pass XBOX games PC games Microsoft AI Microsoft Security Dynamics 365 Microsoft 365 for business Microsoft Power Platform Windows 365 Small Business Digital Sovereignty Azure Microsoft Developer Microsoft Learn Support for AI marketplace apps Microsoft Tech Community Microsoft Marketplace Software companies Visual Studio Microsoft Rewards Free downloads & security Education Gift cards Licensing Unlocked stories View Sitemap Take your startup further with Imagine Cup, Microsoft’s annual startup competition Apply today Build fast, scale smart, and sell more with Microsoft Access up to $150K USD in Startup credits to build, test, and scale on Azure with",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

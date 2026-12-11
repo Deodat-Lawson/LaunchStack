@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "mesh",
+  "name": "Mesh",
+  "logo": {
+    "path": "/accelerators/logos/mesh.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://meshcommunity.com/",
+  "applyUrl": "https://meshcommunity.com/",
+  "description": {
+    "text": "From Key Nordic cities, our community supports every stage of the entrepreneurial journey, from startups to international success.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "From Key Nordic cities, our community supports every stage of the entrepreneurial journey, from startups to international success.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://meshcommunity.com/",
+      "title": "Mesh — official mark on the retrieved page",
+      "quote": "https://meshcommunity.com/wp-content/uploads/2020/05/Mesh_Community_logo_black_RGB.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://meshcommunity.com/",
+      "title": "Mesh — visible page text",
+      "quote": "Mesh Community - Mesh Community Skip to main content Menu Press enter to begin your search Search Close Search From Key Nordic cities, our community supports every stage of the entrepreneurial journey, from startups to international success. Our Nordic locations Explore program From key Nordic cities, our community supports every stage of the entrepreneurial journey, from startups to international success. With more than 5.000 members and over 100.000 annual users, we are one of the largest startup communities in the Nordic region. Our goal is to create the best startup locations, valuable recruiting and funding services to accelerate the Nordic startup scene.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

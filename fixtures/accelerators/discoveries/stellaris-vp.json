@@ -1,0 +1,78 @@
+{
+  "programId": "stellaris-vp",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://www.stellarisvp.com/blog/accelerating-ai-adoption-in-radiology-our-investment-in-carpl",
+      "page": "terms",
+      "anchor": "Why we invested",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.stellarisvp.com/blog/building-the-next-generation-tricentis-thesis-on-packaged-application-testing",
+      "page": "application",
+      "anchor": "READ MORE",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.stellarisvp.com/blog/catalyzing-indias-move-to-electric---our-investment-in-turno",
+      "page": "terms",
+      "anchor": "Why we invested",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.stellarisvp.com/blog/from-plastic-to-sustainable-alternatives-our-investment-in-cirkla",
+      "page": "terms",
+      "anchor": "READ MORE",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.stellarisvp.com/blog/re-inventing-user-adoption-and-support--our-investment-in-whatfix",
+      "page": "terms",
+      "anchor": "Why we invested",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.stellarisvp.com/blog/revolutionizing-global-content-consumption-with-webcomics-our-investment-in-dashtoon",
+      "page": "terms",
+      "anchor": "Why we invested",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.stellarisvp.com/blog/spectrum-is-just-the-start-how-5g-will-enable-a-wave-of-new-applications",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.stellarisvp.com/blog/the-future-of-micro-drama-in-india-our-investment-in-flick-tv",
+      "page": "terms",
+      "anchor": "READ MORE",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.stellarisvp.com/portfolio",
+      "page": "portfolio",
+      "anchor": "Portfolio",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

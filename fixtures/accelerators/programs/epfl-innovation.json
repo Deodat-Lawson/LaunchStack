@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "epfl-innovation",
+  "name": "EPFL Innovation Park",
+  "logo": {
+    "path": "/accelerators/logos/epfl-innovation.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.epfl-innovationpark.ch/",
+  "applyUrl": "https://www.epfl-innovationpark.ch/",
+  "description": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.epfl-innovationpark.ch/",
+      "title": "EPFL Innovation Park — official mark on the retrieved page",
+      "quote": "https://www.epfl-innovationpark.ch/favicon.ico",
+      "checkedAt": "2026-11-10T03:20:32.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.epfl-innovationpark.ch/",
+      "title": "EPFL Innovation Park — visible page text",
+      "quote": "EPFL Innovation Park - Home Startups Corporates Community Societal Impact About Startups Offers & Services Incubating & hosting Acceleration Coaching Partnering Funding Related content Success stories Events News Corporates Collaboration & hosting Partnering Access to startups Related content Company list Events News Community Companies Locations Working here Events News Success stories Societal Impact Our commitment Walk the talk Get inspired Related content Mission Events News About Mission Who we are Related content Events News Jobs Login Jobs Login   Menu Offers & Services Incubating & hosting Acceleration Coaching Partnering Funding Related content Companies Success stories Events News Corporates Collaboration & hosting Partnering Access to startups Related content Companies Events News Community Companies Locations Working here Events News Success stories Societal Impact Our commitment Walk the talk Get inspired Related content Mission Events News About Mission Who we are Related content Events News Vibrant, deep tech hub at the core of the EPFL Campus, one of Europe’s most cosmopolitan science and engineering universities. A springboard for your high-tech enterprise. · In the spotlight · In the spotlight · In the spotlight · In the spotlight · In the spotlight · In the spotlight · In the spotlight Services for Startups /startups/incubating-hosting Incubating & hosting",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

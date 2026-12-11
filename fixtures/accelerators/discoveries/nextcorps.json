@@ -1,0 +1,166 @@
+{
+  "programId": "nextcorps",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://nextcorps.org/10-winners-selected-luminate-accelerator/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/9-tips-about-trade-shows-and-how-to-maximize-your-attendance/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/about-us/",
+      "page": "details",
+      "anchor": "About Us",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/application-deadline-approaching-for-startups-to-participate-in-luminate-ny-competition-and-business-accelerator/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/apply-to-nextcorps/",
+      "page": "application",
+      "anchor": "Apply",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/empire-state-development-announces-10-finalists-selected-to-take-part-in-round-iii-of-luminate-ny-accelerator-competition/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/empire-state-development-announces-10-startups-selected-to-take-part-in-cohort-ii-of-luminate-ny/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/empire-state-development-announces-round-seven-winners-of-luminate-ny-accelerator-competition/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/from-prototype-to-profits-nextcorps-opens-applications-for-free-hardware-manufacturing-accelerator/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/good-video-marketing-is-about-the-plan-not-the-production/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/governor-cuomo-announces-15-million-in-funding-for-the-luminate-ny-accelerator-competition-in-rochester/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/governor-cuomo-announces-applications-are-now-being-accepted-for-round-ii-of-luminate-ny/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/governor-cuomo-announces-round-3-winners-of-luminate-ny-accelerator-competition-in-rochester/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/governor-hochul-announces-round-4-winners-of-luminate-ny-accelerator-competition/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/hardware-scaleup-celebrates-accomplishments-of-cohort-i-and-ii/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/luminate-accelerator-announces-finalists/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/nextcorps-and-secondmuse-launch-programs-to-help-clean-energy-startups-accelerate-hardware-manufacturing/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/nextcorps-embark-accelerator-positions-rochester-as-a-no-code-software-development-hub/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/venture-for-climatetech-opens-application-period/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://nextcorps.org/your-startups-codebase-has-rules-what-founders-should-know-about-software-licensing/",
+      "page": "details",
+      "anchor": "Read the blog",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

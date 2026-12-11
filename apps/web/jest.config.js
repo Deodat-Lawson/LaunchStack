@@ -67,6 +67,8 @@ export const config = {
     testEnvironment: "node",
     testRunner: "<rootDir>/jest.runner.mjs",
     setupFiles: ["<rootDir>/jest.setup.ts"],
+    // The standalone build contains another package.json, not another source workspace.
+    modulePathIgnorePatterns: ["<rootDir>/.next/"],
     transform: {
         "^.+\\.(ts|tsx|js|jsx|mjs)$": ["babel-jest", { configFile: "./jest.babel.config.cjs" }],
     },

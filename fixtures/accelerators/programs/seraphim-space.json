@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "seraphim-space",
+  "name": "Seraphim Space",
+  "logo": {
+    "path": "/accelerators/logos/seraphim-space.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://seraphim.vc/",
+  "applyUrl": "https://seraphim.vc/",
+  "description": {
+    "text": "Seraphim backs visionary space entrepreneurs, offering funding, expertise and global reach to accelerate science fiction into science fact.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "For visionary space entrepreneurs providing them the backing to achieve escape velocity",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://seraphim.vc/",
+      "title": "Seraphim Space — official mark on the retrieved page",
+      "quote": "https://seraphim.vc/wp-content/themes/seraphimvc/src/images/logo.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://seraphim.vc/",
+      "title": "Seraphim Space — visible page text",
+      "quote": "Investing in SpaceTech Startups | Seraphim Where are you visiting seraphim.vc from? UK/rest of World USA The world’s greatest problems propel everything we do. Seraphim is the global leader in SpaceTech investment. We endlessly explore the ecosystem to discover and invest in the brightest minds and smartest ideas which will provide trailblazing, high-value solutions that disrupt, transform and improve life as we know it. Accelerating humanity’s next giant leap by transforming science fiction into science fact. For visionary space entrepreneurs providing them the backing to achieve escape velocity Across the Seraphim Space investment funds, Seraphim Academy and Seraphim Space Investment Trust, we are the first organisation to support space entrepreneurship from inception to exit. We are the industry leaders. Wherever you are in your journey we provide the capital, expertise, and global partners to realise the boldest visions. Our entrepreneurs are charting a course to a better future on Earth",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

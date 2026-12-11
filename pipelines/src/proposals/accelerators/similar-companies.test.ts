@@ -111,6 +111,13 @@ describe("application text", () => {
         ]);
     });
 
+    it("ignores a blank known prompt instead of searching for it forever", () => {
+        const window = ["Where do you live now?", "Seattle, USA"].join("\n");
+        expect(segmentApplication(window, ["", "  "])).toEqual([
+            { question: "Where do you live now?", answer: "Seattle, USA" },
+        ]);
+    });
+
     it("treats instructions and bracketed questions as prompts but not answers that open with If", () => {
         const window = [
             "Where do you live now?",

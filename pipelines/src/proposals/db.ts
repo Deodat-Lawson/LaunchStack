@@ -27,7 +27,7 @@ import {
     type ProposalRunRow,
     type ProposalSectionRow,
 } from "./schema";
-import { SourceProvenanceSchema } from "./types";
+import { RUN_KINDS, RunKindSchema, SourceProvenanceSchema } from "./types";
 import type {
     ApplicationRecord,
     ApplicationStatus,
@@ -168,6 +168,25 @@ function toRun(row: ProposalRunRow): RunRecord {
 }
 
 const newId = () => randomUUID();
+
+/** Child IDs never bypass the grant parent's company and vertical boundary. */
+function grantSectionCondition(companyId: bigint) {
+    return sql`exists (select 1 from ${proposalApplications}
+        where ${proposalApplications.id} = ${proposalSections.applicationId}
+        and ${proposalApplications.companyId} = ${companyId}
+        and ${proposalApplications.kind} = 'grant')`;
+}
+
+/** Runs without a parent are grant searches only when their kind is also a grant kind. */
+function grantRunCondition(companyId: bigint) {
+    return and(
+        inArray(proposalRuns.kind, RUN_KINDS),
+        sql`(${proposalRuns.applicationId} is null or exists (select 1 from ${proposalApplications}
+            where ${proposalApplications.id} = ${proposalRuns.applicationId}
+            and ${proposalApplications.companyId} = ${companyId}
+            and ${proposalApplications.kind} = 'grant'))`
+    );
+}
 
 // ─── Profile ─────────────────────────────────────────────────────────────────
 
@@ -419,6 +438,7 @@ export async function createApplication(input: CreateApplicationInput): Promise<
     await db.insert(proposalApplications).values({
         id,
         companyId: input.companyId,
+        kind: "grant",
         opportunityId: input.opportunityId,
         title: input.title.slice(0, 512),
         funder: input.funder?.slice(0, 256) ?? null,
@@ -444,7 +464,13 @@ export async function getApplication(
     const [row] = await getDb()
         .select()
         .from(proposalApplications)
-        .where(and(eq(proposalApplications.id, id), eq(proposalApplications.companyId, companyId)))
+        .where(
+            and(
+                eq(proposalApplications.id, id),
+                eq(proposalApplications.companyId, companyId),
+                eq(proposalApplications.kind, "grant")
+            )
+        )
         .limit(1);
     return row ? toApplication(row) : null;
 }
@@ -456,7 +482,12 @@ export async function listApplications(
     const rows = await getDb()
         .select()
         .from(proposalApplications)
-        .where(eq(proposalApplications.companyId, companyId))
+        .where(
+            and(
+                eq(proposalApplications.companyId, companyId),
+                eq(proposalApplications.kind, "grant")
+            )
+        )
         .orderBy(desc(proposalApplications.updatedAt), desc(proposalApplications.createdAt))
         .limit(options.limit ?? 200);
     return rows.map(toApplication);
@@ -509,7 +540,11 @@ export async function updateApplication(
             .update(proposalApplications)
             .set(set)
             .where(
-                and(eq(proposalApplications.id, id), eq(proposalApplications.companyId, companyId))
+                and(
+                    eq(proposalApplications.id, id),
+                    eq(proposalApplications.companyId, companyId),
+                    eq(proposalApplications.kind, "grant")
+                )
             );
     }
     return getApplication(id, companyId);
@@ -518,7 +553,13 @@ export async function updateApplication(
 export async function deleteApplication(companyId: bigint, id: string): Promise<boolean> {
     const deleted = await getDb()
         .delete(proposalApplications)
-        .where(and(eq(proposalApplications.id, id), eq(proposalApplications.companyId, companyId)))
+        .where(
+            and(
+                eq(proposalApplications.id, id),
+                eq(proposalApplications.companyId, companyId),
+                eq(proposalApplications.kind, "grant")
+            )
+        )
         .returning({ id: proposalApplications.id });
     return deleted.length > 0;
 }
@@ -535,7 +576,8 @@ export async function listSections(
         .where(
             and(
                 eq(proposalSections.companyId, companyId),
-                eq(proposalSections.applicationId, applicationId)
+                eq(proposalSections.applicationId, applicationId),
+                grantSectionCondition(companyId)
             )
         )
         .orderBy(asc(proposalSections.position));
@@ -546,7 +588,13 @@ export async function getSection(companyId: bigint, id: string): Promise<Section
     const [row] = await getDb()
         .select()
         .from(proposalSections)
-        .where(and(eq(proposalSections.id, id), eq(proposalSections.companyId, companyId)))
+        .where(
+            and(
+                eq(proposalSections.id, id),
+                eq(proposalSections.companyId, companyId),
+                grantSectionCondition(companyId)
+            )
+        )
         .limit(1);
     return row ? toSection(row) : null;
 }
@@ -563,6 +611,12 @@ export async function replaceSections(
     sections: ExtractedSection[]
 ): Promise<SectionRecord[]> {
     const db = getDb();
+    if (!(await getApplication(applicationId, companyId))) {
+        throw Object.assign(new Error("Application not found"), {
+            status: 404,
+            code: "application_not_found",
+        });
+    }
     const existing = await listSections(companyId, applicationId);
     const byKey = new Map(existing.map(s => [s.key, s]));
     const keep = new Set(sections.map(s => s.key));
@@ -629,7 +683,13 @@ export async function updateSection(
         await getDb()
             .update(proposalSections)
             .set(set)
-            .where(and(eq(proposalSections.id, id), eq(proposalSections.companyId, companyId)));
+            .where(
+                and(
+                    eq(proposalSections.id, id),
+                    eq(proposalSections.companyId, companyId),
+                    grantSectionCondition(companyId)
+                )
+            );
     }
     return getSection(companyId, id);
 }
@@ -640,6 +700,12 @@ export async function addSection(
     applicationId: string,
     section: ExtractedSection
 ): Promise<SectionRecord> {
+    if (!(await getApplication(applicationId, companyId))) {
+        throw Object.assign(new Error("Application not found"), {
+            status: 404,
+            code: "application_not_found",
+        });
+    }
     const existing = await listSections(companyId, applicationId);
     const id = newId();
     await getDb().insert(proposalSections).values({
@@ -662,7 +728,13 @@ export async function addSection(
 export async function deleteSection(companyId: bigint, id: string): Promise<boolean> {
     const deleted = await getDb()
         .delete(proposalSections)
-        .where(and(eq(proposalSections.id, id), eq(proposalSections.companyId, companyId)))
+        .where(
+            and(
+                eq(proposalSections.id, id),
+                eq(proposalSections.companyId, companyId),
+                grantSectionCondition(companyId)
+            )
+        )
         .returning({ id: proposalSections.id });
     return deleted.length > 0;
 }
@@ -711,6 +783,15 @@ export async function createLibraryItem(input: {
     sourceApplicationId: string | null;
     sourceSectionKey: string | null;
 }): Promise<LibraryItemRecord> {
+    if (
+        input.sourceApplicationId &&
+        !(await getApplication(input.sourceApplicationId, input.companyId))
+    ) {
+        throw Object.assign(new Error("Application not found"), {
+            status: 404,
+            code: "application_not_found",
+        });
+    }
     const id = newId();
     await getDb()
         .insert(proposalLibraryItems)
@@ -811,7 +892,8 @@ async function expireRuns(companyId: bigint, id?: string): Promise<void> {
                 eq(proposalRuns.companyId, companyId),
                 id !== undefined ? eq(proposalRuns.id, id) : undefined,
                 eq(proposalRuns.status, "running"),
-                expiredRunCondition
+                expiredRunCondition,
+                grantRunCondition(companyId)
             )
         );
 }
@@ -824,8 +906,36 @@ export async function createRun(input: {
     input: RunInput;
     steps: RunStep[];
 }): Promise<RunRecord> {
+    if (
+        !RunKindSchema.safeParse(input.kind).success ||
+        (input.input.applicationId !== undefined &&
+            input.input.applicationId !== input.applicationId)
+    ) {
+        throw Object.assign(new Error("Run input does not match its kind and Application"), {
+            status: 400,
+            code: "invalid_run_input",
+        });
+    }
+    if (input.applicationId) {
+        const [parent] = await getDb()
+            .select({ id: proposalApplications.id })
+            .from(proposalApplications)
+            .where(
+                and(
+                    eq(proposalApplications.id, input.applicationId),
+                    eq(proposalApplications.companyId, input.companyId),
+                    eq(proposalApplications.kind, "grant")
+                )
+            )
+            .limit(1);
+        if (!parent)
+            throw Object.assign(new Error("Application not found"), {
+                status: 404,
+                code: "application_not_found",
+            });
+    }
     const id = newId();
-    await getDb().insert(proposalRuns).values({
+    const values: typeof proposalRuns.$inferInsert = {
         id,
         companyId: input.companyId,
         kind: input.kind,
@@ -835,7 +945,8 @@ export async function createRun(input: {
         input: input.input,
         steps: input.steps,
         creditsUsed: 0,
-    });
+    };
+    await getDb().insert(proposalRuns).values(values);
     const created = await getRun(id, input.companyId);
     if (!created) throw new Error("Run vanished after insert");
     return created;
@@ -846,7 +957,13 @@ export async function getRun(id: string, companyId: bigint): Promise<RunRecord |
     const [row] = await getDb()
         .select()
         .from(proposalRuns)
-        .where(and(eq(proposalRuns.id, id), eq(proposalRuns.companyId, companyId)))
+        .where(
+            and(
+                eq(proposalRuns.id, id),
+                eq(proposalRuns.companyId, companyId),
+                grantRunCondition(companyId)
+            )
+        )
         .limit(1);
     return row ? toRun(row) : null;
 }
@@ -856,12 +973,11 @@ export async function listRuns(
     options: { applicationId?: string; limit?: number } = {}
 ): Promise<RunRecord[]> {
     await expireRuns(companyId);
-    const where = options.applicationId
-        ? and(
-              eq(proposalRuns.companyId, companyId),
-              eq(proposalRuns.applicationId, options.applicationId)
-          )
-        : eq(proposalRuns.companyId, companyId);
+    const where = and(
+        eq(proposalRuns.companyId, companyId),
+        options.applicationId ? eq(proposalRuns.applicationId, options.applicationId) : undefined,
+        grantRunCondition(companyId)
+    );
     const rows = await getDb()
         .select()
         .from(proposalRuns)
@@ -880,7 +996,8 @@ export async function findLiveRun(companyId: bigint): Promise<RunRecord | null> 
         .where(
             and(
                 eq(proposalRuns.companyId, companyId),
-                inArray(proposalRuns.status, ["queued", "running"])
+                inArray(proposalRuns.status, ["queued", "running"]),
+                grantRunCondition(companyId)
             )
         )
         .orderBy(desc(proposalRuns.createdAt))
@@ -898,7 +1015,8 @@ export async function claimRun(companyId: bigint, id: string): Promise<RunRecord
             and(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
-                eq(proposalRuns.status, "queued")
+                eq(proposalRuns.status, "queued"),
+                grantRunCondition(companyId)
             )
         )
         .returning();
@@ -915,7 +1033,8 @@ export async function isRunActive(companyId: bigint, id: string): Promise<boolea
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
                 eq(proposalRuns.status, "running"),
-                freshRunCondition
+                freshRunCondition,
+                grantRunCondition(companyId)
             )
         )
         .limit(1);
@@ -936,7 +1055,8 @@ export async function updateRunSteps(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
                 eq(proposalRuns.status, "running"),
-                freshRunCondition
+                freshRunCondition,
+                grantRunCondition(companyId)
             )
         )
         .returning({ id: proposalRuns.id });
@@ -958,7 +1078,13 @@ export async function completeRun(
         const [row] = await tx
             .select()
             .from(proposalRuns)
-            .where(and(eq(proposalRuns.id, id), eq(proposalRuns.companyId, companyId)))
+            .where(
+                and(
+                    eq(proposalRuns.id, id),
+                    eq(proposalRuns.companyId, companyId),
+                    grantRunCondition(companyId)
+                )
+            )
             .for("update");
         if (!row) return null;
         if (row.status !== "running") return toRun(row);
@@ -1001,7 +1127,7 @@ export async function completeRun(
     });
 }
 
-/** Restrict failure to the caller's expected state, without replacing terminal results. */
+/** Restrict failure to the caller's expected state, without replacing terminal runs. */
 export async function failRun(
     companyId: bigint,
     id: string,
@@ -1024,7 +1150,8 @@ export async function failRun(
             and(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
-                eq(proposalRuns.status, expectedStatus)
+                eq(proposalRuns.status, expectedStatus),
+                grantRunCondition(companyId)
             )
         )
         .returning();
@@ -1034,7 +1161,13 @@ export async function failRun(
 export async function deleteRun(companyId: bigint, id: string): Promise<boolean> {
     const deleted = await getDb()
         .delete(proposalRuns)
-        .where(and(eq(proposalRuns.id, id), eq(proposalRuns.companyId, companyId)))
+        .where(
+            and(
+                eq(proposalRuns.id, id),
+                eq(proposalRuns.companyId, companyId),
+                grantRunCondition(companyId)
+            )
+        )
         .returning({ id: proposalRuns.id });
     return deleted.length > 0;
 }

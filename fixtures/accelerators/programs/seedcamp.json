@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "seedcamp",
+  "name": "Seedcamp",
+  "logo": {
+    "path": "/accelerators/logos/seedcamp.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://seedcamp.com/",
+  "applyUrl": "https://seedcamp.com/",
+  "description": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://seedcamp.com/",
+      "title": "Seedcamp — official mark on the retrieved page",
+      "quote": "https://seedcamp.com/wp-content/themes/seedcamp/img/framework/footer-logo.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://seedcamp.com/",
+      "title": "Seedcamp — visible page text",
+      "quote": "Bioorbit Unfiltered advice • Unwavering support • Unrivalled network • 'Seedcamp believed in Synthesia when everyone else thought we were crazy. Their early support provided us with the foundation we needed to turn our vision into reality. Over the past six years, they’ve been a fantastic partner, helping us get to where we are today with the support of both their internal team and global network.' Victor Riparbelli ~ Co-founder & CEO 'Seedcamp was an instrumental player in helping Revolut grow from a small-time startup into a global banking alternative. Hungry founders with ambitious plans should begin their journey with Seedcamp.' Nikolay Storonsky ~ Co-founder & CEO 'Seedcamp took a chance on us back in 2015 when we were a team of just ten people in Romania. I trust the Seedcamp team implicitly when it comes to uncovering and investing in new categories and Europe’s future leaders and am delighted to support the next generation of entrepreneurial talent to come out of Seedcamp.' Daniel Dines ~ Co-founder & CEO ‘Seedcamp was an invaluable stepping stone for Wise and provided us with the foundations to build the company we are today. For any startup looking to build something truly awesome, Seedcamp is the place to start’ Taavet Hinrikus ~ Chairman, Wise Pelagon emerges from stealth bringing physical AI to critical maritime infrastructure News & Views 02.11.2026 News Pelagon e",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

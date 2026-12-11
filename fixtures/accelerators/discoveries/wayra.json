@@ -1,0 +1,38 @@
+{
+  "programId": "wayra",
+  "checkedAt": "2026-11-14T19:43:41.000Z",
+  "pages": [
+    {
+      "url": "https://wayra.com/about-us",
+      "page": "details",
+      "anchor": "About us",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://wayra.com/investment",
+      "page": "terms",
+      "anchor": "investment",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://wayra.com/news/sycai-medical-to-develop-the-hospital-pilot-of-the-accion-programme-by-astrazeneca-wayra-and-kunsen",
+      "page": "details",
+      "anchor": "Read more",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.activationprogramme.wayra.com/",
+      "page": "details",
+      "anchor": "Activation Programme",
+      "fetched": false,
+      "blocked": "robots",
+      "origin": "official"
+    }
+  ]
+}

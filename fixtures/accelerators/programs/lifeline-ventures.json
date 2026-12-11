@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "lifeline-ventures",
+  "name": "Lifeline Ventures",
+  "logo": {
+    "path": "/accelerators/logos/lifeline-ventures.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.lifelineventures.com/",
+  "applyUrl": "https://www.lifelineventures.com/",
+  "description": {
+    "text": "We are a sector agnostic early-stage (pre-seed and seed) investor that wants to partner with founders from the very beginning of their journey and support them throughout their growth. Our team has global experience in building and scaling companies both as founders and in various CxO roles.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We are a sector agnostic early-stage (pre-seed and seed) investor that wants to partner with founders from the very beginning of their journey and support them throughout their growth. Our team has global experience in building and scaling companies both as founders and in various CxO roles.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.lifelineventures.com/",
+      "title": "Lifeline Ventures — official mark on the retrieved page",
+      "quote": "https://www.lifelineventures.com/apple-touch-icon.png",
+      "checkedAt": "2026-11-10T03:18:18.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.lifelineventures.com/",
+      "title": "Lifeline Ventures — visible page text",
+      "quote": "Lifeline Ventures | Supporting resilient founders Lifeline Ventures Menu founders Our goal is to be the first person the entrepreneur reaches out to in times of trouble and joy. We invest in ambitious and determined teams that can one day become industry leaders. We are a sector agnostic early-stage (pre-seed and seed) investor that wants to partner with founders from the very beginning of their journey and support them throughout their growth. Our team has global experience in building and scaling companies both as founders and in various CxO roles. Founders: Ruben Bryon Aashish Sah Suman Kundu Erkki Soininen Seed round Founders: Aashish Sah, Suman Kundu, Erkki Soininen Markku Räsänen, Severi Tikkala, Esko Vähämäki Seed round",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

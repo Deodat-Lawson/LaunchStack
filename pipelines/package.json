@@ -56,6 +56,7 @@
     "./distribution/stages": "./src/distribution/stages.ts",
     "./distribution/locate": "./src/distribution/locate.ts",
     "./distribution/geocode": "./src/distribution/geocode.ts",
+    "./distribution/company-text": "./src/distribution/company-text.ts",
     "./distribution/pictures": "./src/distribution/pictures.ts",
     "./distribution/draft": "./src/distribution/draft.ts",
     "./proposals": "./src/proposals/index.ts",
@@ -269,6 +270,10 @@
       "./distribution/geocode": {
         "types": "./dist/distribution/geocode.d.ts",
         "default": "./dist/distribution/geocode.js"
+      },
+      "./distribution/company-text": {
+        "types": "./dist/distribution/company-text.d.ts",
+        "default": "./dist/distribution/company-text.js"
       },
       "./distribution/pictures": {
         "types": "./dist/distribution/pictures.d.ts",

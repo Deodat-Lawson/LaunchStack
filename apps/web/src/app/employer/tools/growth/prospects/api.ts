@@ -14,8 +14,9 @@
  */
 
 import type { Copy } from "~/i18n/copy";
+import type { RunSize } from "~/lib/prospects/run-size";
 
-export type { Copy };
+export type { Copy, RunSize };
 
 export type SalesStage =
     | "lead"
@@ -28,7 +29,12 @@ export type SalesStage =
     | "lost"
     | "nurture";
 
-export type EmailStatusKind = "verified" | "found" | "generic" | "guess";
+/**
+ * How far a person can be emailed. `none`: research found the person (a
+ * decision maker the company's own pages name) but no address yet, so
+ * outreach passes them by.
+ */
+export type EmailStatusKind = "verified" | "found" | "generic" | "guess" | "none";
 
 export type CompaniesView = "all" | "new" | "highfit" | "uncontacted" | "excluded";
 export type CompaniesSort = "fit" | "activity" | "name";
@@ -50,9 +56,11 @@ export interface SegmentSummary {
     counts: SegmentCounts;
     /**
      * What `subtitle` and `headline` are made of, for the screen to word:
-     * each buyer type as a copy, and the ISO country codes.
+     * each buyer type as a copy, and the ISO country codes. `worldwide` is
+     * set when the segment has no territory (it looks anywhere), and
+     * `countries` is empty then.
      */
-    words?: { kinds: Copy[]; countries: string[] };
+    words?: { kinds: Copy[]; countries: string[]; worldwide?: boolean };
 }
 
 export interface SegmentField {
@@ -65,7 +73,10 @@ export interface SegmentField {
     labelCopy?: Copy;
     /** One per source, same order. */
     sourcesCopy?: Copy[];
-    /** A worded value (never on an editable field): one copy, or one per list item. */
+    /**
+     * A worded value: one copy, or one per list item. On an editable field
+     * only where the English value reads back as typed (Where's "Worldwide").
+     */
     valueCopy?: Copy | Copy[];
 }
 
@@ -240,12 +251,39 @@ export interface FitBreakdown {
     disqualifiers: string[];
 }
 
+/** A way to reach a company that is not an email address, from its profile. */
+export interface ContactRoute {
+    id: string;
+    /** `phone`: `href` is a `tel:` link; `page`: an https URL to open; `text`: words only. */
+    kind: "phone" | "page" | "text";
+    /** What research called the route ("Phone", "Contact page", "chartering desk"). */
+    label: string;
+    /** The number, address or words as found. */
+    value: string;
+    href: string | null;
+    /** Evidence rows (`EvidenceItem.n`) the route was found in. */
+    cites: number[];
+    /** Set for the routes the site reader names (phone, contact page or form). */
+    labelCopy?: Copy | null;
+}
+
+/** A decision maker known only by title ("Head of Chartering"), with its evidence. */
+export interface DecisionTitle {
+    title: string;
+    cites: number[];
+}
+
 export interface CompanyDetail extends Omit<CompanyRow, "people"> {
     about: Claim[];
     whyFit: Claim[];
     openQuestions: string[];
     signals: Signal[];
     evidence: EvidenceItem[];
+    /** Every route that is not an email: phone numbers, contact pages and forms, named desks. */
+    otherRoutes: ContactRoute[];
+    /** Who would decide, where research found a title and no name (named ones are `people`). */
+    whoDecides: DecisionTitle[];
+    /** Published mailboxes, then decision makers named on the company's own pages (status `none`). */
     people: PersonRow[];
     deal: DealDto;
     fitBreakdown: FitBreakdown | null;
@@ -340,7 +378,11 @@ export interface NewSegmentInput {
     industries: string[];
     /** ISO-3166 alpha-2 codes. */
     countries?: string[];
-    /** Places as people write them: "Baltimore, MD, USA", "Netherlands". */
+    /**
+     * Places as people write them: "Baltimore, MD, USA", "Netherlands", or
+     * "Worldwide" to look anywhere. A place the geocoder cannot find is
+     * refused with 400 and `{ field: "places" }`.
+     */
     places?: string[];
 }
 
@@ -581,7 +623,8 @@ export const prospectsApi = {
     runs: (segmentId: string) =>
         call<{ runs: RunDto[]; nextMode?: NextRunMode }>(`/api/prospects/runs${q({ segmentId })}`),
     run: (id: string) => call<{ run: RunDto }>(`/api/prospects/runs/${id}`),
-    startRun: (segmentId: string, options: { sample?: boolean } = {}) =>
+    /** `size`: how many companies the run shortlists and profiles (25 when absent). */
+    startRun: (segmentId: string, options: { sample?: boolean; size?: RunSize } = {}) =>
         call<{ run: RunDto }>("/api/prospects/runs", {
             method: "POST",
             body: JSON.stringify({ segmentId, ...options }),

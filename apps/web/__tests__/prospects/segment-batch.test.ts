@@ -131,7 +131,8 @@ describe("POST /api/prospects/segments/batch", () => {
             targetTerritories: [{ country: "SG" }, { country: "NL", region: "Rotterdam" }],
             // "Not a fit" where the segment's own field keeps it (patchSegment's disqualifiers).
             constraints: BATCH.notFit,
-            partnerKinds: ["distributor", "retailer", "wholesaler"],
+            // Buyers of what you sell, as a single new segment's.
+            partnerKinds: ["customer"],
             intent: "partners",
             status: "active",
         });

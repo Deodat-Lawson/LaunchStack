@@ -13,7 +13,7 @@ import { prospectsApi, type NewSegmentInput } from "../api";
 import { useProspects } from "../_lib/context";
 import { newSegmentsHref } from "../_lib/newSegments";
 import { PasteBox } from "./PasteBox";
-import { SegmentForm } from "./SegmentForm";
+import { SegmentForm, segmentFieldError, type SegmentFieldError } from "./SegmentForm";
 
 /**
  * Prospects' first screen in a workspace with no segment. It opens on the
@@ -30,19 +30,25 @@ export function SegmentSetup() {
     const { reloadSegments, setSegmentId, startRun } = useProspects();
     const errorText = useErrorText();
     const [busy, setBusy] = useState(false);
+    const [fieldError, setFieldError] = useState<SegmentFieldError | null>(null);
     const [mode, setMode] = useState<"paste" | "form">("paste");
     // What was in the box (and where it came from) when the reader chose the fields.
     const [kept, setKept] = useState<SegmentDraftHandoff | null>(null);
 
     const createAndFind = async (input: NewSegmentInput) => {
         setBusy(true);
+        setFieldError(null);
         try {
             const { segment } = await prospectsApi.createSegment(input);
             await reloadSegments();
             setSegmentId(segment.id);
             await startRun({ segmentId: segment.id });
         } catch (e) {
-            toast.error(errorText(e, t("failed")));
+            // A refused answer ("fda" is not a place) is said under it; anything else in a toast.
+            const message = errorText(e, t("failed"));
+            const refused = segmentFieldError(e, message);
+            if (refused) setFieldError(refused);
+            else toast.error(message);
         } finally {
             setBusy(false);
         }
@@ -59,6 +65,7 @@ export function SegmentSetup() {
                         initial={kept}
                         onFillYourself={next => {
                             setKept(next);
+                            setFieldError(null);
                             setMode("form");
                         }}
                     />
@@ -72,13 +79,18 @@ export function SegmentSetup() {
                         busy={busy}
                         onSubmit={input => void createAndFind(input)}
                         autoFocus
+                        fieldError={fieldError}
                     />
                     <Button
                         type="button"
                         variant="link"
                         size="sm"
                         className="text-brand-ink mt-3 h-auto px-0 text-[13px] font-normal"
-                        onClick={() => setMode("paste")}
+                        onClick={() => {
+                            // A refusal belongs to the form it was said in.
+                            setFieldError(null);
+                            setMode("paste");
+                        }}
                     >
                         {tp("pasteInstead")}
                     </Button>

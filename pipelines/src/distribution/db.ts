@@ -737,6 +737,8 @@ export async function getRelationship(
 
 export interface PartnerListFilters {
     programId?: string;
+    /** Only these relationships (a run's shortlist, say); an empty list matches none. */
+    relationshipIds?: readonly string[];
     stage?: RelationshipStage | RelationshipStage[];
     kind?: PartnerKind;
     country?: string;
@@ -781,6 +783,10 @@ export async function listPartners(
     const db = getDb();
     const conditions = [eq(partnerRelationships.companyId, companyId)];
     if (filters.programId) conditions.push(eq(partnerRelationships.programId, filters.programId));
+    if (filters.relationshipIds) {
+        if (filters.relationshipIds.length === 0) return [];
+        conditions.push(inArray(partnerRelationships.id, [...filters.relationshipIds]));
+    }
     if (filters.stage) {
         const stages = Array.isArray(filters.stage) ? filters.stage : [filters.stage];
         if (stages.length > 0) conditions.push(inArray(partnerRelationships.stage, stages));

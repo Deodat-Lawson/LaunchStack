@@ -18,7 +18,13 @@ import {
     type DossierAgentResult,
     type RecordedEvidence,
 } from "../dossier-agent";
-import { DossierSchema, type Dossier, type EvidenceKind, type PartnerKind } from "../types";
+import {
+    CUSTOMER_KIND,
+    DossierSchema,
+    type Dossier,
+    type EvidenceKind,
+    type PartnerKind,
+} from "../types";
 import { countriesMentioned, countryName } from "./geo";
 import { rankSiteLinks } from "./site-links";
 
@@ -51,6 +57,15 @@ export const GUESSED_PATHS = [
 ] as const;
 
 const EMAIL_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi;
+/**
+ * A phone number in international form ("+65 6221 1234", "+47 (0)22 00 00
+ * 00"). Only with the leading "+": a bare run of digits on a page is as often
+ * a registration number, a date or a price.
+ */
+const PHONE_RE = /\+\d{1,3}(?:[\s.()-]{0,3}\d){6,14}/g;
+/** A page that is the site's contact page, by its address or its title. */
+const CONTACT_PAGE =
+    /contact|kontakt|contacto|contatti|contato|nous-joindre|impressum|get-in-touch|reach-us|お問い合わせ|联系/i;
 const GENERIC_LOCAL =
     /^(info|sales|hello|contact|office|purchasing|einkauf|import|export|mail|team|support|admin|kontakt|verkoop|inkoop|orders?|hi|jobs|careers|press|media)$/i;
 const STAFF_RE =
@@ -88,6 +103,8 @@ const ROLE_RULES: Array<{ role: PartnerKind; re: RegExp }> = [
 export interface ExtractedFacts {
     description: string | null;
     emails: string[];
+    /** International phone numbers, as printed; `fax` when the page labels it a fax. */
+    phones: Array<{ number: string; quote: string; fax: boolean }>;
     staff: { count: number; band: Dossier["sizeBand"]; quote: string } | null;
     certifications: Array<{ name: string; quote: string }>;
     roles: Array<{ role: PartnerKind; quote: string }>;
@@ -178,6 +195,32 @@ function bandFor(count: number): Dossier["sizeBand"] {
     return "large";
 }
 
+/** A number as printed, without a ")" left over from "(+61) 130 …" or trailing separators. */
+function tidyPhone(raw: string): string {
+    let number = raw.trim().replace(/[\s.(-]+$/, "");
+    if (number.includes(")") && !number.includes("(")) number = number.replace(/\)\s*/, " ");
+    return number.replace(/\s{2,}/g, " ");
+}
+
+/**
+ * A number a template or a placeholder prints: the national part all one
+ * digit or ending in seven zeros ("+1 (555) 000-0000", "+44 0000 000000"),
+ * or a North American 555 number.
+ */
+function isPlaceholderPhone(digits: string): boolean {
+    const last7 = digits.slice(-7);
+    if (/^(\d)\1{6}$/.test(last7)) return true;
+    return digits.startsWith("1555") && digits.length === 11;
+}
+
+function pathOf(url: string): string {
+    try {
+        return new URL(url).pathname;
+    } catch {
+        return "";
+    }
+}
+
 /** Pure extraction from a page's text, exported for tests. */
 export function extractFacts(
     page: Pick<ReadablePage, "text" | "title">,
@@ -187,6 +230,19 @@ export function extractFacts(
     const emails = [...new Set([...text.matchAll(EMAIL_RE)].map(m => m[0].toLowerCase()))].filter(
         e => !/\.(png|jpg|jpeg|gif|svg|webp|css|js)$/i.test(e) && !/example\.com$/i.test(e)
     );
+    const phones: ExtractedFacts["phones"] = [];
+    const seenPhone = new Set<string>();
+    for (const m of text.matchAll(PHONE_RE)) {
+        const number = tidyPhone(m[0]);
+        const digits = number.replace(/\D/g, "");
+        if (digits.length < 8 || digits.length > 15 || seenPhone.has(digits)) continue;
+        if (isPlaceholderPhone(digits)) continue;
+        seenPhone.add(digits);
+        // "Fax: +65 …", "F +65 …", "Telefax +49 …": the label just before the number.
+        const before = text.slice(Math.max(0, m.index - 14), m.index);
+        const fax = /(?:\bfax|\btelefax|\bf)\s*[.:]?\s*$/i.test(before);
+        phones.push({ number, quote: snippet(text, m.index, m[0].length, 30), fax });
+    }
     const staffMatch = STAFF_RE.exec(text);
     let staff: ExtractedFacts["staff"] = null;
     if (staffMatch) {
@@ -223,6 +279,7 @@ export function extractFacts(
     return {
         description: firstDescription(text, page.title, orgName),
         emails: emails.slice(0, 6),
+        phones: phones.slice(0, 3),
         staff,
         certifications: certifications.slice(0, 6),
         roles,
@@ -521,18 +578,77 @@ export async function dossierFromPages(
         }
     }
 
+    // No mailbox on any page read: the contact page itself, and phone numbers,
+    // are how to reach them. A phone number is kept even beside a mailbox.
+    const contactPage = facts.find(f =>
+        CONTACT_PAGE.test(`${pathOf(f.page.finalUrl)} ${f.page.title ?? ""}`)
+    );
+    const phoneFacts = [
+        ...(contactPage ? [contactPage] : []),
+        ...facts.filter(f => f !== contactPage),
+    ];
+    const seenNumber = new Set<string>();
+    let phonesKept = 0;
+    let faxesKept = 0;
+    for (const f of phoneFacts) {
+        for (const phone of f.facts.phones) {
+            const digits = phone.number.replace(/\D/g, "");
+            if (seenNumber.has(digits)) continue;
+            // Two numbers to call, and a fax kept as a fax (shown as text, not a call link).
+            if (phone.fax ? faxesKept >= 1 : phonesKept >= 2) continue;
+            seenNumber.add(digits);
+            if (phone.fax) faxesKept += 1;
+            else phonesKept += 1;
+            const id = await record(
+                "contact",
+                `${input.org.name} publishes a ${phone.fax ? "fax" : "phone"} number: ${phone.number}.`,
+                f.page,
+                phone.quote,
+                0.8
+            );
+            contactChannels.push({
+                channel: phone.fax ? "fax" : "phone",
+                value: phone.number,
+                evidenceIds: [id],
+            });
+        }
+    }
+    if (contactPage && !contactChannels.some(c => c.channel === "email")) {
+        const id = await record(
+            "contact",
+            `${input.org.name} has a contact page: ${contactPage.page.finalUrl}.`,
+            contactPage.page,
+            (contactPage.page.title ?? contactPage.page.text)
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 160),
+            0.7
+        );
+        contactChannels.push({
+            channel: "contact page",
+            value: contactPage.page.finalUrl,
+            evidenceIds: [id],
+        });
+    }
+
     const openQuestions: string[] = [];
     if (!description)
         openQuestions.push("The site has no clear description of what the organisation does.");
     if (sizeBand === "unknown") openQuestions.push("Headcount is not stated on the site.");
-    if (roles.length === 0)
+    if (roles.length === 0 && input.kind !== CUSTOMER_KIND)
         openQuestions.push(
             "The site does not say whether it imports, distributes, wholesales or retails."
         );
-    if (contactChannels.length === 0)
-        openQuestions.push("No public email address on the pages read; a contact form may exist.");
+    if (!contactChannels.some(c => c.channel === "email"))
+        openQuestions.push(
+            contactChannels.length > 0
+                ? "No public email address on the pages read; use the contact page or phone."
+                : "No public email address on the pages read; a contact form may exist."
+        );
     openQuestions.push(
-        "Brands carried and named decision makers need a person or a model to establish."
+        input.kind === CUSTOMER_KIND
+            ? "Whether it would buy, and who would decide, need a person or a model to establish."
+            : "Brands carried and named decision makers need a person or a model to establish."
     );
 
     const summaryBody =

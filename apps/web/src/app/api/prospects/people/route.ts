@@ -6,7 +6,13 @@ import { listPeople } from "~/server/prospects/service";
 
 import { error, handleProspectsError, json, prospectsContext, prospectsT } from "../_http";
 
-const STATUSES = new Set(["verified", "found", "generic", "guess"]);
+const STATUSES = new Set<string>([
+    "verified",
+    "found",
+    "generic",
+    "guess",
+    "none",
+] satisfies EmailStatusKind[]);
 
 export async function GET(request: NextRequest) {
     const auth = await prospectsContext();

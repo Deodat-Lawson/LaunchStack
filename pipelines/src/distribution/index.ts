@@ -6,6 +6,7 @@
  * schema in ./schema (`./distribution/schema`).
  */
 export * from "./types";
+export * from "./company-text";
 export * from "./stages";
 export * from "./skills";
 export * from "./plan";

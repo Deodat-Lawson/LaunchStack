@@ -226,8 +226,59 @@ export const COUNTRIES: Record<string, CountryInfo> = {
     },
 };
 
+/**
+ * Countries known by name only: a company's text can be placed in them and
+ * a place can be written with them, but the free place search has no map box
+ * for them (see COUNTRIES). Commercial hubs a worldwide segment's planner
+ * picks, for one.
+ */
+export const NAMED_COUNTRIES: Record<string, Pick<CountryInfo, "name" | "aliases">> = {
+    GR: { name: "Greece", aliases: ["Hellas", "Hellenic Republic"] },
+    CY: { name: "Cyprus", aliases: [] },
+    MT: { name: "Malta", aliases: [] },
+    // Not "Turkey" or "Chile": food companies write both as dishes.
+    TR: { name: "Türkiye", aliases: ["Turkiye", "Republic of Türkiye"] },
+    HK: { name: "Hong Kong", aliases: ["Hong Kong SAR", "HKSAR"] },
+    CN: { name: "China", aliases: ["People's Republic of China", "PRC", "Mainland China"] },
+    TW: { name: "Taiwan", aliases: [] },
+    KR: { name: "South Korea", aliases: ["Republic of Korea", "Korea"] },
+    AE: { name: "United Arab Emirates", aliases: ["UAE", "U.A.E."] },
+    SA: { name: "Saudi Arabia", aliases: ["KSA"] },
+    QA: { name: "Qatar", aliases: [] },
+    OM: { name: "Oman", aliases: [] },
+    IL: { name: "Israel", aliases: [] },
+    EG: { name: "Egypt", aliases: [] },
+    ZA: { name: "South Africa", aliases: [] },
+    NG: { name: "Nigeria", aliases: [] },
+    MY: { name: "Malaysia", aliases: [] },
+    ID: { name: "Indonesia", aliases: [] },
+    TH: { name: "Thailand", aliases: [] },
+    VN: { name: "Vietnam", aliases: ["Viet Nam"] },
+    PH: { name: "Philippines", aliases: [] },
+    AR: { name: "Argentina", aliases: [] },
+    CO: { name: "Colombia", aliases: [] },
+    PE: { name: "Peru", aliases: [] },
+    PA: { name: "Panama", aliases: ["Panamá"] },
+    RO: { name: "Romania", aliases: [] },
+    HU: { name: "Hungary", aliases: [] },
+    HR: { name: "Croatia", aliases: [] },
+    BG: { name: "Bulgaria", aliases: [] },
+    UA: { name: "Ukraine", aliases: [] },
+    EE: { name: "Estonia", aliases: [] },
+    LV: { name: "Latvia", aliases: [] },
+    LT: { name: "Lithuania", aliases: [] },
+    IS: { name: "Iceland", aliases: [] },
+    SK: { name: "Slovakia", aliases: [] },
+    SI: { name: "Slovenia", aliases: [] },
+};
+
+function namesOf(code: string): Pick<CountryInfo, "name" | "aliases"> | undefined {
+    const cc = code.toUpperCase();
+    return COUNTRIES[cc] ?? NAMED_COUNTRIES[cc];
+}
+
 export function countryName(code: string): string {
-    return COUNTRIES[code.toUpperCase()]?.name ?? code.toUpperCase();
+    return namesOf(code)?.name ?? code.toUpperCase();
 }
 
 /** The country's sweep box, or null for a country the table does not list. */
@@ -247,7 +298,7 @@ export function latinLettersReachNames(code: string): boolean {
 
 /** Every spelling a directory might use for the country, lower-cased. */
 export function countryAliases(code: string): string[] {
-    const info = COUNTRIES[code.toUpperCase()];
+    const info = namesOf(code);
     const list = info ? [info.name, ...info.aliases] : [code];
     return [...new Set(list.map(s => s.toLowerCase()))];
 }
@@ -279,7 +330,7 @@ export function oneAreaCoversTerritory(country: string, region?: string | null):
 export function countriesMentioned(text: string): string[] {
     const lower = text.toLowerCase();
     const found: string[] = [];
-    for (const [code, info] of Object.entries(COUNTRIES)) {
+    for (const [code, info] of [...Object.entries(COUNTRIES), ...Object.entries(NAMED_COUNTRIES)]) {
         const names = [info.name, ...info.aliases];
         const hit = names.some(n =>
             n.length > 2

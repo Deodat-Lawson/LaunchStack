@@ -13,6 +13,7 @@ import type {
 } from "@launchstack/pipelines/distribution/types";
 import type { SearchSetupView } from "@launchstack/tools/web-research";
 import {
+    firstSentence,
     SALES_STAGES,
     allowedMoves,
     contactPeople,
@@ -841,5 +842,22 @@ describe("views", () => {
         expect(viewMatches(row({ fit: 80 }), "highfit")).toBe(true);
         expect(viewMatches(row({ stage: "contacted" }), "uncontacted")).toBe(false);
         expect(viewMatches(row({ isNew: true }), "new")).toBe(true);
+    });
+});
+
+describe("firstSentence", () => {
+    it("does not stop at a company form or a common abbreviation", () => {
+        expect(
+            firstSentence(
+                "Mitsui-Soko (Singapore) Pte. Ltd. is a logistics provider in Singapore. It runs four warehouses."
+            )
+        ).toBe("Mitsui-Soko (Singapore) Pte. Ltd. is a logistics provider in Singapore.");
+        expect(firstSentence("GS Maritime Co. Ltd is a Greek ship manager. It runs tankers.")).toBe(
+            "GS Maritime Co. Ltd is a Greek ship manager."
+        );
+        expect(firstSentence("Founded in the U.S. in 1990, it ships grain!  More.")).toBe(
+            "Founded in the U.S. in 1990, it ships grain!"
+        );
+        expect(firstSentence("No full stop at all")).toBe("No full stop at all");
     });
 });

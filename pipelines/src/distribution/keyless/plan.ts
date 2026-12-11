@@ -4,6 +4,7 @@
  * sells to (or, with no embedder, those sharing its words).
  */
 import type { PlanInput } from "../plan";
+import { CUSTOMER_KIND, looksForCustomers } from "../types";
 import type { DiscoveryPlan, PlannedSourceQuery, ProgramRecord } from "../types";
 import { countryName } from "./geo";
 import { buyerBrief, type EmbedTexts } from "../semantic";
@@ -83,7 +84,13 @@ export async function placeCategoriesFor(
         selectors:
             topical.length > 0
                 ? topical
-                : tagSelectorsFor([...keywords, ...input.partnerKinds], vocabulary),
+                : // A channel role names map categories (shop=wholesale); "customer" names none.
+                  tagSelectorsFor(
+                      looksForCustomers(input.partnerKinds)
+                          ? keywords
+                          : [...keywords, ...input.partnerKinds],
+                      vocabulary
+                  ),
         method: "lexical",
     };
 }
@@ -93,7 +100,7 @@ export async function buildKeylessPlan(
     options: KeylessPlanOptions = {}
 ): Promise<DiscoveryPlan> {
     const keywords = keywordsFor(input.program);
-    const kind = input.partnerKinds[0] ?? "distributor";
+    const kind = input.partnerKinds[0] ?? CUSTOMER_KIND;
     const { selectors, method } = await placeCategoriesFor(input, options);
     const queries: PlannedSourceQuery[] = [];
     for (const territory of input.territories) {

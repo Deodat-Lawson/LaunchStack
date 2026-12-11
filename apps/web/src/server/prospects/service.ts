@@ -33,7 +33,11 @@ import {
     ALLOWED_TRANSITIONS,
     StageTransitionError,
 } from "@launchstack/pipelines/distribution/stages";
-import { MAX_CUSTOMER_DOMAINS } from "@launchstack/pipelines/distribution/types";
+import {
+    CUSTOMER_KIND,
+    MAX_CUSTOMER_DOMAINS,
+    looksForCustomers,
+} from "@launchstack/pipelines/distribution/types";
 import { distributionPrograms } from "@launchstack/pipelines/schema";
 import type {
     ProgramInput,
@@ -43,7 +47,7 @@ import type {
     RunRecord,
     Territory,
 } from "@launchstack/pipelines/distribution/types";
-import { geocodePlace } from "@launchstack/pipelines/distribution/geocode";
+import { geocodePlace, lookUpPlace } from "@launchstack/pipelines/distribution/geocode";
 import { parsePlace, parsePlaces, placeLabel } from "@launchstack/pipelines/distribution/locate";
 import { getCompanyIdentity, readFact } from "@launchstack/tools/company-context";
 import { resolveComplianceProvider } from "@launchstack/tools/compliance-screen";
@@ -78,9 +82,12 @@ import { companyMetadata } from "~/server/db/schema";
 import { copy, isCopy, type Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { segmentLimitProblems } from "~/lib/prospects/segment-limits";
+import { wantsWorldwide } from "~/lib/prospects/worldwide";
+import { segmentKinds } from "~/server/prospects/segment-kinds";
 
 import {
     FIT_THRESHOLD,
+    contactEmails,
     contactPeople,
     excludedBlock,
     inMotion,
@@ -213,24 +220,31 @@ export async function createSegment(
     ctx: ProspectsCtx,
     input: NewSegmentInput
 ): Promise<SegmentDto> {
-    const home = (await companyHeadquarters(ctx.companyId))?.country ?? null;
-    const territories: Territory[] = [
-        ...(input.countries ?? []).map((c): Territory => ({ country: c.toUpperCase() })),
-        ...(await resolvePlaces(input.places ?? [], home)),
-    ].filter(
-        (t, i, all) => all.findIndex(o => o.country === t.country && o.region === t.region) === i
-    );
-    if (territories.length === 0)
-        throw new ProspectsError(copy("growth.server.errors.sayWhere"), 400);
+    const places = splitPlaces(input.places ?? []);
+    // "Worldwide" anywhere in Where wins over the places named beside it: no
+    // territory, and the planner picks the countries.
+    const worldwide = wantsWorldwide(places);
+    const territories: Territory[] = worldwide
+        ? []
+        : [
+              ...(input.countries ?? []).map((c): Territory => ({ country: c.toUpperCase() })),
+              ...(await resolvePlaces(
+                  places,
+                  (await companyHeadquarters(ctx.companyId))?.country ?? null
+              )),
+          ].filter(
+              (t, i, all) =>
+                  all.findIndex(o => o.country === t.country && o.region === t.region) === i
+          );
+    if (!worldwide && territories.length === 0)
+        throw new ProspectsError(copy("growth.server.errors.sayWhere"), 400, { field: "places" });
     const programInput: ProgramInput = {
         name: input.name,
         offering: input.offering,
         categories: input.industries,
         hsCodes: [],
         targetTerritories: territories.slice(0, 20),
-        // Until the pipeline reframe, discovery still searches by partner kind;
-        // these three are the buyer-shaped ones.
-        partnerKinds: ["distributor", "retailer", "wholesaler"],
+        partnerKinds: ["customer"],
         constraints: null,
         knownPartnerDomains: [],
         customerDomains: [],
@@ -243,9 +257,6 @@ export async function createSegment(
     });
     return toSegment(program, [], sourcesOn(availability()));
 }
-
-/** Until the pipeline reframe, discovery still searches by partner kind; these are the buyer-shaped ones. */
-const BUYER_PARTNER_KINDS: ProgramInput["partnerKinds"] = ["distributor", "retailer", "wholesaler"];
 
 /**
  * Several segments at once, from a draft the member reviewed (New segments):
@@ -285,7 +296,8 @@ export async function createSegments(
         categories: segment.kinds,
         hsCodes: [],
         targetTerritories: territories,
-        partnerKinds: BUYER_PARTNER_KINDS,
+        // Buyers of what you sell, as createSegment's: never "not a distributor".
+        partnerKinds: [CUSTOMER_KIND],
         constraints,
         knownPartnerDomains: [],
         customerDomains: [],
@@ -326,7 +338,11 @@ async function headquartersFact(companyId: bigint): Promise<string | null> {
 async function companyHeadquarters(companyId: bigint): Promise<Territory | null> {
     const hq = await headquartersFact(companyId);
     if (!hq) return null;
-    return (await geocodePlace(hq)) ?? parsePlace(hq);
+    // Read offline only when the geocoder could not be reached: a name it knows
+    // is not a place stays unknown, as a typed place does.
+    const found = await lookUpPlace(hq);
+    if (found.status === "found") return found.place;
+    return found.status === "unreachable" ? parsePlace(hq) : null;
 }
 
 /** The company's own country, read offline from its headquarters fact: no geocoder call. */
@@ -338,26 +354,45 @@ async function companyHomeCountry(companyId: bigint): Promise<string | null> {
 /** Nominatim's usage policy: at most one request a second. */
 const GEOCODE_PAUSE_MS = 1_100;
 
-/**
- * Places as the member typed them, one per line or ";" ("Baltimore, MD",
- * "Wilmington, DE", "Netherlands"), resolved by OpenStreetMap's geocoder;
- * an entry it cannot resolve (or a geocoder that cannot be reached) is read
- * offline instead.
- */
-async function resolvePlaces(
-    entries: readonly string[],
-    home: string | null
-): Promise<Territory[]> {
-    const out: Territory[] = [];
-    const places = entries
+/** Places as the member typed them, one per line or ";" ("Baltimore, MD; Netherlands"). */
+function splitPlaces(entries: readonly string[]): string[] {
+    return entries
         .flatMap(e => e.split(/[;\n]+/))
         .map(e => e.trim())
         .filter(Boolean);
+}
+
+/**
+ * Each place resolved by OpenStreetMap's geocoder ("Baltimore, MD",
+ * "Wilmington, DE", "Netherlands"). A place the geocoder knows nothing about,
+ * or only as something other than a place (an office, a building), is
+ * refused by name rather than dropped or guessed; only a geocoder that
+ * cannot be reached sends a place to the offline reader instead.
+ */
+async function resolvePlaces(places: readonly string[], home: string | null): Promise<Territory[]> {
+    const out: Territory[] = [];
     for (const [i, place] of places.entries()) {
         if (i > 0) await new Promise(resolve => setTimeout(resolve, GEOCODE_PAUSE_MS));
-        const found =
-            (await geocodePlace(place, { homeCountry: home })) ?? parsePlaces(place, home)[0];
-        if (found) out.push(found);
+        const found = await lookUpPlace(place, { homeCountry: home });
+        if (found.status === "found") {
+            out.push(found.place);
+            continue;
+        }
+        const offline = found.status === "unreachable" ? parsePlaces(place, home)[0] : undefined;
+        if (offline) {
+            out.push(offline);
+            continue;
+        }
+        throw new ProspectsError(
+            copy(
+                found.status === "unreachable"
+                    ? "growth.server.errors.placeUnreadable"
+                    : "growth.server.errors.placeNotFound",
+                { place }
+            ),
+            400,
+            { field: "places" }
+        );
     }
     return out;
 }
@@ -531,6 +566,10 @@ export async function patchSegment(
                 patch.categories = list;
                 break;
             case "geographies": {
+                if (wantsWorldwide(list)) {
+                    patch.targetTerritories = [];
+                    break;
+                }
                 const territories = list
                     .map(parseTerritory)
                     .filter((t): t is Territory => t !== null);
@@ -563,6 +602,16 @@ export async function patchSegment(
             default:
                 break;
         }
+    }
+    // Only a segment of customers may look anywhere: a program that recruits
+    // resellers plans per territory, as the Distribution edit route insists.
+    if (patch.targetTerritories?.length === 0) {
+        const current = await getProgram(programId, ctx.companyId);
+        if (!current) throw segmentNotFound();
+        if (!looksForCustomers(segmentKinds(current)))
+            throw new ProspectsError(copy("growth.server.errors.worldwideResellers"), 400, {
+                field: "geographies",
+            });
     }
     const program = await updateProgram(programId, ctx.companyId, patch);
     if (!program) throw segmentNotFound();
@@ -909,8 +958,6 @@ export async function listPeople(
 
 // ── Outreach ──────────────────────────────────────────────────────────────
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /**
  * One campaign in the email vertical for the selected companies; recipients
  * are the public mailboxes in each dossier. Nothing is sent from here: the
@@ -969,15 +1016,13 @@ export async function draftOutreach(
             skip(relationshipId, copy("growth.server.outreach.excluded", { name: org.name }));
             continue;
         }
-        const emails = (relationship.dossier?.contactChannels ?? [])
-            .map(c => c.value.trim())
-            .filter(v => EMAIL.test(v))
-            .filter(
-                v =>
-                    !org.domain ||
-                    v.toLowerCase().endsWith(`@${org.domain}`) ||
-                    /^(info|sales|hello|contact|office|purchasing|einkauf|import)@/i.test(v)
-            );
+        // The same mailboxes People lists (a decision maker with no email is not one).
+        const emails = contactEmails(relationship.dossier).filter(
+            v =>
+                !org.domain ||
+                v.toLowerCase().endsWith(`@${org.domain}`) ||
+                /^(info|sales|hello|contact|office|purchasing|einkauf|import)@/i.test(v)
+        );
         if (emails.length === 0) {
             skip(relationshipId, copy("growth.server.outreach.noMailbox", { name: org.name }));
             continue;
@@ -1045,9 +1090,45 @@ export async function runProgress(ctx: ProspectsCtx, run: RunRecord): Promise<Ru
     return { profiled, shortlisted: shortlist.size };
 }
 
+/**
+ * People at the companies a finished run shortlisted, counted as People
+ * lists them: mailboxes and named decision makers. Zero until the run has a
+ * summary.
+ */
+function peopleInRun(run: RunRecord, items: readonly PartnerListItem[]): number {
+    if (!run.summary) return 0;
+    const shortlist = new Set(run.candidateOrgIds ?? []);
+    return items
+        .filter(i => shortlist.has(i.relationship.id))
+        .reduce((n, i) => n + contactPeople(i.relationship, i.org, null).length, 0);
+}
+
+/**
+ * The companies on these finished runs' shortlists, loaded by id: a segment
+ * past any page size still counts every shortlisted company's people.
+ */
+async function shortlistedItems(
+    ctx: ProspectsCtx,
+    programId: string,
+    runs: readonly RunRecord[]
+): Promise<PartnerListItem[]> {
+    const ids = [...new Set(runs.filter(r => r.summary).flatMap(r => r.candidateOrgIds ?? []))];
+    if (ids.length === 0) return [];
+    return listPartners(ctx.companyId, { programId, relationshipIds: ids, limit: ids.length });
+}
+
+/** `peopleInRun` for one run, loading its shortlisted companies only when it has finished. */
+export async function runPeople(ctx: ProspectsCtx, run: RunRecord): Promise<number> {
+    if (!run.summary) return 0;
+    return peopleInRun(run, await shortlistedItems(ctx, run.programId, [run]));
+}
+
 export async function listRunDtos(ctx: ProspectsCtx, programId: string): Promise<RunDto[]> {
     const runs = await listRuns(ctx.companyId, { programId, limit: 50 });
-    return Promise.all(runs.map(async run => toRunDto(run, await runProgress(ctx, run))));
+    const items = await shortlistedItems(ctx, programId, runs);
+    return Promise.all(
+        runs.map(async run => toRunDto(run, await runProgress(ctx, run), peopleInRun(run, items)))
+    );
 }
 
 export async function listSources(ctx: ProspectsCtx, programId: string): Promise<SourceRow[]> {

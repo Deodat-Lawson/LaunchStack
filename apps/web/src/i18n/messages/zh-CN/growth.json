@@ -99,13 +99,15 @@
         "verified": "已验证",
         "found": "已找到",
         "generic": "通用邮箱",
-        "guess": "推测"
+        "guess": "推测",
+        "none": "暂无邮箱"
       },
       "help": {
         "verified": "邮箱已由服务商确认。",
         "found": "公开于我们抓取的页面上，未经验证。",
         "generic": "共享邮箱，如 info@ 或 sales@。",
-        "guess": "根据公司的邮箱格式推测得出，使用前请先确认。"
+        "guess": "根据公司的邮箱格式推测得出，使用前请先确认。",
+        "none": "公司自己的页面上提到了此人，但没有公开的邮箱。可通过公司页面上的其他联系方式联系。"
       }
     },
     "sourceKind": {
@@ -321,6 +323,7 @@
       "subLive": "目前共 {count} 次 · 每次运行都会搜索该细分市场已启用的来源",
       "sampleAria": "使用示例数据",
       "sample": "示例数据",
+      "size": "每次运行的公司数",
       "noRuns": "暂无运行记录",
       "noRunsBody": "一次运行会搜索该细分市场已启用的所有来源，为最匹配的公司生成画像并查找联系人。整个过程需要几分钟，并会实时显示进度。",
       "started": "开始时间",
@@ -461,6 +464,9 @@
       "dialogDescription": "在邮件中为 {company} 起草营销活动，由你在那里审批。",
       "guessed": "推测的地址，请先确认",
       "sharedInbox": "共享邮箱，不适合发个人邮件",
+      "noEmail": "此人暂无邮箱",
+      "otherRoutes": "其他联系方式",
+      "whoDecides": "决策人",
       "draftFor": "为 {count} 人起草营销活动",
       "draftInbox": "起草发往公共邮箱的邮件",
       "drafted": "已在邮件中起草营销活动，共 {count, plural, other {# 位联系人}}。请在那里审批；这里不会发送任何邮件。"
@@ -472,8 +478,8 @@
       "buyersPlaceholder": "餐厅、咖啡店、牙科诊所",
       "buyersHint": "要查找的公司类型，用逗号分隔。完全不涉及这些内容的公司会被排除。",
       "where": "地点",
-      "wherePlaceholder": "Baltimore, MD, USA; Netherlands",
-      "whereHint": "城市、州或国家。多个地点用“;”分隔。范围之外的公司会被排除。",
+      "wherePlaceholder": "Baltimore, MD, USA; Netherlands，或 全球",
+      "whereHint": "城市、州或国家，或填写“全球”。多个地点用“;”分隔。范围之外的公司会被排除。",
       "whereFromProfile": "来自你的公司资料。如需在别处查找请修改。",
       "offering": "你销售什么",
       "offeringPlaceholder": "为独立餐厅提供记账和薪资服务",
@@ -490,7 +496,7 @@
       "describe": "描述你要找的公司",
       "describePlaceholder": "市值 30 亿美元以上的科技公司，消费类或企业类均可",
       "describeHint": "行业、规模、阶段，以及其他重要条件。找到的每家公司都会按此核对。",
-      "whereHintCompanies": "城市、州或国家。多个地点用“;”分隔。同一地区的周边城市也算在内。",
+      "whereHintCompanies": "城市、州或国家，或填写“全球”。多个地点用“;”分隔。同一地区的周边城市也算在内。",
       "buyerTooLong": "有一类买家写了 {count, number} 个字符，每类最多 {max, number} 个。不同类型请用逗号分隔。",
       "buyersTooMany": "共 {count, number} 类买家，一个细分最多 {max, number} 类。",
       "placeTooLong": "有一个地点写了 {count, number} 个字符，每个最多 {max, number} 个。多个地点请用“;”分隔。",
@@ -1366,6 +1372,11 @@
       "buyersTooMany": "一个细分最多 {max, number} 类买家，这里有 {count, number} 类。",
       "placeTooLong": "每个地点最多 {max, number} 个字符，有一个是 {count, number} 个。多个地点请用“;”分隔。",
       "placesTooMany": "一个细分最多 {max, number} 个地点，这里有 {count, number} 个。",
+      "placeNotFound": "找不到“{place}”这个地点。请填写城市、州或国家，例如“Austin, Texas”，或填写“全球”。",
+      "placeUnreadable": "暂时无法查询“{place}”。请加上所在国家，例如“Austin, USA”，或稍后再试。",
+      "worldwideNeedsSearch": "全球范围的细分需要配置搜索服务：未配置时，运行只能在你指定的地点中查找。请在“地点”中填写城市、州或国家，或配置网页搜索。",
+      "worldwideResellers": "寻找经销商的细分市场需要指定地点：“全球”仅适用于客户细分。请填写城市、州或国家。",
+      "runSizeInvalid": "每次运行的公司数可以是 25、50 或 100。",
       "draftTextRequired": "请粘贴说明谁向你购买的文字。",
       "draftTextTooLong": "这段文字有 {count, number} 个字符，最多 {max, number} 个。请只粘贴说明谁会购买的部分。",
       "draftContextTooLong": "随文字一起发送的其他回答有 {count, number} 个字符，最多 {max, number} 个。请改为把文字粘贴到输入框中。",
@@ -1409,7 +1420,9 @@
     "segment": {
       "subtitle": "{countries} · {kinds}",
       "headline": "{countries} 的{kinds}",
-      "kind": "{kind, select, importer {进口商} distributor {分销商} wholesaler {批发商} retailer {零售商} agent {代理商} reseller {转售商} supplier {供应商} other {{kind}}}",
+      "headlineWorldwide": "全球的{kinds}",
+      "worldwide": "全球",
+      "kind": "{kind, select, importer {进口商} distributor {分销商} wholesaler {批发商} retailer {零售商} agent {代理商} reseller {转售商} supplier {供应商} customer {客户} other {{kind}}}",
       "fields": {
         "offering": "你卖什么",
         "archetype": "买家类型",
@@ -1446,6 +1459,11 @@
       "inbox": "{local}@ 共享邮箱",
       "sharedInbox": "共享邮箱",
       "dossier": "档案"
+    },
+    "contact": {
+      "phone": "电话",
+      "page": "联系页面",
+      "form": "联系表单"
     },
     "claims": {
       "carries": "经销 {list}。",
@@ -1574,6 +1592,7 @@
       "companies": "{count} 家公司",
       "profilesOf": "{done}/{total}",
       "peopleLater": "将随联系人查找功能推出",
+      "peopleFound": "来自公司官网的 {count} 人",
       "found": "找到 {count} 个",
       "excluded": "排除 {count} 个",
       "fitRead": "已读 {checked} 家，排除 {rejected} 家",

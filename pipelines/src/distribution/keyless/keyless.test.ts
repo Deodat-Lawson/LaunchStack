@@ -677,6 +677,76 @@ describe("page profiler", () => {
         expect(result.promptVersion).toBe("keyless-profile/v2");
     });
 
+    it("records phone numbers and the contact page when no mailbox is printed", async () => {
+        const shipHome = page(
+            "https://line.example/",
+            "Line Tankers",
+            "Line Tankers is a Singapore ship operator running a fleet of 24 chemical and product tankers on intra-Asia and Middle East trades for oil majors and traders.",
+            [{ url: "https://line.example/contact-us/", text: "Contact us" }]
+        );
+        const contact = page(
+            "https://line.example/contact-us/",
+            "Contact us",
+            "Singapore head office: 10 Anson Road, Singapore. Tel: +65 6221 1234. Fax: +65 6221 9999. Copenhagen office: +45 33 12 34 56. Registration no. 201912345K. Fleet of 24 vessels since 2019."
+        );
+        expect(extractFacts(contact).phones.map(p => p.number)).toEqual([
+            "+65 6221 1234",
+            "+65 6221 9999",
+            "+45 33 12 34 56",
+        ]);
+        // As the Globot run met them: a template's placeholder, and a country code in brackets.
+        expect(
+            extractFacts({
+                title: "Contact",
+                text: "Call us on +1 (555) 000-0000 or (+61) 130 090 7277, fax +44 0000 000000.",
+            }).phones.map(p => p.number)
+        ).toEqual(["+61 130 090 7277"]);
+        // A fax is labelled as one, so it is never shown as a number to call.
+        expect(
+            extractFacts({
+                title: "Contact",
+                text: "Tel: +65 6221 1234 Fax: +65 6221 9999 Telefax +49 40 1234 5678",
+            }).phones.map(p => [p.number, p.fax])
+        ).toEqual([
+            ["+65 6221 1234", false],
+            ["+65 6221 9999", true],
+            ["+49 40 1234 5678", true],
+        ]);
+        let nextId = 1;
+        const result = await profileFromPages(
+            {
+                fetchPage: async url => {
+                    if (url === "https://line.example/") return shipHome;
+                    if (url === "https://line.example/contact-us/") return contact;
+                    throw new Error("404");
+                },
+                recordEvidence: async () => nextId++,
+            },
+            {
+                program,
+                sellerSummary: "Globot",
+                org: { ...org, name: "Line Tankers", domain: "line.example" },
+                kind: "customer",
+                territory: { country: "SG" },
+                seedUrls: ["https://line.example/"],
+                hsCodes: [],
+            },
+            { maxRequests: 2 }
+        );
+        expect(result.outcome.status).toBe("ok");
+        if (result.outcome.status !== "ok") return;
+        expect(result.outcome.dossier.contactChannels.map(c => [c.channel, c.value])).toEqual([
+            ["phone", "+65 6221 1234"],
+            ["fax", "+65 6221 9999"],
+            ["phone", "+45 33 12 34 56"],
+            ["contact page", "https://line.example/contact-us/"],
+        ]);
+        // A customer's open questions never ask whether it resells.
+        expect(result.outcome.dossier.openQuestions.some(q => q.includes("distributes"))).toBe(
+            false
+        );
+    });
+
     describe("which pages it reads", () => {
         const body =
             "Welkom bij Bocca. Wij branden specialty koffie in Amsterdam voor horeca en kantoren in heel Nederland, elke week vers en met de hand verpakt.";

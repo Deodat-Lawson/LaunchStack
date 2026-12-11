@@ -219,6 +219,29 @@ describe("runs", () => {
         expect(_debugState().reserve).toBe(5);
     });
 
+    it("runs the size asked for and refuses any other, as the route does", async () => {
+        const started = await call<{ run: RunDto }>("/api/prospects/runs", {
+            method: "POST",
+            body: JSON.stringify({ segmentId: "seg-fulfilment", size: 100 }),
+        });
+        expect(started.status).toBe(201);
+        expect(started.body.run.caps).toBe("Cap: 100 companies, 4 min");
+        expect(started.body.run.steps.find(s => s.id === "profiles")!.detail).toBe("0 of 100");
+        now += 20_000;
+        const done = await call<{ run: RunDto }>(`/api/prospects/runs/${started.body.run.id}`);
+        expect(done.body.run.summary?.profiled).toBe(100);
+
+        const odd = await call<{ error: string; field: string }>("/api/prospects/runs", {
+            method: "POST",
+            body: JSON.stringify({ segmentId: "seg-fulfilment", size: 30 }),
+        });
+        expect(odd.status).toBe(400);
+        expect(odd.body).toEqual({
+            error: "Companies per run can be 25, 50 or 100.",
+            field: "size",
+        });
+    });
+
     it("refuses to run a draft segment", async () => {
         const result = await call<{ error: string }>("/api/prospects/runs", {
             method: "POST",
@@ -243,6 +266,25 @@ describe("sources and segment", () => {
             { method: "PATCH", body: JSON.stringify({ enabled: true }) }
         );
         expect(glassdoor.status).toBe(409);
+    });
+
+    it("creates a worldwide segment, and Worldwide wins over places beside it", async () => {
+        const created = await call<{
+            segment: { headline: string; fields: Array<{ key: string; value: unknown }> };
+        }>("/api/prospects/segments", {
+            method: "POST",
+            body: JSON.stringify({
+                name: "Shipping lines · Worldwide",
+                offering: "Maritime risk intelligence",
+                industries: ["shipping lines"],
+                places: ["Rotterdam; worldwide"],
+            }),
+        });
+        expect(created.status).toBe(201);
+        expect(created.body.segment.headline).toBe("Shipping lines · Worldwide worldwide");
+        expect(created.body.segment.fields.find(f => f.key === "geographies")?.value).toEqual([
+            "Worldwide",
+        ]);
     });
 
     it("editing a segment field makes it a draft until confirmed", async () => {

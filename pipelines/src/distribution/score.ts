@@ -5,6 +5,7 @@
  * excluded organisations score zero by rule.
  */
 import { mentionsPlace, territoryFit } from "./locate";
+import { CUSTOMER_KIND, isWorldwide } from "./types";
 import type {
     Dossier,
     FitBreakdown,
@@ -32,6 +33,8 @@ export interface ScoreInput {
     relevance?: number | null;
     /** The fit check's no after reading the research; the score is zero, with this reason. */
     rejectedBecause?: string | null;
+    /** The fit check's yes after reading the research: a customer's role is confirmed. */
+    fitConfirmed?: boolean;
     /** The seller's own name and known competitor names (lowercased). */
     sellerName: string;
     competitorNames?: string[];
@@ -204,7 +207,9 @@ export function computeFit(input: ScoreInput): FitBreakdown {
         t.territory.toLowerCase()
     );
     let territoryMatch = 0;
-    if (wanted && input.org.country === wanted) {
+    // A worldwide segment wants a company wherever it is.
+    if (isWorldwide(input.program.targetTerritories)) territoryMatch = WEIGHTS.territoryMatch;
+    else if (wanted && input.org.country === wanted) {
         // A city or region was asked for: the right country alone is half of it.
         const fit = input.territory ? territoryFit(input.org, input.territory) : "in";
         const confirmed =
@@ -222,7 +227,10 @@ export function computeFit(input: ScoreInput): FitBreakdown {
         territoryMatch = Math.round(WEIGHTS.territoryMatch * 0.7);
     else if (input.org.country === null) territoryMatch = Math.round(WEIGHTS.territoryMatch * 0.3);
 
-    // Role: dossier roles (agent-established) beat mention-guessed roles.
+    // Role: dossier roles (agent-established) beat mention-guessed roles. A
+    // customer's role is "one of the buyer types": confirmed when research
+    // says so or the fit check read the research and said yes; half when it
+    // reads like the segment's buyer by meaning; never "not a distributor".
     const roles = new Set<string>([...(input.dossier?.roles ?? []), ...input.org.roles]);
     // A `companies` list has no partner role: a company still here has passed
     // the match check (a no zeroes the score above), so the role points go
@@ -230,11 +238,17 @@ export function computeFit(input: ScoreInput): FitBreakdown {
     const roleMatch =
         input.program.intent === "companies"
             ? WEIGHTS.roleMatch
-            : input.dossier?.roles.includes(input.kind)
-              ? WEIGHTS.roleMatch
-              : roles.has(input.kind)
-                ? Math.round(WEIGHTS.roleMatch * 0.5)
-                : 0;
+            : input.kind === CUSTOMER_KIND
+              ? input.fitConfirmed || input.dossier?.roles.includes(CUSTOMER_KIND)
+                  ? WEIGHTS.roleMatch
+                  : share >= 0.5
+                    ? Math.round(WEIGHTS.roleMatch * 0.5)
+                    : 0
+              : input.dossier?.roles.includes(input.kind)
+                ? WEIGHTS.roleMatch
+                : roles.has(input.kind)
+                  ? Math.round(WEIGHTS.roleMatch * 0.5)
+                  : 0;
 
     // Evidence depth: saturates at 12 items.
     const evidenceDepth = Math.round(WEIGHTS.evidenceDepth * Math.min(1, input.evidenceCount / 12));

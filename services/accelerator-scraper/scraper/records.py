@@ -5,9 +5,12 @@ from __future__ import annotations
 import json
 import os
 import re
-import tempfile
+import stat
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import Iterator
+from uuid import uuid4
 
 from . import PROGRAMS, iso
 
@@ -18,22 +21,52 @@ def dump(record: object) -> str:
     return json.dumps(record, indent=2, ensure_ascii=False) + "\n"
 
 
+@contextmanager
+def staged_write(path: Path, data: str | bytes) -> Iterator[Path]:
+    """Write and sync a sibling temp file; discard it if the caller doesn't replace the target."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except FileNotFoundError:
+        mode = None
+
+    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    # Let the kernel apply the umask, without changing it in this multithreaded process.
+    descriptor = os.open(temporary, flags, 0o666 if mode is None else 0o600)
+    try:
+        try:
+            with os.fdopen(descriptor, "wb", closefd=False) as handle:
+                handle.write(data.encode("utf-8") if isinstance(data, str) else data)
+                handle.flush()
+                if mode is not None:
+                    temporary.chmod(mode)
+                os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        yield temporary
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def replace_staged(temporary: Path, path: Path) -> None:
+    """Publish a staged file and sync its directory where supported."""
+    os.replace(temporary, path)
+    try:
+        descriptor = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    except OSError:
+        # Some platforms, including Windows, do not support syncing directories.
+        pass
+
+
 def atomic_write(path: Path, data: str | bytes) -> None:
     """Replace path in one step. A failure before the replace leaves the previous file in place."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = data.encode("utf-8") if isinstance(data, str) else data
-    descriptor, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    temporary = Path(name)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except BaseException:
-        if temporary.exists():
-            temporary.unlink()
-        raise
+    with staged_write(path, data) as temporary:
+        replace_staged(temporary, path)
 
 
 def _without(value: object, ignore: tuple[str, ...]) -> object:

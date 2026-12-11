@@ -44,16 +44,6 @@ def clamp_workers(value: int) -> int:
     return min(8, max(1, value))
 
 
-def unreachable_reason(outcome: Outcome) -> str | None:
-    """Why a Program's homepage could not be read, or None when this attempt reached it."""
-    for item in outcome.observations:
-        if item.get("evidenceId") == "homepage" and item.get("outcome") == "inaccessible":
-            return item.get("detail") or "homepage inaccessible"
-    if not outcome.reached:
-        return "homepage inaccessible"
-    return None
-
-
 def refresh(args: argparse.Namespace) -> int:
     moment = now()
     fetcher = Fetcher()
@@ -95,13 +85,10 @@ def refresh(args: argparse.Namespace) -> int:
     tags, tagged = derive_tags(moment)
     print(f"taxonomy: {tags} tags on {tagged} programs")
     record_ledger(outcomes, moment)
-    missed = 0
-    for outcome in outcomes:
-        reason = unreachable_reason(outcome)
-        if reason is None:
-            continue
-        missed += 1
-        print(f"unreachable\t{outcome.program_id}\t{reason}")
+    # `reached` is the one rule: the ledger's lastSuccessAt and this exit code both read it.
+    missed = [outcome for outcome in outcomes if not outcome.reached]
+    for outcome in missed:
+        print(f"unreachable\t{outcome.program_id}\t{outcome.failure or 'the homepage was not read'}")
     return 2 if missed else 0
 
 

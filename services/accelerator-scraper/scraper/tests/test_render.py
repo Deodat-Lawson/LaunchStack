@@ -1,4 +1,4 @@
-"""Rendered pages are reused only while they are younger than the refresh interval. No network."""
+"""Render cache freshness with and without a refresh interval. No network."""
 
 from __future__ import annotations
 
@@ -15,29 +15,43 @@ NOW = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
 
 
 class RenderedAge(unittest.TestCase):
-    def test_a_fresh_render_is_reused_and_an_older_one_is_rendered_again(self) -> None:
+    def test_a_daily_refresh_reuses_a_recent_render_but_renders_again_within_cadence_slack(self) -> None:
         with TemporaryDirectory() as folder:
             cache = HttpCache(Path(folder))
-            calls: list[str] = []
+            url = "https://acme.example/"
+            interval = timedelta(days=1)
+            with patch("scraper.render._render", side_effect=[("<p>1</p>", None), ("<p>2</p>", None)]):
+                first = rendered_html(url, cache, max_age=interval, now=NOW)
+                recent = rendered_html(url, cache, max_age=interval, now=NOW + timedelta(hours=1))
+                due = rendered_html(url, cache, max_age=interval, now=NOW + timedelta(hours=23, minutes=30))
 
-            def render(url: str) -> tuple[str, None]:
-                calls.append(url)
-                return f"<p>{len(calls)}</p>", None
+        self.assertEqual(first, ("<p>1</p>", None))
+        self.assertEqual(recent, first)
+        self.assertEqual(due, ("<p>2</p>", None))
 
-            with patch("scraper.render._render", side_effect=render):
-                first, gap = rendered_html("https://acme.example/", cache, max_age=timedelta(days=7), now=NOW)
-                second, _gap = rendered_html("https://acme.example/", cache, max_age=timedelta(days=7), now=NOW)
-                third, _gap = rendered_html(
-                    "https://acme.example/",
-                    cache,
-                    max_age=timedelta(days=7),
-                    now=NOW + timedelta(days=7),
-                )
-            self.assertEqual(gap, None)
-            self.assertEqual(first, "<p>1</p>")
-            self.assertEqual(second, "<p>1</p>")
-            self.assertEqual(third, "<p>2</p>")
-            self.assertEqual(len(calls), 2)
+    def test_without_a_refresh_interval_only_a_recent_render_is_reused(self) -> None:
+        with TemporaryDirectory() as folder:
+            cache = HttpCache(Path(folder))
+            url = "https://acme.example/"
+            with patch("scraper.render._render", side_effect=[("<p>1</p>", None), ("<p>2</p>", None)]):
+                first = rendered_html(url, cache, now=NOW)
+                recent = rendered_html(url, cache, now=NOW + timedelta(minutes=5))
+                stale = rendered_html(url, cache, now=NOW + timedelta(minutes=20))
+
+        self.assertEqual(first, ("<p>1</p>", None))
+        self.assertEqual(recent, first)
+        self.assertEqual(stale, ("<p>2</p>", None))
+
+    def test_an_interval_shorter_than_the_slack_does_not_reuse_even_a_brand_new_render(self) -> None:
+        with TemporaryDirectory() as folder:
+            cache = HttpCache(Path(folder))
+            url = "https://acme.example/"
+            with patch("scraper.render._render", side_effect=[("<p>1</p>", None), ("<p>2</p>", None)]):
+                first = rendered_html(url, cache, max_age=timedelta(minutes=30), now=NOW)
+                second = rendered_html(url, cache, max_age=timedelta(minutes=30), now=NOW)
+
+        self.assertEqual(first, ("<p>1</p>", None))
+        self.assertEqual(second, ("<p>2</p>", None))
 
 
 if __name__ == "__main__":

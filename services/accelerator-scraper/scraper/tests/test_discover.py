@@ -25,6 +25,7 @@ from scraper.discover import (
     texas_incubator_directory,
     website_of,
 )
+from scraper.records import skeleton
 
 NOW = datetime(2026, 11, 11, tzinfo=timezone.utc)
 
@@ -165,46 +166,113 @@ class ReviewFile(unittest.TestCase):
         self.assertTrue(STARTUP_WORDS.search("Our incubation program"))
         self.assertFalse(STARTUP_WORDS.search("We sell office furniture to small businesses"))
 
-    def test_a_rerun_after_a_written_program_does_not_create_a_suffixed_id(self) -> None:
-        with TemporaryDirectory() as folder:
-            root = Path(folder)
-            programs = root / "programs"
-            programs.mkdir()
-            candidates = root / "us-candidates.json"
-            (programs / "acme-labs.json").write_text(
-                json.dumps({"id": "acme-labs", "name": "Acme Labs", "websiteUrl": "https://acme.example/"})
-            )
-            document = {
-                "harvestedAt": "2026-11-16T00:00:00.000Z",
-                "sources": [],
-                "candidates": [
-                    {"key": "acme-labs", "name": "Acme Labs", "status": "confirmed", "website": "https://acme.example/", "kind": "accelerator", "sources": []},
-                    {"key": "beta-labs", "name": "Beta Labs", "status": "confirmed", "website": "https://beta.example/", "kind": "accelerator", "sources": []},
-                ],
-            }
-            candidates.write_text(json.dumps(document))
 
-            def add_one(entry, program_id, fetcher, moment):
-                self.assertFalse(str(program_id).endswith("-2"), program_id)
-                (programs / f"{program_id}.json").write_text(
-                    json.dumps({"id": program_id, "name": entry["name"], "websiteUrl": entry["website"]})
-                )
-                return "added", "collected"
+class ConfirmedCandidates(unittest.TestCase):
+    website = "https://acme.example/"
 
-            with ExitStack() as stack:
-                stack.enter_context(patch("scraper.discover.PROGRAMS", programs))
-                stack.enter_context(patch("scraper.discover.CANDIDATES", candidates))
-                stack.enter_context(patch("scraper.discover.derive_tags", return_value=(0, 0)))
-                stack.enter_context(patch("scraper.discover.add_one", side_effect=add_one))
-                stack.enter_context(redirect_stdout(io.StringIO()))
-                added = add_confirmed(NOW, fetcher=object(), workers=2)
-            saved = {entry["key"]: entry for entry in json.loads(candidates.read_text())["candidates"]}
-            self.assertEqual(saved["acme-labs"]["status"], "added")
-            self.assertEqual(saved["acme-labs"]["programId"], "acme-labs")
-            self.assertEqual(saved["beta-labs"]["status"], "added")
-            self.assertEqual(saved["beta-labs"]["programId"], "beta-labs")
-            self.assertEqual(sorted(path.stem for path in programs.glob("*.json")), ["acme-labs", "beta-labs"])
-            self.assertEqual(added, ["acme-labs", "beta-labs"])
+    def setUp(self) -> None:
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        root = Path(stack.enter_context(TemporaryDirectory()))
+        self.programs = root / "programs"
+        self.programs.mkdir()
+        self.checks = root / "checks"
+        self.discoveries = root / "discoveries"
+        self.candidates = root / "us-candidates.json"
+        self.taxonomy = root / "taxonomy.json"
+        self.taxonomy.write_text(json.dumps({"checkedAt": "old", "tags": []}))
+        vocabulary = root / "tag-vocabulary.json"
+        vocabulary.write_text(json.dumps({"tags": [{"id": "robotics", "facet": "industry", "label": "Robotics", "aliases": ["robotics"]}]}))
+        for name, value in (
+            ("discover.PROGRAMS", self.programs),
+            ("discover.CHECKS", self.checks),
+            ("discover.DISCOVERIES", self.discoveries),
+            ("discover.CANDIDATES", self.candidates),
+            ("enrichment.CHECKS", self.checks),
+            ("enrichment.DISCOVERIES", self.discoveries),
+            ("tags.PROGRAMS", self.programs),
+            ("tags.CHECKS", self.checks),
+            ("tags.TAXONOMY", self.taxonomy),
+            ("tags.VOCABULARY", vocabulary),
+        ):
+            stack.enter_context(patch(f"scraper.{name}", value))
+
+        def collect_homepage(fetcher, outcome, now, stamp):
+            homepage = next(source for source in outcome.program["sources"] if source["id"] == "homepage")
+            homepage["quote"] = "We help robotics founders build companies."
+            outcome.logo = (root / f"{outcome.program_id}.png", b"image")
+            outcome.changed = True
+
+        def enrich(program, fetcher, now):
+            return {"programId": program["id"]}, {"programId": program["id"], "pages": []}
+
+        stack.enter_context(patch("scraper.discover.startup_evidence", return_value="We help robotics founders."))
+        stack.enter_context(patch("scraper.discover.refresh_homepage", side_effect=collect_homepage))
+        stack.enter_context(patch("scraper.discover.enrich", side_effect=enrich))
+        stack.enter_context(redirect_stdout(io.StringIO()))
+
+    def write_candidates(self, **websites: str) -> None:
+        entries = [
+            {"key": key, "name": key, "status": "confirmed", "website": website, "kind": "accelerator", "sources": []}
+            for key, website in websites.items()
+        ]
+        self.candidates.write_text(json.dumps({"sources": [], "candidates": entries}))
+
+    def saved_candidates(self) -> dict:
+        return {entry["key"]: entry for entry in json.loads(self.candidates.read_text())["candidates"]}
+
+    def test_interrupted_enrichment_leaves_no_program_and_candidate_still_confirmed(self) -> None:
+        self.write_candidates(**{"acme-labs": self.website})
+        with patch("scraper.discover.enrich", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                add_confirmed(NOW, fetcher=object(), workers=1)
+        self.assertEqual(list(self.programs.iterdir()), [])
+        self.assertEqual(self.saved_candidates()["acme-labs"]["status"], "confirmed")
+
+    def test_rerun_backfills_missing_sidecars_without_minting_an_id_and_regenerates_tags(self) -> None:
+        self.write_candidates(**{"acme-labs": self.website})
+        program = skeleton("acme-labs", "Acme Labs", self.website, self.website, NOW)
+        program["sources"][1]["quote"] = "We help robotics founders build companies."
+        (self.programs / "acme-labs.json").write_text(json.dumps(program))
+
+        self.assertEqual(add_confirmed(NOW, fetcher=object(), workers=1), ["acme-labs"])
+
+        self.assertEqual([path.name for path in self.programs.iterdir()], ["acme-labs.json"])
+        saved = self.saved_candidates()["acme-labs"]
+        self.assertEqual((saved["status"], saved["programId"]), ("added", "acme-labs"))
+        for directory in (self.checks, self.discoveries):
+            self.assertEqual(json.loads((directory / "acme-labs.json").read_text())["programId"], "acme-labs")
+        tags = json.loads(self.taxonomy.read_text())["tags"]
+        self.assertEqual([tag["id"] for tag in tags], ["robotics"])
+        self.assertEqual(tags[0]["evidence"], [{"programId": "acme-labs", "sourceId": "homepage"}])
+
+    def test_rerun_backfills_a_missing_discovery_even_when_the_homepage_is_unreachable(self) -> None:
+        self.write_candidates(**{"acme-labs": self.website})
+        program = skeleton("acme-labs", "Acme Labs", self.website, self.website, NOW)
+        (self.programs / "acme-labs.json").write_text(json.dumps(program))
+        self.checks.mkdir()
+        checks = self.checks / "acme-labs.json"
+        old = json.dumps({"programId": "acme-labs", "pagesRead": [self.website]})
+        checks.write_text(old)
+
+        from scraper.enrichment import enrich
+
+        with patch("scraper.discover.enrich", enrich), patch("scraper.enrichment.read", side_effect=OSError("offline")):
+            add_confirmed(NOW, fetcher=object(), workers=1)
+
+        self.assertEqual(checks.read_text(), old)
+        discovery = json.loads((self.discoveries / "acme-labs.json").read_text())
+        self.assertEqual(discovery["pages"][0]["blocked"], "fetch_failed")
+        self.assertEqual(self.saved_candidates()["acme-labs"]["status"], "added")
+
+    def test_two_confirmed_candidates_on_the_same_normalized_site_share_one_program(self) -> None:
+        self.write_candidates(**{"acme-labs": self.website, "another-name": "http://www.Acme.example"})
+
+        add_confirmed(NOW, fetcher=object(), workers=2)
+
+        self.assertEqual([path.name for path in self.programs.iterdir()], ["acme-labs.json"])
+        for entry in self.saved_candidates().values():
+            self.assertEqual((entry["status"], entry["programId"]), ("added", "acme-labs"))
 
 
 if __name__ == "__main__":

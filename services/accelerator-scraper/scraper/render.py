@@ -1,7 +1,8 @@
 """Headless render, used only when static HTML has too little visible text.
 
 Playwright is optional. If it is not installed the caller records that and keeps going.
-Rendered HTML is cached on disk so a second run does not launch a browser.
+Rendered HTML is cached on disk and reused until the refresh cadence (with one hour of
+schedule slack) says it is due. Without a refresh interval, it is reused for ten minutes.
 """
 
 from __future__ import annotations
@@ -25,8 +26,7 @@ def rendered_html(
 ) -> tuple[str | None, str | None]:
     """Return (html, gap). gap is playwright_missing or render_failed when html is None.
 
-    A stored render is reused only while it is younger than max_age. Without an age, or
-    without renderedAt, the page is rendered again.
+    A render without a renderedAt timestamp is never reused.
     """
     moment = now or datetime.now(timezone.utc).replace(microsecond=0)
     cached = cache.load(url, rendered=True)
@@ -49,10 +49,11 @@ def rendered_html(
 
 def _rendered_fresh(cached: dict, max_age: timedelta | None, now: datetime) -> bool:
     stamp = cached.get("renderedAt")
-    if max_age is None or not stamp:
+    if not stamp:
         return False
     age = now - datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-    return age < max_age
+    freshness = timedelta(minutes=10) if max_age is None else max(timedelta(0), max_age - timedelta(hours=1))
+    return age < freshness
 
 
 def _render(url: str) -> tuple[str | None, str | None]:

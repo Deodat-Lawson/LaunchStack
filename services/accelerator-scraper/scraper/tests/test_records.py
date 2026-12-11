@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -33,6 +35,31 @@ class Records(unittest.TestCase):
             self.assertFalse(write_if_changed(path, {"checkedAt": "b", "value": 1}))
             self.assertTrue(write_if_changed(path, {"checkedAt": "c", "value": 2}))
 
+    @unittest.skipIf(os.name == "nt", "POSIX file permissions")
+    def test_atomic_write_preserves_existing_permissions(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "record.json"
+            path.write_text("old")
+            path.chmod(0o644)
+
+            atomic_write(path, "new")
+
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644)
+            self.assertEqual(path.read_text(), "new")
+
+    @unittest.skipIf(os.name == "nt", "POSIX file permissions")
+    def test_new_file_permissions_respect_the_umask(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for mask, mode in ((0o022, 0o644), (0o027, 0o640)):
+                with self.subTest(mask=oct(mask)):
+                    path = Path(folder) / f"{mask}.json"
+                    old = os.umask(mask)
+                    try:
+                        atomic_write(path, "new")
+                    finally:
+                        os.umask(old)
+                    self.assertEqual(stat.S_IMODE(path.stat().st_mode), mode)
+
     def test_a_failed_write_leaves_the_previous_file_and_no_temp_file(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "record.json"
@@ -42,6 +69,22 @@ class Records(unittest.TestCase):
                     atomic_write(path, "new")
             self.assertEqual(path.read_text(), "old")
             self.assertEqual([item.name for item in Path(folder).iterdir()], ["record.json"])
+
+    def test_fdopen_failure_closes_the_descriptor_and_removes_the_temp_file(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "record.json"
+            descriptors = []
+
+            def fail_fdopen(descriptor, *args, **kwargs):
+                descriptors.append(descriptor)
+                raise OSError("fdopen failed")
+
+            with patch("scraper.records.os.fdopen", side_effect=fail_fdopen):
+                with self.assertRaisesRegex(OSError, "fdopen failed"):
+                    atomic_write(path, "new")
+            self.assertEqual(list(Path(folder).iterdir()), [])
+            with self.assertRaises(OSError):
+                os.fstat(descriptors[0])
 
 
 class FixtureIntegrity(unittest.TestCase):

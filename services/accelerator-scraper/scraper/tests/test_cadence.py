@@ -21,41 +21,53 @@ def stamp(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-class Due(unittest.TestCase):
-    def program(self, programs: Path, program_id: str, **cycle: object) -> None:
-        record = skeleton(program_id, program_id, f"https://{program_id}.example/", f"https://{program_id}.example/", NOW)
-        record["cycles"][0].update(cycle)
-        (programs / f"{program_id}.json").write_text(json.dumps(record))
+DAILY = {"dateOnly": (NOW + timedelta(days=10)).date().isoformat()}
+WEEKLY = {"rolling": True}
+MONTHLY: dict[str, object] = {}
 
-    def test_a_program_refreshed_today_is_not_due_until_its_interval_has_passed(self) -> None:
+
+class Due(unittest.TestCase):
+    def due_after(self, cycle: dict[str, object], age: timedelta) -> bool:
+        """Whether one Program, last attempted `age` before NOW, is due at NOW."""
         with TemporaryDirectory() as folder:
             root = Path(folder)
             programs, checks = root / "programs", root / "checks"
             programs.mkdir()
             checks.mkdir()
             ledger = root / "check-ledger.json"
-            soon = (NOW + timedelta(days=10)).date().isoformat()
-            self.program(programs, "daily-one", dateOnly=soon)
-            self.program(programs, "weekly-one", rolling=True)
-            self.program(programs, "monthly-one")
+            record = skeleton("acme", "Acme", "https://acme.example/", "https://acme.example/", NOW)
+            record["cycles"][0].update(cycle)
+            (programs / "acme.json").write_text(json.dumps(record))
             with ExitStack() as stack:
                 stack.enter_context(patch("scraper.records.PROGRAMS", programs))
                 stack.enter_context(patch("scraper.cadence.CHECKS", checks))
                 stack.enter_context(patch("scraper.cadence.LEDGER", ledger))
-                record_ledger(
-                    [
-                        Outcome(program_id, {}, programs / f"{program_id}.json", reached=True)
-                        for program_id in ("daily-one", "weekly-one", "monthly-one")
-                    ],
-                    NOW,
-                )
-                self.assertEqual(due_ids(NOW), [])
-                stored = load_ledger()
-                stored["daily-one"]["lastAttemptAt"] = stamp(NOW - timedelta(days=1))
-                stored["weekly-one"]["lastAttemptAt"] = stamp(NOW - timedelta(days=7))
-                stored["monthly-one"]["lastAttemptAt"] = stamp(NOW - timedelta(days=30))
-                ledger.write_text(json.dumps({"programs": stored}) + "\n")
-                self.assertEqual(due_ids(NOW), ["daily-one", "monthly-one", "weekly-one"])
+                record_ledger([Outcome("acme", record, programs / "acme.json", reached=True)], NOW - age)
+                return due_ids(NOW) == ["acme"]
+
+    def test_weekly_is_not_due_after_one_day(self) -> None:
+        self.assertFalse(self.due_after(WEEKLY, timedelta(days=1)))
+
+    def test_weekly_is_due_after_seven_days(self) -> None:
+        self.assertTrue(self.due_after(WEEKLY, timedelta(days=7)))
+
+    def test_monthly_is_not_due_after_seven_days(self) -> None:
+        self.assertFalse(self.due_after(MONTHLY, timedelta(days=7)))
+
+    def test_monthly_is_due_after_thirty_days(self) -> None:
+        self.assertTrue(self.due_after(MONTHLY, timedelta(days=30)))
+
+    def test_daily_is_due_after_one_day(self) -> None:
+        self.assertTrue(self.due_after(DAILY, timedelta(days=1)))
+
+    def test_an_hour_of_slack_lets_a_schedule_run_slightly_early(self) -> None:
+        self.assertTrue(self.due_after(DAILY, timedelta(hours=23, minutes=30)))
+        self.assertFalse(self.due_after(DAILY, timedelta(hours=22)))
+
+    def test_a_program_attempted_just_now_is_not_due(self) -> None:
+        for cycle in (DAILY, WEEKLY, MONTHLY):
+            with self.subTest(cycle=cycle):
+                self.assertFalse(self.due_after(cycle, timedelta(0)))
 
     def test_a_failed_attempt_moves_last_attempt_and_keeps_last_success(self) -> None:
         with TemporaryDirectory() as folder:

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
 
 from . import LOGO_REVIEW, OBSERVATIONS, PROGRAMS, iso
 from .cadence import refresh_interval
@@ -42,7 +44,40 @@ def _strip_form(program: dict) -> bool:
     return changed
 
 
+def _page_key(url: str) -> tuple[str, str, str] | None:
+    """Scheme, host, and path, ignoring case and a trailing slash."""
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    return (parsed.scheme.lower(), parsed.netloc.lower(), parsed.path.rstrip("/"))
+
+
+def _homepage_key(program: dict) -> tuple[str, str, str] | None:
+    """The page whose read decides whether a curated Program was reached: the source at the
+    Program's websiteUrl, else the source with id `homepage`, else the page its official mark was
+    taken from (some curated records quote only an inner page)."""
+    sources = program.get("sources") or []
+    website = _page_key(program.get("websiteUrl") or "")
+    if website is not None and any(_page_key(source["url"]) == website for source in sources):
+        return website
+    for wanted in ("homepage", "official-logo"):
+        for source in sources:
+            if source["id"] == wanted:
+                return _page_key(source["url"])
+    return None
+
+
+def _failure_reason(error: Exception) -> str:
+    """What the request itself said: the HTTP status, the connection error, or the robots refusal."""
+    if isinstance(error, HTTPError):
+        return f"HTTP {error.code}"
+    if isinstance(error, URLError):
+        return str(error.reason)
+    return str(error) or type(error).__name__
+
+
 def refresh_homepage(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: bool) -> None:
+    """The Program is reached only when its homepage is fetched and reads as real content."""
     program = outcome.program
     source = next(item for item in program["sources"] if item["id"] == "homepage")
     if _strip_form(program):
@@ -53,17 +88,19 @@ def refresh_homepage(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: b
         status, detail = unreachable(error)
         outcome.note(status, f"{source['url']}\t{error}")
         outcome.observe("homepage", "inaccessible", now, detail)
+        outcome.failure = _failure_reason(error)
         _replace_junk_narrative(outcome, None)
         return
-    outcome.reached = True
     visible = page.visible()
     wall = bot_wall(visible)
     if wall:
         outcome.note("blocked", wall)
         outcome.observe("homepage", "inaccessible", now, wall + " The stored excerpt was kept.")
+        outcome.failure = wall
         _replace_junk_narrative(outcome, page)
         refresh_logo(fetcher, outcome, html, page, now, stamp)
         return
+    outcome.reached = True
     if mostly_quoted(source["quote"], searchable(visible, html)):
         outcome.note("current", source["url"])
         if stamp:
@@ -97,23 +134,39 @@ def _replace_junk_narrative(outcome: Outcome, page: Page | None) -> None:
 
 
 def recheck_curated(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: bool) -> None:
-    """Hand-collected records are only re-checked; a missing quote is reported, never rewritten."""
-    pages: dict[str, str | Exception] = {}
+    """Hand-collected records are only re-checked; a missing quote is reported, never rewritten.
+    The Program is reached only when its homepage (see _homepage_key) is read; other sources
+    succeeding does not count."""
+    home = _homepage_key(outcome.program)
+    pages: dict[str, tuple[str, str | None] | Exception] = {}
+    home_failure: str | None = None
+    home_read = False
     for source in outcome.program["sources"]:
         url = source["url"]
+        is_home = home is not None and _page_key(url) == home
         if url not in pages:
             try:
                 html, page = read(fetcher, url, outcome.program, now)
-                pages[url] = searchable(page.visible(), html)
-                outcome.reached = True
+                visible = page.visible()
+                pages[url] = (searchable(visible, html), bot_wall(visible) if is_home else None)
             except Exception as error:
                 pages[url] = error
-        haystack = pages[url]
-        if isinstance(haystack, Exception):
-            status, detail = unreachable(haystack)
-            outcome.note(status, f"{source['id']}\t{haystack}")
+        stored = pages[url]
+        if isinstance(stored, Exception):
+            status, detail = unreachable(stored)
+            outcome.note(status, f"{source['id']}\t{stored}")
             outcome.observe(source["id"], "inaccessible", now, detail)
-        elif still_quoted(source["quote"], haystack):
+            if is_home:
+                home_failure = home_failure or _failure_reason(stored)
+            continue
+        haystack, wall = stored
+        if wall:
+            outcome.note("blocked", f"{source['id']}\t{wall}")
+            outcome.observe(source["id"], "inaccessible", now, wall + " The stored excerpt was kept.")
+            home_failure = home_failure or wall
+            continue
+        home_read = home_read or is_home
+        if still_quoted(source["quote"], haystack):
             outcome.note("current", source["id"])
             if stamp:
                 source["checkedAt"] = iso(now)
@@ -122,6 +175,12 @@ def recheck_curated(fetcher: Fetcher, outcome: Outcome, now: datetime, stamp: bo
             outcome.drift = True
             outcome.note("stale", f"{source['id']}\t{collapse(source['quote'])[:80]}")
             outcome.observe(source["id"], "stale", now, "The stored excerpt is no longer on the page. It was not replaced.")
+    if home_failure:
+        outcome.failure = home_failure
+    elif home_read:
+        outcome.reached = True
+    else:
+        outcome.failure = "no source is the Program's homepage"
 
 
 def scrape_program(program_id: str, fetcher: Fetcher, now: datetime, stamp: bool) -> Outcome:

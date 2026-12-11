@@ -10,7 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from .records import atomic_write
+from .records import replace_staged, staged_write
 
 
 class HttpCache:
@@ -24,11 +24,12 @@ class HttpCache:
     def load(self, url: str, rendered: bool = False) -> dict | None:
         base = self.path_for(url, rendered)
         meta_path, body_path = base.with_suffix(".json"), base.with_suffix(".body")
-        if not meta_path.exists() or not body_path.exists():
+        try:
+            record = json.loads(meta_path.read_text())
+            body = body_path.read_bytes()
+        except (OSError, ValueError):
             return None
-        record = json.loads(meta_path.read_text())
-        body = body_path.read_bytes()
-        if record.get("bodySha256") != hashlib.sha256(body).hexdigest():
+        if not isinstance(record, dict) or record.get("bodySha256") != hashlib.sha256(body).hexdigest():
             return None
         record["body"] = body
         return record
@@ -44,7 +45,7 @@ class HttpCache:
         rendered: bool = False,
         rendered_at: str | None = None,
     ) -> None:
-        """Replace the body first, then the metadata, so a reader never pairs a new body with old validators."""
+        """Stage both files before replacing body then metadata; readers reject a mismatched pair."""
         base = self.path_for(url, rendered)
         metadata = {
             "url": url,
@@ -56,5 +57,7 @@ class HttpCache:
         }
         if rendered_at:
             metadata["renderedAt"] = rendered_at
-        atomic_write(base.with_suffix(".body"), body)
-        atomic_write(base.with_suffix(".json"), json.dumps(metadata, indent=2) + "\n")
+        body_path, meta_path = base.with_suffix(".body"), base.with_suffix(".json")
+        with staged_write(body_path, body) as new_body, staged_write(meta_path, json.dumps(metadata, indent=2) + "\n") as new_meta:
+            replace_staged(new_body, body_path)
+            replace_staged(new_meta, meta_path)

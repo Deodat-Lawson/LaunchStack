@@ -95,6 +95,7 @@ test-output/
 apps/web/test-results/
 apps/web/playwright-report/
 
-# Accelerator scraper cache and local interpreter. Not catalogue data.
+# Accelerator scraper cache, refresh ledger, and local interpreter. Not catalogue data.
 fixtures/accelerators/.http-cache/
+fixtures/accelerators/intelligence/check-ledger.json
 services/accelerator-scraper/.venv/

@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -22,14 +23,14 @@ from datetime import datetime
 from typing import Callable
 from urllib.parse import urlparse
 
-from . import CANDIDATES, DISCOVERY_SOURCES, PROGRAMS, iso
+from . import CANDIDATES, CHECKS, DISCOVERIES, DISCOVERY_SOURCES, PROGRAMS, iso
 from .enrichment import enrich, linked_pages, save
 from .facts import base_domain, is_article
 from .net import Fetcher
 from .outcome import Outcome
 from .parse import Page
 from .quotes import commit, read, refresh_homepage
-from .records import skeleton
+from .records import atomic_write, skeleton
 from .tags import derive_tags
 from .text import window
 
@@ -480,7 +481,8 @@ def load() -> dict[str, dict]:
 
 
 def save_candidates(entries: dict[str, dict], now: datetime, sources: list[dict], harvested_at: str | None = None) -> None:
-    CANDIDATES.write_text(
+    atomic_write(
+        CANDIDATES,
         json.dumps(
             {
                 "note": (
@@ -496,7 +498,7 @@ def save_candidates(entries: dict[str, dict], now: datetime, sources: list[dict]
             indent=2,
             ensure_ascii=False,
         )
-        + "\n"
+        + "\n",
     )
 
 
@@ -596,37 +598,90 @@ def add_one(entry: dict, program_id: str, fetcher: Fetcher, now: datetime) -> tu
     homepage = next(source for source in program["sources"] if source["id"] == "homepage")
     if not homepage["quote"] or outcome.logo is None:
         return "held", "The page text or an official logo could not be collected: " + "; ".join(outcome.lines[-2:])
-    commit([outcome])
     checks, discovery = enrich(program, fetcher, now)
     save(program_id, checks, discovery)
+    # The Program file is the completion marker for a new add.
+    commit([outcome])
     return "added", f"Startup wording on the official site: {excerpt}"
+
+
+def _backfill_enrichment(program_id: str, fetcher: Fetcher, now: datetime) -> None:
+    checks_path = CHECKS / f"{program_id}.json"
+    discovery_path = DISCOVERIES / f"{program_id}.json"
+    if checks_path.exists() and discovery_path.exists():
+        return
+    program = json.loads((PROGRAMS / f"{program_id}.json").read_text())
+    checks, discovery = enrich(program, fetcher, now)
+    if checks is None:
+        # The homepage could not be read. Keep the old checks but fill in the missing discovery.
+        checks = json.loads(checks_path.read_text())
+    save(program_id, checks, discovery)
+
+
+def _write_candidates(entries: dict[str, dict], now: datetime) -> None:
+    raw = json.loads(CANDIDATES.read_text()) if CANDIDATES.exists() else {}
+    save_candidates(entries, now, raw.get("sources", []), harvested_at=raw.get("harvestedAt"))
+
+
+def _mark_added(entry: dict, program_id: str, note: str) -> None:
+    reason = (entry.get("vetting") or {}).get("reason")
+    entry["status"] = "added"
+    entry["programId"] = program_id
+    entry["note"] = f"{reason} {note}" if reason else note
 
 
 def add_confirmed(now: datetime, fetcher: Fetcher | None = None, workers: int = 6) -> list[str]:
     """Scrape each confirmed entry into a homepage record. The official pages must speak to
-    startups or founders, and the usual text and logo checks must pass; otherwise 'held'."""
+    startups or founders, and the usual text and logo checks must pass; otherwise 'held'.
+
+    Each added Program is recorded on its candidates after its enrichment files are written.
+    A site that already has a Program file is linked after backfilling any missing enrichment.
+    """
     fetcher = fetcher or Fetcher()
     entries = load()
-    taken = {path.stem for path in PROGRAMS.glob("*.json")}
-    queue: list[tuple[dict, str]] = []
-    for entry in entries.values():
-        if entry["status"] == "confirmed":
+    confirmed = [entry for entry in entries.values() if entry["status"] == "confirmed"]
+    by_site = catalogue_index()[1] if confirmed else {}
+    existing_ids = {path.stem for path in PROGRAMS.glob("*.json")}
+    taken = existing_ids.copy()
+    queue: dict[str, list[dict]] = {}
+    for entry in confirmed:
+        site = site_key(website_of(entry.get("website")))
+        program_id = by_site.get(site)
+        if program_id is None:
             program_id = program_id_for(entry, taken)
             taken.add(program_id)
-            queue.append((entry, program_id))
+            if site:
+                by_site[site] = program_id
+        queue.setdefault(program_id, []).append(entry)
+
+    lock = threading.Lock()
+
+    def finish(program_id: str, candidates: list[dict]) -> str | None:
+        existing_note = "Program file already exists for this site."
+        if program_id in existing_ids:
+            _backfill_enrichment(program_id, fetcher, now)
+            status, note = "added", existing_note
+        else:
+            status, note = add_one(candidates[0], program_id, fetcher, now)
+        with lock:
+            if status == "added":
+                for index, entry in enumerate(candidates):
+                    _mark_added(entry, program_id, existing_note if index else note)
+                _write_candidates(entries, now)
+                print(f"added\t{program_id}\t{note[:160]}")
+                return program_id
+            # No Program was created. Don't link the other candidates to the reserved id.
+            entry = candidates[0]
+            entry["status"], entry["note"] = status, note
+            print(f"{status}\t{entry['key']}\t{note[:160]}")
+            return None
+
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        results = list(pool.map(lambda item: add_one(item[0], item[1], fetcher, now), queue))
-    added: list[str] = []
-    for (entry, program_id), (status, note) in zip(queue, results):
-        reason = (entry.get("vetting") or {}).get("reason")
-        entry["status"], entry["note"] = status, f"{reason} {note}" if reason and status == "added" else note
-        if status == "added":
-            entry["programId"] = program_id
-            added.append(program_id)
-        print(f"{status}\t{program_id if status == 'added' else entry['key']}\t{note[:160]}")
+        added = [program_id for program_id in pool.map(lambda item: finish(*item), queue.items()) if program_id is not None]
     if added:
         derive_tags(now)
-    save_candidates(entries, now, json.loads(CANDIDATES.read_text()).get("sources", []) if CANDIDATES.exists() else [])
+    if queue:
+        _write_candidates(entries, now)
     print(f"added {len(added)} programs\n{summary(entries)}")
     return added
 

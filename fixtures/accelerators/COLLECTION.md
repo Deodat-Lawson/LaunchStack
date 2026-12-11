@@ -116,7 +116,7 @@ A run does four things, in order:
 
 A Program file is written only when its content changed, because the Program hash covers `checkedAt` and a new hash marks saved fit results as out of date. Pass `refresh --stamp` to also move `checkedAt` on quotes that were verified. Check and discovery files are likewise rewritten only when a finding changed. Blocked, failed, or near-empty pages keep the stored text and earlier checks. Stale and inaccessible outcomes are merged into `intelligence/refresh-observations.json`, which publishing turns into operator review items while keeping the excerpt and its last successful check.
 
-`refresh --due` follows the refresh proposal: daily for a Program with a known deadline in the next 30 days, weekly for a current intake (a future deadline, a rolling Cycle, or applications stated open), and monthly otherwise. Attempts and last successful checks are kept in `intelligence/check-ledger.json`. Scheduling the command (cron or CI) is not set up in this repository.
+`refresh --due` follows the refresh proposal: daily for a Program with a known deadline in the next 30 days, weekly for a current intake (a future deadline, a rolling Cycle, or applications stated open), and monthly otherwise. Every attempt is recorded in `intelligence/check-ledger.json`, which is local run state and is not part of the catalogue; a machine with no ledger refreshes every Program once. A refresh that could not read a selected homepage exits 2 after writing what it did reach. Scheduling the command (cron or CI) is not set up in this repository.
 
 | File | What it holds |
 | --- | --- |
@@ -125,7 +125,7 @@ A Program file is written only when its content changed, because the Program has
 | `tag-vocabulary.json` | The controlled tag list: stable ids, facets, labels, aliases. |
 | `intelligence/refresh-observations.json` | Stale and inaccessible sources from the latest refresh of each Program. |
 | `intelligence/logo-review.json` | Logos that may belong to a partner or portfolio company. |
-| `intelligence/check-ledger.json` | Last attempt and last successful check per Program. |
+| `intelligence/check-ledger.json` | Last attempt and last successful check per Program. Local run state, gitignored. |
 
 ### Finding US accelerators, incubators, and university and state programs
 

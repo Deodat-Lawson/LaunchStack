@@ -75,16 +75,42 @@ export function WeeklyReviewTopicCard({
     const { when } = useWhen();
     const id = useId();
     const box = useRef<HTMLTextAreaElement>(null);
-    // Set by a button that opens or refills the box (and disappears doing
-    // it), so the next render puts the cursor at the end of the text.
-    const focusBox = useRef(false);
+    const openButton = useRef<HTMLButtonElement>(null);
+    const closeButton = useRef<HTMLButtonElement>(null);
+    const changeButton = useRef<HTMLButtonElement>(null);
+    const writeButton = useRef<HTMLButtonElement>(null);
+    const recordButton = useRef<HTMLButtonElement>(null);
+    // Set by a button that disappears doing its job, so keyboard focus moves to
+    // the control that takes its place instead of falling back to the top of
+    // the page. "box" puts the cursor at the end of the text; "record" waits
+    // for the save, then lands on Change, or back on the button if it failed.
+    const focusNext = useRef<"box" | "open" | "close" | "change" | "write" | "record" | null>(null);
+    const root = useRef<HTMLLIElement>(null);
     useEffect(() => {
-        if (!focusBox.current) return;
-        focusBox.current = false;
-        const field = box.current;
-        if (!field) return;
-        field.focus();
-        field.setSelectionRange(field.value.length, field.value.length);
+        const target = focusNext.current;
+        if (!target || (target === "record" && saving)) return;
+        focusNext.current = null;
+        // Only when focus was lost, or is still in this card: someone who has
+        // moved on (to another topic, during a save) keeps their place.
+        const active = document.activeElement;
+        if (active && active !== document.body && !root.current?.contains(active)) return;
+        if (target === "box") {
+            const field = box.current;
+            if (!field) return;
+            field.focus();
+            field.setSelectionRange(field.value.length, field.value.length);
+            return;
+        }
+        const next =
+            target === "record"
+                ? (changeButton.current ?? recordButton.current ?? openButton.current)
+                : {
+                      open: openButton,
+                      close: closeButton,
+                      change: changeButton,
+                      write: writeButton,
+                  }[target].current;
+        next?.focus();
     });
     const versions = decisions
         .filter(item => item.topicId === topic.id)
@@ -122,13 +148,17 @@ export function WeeklyReviewTopicCard({
         );
         actions = (
             <Button
+                ref={changeButton}
                 type="button"
                 variant="ghost"
                 size="sm"
                 className={actionClass}
                 aria-label={t("decide.changeLabel", label)}
                 disabled={disabled}
-                onClick={onChange}
+                onClick={() => {
+                    focusNext.current = "box";
+                    onChange();
+                }}
             >
                 {t("decide.change")}
             </Button>
@@ -144,13 +174,17 @@ export function WeeklyReviewTopicCard({
         );
         actions = (
             <Button
+                ref={openButton}
                 type="button"
                 variant="ghost"
                 size="sm"
                 className={actionClass}
                 aria-expanded={false}
                 aria-label={t("decide.openLabel", label)}
-                onClick={onOpen}
+                onClick={() => {
+                    focusNext.current = "close";
+                    onOpen();
+                }}
             >
                 {t("decide.open")}
             </Button>
@@ -168,13 +202,17 @@ export function WeeklyReviewTopicCard({
                     {/* An undecided topic folds away again; a decided one leaves by Cancel. */}
                     {latest ? null : (
                         <Button
+                            ref={closeButton}
                             type="button"
                             variant="ghost"
                             size="sm"
                             className="text-ink-2 @max-sm:h-10 -mr-2 -mt-1 h-7 shrink-0 px-2 text-[13px]"
                             aria-expanded={true}
                             aria-label={t("decide.closeLabel", label)}
-                            onClick={onOpen}
+                            onClick={() => {
+                                focusNext.current = "open";
+                                onOpen();
+                            }}
                         >
                             {t("decide.close")}
                         </Button>
@@ -218,7 +256,7 @@ export function WeeklyReviewTopicCard({
                                     variant="link"
                                     disabled={disabled || saving}
                                     onClick={() => {
-                                        focusBox.current = true;
+                                        focusNext.current = "box";
                                         onDraft(fromSuggestion);
                                     }}
                                     className={cn(
@@ -268,35 +306,44 @@ export function WeeklyReviewTopicCard({
                 <div className="mt-3.5 flex flex-wrap items-center gap-2">
                     {writing ? (
                         <Button
+                            ref={recordButton}
                             type="button"
                             variant="outline"
                             size="sm"
                             className={actionClass}
                             disabled={disabled || saving || !text.trim()}
-                            onClick={onRecord}
+                            onClick={() => {
+                                focusNext.current = "record";
+                                onRecord();
+                            }}
                         >
                             {saving ? tr("founder.savingDecision") : t("decide.save")}
                         </Button>
                     ) : (
                         <>
                             <Button
+                                ref={recordButton}
                                 type="button"
                                 variant="outline"
                                 size="sm"
                                 className={actionClass}
                                 disabled={disabled || saving || !recommendation?.call.trim()}
-                                onClick={onRecord}
+                                onClick={() => {
+                                    focusNext.current = "record";
+                                    onRecord();
+                                }}
                             >
                                 {saving ? tr("founder.savingDecision") : t("decide.agree")}
                             </Button>
                             <Button
+                                ref={writeButton}
                                 type="button"
                                 variant="ghost"
                                 size="sm"
                                 className={actionClass}
                                 disabled={disabled || saving}
                                 onClick={() => {
-                                    focusBox.current = true;
+                                    focusNext.current = "box";
                                     onDraft(recommendation?.call ?? "");
                                 }}
                             >
@@ -311,7 +358,12 @@ export function WeeklyReviewTopicCard({
                             size="sm"
                             className={actionClass}
                             disabled={saving}
-                            onClick={onReset}
+                            onClick={() => {
+                                // A decided topic folds back to its Change; an undecided one keeps
+                                // Vantage's suggestion open, with Write my own.
+                                focusNext.current = latest ? "change" : "write";
+                                onReset();
+                            }}
                         >
                             {tc("actions.cancel")}
                         </Button>
@@ -334,6 +386,7 @@ export function WeeklyReviewTopicCard({
 
     return (
         <li
+            ref={root}
             data-testid={`review-topic-${topic.id}`}
             data-state={expanded ? "open" : "closed"}
             data-decided={Boolean(latest)}

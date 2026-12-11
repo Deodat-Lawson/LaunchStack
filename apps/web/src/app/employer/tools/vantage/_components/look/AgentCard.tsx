@@ -185,7 +185,7 @@ export function AgentCard({
                         <Button
                             type="button"
                             variant="ghost"
-                            className="text-ink-2 hover:bg-line-2 hover:text-ink dark:hover:bg-line-2 @max-sm:min-h-10 -ml-1.5 h-auto min-h-7 max-w-full justify-start gap-1 whitespace-normal px-1.5 py-1 text-left text-[13px] font-medium leading-[19px] has-[>svg]:px-1.5"
+                            className="text-ink-2 hover:bg-line-2 hover:text-ink dark:hover:bg-line-2 @max-sm:min-h-10 group -ml-1.5 h-auto min-h-7 max-w-full justify-start gap-1 whitespace-normal px-1.5 py-1 text-left text-[13px] font-medium leading-[19px] has-[>svg]:px-1.5"
                         >
                             <ChevronDown
                                 aria-hidden="true"
@@ -196,7 +196,8 @@ export function AgentCard({
                             />
                             <span className="min-w-0">
                                 {t("more")}{" "}
-                                <span className="text-ink-3 font-normal">
+                                {/* ink-3 is under 4.5:1 on the hover fill, so the counts darken with it. */}
+                                <span className="text-ink-3 group-hover:text-ink-2 font-normal">
                                     {t.rich("moreCounts", {
                                         queued: queued.length,
                                         recent: recent.length,

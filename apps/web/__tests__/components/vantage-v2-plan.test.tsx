@@ -1038,17 +1038,21 @@ test("an open topic closes from its own Close, one open at a time, and saves not
         "aria-expanded",
         "false"
     );
-    // Close folds it away, and then none is open.
+    // Close folds it away, and then none is open. Keyboard focus moves to the
+    // topic's Open, not back to the top of the page.
+    close.focus();
     fireEvent.click(close);
     expect(screen.queryByRole("heading", { name: "Which option?" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Close decision/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open decision 1: Which option?" })).toHaveAttribute(
-        "aria-expanded",
-        "false"
-    );
-    // Opening one closes the one that was open.
-    fireEvent.click(screen.getByRole("button", { name: "Open decision 2: Which vendor?" }));
+    const reopen = screen.getByRole("button", { name: "Open decision 1: Which option?" });
+    expect(reopen).toHaveAttribute("aria-expanded", "false");
+    expect(reopen).toHaveFocus();
+    // Opening one closes the one that was open, and focus moves to its Close.
+    const vendorOpen = screen.getByRole("button", { name: "Open decision 2: Which vendor?" });
+    vendorOpen.focus();
+    fireEvent.click(vendorOpen);
     expect(screen.getByRole("heading", { name: "Which vendor?" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Close decision 2: Which vendor?" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Open decision 1: Which option?" }));
     expect(screen.getByRole("heading", { name: "Which option?" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Which vendor?" })).not.toBeInTheDocument();

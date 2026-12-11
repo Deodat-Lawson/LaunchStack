@@ -223,6 +223,37 @@ test("changing a decided topic starts from the decision, with no Reset to sugges
     expect(card().queryByRole("button", { name: "Reset to suggestion" })).not.toBeInTheDocument();
 });
 
+test("keyboard focus stays on the topic when the button pressed goes away: Cancel, Agree, Change", async () => {
+    renderWithLocale(<ThisWeekScreen />, "en");
+    // Cancel on an undecided topic: back on Write my own, beside the suggestion.
+    fireEvent.click(card().getByRole("button", { name: "Write my own" }));
+    expect(field()).toHaveFocus();
+    fireEvent.click(card().getByRole("button", { name: "Cancel" }));
+    expect(card().getByRole("button", { name: "Write my own" })).toHaveFocus();
+    // Agree: once saved, on the decided topic's Change, while the next topic opens below it.
+    mockRecord.mockImplementation(async (topicId: string, decision: string) => {
+        data.review = {
+            ...data.review,
+            decisions: [{ topicId, decision, version: 1, recordedAt: "2026-11-16T10:00:00Z" }],
+        };
+        return true;
+    });
+    const agree = card().getByRole("button", { name: "Agree" });
+    agree.focus();
+    fireEvent.click(agree);
+    const change = await card().findByRole("button", { name: "Change decision 1: Question 0" });
+    await waitFor(() => expect(change).toHaveFocus());
+    expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "open");
+    // Change: the cursor at the end of the decision. Cancel: back on Change.
+    fireEvent.click(change);
+    expect(field()).toHaveValue(proposal);
+    expect(field()).toHaveFocus();
+    expect((field() as HTMLTextAreaElement).selectionStart).toBe(proposal.length);
+    fireEvent.click(card().getByRole("button", { name: "Cancel" }));
+    expect(card().getByRole("button", { name: "Change decision 1: Question 0" })).toHaveFocus();
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+});
+
 test("a deliberately cleared draft stays empty and disabled after opening another topic and coming back", () => {
     renderWithLocale(<ThisWeekScreen />, "en");
     fireEvent.click(card().getByRole("button", { name: "Write my own" }));
@@ -252,9 +283,12 @@ test("topic drafts survive moving between topics and briefs, including newer edi
     open(1);
     fireEvent.click(card(1).getByRole("button", { name: "Write my own" }));
     fireEvent.change(field(1), { target: { value: "Other topic" } });
+    expect(field(1)).toHaveFocus();
     await act(async () => {
         finish(true);
     });
+    // The first topic's save finishing doesn't pull focus back from the second.
+    expect(field(1)).toHaveFocus();
     open();
     expect(field()).toHaveValue("Newer");
     open(1);

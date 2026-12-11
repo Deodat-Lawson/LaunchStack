@@ -13,7 +13,41 @@ export const VANTAGE_TASK_LIMITS = Object.freeze({
     turns: 6,
     tools: 10,
     durationMs: 180_000,
+    /** Stop this long before the claim lease ends so the commit can still win it. */
+    leaseMarginMs: 15_000,
 });
+/** Retryable within the task's automatic-dispatch budget (see execution-repository fail()). */
+export const TASK_PROVIDER_UNAVAILABLE = "task_provider_unavailable";
+
+/** The moment the agent must stop: inside the lease, and within the run's own time limit. */
+export function vantageTaskStopAt(claim: Pick<TaskExecutionClaim, "deadlineAt">, now = Date.now()) {
+    return Math.min(
+        claim.deadlineAt - VANTAGE_TASK_LIMITS.leaseMarginMs,
+        now + VANTAGE_TASK_LIMITS.durationMs
+    );
+}
+
+/**
+ * A provider call that failed for reasons a later attempt may not see: 5xx, rate
+ * limits that outlasted the physical retries, connection failures, and the
+ * per-attempt timeout (an SDK abort while the task itself is still live). A 4xx
+ * rejection is the request's own fault and stays terminal.
+ */
+function transientProviderOutcome(outcome: ChatProviderAttemptOutcome | undefined) {
+    if (!outcome) return false;
+    switch (outcome.statusClass) {
+        case "rate_limited":
+        case "unavailable":
+        case "connection_failed":
+        case "unknown":
+        case "aborted":
+            return true;
+        case "rejected":
+            return outcome.httpStatus !== null && outcome.httpStatus >= 500;
+        default:
+            return false;
+    }
+}
 export const VANTAGE_TASK_TOOLS = [
     "read_accepted_brief",
     "read_frozen_excerpt",
@@ -100,7 +134,7 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
     const controller = new AbortController();
     let fatal: Error | undefined;
     let waitingForInput = false;
-    const deadlineAt = Math.min(claim.deadlineAt, now() + VANTAGE_TASK_LIMITS.durationMs);
+    const deadlineAt = vantageTaskStopAt(claim, now());
     const check = async () => {
         if (fatal) throw fatal;
         if (controller.signal.aborted || now() >= deadlineAt) {
@@ -130,6 +164,8 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
     let turn = 0;
     let finishReason: ChatProviderAttemptOutcome["finishReason"];
     let refusalReason: string | undefined;
+    let providerOutcome: ChatProviderAttemptOutcome | undefined;
+    let providerFailed = false;
     const retry: ChatProviderRetryPolicy = {
         deadlineAt,
         usageAccounting: "settlement",
@@ -161,6 +197,7 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
                 throw error;
             }
             return async (outcome, ...identity) => {
+                providerOutcome = outcome;
                 await settle(outcome, ...identity);
                 finishReason = outcome.finishReason;
             };
@@ -179,7 +216,16 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
                       }
                     : input;
             finishReason = undefined;
-            const response = await ports.model(++turn, retry).respond(request);
+            providerOutcome = undefined;
+            let response: Awaited<ReturnType<AgentModelPort["respond"]>>;
+            try {
+                response = await ports.model(++turn, retry).respond(request);
+            } catch (error) {
+                // Our own abort (deadline, revocation) is reported through `fatal`.
+                if (!fatal && !refusalReason)
+                    providerFailed = transientProviderOutcome(providerOutcome);
+                throw error;
+            }
             await check();
             return response;
         },
@@ -311,6 +357,7 @@ export async function executeVantageTask(claim: TaskExecutionClaim, ports: TaskE
                 : undefined) ??
             (exhausted && finishReason === "length" ? "task_output_limit" : undefined) ??
             (exhausted ? invalidSubmissionReason : undefined) ??
+            (providerFailed ? TASK_PROVIDER_UNAVAILABLE : undefined) ??
             "task_execution_failed";
         await ports.fail(claim, code);
         return { status: "failed" as const, reason: code };

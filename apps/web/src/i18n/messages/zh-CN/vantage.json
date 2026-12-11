@@ -916,6 +916,7 @@
     "resultBlocked": "智能体遇到了阻碍。请查看研究发现与待解问题。",
     "resultReview": "智能体草稿，等待你审核。",
     "reasons": {
+      "task_retry_exhausted": "自动重试次数已用完，智能体仍未完成。请重新运行该任务。",
       "task_retrying_automatically": "正在自动重试",
       "task_authority_revoked": "访问权限或执行许可已变化。请先检查分配，再重试。",
       "task_authority_unavailable": "暂时无法完成访问权限检查。请重新运行任务。",

@@ -2,7 +2,7 @@ import { inngest } from "~/server/inngest/client";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 import { WeeklyReviewConflict } from "../weekly-review-types";
 import { vantageV2Enabled } from "./enabled";
-import { executeVantageTask, type TaskExecutionAttemptContext } from "./execute";
+import { executeVantageTask, vantageTaskStopAt, type TaskExecutionAttemptContext } from "./execute";
 import {
     createTaskExecutionRepository,
     TaskClaimDeferred,
@@ -42,12 +42,14 @@ export async function runVantageTask(taskId: string, expected?: VantageAgentIden
     try {
         const frozen = await repository.inspect(claim);
         inspecting = false;
+        // Same early stop as the agent loop, so no provider call outlives the commit window.
+        const stopAt = vantageTaskStopAt(claim);
         const policy = (execution: TaskExecutionAttemptContext) =>
             vantageV2RetryPolicy({
                 actor: { companyId: claim.companyId, userId: claim.ownerId },
                 reviewId: claim.reviewId,
                 stage: "task_execution",
-                deadlineAt: claim.deadlineAt,
+                deadlineAt: stopAt,
                 assertAuthority: query => repository.assertInTransaction(query, claim),
                 execution,
             });
@@ -67,7 +69,8 @@ export async function runVantageTask(taskId: string, expected?: VantageAgentIden
                         return source.text;
                     },
                     beforeAttempt: (info, execution) => policy(execution).beforeAttempt(info),
-                    model: (_turn, retry) => createVantageTaskModel(claim.deadlineAt, retry),
+                    model: (_turn, retry) =>
+                        createVantageTaskModel(Math.min(stopAt, retry.deadlineAt), retry),
                     askOwner: (current, question) => repository.pauseForInput(current, question),
                     commit: (current, result) => repository.commit(current, result),
                     fail: (current, reason) => repository.fail(current, reason),

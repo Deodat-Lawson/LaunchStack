@@ -916,6 +916,7 @@
     "resultBlocked": "The agent reported a blocker. Review the findings and open questions.",
     "resultReview": "Agent draft awaiting your review.",
     "reasons": {
+      "task_retry_exhausted": "Automatic retries ran out before the agent finished. Run the task again.",
       "task_retrying_automatically": "Retrying automatically",
       "task_authority_revoked": "Access or execution consent changed. Review the assignment before trying again.",
       "task_authority_unavailable": "The access check could not finish. Try running the task again.",

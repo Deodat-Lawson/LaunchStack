@@ -36,7 +36,7 @@ import {
     scenarioRunV2Reconciler,
 } from "~/server/inngest/functions/scenarioRunV2";
 import { extractionRunJob } from "~/server/inngest/functions/extractionRun";
-import { marketingRunJob } from "~/server/inngest/functions/marketingRun";
+import { marketingRunJob, marketingRunReconciler } from "~/server/inngest/functions/marketingRun";
 import {
     googleDriveSyncCron,
     googleDriveSyncJob,
@@ -100,6 +100,7 @@ export function createInngestHandler() {
             scenarioRunV2Reconciler,
             extractionRunJob,
             marketingRunJob,
+            marketingRunReconciler,
             assistantConversationFollowUpJob,
             schedulerRunJob,
             schedulerChildTaskJob,

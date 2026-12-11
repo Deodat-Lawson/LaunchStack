@@ -16,7 +16,7 @@
 import { z } from "zod";
 
 import { AcceleratorError, MAX_PROGRAMS_PER_RUN } from "@launchstack/pipelines/accelerators";
-import { listCatalogue } from "@launchstack/pipelines/accelerators/db";
+import { listCatalogueByIds } from "@launchstack/pipelines/accelerators/db";
 import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
 import {
     defineWorkflow,
@@ -99,7 +99,7 @@ export const fitScoreWorkflow = defineWorkflow({
                 );
             }
             const { programIds } = FitScoreInputSchema.parse(context.input);
-            const catalogue = await listCatalogue();
+            const catalogue = await listCatalogueByIds(programIds);
             const ids = validateProgramIds(
                 programIds,
                 new Set(catalogue.map(({ program }) => program.id))

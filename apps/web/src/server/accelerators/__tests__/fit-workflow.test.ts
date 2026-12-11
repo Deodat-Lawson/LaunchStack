@@ -15,7 +15,7 @@ jest.mock("@launchstack/pipelines/proposals/db", () => ({
 }));
 const mockCatalogue = jest.fn();
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
-    listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
+    listCatalogueByIds: (...args: unknown[]) => mockCatalogue(...args),
 }));
 const mockScoreBatch = jest.fn();
 jest.mock("~/server/accelerators/run", () => ({

@@ -13,12 +13,21 @@ import {
 } from "@launchstack/pipelines/accelerators";
 import type { OrgProfile, ProposalPorts } from "@launchstack/pipelines/proposals";
 
+/** The whole stored catalogue and dossiers; the by-id readers return only what was asked for. */
 const mockCatalogue = jest.fn();
 const mockDossiers = jest.fn();
 const mockSave = jest.fn();
+const mockCatalogueByIds = jest.fn(async (ids: readonly string[]) =>
+    ((await mockCatalogue()) as { program: { id: string } }[]).filter(entry =>
+        ids.includes(entry.program.id)
+    )
+);
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
-    listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
-    listProgramIntelligence: (...args: unknown[]) => mockDossiers(...args),
+    listCatalogueByIds: (ids: readonly string[]) => mockCatalogueByIds(ids),
+    listProgramIntelligenceByIds: async (ids: readonly string[]) =>
+        ((await mockDossiers()) as { dossier: { programId: string } }[]).filter(entry =>
+            ids.includes(entry.dossier.programId)
+        ),
     saveCompanyMatches: (...args: unknown[]) => mockSave(...args),
 }));
 const mockProfile = jest.fn();
@@ -261,6 +270,7 @@ it("grades the batch in one call and saves only its own Programs", async () => {
         scored: ["alpha", "gamma"],
         notAssessed: [],
     });
+    expect(mockCatalogueByIds).toHaveBeenCalledWith(["gamma", "alpha"]);
     expect(structured).toHaveBeenCalledTimes(1);
     expect(payloadIds(structured.mock.calls[0] as unknown[])).toEqual(["alpha", "gamma"]);
     expect(structured.mock.calls[0]![3]).not.toContain('"beta"');

@@ -4,10 +4,18 @@ import {
     AcceleratorError,
     hashProfile,
     programFit,
+    type CatalogueProgram,
     type ProgramView,
     type RunViewStatus,
+    type StoredFit,
 } from "@launchstack/pipelines/accelerators";
-import { listCatalogue, listCompanyMatches } from "@launchstack/pipelines/accelerators/db";
+import {
+    getCatalogueProgram,
+    getCompanyMatch,
+    listCatalogue,
+    listCompanyMatches,
+} from "@launchstack/pipelines/accelerators/db";
+import type { OrgProfile } from "@launchstack/pipelines/proposals";
 import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
 import type { SchedulerRunWithChildren } from "@launchstack/scheduler";
 
@@ -18,7 +26,7 @@ import { db } from "~/server/db";
 import { getScheduler } from "~/server/scheduler";
 
 import { companySharedScope } from "./access";
-import { loadProgramDetails } from "./details";
+import { getCatalogue } from "./catalogue-cache";
 import {
     FIT_SCORE_SUBAPP,
     FIT_SCORE_WORKFLOW,
@@ -61,30 +69,53 @@ export function toAcceleratorRunView(run: SchedulerRunWithChildren): Accelerator
     };
 }
 
-export async function loadAccelerators(member: WorkspaceContext): Promise<AcceleratorsHome> {
-    const sharedScope = await companySharedScope(member.companyId);
-    const [catalogue, matches, profile, details] = await Promise.all([
-        listCatalogue(),
-        listCompanyMatches(member.companyId),
-        loadOrgProfile(member.companyId, sharedScope),
-        loadProgramDetails(),
-    ]);
-    const profileHash = profile ? hashProfile(profile) : null;
+/** Today's company profile and whether saved results must be limited to the shared scope. */
+async function loadFitContext(
+    companyId: bigint
+): Promise<{ profile: OrgProfile | null; profileHash: string | null; restricted: boolean }> {
+    const sharedScope = await companySharedScope(companyId);
+    const profile = await loadOrgProfile(companyId, sharedScope);
     // A saved result's notes can quote whatever profile it was scored from. Where the
     // workspace has private sources, only results scored from today's company-shared
     // profile are shown; older ones read as out of date, with no grades or notes.
-    const restricted = sharedScope.kind !== "everything";
+    return {
+        profile,
+        profileHash: profile ? hashProfile(profile) : null,
+        restricted: sharedScope.kind !== "everything",
+    };
+}
+
+/** One Program and its saved fit, as the browser receives it. */
+function programView(
+    { program, contentHash }: { program: CatalogueProgram; contentHash: string },
+    saved: StoredFit | null,
+    fit: { profileHash: string | null; restricted: boolean }
+): ProgramView {
+    const view = programFit(saved, { profileHash: fit.profileHash, programHash: contentHash });
+    const fromShared = !saved || saved.profileHash === fit.profileHash;
+    return {
+        program,
+        contentHash,
+        ...(fit.restricted && !fromShared ? { ...view, fit: null } : view),
+    };
+}
+
+export async function loadAccelerators(member: WorkspaceContext): Promise<AcceleratorsHome> {
+    const [{ catalogue, details }, matches, fitContext] = await Promise.all([
+        getCatalogue(),
+        listCompanyMatches(member.companyId),
+        loadFitContext(member.companyId),
+    ]);
+    const { profile } = fitContext;
     // No ranking here: the homepage sorts and filters, and fit is one field among many.
-    const programs = catalogue.map(({ program, contentHash }): ProgramView => {
-        const saved = matches[program.id] ?? null;
-        const view = programFit(saved, { profileHash, programHash: contentHash });
-        const fromShared = !saved || saved.profileHash === profileHash;
-        return {
-            program,
-            contentHash,
-            ...(restricted && !fromShared ? { ...view, fit: null } : view),
-        };
-    });
+    // Own keys only: a Program id such as `constructor` must not read Object.prototype.
+    const programs = catalogue.map(entry =>
+        programView(
+            entry,
+            Object.hasOwn(matches, entry.program.id) ? matches[entry.program.id]! : null,
+            fitContext
+        )
+    );
     return {
         programs,
         // Every grade must cite the profile, so a profile with nothing citable cannot score.
@@ -98,10 +129,17 @@ export async function loadAcceleratorProgram(
     member: WorkspaceContext,
     id: string
 ): Promise<ProgramView> {
-    const home = await loadAccelerators(member);
-    const program = home.programs.find(view => view.program.id === id);
-    if (!program) throw new AcceleratorError("Program not found", 404, "program_not_found");
-    return program;
+    // Postgres rejects NUL in text and the column is varchar(64): no such Program can exist.
+    if (id.length > 64 || id.includes("\u0000")) {
+        throw new AcceleratorError("Program not found", 404, "program_not_found");
+    }
+    const [entry, saved, fitContext] = await Promise.all([
+        getCatalogueProgram(id),
+        getCompanyMatch(member.companyId, id),
+        loadFitContext(member.companyId),
+    ]);
+    if (!entry) throw new AcceleratorError("Program not found", 404, "program_not_found");
+    return programView(entry, saved, fitContext);
 }
 
 /**
@@ -141,7 +179,7 @@ export async function matchPrograms(
         const profileHash = hashProfile(profile);
         ids = chosen.filter(
             id =>
-                programFit(matches[id] ?? null, {
+                programFit(Object.hasOwn(matches, id) ? matches[id]! : null, {
                     profileHash,
                     programHash: programHashes.get(id)!,
                 }).freshness.status !== "current"

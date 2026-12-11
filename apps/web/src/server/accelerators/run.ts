@@ -16,8 +16,8 @@ import {
     type ProgramIntelligence,
 } from "@launchstack/pipelines/accelerators";
 import {
-    listCatalogue,
-    listProgramIntelligence,
+    listCatalogueByIds,
+    listProgramIntelligenceByIds,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
 import type { OrgProfile, ProposalPorts } from "@launchstack/pipelines/proposals";
@@ -282,7 +282,14 @@ export async function scoreProgramBatch(
             "profile_required"
         );
     }
-    const [catalogue, dossiers] = await Promise.all([listCatalogue(), listProgramIntelligence()]);
+    // Only this batch's Programs and dossiers are read; unknown ids are refused below.
+    const asked = Array.isArray(programIds)
+        ? programIds.filter((id): id is string => typeof id === "string")
+        : [];
+    const [catalogue, dossiers] = await Promise.all([
+        listCatalogueByIds(asked),
+        listProgramIntelligenceByIds(asked),
+    ]);
     const ids = validateProgramIds(programIds, new Set(catalogue.map(({ program }) => program.id)));
     const byId = new Map(catalogue.map(entry => [entry.program.id, entry]));
     const dossierOf = new Map(dossiers.map(({ dossier }) => [dossier.programId, dossier]));

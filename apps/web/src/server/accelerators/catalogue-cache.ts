@@ -12,38 +12,43 @@ type Cached = {
     details: Awaited<ReturnType<typeof loadProgramDetails>>;
 };
 
-// One saved entry, and at most one rebuild in flight. `key` is JSON.stringify(version).
-let entry: { key: string; value: Cached } | null = null;
-let pending: { key: string; promise: Promise<Cached> } | null = null;
+// Keys are JSON.stringify(version). One saved entry, and at most one rebuild in flight per
+// version, so a request only ever joins the rebuild for the version it read.
+let entry: { key: string; value: Cached; checked: number } | null = null;
+const pending = new Map<string, Promise<Cached>>();
+/** Orders the version checks that confirm rebuilds, so an older one cannot replace a newer. */
+let checks = 0;
 
 /**
  * Returns the catalogue and details, rebuilding them only when the cheap version check
  * says the data changed. Requests that arrive during a rebuild wait for that same rebuild.
- * The version is read before the data, so saved data is never older than its key.
  */
 export async function getCatalogue(): Promise<Cached> {
     const key = JSON.stringify(await catalogueVersion());
     if (entry?.key === key) return entry.value;
-    if (pending?.key === key) return pending.promise;
-    const build = {
-        key,
-        promise: Promise.all([listCatalogue(), loadProgramDetails()]).then(
-            ([catalogue, details]) => ({ catalogue, details })
-        ),
-    };
-    pending = build;
-    try {
-        const value = await build.promise;
-        // Only the newest rebuild may save its result.
-        if (pending === build) entry = { key, value };
-        return value;
-    } finally {
+    let build = pending.get(key);
+    if (!build) {
         // A failed rebuild leaves nothing behind, so the next request retries.
-        if (pending === build) pending = null;
+        build = rebuild(key).finally(() => pending.delete(key));
+        pending.set(key, build);
     }
+    return build;
+}
+
+async function rebuild(key: string): Promise<Cached> {
+    const [catalogue, details] = await Promise.all([listCatalogue(), loadProgramDetails()]);
+    const value = { catalogue, details };
+    // An import may have landed while the data was read. Saved data must belong to its key,
+    // so it is kept only when the version is unchanged after the read as well as before it;
+    // otherwise its waiters still get it, and the next request rebuilds.
+    const checked = ++checks;
+    if (JSON.stringify(await catalogueVersion()) === key && (!entry || entry.checked < checked)) {
+        entry = { key, value, checked };
+    }
+    return value;
 }
 
 export function resetCatalogueCache(): void {
     entry = null;
-    pending = null;
+    pending.clear();
 }

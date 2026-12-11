@@ -195,9 +195,11 @@ beforeEach(() => {
     mockGetProgram.mockImplementation(async (id: string) =>
         id === program.id ? { program, contentHash: hashValue(program) } : null
     );
-    mockGetMatch.mockImplementation(
-        async (companyId: bigint, id: string) => (await mockMatches(companyId))[id] ?? null
-    );
+    // Like the database: only a row saved for that Program, never an inherited key.
+    mockGetMatch.mockImplementation(async (companyId: bigint, id: string) => {
+        const matches = await mockMatches(companyId);
+        return Object.hasOwn(matches, id) ? matches[id] : null;
+    });
     mockProfile.mockResolvedValue(profile);
     mockSharedScope.mockResolvedValue(SHARED_SCOPE);
     mockFindLiveRun.mockResolvedValue(null);
@@ -260,6 +262,7 @@ describe("discovery reads", () => {
         );
         expect(detail.status).toBe(200);
         expect(await detail.json()).toMatchObject({ program: { program } });
+        expect(mockGetMatch).toHaveBeenCalledWith(9n, program.id);
         expect(mockQueue).not.toHaveBeenCalled();
         expect(mockHasTokens).not.toHaveBeenCalled();
         expect(mockAfter).not.toHaveBeenCalled();
@@ -448,6 +451,43 @@ describe("discovery reads", () => {
     });
 
     it.each([
+        ["a NUL character", "abovea\u0000"],
+        ["more than 64 characters", "a".repeat(65)],
+    ])("returns 404 for an id with %s without querying the database", async (_name, id) => {
+        const response = await preview(
+            new NextRequest(`http://x/api/accelerators/programs/${encodeURIComponent(id)}`),
+            { params: Promise.resolve({ id }) }
+        );
+        expect(response.status).toBe(404);
+        expect(await response.json()).toMatchObject({ code: "program_not_found" });
+        expect(mockGetProgram).not.toHaveBeenCalled();
+        expect(mockGetMatch).not.toHaveBeenCalled();
+        expect(mockProfile).not.toHaveBeenCalled();
+    });
+
+    it("shows a Program whose id is an Object.prototype key as not assessed in the list and on its page", async () => {
+        const inherited = { ...program, id: "constructor" };
+        mockCatalogue.mockResolvedValue([
+            { program: inherited, contentHash: hashValue(inherited) },
+        ]);
+        mockGetProgram.mockImplementation(async (id: string) =>
+            id === inherited.id ? { program: inherited, contentHash: hashValue(inherited) } : null
+        );
+        const listed = (await (await home(new NextRequest("http://x/api/accelerators"))).json())
+            .programs[0];
+        const detail = await preview(
+            new NextRequest("http://x/api/accelerators/programs/constructor"),
+            { params: Promise.resolve({ id: inherited.id }) }
+        );
+        expect(detail.status).toBe(200);
+        const { program: served } = await detail.json();
+        expect(listed.freshness).toEqual({ status: "not_assessed", reasons: [], assessedAt: null });
+        expect(listed.fit).toBeNull();
+        expect(served).toEqual(listed);
+        expect(mockGetMatch).toHaveBeenCalledWith(9n, "constructor");
+    });
+
+    it.each([
         ["no saved result", null],
         ["a current result", "current"],
         ["a result withheld under the private-source scope", "withheld"],
@@ -473,6 +513,7 @@ describe("discovery reads", () => {
                 { params: Promise.resolve({ id: program.id }) }
             );
             expect(detail.status).toBe(200);
+            expect(mockGetMatch).toHaveBeenCalledWith(9n, program.id);
             expect(mockIntelligence).not.toHaveBeenCalled();
             expect(mockCatalogue).not.toHaveBeenCalled();
             const { program: served } = await detail.json();
@@ -520,12 +561,16 @@ describe("catalogue cache", () => {
     const get = () => home(new NextRequest("http://x/api/accelerators"));
     /** Lets every promise that can already settle settle. */
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-    const renamed = { ...program, name: "A renamed program" };
-    const second = { ...program, id: "second-program", name: "Second program" };
-    const newCatalogue = [
-        { program: renamed, contentHash: hashValue(renamed) },
-        { program: second, contentHash: hashValue(second) },
-    ];
+    let newCatalogue: { program: CatalogueProgram; contentHash: string }[];
+    beforeAll(() => {
+        // Built here, not at collection time: `program` is read from its fixture in a beforeAll.
+        const renamed = { ...program, name: "A renamed program" };
+        const second = { ...program, id: "second-program", name: "Second program" };
+        newCatalogue = [
+            { program: renamed, contentHash: hashValue(renamed) },
+            { program: second, contentHash: hashValue(second) },
+        ];
+    });
     const asCompany = (companyId: bigint) => {
         mockRequireWorkspaceContext.mockResolvedValue({
             success: true,
@@ -614,6 +659,54 @@ describe("catalogue cache", () => {
         const third = await (await get()).json();
         expect(third).toEqual(newerBody);
         expect(third.programs).toHaveLength(2);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+    });
+
+    it("returns but does not save a rebuild when an import lands while it reads", async () => {
+        let release!: (rows: unknown[]) => void;
+        mockIntelligence.mockReturnValueOnce(new Promise(resolve => (release = resolve)));
+        const first = get();
+        await settle();
+        // The import commits after the rebuild read VERSION_A and before its reads finish.
+        mockCatalogue.mockResolvedValue(newCatalogue);
+        mockVersion.mockResolvedValue(VERSION_B);
+        release([]);
+        const firstResponse = await first;
+        expect(firstResponse.status).toBe(200);
+        expect((await firstResponse.json()).programs).toHaveLength(1);
+
+        const next = await (await get()).json();
+        expect(next.programs).toHaveLength(2);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+        expect(await (await get()).json()).toEqual(next);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not rebuild the newer version twice when an older version read resolves late", async () => {
+        let releaseVersion!: (version: unknown) => void;
+        mockVersion.mockReturnValueOnce(new Promise(resolve => (releaseVersion = resolve)));
+        const stale = get();
+        await settle();
+        mockCatalogue.mockResolvedValue(newCatalogue);
+        mockVersion.mockResolvedValue(VERSION_B);
+        let releaseNewer!: (rows: unknown[]) => void;
+        mockIntelligence.mockReturnValueOnce(new Promise(resolve => (releaseNewer = resolve)));
+        const newer = get();
+        await settle();
+        // The slow read reports the version from before the import; it builds its own data.
+        releaseVersion(VERSION_A);
+        await settle();
+        const joining = get();
+        await settle();
+        releaseNewer([]);
+        const [a, b, c] = await Promise.all([stale, newer, joining]);
+        expect([a.status, b.status, c.status]).toEqual([200, 200, 200]);
+        const newerBody = await b.json();
+        expect(newerBody.programs).toHaveLength(2);
+        expect(await c.json()).toEqual(newerBody);
+        // One rebuild per version read: VERSION_B once, shared, and VERSION_A once.
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+        expect(await (await get()).json()).toEqual(newerBody);
         expect(mockIntelligence).toHaveBeenCalledTimes(2);
     });
 });

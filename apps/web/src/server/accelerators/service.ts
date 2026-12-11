@@ -92,8 +92,13 @@ export async function loadAccelerators(member: WorkspaceContext): Promise<Accele
     ]);
     const { profile } = fitContext;
     // No ranking here: the homepage sorts and filters, and fit is one field among many.
+    // Own keys only: a Program id such as `constructor` must not read Object.prototype.
     const programs = catalogue.map(entry =>
-        programView(entry, matches[entry.program.id] ?? null, fitContext)
+        programView(
+            entry,
+            Object.hasOwn(matches, entry.program.id) ? matches[entry.program.id]! : null,
+            fitContext
+        )
     );
     return {
         programs,
@@ -109,6 +114,10 @@ export async function loadAcceleratorProgram(
     member: WorkspaceContext,
     id: string
 ): Promise<ProgramView> {
+    // Postgres rejects NUL in text and the column is varchar(64): no such Program can exist.
+    if (id.length > 64 || id.includes("\u0000")) {
+        throw new AcceleratorError("Program not found", 404, "program_not_found");
+    }
     const [entry, saved, fitContext] = await Promise.all([
         getCatalogueProgram(id),
         getCompanyMatch(member.companyId, id),
@@ -160,7 +169,7 @@ export async function matchPrograms(
         const profileHash = hashProfile(profile);
         ids = chosen.filter(
             id =>
-                programFit(matches[id] ?? null, {
+                programFit(Object.hasOwn(matches, id) ? matches[id]! : null, {
                     profileHash,
                     programHash: programHashes.get(id)!,
                 }).freshness.status !== "current"

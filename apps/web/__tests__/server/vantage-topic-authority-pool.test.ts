@@ -28,7 +28,6 @@ jest.mock("~/server/auth", () => ({
 jest.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 jest.mock("~/lib/models", () => ({ resolveConfiguredChatModel: jest.fn() }));
 jest.mock("~/server/workspace-models/scope", () => ({
-    loadWorkspaceChatModelsScope: async () => ({ source: "deployment" }),
     withWorkspaceChatModels: (_company: unknown, _scope: unknown, work: () => unknown) => work(),
 }));
 jest.mock("~/server/vantage/weekly-review-test-provider", () => ({

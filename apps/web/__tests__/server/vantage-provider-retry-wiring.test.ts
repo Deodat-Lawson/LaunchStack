@@ -15,9 +15,13 @@ import { resolveConfiguredChatModel } from "~/lib/models";
 import { getEngine } from "~/server/engine";
 import { resolveDocumentDigestProvider } from "~/server/vantage/document-digest-provider";
 import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
-import type { ChatProviderRetryPolicy, ResolveChatModelOptions } from "@launchstack/llm";
+import {
+    runWithChatModelsScope,
+    type ChatProviderRetryPolicy,
+    type ResolveChatModelOptions,
+} from "@launchstack/llm";
 import { getAppChatModelsConfig } from "~/server/chat-models";
-import { loadWorkspaceChatModelsScope } from "~/server/workspace-models/scope";
+import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 import { env as appEnv } from "~/env";
 
 jest.mock("~/server/engine", () => ({ getEngine: jest.fn() }));
@@ -38,9 +42,9 @@ jest.mock("~/server/vantage/weekly-review-generation-effort", () => ({
     weeklyReviewGenerationReasoningControl: () => undefined,
 }));
 jest.mock("~/server/workspace-models/scope", () => ({
-    loadWorkspaceChatModelsScope: jest.fn(async () => ({ source: "deployment" })),
-    withWorkspaceChatModels: async (_company: unknown, _scope: unknown, work: () => unknown) =>
-        work(),
+    withWorkspaceChatModels: jest.fn(
+        async (_company: unknown, _scope: unknown, work: () => unknown) => work()
+    ),
 }));
 jest.mock("~/server/vantage/weekly-review-authority", () => ({
     createWeeklyReviewAuthority: jest.fn(),
@@ -654,10 +658,16 @@ it.each([false, true])(
         const deployment = getAppChatModelsConfig(appEnv.server);
         const models = new Map(deployment.models);
         models.delete("judge");
-        jest.mocked(loadWorkspaceChatModelsScope).mockResolvedValueOnce({
-            source: "workspace",
-            config: { ...deployment, models },
-        });
+        // The workspace's own models have no separate judge entry.
+        jest.mocked(withWorkspaceChatModels).mockImplementationOnce(
+            async (_company, scope, work) => {
+                expect(scope).toMatchObject({ feature: "vantage", userId: "owner" });
+                return runWithChatModelsScope(
+                    { source: "workspace", config: { ...deployment, models } },
+                    work
+                );
+            }
+        );
         try {
             if (allowed) {
                 await f.run();

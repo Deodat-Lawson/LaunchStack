@@ -22,7 +22,6 @@ jest.mock("~/server/beta-apps", () => ({
 }));
 jest.mock("~/lib/models", () => ({ resolveConfiguredChatModel: jest.fn() }));
 jest.mock("~/server/workspace-models/scope", () => ({
-    loadWorkspaceChatModelsScope: async () => ({ source: "deployment" }),
     withWorkspaceChatModels: async (
         company: unknown,
         scope: { feature: string; userId: string },

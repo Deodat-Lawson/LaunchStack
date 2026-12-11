@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import pLimit from "p-limit";
 import { createSlot } from "@launchstack/runtime/slot";
 import {
+    isChatScopeUnavailableError,
     type ChatProviderRetryPolicy,
     type ChatProviderAttemptOutcome,
     type ChatProviderAttemptUsageIdentity,
@@ -27,10 +28,8 @@ import { requireBetaAppContext } from "~/server/beta-apps";
 import { recordAiUsage } from "~/server/ai-usage/record";
 import { vantageV2Enabled } from "./v2/enabled";
 import { resolveConfiguredChatModel } from "~/lib/models";
-import {
-    loadWorkspaceChatModelsScope,
-    withWorkspaceChatModels,
-} from "~/server/workspace-models/scope";
+import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
+import { isAiAllowanceExceededError } from "~/server/ai-usage/errors";
 import {
     createWeeklyReviewAuthority,
     type TopicAuthorityCheckpoint,
@@ -171,18 +170,27 @@ export function assertWeeklyReviewWeek(week: string) {
         throw new WeeklyReviewConflict("invalid_review_week", 400);
 }
 /**
- * The pre-reservation judge check, against the configuration this workspace's
- * review would use. The injected test provider brings its own models, and a
- * workspace scope that cannot be used fails later with its own error.
+ * The pre-reservation judge check, inside the workspace's model scope so it
+ * reads the configuration this workspace's review would use. The injected test
+ * provider brings its own models. A scope that refuses (allowance reached, an
+ * unusable workspace endpoint) is left to fail the run with its own error.
  */
-async function assertWorkspaceJudgeIndependence(companyId: WeeklyReviewActor["companyId"]) {
+async function assertWorkspaceJudgeIndependence(actor: WeeklyReviewActor) {
     if (process.env.VANTAGE_WEEKLY_REVIEW_TEST_PROVIDER === "true") return;
-    const scope = await loadWorkspaceChatModelsScope(BigInt(companyId));
-    if (scope.error) return;
-    assertIndependentJudge(
-        weeklyReviewModelPlan(scope.config ?? currentChatModelsConfig()),
-        allowSharedJudgeDeployment()
+    const plan = await withWorkspaceChatModels(
+        BigInt(actor.companyId),
+        { feature: "vantage", userId: actor.userId },
+        () => {
+            try {
+                return weeklyReviewModelPlan(currentChatModelsConfig());
+            } catch (error) {
+                if (isAiAllowanceExceededError(error) || isChatScopeUnavailableError(error))
+                    return null;
+                throw error;
+            }
+        }
     );
+    if (plan) assertIndependentJudge(plan, allowSharedJudgeDeployment());
 }
 export async function generateWeeklyReview(
     actor: WeeklyReviewActor,
@@ -217,7 +225,7 @@ export async function generateWeeklyReview(
     if (prior) return replay(prior);
     // Refuse a judge that shares generation's model before anything is gathered,
     // reserved or paid for; runWeeklyReviewV21 would only find out after the freeze.
-    await assertWorkspaceJudgeIndependence(actor.companyId);
+    await assertWorkspaceJudgeIndependence(actor);
     const topicProvider = topicFirstProvider();
     const v2 = vantageV2Enabled();
     const identity = { candidateId: randomUUID(), asOf: new Date().toISOString() };

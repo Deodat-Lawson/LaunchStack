@@ -58,6 +58,7 @@
     "./distribution/geocode": "./src/distribution/geocode.ts",
     "./distribution/pictures": "./src/distribution/pictures.ts",
     "./distribution/draft": "./src/distribution/draft.ts",
+    "./distribution/outreach-mailbox": "./src/distribution/outreach-mailbox.ts",
     "./proposals": "./src/proposals/index.ts",
     "./proposals/db": "./src/proposals/db.ts",
     "./proposals/schema": "./src/proposals/schema.ts",
@@ -274,6 +275,10 @@
       "./distribution/draft": {
         "types": "./dist/distribution/draft.d.ts",
         "default": "./dist/distribution/draft.js"
+      },
+      "./distribution/outreach-mailbox": {
+        "types": "./dist/distribution/outreach-mailbox.d.ts",
+        "default": "./dist/distribution/outreach-mailbox.js"
       },
       "./distribution/types": {
         "types": "./dist/distribution/types.d.ts",

@@ -25,6 +25,7 @@ jest.mock("~/lib/require-workspace-context", () => ({
 }));
 
 const mockDb = {
+    listEvidenceByIds: jest.fn(),
     createProgram: jest.fn(),
     listPrograms: jest.fn(),
     getProgram: jest.fn(),
@@ -51,6 +52,7 @@ const mockDb = {
 // the const, so a direct reference would hit the temporal dead zone.
 jest.mock("@launchstack/pipelines/distribution/db", () => {
     const names = [
+        "listEvidenceByIds",
         "createProgram",
         "listPrograms",
         "getProgram",
@@ -82,8 +84,10 @@ jest.mock("@launchstack/pipelines/distribution/db", () => {
 });
 
 const mockPrepareEmailCampaign = jest.fn();
+const mockEmailsInOtherCampaigns = jest.fn();
 jest.mock("@launchstack/pipelines/email", () => ({
     prepareEmailCampaign: (...args: unknown[]) => mockPrepareEmailCampaign(...args),
+    emailsInOtherCampaigns: (...args: unknown[]) => mockEmailsInOtherCampaigns(...args),
 }));
 
 const mockRunFixture = jest.fn();
@@ -404,11 +408,18 @@ describe("outreach — the worst-failure check", () => {
         territory: { country: "DE" },
         dossier: {
             summary: "s",
-            contactChannels: [
-                { channel: "email", value: `import@${orgId}.example`, evidenceIds: [1] },
-            ],
+            contactChannels: [{ channel: "email", value: `import@${orgId}`, evidenceIds: [1] }],
         },
     });
+    beforeEach(() => {
+        // The address is quoted on the organisation's own page (G9), and no
+        // other campaign holds it yet (G14).
+        mockDb.listEvidenceByIds.mockImplementation(async () => [
+            { id: 1, orgId: currentOrg, quote: `Write to import@${currentOrg}` },
+        ]);
+        mockEmailsInOtherCampaigns.mockResolvedValue(new Map());
+    });
+    let currentOrg = "";
 
     it("never hands an excluded (existing) partner to the email vertical, and drafts for the rest", async () => {
         mockDb.getProgram.mockResolvedValue(program);
@@ -423,11 +434,10 @@ describe("outreach — the worst-failure check", () => {
             if (id === "rel-fresh") return relationship(id, "fresh.example");
             return null;
         });
-        mockDb.getOrg.mockImplementation(async (orgId: string) => ({
-            id: orgId,
-            name: orgId,
-            domain: orgId,
-        }));
+        mockDb.getOrg.mockImplementation(async (orgId: string) => {
+            currentOrg = orgId;
+            return { id: orgId, name: orgId, domain: orgId };
+        });
         mockPrepareEmailCampaign.mockResolvedValue({
             campaign: { id: 77, status: "pending_approval" },
         });
@@ -462,7 +472,7 @@ describe("outreach — the worst-failure check", () => {
         const call = mockPrepareEmailCampaign.mock.calls[0]![0] as {
             recipients: Array<{ email: string }>;
         };
-        expect(call.recipients.map(r => r.email)).toEqual(["import@fresh.example.example"]);
+        expect(call.recipients.map(r => r.email)).toEqual(["import@fresh.example"]);
         expect(call.recipients.some(r => r.email.includes("existing-importer"))).toBe(false);
     });
 

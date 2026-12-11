@@ -933,3 +933,59 @@ export async function suppressedEmails(companyId: number, emails: string[]): Pro
         );
     return new Set(rows.map(r => r.email));
 }
+
+/** Campaign states in which a stored recipient may still be emailed. */
+const LIVE_CAMPAIGN_STATUSES: readonly CampaignStatus[] = [
+    "draft",
+    "needs_revision",
+    "pending_approval",
+    "approved",
+    "sending",
+];
+
+/**
+ * Which of `emails` this company has already reached, or is about to, in
+ * any campaign: delivered or in flight in any campaign, or waiting as a
+ * recipient of a campaign that can still send. Lower-cased address → the
+ * campaign that holds it. The per-campaign already-sent guard cannot see
+ * across campaigns, and outreach drafts a new campaign every time.
+ */
+export async function emailsInOtherCampaigns(
+    companyId: number,
+    emails: string[]
+): Promise<Map<string, number>> {
+    const wanted = [...new Set(emails.map(e => e.trim().toLowerCase()))];
+    const found = new Map<string, number>();
+    if (wanted.length === 0) return found;
+    const db = getDb();
+    const sent = await db
+        .select({ email: emailSends.recipientEmail, campaignId: emailSends.campaignId })
+        .from(emailSends)
+        .innerJoin(emailCampaigns, eq(emailCampaigns.id, emailSends.campaignId))
+        .where(
+            and(
+                eq(emailCampaigns.companyId, BigInt(companyId)),
+                inArray(sql`lower(${emailSends.recipientEmail})`, wanted),
+                inArray(emailSends.status, [...DELIVERED_OR_IN_FLIGHT])
+            )
+        );
+    for (const r of sent) found.set(r.email.toLowerCase(), r.campaignId);
+    const waiting = await db
+        .select({ email: emailRecipients.email, campaignId: emailRecipients.campaignId })
+        .from(emailRecipients)
+        .innerJoin(emailCampaigns, eq(emailCampaigns.id, emailRecipients.campaignId))
+        .where(
+            and(
+                eq(emailCampaigns.companyId, BigInt(companyId)),
+                inArray(sql`lower(${emailRecipients.email})`, wanted),
+                inArray(emailCampaigns.status, [...LIVE_CAMPAIGN_STATUSES]),
+                // A dry run leaves the row ready for the real send.
+                inArray(emailRecipients.status, ["pending", "dry_run"])
+            )
+        );
+    for (const r of waiting) {
+        const key = r.email.toLowerCase();
+        if (!found.has(key)) found.set(key, r.campaignId);
+    }
+    return found;
+}

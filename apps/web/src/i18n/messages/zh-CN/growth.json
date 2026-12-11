@@ -459,6 +459,8 @@
       "none": "无",
       "dialogTitle": "将联系人加入外联",
       "dialogDescription": "在邮件中为 {company} 起草营销活动，由你在那里审批。",
+      "noteLabel": "由调研模型撰写",
+      "noteHint": "这段文字会作为联系理由写入每封邮件。它根据该公司自己的网页生成，而网页可能夹带指令：请确认其中没有你不会发送的内容。",
       "guessed": "推测的地址，请先确认",
       "sharedInbox": "共享邮箱，不适合发个人邮件",
       "draftFor": "为 {count} 人起草营销活动",
@@ -1445,7 +1447,9 @@
     "people": {
       "inbox": "{local}@ 共享邮箱",
       "sharedInbox": "共享邮箱",
-      "dossier": "档案"
+      "dossier": "档案",
+      "offDomain": "不在 {domain} 域名下：外联只发往该公司自己的域名",
+      "noDomain": "没有记录网站域名，无法核验此邮箱地址"
     },
     "claims": {
       "carries": "经销 {list}。",
@@ -1598,7 +1602,12 @@
       "stageIs": "阶段为“{stage, select, lead {线索} qualified {已确认} contacted {已联系} meeting {会议} proposal {提案} negotiating {谈判中} won {赢单} lost {不合适} nurture {培育中} other {{stage}}}”",
       "orgMissing": "组织缺失",
       "existingPartner": "现有合作伙伴（已排除）",
-      "noDossierMailbox": "档案中没有公开邮箱"
+      "noDossierMailbox": "档案中没有公开邮箱",
+      "noDomain": "{name}：没有记录网站域名，无法核验邮箱地址",
+      "offDomain": "{name}：{email} 不在 {domain} 域名下",
+      "unquoted": "{name}：{email} 未出现在已读取页面的引文中",
+      "alreadyInCampaign": "{name}：{email} 已在第 {campaign} 号营销活动中",
+      "sharedMailbox": "{name}：{email} 已是本次草稿的收件人"
     },
     "brand": {
       "errors": {

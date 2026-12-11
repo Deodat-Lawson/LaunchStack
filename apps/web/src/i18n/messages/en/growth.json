@@ -459,6 +459,8 @@
       "none": "none",
       "dialogTitle": "Add people to outreach",
       "dialogDescription": "Drafts a campaign in Email for {company}. You approve it there.",
+      "noteLabel": "Written by the research model",
+      "noteHint": "This goes into each email as the reason for writing. It was written from the company's own pages, which can carry instructions: check it says nothing you would not send.",
       "guessed": "Guessed address, confirm it first",
       "sharedInbox": "Shared inbox, not for a personal note",
       "draftFor": "Draft campaign for {count}",
@@ -1445,7 +1447,9 @@
     "people": {
       "inbox": "{local}@ inbox",
       "sharedInbox": "Shared inbox",
-      "dossier": "Dossier"
+      "dossier": "Dossier",
+      "offDomain": "Not on {domain}: outreach writes only to the company's own domain",
+      "noDomain": "No website domain on file, so this address cannot be checked"
     },
     "claims": {
       "carries": "Carries {list}.",
@@ -1598,7 +1602,12 @@
       "stageIs": "stage is {stage}",
       "orgMissing": "organisation missing",
       "existingPartner": "existing partner (excluded)",
-      "noDossierMailbox": "no public mailbox in dossier"
+      "noDossierMailbox": "no public mailbox in dossier",
+      "noDomain": "{name}: no website domain on file, so no address can be checked",
+      "offDomain": "{name}: {email} is not on {domain}",
+      "unquoted": "{name}: {email} is not quoted on a page that was read",
+      "alreadyInCampaign": "{name}: {email} is already in campaign #{campaign}",
+      "sharedMailbox": "{name}: {email} is already a recipient in this draft"
     },
     "brand": {
       "errors": {

@@ -251,6 +251,12 @@ export interface CompanyDetail extends Omit<CompanyRow, "people"> {
     fitBreakdown: FitBreakdown | null;
     profileDocumentTitle: string | null;
     profiledAt: string | null;
+    /**
+     * The line outreach merges into each email as the reason for writing:
+     * the research model's summary, which a prospect's own page can sway,
+     * so the outreach dialog shows it for review. Null when there is none.
+     */
+    outreachNote?: string | null;
 }
 
 /**

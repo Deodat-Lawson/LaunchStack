@@ -14,6 +14,7 @@
  * reader's language.
  */
 import type { PartnerListItem } from "@launchstack/pipelines/distribution/db";
+import { isOnOrgDomain } from "@launchstack/pipelines/distribution/outreach-mailbox";
 import {
     ALLOWED_TRANSITIONS,
     IN_MOTION_STAGES,
@@ -462,6 +463,15 @@ export function contactPeople(
         .map(({ c, i }) => {
             const email = c.value.trim();
             const local = email.split("@")[0]!;
+            // Outreach writes only to the company's own domain (a page can
+            // tell the research model to record someone else's mailbox), so
+            // an address elsewhere is shown, flagged, and not selectable.
+            const offDomain = !blockedReason && !isOnOrgDomain(email, org.domain);
+            const offDomainCopy = offDomain
+                ? org.domain
+                    ? copy("growth.server.people.offDomain", { domain: org.domain })
+                    : copy("growth.server.people.noDomain")
+                : null;
             const generic = GENERIC_LOCAL.test(local);
             const inbox = local.toLowerCase();
             const name = generic ? `${inbox}@ inbox` : local.replace(/[._-]+/g, " ");
@@ -477,11 +487,15 @@ export function contactPeople(
                 emailStatus: generic ? "generic" : "found",
                 source: "Dossier",
                 sourceUrl: null,
-                blockedReason,
+                blockedReason: offDomain
+                    ? org.domain
+                        ? `Not on ${org.domain}`
+                        : "No website domain on file"
+                    : blockedReason,
                 nameCopy: generic ? copy("growth.server.people.inbox", { local: inbox }) : null,
                 titleCopy: generic ? copy("growth.server.people.sharedInbox") : null,
                 sourceCopy: copy("growth.server.people.dossier"),
-                blockedReasonCopy: blockedReason ? blockedReasonCopy : null,
+                blockedReasonCopy: offDomainCopy ?? (blockedReason ? blockedReasonCopy : null),
             } satisfies PersonRow;
         });
 }
@@ -616,6 +630,7 @@ export function toCompanyDetail(
             ? `${item.org.name} — dossier`
             : null,
         profiledAt: iso(item.org.lastEnrichedAt),
+        outreachNote: item.relationship.dossier?.summary ?? null,
     };
 }
 

@@ -16,6 +16,7 @@ import dotenv from "dotenv";
 import {
     CatalogueProgramSchema,
     hashValue,
+    sanitizeCatalogueProgram,
     type CatalogueProgram,
 } from "@launchstack/pipelines/accelerators";
 import { importCatalogue } from "@launchstack/pipelines/accelerators/db";
@@ -64,7 +65,10 @@ async function main(): Promise<void> {
             throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`);
         }
         for (const [index, value] of (Array.isArray(raw) ? raw : [raw]).entries()) {
-            const parsed = CatalogueProgramSchema.safeParse(value);
+            // Validated as given, then as stored: scraped text is made plain and bounded.
+            const given = CatalogueProgramSchema.safeParse(value);
+            if (!given.success) throw new Error(`${file}[${index}]: ${given.error.message}`);
+            const parsed = CatalogueProgramSchema.safeParse(sanitizeCatalogueProgram(given.data));
             if (!parsed.success) throw new Error(`${file}[${index}]: ${parsed.error.message}`);
             const logo = await stat(
                 new URL(`../public${parsed.data.logo.path}`, import.meta.url)

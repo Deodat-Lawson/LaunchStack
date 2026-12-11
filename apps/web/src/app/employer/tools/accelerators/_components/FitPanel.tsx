@@ -89,7 +89,14 @@ export function FitPanel({ view }: { view: ProgramView }) {
                                     align="end"
                                     className="text-ink-2 space-y-2 text-xs leading-relaxed"
                                 >
-                                    {fit && <p>{fit.eligibility.note}</p>}
+                                    {fit && (
+                                        <p>
+                                            {/* A demoted verdict's note is the model's unconfirmed claim. */}
+                                            {fit.eligibility.demotedFrom
+                                                ? td("eligibility.unconfirmedIneligible")
+                                                : fit.eligibility.note}
+                                        </p>
+                                    )}
                                     {fit && (
                                         <p>
                                             {fit.overall.score === null

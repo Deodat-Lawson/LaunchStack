@@ -6,6 +6,7 @@ import { getDb } from "@launchstack/store/client";
 import { FitAssessmentV1Schema, type FitAssessmentV1 } from "./fit";
 import { hashValue } from "./hash";
 import { ProgramIntelligenceSchema, type ProgramIntelligence } from "./intelligence";
+import { sanitizeCatalogueProgram } from "./sanitize";
 import {
     acceleratorApplicationResponses,
     acceleratorCompanyMatches,
@@ -52,7 +53,10 @@ export async function getCatalogueProgram(
 export async function importCatalogue(
     records: CatalogueProgram[]
 ): Promise<{ inserted: number; updated: number; unchanged: number }> {
-    const parsed = z.array(CatalogueProgramSchema).parse(records);
+    // Scraped text is stored plain and bounded; the result is validated again.
+    const parsed = z
+        .array(CatalogueProgramSchema)
+        .parse(z.array(CatalogueProgramSchema).parse(records).map(sanitizeCatalogueProgram));
     if (new Set(parsed.map(program => program.id)).size !== parsed.length) {
         throw new AcceleratorError(
             "A catalogue import cannot repeat a Program ID",

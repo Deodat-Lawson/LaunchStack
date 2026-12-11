@@ -12,6 +12,7 @@ import {
     FIT_RUBRIC_VERSION,
     hashProfile,
     hashValue,
+    sanitizeCatalogueProgram,
     type CatalogueProgram,
     type FitAssessmentV1,
 } from "@launchstack/pipelines/accelerators";
@@ -166,7 +167,7 @@ function answerEveryProgram(note: string) {
         ) => {
             const { programs } = JSON.parse(user) as { programs: { id: string }[] };
             const assessment = {
-                eligibility: { status: "unknown", note },
+                eligibility: { status: "unknown", note, ...NO_EVIDENCE },
                 dimensions: Object.fromEntries(
                     FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
                         key,
@@ -203,14 +204,18 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         mockActiveDb = connection.db;
         previousMode = env.server.DEPLOYMENT_MODE;
         env.server.DEPLOYMENT_MODE = "cloud";
-        program = CatalogueProgramSchema.parse(
-            JSON.parse(
-                await readFile(
-                    join(
-                        __dirname,
-                        "../../../../fixtures/accelerators/programs/abovea-startup-accelerator.json"
-                    ),
-                    "utf8"
+        // As the import stores it: this fixture's form-page quotes hold raw HTML, which the
+        // import strips (review finding A8).
+        program = sanitizeCatalogueProgram(
+            CatalogueProgramSchema.parse(
+                JSON.parse(
+                    await readFile(
+                        join(
+                            __dirname,
+                            "../../../../fixtures/accelerators/programs/abovea-startup-accelerator.json"
+                        ),
+                        "utf8"
+                    )
                 )
             )
         );

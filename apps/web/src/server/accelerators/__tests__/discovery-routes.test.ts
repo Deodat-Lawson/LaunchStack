@@ -356,15 +356,41 @@ describe("discovery reads", () => {
 
     // AE7: a confirmed failed hard requirement stays explicit beside a strong score.
     it("serves an ineligible Program with its score rather than hiding either", async () => {
+        const eligibility = {
+            status: "ineligible" as const,
+            note: "Requires US incorporation.",
+            evidence: { sourceIds: ["official"], companyEvidenceIds: [1] },
+        };
+        const view = await servedFit({
+            ...ratedAssessment,
+            eligibility,
+            dimensions: {
+                ...ratedAssessment.dimensions,
+                operations: { ...ratedAssessment.dimensions.operations, score: 0 },
+            },
+        });
+        // sector 50·20 + operations 0·10 + the rest 100·(15+15+15+10) = 6500 / 85 → 76.
+        expect(view.fit).toMatchObject({
+            eligibility,
+            overall: { score: 76, missing: 0, deduction: 0 },
+        });
+        expect(view.freshness.status).toBe("current");
+    });
+
+    // Review finding A5: the model's word alone never makes a Program ineligible.
+    it("serves an unconfirmed 'ineligible' as unknown, keeping the score", async () => {
         const view = await servedFit({
             ...ratedAssessment,
             eligibility: { status: "ineligible", note: "Requires US incorporation." },
         });
         expect(view.fit).toMatchObject({
-            eligibility: { status: "ineligible", note: "Requires US incorporation." },
+            eligibility: {
+                status: "unknown",
+                note: "Requires US incorporation.",
+                demotedFrom: "ineligible",
+            },
             overall: { score: 88, missing: 0, deduction: 0 },
         });
-        expect(view.freshness.status).toBe("current");
     });
 
     // AE8: thin evidence leaves unknowns; they carry no weight and each take 5% off the score.

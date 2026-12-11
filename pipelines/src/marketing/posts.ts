@@ -7,7 +7,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, lte, notInArray, or, sql } from "drizzle-orm";
 
 import { getDb } from "@launchstack/store/client";
 import {
@@ -347,9 +347,37 @@ export async function updateBrandPost(
             // A re-armed post starts its retry count over.
             ...(status === "failed" ? {} : { attempts: 0 }),
         })
-        .where(and(eq(brandPosts.id, id), eq(brandPosts.companyId, companyId)))
+        // Only if nobody moved it since the read above: a scheduler that
+        // claimed it in between is posting it, and must not be undone.
+        .where(
+            and(
+                eq(brandPosts.id, id),
+                eq(brandPosts.companyId, companyId),
+                eq(brandPosts.status, existing.status)
+            )
+        )
         .returning();
-    return toRecord(row!);
+    if (!row) throw await changedUnderneath(id, companyId, "not_editable");
+    return toRecord(row);
+}
+
+/** The 409 (or 404) for a row whose status changed between a read and a guarded write. */
+async function changedUnderneath(
+    id: string,
+    companyId: bigint,
+    code: "not_editable" | "not_deletable"
+): Promise<BrandPostError> {
+    const now = await getBrandPost(id, companyId);
+    if (!now) return new BrandPostError("Post not found", 404, "not_found");
+    if (code === "not_deletable")
+        return new BrandPostError("A published post stays on the calendar.", 409, code);
+    return new BrandPostError(
+        now.status === "published"
+            ? "This post is already out. Publish a new one instead."
+            : "This post is being published right now.",
+        409,
+        code
+    );
 }
 
 /** Only what never went out can be deleted; published posts stay as the record. */
@@ -359,9 +387,17 @@ export async function deleteBrandPost(id: string, companyId: bigint): Promise<vo
     if (existing.status === "published" || existing.status === "publishing")
         throw new BrandPostError("A published post stays on the calendar.", 409, "not_deletable");
     const db = getDb();
-    await db
+    const deleted = await db
         .delete(brandPosts)
-        .where(and(eq(brandPosts.id, id), eq(brandPosts.companyId, companyId)));
+        .where(
+            and(
+                eq(brandPosts.id, id),
+                eq(brandPosts.companyId, companyId),
+                notInArray(brandPosts.status, ["published", "publishing"])
+            )
+        )
+        .returning({ id: brandPosts.id });
+    if (deleted.length === 0) throw await changedUnderneath(id, companyId, "not_deletable");
 }
 
 /**
@@ -398,9 +434,12 @@ export async function publishBrandPost(
     deps: PublishDeps = {}
 ): Promise<BrandPostRecord> {
     const db = getDb();
+    // `updated_at` doubles as the claim time while the row is `publishing`:
+    // nothing else writes a claimed row, so the sweep can tell an abandoned
+    // claim from one still in flight.
     const [claimed] = await db
         .update(brandPosts)
-        .set({ status: "publishing", error: null })
+        .set({ status: "publishing", error: null, updatedAt: deps.now ?? new Date() })
         .where(
             and(
                 eq(brandPosts.id, id),
@@ -478,6 +517,44 @@ export interface PublishDueResult {
     failed: BrandPostRecord[];
     /** Rows another scheduler claimed first. */
     skipped: number;
+    /** Posts whose publish threw unexpectedly (e.g. the result could not be saved); the rest still ran. */
+    errored: { id: string; error: string }[];
+    /** Abandoned `publishing` claims moved to failed by this run. */
+    swept: BrandPostRecord[];
+}
+
+/**
+ * How long a claim may stay `publishing` before it counts as abandoned. Far
+ * longer than any network call (adapters give up well within a minute), so
+ * the sweep never races a publish that is still running.
+ */
+export const STALE_CLAIM_MINUTES = 15;
+
+export const UNCONFIRMED_PUBLISH_ERROR =
+    "Publishing was interrupted before the result was saved, so this post may have gone out. Check the account before publishing again.";
+
+/**
+ * Moves claims nobody finished (the process died, or the network said yes
+ * and the row write failed) to `failed`, so the calendar can edit, delete or
+ * re-publish them. Never back to `scheduled`: the post may be out already,
+ * and only a person can check.
+ */
+export async function sweepStaleBrandClaims(
+    args: { now?: Date; companyId?: bigint } = {}
+): Promise<BrandPostRecord[]> {
+    const now = args.now ?? new Date();
+    const cutoff = new Date(now.getTime() - STALE_CLAIM_MINUTES * 60_000);
+    const conditions = [
+        eq(brandPosts.status, "publishing"),
+        or(sql`${brandPosts.updatedAt} is null`, lt(brandPosts.updatedAt, cutoff)),
+    ];
+    if (args.companyId !== undefined) conditions.push(eq(brandPosts.companyId, args.companyId));
+    const rows = await getDb()
+        .update(brandPosts)
+        .set({ status: "failed", error: UNCONFIRMED_PUBLISH_ERROR, updatedAt: now })
+        .where(and(...conditions))
+        .returning();
+    return rows.map(toRecord);
 }
 
 /**
@@ -489,6 +566,7 @@ export async function publishDueBrandPosts(
 ): Promise<PublishDueResult> {
     const now = args.now ?? new Date();
     const db = getDb();
+    const swept = await sweepStaleBrandClaims({ now, companyId: args.companyId });
     const conditions = [eq(brandPosts.status, "scheduled"), lte(brandPosts.scheduledAt, now)];
     if (args.companyId !== undefined) conditions.push(eq(brandPosts.companyId, args.companyId));
     const due = await db
@@ -497,7 +575,7 @@ export async function publishDueBrandPosts(
         .where(and(...conditions))
         .orderBy(asc(brandPosts.scheduledAt))
         .limit(args.limit ?? 25);
-    const out: PublishDueResult = { published: [], failed: [], skipped: 0 };
+    const out: PublishDueResult = { published: [], failed: [], skipped: 0, errored: [], swept };
     for (const row of due) {
         try {
             const post = await publishBrandPost(row.id, row.companyId, {
@@ -506,15 +584,21 @@ export async function publishDueBrandPosts(
             });
             (post.status === "published" ? out.published : out.failed).push(post);
         } catch (error) {
-            if (error instanceof BrandPostError && error.code === "not_publishable")
+            if (error instanceof BrandPostError && error.code === "not_publishable") {
                 out.skipped += 1;
-            else throw error;
+                continue;
+            }
+            // One post's failure must not strand the rest of the batch. A row
+            // left `publishing` is picked up by a later sweep.
+            const message = error instanceof Error ? error.message : String(error);
+            console.error(`[brand] publishing post ${row.id} failed:`, error);
+            out.errored.push({ id: row.id, error: message });
         }
     }
     return out;
 }
 
-/** Whether the web app should run the due-check after answering (dev has no worker). */
+/** Whether the web app should run the due-check after answering (dev has no worker): something is due, or a claim was abandoned. */
 export async function hasDueBrandPosts(companyId: bigint, now = new Date()): Promise<boolean> {
     const db = getDb();
     const [row] = await db
@@ -523,8 +607,20 @@ export async function hasDueBrandPosts(companyId: bigint, now = new Date()): Pro
         .where(
             and(
                 eq(brandPosts.companyId, companyId),
-                eq(brandPosts.status, "scheduled"),
-                lte(brandPosts.scheduledAt, now)
+                or(
+                    and(eq(brandPosts.status, "scheduled"), lte(brandPosts.scheduledAt, now)),
+                    // An abandoned claim: the due-check's sweep releases it.
+                    and(
+                        eq(brandPosts.status, "publishing"),
+                        or(
+                            sql`${brandPosts.updatedAt} is null`,
+                            lt(
+                                brandPosts.updatedAt,
+                                new Date(now.getTime() - STALE_CLAIM_MINUTES * 60_000)
+                            )
+                        )
+                    )
+                )
             )
         )
         .limit(1);

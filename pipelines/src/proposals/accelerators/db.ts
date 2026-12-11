@@ -105,6 +105,76 @@ export async function importCatalogue(
     });
 }
 
+export interface TableVersion {
+    count: number;
+    /** Latest write time as Postgres text, so microseconds survive. */
+    changedAt: string | null;
+    /** Hash of every id and content hash, so a change that leaves timestamps alone still shows. */
+    fingerprint: string | null;
+}
+
+export interface CatalogueVersion {
+    programs: TableVersion;
+    intelligence: TableVersion;
+}
+
+/** A cheap "has anything changed?" check. It reads short columns only, never the JSON. */
+export async function catalogueVersion(): Promise<CatalogueVersion> {
+    const db = getDb();
+    const [programs] = await db
+        .select({
+            count: sql<number>`count(*)::int`,
+            changedAt: sql<
+                string | null
+            >`max(coalesce(${acceleratorPrograms.updatedAt}, ${acceleratorPrograms.createdAt}))::text`,
+            fingerprint: sql<
+                string | null
+            >`md5(string_agg(${acceleratorPrograms.id} || ':' || ${acceleratorPrograms.contentHash}, ',' order by ${acceleratorPrograms.id}))`,
+        })
+        .from(acceleratorPrograms);
+    const [intelligence] = await db
+        .select({
+            count: sql<number>`count(*)::int`,
+            changedAt: sql<
+                string | null
+            >`max(coalesce(${acceleratorProgramIntelligence.updatedAt}, ${acceleratorProgramIntelligence.createdAt}))::text`,
+            fingerprint: sql<
+                string | null
+            >`md5(string_agg(${acceleratorProgramIntelligence.programId} || ':' || ${acceleratorProgramIntelligence.contentHash}, ',' order by ${acceleratorProgramIntelligence.programId}))`,
+        })
+        .from(acceleratorProgramIntelligence);
+    const empty: TableVersion = { count: 0, changedAt: null, fingerprint: null };
+    return { programs: programs ?? empty, intelligence: intelligence ?? empty };
+}
+
+export async function listCatalogueByIds(
+    ids: readonly string[]
+): Promise<{ program: CatalogueProgram; contentHash: string }[]> {
+    if (ids.length === 0) return [];
+    return getDb()
+        .select({
+            program: acceleratorPrograms.program,
+            contentHash: acceleratorPrograms.contentHash,
+        })
+        .from(acceleratorPrograms)
+        .where(inArray(acceleratorPrograms.id, [...ids]))
+        .orderBy(asc(acceleratorPrograms.id));
+}
+
+export async function listProgramIntelligenceByIds(
+    ids: readonly string[]
+): Promise<{ dossier: ProgramIntelligence; contentHash: string }[]> {
+    if (ids.length === 0) return [];
+    return getDb()
+        .select({
+            dossier: acceleratorProgramIntelligence.dossier,
+            contentHash: acceleratorProgramIntelligence.contentHash,
+        })
+        .from(acceleratorProgramIntelligence)
+        .where(inArray(acceleratorProgramIntelligence.programId, [...ids]))
+        .orderBy(asc(acceleratorProgramIntelligence.programId));
+}
+
 /** Public program facts only. This does not read or write company fit or tracking. */
 export async function listProgramIntelligence(): Promise<
     { dossier: ProgramIntelligence; contentHash: string }[]
@@ -184,23 +254,40 @@ function readAssessment(value: unknown): FitAssessmentV1 | null {
     return parsed.success ? parsed.data : null;
 }
 
+function toStoredFit(row: typeof acceleratorCompanyMatches.$inferSelect): StoredFit {
+    return {
+        assessment: readAssessment(row.assessment),
+        profileHash: row.profileHash,
+        programHash: row.programHash,
+        rubricVersion: row.rubricVersion,
+        checkedAt: row.checkedAt.toISOString(),
+    };
+}
+
 export async function listCompanyMatches(companyId: bigint): Promise<Record<string, StoredFit>> {
     const rows = await getDb()
         .select()
         .from(acceleratorCompanyMatches)
         .where(eq(acceleratorCompanyMatches.companyId, companyId));
-    return Object.fromEntries(
-        rows.map(row => [
-            row.programId,
-            {
-                assessment: readAssessment(row.assessment),
-                profileHash: row.profileHash,
-                programHash: row.programHash,
-                rubricVersion: row.rubricVersion,
-                checkedAt: row.checkedAt.toISOString(),
-            },
-        ])
-    );
+    return Object.fromEntries(rows.map(row => [row.programId, toStoredFit(row)]));
+}
+
+/** One company's saved fit for one Program, or null when it has none. */
+export async function getCompanyMatch(
+    companyId: bigint,
+    programId: string
+): Promise<StoredFit | null> {
+    const [row] = await getDb()
+        .select()
+        .from(acceleratorCompanyMatches)
+        .where(
+            and(
+                eq(acceleratorCompanyMatches.companyId, companyId),
+                eq(acceleratorCompanyMatches.programId, programId)
+            )
+        )
+        .limit(1);
+    return row ? toStoredFit(row) : null;
 }
 
 export async function saveCompanyMatches(

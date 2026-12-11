@@ -55,11 +55,25 @@ jest.mock("~/server/accelerators/access", () => ({
 const mockCatalogue = jest.fn();
 const mockMatches = jest.fn();
 const mockIntelligence = jest.fn();
+const mockVersion = jest.fn();
+const mockGetProgram = jest.fn();
+const mockGetMatch = jest.fn();
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
     listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
     listCompanyMatches: (...args: unknown[]) => mockMatches(...args),
     listProgramIntelligence: (...args: unknown[]) => mockIntelligence(...args),
+    catalogueVersion: (...args: unknown[]) => mockVersion(...args),
+    getCatalogueProgram: (...args: unknown[]) => mockGetProgram(...args),
+    getCompanyMatch: (...args: unknown[]) => mockGetMatch(...args),
 }));
+const VERSION_A = {
+    programs: { count: 1, changedAt: "2026-12-01T00:00:00.000Z", fingerprint: "a" },
+    intelligence: { count: 0, changedAt: null, fingerprint: null },
+};
+const VERSION_B = {
+    programs: { count: 2, changedAt: "2026-12-02T00:00:00.000Z", fingerprint: "b" },
+    intelligence: { count: 0, changedAt: null, fingerprint: null },
+};
 const mockProfile = jest.fn();
 const mockFindLiveRun = jest.fn();
 jest.mock("@launchstack/pipelines/proposals/db", () => ({
@@ -97,6 +111,7 @@ import { GET as home } from "~/app/api/accelerators/route";
 import { POST as match } from "~/app/api/accelerators/match/route";
 import { GET as preview } from "~/app/api/accelerators/programs/[id]/route";
 import { GET as progress } from "~/app/api/accelerators/runs/[id]/route";
+import { resetCatalogueCache } from "~/server/accelerators/catalogue-cache";
 
 const mockQueue = jest.mocked(queueProposalRun);
 const mockGetRun = jest.mocked(getRun);
@@ -167,6 +182,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    resetCatalogueCache();
     process.env.PROPOSALS_EXECUTOR = "inline";
     mockRequireWorkspaceContext.mockResolvedValue({
         success: true,
@@ -175,6 +191,15 @@ beforeEach(() => {
     mockCatalogue.mockResolvedValue([{ program, contentHash: hashValue(program) }]);
     mockIntelligence.mockResolvedValue([]);
     mockMatches.mockResolvedValue({});
+    mockVersion.mockResolvedValue(VERSION_A);
+    mockGetProgram.mockImplementation(async (id: string) =>
+        id === program.id ? { program, contentHash: hashValue(program) } : null
+    );
+    // Like the database: only a row saved for that Program, never an inherited key.
+    mockGetMatch.mockImplementation(async (companyId: bigint, id: string) => {
+        const matches = await mockMatches(companyId);
+        return Object.hasOwn(matches, id) ? matches[id] : null;
+    });
     mockProfile.mockResolvedValue(profile);
     mockSharedScope.mockResolvedValue(SHARED_SCOPE);
     mockFindLiveRun.mockResolvedValue(null);
@@ -237,6 +262,7 @@ describe("discovery reads", () => {
         );
         expect(detail.status).toBe(200);
         expect(await detail.json()).toMatchObject({ program: { program } });
+        expect(mockGetMatch).toHaveBeenCalledWith(9n, program.id);
         expect(mockQueue).not.toHaveBeenCalled();
         expect(mockHasTokens).not.toHaveBeenCalled();
         expect(mockAfter).not.toHaveBeenCalled();
@@ -424,6 +450,80 @@ describe("discovery reads", () => {
         expect(response.status).toBe(404);
     });
 
+    it.each([
+        ["a NUL character", "abovea\u0000"],
+        ["more than 64 characters", "a".repeat(65)],
+    ])("returns 404 for an id with %s without querying the database", async (_name, id) => {
+        const response = await preview(
+            new NextRequest(`http://x/api/accelerators/programs/${encodeURIComponent(id)}`),
+            { params: Promise.resolve({ id }) }
+        );
+        expect(response.status).toBe(404);
+        expect(await response.json()).toMatchObject({ code: "program_not_found" });
+        expect(mockGetProgram).not.toHaveBeenCalled();
+        expect(mockGetMatch).not.toHaveBeenCalled();
+        expect(mockProfile).not.toHaveBeenCalled();
+    });
+
+    it("shows a Program whose id is an Object.prototype key as not assessed in the list and on its page", async () => {
+        const inherited = { ...program, id: "constructor" };
+        mockCatalogue.mockResolvedValue([
+            { program: inherited, contentHash: hashValue(inherited) },
+        ]);
+        mockGetProgram.mockImplementation(async (id: string) =>
+            id === inherited.id ? { program: inherited, contentHash: hashValue(inherited) } : null
+        );
+        const listed = (await (await home(new NextRequest("http://x/api/accelerators"))).json())
+            .programs[0];
+        const detail = await preview(
+            new NextRequest("http://x/api/accelerators/programs/constructor"),
+            { params: Promise.resolve({ id: inherited.id }) }
+        );
+        expect(detail.status).toBe(200);
+        const { program: served } = await detail.json();
+        expect(listed.freshness).toEqual({ status: "not_assessed", reasons: [], assessedAt: null });
+        expect(listed.fit).toBeNull();
+        expect(served).toEqual(listed);
+        expect(mockGetMatch).toHaveBeenCalledWith(9n, "constructor");
+    });
+
+    it.each([
+        ["no saved result", null],
+        ["a current result", "current"],
+        ["a result withheld under the private-source scope", "withheld"],
+    ])(
+        "serves one Program exactly as the home list does, without reading the catalogue or dossiers (%s)",
+        async (_name, kind) => {
+            if (kind) {
+                mockMatches.mockResolvedValue({
+                    [program.id]: {
+                        assessment: ratedAssessment,
+                        profileHash:
+                            kind === "current"
+                                ? hashProfile(profile)
+                                : "profile-with-private-sources",
+                        programHash: hashValue(program),
+                        rubricVersion: FIT_RUBRIC_VERSION,
+                        checkedAt: "2026-11-09T00:00:00Z",
+                    } satisfies StoredFit,
+                });
+            }
+            const detail = await preview(
+                new NextRequest(`http://x/api/accelerators/programs/${program.id}`),
+                { params: Promise.resolve({ id: program.id }) }
+            );
+            expect(detail.status).toBe(200);
+            expect(mockGetMatch).toHaveBeenCalledWith(9n, program.id);
+            expect(mockIntelligence).not.toHaveBeenCalled();
+            expect(mockCatalogue).not.toHaveBeenCalled();
+            const { program: served } = await detail.json();
+
+            const listed = await home(new NextRequest("http://x/api/accelerators"));
+            const { programs } = await listed.json();
+            expect(served).toEqual(programs.find((p: any) => p.program.id === program.id));
+        }
+    );
+
     it("withholds read results when access is revoked during the read", async () => {
         mockRecheck.mockRejectedValue(new AcceleratorAccessError());
         const response = await home(new NextRequest("http://x/api/accelerators"));
@@ -454,6 +554,160 @@ describe("discovery reads", () => {
             params: Promise.resolve({ id: "grant" }),
         });
         expect(response.status).toBe(404);
+    });
+});
+
+describe("catalogue cache", () => {
+    const get = () => home(new NextRequest("http://x/api/accelerators"));
+    /** Lets every promise that can already settle settle. */
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    let newCatalogue: { program: CatalogueProgram; contentHash: string }[];
+    beforeAll(() => {
+        // Built here, not at collection time: `program` is read from its fixture in a beforeAll.
+        const renamed = { ...program, name: "A renamed program" };
+        const second = { ...program, id: "second-program", name: "Second program" };
+        newCatalogue = [
+            { program: renamed, contentHash: hashValue(renamed) },
+            { program: second, contentHash: hashValue(second) },
+        ];
+    });
+    const asCompany = (companyId: bigint) => {
+        mockRequireWorkspaceContext.mockResolvedValue({
+            success: true,
+            data: makeWorkspaceContext({ companyId, authUserId: "u1" }),
+        });
+        mockRecheck.mockResolvedValue(makeWorkspaceContext({ companyId, authUserId: "u1" }));
+    };
+
+    it("reads the dossiers once for two requests at the same version and returns identical bodies", async () => {
+        const body1 = await (await get()).json();
+        const body2 = await (await get()).json();
+        expect(mockIntelligence).toHaveBeenCalledTimes(1);
+        expect(mockCatalogue).toHaveBeenCalledTimes(1);
+        expect(body1).toEqual(body2);
+    });
+
+    it("serves new data on the next request after the version changes", async () => {
+        await get();
+        mockCatalogue.mockResolvedValue(newCatalogue);
+        mockVersion.mockResolvedValue(VERSION_B);
+        const body = await (await get()).json();
+        expect(
+            body.programs.map((view: { program: { name: string } }) => view.program.name)
+        ).toEqual(["A renamed program", "Second program"]);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+    });
+
+    it("shares one rebuild between two concurrent first requests", async () => {
+        let release!: (rows: unknown[]) => void;
+        mockIntelligence.mockReturnValue(new Promise(resolve => (release = resolve)));
+        const first = get();
+        const secondRequest = get();
+        await settle();
+        release([]);
+        const [a, b] = await Promise.all([first, secondRequest]);
+        expect(mockIntelligence).toHaveBeenCalledTimes(1);
+        expect(a.status).toBe(200);
+        expect(b.status).toBe(200);
+        expect(await a.json()).toEqual(await b.json());
+    });
+
+    it("gives each company only its own fit rows from the shared catalogue", async () => {
+        const saved: StoredFit = {
+            assessment: ratedAssessment,
+            profileHash: hashProfile(profile),
+            programHash: hashValue(program),
+            rubricVersion: FIT_RUBRIC_VERSION,
+            checkedAt: "2026-11-09T00:00:00Z",
+        };
+        mockMatches.mockImplementation(async (companyId: bigint) =>
+            companyId === 9n ? { [program.id]: saved } : {}
+        );
+        asCompany(9n);
+        const nine = (await (await get()).json()).programs[0];
+        asCompany(10n);
+        const ten = (await (await get()).json()).programs[0];
+        expect(nine.fit).not.toBeNull();
+        expect(ten.fit).toBeNull();
+        expect(ten.freshness.status).toBe("not_assessed");
+        expect(JSON.stringify(ten)).not.toContain(ratedAssessment.dimensions.sector.note);
+        expect(mockIntelligence).toHaveBeenCalledTimes(1);
+    });
+
+    it("retries after a failed rebuild", async () => {
+        mockIntelligence.mockRejectedValueOnce(new Error("database unavailable"));
+        const logged = jest.spyOn(console, "error").mockImplementation(() => undefined);
+        const failed = await get();
+        logged.mockRestore();
+        expect(failed.status).toBe(500);
+        const retried = await get();
+        expect(retried.status).toBe(200);
+        expect(await retried.json()).toMatchObject({ details: {} });
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the newer catalogue when an older rebuild finishes last", async () => {
+        let releaseOlder!: (rows: unknown[]) => void;
+        mockIntelligence.mockReturnValueOnce(new Promise(resolve => (releaseOlder = resolve)));
+        const older = get();
+        await settle();
+        mockCatalogue.mockResolvedValue(newCatalogue);
+        mockVersion.mockResolvedValue(VERSION_B);
+        const newerBody = await (await get()).json();
+        releaseOlder([]);
+        await older;
+        const third = await (await get()).json();
+        expect(third).toEqual(newerBody);
+        expect(third.programs).toHaveLength(2);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+    });
+
+    it("returns but does not save a rebuild when an import lands while it reads", async () => {
+        let release!: (rows: unknown[]) => void;
+        mockIntelligence.mockReturnValueOnce(new Promise(resolve => (release = resolve)));
+        const first = get();
+        await settle();
+        // The import commits after the rebuild read VERSION_A and before its reads finish.
+        mockCatalogue.mockResolvedValue(newCatalogue);
+        mockVersion.mockResolvedValue(VERSION_B);
+        release([]);
+        const firstResponse = await first;
+        expect(firstResponse.status).toBe(200);
+        expect((await firstResponse.json()).programs).toHaveLength(1);
+
+        const next = await (await get()).json();
+        expect(next.programs).toHaveLength(2);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+        expect(await (await get()).json()).toEqual(next);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not rebuild the newer version twice when an older version read resolves late", async () => {
+        let releaseVersion!: (version: unknown) => void;
+        mockVersion.mockReturnValueOnce(new Promise(resolve => (releaseVersion = resolve)));
+        const stale = get();
+        await settle();
+        mockCatalogue.mockResolvedValue(newCatalogue);
+        mockVersion.mockResolvedValue(VERSION_B);
+        let releaseNewer!: (rows: unknown[]) => void;
+        mockIntelligence.mockReturnValueOnce(new Promise(resolve => (releaseNewer = resolve)));
+        const newer = get();
+        await settle();
+        // The slow read reports the version from before the import; it builds its own data.
+        releaseVersion(VERSION_A);
+        await settle();
+        const joining = get();
+        await settle();
+        releaseNewer([]);
+        const [a, b, c] = await Promise.all([stale, newer, joining]);
+        expect([a.status, b.status, c.status]).toEqual([200, 200, 200]);
+        const newerBody = await b.json();
+        expect(newerBody.programs).toHaveLength(2);
+        expect(await c.json()).toEqual(newerBody);
+        // One rebuild per version read: VERSION_B once, shared, and VERSION_A once.
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
+        expect(await (await get()).json()).toEqual(newerBody);
+        expect(mockIntelligence).toHaveBeenCalledTimes(2);
     });
 });
 

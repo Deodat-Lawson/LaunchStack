@@ -1,220 +1,115 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Circle, CircleAlert } from "lucide-react";
+
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+
 import { parseIsoDate, weekStartOf } from "@launchstack/pipelines/vantage/week";
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
-import { cn } from "~/lib/utils";
-import styles from "../_components/review-layout.module.css";
-import { Checkbox } from "~/components/ui/checkbox";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "~/components/ui/select";
-import { ToolLink } from "~/components/tool-app/ToolLink";
-import { useOptionalToolNav } from "~/components/tool-app/nav";
-import { toolTabHref } from "~/lib/tool-app/locations";
+
 import { weeklyReviewApi, type WeeklyReviewContextDto, type WeeklyReviewRoleDto } from "../api";
+import { undoToast } from "../_lib/actions";
+import { useVantageFormat } from "../_lib/format";
 import { useWeeklyReviewData } from "../_lib/useWeeklyReviewData";
 import { useWeeklyReviewErrorText } from "../_lib/weekly-review-errors";
-import { ReviewBusinessRoleForm } from "../_components/ReviewBusinessRoleForm";
 import { PersonalTopics } from "../_components/PersonalTopics";
-import { V2SettingsPanel } from "../_components/V2SettingsPanel";
+import { ReviewBusinessRoleForm } from "../_components/ReviewBusinessRoleForm";
 import {
     SourceScopeEditor,
     type SourceChoice,
     type SourceScope,
 } from "../_components/SourceScopeEditor";
+import { AgentsSection } from "../_components/context/AgentsSection";
+import { CompanyDocuments } from "../_components/context/CompanyDocuments";
+import { GoalsSection } from "../_components/context/GoalsSection";
+import { StarredDocuments } from "../_components/context/StarredDocuments";
+import { ContextSection, outlineSm } from "../_components/context/fields";
+import { useV2Settings } from "../_components/context/useV2Settings";
+import { Columns, InlineAlert, Notice, Page, PageHeader } from "../_components/look/parts";
 
+/** Fired once an Undo lands (`undoToast`), so whichever Vantage screen is open re-reads. */
+const CHANGED = "vantage:changed";
+
+/**
+ * Context: what Vantage reads and weighs before it writes your brief. Your
+ * goals, the topics you follow and your role on the left; the company's
+ * documents, your starred documents and the agents on the right. Every list
+ * is open as it is; each change opens in place of what it changes.
+ */
 export function ContextScreen({ week: initialWeek }: { week?: string | null }) {
-    const t = useTranslations("vantage.weeklyReview");
-    const nav = useOptionalToolNav();
+    const t = useTranslations("vantage.context");
     const errorText = useWeeklyReviewErrorText();
     const week = weekStartOf(parseIsoDate(initialWeek) ?? new Date());
     const data = useWeeklyReviewData(week, { includeReport: false });
-    const [topicsOpen, setTopicsOpen] = useState(false);
-    const href = "/?week=" + encodeURIComponent(week);
-    const goToWeek = (
-        <Button asChild>
-            {nav ? (
-                <ToolLink href={href}>{t("goToThisWeek")}</ToolLink>
-            ) : (
-                <a href={toolTabHref("vantage", href)}>{t("goToThisWeek")}</a>
-            )}
-        </Button>
-    );
+    const { reloadContext } = data;
+    // An Undo re-reads what Context shows, even one clicked after leaving
+    // Context and coming back.
+    useEffect(() => {
+        const reread = () => void reloadContext();
+        window.addEventListener(CHANGED, reread);
+        return () => window.removeEventListener(CHANGED, reread);
+    }, [reloadContext]);
     const context = data.context;
     const role = data.roleContext;
-    const loaded = data.ready && !data.contextLoading && context !== null && role !== null;
+    const failure = data.contextError ?? data.loadError;
     return (
-        <div className={styles.surface} data-review-surface>
-            <div className={cn(styles.column, "space-y-6")}>
-                <header className="space-y-2">
-                    <h1 className={styles.title}>{t("contextTitle")}</h1>
-                    <p className={cn(styles.label, styles.prose)}>{t("contextDescription")}</p>
-                </header>
-                {data.loadError || data.contextError ? (
-                    <p role="alert">{errorText(data.contextError ?? data.loadError)}</p>
-                ) : null}
-                {data.loading || data.contextLoading ? (
-                    <p role="status" className={styles.label}>
-                        {t("loadingEvidence")}
-                    </p>
-                ) : null}
-                {data.enabled === false ? <p>{t("contextDisabled")}</p> : null}
-                {data.enabled && loaded && context && role ? (
-                    <ContextForms
-                        key={`${context.policy?.version ?? 0}:${context.preferences?.version ?? 0}:${role.version}`}
-                        context={context}
-                        roleContext={role}
-                        reload={data.reloadContext}
-                        goToWeek={goToWeek}
-                    />
-                ) : null}
-                {data.enabled ? (
-                    <ContextSection
-                        id="topics"
-                        title={t("personalTopics.title")}
-                        open={topicsOpen}
-                        onOpenChange={setTopicsOpen}
-                    >
-                        <PersonalTopics />
-                    </ContextSection>
-                ) : null}
-                {data.enabled && loaded && context?.v2Enabled === true && role ? (
-                    <V2SettingsPanel canEdit={role.canEdit} />
-                ) : null}
-            </div>
-        </div>
-    );
-}
-
-type Section = "role" | "company" | "stars";
-function ContextSection({
-    id,
-    title,
-    summary,
-    done = false,
-    required = false,
-    open,
-    onOpenChange,
-    children,
-}: {
-    id: Section | "topics";
-    title: string;
-    summary?: string;
-    done?: boolean;
-    required?: boolean;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    children: ReactNode;
-}) {
-    const t = useTranslations("vantage.weeklyReview");
-    const Icon = done ? Check : required ? CircleAlert : Circle;
-    return (
-        <Card
-            id={`context-${id}`}
-            className={cn(styles.panel, "scroll-mt-5 gap-0", open && "border-brand")}
-        >
-            <Collapsible open={open} onOpenChange={onOpenChange}>
-                <h2 aria-label={title}>
-                    <CollapsibleTrigger asChild>
+        <Page>
+            <PageHeader title={t("title")} sub={t("sub")} />
+            {failure ? (
+                <Notice
+                    tone="bad"
+                    className="mt-6"
+                    action={
                         <Button
-                            aria-label={title}
-                            aria-describedby={`context-${id}-requirement`}
-                            variant="ghost"
-                            className="h-auto w-full justify-start gap-3 whitespace-normal p-5 text-left hover:bg-transparent"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className={outlineSm}
+                            disabled={data.contextLoading}
+                            onClick={() => void data.reloadContext()}
                         >
-                            <span
-                                className={cn(
-                                    "flex size-8 shrink-0 items-center justify-center rounded-full",
-                                    done
-                                        ? "bg-success-soft text-success-ink"
-                                        : required
-                                          ? "bg-warn-soft text-warn-ink"
-                                          : "bg-panel-2 text-muted-foreground"
-                                )}
-                            >
-                                <Icon className="size-4" aria-hidden="true" />
-                            </span>
-                            <span className="min-w-0 flex-1 space-y-1">
-                                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                                    <span className={styles.heading}>{title}</span>
-                                    <span
-                                        id={`context-${id}-requirement`}
-                                        className={cn(
-                                            "rounded px-2 py-0.5 text-xs font-medium",
-                                            required
-                                                ? "bg-warn-soft text-warn-ink"
-                                                : "bg-panel-2 text-muted-foreground"
-                                        )}
-                                    >
-                                        {t(
-                                            required
-                                                ? "contextRequiredBadge"
-                                                : "contextOptionalBadge"
-                                        )}
-                                    </span>
-                                </span>
-                                {summary ? (
-                                    <span className={cn(styles.label, "block truncate")}>
-                                        {summary}
-                                    </span>
-                                ) : null}
-                            </span>
-                            <ChevronDown
-                                className={cn(
-                                    "size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none",
-                                    open && "rotate-180"
-                                )}
-                                aria-hidden="true"
-                            />
+                            {t("tryAgain")}
                         </Button>
-                    </CollapsibleTrigger>
-                </h2>
-                <CollapsibleContent
-                    forceMount
-                    className={styles.accordionContent}
-                    aria-hidden={!open}
-                    inert={!open}
+                    }
                 >
-                    <div className="px-5 pb-5 pt-1">{children}</div>
-                </CollapsibleContent>
-            </Collapsible>
-        </Card>
+                    {errorText(failure)}
+                </Notice>
+            ) : null}
+            {!context && data.contextLoading ? (
+                <p role="status" className="text-ink-3 mt-7 text-[14px] leading-[21px]">
+                    {t("loading")}
+                </p>
+            ) : null}
+            {data.enabled === false ? <Notice className="mt-6">{t("disabled")}</Notice> : null}
+            {data.enabled && context && role ? (
+                <ContextBody context={context} roleContext={role} reload={data.reloadContext} />
+            ) : null}
+        </Page>
     );
 }
 
-function ContextForms({
+type Action = "company" | "stars" | "role";
+
+function ContextBody({
     context,
     roleContext,
     reload,
-    goToWeek,
 }: {
     context: WeeklyReviewContextDto;
     roleContext: WeeklyReviewRoleDto;
     reload: () => Promise<unknown>;
-    goToWeek: ReactNode;
 }) {
-    const t = useTranslations("vantage.weeklyReview");
+    const t = useTranslations("vantage.context");
+    const tw = useTranslations("vantage.weeklyReview");
+    const fmt = useVantageFormat();
     const errorText = useWeeklyReviewErrorText();
-    const [architecture, setArchitecture] = useState(
-        context.policy?.architecture_document_id ?? ""
-    );
-    const [required, setRequired] = useState(context.policy?.required_document_ids ?? []);
-    const [stars, setStars] = useState(context.preferences?.star_document_ids ?? []);
-    const [companySearch, setCompanySearch] = useState("");
-    const [starSearch, setStarSearch] = useState("");
-    const [busy, setBusy] = useState(false);
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    // Writes still on their way. Each waits for the one before it (an Undo
+    // can be clicked while a form saves, and both move the same version), and
+    // every list stays disabled until the last one has been read back.
+    const [pending, setPending] = useState(0);
+    const busy = pending > 0;
+    const queue = useRef<Promise<unknown>>(Promise.resolve());
+    const [errors, setErrors] = useState<Partial<Record<Action, string>>>({});
     const mounted = useRef(true);
     useEffect(() => {
         mounted.current = true;
@@ -222,43 +117,42 @@ function ContextForms({
             mounted.current = false;
         };
     }, []);
+    const v2 = context.v2Enabled === true;
+    const settings = useV2Settings(v2);
     const policy = context.policy;
     const preferences = context.preferences;
-    const roleDone = Boolean(roleContext.role?.confirmed);
-    const companyDone = Boolean(policy?.architecture_document_id) && !policy?.hasHiddenSources;
-    const starsDone =
-        Boolean(preferences?.star_document_ids.length) && !preferences?.hasHiddenSources;
-    const [openSection, setOpenSection] = useState<Section | "">(companyDone ? "" : "company");
-    const sectionChange = (section: Section) => (open: boolean) =>
-        setOpenSection(open ? section : "");
-    const companyBlocked = busy || !context.canConfigure || Boolean(policy?.hasHiddenSources);
-    const starsBlocked = busy || Boolean(preferences?.hasHiddenSources);
-    const sameIds = (a: string[], b: string[]) =>
-        a.length === b.length && a.every(id => b.includes(id));
-    const policyDirty =
-        architecture !== (policy?.architecture_document_id ?? "") ||
-        !sameIds(required, policy?.required_document_ids ?? []);
-    const starsDirty = !sameIds(stars, preferences?.star_document_ids ?? []);
     const scopesFor = (scopes: Record<string, SourceScope> | undefined, ids: string[]) =>
         Object.fromEntries(Object.entries(scopes ?? {}).filter(([id]) => ids.includes(id)));
-    async function act(action: string, success: string, work: () => Promise<unknown>) {
+
+    /** Runs a write once the ones before it are done; the lists wait for it. */
+    function write(work: () => Promise<unknown>) {
+        setPending(count => count + 1);
+        const run = queue.current.then(work, work);
+        queue.current = run.catch(() => undefined);
+        return run.finally(() => {
+            if (mounted.current) setPending(count => count - 1);
+        });
+    }
+
+    /** One change at a time: save, read everything back (versions move), then say so. */
+    async function act(action: Action, work: () => Promise<unknown>, done: () => void) {
         if (busy) return;
-        setBusy(true);
         setErrors(previous => ({ ...previous, [action]: "" }));
         try {
-            await work();
-            await reload();
-            toast.success(success);
+            await write(async () => {
+                await work();
+                await reload();
+            });
+            done();
         } catch (error) {
             if (mounted.current)
                 setErrors(previous => ({ ...previous, [action]: errorText(error) }));
-        } finally {
-            if (mounted.current) setBusy(false);
         }
     }
-    const sourceChoices: SourceChoice[] = [];
+
     const title = (id: string) =>
         context.documents.find(document => document.id === id)?.title ?? id;
+    const sourceChoices: SourceChoice[] = [];
     if (context.canConfigure && policy) {
         for (const id of [
             ...new Set(
@@ -286,11 +180,12 @@ function ContextForms({
             configurationVersion: preferences!.version,
             hasHiddenSources: preferences!.hasHiddenSources,
         });
+
+    /** Approve or clear a limit; failures go back to the editor, which shows them. */
     async function saveScope(source: SourceChoice, scope: SourceScope | null, version: number) {
         if (busy || source.hasHiddenSources) return;
-        setBusy(true);
-        try {
-            const personal = source.purpose === "personal-star";
+        const personal = source.purpose === "personal-star";
+        await write(async () => {
             const scopes = {
                 ...(personal ? preferences?.star_source_scopes : policy?.required_source_scopes),
             };
@@ -310,216 +205,172 @@ function ContextForms({
                     requiredSourceScopes: scopes,
                 });
             await reload();
-            toast.success(t(personal ? "savedStars" : "savedContext"));
-        } finally {
-            if (mounted.current) setBusy(false);
-        }
+        });
+        toast.success(tw(personal ? "savedStars" : "savedContext"));
     }
-    const matching = (query: string) =>
-        context.documents.filter(document =>
-            document.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+
+    /**
+     * Undo an unstar: on the starred list as it is saved now, put the
+     * document back where it was, with the passage limit it had.
+     */
+    function restoreStar(id: string, place: number, scope: SourceScope | undefined) {
+        return write(async () => {
+            const latest = (await weeklyReviewApi.context()).preferences;
+            // A save from here would drop the stars this viewer cannot see.
+            if (latest?.hasHiddenSources) throw Error("partially_visible_configuration");
+            const stars = latest?.star_document_ids ?? [];
+            if (!stars.includes(id)) {
+                const next = [...stars];
+                next.splice(Math.max(0, Math.min(place, next.length)), 0, id);
+                await weeklyReviewApi.saveStars({
+                    expectedVersion: latest?.version ?? 0,
+                    starDocumentIds: next,
+                    starSourceScopes: {
+                        ...scopesFor(latest?.star_source_scopes, next),
+                        ...(scope ? { [id]: scope } : {}),
+                    },
+                });
+            }
+            await reload();
+        });
+    }
+
+    /** Unstar at once; the toast's Undo stars it again, passage limit and all. */
+    function removeStar(id: string) {
+        const stars = preferences?.star_document_ids ?? [];
+        const kept = stars.filter(star => star !== id);
+        const scope = preferences?.star_source_scopes[id];
+        return act(
+            "stars",
+            () =>
+                weeklyReviewApi.saveStars({
+                    expectedVersion: preferences?.version ?? 0,
+                    starDocumentIds: kept,
+                    starSourceScopes: scopesFor(preferences?.star_source_scopes, kept),
+                }),
+            () =>
+                undoToast(
+                    fmt,
+                    t("documents.unstarred"),
+                    () => restoreStar(id, stars.indexOf(id), scope),
+                    title(id),
+                    error => errorText(error)
+                )
         );
-    return (
-        <div className="space-y-5">
-            <ContextSection
-                id="company"
-                title={t("companyDocuments")}
-                required
-                summary={
-                    companyDone
-                        ? t("contextCompanySummary", {
-                              count: policy?.required_document_ids.length ?? 0,
-                          })
-                        : t("notSet")
-                }
-                done={companyDone}
-                open={openSection === "company"}
-                onOpenChange={sectionChange("company")}
-            >
-                <div className="space-y-4">
-                    <p className={cn(styles.label, styles.prose)}>{t("contextRequiredHint")}</p>
-                    {policy?.hasHiddenSources ? (
-                        <p role="alert">{t("hiddenConfiguration")}</p>
-                    ) : null}
-                    {!context.canConfigure ? <p>{t("companyReadOnly")}</p> : null}
-                    <Label htmlFor="company-search">{t("searchDocuments")}</Label>
-                    <Input
-                        id="company-search"
-                        value={companySearch}
-                        onChange={event => setCompanySearch(event.target.value)}
-                    />
-                    <Label htmlFor="weekly-review-architecture">{t("architecture")}</Label>
-                    <Select
-                        value={architecture || undefined}
-                        disabled={companyBlocked}
-                        onValueChange={id => {
-                            setArchitecture(id);
-                            setRequired(previous => previous.filter(value => value !== id));
-                        }}
-                    >
-                        <SelectTrigger id="weekly-review-architecture">
-                            <SelectValue placeholder={t("selectDocument")} />
-                        </SelectTrigger>
-                        <SelectContent className={styles.typography}>
-                            {matching(companySearch).map(document => (
-                                <SelectItem key={document.id} value={document.id}>
-                                    {document.title}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <p>{t("selectedRequired", { count: required.length })}</p>
-                    <div className="max-h-64 space-y-2 overflow-auto">
-                        {matching(companySearch)
-                            .filter(document => document.id !== architecture)
-                            .map(document => (
-                                <Label
-                                    key={document.id}
-                                    className="flex items-center gap-3 rounded-lg py-2"
-                                >
-                                    <Checkbox
-                                        disabled={companyBlocked}
-                                        checked={required.includes(document.id)}
-                                        onCheckedChange={checked =>
-                                            setRequired(previous =>
-                                                checked === true
-                                                    ? [...previous, document.id]
-                                                    : previous.filter(id => id !== document.id)
-                                            )
-                                        }
-                                    />
-                                    {document.title}
-                                </Label>
-                            ))}
-                    </div>
-                    {!matching(companySearch).length ? <p>{t("noDocumentsFound")}</p> : null}
-                    <Button
-                        disabled={companyBlocked || !architecture || !policyDirty}
-                        onClick={() =>
-                            void act("company", t("savedContext"), () =>
-                                weeklyReviewApi.savePolicy({
-                                    expectedVersion: policy?.version ?? 0,
-                                    architectureDocumentId: architecture,
-                                    requiredDocumentIds: required,
-                                    requiredSourceScopes: scopesFor(
-                                        policy?.required_source_scopes,
-                                        [architecture, ...required]
-                                    ),
-                                })
-                            )
-                        }
-                    >
-                        {t("saveContext")}
-                    </Button>
-                    {errors.company ? <p role="alert">{errors.company}</p> : null}
-                </div>
-            </ContextSection>
-            {companyDone ? goToWeek : null}
+    }
+
+    const main = (
+        <div className="space-y-8">
+            {v2 ? (
+                <GoalsSection
+                    settings={settings.settings}
+                    loading={settings.loading}
+                    loadFailed={settings.loadFailed}
+                    saving={settings.saving}
+                    canEdit={roleContext.canEdit}
+                    reload={settings.reload}
+                    save={settings.save}
+                />
+            ) : null}
+            <PersonalTopics />
             {roleContext.enabled ? (
-                <ContextSection
-                    id="role"
-                    title={t("yourRole")}
-                    summary={roleContext.role?.primaryRole ?? t("notSet")}
-                    done={roleDone}
-                    open={openSection === "role"}
-                    onOpenChange={sectionChange("role")}
-                >
-                    <div className="space-y-4">
-                        {!roleContext.canEdit ? <p>{t("roleReadOnly")}</p> : null}
-                        <ReviewBusinessRoleForm
-                            role={roleContext.role}
-                            disabled={busy || !roleContext.canEdit}
-                            onSave={role =>
-                                act("role", t("savedRole"), () =>
+                <ContextSection id="context-role" title={tw("yourRole")} sub={t("role.sub")}>
+                    <ReviewBusinessRoleForm
+                        // A saved change moves the version: show what was saved.
+                        key={roleContext.version}
+                        role={roleContext.role}
+                        disabled={busy || !roleContext.canEdit}
+                        readOnly={!roleContext.canEdit}
+                        onSave={role =>
+                            act(
+                                "role",
+                                () =>
                                     weeklyReviewApi.saveRole(
                                         role
                                             ? { ...role, expectedVersion: roleContext.version }
                                             : { role: null, expectedVersion: roleContext.version }
-                                    )
-                                )
-                            }
-                        />
-                        {errors.role ? <p role="alert">{errors.role}</p> : null}
-                    </div>
-                </ContextSection>
-            ) : null}
-            <ContextSection
-                id="stars"
-                title={t("yourStarredDocuments")}
-                summary={t("contextStarsSummary", {
-                    count: preferences?.star_document_ids.length ?? 0,
-                    total: 8,
-                })}
-                done={starsDone}
-                open={openSection === "stars"}
-                onOpenChange={sectionChange("stars")}
-            >
-                <div className="space-y-4">
-                    <p className={cn(styles.label, styles.prose)}>{t("starHelp")}</p>
-                    {preferences?.hasHiddenSources ? (
-                        <p role="alert">{t("hiddenConfiguration")}</p>
-                    ) : null}
-                    <Label htmlFor="star-search">{t("searchDocuments")}</Label>
-                    <Input
-                        id="star-search"
-                        value={starSearch}
-                        onChange={event => setStarSearch(event.target.value)}
-                    />
-                    <p>{t("selectedStars", { count: stars.length })}</p>
-                    <div className="max-h-64 space-y-2 overflow-auto">
-                        {matching(starSearch).map(document => (
-                            <Label
-                                key={document.id}
-                                className="flex items-center gap-3 rounded-lg py-2"
-                            >
-                                <Checkbox
-                                    disabled={
-                                        starsBlocked ||
-                                        (!stars.includes(document.id) && stars.length >= 8)
-                                    }
-                                    checked={stars.includes(document.id)}
-                                    onCheckedChange={checked =>
-                                        setStars(previous =>
-                                            checked === true
-                                                ? [...previous, document.id]
-                                                : previous.filter(id => id !== document.id)
-                                        )
-                                    }
-                                />
-                                {document.title}
-                            </Label>
-                        ))}
-                    </div>
-                    {!matching(starSearch).length ? <p>{t("noDocumentsFound")}</p> : null}
-                    <Button
-                        disabled={starsBlocked || !starsDirty || stars.length > 8}
-                        onClick={() =>
-                            void act("stars", t("savedStars"), () =>
-                                weeklyReviewApi.saveStars({
-                                    expectedVersion: preferences?.version ?? 0,
-                                    starDocumentIds: stars,
-                                    starSourceScopes: scopesFor(
-                                        preferences?.star_source_scopes,
-                                        stars
                                     ),
-                                })
+                                () => toast.success(tw("savedRole"))
                             )
                         }
-                    >
-                        {t("saveStars")}
-                    </Button>
-                    {errors.stars ? <p role="alert">{errors.stars}</p> : null}
-                </div>
-            </ContextSection>
-            {sourceChoices.length ? (
-                <SourceScopeEditor
-                    sources={sourceChoices}
-                    read={weeklyReviewApi.read}
-                    disabled={busy}
-                    scopedEnabled={context.scopedEvidenceEnabled}
-                    onSave={saveScope}
-                />
+                    />
+                    {!roleContext.canEdit ? (
+                        <p className="text-ink-3 mt-2 text-[12px] leading-[17px]">
+                            {tw("roleReadOnly")}
+                        </p>
+                    ) : null}
+                    {errors.role ? (
+                        <div className="mt-2">
+                            <InlineAlert>{errors.role}</InlineAlert>
+                        </div>
+                    ) : null}
+                </ContextSection>
             ) : null}
         </div>
     );
+
+    const side = (
+        <>
+            <CompanyDocuments
+                context={context}
+                busy={busy}
+                error={errors.company}
+                onSave={(architecture, required) =>
+                    act(
+                        "company",
+                        () =>
+                            weeklyReviewApi.savePolicy({
+                                expectedVersion: policy?.version ?? 0,
+                                architectureDocumentId: architecture,
+                                requiredDocumentIds: required,
+                                requiredSourceScopes: scopesFor(policy?.required_source_scopes, [
+                                    architecture,
+                                    ...required,
+                                ]),
+                            }),
+                        () => toast.success(tw("savedContext"))
+                    )
+                }
+            />
+            <StarredDocuments
+                context={context}
+                busy={busy}
+                error={errors.stars}
+                onSave={stars =>
+                    act(
+                        "stars",
+                        () =>
+                            weeklyReviewApi.saveStars({
+                                expectedVersion: preferences?.version ?? 0,
+                                starDocumentIds: stars,
+                                starSourceScopes: scopesFor(preferences?.star_source_scopes, stars),
+                            }),
+                        () => toast.success(tw("savedStars"))
+                    )
+                }
+                onRemove={removeStar}
+                after={
+                    sourceChoices.length ? (
+                        <SourceScopeEditor
+                            sources={sourceChoices}
+                            read={weeklyReviewApi.read}
+                            disabled={busy}
+                            scopedEnabled={context.scopedEvidenceEnabled}
+                            onSave={saveScope}
+                        />
+                    ) : null
+                }
+            />
+            {v2 && settings.settings ? (
+                <AgentsSection
+                    settings={settings.settings}
+                    saving={settings.saving}
+                    canEdit={roleContext.canEdit}
+                    save={settings.save}
+                />
+            ) : null}
+        </>
+    );
+
+    return <Columns main={main} side={side} />;
 }

@@ -7,6 +7,9 @@ import type {
     WeeklyReviewEvidenceDto,
 } from "~/server/vantage/weekly-review-client-types";
 
+import type { PersonalTopic } from "~/server/vantage/weekly-review-personal-topics";
+import type { PreviewFailure, PreviewState } from "./scenario";
+
 const json = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), {
         status,
@@ -49,10 +52,47 @@ let role: WeeklyReviewRoleDto;
 let runs: WeeklyReviewDto[];
 let activeIds: Map<string, string>;
 let retries: Map<string, { body: string; value: unknown }>;
-export function resetWeeklyReviewFixture() {
+let generateFails = false;
+let saveFails = false;
+let topics: PersonalTopic[];
+
+/** The board's topics: two followed, one closed. Ids are obviously fake. */
+const topic = (
+    n: number,
+    title: string,
+    status: PersonalTopic["status"],
+    question: string,
+    people: string[],
+    watches: string[]
+): PersonalTopic => ({
+    id: `00000000-0000-4000-9000-${String(n).padStart(12, "0")}`,
+    revision: 1,
+    title,
+    status,
+    openQuestions: [question],
+    decisionChangers: [],
+    keywords: [],
+    people,
+    metrics: [],
+    watches,
+});
+/**
+ * Resets the briefs to one preview state (see `./scenario.ts`): this week's
+ * brief (none when `empty` or `setup`), last week's with every topic decided,
+ * and this week's topics decided too once the plan exists.
+ */
+export function resetWeeklyReviewFixture(
+    state: PreviewState = "decide",
+    fail: PreviewFailure[] = []
+): {
+    thisWeek?: WeeklyReviewDto;
+    lastWeek?: WeeklyReviewDto;
+    lookup: (id: string) => WeeklyReviewDto | undefined;
+} {
     context = {
         enabled: true,
         scopedEvidenceEnabled: true,
+        v2Enabled: true,
         canConfigure: true,
         documents: documents.map(({ id, title, category }) => ({ id, title, category })),
         policy: {
@@ -69,16 +109,126 @@ export function resetWeeklyReviewFixture() {
             hasHiddenSources: false,
         },
     };
+    if (state === "setup") {
+        context.policy = {
+            architecture_document_id: null,
+            required_document_ids: [],
+            required_source_scopes: {},
+            version: 0,
+            hasHiddenSources: false,
+        };
+        context.preferences = {
+            star_document_ids: [],
+            star_source_scopes: {},
+            version: 0,
+            hasHiddenSources: false,
+        };
+    }
     role = { enabled: true, version: 0, canEdit: true, role: null };
     runs = [];
     activeIds = new Map();
     retries = new Map();
     counter = 0;
+    generateFails = fail.includes("generate");
+    saveFails = fail.includes("save");
+    topics =
+        state === "setup"
+            ? []
+            : [
+                  topic(
+                      1,
+                      "Activation",
+                      "active",
+                      "Why do teams stall before their first invoice?",
+                      ["Maya"],
+                      ["102", "104"]
+                  ),
+                  topic(
+                      2,
+                      "Acme rollout",
+                      "active",
+                      "What does Acme need before a 140-seat rollout?",
+                      ["Ravi"],
+                      ["103"]
+                  ),
+                  topic(
+                      3,
+                      "Pricing-page default",
+                      "closed",
+                      "Which plan should the pricing page open on?",
+                      [],
+                      []
+                  ),
+              ];
+    const lookup = (id: string) => runs.find(run => run.id === id);
+    if (state === "setup") return { lookup };
     const date = new Date();
     date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-    const initial = writeReview(date.toISOString().slice(0, 10));
-    runs.push(initial);
-    activeIds.set(initial.evidence.inputSnapshot!.week, initial.id);
+    const week = date.toISOString().slice(0, 10);
+    date.setUTCDate(date.getUTCDate() - 7);
+    const previous = date.toISOString().slice(0, 10);
+    const thisWeek = state === "empty" ? undefined : writeReview(week);
+    if (thisWeek) {
+        runs.push(thisWeek);
+        activeIds.set(week, thisWeek.id);
+    }
+    const lastWeek = writeLastWeek(previous);
+    runs.push(lastWeek);
+    activeIds.set(previous, lastWeek.id);
+    if (thisWeek && (state === "plan" || state === "work" || state === "states"))
+        decideAll(thisWeek, index => new Date(Date.now() - (3 - index) * 3_600_000));
+    return { thisWeek, lastWeek, lookup };
+}
+
+/** Records the suggested call on every topic, as Agree does. */
+function decideAll(run: WeeklyReviewDto, at: (index: number) => Date) {
+    run.report.topics.forEach((topic, index) => {
+        run.version++;
+        run.decisions.push({
+            key: `preview-decision-${run.id}-${run.version}`,
+            expectedVersion: run.version - 1,
+            topicId: topic.id,
+            decision: topic.recommendation?.call ?? topic.title,
+            actorId: "preview-founder",
+            version: run.version,
+            recordedAt: at(index).toISOString(),
+        });
+    });
+}
+
+/** Last week's brief: other topics, all decided on its Tuesday. */
+function writeLastWeek(week: string): WeeklyReviewDto {
+    const run = writeReview(week);
+    const tuesday = Date.parse(`${week}T10:00:00.000Z`) + 86_400_000;
+    run.evidence.inputSnapshot!.asOf = new Date(tuesday - 3_600_000).toISOString();
+    run.report.headline = "Hold the pricing-page default until the survey closes";
+    run.report.summary =
+        "Keep the monthly default while the pricing survey runs, price two SSO vendors before the Acme call and hold the investor update a week.";
+    const rewrite = [
+        [
+            "Pricing-page default",
+            "Keep monthly as the default, or test annual first?",
+            "Keep monthly until the pricing survey closes",
+        ],
+        [
+            "Acme SSO vendors",
+            "Which SSO vendors should be priced before the Acme call?",
+            "Price two SAML vendors before the call",
+        ],
+        [
+            "Investor update timing",
+            "Send the update now, or after reconciling signups?",
+            "Wait one week and reconcile signups first",
+        ],
+    ] as const;
+    run.report.topics.forEach((topic, index) => {
+        const [title, question, call] = rewrite[index] ?? rewrite[0];
+        topic.title = title;
+        topic.decisionQuestion = question;
+        if (topic.recommendation) topic.recommendation.call = call;
+    });
+    decideAll(run, index => new Date(tuesday + index * 300_000));
+    return run;
 }
 function sources() {
     const policy = context.policy!;
@@ -375,7 +525,41 @@ export async function simulateWeeklyReview(
         if (key) retries.set(slot, { body: encoded, value });
         return json(value, status);
     };
+    if (saveFails && method !== "GET" && path.length) return fail("review_unavailable", 503);
     if (path[0] === "context") {
+        if (path[1] === "topics") {
+            const offered = documents.map(({ id, title }) => ({ id, title }));
+            if (method === "GET") return json({ topics, documents: offered, canEdit: true });
+            if (method !== "POST" && method !== "PATCH") return fail("invalid_request", 400);
+            const lists = ["openQuestions", "decisionChangers", "keywords", "people", "metrics"];
+            const { id, expectedRevision, ...input } = body;
+            if (
+                typeof input.title !== "string" ||
+                !input.title.trim() ||
+                (input.status !== "active" && input.status !== "closed") ||
+                !Array.isArray(input.watches) ||
+                lists.some(field => !Array.isArray(input[field]))
+            )
+                return fail("invalid_personal_topic", 400);
+            if ((input.watches as unknown[]).some(w => !offered.some(d => d.id === w)))
+                return fail("source_not_offered", 400);
+            const saved = input as Omit<PersonalTopic, "id" | "revision">;
+            if (method === "POST") {
+                const created = {
+                    ...saved,
+                    id: `00000000-0000-4000-9000-${String(topics.length + 100).padStart(12, "0")}`,
+                    revision: 1,
+                };
+                topics = [...topics, created];
+                return json({ id: created.id, revision: 1 });
+            }
+            const current = topics.find(t => t.id === id);
+            if (!current || current.revision !== expectedRevision)
+                return fail("stale_personal_topic");
+            const next = { ...saved, id: current.id, revision: current.revision + 1 };
+            topics = topics.map(t => (t.id === current.id ? next : t));
+            return json({ id: next.id, revision: next.revision });
+        }
         if (path[1] === "role") {
             if (method === "GET") return json(role);
             if (method !== "PATCH") return fail("invalid_request", 400);
@@ -453,7 +637,9 @@ export async function simulateWeeklyReview(
             };
             return json(result);
         }
-        if (!path[1] && method === "GET") return json({ ...context, canConfigure: admin });
+        // As the server does: only admins read the company policy; a member gets null.
+        if (!path[1] && method === "GET")
+            return json({ ...context, canConfigure: admin, policy: admin ? context.policy : null });
         if (!path[1] && (method === "POST" || method === "PATCH")) {
             const personal = method === "PATCH";
             if (!personal && !admin) return fail("review_policy_forbidden", 403);
@@ -544,6 +730,10 @@ export async function simulateWeeklyReview(
                 return null;
             }
             await stage("checking");
+            if (generateFails) {
+                emit({ type: "error", error: "candidate_not_admitted", status: 409 });
+                return null;
+            }
             const refs = new Set(candidate.evidence.inputSnapshot!.sources.map(s => s.ref));
             if (
                 candidate.report.topics.some(t =>

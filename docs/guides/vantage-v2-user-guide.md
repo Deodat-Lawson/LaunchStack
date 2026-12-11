@@ -1,57 +1,67 @@
 # Vantage V2 user guide
 
-Open **Vantage** from your workspace tools. A Vantage brief gathers evidence for a week. A task plan turns the brief into work that you can review, assign and approve.
+Open **Vantage** from your workspace tools. Each week Vantage writes a brief from your context: the decisions in front of you and the evidence for each. On **This week** you decide each topic, turn your decisions into a plan and follow the work your agents do on it. The strip under the week's title shows where you are: **Brief**, **Decide**, **Plan** and **Work**.
 
 ## Set goals, agents and sources
 
-1. Open **Context**, then expand **Settings**. Enter your long-term goals and select the agents you want available for plans. Choose **Save goals and agents**.
-2. Under **My topics**, add the decisions you follow. Give each topic a clear question and add relevant documents to its watch list.
-3. In the company context, choose **Company Architecture** and any other required documents. These sources need to be readable by workspace members. Ask a workspace administrator to update this section if you have view-only access.
-4. Add **Personal starred documents** for evidence you want your briefs to consider. Your stars follow your own document access.
+1. Open **Context**. Under **Your goals**, choose **Edit**, write one goal per line and choose **Save goals**. Vantage weighs every topic in the brief against them.
+2. Under **Agents**, switch on each agent that can take tasks in your plans. A switch saves as soon as you change it.
+3. Under **Topics you follow**, choose **New topic** for each decision you follow. Name it, write the questions you want answered, choose its **Documents to watch** and choose **Save topic**.
+4. Under **Your role**, choose **Set your role** so Vantage knows which decisions are yours.
+5. **Company documents** are set by an admin for everyone's brief: the **Company architecture** document and any **Other required documents**. An admin chooses **Change**, picks the documents and chooses **Save company documents**. These documents need to be readable by workspace members. If you can't change them, ask a workspace administrator.
+6. Under **Your starred documents**, choose **Star a document** to add evidence that only your brief reads, up to eight, then choose **Save starred documents**. Your stars follow your own document access. To have Vantage read only part of a document, choose **Limit a document to certain passages**.
 
-![Vantage Context showing company and personal source settings](../engineering/assets/vantage-v2-slice-20261128/en-settings.png)
+![Vantage Context: goals, topics, role, company and starred documents, and agents](assets/vantage-v2/context-en.png)
 
 ## Generate and read a brief
 
-Open **This week**, select the week and choose **Generate review**. Open the resulting brief and scan its key figures, decisions and open questions. Select a source chip to see the cited text and the document version used for that brief. Use **Regenerate** when you want another review of the selected week.
+Open **This week** and use the arrows beside the title to pick a week. On a week without a brief, choose **Generate the brief**; Vantage shows each stage while it writes. To write another brief for the same week, choose **Regenerate** in the header. **History** lists the week's briefs in the order they were written.
 
-![An admitted Vantage brief with cited findings](../engineering/assets/vantage-v2-slice-20261128/en-brief.png)
+On **This week**, **The brief** shows the brief's headline and key figures. Choose **Read it**, or open the **Weekly brief** tab, to read all of it: each decision with its evidence, why it matters and what Vantage suggests. Select the source chip after a sentence to open the passage it cites under that sentence, with the document and the version the brief used. **Sources used**, at the end, lists every document the brief read. To read an earlier brief of the week, choose it in the version menu at the top.
+
+![The Weekly brief with a cited passage open under its sentence](assets/vantage-v2/brief-en.png)
+
+## Decide each topic
+
+Under **To decide**, each topic shows what Vantage suggests and its evidence (**Why and evidence**). Choose **Agree** to take the suggestion, or choose **Write my own**, write your decision and choose **Save decision**. Once it is saved, the next undecided topic opens. To revisit a decided topic, choose **Change**.
+
+![This week's Decide step, with a topic open](assets/vantage-v2/decide-en.png)
 
 ## Create, edit and approve a plan
 
-1. In **Plan and progress**, choose **Create task plan** from an admitted brief.
-2. Check each task's title, description, priority, assignee and acceptance criterion. Keep decisions, messages and changes to external systems assigned to yourself. Assign analysis, comparisons and drafting to a selected agent.
-3. Choose **Save task** after each edit. Remove proposals you want to leave out.
-4. Choose **Approve whole plan** after reviewing the saved tasks. If you edit a previously approved plan, review and approve the new version before agents run its changed work.
+1. Choose **Create the plan**. Your decisions become tasks for you and your agents, grouped under the decision each one serves. Nothing runs until you approve.
+2. Check each task: what it is, its details, **Done when**, its priority and who does it. Keep decisions, messages and changes to external systems for yourself. Give analysis, comparisons and drafts to an agent.
+3. To edit a task, choose its pencil, make your changes and choose **Save task**. Choose the bin to remove a task you don't want. To go back and change a decision, choose **Change decision** beside it.
+4. Choose **Approve the plan**. Agents start on this exact version. To change the plan later, choose **Change the plan**, then approve the new version before agents run the changed work.
 
-![Draft plan with proposed and prior-week work](../engineering/assets/vantage-v2-slice-20261128/phase-1-en.png)
+![A plan waiting for approval, with unfinished work from last week beside it](assets/vantage-v2/plan-en.png)
 
-## Invoke an agent and answer questions
+## Wake an agent and answer questions
 
-A heartbeat is an agent check-in. It can follow approval, reassignment, a scheduled queue check, a manual invoke or an answer you send. The agent works through approved ready tasks in priority order, with older source weeks first within the same priority. Each heartbeat handles up to three claims.
+A heartbeat is an agent check-in. It can follow approval, reassignment, a scheduled queue check, a manual wake-up or an answer you send. The agent works through approved ready tasks in priority order, with older source weeks first within the same priority. Each heartbeat takes up to three tasks.
 
-In **Context → Settings**, select **Invoke agent** to check that agent's queue now. The agent card shows the last heartbeat, current task, queue and recent outcomes. In the plan, use **Run** when you want to start a specific eligible task.
+To have an agent check its queue now, choose **Wake the agent** on its card: in **Context**, under **Agents**, or beside the work on **This week**. The card shows what the agent is doing now and when it was last active; **Queue and recent** lists what it will do next and what it has finished. To start a task now, choose **Run now** on a queued task or **Run** on a stalled one.
 
-![Agent heartbeat status, queue and Invoke agent control](../engineering/assets/vantage-v2-slice-20261128/guide-agents-en.png)
+![An agent's card, with its switch and Wake the agent](assets/vantage-v2/agents-en.png)
 
-If a task shows **Waiting for input**, read the question, enter your answer and choose **Answer and resume**. The task returns to the queue and wakes the same agent. Each task can ask once. The answer gives the agent context for its draft, and citations still point to the frozen sources.
+If a task shows **Needs your answer**, read the agent's question, write **Your answer** and choose **Answer and resume**. The task returns to the queue and wakes the same agent. Each task can ask once. Your answer gives the agent context for its draft, and citations still point to the frozen sources.
 
-![A paused task with the owner's answer field](../engineering/assets/vantage-v2-slice-20261128/guide-question-en.png)
+![A task waiting for your answer](assets/vantage-v2/question-en.png)
 
 ## Review results and complete your work
 
-Open a task marked **Awaiting review**. Read its result, open the cited sources and check the acceptance criterion. Choose **Accept result** when the work meets it, or **Request rework** when the draft needs another pass. For work assigned to you, add a completion note when you finish.
+Open a task marked **To review**. Read its result, open the cited sources and check it against **Done when**. Choose **Accept result** when the work meets it, or **Request rework** when the draft needs another pass. For a task of your own, choose **Mark done**, write your **Completion notes** and choose **Mark done** again; the notes are saved as your account of the work.
 
-![A task result with cited findings and open questions](../engineering/assets/vantage-v2-slice-20261128/en-result.png)
+![A draft to review, with Accept result and Request rework](assets/vantage-v2/result-en.png)
 
 ## Bring unfinished tasks forward
 
-Review **Unfinished work from previous weeks** in the draft plan. The source week appears on each task. Expand **Carryover details** if you need the brief or task ID. Choose **Include in this plan** to select a task. Approving the plan moves the same task into it and ends its previous attempt.
+**From last week**, beside a draft plan, lists tasks from earlier weeks that didn't finish, each with its source week. Expand **Carryover details** if you need the brief or task ID. Choose **Include in this plan** to select a task: approving the plan moves the same task into it and ends its previous attempt. To leave it out again, choose **Remove from this plan**.
 
-If a proposal may overlap with a carried task, compare the two descriptions. Keep the work you want by removing the proposal or using **Remove from this plan** on the carryover.
+If a proposed task may overlap with a carried one, compare the two descriptions and keep the one you want: remove the proposal, or choose **Remove from this plan** on the carried task.
 
 ## Handle a failed run
 
-- **Brief failed.** Read the stage and reason on **This week**. Check that the required sources still open in **Context**. Follow the retry action shown. A failed replacement leaves the previous admitted brief available.
-- **Task failed or was blocked.** Open the task and read the reason and latest attempt. Check the assignment, current approval and source access. Refresh the plan before retrying if the UI asks you to refresh. Use **Run** when it is available.
-- **A question is pending.** Answer it from the task card to resume work. If a recurring failure needs help, give your workspace administrator the week, stage and displayed error code.
+- **The brief failed.** This week shows the stage it stopped at and why. Check that the required documents still open in **Context**, then choose **Regenerate**. If a new brief doesn't pass Vantage's quality checks, your previous brief stays.
+- **A task failed or was blocked.** Open the task and read the reason. Check who it is assigned to, the plan's approval and your access to its sources. If the page asks you to refresh, choose **Refresh plan** in its notice first. Then choose **Try again**.
+- **A question is waiting.** Answer it on the task to resume the work. If a failure keeps coming back, give your workspace administrator the week, the stage and the error code shown.

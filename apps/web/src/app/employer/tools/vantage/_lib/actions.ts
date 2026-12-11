@@ -172,12 +172,3 @@ export async function markReady(fmt: VantageFormat, agenda: AgendaDto): Promise<
         undo: () => vantageApi.setAgendaStatus(agenda.id, agenda.status),
     };
 }
-
-/** A generated suggestion cannot supply a human acceptance test. */
-export function canCommitInOneClick(_topic: TopicDto): boolean {
-    return false;
-}
-/** Compatibility for cards: all visible callers must open the decision dialog. */
-export async function commitToNextStep(_fmt: VantageFormat, _topic: TopicDto): Promise<Outcome> {
-    throw new Error("Use the decision dialog to supply an acceptance test.");
-}

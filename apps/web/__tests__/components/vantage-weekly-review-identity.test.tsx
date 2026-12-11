@@ -3,27 +3,41 @@ import React from "react";
 import { addDays } from "@launchstack/pipelines/vantage/week";
 import { TextEncoder, TextDecoder } from "node:util";
 import { ReadableStream } from "node:stream/web";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { renderWithLocale } from "~/i18n/testing/render";
 import { ThisWeekScreen } from "~/app/employer/tools/vantage/_screens/ThisWeekScreen";
 
-jest.mock("~/components/ui/select", () => ({
-    Select: ({ children, value, onValueChange, disabled }: any) => (
-        <select
-            aria-label="Report history"
-            value={value ?? ""}
-            disabled={disabled}
-            onChange={event => onValueChange(event.target.value)}
-        >
-            {children}
-        </select>
-    ),
-    SelectTrigger: () => null,
-    SelectValue: () => null,
-    SelectContent: ({ children }: any) => <>{children}</>,
-    SelectItem: ({ children, value }: any) => <option value={value}>{children}</option>,
-}));
+jest.mock("~/components/ui/select", () => {
+    const { isValidElement } = jest.requireActual("react");
+    // An <option> holds text only: the version's words without their <Mono> spans.
+    const text = (node: any): string =>
+        node === null || node === undefined || typeof node === "boolean"
+            ? ""
+            : typeof node === "string" || typeof node === "number"
+              ? String(node)
+              : Array.isArray(node)
+                ? node.map(text).join("")
+                : isValidElement(node)
+                  ? text((node.props as { children?: unknown }).children)
+                  : "";
+    return {
+        Select: ({ children, value, onValueChange, disabled }: any) => (
+            <select
+                aria-label="Report history"
+                value={value ?? ""}
+                disabled={disabled}
+                onChange={event => onValueChange(event.target.value)}
+            >
+                {children}
+            </select>
+        ),
+        SelectTrigger: () => null,
+        SelectValue: () => null,
+        SelectContent: ({ children }: any) => <>{children}</>,
+        SelectItem: ({ children, value }: any) => <option value={value}>{text(children)}</option>,
+    };
+});
 
 const mockFetch = jest.fn();
 const weekA = "2026-11-09";
@@ -137,8 +151,13 @@ function changeWeek(value: string) {
         displayedWeek = addDays(displayedWeek, previous ? -7 : 7);
     }
 }
+/** One topic is open at a time; its box is the only "Your decision". */
 function saveButton() {
-    return screen.getAllByRole("button", { name: "Record decision" })[0]!;
+    return screen.getByRole("button", { name: "Save decision" });
+}
+const decision = () => screen.getByLabelText("Your decision");
+function openTopic(number: number) {
+    fireEvent.click(screen.getByRole("button", { name: `Open decision ${number}: Question` }));
 }
 beforeEach(() => {
     displayedWeek = weekA;
@@ -156,15 +175,13 @@ beforeEach(() => {
 it("namespaces drafts by report and restores them when returning to history", async () => {
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     await screen.findByText("Report A");
-    fireEvent.change(screen.getAllByLabelText("Your decision")[0]!, {
-        target: { value: "A only" },
-    });
+    fireEvent.change(decision(), { target: { value: "A only" } });
     history("history");
     await screen.findByRole("heading", { name: "Report history" });
-    expect(screen.getAllByLabelText("Your decision")[0]).toHaveValue("");
+    expect(decision()).toHaveValue("");
     history("A");
     await screen.findByText("Report A");
-    expect(screen.getAllByLabelText("Your decision")[0]).toHaveValue("A only");
+    expect(decision()).toHaveValue("A only");
 });
 
 it("offers a retry for a 503 and reloads the same historical report", async () => {
@@ -210,32 +227,34 @@ it("preserves both newer same-topic edits and other-topic edits while a save wai
     );
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     await screen.findByText("Report A");
-    fireEvent.change(screen.getAllByLabelText("Your decision")[0]!, {
-        target: { value: "submitted" },
-    });
+    fireEvent.change(decision(), { target: { value: "submitted" } });
     fireEvent.click(saveButton());
-    fireEvent.change(screen.getAllByLabelText("Your decision")[0]!, {
-        target: { value: "newer" },
-    });
-    fireEvent.change(screen.getAllByLabelText("Your decision")[1]!, {
-        target: { value: "other topic" },
-    });
+    fireEvent.change(decision(), { target: { value: "newer" } });
+    openTopic(2);
+    fireEvent.change(decision(), { target: { value: "other topic" } });
     await act(async () => {
         saving.resolve(response({}));
     });
-    fireEvent.click(screen.getByRole("button", { name: "Decision 1: Question" }));
+    openTopic(1);
     await waitFor(() => expect(saveButton()).toBeEnabled());
-    expect(screen.getAllByLabelText("Your decision")[0]).toHaveValue("newer");
-    expect(screen.getAllByLabelText("Your decision")[1]).toHaveValue("other topic");
+    expect(decision()).toHaveValue("newer");
+    openTopic(2);
+    expect(decision()).toHaveValue("other topic");
 });
 
 it("uses the true active pointer while displaying history and filters the chosen week", async () => {
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     await screen.findByText("Report A");
-    expect(screen.queryByRole("option", { name: /2026-11-02/ })).not.toBeInTheDocument();
+    // Only this week's briefs, numbered in the order they were written.
+    const options = within(screen.getByRole("combobox", { name: "Report history" })).getAllByRole(
+        "option"
+    );
+    expect(options.map(option => option.getAttribute("value"))).toEqual(["A", "history"]);
+    expect(options[0]).toHaveTextContent(/^Version 2 · Nov 10/);
+    expect(options[1]).toHaveTextContent(/^Version 1 · Nov 9/);
     history("history");
     await screen.findByRole("heading", { name: "Report history" });
-    fireEvent.click(screen.getByRole("button", { name: /Generate review|Regenerate/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Generate the brief|Regenerate/ }));
     await waitFor(() =>
         expect(mockFetch).toHaveBeenCalledWith(
             "/api/vantage/reviews",
@@ -255,7 +274,7 @@ it("loads context and permits replacement when the active report cannot be read"
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     await screen.findByRole("alert");
     expect(mockFetch).toHaveBeenCalledWith("/api/vantage/reviews/context", expect.anything());
-    fireEvent.click(screen.getByRole("button", { name: /Generate review|Regenerate/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Generate the brief|Regenerate/ }));
     await waitFor(() =>
         expect(mockFetch).toHaveBeenCalledWith(
             "/api/vantage/reviews",
@@ -273,7 +292,7 @@ it("ignores a late week list and disables generation until the selected week loa
     );
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     changeWeek(weekB);
-    expect(screen.getByRole("button", { name: /Generate review|Regenerate/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Generate the brief|Regenerate/ })).toBeDisabled();
     await screen.findByText("Report B");
     await act(async () => {
         oldList.resolve(response(list("A")));
@@ -307,9 +326,11 @@ it("ignores late report and context results from the previous week", async () =>
         );
     });
     expect(screen.getByText("Report B")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Sources used" }));
-    expect(screen.getByText("Current context")).toBeInTheDocument();
-    expect(screen.queryByText("Old context")).not.toBeInTheDocument();
+    expect(screen.queryByText("Report A")).not.toBeInTheDocument();
+    // The late context (an owner without a company document) would ask for setup and
+    // block Regenerate; the week shown keeps its own.
+    expect(screen.getByRole("button", { name: "Regenerate" })).toBeEnabled();
+    expect(screen.queryByText("Set up your company context")).not.toBeInTheDocument();
 });
 
 it("does not reload an old report after a save completes in a new week", async () => {
@@ -319,9 +340,7 @@ it("does not reload an old report after a save completes in a new week", async (
     );
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     await screen.findByText("Report A");
-    fireEvent.change(screen.getAllByLabelText("Your decision")[0]!, {
-        target: { value: "submitted" },
-    });
+    fireEvent.change(decision(), { target: { value: "submitted" } });
     fireEvent.click(saveButton());
     changeWeek(weekB);
     await screen.findByText("Report B");
@@ -336,13 +355,18 @@ it("does not reload an old report after a save completes in a new week", async (
 it("clears only the submitted unchanged draft after a successful save", async () => {
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     await screen.findByText("Report A");
-    fireEvent.change(screen.getAllByLabelText("Your decision")[0]!, {
-        target: { value: "submitted" },
-    });
-    fireEvent.change(screen.getAllByLabelText("Your decision")[1]!, { target: { value: "keep" } });
+    fireEvent.change(decision(), { target: { value: "submitted" } });
+    openTopic(2);
+    fireEvent.change(decision(), { target: { value: "keep" } });
+    openTopic(1);
     fireEvent.click(saveButton());
-    await waitFor(() => expect(screen.getAllByLabelText("Your decision")[0]).toHaveValue(""));
-    expect(screen.getAllByLabelText("Your decision")[1]).toHaveValue("keep");
+    // Saved: the next undecided topic opens with its own draft.
+    await waitFor(() =>
+        expect(screen.getByTestId("review-topic-topic-1")).toHaveAttribute("data-state", "open")
+    );
+    expect(decision()).toHaveValue("keep");
+    openTopic(1);
+    expect(decision()).toHaveValue("");
     expect(mockFetch).toHaveBeenCalledWith(
         "/api/vantage/reviews/A/decisions",
         expect.objectContaining({
@@ -358,22 +382,16 @@ it("keeps a new edit even when it returns to the submitted text", async () => {
     );
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     await screen.findByText("Report A");
-    fireEvent.change(screen.getAllByLabelText("Your decision")[0]!, {
-        target: { value: "submitted" },
-    });
+    fireEvent.change(decision(), { target: { value: "submitted" } });
     fireEvent.click(saveButton());
-    fireEvent.change(screen.getAllByLabelText("Your decision")[0]!, {
-        target: { value: "changed" },
-    });
-    fireEvent.change(screen.getAllByLabelText("Your decision")[0]!, {
-        target: { value: "submitted" },
-    });
+    fireEvent.change(decision(), { target: { value: "changed" } });
+    fireEvent.change(decision(), { target: { value: "submitted" } });
     await act(async () => {
         saving.resolve(response({}));
     });
-    fireEvent.click(screen.getByRole("button", { name: "Decision 1: Question" }));
+    openTopic(1);
     await waitFor(() => expect(saveButton()).toBeEnabled());
-    expect(screen.getAllByLabelText("Your decision")[0]).toHaveValue("submitted");
+    expect(decision()).toHaveValue("submitted");
 });
 
 it("keeps generation disabled when the new week list fails", async () => {
@@ -386,7 +404,7 @@ it("keeps generation disabled when the new week list fails", async () => {
     await screen.findByText("Report A");
     changeWeek(weekB);
     await screen.findByRole("alert");
-    expect(screen.getByRole("button", { name: /Generate review|Regenerate/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Generate the brief|Regenerate/ })).toBeDisabled();
     expect(screen.queryByText("Report A")).not.toBeInTheDocument();
 });
 
@@ -394,7 +412,7 @@ it.each([
     {
         failure: undefined,
         message:
-            "The new report did not pass quality checks, so your previous report is still shown.",
+            "The new brief did not pass quality checks, so your previous brief is still shown.",
     },
     {
         failure: {
@@ -464,18 +482,12 @@ it.each([
         });
         renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
         await screen.findByText("Report A");
-        fireEvent.click(screen.getByRole("button", { name: /Generate review|Regenerate/ }));
+        fireEvent.click(screen.getByRole("button", { name: /Generate the brief|Regenerate/ }));
         expect(await screen.findByRole("alert")).toHaveTextContent(message);
         expect(screen.queryByText("judge_admission_failed")).not.toBeInTheDocument();
         expect(screen.getByText("Report A")).toBeInTheDocument();
-        expect(document.querySelector('[data-stage="checking"]')).toHaveAttribute(
-            "data-state",
-            "failedStatus"
-        );
-        expect(document.querySelector('[data-stage="saving"]')).toHaveAttribute(
-            "data-state",
-            "pending"
-        );
+        // The brief before it stays, so there is no stopped-brief card: only the notice.
+        expect(document.querySelector("[data-stage]")).toBeNull();
     }
 );
 
@@ -507,7 +519,7 @@ it("does not advance a stalled server stage on the elapsed timer", async () => {
     });
     renderWithLocale(<ThisWeekScreen week={weekA} />, "en");
     await screen.findByText("Report A");
-    fireEvent.click(screen.getByRole("button", { name: /Generate review|Regenerate/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Generate the brief|Regenerate/ }));
     await waitFor(() =>
         expect(document.querySelector('[data-stage="gathering"]')).toHaveAttribute(
             "data-state",
@@ -534,8 +546,6 @@ it("does not advance a stalled server stage on the elapsed timer", async () => {
         jest.useRealTimers();
     }
     expect(await screen.findByText("Report generated")).toBeInTheDocument();
-    expect(document.querySelector('[data-stage="writing"]')).toHaveAttribute(
-        "data-state",
-        "pending"
-    );
+    expect(screen.getByTestId("review-generation-stage")).toHaveTextContent("Brief saved");
+    expect(document.querySelector('[data-stage="writing"]')).toBeNull();
 });

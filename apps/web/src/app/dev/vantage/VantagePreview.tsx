@@ -8,17 +8,20 @@ import type { ToolHost } from "~/components/tool-app/nav";
 import { Toaster } from "~/components/ui/sonner";
 
 import { simulateVantage } from "./simulator";
+import { readScenario, seedPreview } from "./scenario";
 
 /**
  * Answers `/api/vantage/*` (and the permissions lookup) from the in-memory
  * simulator. Installed at module scope so the first fetch the tab makes is
  * already intercepted. `?as=member` is read per request, so the preview
- * person's permissions follow the URL.
+ * person's permissions follow the URL. `?state=` and `?fail=` pick the week
+ * the preview opens on and the failures it shows (see `./scenario.ts`).
  */
 let stubbed = false;
 function stubApi() {
     if (stubbed || typeof window === "undefined") return;
     stubbed = true;
+    seedPreview(readScenario(window.location.search));
     const real = window.fetch.bind(window);
     window.fetch = async (input, init) => {
         const url =

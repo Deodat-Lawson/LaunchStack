@@ -20,6 +20,7 @@ import type {
     WeeklySignals,
     VantageEvidenceKind,
 } from "~/app/employer/tools/vantage/api";
+import { simulatePlanning } from "./planning-fixture";
 import { simulateWeeklyReview } from "./weekly-review-fixture";
 import { parseIsoDate, weekStartOf } from "@launchstack/pipelines/vantage/week";
 import { addDaysIso, todayIso } from "~/app/employer/tools/vantage/_lib/format";
@@ -232,6 +233,14 @@ function seed(): World {
     );
     observations.push(posthog);
 
+    // Promised on an earlier agenda's topic: its row says where it came from ("from “…”").
+    const fromTopic = (topicTitle: string) => ({
+        agendaId: id("ag"),
+        topicId: id("tp"),
+        topicTitle,
+    });
+    // The Commitments board: three open (one late, one private), three settled.
+    // The late one and the missed one were promised on a topic.
     const commitments = [
         makeCommitment({
             title: "Interview five teams stalled at bank connection",
@@ -239,6 +248,54 @@ function seed(): World {
             dueOn: ago(1),
             test: "Five customer calls logged",
             shared: true,
+            createdAt: stamp(ago(8)),
+            ...fromTopic("Activation stalls at bank connection"),
+        }),
+        makeCommitment({
+            title: "Send the November investor update",
+            owner: "Maya",
+            dueOn: addDaysIso(today, 4),
+            test: "Sent to the investor list",
+            createdAt: stamp(ago(3)),
+        }),
+        makeCommitment({
+            title: "Draft a SOC 2 readiness checklist",
+            owner: "Ravi",
+            dueOn: addDaysIso(today, 9),
+            shared: true,
+            createdAt: stamp(ago(2)),
+        }),
+        makeCommitment({
+            title: "Ship the Slack approvals beta to three pilot teams",
+            owner: "Ravi",
+            dueOn: ago(5),
+            test: "Three pilot teams approve an invoice in Slack",
+            status: "done",
+            outcome: "Live for Northwind, Acme and Kestrel.",
+            shared: true,
+            resolvedAt: stamp(ago(5)),
+            createdAt: stamp(ago(16)),
+        }),
+        makeCommitment({
+            title: "Fix duplicate invoices in CSV import",
+            owner: "Ravi",
+            dueOn: ago(9),
+            status: "missed",
+            outcome: "The fix slipped behind the beta.",
+            shared: true,
+            resolvedAt: stamp(ago(8)),
+            createdAt: stamp(ago(18)),
+            ...fromTopic("Duplicate invoices from CSV import"),
+        }),
+        makeCommitment({
+            title: "Close the pricing-page experiment",
+            owner: "Maya",
+            dueOn: ago(15),
+            status: "dropped",
+            outcome: "Superseded by the annual default.",
+            shared: true,
+            resolvedAt: stamp(ago(16)),
+            createdAt: stamp(ago(24)),
         }),
     ];
 
@@ -264,6 +321,16 @@ function seed(): World {
 
 let world: World | null = null;
 const w = () => (world ??= seed());
+
+/**
+ * Commitments, evidence and metrics for a preview state: none at all on a
+ * `setup` week (their empty states), the seeded program otherwise.
+ */
+export function resetSimulatorWorld(empty = false) {
+    world = empty
+        ? { evidence: [], definitions: [], observations: [], commitments: [], deadlines: [] }
+        : seed();
+}
 
 // ---------------------------------------------------------------------------
 // Derived views: the parts of the service layer the screens read
@@ -498,6 +565,7 @@ export async function simulateVantage(
     if (api !== "api" || tool !== "vantage") return null;
 
     if (rest[0] === "reviews") return simulateWeeklyReview(url, init, admin);
+    if (rest[0] === "planning") return simulatePlanning(url, init, admin);
     const method = (init?.method ?? "GET").toUpperCase();
     const body: Record<string, unknown> =
         typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};

@@ -42,7 +42,6 @@ import { weekSuggestions } from "~/app/employer/tools/vantage/_lib/suggestions";
 import {
     LAST_WEEK,
     WEEK,
-    WEEK_END,
     agenda,
     commitment,
     overview,
@@ -169,7 +168,6 @@ function Harness() {
                 groups={groups}
                 act={answer}
                 gone={gone}
-                meetingWeek={{ start: WEEK, end: WEEK_END }}
                 onDecide={onDecide}
                 onLogEvidence={onLogEvidence}
                 onRecordNumbers={onRecordNumbers}
@@ -367,17 +365,31 @@ describe("topic suggestions", () => {
 describe("check-in suggestions", () => {
     const name = `Check in: ${update.title}`;
 
+    it("ask the question with Done, Missed and Dropped on the card, and nothing else until one is picked", () => {
+        renderCards();
+        const c = card(name);
+        expect(within(c).getByText(/2 days late/)).toBeInTheDocument();
+        const answers = within(c).getByRole("radiogroup", {
+            name: "Did “Send the investor update” happen?",
+        });
+        for (const answer of ["Done", "Missed", "Dropped"]) {
+            expect(within(answers).getByRole("radio", { name: answer })).not.toBeChecked();
+        }
+        expect(within(c).queryByLabelText("What was learned")).toBeNull();
+        expect(within(c).queryByRole("button", { name: "Save check-in" })).toBeNull();
+    });
+
     it("records Done only after the human enters an outcome, using the observed version", async () => {
         renderCards();
-        expect(within(card(name)).getAllByText("2 days late")).toHaveLength(2);
-        fireEvent.click(within(card(name)).getByRole("button", { name: "Check in" }));
-        fireEvent.click(screen.getByRole("button", { name: "Done" }));
+        const c = card(name);
+        fireEvent.click(within(c).getByRole("radio", { name: "Done" }));
+        expect(within(c).getByRole("radio", { name: "Done" })).toBeChecked();
         expect(mockApi.patchCommitment).not.toHaveBeenCalled();
-        fireEvent.change(screen.getByLabelText("What was learned"), {
+        fireEvent.change(within(c).getByLabelText("What was learned"), {
             target: { value: "Investors received the update" },
         });
         await act(async () =>
-            fireEvent.click(screen.getByRole("button", { name: "Save check-in" }))
+            fireEvent.click(within(c).getByRole("button", { name: "Save check-in" }))
         );
         expect(mockApi.patchCommitment).toHaveBeenCalledTimes(1);
         expect(mockApi.patchCommitment).toHaveBeenCalledWith(update.id, {
@@ -392,16 +404,18 @@ describe("check-in suggestions", () => {
 
     it("requires a nonblank outcome before recording Missed", async () => {
         renderCards();
-        fireEvent.click(within(card(name)).getByRole("button", { name: "Check in" }));
-        fireEvent.click(screen.getByRole("button", { name: "Missed" }));
-        fireEvent.change(screen.getByLabelText("What was learned"), { target: { value: "   " } });
-        expect(screen.getByRole("button", { name: "Save check-in" })).toBeDisabled();
+        const c = card(name);
+        fireEvent.click(within(c).getByRole("radio", { name: "Missed" }));
+        fireEvent.change(within(c).getByLabelText("What was learned"), {
+            target: { value: "   " },
+        });
+        expect(within(c).getByRole("button", { name: "Save check-in" })).toBeDisabled();
         expect(mockApi.patchCommitment).not.toHaveBeenCalled();
-        fireEvent.change(screen.getByLabelText("What was learned"), {
+        fireEvent.change(within(c).getByLabelText("What was learned"), {
             target: { value: "Waiting on approved figures" },
         });
         await act(async () =>
-            fireEvent.click(screen.getByRole("button", { name: "Save check-in" }))
+            fireEvent.click(within(c).getByRole("button", { name: "Save check-in" }))
         );
         expect(mockApi.patchCommitment).toHaveBeenCalledWith(update.id, {
             expectedContentVersion: update.contentVersion,
@@ -410,13 +424,18 @@ describe("check-in suggestions", () => {
         });
     });
 
-    it("opening and dismissing a check-in preserves its state without inventing an outcome", async () => {
+    it("Cancel after picking an answer leaves the promise as it was, without inventing an outcome", async () => {
         renderCards();
-        fireEvent.click(within(card(name)).getByRole("button", { name: "Check in" }));
-        fireEvent.click(screen.getByRole("button", { name: "Dropped" }));
-        fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+        const c = card(name);
+        fireEvent.click(within(c).getByRole("radio", { name: "Dropped" }));
+        fireEvent.change(within(c).getByLabelText("What was learned"), {
+            target: { value: "Not sure yet" },
+        });
+        fireEvent.click(within(c).getByRole("button", { name: "Cancel" }));
         await settle();
         expect(card(name)).toBeInTheDocument();
+        expect(within(c).getByRole("radio", { name: "Dropped" })).not.toBeChecked();
+        expect(within(c).queryByLabelText("What was learned")).toBeNull();
         expect(server.commitments[0]).toEqual(update);
         for (const call of Object.values(mockApi)) expect(call).not.toHaveBeenCalled();
         expect(window.localStorage.getItem("vantage:hidden:v1")).toBeNull();
@@ -603,11 +622,14 @@ describe("nudges", () => {
 });
 
 describe("grouping on the page", () => {
-    it("shows the meeting first while it is ahead, with its week in the heading", () => {
+    it("shows the meeting first while it is ahead, each group a named region with no heading of its own", () => {
         renderCards();
 
         const sections = screen.getAllByRole("region").map(s => s.getAttribute("aria-label"));
         expect(sections).toEqual(["For the meeting", "Follow through"]);
-        expect(screen.getByText("2 topics to review")).toBeInTheDocument();
+        // The screen above names what the cards are about; the groups draw no
+        // heading and no count beside one (the "2 topics to review" aside is gone).
+        expect(screen.queryAllByRole("heading")).toHaveLength(0);
+        expect(screen.queryByText("2 topics to review")).toBeNull();
     });
 });

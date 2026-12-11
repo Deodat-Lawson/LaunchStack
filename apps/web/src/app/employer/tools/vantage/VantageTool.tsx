@@ -111,11 +111,13 @@ function VantageFrame() {
             mark={<VantageMark size={15} tile />}
             groups={groups}
             contentClassName={
-                screen.kind === "this-week" ||
-                screen.kind === "weekly-brief" ||
-                screen.kind === "context"
-                    ? "min-h-full !p-0"
-                    : undefined
+                // Every screen but Triage draws its own page (look/parts.tsx `Page`).
+                screen.kind === "triage" ||
+                screen.kind === "triage-pending" ||
+                screen.kind === "triage-denied" ||
+                screen.kind === "not-found"
+                    ? undefined
+                    : "min-h-full !p-0"
             }
         >
             <Screen screen={screen} />

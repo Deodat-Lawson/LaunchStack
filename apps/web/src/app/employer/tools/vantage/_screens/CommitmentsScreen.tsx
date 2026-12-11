@@ -1,13 +1,11 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EmptyState, InlineError } from "~/components/tools/EmptyState";
-import { PageHeader, SectionHeading } from "~/components/tools/PageHeader";
 import { SkeletonRows } from "~/components/tools/SkeletonRows";
-import { useResource } from "~/lib/tools/useResource";
 import { Button } from "~/components/ui/button";
 import {
     Dialog,
@@ -18,34 +16,39 @@ import {
     DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
-import { Switch } from "~/components/ui/switch";
-import { cn } from "~/lib/utils";
 import { useErrorText } from "~/lib/tools/errorText";
+import { useResource } from "~/lib/tools/useResource";
 import { usePermissions } from "~/lib/use-permissions";
 
 import { vantageApi, type CommitmentDto } from "../api";
-import { CheckInRow } from "../_components/CheckInRow";
-import { Field, FormError } from "../_components/Primitives";
+import { CommitmentTimeline } from "../_components/commitments/CommitmentTimeline";
+import { DIALOG_FIELD, Field, FormError, SharedChoice } from "../_components/evidence/fields";
+import { EmptyBlock, Notice, Page, PageHeader } from "../_components/look/parts";
 import { WeekSuggestions } from "../_components/WeekSuggestions";
 import { useOneClick } from "../_lib/actions";
+import { useBriefWeeks } from "../_lib/briefWeeks";
+import { buildTimeline } from "../_lib/commitmentTimeline";
 import { addDaysIso, todayIso } from "../_lib/format";
 import { useHiddenSuggestions } from "../_lib/hidden";
 import { weekSuggestions } from "../_lib/suggestions";
 
-type View = "open" | "resolved" | "all";
-
 /**
- * The promise ledger: every commitment a meeting produced, with its owner,
- * due date and the test that settles it. Open ones first, late ones on top.
- * Promises due soon appear above the ledger for check-in.
+ * Commitments as a timeline: what is open (late ones in the warning colour),
+ * what settled and how, with each weekly brief drawn as a dashed line so a
+ * promise can be read against the brief that followed it. A promise that is
+ * late or due within two days is asked about above the timeline; any open
+ * one can be checked in on from its row, and a settled one changed or
+ * reopened there.
  */
 export function CommitmentsScreen() {
-    const t = useTranslations("vantage.commitments");
+    const t = useTranslations("vantage.capture.commitments");
+    const tv = useTranslations("vantage.commitments");
     const tc = useTranslations("common");
     const { can } = usePermissions();
     const canEdit = can("documents.edit");
     const res = useResource("vantage:commitments", () => vantageApi.commitments());
     const overview = useResource("vantage:overview", () => vantageApi.overview());
+    const briefWeeks = useBriefWeeks();
     const hidden = useHiddenSuggestions();
     const reloadLedger = res.reload;
     const reloadOverview = overview.reload;
@@ -54,26 +57,17 @@ export function CommitmentsScreen() {
         [reloadLedger, reloadOverview]
     );
     const { act, gone } = useOneClick(refresh);
-    const [view, setView] = useState<View>("open");
     const [adding, setAdding] = useState(false);
+    const [showEarlier, setShowEarlier] = useState(false);
 
     const all = useMemo(() => res.data?.commitments ?? [], [res.data]);
     const today = todayIso();
-    const open = useMemo(
-        () =>
-            all
-                .filter(c => c.status === "open")
-                .sort((a, b) => (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0)),
-        [all]
+    const timeline = useMemo(
+        () => buildTimeline({ commitments: all, briefWeeks, today, showEarlier }),
+        [all, briefWeeks, today, showEarlier]
     );
-    const resolved = useMemo(
-        () =>
-            all
-                .filter(c => c.status !== "open")
-                .sort((a, b) => ((a.resolvedAt ?? "") < (b.resolvedAt ?? "") ? 1 : -1)),
-        [all]
-    );
-    const late = open.filter(c => c.dueOn < today).length;
+    // Only "did it happen?" for promises this viewer may answer; the agenda's
+    // other nudges belong to the weekly brief, not here.
     const followThrough = useMemo(() => {
         if (!overview.data || !canEdit) return [];
         const editable = new Set(all.filter(item => item.canEdit).map(item => item.id));
@@ -87,124 +81,84 @@ export function CommitmentsScreen() {
             }))
             .filter(group => group.items.length > 0);
     }, [overview.data, today, hidden, canEdit, all]);
-    const shown = view === "open" ? open : view === "resolved" ? resolved : [...open, ...resolved];
+    const empty = res.data !== null && all.length === 0;
+    const addButton = (
+        <Button variant="outline" onClick={() => setAdding(true)} className="@max-sm:h-10">
+            <Plus aria-hidden="true" />
+            {tv("add")}
+        </Button>
+    );
 
     return (
-        <div className="mx-auto flex max-w-[1100px] flex-col gap-7">
+        <Page>
             <PageHeader
                 title={t("title")}
-                accent={t("accent")}
                 sub={
-                    res.data
-                        ? t(late ? "subLate" : "sub", {
-                              count: open.length,
-                              late,
-                              resolved: resolved.length,
+                    res.data && !empty
+                        ? // The legend sentence is for the timeline, which a phone does not draw.
+                          t.rich("subLine", {
+                              counts: t("sub", timeline.counts),
+                              legend: t("legendSentence"),
+                              wide: chunks => <span className="@max-sm:hidden">{chunks}</span>,
                           })
                         : undefined
                 }
-                actions={
-                    canEdit && (
-                        <Button size="sm" onClick={() => setAdding(true)}>
-                            {t("add")}
-                        </Button>
-                    )
-                }
+                // From the first render, so a slow or failed read still lets an editor add one;
+                // with nothing on file the empty block carries it instead.
+                actions={canEdit && !empty ? addButton : undefined}
             />
 
-            {res.error && <InlineError message={res.error} onRetry={() => void res.reload()} />}
-
-            {followThrough.length > 0 && (
-                <WeekSuggestions groups={followThrough} act={act} gone={gone} />
-            )}
-
-            <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("viewLabel")}>
-                {(
-                    [
-                        [
-                            "open",
-                            open.length ? t("tabOpenCount", { count: open.length }) : t("open"),
-                        ],
-                        [
-                            "resolved",
-                            resolved.length
-                                ? t("tabResolvedCount", { count: resolved.length })
-                                : t("resolved"),
-                        ],
-                        ["all", tc("status.all")],
-                    ] as [View, string][]
-                ).map(([v, label]) => (
-                    <button
-                        key={v}
-                        type="button"
-                        role="tab"
-                        aria-selected={view === v}
-                        onClick={() => setView(v)}
-                        className={cn(
-                            "focus-visible:ring-brand/50 inline-flex h-8 items-center rounded-md px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-[3px]",
-                            view === v
-                                ? "bg-panel text-ink shadow-1 font-medium"
-                                : "text-ink-2 hover:bg-panel/60 hover:text-ink"
-                        )}
-                    >
-                        {label}
-                    </button>
-                ))}
-            </div>
-
-            <section>
-                <SectionHeading
-                    title={
-                        view === "open"
-                            ? t("open")
-                            : view === "resolved"
-                              ? t("resolved")
-                              : t("everything")
+            {res.error ? (
+                <Notice
+                    tone="bad"
+                    className="mt-6"
+                    action={
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void res.reload()}
+                            className="@max-sm:h-10"
+                        >
+                            {tc("actions.tryAgain")}
+                        </Button>
                     }
-                    aside={
-                        view === "open" && late > 0 ? (
-                            <span className="text-warn-ink">{t("lateCount", { count: late })}</span>
-                        ) : undefined
-                    }
+                >
+                    {res.error}
+                </Notice>
+            ) : null}
+
+            {followThrough.length > 0 ? (
+                <WeekSuggestions groups={followThrough} act={act} gone={gone} className="mt-6" />
+            ) : null}
+
+            {res.loading && !res.data ? (
+                <SkeletonRows rows={4} height={60} className="mt-6 rounded-xl" />
+            ) : empty ? (
+                <EmptyBlock
+                    className="mt-6"
+                    title={tv("emptyTitle")}
+                    body={tv("emptyBody")}
+                    action={canEdit ? addButton : undefined}
                 />
-                {res.loading ? (
-                    <SkeletonRows rows={5} height={52} />
-                ) : all.length === 0 ? (
-                    <EmptyState
-                        title={t("emptyTitle")}
-                        body={t("emptyBody")}
-                        action={
-                            canEdit && (
-                                <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-                                    {t("addByHand")}
-                                </Button>
-                            )
-                        }
-                    />
-                ) : shown.length === 0 ? (
-                    <p className="text-ink-3 text-[13px]">{t("emptyView")}</p>
-                ) : (
-                    <div className="border-line bg-panel rounded-lg border">
-                        {shown.map(c => (
-                            <CheckInRow
-                                key={c.id}
-                                commitment={c}
-                                canEdit={canEdit && c.canEdit === true}
-                                onChange={() => void refresh()}
-                            />
-                        ))}
-                    </div>
-                )}
-            </section>
+            ) : res.data ? (
+                <CommitmentTimeline
+                    className="mt-6"
+                    timeline={timeline}
+                    canEdit={canEdit}
+                    showEarlier={showEarlier}
+                    onShowEarlier={setShowEarlier}
+                    onChanged={() => void refresh()}
+                />
+            ) : null}
 
-            {canEdit && (
+            {canEdit ? (
                 <AddCommitmentDialog
                     open={adding}
                     onOpenChange={setAdding}
                     onSaved={() => void refresh()}
                 />
-            )}
-        </div>
+            ) : null}
+        </Page>
     );
 }
 
@@ -262,8 +216,10 @@ function AddCommitmentDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[520px]">
                 <DialogHeader>
-                    <DialogTitle>{t("add")}</DialogTitle>
-                    <DialogDescription>{t("addDescription")}</DialogDescription>
+                    <DialogTitle className="text-[16px] leading-[22px]">{t("add")}</DialogTitle>
+                    <DialogDescription className="text-ink-2 text-[13px] leading-[19px]">
+                        {t("addDescription")}
+                    </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-3.5">
                     <Field label={td("action")} htmlFor="c-title">
@@ -273,6 +229,7 @@ function AddCommitmentDialog({
                             onChange={e => setTitle(e.target.value)}
                             autoFocus
                             placeholder={t("actionPlaceholder")}
+                            className={DIALOG_FIELD}
                         />
                     </Field>
                     <div className="grid gap-3.5 sm:grid-cols-2">
@@ -282,6 +239,7 @@ function AddCommitmentDialog({
                                 value={owner}
                                 onChange={e => setOwner(e.target.value)}
                                 placeholder={tt("ownerPlaceholder")}
+                                className={DIALOG_FIELD}
                             />
                         </Field>
                         <Field label={tt("due")} htmlFor="c-due">
@@ -290,6 +248,7 @@ function AddCommitmentDialog({
                                 type="date"
                                 value={dueOn}
                                 onChange={e => setDueOn(e.target.value)}
+                                className={DIALOG_FIELD}
                             />
                         </Field>
                     </div>
@@ -299,25 +258,38 @@ function AddCommitmentDialog({
                             value={test}
                             onChange={e => setTest(e.target.value)}
                             placeholder={td("testPlaceholder")}
+                            className={DIALOG_FIELD}
                         />
                     </Field>
-                    <div className="flex items-center justify-between gap-3">
-                        <div className="text-ink-2 text-[12.5px]">{td("visible")}</div>
-                        <Switch
-                            checked={shared}
-                            onCheckedChange={setShared}
-                            aria-label={tt("sharedAria")}
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                        <div
+                            id="commitment-visible"
+                            className="text-ink-2 text-[13px] leading-[19px]"
+                        >
+                            {td("visible")}
+                        </div>
+                        <SharedChoice
+                            shared={shared}
+                            onChange={setShared}
+                            labelledBy="commitment-visible"
+                            disabled={busy}
                         />
                     </div>
                     <FormError message={error} />
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+                    <Button
+                        variant="outline"
+                        onClick={() => onOpenChange(false)}
+                        disabled={busy}
+                        className={DIALOG_FIELD}
+                    >
                         {tc("actions.cancel")}
                     </Button>
                     <Button
                         onClick={() => void save()}
                         disabled={busy || !title.trim() || !owner.trim() || !dueOn || !test.trim()}
+                        className={DIALOG_FIELD}
                     >
                         {tc("actions.add")}
                     </Button>

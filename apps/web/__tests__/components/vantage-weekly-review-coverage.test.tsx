@@ -56,29 +56,36 @@ const context = {
     ],
 } satisfies WeeklyReviewContextDto;
 
-it("keeps coverage collapsed at the bottom and preserves frozen qualifications with scope creation off", () => {
+const whatWasRead = "What was read from each source";
+
+it("keeps what was read closed under the sources and preserves frozen qualifications with scope creation off", () => {
+    const onInspect = jest.fn();
     renderWithLocale(
-        <ReportSources review={review()} context={context} onInspect={jest.fn()} />,
+        <ReportSources review={review()} context={context} onInspect={onInspect} />,
         "en"
     );
-    expect(screen.queryByText("Relevant configured spans reviewed")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Sources used" }));
-    expect(screen.getByText("Relevant configured spans reviewed")).toBeVisible();
-    expect(screen.getByText("Pricing decision spans approved by the administrator")).toBeVisible();
-    expect(screen.getByText("Reviewed 2 of 2 required evidence units.")).toBeVisible();
-    expect(
-        screen.getByText("Completeness of the original PDF or OCR extraction is unknown.")
-    ).toBeVisible();
-    expect(
-        screen.getByText(
-            "Review coverage is limited to the configured spans of canonical indexed text."
-        )
-    ).toBeVisible();
-    const source = screen.getByRole("button", { name: "Source 1: Release evidence, version 202" });
+    expect(screen.getByRole("heading", { name: "Sources used" })).toBeVisible();
+    const row = screen.getByRole("listitem");
+    const source = screen.getByRole("button", { name: "Release evidence" });
     expect(source).toBeVisible();
-    expect(source).toHaveTextContent(/^1$/);
-    expect(screen.getByText("Release evidence — version 202", { selector: "span" })).toBeVisible();
-    expect(screen.queryByText("doc:101@202")).not.toBeInTheDocument();
+    expect(row).toHaveTextContent("Supporting source · v202");
+    expect(row).not.toHaveTextContent("doc:101@202");
+
+    const toggle = screen.getByRole("button", { name: whatWasRead });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Chosen passages only")).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Chosen passages only")).toBeVisible();
+    expect(row).toHaveTextContent(
+        "Chosen passages only · 2 of 2 required passages · not known if the whole original was read"
+    );
+    expect(screen.getByText("Pricing decision spans approved by the administrator")).toBeVisible();
+    expect(screen.queryByText("No source was limited to chosen passages.")).not.toBeInTheDocument();
+
+    // Without a place to open it in, a title hands its passage to the caller.
+    fireEvent.click(source);
+    expect(onInspect).toHaveBeenCalledWith("doc:101@202");
 });
 
 it("shows current readable sources not selected without performing retrieval", () => {
@@ -88,35 +95,41 @@ it("shows current readable sources not selected without performing retrieval", (
         <ReportSources review={review()} context={context} onInspect={jest.fn()} />,
         "en"
     );
-    fireEvent.click(screen.getByRole("button", { name: "Sources used" }));
-    expect(screen.getByText("Security review not selected")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: whatWasRead }));
+    const title = screen.getByText("Security review not selected");
+    expect(title).toBeVisible();
+    expect(title.closest("p")).toHaveTextContent(
+        "Readable, but not selected for this report: Security review not selected."
+    );
     expect(fetch).not.toHaveBeenCalled();
 });
 
 it.each([
-    ["full_document_reviewed", "Full canonical indexed text reviewed"],
-    ["insufficient_evidence", "Insufficient evidence"],
+    ["full_document_reviewed", "Whole text read"],
+    ["insufficient_evidence", "Not enough evidence"],
 ])("renders the frozen %s state in words", (state, label) => {
     renderWithLocale(
         <ReportSources review={review(state)} context={context} onInspect={jest.fn()} />,
         "en"
     );
-    fireEvent.click(screen.getByRole("button", { name: "Sources used" }));
+    fireEvent.click(screen.getByRole("button", { name: whatWasRead }));
     expect(screen.getByText(label)).toBeVisible();
-    expect(
-        screen.queryByText(
-            "Review coverage is limited to the configured spans of canonical indexed text."
-        )
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Chosen passages only")).not.toBeInTheDocument();
 });
 
 it("does not invent scoped coverage when a supported whole-document report has none", () => {
     const saved = review();
-    saved.evidence = {};
+    saved.evidence = {
+        inputSnapshot: {
+            sources: [{ ref: "doc:101@202", title: "Release evidence", version: "202" }],
+        },
+    } as unknown as WeeklyReviewDto["evidence"];
     renderWithLocale(<ReportSources review={saved} context={null} onInspect={jest.fn()} />, "en");
-    fireEvent.click(screen.getByRole("button", { name: "Sources used" }));
-    expect(screen.queryByText("Relevant configured spans reviewed")).not.toBeInTheDocument();
-    expect(screen.queryByText("Full canonical indexed text reviewed")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: whatWasRead }));
+    expect(screen.getByText("No source was limited to chosen passages.")).toBeVisible();
+    expect(screen.queryByText("Chosen passages only")).not.toBeInTheDocument();
+    expect(screen.queryByText("Whole text read")).not.toBeInTheDocument();
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("required passage");
 });
 
 it("renders scope qualifications in Simplified Chinese", () => {
@@ -124,9 +137,10 @@ it("renders scope qualifications in Simplified Chinese", () => {
         <ReportSources review={review()} context={context} onInspect={jest.fn()} />,
         "zh-CN"
     );
-    fireEvent.click(
-        screen.getByRole("button", { name: zhVantage.weeklyReview.founder.sourcesUsed })
-    );
-    expect(screen.getByText("已审阅配置的相关文本片段")).toBeVisible();
-    expect(screen.getByText("原始 PDF 或 OCR 提取的完整性未知。")).toBeVisible();
+    expect(
+        screen.getByRole("heading", { name: zhVantage.weeklyReview.founder.sourcesUsed })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: zhVantage.brief.sources.whatWasRead }));
+    expect(screen.getByText("仅读取选定段落")).toBeVisible();
+    expect(screen.getByRole("listitem")).toHaveTextContent("无法确定是否读取了完整原文");
 });

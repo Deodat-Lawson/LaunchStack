@@ -107,7 +107,7 @@ function renderEditor(sources = [source], scopedEnabled = true) {
     );
 }
 function chooseSource(value = "company-architecture:101") {
-    const advanced = screen.getByRole("button", { name: /Advanced:/ });
+    const advanced = screen.getByRole("button", { name: "Limit a document to certain passages" });
     if (advanced.getAttribute("aria-expanded") !== "true") fireEvent.click(advanced);
     fireEvent.change(screen.getByLabelText("Source to inspect"), { target: { value } });
 }
@@ -282,6 +282,16 @@ it("keeps advanced scope inspection closed until requested", () => {
     renderEditor();
     expect(screen.queryByLabelText("Source to inspect")).not.toBeInTheDocument();
     expect(read).not.toHaveBeenCalled();
+});
+
+it("draws the Limit control as a plain link, without a chevron, as on the board", () => {
+    renderEditor();
+    const limit = screen.getByRole("button", { name: "Limit a document to certain passages" });
+    expect(limit.querySelector("svg")).toBeNull();
+    expect(limit).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(limit);
+    expect(limit).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Source to inspect")).toBeInTheDocument();
 });
 
 it("does not approve an unchanged persisted scope", async () => {

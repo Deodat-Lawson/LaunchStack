@@ -38,6 +38,7 @@ import { CampaignsScreen } from "./brand/_screens/CampaignsScreen";
 import { ComposeScreen } from "./brand/_screens/ComposeScreen";
 import { EngagementScreen } from "./brand/_screens/EngagementScreen";
 import { OverviewScreen } from "./brand/_screens/OverviewScreen";
+import { ClarifyDialog } from "./prospects/_components/ClarifyDialog";
 import { RunSheet } from "./prospects/_components/RunSheet";
 import { ProspectsProvider, useProspects } from "./prospects/_lib/context";
 import { CompaniesScreen } from "./prospects/_screens/CompaniesScreen";
@@ -104,7 +105,12 @@ function GrowthFrame() {
             // A run belongs to the whole tool: its pill is in the bar on
             // Brand's screens too, so there is always a way back to it.
             status={<RunIndicator />}
-            overlay={<RunSheet />}
+            overlay={
+                <>
+                    <RunSheet />
+                    <ClarifyDialog />
+                </>
+            }
         >
             {/* Keyed by path so a screen starts fresh on each visit, as it did
                 when every screen was a page — one company's half-typed next

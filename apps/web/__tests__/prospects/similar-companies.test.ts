@@ -114,6 +114,35 @@ describe("findSimilarCompanies", () => {
         ]);
     });
 
+    it("falls back to the best-ranked companies, not the next batch, when the fit check fails", async () => {
+        const result = await findSimilarCompanies(
+            {
+                offering: "Specialty coffee beans",
+                buyers: ["coffee shops"],
+                places: ["Baltimore"],
+                depth: "quick",
+                limit: 1,
+            },
+            {
+                embed: fakeEmbed,
+                geocode: baltimore,
+                vocabulary,
+                searchCompanies: null,
+                searchPlaces: async () => [
+                    place("Bean Coffee Shop", "shop=coffee"),
+                    place("Corner Coffee Shop", "shop=coffee"),
+                    place("Third Coffee Shop", "shop=coffee"),
+                ],
+                judgeFit: async () => {
+                    throw new Error("model timed out");
+                },
+            }
+        );
+        // The first batch was never judged, so it is where the fallback starts.
+        expect(result.companies).toHaveLength(1);
+        expect(result.companies[0]!.name).not.toBe("Third Coffee Shop");
+    });
+
     it("takes companies from Exa too, placed by their own homepage, once per site", async () => {
         const result = await findSimilarCompanies(
             {

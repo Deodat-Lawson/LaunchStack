@@ -5,8 +5,21 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import type { InferInsertModel } from "drizzle-orm";
+import {
+    and,
+    asc,
+    desc,
+    eq,
+    gte,
+    inArray,
+    isNotNull,
+    isNull,
+    lt,
+    notInArray,
+    or,
+    sql,
+} from "drizzle-orm";
+import type { AnyColumn, InferInsertModel } from "drizzle-orm";
 
 import { getDb } from "@launchstack/store/client";
 import { kgEntities } from "@launchstack/store/schema";
@@ -18,6 +31,7 @@ import {
     distributionAgreements,
     distributionFitVerdicts,
     distributionPrograms,
+    distributionRunResults,
     distributionRuns,
     partnerEvidence,
     partnerOrgs,
@@ -42,7 +56,7 @@ import {
     STAGE_ORDER,
     StageTransitionError,
 } from "./stages";
-import { MAX_LOOKALIKE_SEEDS, WON_STAGES } from "./types";
+import { FINISHED_RUN_STATUSES, MAX_LOOKALIKE_SEEDS, WON_STAGES } from "./types";
 import type {
     AgreementInput,
     AgreementRecord,
@@ -61,8 +75,10 @@ import type {
     RelationshipEventType,
     RelationshipRecord,
     RelationshipStage,
+    RunInput,
     RunOptions,
     RunRecord,
+    RunResultRecord,
     RunStatus,
     RunSummary,
     ScreeningState,
@@ -108,6 +124,7 @@ function toRun(row: DistributionRunRow): RunRecord {
         createdAt: row.createdAt,
         startedAt: row.startedAt ?? null,
         completedAt: row.completedAt ?? null,
+        input: row.input ?? null,
     };
 }
 
@@ -173,6 +190,8 @@ function toRelationship(row: PartnerRelationshipRow): RelationshipRecord {
         nextActionAt: row.nextActionAt ?? null,
         lastActivityAt: row.lastActivityAt ?? null,
         dossierDocumentId: row.dossierDocumentId ?? null,
+        researchedAt: row.researchedAt ?? null,
+        researchedFor: row.researchedFor ?? null,
         source: row.source,
         stageChangedAt: row.stageChangedAt,
         createdAt: row.createdAt,
@@ -302,6 +321,10 @@ export async function createRun(args: {
     programId: string;
     userId: string;
     options: RunOptions;
+    /** The frozen segment and answers (see `RunInput`). */
+    input?: RunInput | null;
+    /** A plan to reuse instead of planning again (a rerun). */
+    plan?: DiscoveryPlan | null;
 }): Promise<RunRecord> {
     const db = getDb();
     const [row] = await db
@@ -312,6 +335,8 @@ export async function createRun(args: {
             programId: args.programId,
             userId: args.userId,
             options: args.options,
+            input: args.input ?? null,
+            plan: args.plan ?? null,
         })
         .returning();
     if (!row) throw new Error("Failed to create distribution run");
@@ -358,16 +383,174 @@ export async function updateRun(
     }
 ): Promise<RunRecord | null> {
     const db = getDb();
-    const values: Partial<InferInsertModel<typeof distributionRuns>> = { ...patch };
-    if (patch.status === "completed" || patch.status === "failed") {
-        values.completedAt = patch.completedAt ?? new Date();
-    }
+    const { status, completedAt, ...rest } = patch;
+    // A finished run stays as it finished: a step that was still running when
+    // it was stopped (or ended as stale) records what it did, never its status.
+    // `sql.param` encodes `next` as the column does (a Date as a timestamp).
+    const unlessFinished = <T>(column: AnyColumn, next: T) =>
+        sql<T>`CASE WHEN ${distributionRuns.status} IN ${FINISHED_RUN_STATUSES} THEN ${column} ELSE ${sql.param(next, column)} END`;
+    const finishedAt =
+        completedAt ?? (status === "completed" || status === "failed" ? new Date() : undefined);
     const [row] = await db
         .update(distributionRuns)
-        .set(values)
+        .set({
+            ...rest,
+            // A stopped run says nothing failed, whatever a late step reports.
+            ...(rest.errorMessage !== undefined
+                ? {
+                      errorMessage: unlessFinished(
+                          distributionRuns.errorMessage,
+                          rest.errorMessage
+                      ),
+                  }
+                : {}),
+            ...(status !== undefined
+                ? { status: unlessFinished(distributionRuns.status, status) }
+                : {}),
+            ...(finishedAt !== undefined
+                ? { completedAt: unlessFinished(distributionRuns.completedAt, finishedAt) }
+                : {}),
+        })
         .where(and(eq(distributionRuns.id, id), eq(distributionRuns.companyId, companyId)))
         .returning();
     return row ? toRun(row) : null;
+}
+
+/**
+ * The run is alive: bumps its row so `failStaleRuns` does not mistake a long
+ * enrichment, which writes elsewhere, for a run that died.
+ */
+export async function touchRun(id: string, companyId: bigint): Promise<void> {
+    const db = getDb();
+    await db
+        .update(distributionRuns)
+        .set({ updatedAt: new Date() })
+        .where(and(eq(distributionRuns.id, id), eq(distributionRuns.companyId, companyId)));
+}
+
+/**
+ * Stops a run that has not finished. Null when there is no such run in the
+ * workspace or it had already finished, so a second stop is a no-op.
+ */
+export async function stopRun(id: string, companyId: bigint): Promise<RunRecord | null> {
+    const db = getDb();
+    const [row] = await db
+        .update(distributionRuns)
+        .set({ status: "stopped", completedAt: new Date(), errorMessage: null })
+        .where(
+            and(
+                eq(distributionRuns.id, id),
+                eq(distributionRuns.companyId, companyId),
+                notInArray(distributionRuns.status, [...FINISHED_RUN_STATUSES])
+            )
+        )
+        .returning();
+    return row ? toRun(row) : null;
+}
+
+/**
+ * A run still "queued" after this never started. Kept above the Inngest job's
+ * `timeouts.start` (15m, distributionRun.ts), so the platform ends it first.
+ */
+export const STALE_QUEUED_MS = 20 * 60 * 1000;
+/**
+ * A run whose row has not changed for this long has died. Every company a run
+ * researches bumps the row (`touchRun`), and one company's research is capped
+ * at RESEARCH_TIMEOUT_MS (3m), so a live run is never this quiet.
+ */
+export const STALE_RUNNING_MS = 50 * 60 * 1000;
+
+/**
+ * Ends the workspace's runs that died without saying so (a worker that
+ * crashed, a job the platform timed out): "failed", with why. Cheap enough to
+ * call whenever runs are listed. Returns how many were ended.
+ */
+export async function failStaleRuns(companyId: bigint, now = new Date()): Promise<number> {
+    const db = getDb();
+    const queuedBefore = new Date(now.getTime() - STALE_QUEUED_MS);
+    const silentBefore = new Date(now.getTime() - STALE_RUNNING_MS);
+    const rows = await db
+        .update(distributionRuns)
+        .set({
+            status: "failed",
+            completedAt: now,
+            errorMessage: sql`CASE WHEN ${distributionRuns.status} = 'queued'
+                THEN 'Never started: no worker picked this run up.'
+                ELSE 'Stopped responding before it finished.' END`,
+        })
+        .where(
+            and(
+                eq(distributionRuns.companyId, companyId),
+                notInArray(distributionRuns.status, [...FINISHED_RUN_STATUSES]),
+                or(
+                    and(
+                        eq(distributionRuns.status, "queued"),
+                        lt(distributionRuns.createdAt, queuedBefore)
+                    ),
+                    and(
+                        sql`${distributionRuns.status} <> 'queued'`,
+                        sql`coalesce(${distributionRuns.updatedAt}, ${distributionRuns.startedAt}, ${distributionRuns.createdAt}) < ${silentBefore.toISOString()}::timestamptz`
+                    )
+                )
+            )
+        )
+        .returning({ id: distributionRuns.id });
+    return rows.length;
+}
+
+/** Records (or, on a retried step, replaces) what a run found for one company. */
+export async function recordRunResult(args: {
+    runId: string;
+    relationshipId: string;
+    companyId: bigint;
+    orgId: string;
+    fitScore: number | null;
+    fitBreakdown: FitBreakdown | null;
+    rationale: string | null;
+}): Promise<void> {
+    const db = getDb();
+    await db
+        .insert(distributionRunResults)
+        .values(args)
+        .onConflictDoUpdate({
+            target: [distributionRunResults.runId, distributionRunResults.relationshipId],
+            set: {
+                fitScore: args.fitScore,
+                fitBreakdown: args.fitBreakdown,
+                rationale: args.rationale,
+            },
+        });
+}
+
+/** A run's own results, best first. Scoped to the workspace. */
+export async function listRunResults(runId: string, companyId: bigint): Promise<RunResultRecord[]> {
+    const db = getDb();
+    const rows = await db
+        .select({
+            runId: distributionRunResults.runId,
+            relationshipId: distributionRunResults.relationshipId,
+            orgId: distributionRunResults.orgId,
+            orgName: partnerOrgs.name,
+            domain: partnerOrgs.domain,
+            fitScore: distributionRunResults.fitScore,
+            fitBreakdown: distributionRunResults.fitBreakdown,
+            rationale: distributionRunResults.rationale,
+            createdAt: distributionRunResults.createdAt,
+        })
+        .from(distributionRunResults)
+        .innerJoin(partnerOrgs, eq(partnerOrgs.id, distributionRunResults.orgId))
+        .where(
+            and(
+                eq(distributionRunResults.runId, runId),
+                eq(distributionRunResults.companyId, companyId)
+            )
+        )
+        .orderBy(sql`${distributionRunResults.fitScore} DESC NULLS LAST`, asc(partnerOrgs.name));
+    return rows.map(({ fitBreakdown, ...r }) => ({
+        ...r,
+        domain: r.domain ?? null,
+        ruledOut: fitBreakdown?.excludedBecause ?? null,
+    }));
 }
 
 export async function addRunCredits(id: string, companyId: bigint, amount: number): Promise<void> {
@@ -879,12 +1062,17 @@ export async function setResearchResult(
         fitBreakdown: FitBreakdown;
         riskFlags: string[];
         screening: ScreeningState;
+        /** Set when research actually ran: what it was done for, and when. */
+        researched?: { at: Date; for: string } | null;
     }
 ): Promise<RelationshipRecord | null> {
     const db = getDb();
     const [row] = await db
         .update(partnerRelationships)
         .set({
+            ...(result.researched
+                ? { researchedAt: result.researched.at, researchedFor: result.researched.for }
+                : {}),
             dossier: result.dossier,
             fitScore: result.fitScore,
             fitRationale: result.fitRationale,
@@ -903,10 +1091,12 @@ export async function setResearchResult(
 /** Domains and resolve keys this program must never re-discover (design §4.4 exclusion gate). */
 export async function listExclusions(
     companyId: bigint,
-    programId: string
+    programId: string,
+    /** The run's frozen segment: its partners and customers, not the live segment's. */
+    frozen?: Pick<ProgramRecord, "knownPartnerDomains" | "customerDomains">
 ): Promise<{ domains: string[]; keys: string[] }> {
     const db = getDb();
-    const program = await getProgram(programId, companyId);
+    const program = frozen ?? (await getProgram(programId, companyId));
     // Customers the program names are lookalike seeds, never prospects.
     const domains = new Set<string>([
         ...(program?.knownPartnerDomains ?? []),

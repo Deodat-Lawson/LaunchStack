@@ -16,6 +16,7 @@ export * from "./learn";
 export * from "./shortlist";
 export * from "./geocode";
 export * from "./judge";
+export * from "./clarify";
 export * from "./render";
 export * from "./dossier-agent";
 export * from "./run";

@@ -129,6 +129,8 @@ vi.mock("./db", () => ({
     ) => {
         store.researched.set(id, result);
     },
+    recordRunResult: async () => undefined,
+    touchRun: async () => undefined,
     addEvent: async () => undefined,
 }));
 
@@ -176,6 +178,7 @@ const run = {
     createdAt: new Date(),
     startedAt: null,
     completedAt: null,
+    input: null,
 } satisfies RunRecord;
 
 const ctx = { runId: "run-1", companyId: 1n, programId: "prog-1" };
@@ -1306,15 +1309,17 @@ describe("runDistributionPipeline research", () => {
         expect(seen.orgs).toHaveLength(4);
     });
 
-    it("marks the run failed and starts no one else when a candidate throws", async () => {
+    it("leaves one company unresearched when its research throws, and finishes the rest", async () => {
         const { ports, seen } = trackingPorts(12, orgId => {
-            if (orgId === seen.orgs[0]) throw new Error("database went away");
+            if (orgId === seen.orgs[0]) throw new Error("site went away");
         });
-        await expect(
-            runDistributionPipeline(ctx, { ...ports, enrichConcurrency: 3 })
-        ).rejects.toThrow("database went away");
+        const summary = await runDistributionPipeline(ctx, { ...ports, enrichConcurrency: 3 });
 
-        expect(seen.orgs.length).toBeLessThan(12);
-        expect(store.statuses.at(-1)).toBe("failed");
+        // Every company was tried: eleven went through research as usual, and
+        // the one that threw is left unresearched instead of failing the run.
+        expect(seen.orgs).toHaveLength(12);
+        expect(summary.gateRejections).toBe(11);
+        expect(summary.budgetExhausted).toBe(1);
+        expect(store.statuses.at(-1)).toBe("completed");
     });
 });

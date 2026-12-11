@@ -300,6 +300,31 @@ export interface RunStep {
 /** How the next run will execute: live providers, or public directories when no key is configured. */
 export type NextRunMode = "live" | "keyless";
 
+/** One company a run researched, as that run scored it. */
+export interface RunResultDto {
+    /** The company's id in Prospects (its relationship). */
+    companyId: string;
+    name: string;
+    domain: string | null;
+    fit: number | null;
+    /** Why the fit check ruled it out (its fit is then 0); null when it was not. */
+    ruledOut: string | null;
+    why: string | null;
+}
+
+/** A question asked before a run, with answers to pick from. */
+export interface ClarifyingQuestionDto {
+    id: string;
+    question: string;
+    options: string[];
+    suggested: string;
+}
+
+export interface Clarification {
+    question: string;
+    answer: string;
+}
+
 export interface RunDto {
     id: string;
     segmentId: string;
@@ -581,13 +606,30 @@ export const prospectsApi = {
     runs: (segmentId: string) =>
         call<{ runs: RunDto[]; nextMode?: NextRunMode }>(`/api/prospects/runs${q({ segmentId })}`),
     run: (id: string) => call<{ run: RunDto }>(`/api/prospects/runs/${id}`),
-    startRun: (segmentId: string, options: { sample?: boolean } = {}) =>
+    startRun: (
+        segmentId: string,
+        options: { sample?: boolean; clarifications?: Clarification[] } = {}
+    ) =>
         call<{ run: RunDto }>("/api/prospects/runs", {
             method: "POST",
             body: JSON.stringify({ segmentId, ...options }),
         }),
     stopRun: (id: string) =>
         call<{ run: RunDto }>(`/api/prospects/runs/${id}/stop`, { method: "POST" }),
+    /** Runs again from what that run was given; keeps its plan unless `replan`. */
+    rerun: (id: string, options: { replan?: boolean; freshResearch?: boolean } = {}) =>
+        call<{ run: RunDto }>(`/api/prospects/runs/${id}/rerun`, {
+            method: "POST",
+            body: JSON.stringify(options),
+        }),
+    runResults: (id: string) =>
+        call<{ results: RunResultDto[] }>(`/api/prospects/runs/${id}/results`),
+    /** Questions worth answering before a run; an empty list when there are none. */
+    clarify: (segmentId: string) =>
+        call<{ questions: ClarifyingQuestionDto[] }>(
+            `/api/prospects/segments/${segmentId}/clarify`,
+            { method: "POST" }
+        ),
 
     sources: (segmentId: string) =>
         call<{ sources: SourceRow[] }>(`/api/prospects/sources${q({ segmentId })}`),

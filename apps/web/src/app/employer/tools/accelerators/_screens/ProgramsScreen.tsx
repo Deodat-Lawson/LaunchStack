@@ -20,6 +20,7 @@ import { FIT_BAND_TEXT, Notice } from "../_components/ProgramFacts";
 import { ProgramRow } from "../_components/ProgramRow";
 import { RecommendedPrograms } from "../_components/RecommendedPrograms";
 import { useAccelerators } from "../_lib/context";
+import type { ProgramDetailsMap } from "../_lib/details";
 import {
     DEFAULT_DISCOVERY_FILTERS,
     currentScore,
@@ -54,26 +55,96 @@ const SOON_WINDOW = "30";
  * inside the screen, so the frame's own per-visit restore does not reach it.
  */
 const listScroll = new Map<number, number>();
+/** Stands in for the details map until the Programs have loaded, so hooks can run first. */
+const NO_DETAILS: ProgramDetailsMap = {};
 
 export function ProgramsScreen() {
     const t = useTranslations("accelerators");
     const locale = useLocale();
     const format = useFormatter();
     const { home } = useAccelerators();
-    const { opportunities } = useTracker();
+    const { opportunities, latestByProgram } = useTracker();
     const router = useToolRouter();
     const pathname = useToolPathname();
     const params = useToolSearchParams();
-    const catalogue = readDiscoveryFilters(params);
-    const vision = readVisionFilters(params);
+    // Parsed again only when the address changes: a new object each render would defeat every memo below.
+    const queryString = params.toString();
+    const catalogue = useMemo(
+        () => readDiscoveryFilters(new URLSearchParams(queryString)),
+        [queryString]
+    );
+    const vision = useMemo(
+        () => readVisionFilters(new URLSearchParams(queryString)),
+        [queryString]
+    );
     const today = new Date().toISOString().slice(0, 10);
     const programs = home?.programs;
+    const details = home?.details ?? NO_DETAILS;
+    const tracker = useMemo(() => opportunities ?? [], [opportunities]);
     const ranked = useMemo(() => rankPrograms(programs ?? [], locale), [programs, locale]);
     const { q, fit, minScore, intake } = catalogue;
     const catalogueVisible = useMemo(
-        () => filterPrograms(ranked, { q, fit, minScore, intake }, home?.details),
-        [ranked, q, fit, minScore, intake, home?.details]
+        () => filterPrograms(ranked, { q, fit, minScore, intake }, details),
+        [ranked, q, fit, minScore, intake, details]
     );
+    const visionContext = useMemo(() => ({ details, tracker, today }), [details, tracker, today]);
+    const visible = useMemo(
+        () => applyVisionFilters(catalogueVisible, vision, visionContext),
+        [catalogueVisible, vision, visionContext]
+    );
+    // Facet counts: what each option would show alongside every other active filter. Each
+    // answer is worked out once per filter state, however many times the toolbar asks.
+    const { countVision, countCatalogue } = useMemo(() => {
+        const visionCounts = new Map<string, number>();
+        const catalogueCounts = new Map<string, number>();
+        return {
+            countVision: (patch: Partial<VisionFilters>) => {
+                const key = JSON.stringify(patch);
+                let count = visionCounts.get(key);
+                if (count === undefined) {
+                    count = applyVisionFilters(
+                        catalogueVisible,
+                        { ...vision, ...patch },
+                        visionContext
+                    ).length;
+                    visionCounts.set(key, count);
+                }
+                return count;
+            },
+            countCatalogue: (patch: Partial<DiscoveryFilters>) => {
+                const key = JSON.stringify(patch);
+                let count = catalogueCounts.get(key);
+                if (count === undefined) {
+                    count = applyVisionFilters(
+                        filterPrograms(ranked, { q, fit, minScore, intake, ...patch }, details),
+                        vision,
+                        visionContext
+                    ).length;
+                    catalogueCounts.set(key, count);
+                }
+                return count;
+            },
+        };
+    }, [catalogueVisible, ranked, q, fit, minScore, intake, details, vision, visionContext]);
+    // The figures describe the list they filter: confirmed-ineligible Programs are left
+    // out unless the list includes them, so the top score is always one you can see.
+    const { includeIneligible } = vision;
+    const { scored, best, closingSoon } = useMemo(() => {
+        const all = programs ?? [];
+        const counted = includeIneligible ? all : all.filter(view => !isConfirmedIneligible(view));
+        const scored = counted.filter(view => currentScore(view) !== null);
+        return {
+            scored,
+            best: scored.reduce<number | null>(
+                (top, view) => Math.max(top ?? 0, currentScore(view) ?? 0),
+                null
+            ),
+            closingSoon: counted.filter(view => {
+                const deadline = nextDeadline(view.program, details, today);
+                return deadline !== null && daysBetween(today, deadline) <= Number(SOON_WINDOW);
+            }).length,
+        };
+    }, [programs, includeIneligible, details, today]);
     const { entryKey } = useToolNav();
     const scroller = useRef<HTMLDivElement | null>(null);
     // Back from a Program returns to the row it was opened from.
@@ -82,18 +153,6 @@ export function ProgramsScreen() {
     }, [entryKey]);
     if (!home) return null;
 
-    const visionContext = { details: home.details, tracker: opportunities ?? [], today };
-    const visible = applyVisionFilters(catalogueVisible, vision, visionContext);
-    // Facet counts: what each option would show alongside every other active filter.
-    const countVision = (patch: Partial<VisionFilters>) =>
-        applyVisionFilters(catalogueVisible, { ...vision, ...patch }, visionContext).length;
-    const countCatalogue = (patch: Partial<DiscoveryFilters>) =>
-        applyVisionFilters(
-            filterPrograms(ranked, { q, fit, minScore, intake, ...patch }, home.details),
-            vision,
-            visionContext
-        ).length;
-    const queryString = params.toString();
     const navigate = (next: URLSearchParams) => {
         const search = next.toString();
         router.replace(search ? `${pathname}?${search}` : pathname);
@@ -110,31 +169,14 @@ export function ProgramsScreen() {
                 sort: vision.sort,
             })
         );
-    const trackedFor = (programId: string) =>
-        (opportunities ?? [])
-            .filter(item => item.programId === programId)
-            .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
+    const trackedFor = (programId: string) => latestByProgram.get(programId);
     const waitingForTracker =
         opportunities === null && (vision.tracked !== "any" || vision.priority !== "any");
     const hrefFor = (programId: string) =>
         `${programPath(programId)}${queryString ? `?${queryString}` : ""}`;
-    const deadlineFor = (view: ProgramView) => nextDeadline(view.program, home.details, today);
+    const deadlineFor = (view: ProgramView) => nextDeadline(view.program, details, today);
     const recommended = recommendedPrograms(visible, RECOMMENDED);
 
-    // The figures describe the list they filter: confirmed-ineligible Programs are left
-    // out unless the list includes them, so the top score is always one you can see.
-    const counted = vision.includeIneligible
-        ? home.programs
-        : home.programs.filter(view => !isConfirmedIneligible(view));
-    const scored = counted.filter(view => currentScore(view) !== null);
-    const best = scored.reduce<number | null>(
-        (top, view) => Math.max(top ?? 0, currentScore(view) ?? 0),
-        null
-    );
-    const closingSoon = counted.filter(view => {
-        const deadline = deadlineFor(view);
-        return deadline !== null && daysBetween(today, deadline) <= Number(SOON_WINDOW);
-    }).length;
     const soonActive = vision.deadline === SOON_WINDOW;
 
     return (

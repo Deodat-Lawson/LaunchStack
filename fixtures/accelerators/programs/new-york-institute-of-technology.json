@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "new-york-institute-of-technology",
+  "name": "New York Institute of Technology",
+  "logo": {
+    "path": "/accelerators/logos/new-york-institute-of-technology.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.nyit.edu/engineering/etic",
+  "applyUrl": "https://www.nyit.edu/engineering/etic",
+  "description": {
+    "text": "Discover how ETIC, New York Tech's business hub and accelerator for entrepreneurship and innovation, brings together industry, government, and academia to foster innovation.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "The ETIC has been designated as a Certified Incubator by the Empire State Development Corp. to provide support for start-up businesses, including entrepreneurial and high-tech training, commercialization guidance, networking opportunities, and staff recruitment.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.nyit.edu/engineering/etic",
+      "title": "New York Institute of Technology — official mark on the retrieved page",
+      "quote": "https://www.nyit.edu/wp-content/uploads/NYIT-logo-384x384-1-300x300.png",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.nyit.edu/engineering/etic",
+      "title": "New York Institute of Technology — visible page text",
+      "quote": "Entrepreneurship and Technology Innovation Center | New York Tech Search Admissions & Aid Admissions & Aid Admissions & Aid Home First-Year Students Transfer Students Graduate Students Veteran Students International Students Tuition & Financial Aid Contact Us Apply Apply Now Academics Academics Academics Home Degrees Colleges & Schools Courses Advising Academic Calendar Academic Success Honors College Innovation and Entrepreneurship Academy Libraries Classes, Schedules & Transcripts (Registrar) Career Success & Experiential Education Experiential Learning Tech Talks: Promoting Civil Discourse All Degrees Student Life Student Life Student Life Home Long Island Campus New York City Campus Student Activities & Organizations Athletics and Recreation Student Support Counseling & Wellness Events Residence Life Dining Campus Safety Join Us Medicine Medicine Medicine Home College of Osteopathic Medicine NYITCOM-Arkansas School of Health Professions About Labs & Facilities Healthcare Clinics Admissions & Aid Contact Us Learn More About About About Home At a Glance Accreditation Our Campuses Colleges & Schools Leadership Rankings & Recognition Office Directory Faculty & Staff Directory Artificial Intelligence Policies Contact Us Learn More Research Research Research Home Office of the Vice Provost for Research Office of Sponsored Programs & Research (OSPAR) Student Research",
+      "checkedAt": "2026-11-16T23:23:28.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

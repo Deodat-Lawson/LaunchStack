@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "villgro",
+  "name": "Villgro",
+  "logo": {
+    "path": "/accelerators/logos/villgro.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://villgro.org/",
+  "applyUrl": "https://villgro.org/",
+  "description": {
+    "text": "India’s foremost impact-first incubator with expertise in 4 sectors – Healthcare, Agriculture, Climate Action, and Gender Inclusion.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Unconventions in 20 cities, connected 17,000+ entrepreneurs and hosted 800+ speakers",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://villgro.org/",
+      "title": "Villgro — official mark on the retrieved page",
+      "quote": "https://villgro.org/storage/2023/11/cropped-favicon-32x32.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://villgro.org/",
+      "title": "Villgro — visible page text",
+      "quote": "Take your innovation to the next level Apply now → Villgro is certified as an equivalent to a U.S public charity Learn more → Take your innovation to the next level Apply now → Villgro is certified as an equivalent to a U.S public charity Learn more → We have deep technical expertise and experience across these four sectors We have deep technical expertise and experience in working with social enterprises",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

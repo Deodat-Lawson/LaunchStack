@@ -1,0 +1,597 @@
+{
+  "programId": "accel-atoms",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pagesRead": [
+    "https://atoms.accel.com/",
+    "https://atoms.accel.com/apply",
+    "https://atoms.accel.com/apply-early",
+    "https://atoms.accel.com/faqs",
+    "https://atoms.accel.com/perks/nvidia-for-startups-program",
+    "https://atoms.accel.com/portfolio-old",
+    "https://atoms.accel.com/news/ai-cohort-2026-with-google",
+    "https://atoms.accel.com/news/announcing-our-accel-atoms-3-0-cohort-in-ai-and-industry-5-0",
+    "https://atoms.accel.com/news/announcing-the-14-startups-from-the-diwali-21-cohort-of-accel-atoms"
+  ],
+  "evidence": [
+    {
+      "id": "check-announced-44c7d19130",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "Criteria Funding How much funding will be provided in the AI Cohort? Selected startups may receive investment from Accel of up to $2M , depending on the stage,",
+      "page": "terms"
+    },
+    {
+      "id": "check-announced-550b7fc360",
+      "url": "https://atoms.accel.com/news/announcing-the-14-startups-from-the-diwali-21-cohort-of-accel-atoms",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "below, there’s a lot to celebrate. A reminder also, that the next cohort begins in April, and you can send in applications by March 15. We are also opening",
+      "page": "batches"
+    },
+    {
+      "id": "check-announced-880dec5802",
+      "url": "https://atoms.accel.com/news/announcing-the-14-startups-from-the-diwali-21-cohort-of-accel-atoms",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "them all of this. The first cohort of the Atoms program, the Diwali batch, launched in October last year. We evaluated more than 3000 applications to get to these",
+      "page": "batches"
+    },
+    {
+      "id": "check-deal-2d965343a2",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "Funding How much will Accel invest with Accel Atoms? We invest up to $1M- $2M in startups in the form of equity or a convertible note. Alumni",
+      "page": "terms"
+    },
+    {
+      "id": "check-deal-336ab1dac7",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "How much will Accel invest with Accel Atoms? We invest up to $1M- $2M in startups in the form of equity or a convertible note. Alumni",
+      "page": "terms"
+    },
+    {
+      "id": "check-deal-55833dc4ba",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "provided as a grant or equity investment? We will invest up to $1M in the form of equity. Does acceptance to Accel Atoms X imply a",
+      "page": "terms"
+    },
+    {
+      "id": "check-deal-5732db94a7",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "How much will Accel invest with Accel Atoms X? We will invest up to $1M in companies in the form of equity or convertible note. For",
+      "page": "terms"
+    },
+    {
+      "id": "check-duration-ae53a89560",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "of early-stage teams, typically running for 3 months. Its format, structure, and duration may vary",
+      "page": "terms"
+    },
+    {
+      "id": "check-location-d94663b037",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "accepting applications from founders based in India & Indian-origin founders based",
+      "page": "terms"
+    },
+    {
+      "id": "check-name-5ade2e38bd",
+      "url": "https://atoms.accel.com/",
+      "title": "Accel Atoms — homepage",
+      "excerpt": "Accel Atoms | Catalyst to your 0→1 journey X Philosophy Portfolio News",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-15227891c7",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "See More ↓ → https://atoms.accel.com/portfolio?fd77e97b_page=2",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-1b8ab578b6",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "Francis Sebastian Anugrah Founder, BRIK → https://atoms.accel.com/portfolio",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-214e6a5778",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "https://atoms.accel.com/portfolio",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-2465c85bc1",
+      "url": "https://atoms.accel.com/",
+      "title": "Accel Atoms — homepage",
+      "excerpt": "Portfolio → https://atoms.accel.com/portfolio-old",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-45064fc97e",
+      "url": "https://atoms.accel.com/apply-early",
+      "title": "Accel Atoms — application page",
+      "excerpt": "Portfolio → https://atoms.accel.com/portfolio-old",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-4f1639d515",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "Heath-tech → https://atoms.accel.com/portfolio",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-749363254b",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "Subscribe → https://atoms.accel.com/portfolio",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-a607fe809b",
+      "url": "https://atoms.accel.com/news/ai-cohort-2026-with-google",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "Portfolio → https://atoms.accel.com/portfolio-old",
+      "page": "batches"
+    },
+    {
+      "id": "check-portfolio-b7450e9e10",
+      "url": "https://atoms.accel.com/news/announcing-our-accel-atoms-3-0-cohort-in-ai-and-industry-5-0",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "Portfolio → https://atoms.accel.com/portfolio-old",
+      "page": "batches"
+    },
+    {
+      "id": "check-portfolio-c09417708b",
+      "url": "https://atoms.accel.com/apply",
+      "title": "Accel Atoms — application page",
+      "excerpt": "Portfolio → https://atoms.accel.com/portfolio-old",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-c23fb0876c",
+      "url": "https://atoms.accel.com/news/announcing-the-14-startups-from-the-diwali-21-cohort-of-accel-atoms",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "Portfolio → https://atoms.accel.com/portfolio-old",
+      "page": "batches"
+    },
+    {
+      "id": "check-portfolio-c46d26aadd",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "Founder → https://atoms.accel.com/portfolio",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-d156e5d748",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "All → https://atoms.accel.com/portfolio",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-portfolio-ff7a2072fe",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "Portfolio → https://atoms.accel.com/portfolio-old",
+      "page": "terms"
+    },
+    {
+      "id": "check-rolling-650c3c7823",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "can apply to the AI Cohort through the application form on our website. Since applications are accepted on a rolling basis, you can apply whenever you’re ready. Follow us on LinkedIn, X, and Instagram",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-1c9ad655cb",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "APPLY → https://atoms.accel.com/apply",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-1dced74e7d",
+      "url": "https://atoms.accel.com/news/ai-cohort-2026-with-google",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "Apply now → https://atoms.accel.com/apply",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-38b7de2085",
+      "url": "https://atoms.accel.com/news/announcing-the-14-startups-from-the-diwali-21-cohort-of-accel-atoms",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "Apply Early → https://apply.accel-atoms.com/",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-4d72e69fb9",
+      "url": "https://atoms.accel.com/news/announcing-our-accel-atoms-3-0-cohort-in-ai-and-industry-5-0",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "APPLY → https://atoms.accel.com/apply",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-52aab112a6",
+      "url": "https://atoms.accel.com/apply",
+      "title": "Accel Atoms — application page",
+      "excerpt": "Apply Early → https://apply.accel-atoms.com/",
+      "page": "application"
+    },
+    {
+      "id": "check-route-62959c5f7b",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "Apply Early → https://apply.accel-atoms.com/",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-route-72e92efaa2",
+      "url": "https://atoms.accel.com/news/announcing-our-accel-atoms-3-0-cohort-in-ai-and-industry-5-0",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "Apply Early → https://apply.accel-atoms.com/",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-99dca9558b",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "Apply Early → https://apply.accel-atoms.com/",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-9d18cdb2f0",
+      "url": "https://atoms.accel.com/news/ai-cohort-2026-with-google",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "Apply Early → https://apply.accel-atoms.com/",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-c79e18514a",
+      "url": "https://atoms.accel.com/news/ai-cohort-2026-with-google",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "atoms.accel.com/apply → https://atoms.accel.com/apply",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-cfa1d1a9e7",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "title": "Accel Atoms — portfolio page",
+      "excerpt": "APPLY → https://atoms.accel.com/apply",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-route-cff14dc24a",
+      "url": "https://atoms.accel.com/apply-early",
+      "title": "Accel Atoms — application page",
+      "excerpt": "APPLY → https://atoms.accel.com/apply",
+      "page": "application"
+    },
+    {
+      "id": "check-route-da35402365",
+      "url": "https://atoms.accel.com/news/announcing-the-14-startups-from-the-diwali-21-cohort-of-accel-atoms",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "APPLY → https://atoms.accel.com/apply",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-e628a7270c",
+      "url": "https://atoms.accel.com/",
+      "title": "Accel Atoms — homepage",
+      "excerpt": "Apply Early → https://apply.accel-atoms.com/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-e8fdc8016a",
+      "url": "https://atoms.accel.com/apply-early",
+      "title": "Accel Atoms — application page",
+      "excerpt": "Apply Early → https://apply.accel-atoms.com/",
+      "page": "application"
+    },
+    {
+      "id": "check-route-f27c407543",
+      "url": "https://atoms.accel.com/news/ai-cohort-2026-with-google",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "APPLY → https://atoms.accel.com/apply",
+      "page": "batches"
+    },
+    {
+      "id": "check-route-fbdb60cd24",
+      "url": "https://atoms.accel.com/",
+      "title": "Accel Atoms — homepage",
+      "excerpt": "APPLY → https://atoms.accel.com/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-start-1b51f602e0",
+      "url": "https://atoms.accel.com/news/announcing-the-14-startups-from-the-diwali-21-cohort-of-accel-atoms",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "there’s a lot to celebrate. A reminder also, that the next cohort begins in April, and you can send in applications by March 15. We are also",
+      "page": "batches"
+    },
+    {
+      "id": "check-start-1cb72f74bb",
+      "url": "https://atoms.accel.com/news/ai-cohort-2026-with-google",
+      "title": "Accel Atoms — batches page",
+      "excerpt": "wait for the deadline — apply as soon as you’re ready! The program kicks off in February 2026 . If you applied between September 1, 2025 and November",
+      "page": "batches"
+    },
+    {
+      "id": "check-status-6ce08b4a6a",
+      "url": "https://atoms.accel.com/faqs",
+      "title": "Accel Atoms — terms page",
+      "excerpt": "stage. We also invest in ideas early— irrespective of an MVP. Is international participation allowed? Yes, we are accepting applications from founders based in India & Indian-origin founders based anywhere in the world. What is the selection",
+      "page": "terms"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-da7d00785d",
+      "url": "https://atoms.accel.com/",
+      "page": "details",
+      "excerpt": "Accel Atoms | Catalyst to your 0→1 journey X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog Hit Escape Velocity 0 1 Accel Atoms is a pre-seed scaling program that brings together the best of Accel’s resources and global network, for Indian & Indian-origin founders building from anywhere. Accel Atoms is a pre-seed scaling program that brings together the best of Accel’s resources and global network, for Indian & Indian-origin founders building from anywhere. Meet the startups AI Cohort 2026 Read the blog Atoms X Read the blog Sign up for our Newsletter Be the first to know about our latest cohorts, upcoming events, and updates from the portfolio Subscribe Hit Escape Velocity with Accel Atoms Accel LinkedIn Instagram X Legal Accel LinkedIn Instagram X Legal SIGN UP Stay up-to-date about future cohorts and get invited to our events Name * Email ID * WhatsApp contact number * LinkedIn * You’re a * Select one from the dropdown Founder Founder Aspiring Founder Data Scientist / ML Engineer Data Engineer Product Manager Engineer DevOps Engineer Student Investor / VC Others"
+    },
+    {
+      "id": "check-page-cedf221efc",
+      "url": "https://atoms.accel.com/apply",
+      "page": "application",
+      "excerpt": "Accel Atoms | Application Form X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog Atoms is Upgrading We're upgrading the Atoms application experience on July 11. Please complete your application now, or check after the 11th."
+    },
+    {
+      "id": "check-page-23f1f31aaf",
+      "url": "https://atoms.accel.com/apply-early",
+      "page": "application",
+      "excerpt": "Accel Atoms | Application Form X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog Atoms is Upgrading We're upgrading the Atoms application experience on July 11. Please complete your application now, or check after the 11th."
+    },
+    {
+      "id": "check-page-d025aee9f8",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "FAQs X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog Frequently Asked Questions About AI X About About Programme Structure Eligibility Criteria Funding About What is Accel Atoms? Accel Atoms is Accel’s pre-seed and seed platform for early founders building for the next decade. Designed for ambitious founders, we offer capital, mentorship, and company-building support from Accel’s global network of investors and operators. Since launch, we’ve supported dozens of Indian & Indian diaspora founders, in categories spanning developer infrastructure to consumer, Industry 5.0 and AI. What are the different cohorts I can apply for? Accel Atoms is accepting applications for Atoms AI & Atoms X Cohorts. What is Accel Atoms AI? Accel Atoms AI is a pre-seed program for ambitious early-stage founders building across the AI stack. It is designed to support founders with capital, mentorship, and access to the broader Accel Atoms network as they accelerate their product and company-building journey. What is Atoms X? Accel Atoms X is a focused initiative that enables mission-centric"
+    },
+    {
+      "id": "check-page-ef0f2c4277",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "You can apply to the AI Cohort through the application form on our website."
+    },
+    {
+      "id": "check-page-c352572a5c",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "Program Structure How can I apply to the AI cohort?"
+    },
+    {
+      "id": "check-page-1d7de543a9",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "We keep cohorts small and focused to ensure personalized mentorship and meaningful support. ‍ Accel Atoms AI: 5-10 exceptional Indian and Indian-origin AI founders creating solutions across the AI stack, with the potential to go global."
+    },
+    {
+      "id": "check-page-93f780f637",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "We’ve partnered with the top AI foundational model companies to unlock credits."
+    },
+    {
+      "id": "check-page-9a88948ee9",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "Customer: Accel facilitates finding your initial customers across enterprise and end-customer."
+    },
+    {
+      "id": "check-page-e58a7b0e5b",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "1:1 Mentorship: Direct connects with top global AI leaders, along with monthly office hours with the Accel team."
+    },
+    {
+      "id": "check-page-59fee3ba4a",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "What stage of ideation should I be at in order to apply?"
+    },
+    {
+      "id": "check-page-6b35b38418",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "The Atoms program is most relevant for companies that are either at the pre-product or pre-revenue stage."
+    },
+    {
+      "id": "check-page-29de3f4aac",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "Yes, we are accepting applications from founders based in India & Indian-origin founders based anywhere in the world."
+    },
+    {
+      "id": "check-page-306b19acbb",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "We invest up to $1M- $2M in startups in the form of equity or a convertible note."
+    },
+    {
+      "id": "check-page-3b241f56e4",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "It’s important to note that the Accel Atoms program is run by the Accel AI investment team."
+    },
+    {
+      "id": "check-page-0b3126fd36",
+      "url": "https://atoms.accel.com/faqs",
+      "page": "terms",
+      "excerpt": "About Funding About the Program Eligibility Criteria Funding How much funding will be provided in the AI Cohort?"
+    },
+    {
+      "id": "check-page-796a41afb0",
+      "url": "https://atoms.accel.com/perks/nvidia-for-startups-program",
+      "page": "details",
+      "excerpt": "Accel Atoms 4.0 Developer Tools AI"
+    },
+    {
+      "id": "check-page-8ca537240e",
+      "url": "https://atoms.accel.com/portfolio-old",
+      "page": "portfolio",
+      "excerpt": "Portfolio X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog Portfolio All Cohorts All Select Cohort 2021 2022 2023 2024 2025 2026 All Sectors All All Sectors AI Bharat Consumer Fintech Industry 5.0 Marketplaces SaaS X Anko 2023 AI agent that automates root-cause analysis and reporting for operational metrics AI See Website ↗ AI agent that automates root-cause analysis and reporting for operational metrics Anko is an AI agent empowering business intelligence. Anko automates data crunching and root-cause analysis for operational metrics using the power of knowledge graphs, AI engine and language models. Meet the founders Pallavi Chakravorty Co-Founder & CEO Swapnil Basak Co-Founder & CPO Nipun Gupta Co-Founder & CTO Arivihan 2024 Arivihan is India's 1st AI-based 100% Automated Learning Platform Bharat See Website ↗ Arivihan is India's 1st AI-based 100% Automated Learning Platform Arivihan is India's 1st AI-based 100% Automated Learning Platform providing each unique school student with a personal tutor in their pocket at ₹300 per month, guiding them in planning for"
+    },
+    {
+      "id": "check-page-48a61a0098",
+      "url": "https://atoms.accel.com/news/ai-cohort-2026-with-google",
+      "page": "batches",
+      "excerpt": "Supporting AI Founders to Build for a Billion Indians: Our Partnership with Google’s AI Futures Fund for Atoms AI Cohort 2026 | Accel Atoms X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog 25/11/2025 Supporting AI Founders to Build for a Billion Indians: Our Partnership with Google’s AI Futures Fund for Atoms AI Cohort 2026 Prayank Swaroop Partner, Accel Jonathan Silber Co-Founder & Director of AI Futures Fund Accel has forged a landmark partnership with Google's AI Futures Fund to launch the Atoms AI Cohort 2026, a global first for Google and a significant moment for India’s AI ecosystem. Today marks an important step in expanding support for founders building at the frontier of technology. Together with Google’s AI Futures Fund, this partnership will jointly back India’s next generation of AI founders, combining Accel’s early-stage expertise with Google’s frontier technology, research, infrastructure, and full-stack AI capabilities. The partnership gives founders access to an unmatched range of resources, from capital and compute, to mentorship and early access to"
+    },
+    {
+      "id": "check-page-9ee89a744d",
+      "url": "https://atoms.accel.com/news/announcing-our-accel-atoms-3-0-cohort-in-ai-and-industry-5-0",
+      "page": "batches",
+      "excerpt": "Announcing our Accel Atoms 3.0 Cohort in AI and Industry 5.0 | Accel Atoms X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog 28/3/2024 Announcing our Accel Atoms 3.0 Cohort in AI and Industry 5.0 Prayank Swaroop Partner, Accel We are thrilled to welcome the third cohort of our Atoms program to the Accel family. Since the launch of Accel Atoms, it has been our mission to make founders' 0-to-1 journey as frictionless as possible. This is the first thematic Atoms cohort, and it focuses on AI and Industry 5.0. The four AI startups that are part of Atoms 3.0 are: Tune AI, a GenAI stack for enterprises; Skoob, a generative AI platform for reading; Meritic, a storytelling co-pilot for financial planning and analysis; and Arivihan, India's first AI-based, fully automated learning platform. The two Industry 5.0 startups in this cohort are: Spintly, an IoT platform for smart buildings; and Asets, a multidisciplinary CAD, simulation and engineering design platform. The two remaining startups from the cohort are in stealth. Early-stage is Accel's DNA. Atoms brings the best of"
+    },
+    {
+      "id": "check-page-e4e64821e9",
+      "url": "https://atoms.accel.com/news/announcing-the-14-startups-from-the-diwali-21-cohort-of-accel-atoms",
+      "page": "batches",
+      "excerpt": "Announcing the 14 startups from the Diwali '21 cohort of Accel Atoms | Accel Atoms X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog 15/2/2022 Announcing the 14 startups from the Diwali '21 cohort of Accel Atoms Prayank Swaroop Partner, Accel In October last year, Accel in India announced a new way to invest and help pre-seed startups. The premise was simple: Early stage startups need easier access to non-dilutive funding, they also need mentorship from founders and operators, and a community to empower and learn from. Accel Atoms would give them all of this. The first cohort of the Atoms program, the Diwali batch, launched in October last year. We evaluated more than 3000 applications to get to these 14 startups, and today, after 100 days of learning and conversations and growth and clarity, we are thrilled to introduce them to you. It’s a diverse set of companies, from SaaS to crypto to D2C to hardware, and the sheer range is testament to the imagination, creativity, and acumen of the entrepreneurs. As you’ll see when you read about these companies below, there’s a"
+    }
+  ],
+  "findings": {
+    "emails": [],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://apply.accel-atoms.com/",
+        "evidenceId": "check-route-e628a7270c"
+      },
+      {
+        "value": "https://atoms.accel.com/apply",
+        "evidenceId": "check-route-fbdb60cd24"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://apply.accel-atoms.com/",
+        "evidenceId": "check-route-e628a7270c"
+      }
+    ],
+    "applicationsOpen": [
+      {
+        "value": true,
+        "evidenceId": "check-status-6ce08b4a6a"
+      }
+    ],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [
+      {
+        "value": true,
+        "evidenceId": "check-rolling-650c3c7823"
+      }
+    ],
+    "announcedIntake": [
+      {
+        "value": "may",
+        "evidenceId": "check-announced-44c7d19130"
+      },
+      {
+        "value": "October",
+        "evidenceId": "check-announced-880dec5802"
+      },
+      {
+        "value": "April",
+        "evidenceId": "check-announced-550b7fc360"
+      }
+    ],
+    "cohortStarts": [
+      {
+        "value": "February 2026",
+        "evidenceId": "check-start-1cb72f74bb"
+      },
+      {
+        "value": "April",
+        "evidenceId": "check-start-1b51f602e0"
+      }
+    ],
+    "durationWeeks": [
+      {
+        "value": "3 months",
+        "evidenceId": "check-duration-ae53a89560"
+      }
+    ],
+    "format": [],
+    "location": [
+      {
+        "value": "India",
+        "evidenceId": "check-location-d94663b037"
+      }
+    ],
+    "selectivity": [],
+    "dealText": [
+      {
+        "value": "Funding How much will Accel invest with Accel Atoms? We invest up to $1M- $2M in startups in the form of equity or a convertible note. Alumni",
+        "evidenceId": "check-deal-2d965343a2"
+      },
+      {
+        "value": "How much will Accel invest with Accel Atoms? We invest up to $1M- $2M in startups in the form of equity or a convertible note. Alumni",
+        "evidenceId": "check-deal-336ab1dac7"
+      },
+      {
+        "value": "How much will Accel invest with Accel Atoms X? We will invest up to $1M in companies in the form of equity or convertible note. For",
+        "evidenceId": "check-deal-5732db94a7"
+      },
+      {
+        "value": "provided as a grant or equity investment? We will invest up to $1M in the form of equity. Does acceptance to Accel Atoms X imply a",
+        "evidenceId": "check-deal-55833dc4ba"
+      }
+    ],
+    "dealComponents": [
+      {
+        "value": {
+          "kind": "equity",
+          "amount": "1000000",
+          "currency": "USD",
+          "equity": null,
+          "label": "Equity",
+          "contingent": true,
+          "condition": "up to"
+        },
+        "evidenceId": "check-deal-2d965343a2"
+      },
+      {
+        "value": {
+          "kind": "equity",
+          "amount": "2000000",
+          "currency": "USD",
+          "equity": null,
+          "label": "Equity",
+          "contingent": true,
+          "condition": "up to"
+        },
+        "evidenceId": "check-deal-336ab1dac7"
+      }
+    ],
+    "portfolioPages": [
+      {
+        "value": "https://atoms.accel.com/portfolio-old",
+        "evidenceId": "check-portfolio-2465c85bc1"
+      },
+      {
+        "value": "https://atoms.accel.com/portfolio",
+        "evidenceId": "check-portfolio-d156e5d748"
+      },
+      {
+        "value": "https://atoms.accel.com/portfolio?fd77e97b_page=2",
+        "evidenceId": "check-portfolio-15227891c7"
+      }
+    ],
+    "name": [
+      {
+        "value": "Accel Atoms",
+        "evidenceId": "check-name-5ade2e38bd"
+      }
+    ],
+    "examplePages": []
+  }
+}

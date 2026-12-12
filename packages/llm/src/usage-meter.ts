@@ -18,6 +18,8 @@
  * web search — reports itself with {@link reportUsage}, to the same recorder.
  */
 
+import type { ReadableStreamReadResult } from "node:stream/web";
+
 import { getChatModelsScope } from "./chat-scope";
 import type { ChatModelPricing } from "./types";
 

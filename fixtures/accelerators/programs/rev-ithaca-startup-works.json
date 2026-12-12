@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "rev-ithaca-startup-works",
+  "name": "Rev Ithaca Startup Works",
+  "logo": {
+    "path": "/accelerators/logos/rev-ithaca-startup-works.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://revithaca.com/",
+  "applyUrl": "https://revithaca.com/",
+  "description": {
+    "text": "Rev: Ithaca Startup Works is a business incubator space in Ithaca, NY. We offer business mentorship, workspace, and startup resources for any new or growing business that will create jobs in the community.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Rev: Ithaca Startup Works is a business incubator located in Ithaca, NY. Through mentorship, accelerator programs, resources, co-working space, events, and networking, companies in any field will gain the tools they need to scale.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://revithaca.com/",
+      "title": "Rev Ithaca Startup Works — official mark on the retrieved page",
+      "quote": "https://www.revithaca.com/wp-content/uploads/fbrfg/apple-touch-icon.png",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://revithaca.com/",
+      "title": "Rev Ithaca Startup Works — visible page text",
+      "quote": "Rev: Ithaca Startup Works – Business incubator space in Ithaca, NY About Mentors & Team Startup Resources Rev Support Network Members Hardware Accelerators Prototyping Hardware Accelerator Protofacturing Hardware Accelerator Manufacturing Hardware Accelerator Hardware Accelerator Alumni Hardware Resources Startup Jobs Events How to Apply Search for: Search: Contact Us For Members News About Mentors & Team Startup Resources Rev’s 10th Annivesary Members Hardware Accelerators Prototyping Hardware Accelerator Protofacturing Hardware Accelerator Manufacturing Hardware Accelerator Hardware Accelerator Alumni and Participants Hardware Resources Startup Jobs Events Apply About Mentors & Team Startup Resources Rev’s 10th Annivesary Members Hardware Accelerators Prototyping Hardware Accelerator Protofacturing Hardware Accelerator Manufacturing Hardware Accelerator Hardware Accelerator Alumni and Participants Hardware Resources Startup Jobs Events Apply Ursa Space Secures $27.9 Million in New Equity Financing READ MORE Growing More Than Açai: Madeira Trading on Tariffs, Trust and the Future READ MORE A Year of Momentum for Rev’s Members and Makers READ MORE Rev: Ithaca Startup Works Helping companies scale and succeed Rev: Ithaca Startup Works is a business incubator located in Ithaca, NY. Through mentorship, accelerator programs, resources, co-working space, events, and networking,",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

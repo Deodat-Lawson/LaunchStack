@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "illumina-accelerator",
+  "name": "Illumina Accelerator",
+  "logo": {
+    "path": "/accelerators/logos/illumina-accelerator.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.illumina.com/company/illumina-for-startups.html",
+  "applyUrl": "https://www.illumina.com/company/illumina-for-startups.html",
+  "description": {
+    "text": "At Illumina, we’re committed to unlocking the power of the genome, and we know we can’t do it alone. Illumina for Startups is our way of accelerating innovation in the entrepreneurial community by partnering with leading venture capital investors and entrepreneurs to create, launch and grow genomics startups. Together, we're advancing breakthrough applications in genomics, including therapeutics, diagnostics, agriculture, synthetic biology, software and direct-to-consumer applications.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "At Illumina, we’re committed to unlocking the power of the genome, and we know we can’t do it alone. Illumina for Startups is our way of accelerating innovation in the entrepreneurial community by partnering with leading venture capital investors and entrepreneurs to create, launch and grow genomics startups. Together, we're advancing breakthrough applications in genomics, including therapeutics, diagnostics, agriculture, synthetic biology, software and direct-to-consumer applications.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.illumina.com/company/illumina-for-startups.html",
+      "title": "Illumina Accelerator — official mark on the retrieved page",
+      "quote": "https://www.illumina.com/content/dam/illumina-marketing/startups/Illumina%20for%20Startups%20Logo.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.illumina.com/company/illumina-for-startups.html",
+      "title": "Illumina Accelerator — visible page text",
+      "quote": "Future-ready: Built to accelerate performance and value See timeline Kits & Reagents Detect five DNA bases in a single assay while delivering concurrent genetic and epigenetic insights Learn more Selection Tools All Selection & Planning Tools NGS Workflow Finder - now with oncology workflows Take the guesswork out of your next workflow. Get recommendations and resources so you can sequence with confidence. Explore the tool Software & Analysis Illumina BioInsight Platform All Software One platform for complete biological insights Explore genomic and multiomic software with award-winning accuracy, peer-reviewed AI, and purpose-built cloud solutions Learn more Services",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

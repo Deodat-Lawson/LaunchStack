@@ -32,6 +32,12 @@ export interface ScoreInput {
     relevance?: number | null;
     /** The fit check's no after reading the research; the score is zero, with this reason. */
     rejectedBecause?: string | null;
+    /**
+     * The match check said yes (a `companies` segment). Only then does a
+     * company earn the role points: with no model, or a check that failed,
+     * nothing confirmed the match.
+     */
+    matched?: boolean;
     /** The seller's own name and known competitor names (lowercased). */
     sellerName: string;
     competitorNames?: string[];
@@ -224,12 +230,13 @@ export function computeFit(input: ScoreInput): FitBreakdown {
 
     // Role: dossier roles (agent-established) beat mention-guessed roles.
     const roles = new Set<string>([...(input.dossier?.roles ?? []), ...input.org.roles]);
-    // A `companies` list has no partner role: a company still here has passed
-    // the match check (a no zeroes the score above), so the role points go
-    // to that.
+    // A `companies` list has no partner role: the role points go to the
+    // match check's yes, and only to that (a no zeroes the score above).
     const roleMatch =
         input.program.intent === "companies"
-            ? WEIGHTS.roleMatch
+            ? input.matched
+                ? WEIGHTS.roleMatch
+                : 0
             : input.dossier?.roles.includes(input.kind)
               ? WEIGHTS.roleMatch
               : roles.has(input.kind)

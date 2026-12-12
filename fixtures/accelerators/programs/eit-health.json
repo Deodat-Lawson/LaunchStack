@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "eit-health",
+  "name": "EIT Health",
+  "logo": {
+    "path": "/accelerators/logos/eit-health.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://eithealth.eu/",
+  "applyUrl": "https://eithealth.eu/",
+  "description": {
+    "text": "EIT Health is a network of best-in-class health innovators backed by the EU. We deliver solutions to enable European citizens to live longer, healthier lives.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://eithealth.eu/",
+      "title": "EIT Health — official mark on the retrieved page",
+      "quote": "https://eithealth.eu/wp-content/uploads/2019/06/favicon.ico",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://eithealth.eu/",
+      "title": "EIT Health — visible page text",
+      "quote": "Deep Tech Venture Builder Programme Call 2025 FAQs European Taskforce for Harmonised Evaluations of Digital Medical Devices (DMDs) Life-changing ideas become reality right here. We bring together the brightest minds from the worlds of business, research, education and healthcare delivery to answer some of the biggest health challenges facing Europe. Watch our story Europe faces a turning point in health. An ageing population, the rising burden of chronic disease, and growing multi-morbidity are all placing pressure on health systems across Europe. Find out more Our vast community, including approximately 100 world-class member organisations, works across borders to connect the three worlds of business, research and education. We call this meeting point the ‘knowledge triangle’ because it’s where life-changing innovation happens. Find out more Our ambition is to enable people in Europe to live longer, healthier lives. Our work goes beyond conventional approaches to disease management and disease prevention. We are building and growing businesses to create products and services that progress healthcare in Europe, while strengthening our economy. Find out more",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

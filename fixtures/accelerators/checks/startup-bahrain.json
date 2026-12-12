@@ -1,0 +1,610 @@
+{
+  "programId": "startup-bahrain",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pagesRead": [
+    "https://startupbahrain.com/",
+    "https://startupbahrain.com/ecosystem",
+    "https://startupbahrain.com/about",
+    "https://startupbahrain.com/pitch",
+    "https://startupbahrain.com/weekend",
+    "https://startupbahrain.com/blog/alrawi-wins-best-application-for-smart-devices-award",
+    "https://startupbahrain.com/blog/applications-are-open-for-bahrain-fintech-bays-ambitious-fintech-national-fintech-program",
+    "https://startupbahrain.com/blog/applications-are-open-now-for-georgetown-fintech-program-2-0"
+  ],
+  "evidence": [
+    {
+      "id": "check-duration-f2bbe29beb",
+      "url": "https://startupbahrain.com/pitch",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "chats with one-on-one office hours. Duration : 2-Weeks, 4-Hour Evening Classes APPLY Applications are",
+      "page": "details"
+    },
+    {
+      "id": "check-email-0d3af469fe",
+      "url": "https://startupbahrain.com/about",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "Contact (contact@startupbahrain.com)",
+      "page": "details"
+    },
+    {
+      "id": "check-email-6926953ba3",
+      "url": "https://startupbahrain.com/about",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "We are excited to have you! Just send us your details on help@startupbahrain.com and we will get back to you! Can StartUp Bahrain promote",
+      "page": "details"
+    },
+    {
+      "id": "check-email-859fa232fb",
+      "url": "https://startupbahrain.com/about",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "Apply (contact@startupbahrain.com)",
+      "page": "details"
+    },
+    {
+      "id": "check-email-86a48517f2",
+      "url": "https://startupbahrain.com/ecosystem",
+      "title": "Startup Bahrain — terms page",
+      "excerpt": "Submit to the database → Did we miss your entity? Share your details with us. (help@startupbahrain.com)",
+      "page": "terms"
+    },
+    {
+      "id": "check-format-93f3ee7d7a",
+      "url": "https://startupbahrain.com/weekend",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "our friends at Mama Joz Pizza DAY 5 Sunday, May 17, 2026 Virtual Workshop Virtual Sessions All participants can join and",
+      "page": "details"
+    },
+    {
+      "id": "check-format-c7d721b84b",
+      "url": "https://startupbahrain.com/weekend",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "Mama Joz Pizza DAY 5 Sunday, May 17, 2026 Virtual Workshop Virtual Sessions All participants can join and learn how to",
+      "page": "details"
+    },
+    {
+      "id": "check-location-88b23d8a5e",
+      "url": "https://startupbahrain.com/ecosystem",
+      "title": "Startup Bahrain — terms page",
+      "excerpt": "largest community coworking space, located in Seef Mall and run by Hope Ventures. It’s",
+      "page": "terms"
+    },
+    {
+      "id": "check-name-2d1cbacfce",
+      "url": "https://startupbahrain.com/",
+      "title": "Startup Bahrain — homepage",
+      "excerpt": "StartUp Bahrain Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain",
+      "page": "details"
+    },
+    {
+      "id": "check-route-21d824af64",
+      "url": "https://startupbahrain.com/blog/applications-are-open-now-for-georgetown-fintech-program-2-0",
+      "title": "Startup Bahrain — application page",
+      "excerpt": "Applications are open for Bahrain FinTech Bay’s ambitious National FinTech Talent Program › → https://startupbahrain.com/blog/applications-are-open-for-bahrain-fintech-bays-ambitious-fintech-national-fintech-program",
+      "page": "application"
+    },
+    {
+      "id": "check-route-490ff39867",
+      "url": "https://startupbahrain.com/pitch",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "APPLY Applications are manually reviewed. → https://form.typeform.com/to/P0xjxiNJ?typeform-source=shor.by#source=startupbahrain",
+      "page": "details"
+    },
+    {
+      "id": "check-route-856a7be14e",
+      "url": "https://startupbahrain.com/pitch",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "APPLY Applications are manually reviewed. → https://xh9h5t58017.typeform.com/to/P0xjxiNJ?typeform-source=startupbahrain.com",
+      "page": "details"
+    },
+    {
+      "id": "check-route-8b570f7408",
+      "url": "https://startupbahrain.com/",
+      "title": "Startup Bahrain — homepage",
+      "excerpt": "https://startupbahrain.com/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-b9b02d8baf",
+      "url": "https://startupbahrain.com/pitch",
+      "title": "Startup Bahrain — program page",
+      "excerpt": "APPLY Applications are manually reviewed → https://xh9h5t58017.typeform.com/to/P0xjxiNJ?typeform-source=startupbahrain.com",
+      "page": "details"
+    },
+    {
+      "id": "check-route-fae2dbfc4e",
+      "url": "https://startupbahrain.com/blog/applications-are-open-for-bahrain-fintech-bays-ambitious-fintech-national-fintech-program",
+      "title": "Startup Bahrain — application page",
+      "excerpt": "‹ Applications are open now for Georgetown FinTech Program 2.0 → https://startupbahrain.com/blog/applications-are-open-now-for-georgetown-fintech-program-2-0",
+      "page": "application"
+    },
+    {
+      "id": "check-status-a8fe361c54",
+      "url": "https://startupbahrain.com/blog/applications-are-open-for-bahrain-fintech-bays-ambitious-fintech-national-fintech-program",
+      "title": "Startup Bahrain — application page",
+      "excerpt": "Applications are open for Bahrain FinTech Bay’s ambitious National FinTech Talent Program - StartUp Bahrain Ecosystem Guide Pitch",
+      "page": "application"
+    },
+    {
+      "id": "check-status-fb00d9a306",
+      "url": "https://startupbahrain.com/blog/applications-are-open-now-for-georgetown-fintech-program-2-0",
+      "title": "Startup Bahrain — application page",
+      "excerpt": "Applications are open now for Georgetown FinTech Program 2.0 - StartUp Bahrain Ecosystem Guide Pitch Weekend Blog Perks Resources",
+      "page": "application"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-8e15976258",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "StartUp Bahrain Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain About Contact The perfect launchpad to scale in the Middle East The perfect launchpad to scale in the Middle East From startups to regional scaleups, some of the Middle East’s hottest are a part of the StartUp Bahrain ecosystem. There’s many more, check them out → Let's talk? Happy to help you launch, grow, and scale. GUIDE Learn from the ecosystem's best guide on starting Fundraising support with connections to hundreds of external investors. PITCH Pitch and win with the best at StartUp Bahrain Pitch Fundraising support with connections to hundreds of external investors. PERKS Get perked and gain an edge to get you going Fundraising support with connections to hundreds of external investors. INFORMATION & EGOVERNMENT AUTHORITY WINNER eGovernment Excellence Award star star star star star ENTERPRISE AGILITY AWARDS WINNER Digital Startup Hub of The Year star star star star star UNIPAL WINNER Youth Champions star star star star star Strategic Partners These entities are at the center of what drives the national startup community, reach out if you'd like to be in their company. Tamkeen Mumtalakat Bahrain Economic Development Board Reboot Coding Institute General Assembly American University of Bahrain Spring Ordable/ Brinc Ministry of Industry & Commerce Bahrain Development Bank DOO AI CX for the GCC, for"
+    },
+    {
+      "id": "check-page-6ae1819bc1",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "Tamkeen Mumtalakat Bahrain Economic Development Board Reboot Coding Institute General Assembly American University of Bahrain Spring Ordable/ Brinc Ministry of Industry & Commerce Bahrain Development Bank DOO AI CX for the GCC, for the modern age."
+    },
+    {
+      "id": "check-page-8844142fac",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "Photography Etar Productions DOO AI CX for the GCC, for the modern age."
+    },
+    {
+      "id": "check-page-19fb6825ff",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "800+ Graduates 94% Placement Sellou Video-first marketplace for creators allowing social selling without complications."
+    },
+    {
+      "id": "check-page-68246e2018",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "Sellou Video-first marketplace for creators allowing social selling without complications."
+    },
+    {
+      "id": "check-page-a9c32bcf05",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "Features ARRAY: How a sovereign-backed venture is building Bahrain’s AI and Digital Capability Features Siin: How is Siin bringing live-stream shopping to the Gulf?"
+    },
+    {
+      "id": "check-page-b3f1f0d3d5",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "Features Sirati: From Launch to Bahrain’s largest AI-powered hiring platform Features DOO: How DOO is bringing Arabic-first AI to customer experience across the GCC?"
+    },
+    {
+      "id": "check-page-1e03b618a3",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "BLOG A launchpad for scalable startups in the Middle East."
+    },
+    {
+      "id": "check-page-a9c32bcf05",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "Features ARRAY: How a sovereign-backed venture is building Bahrain’s AI and Digital Capability Features Siin: How is Siin bringing live-stream shopping to the Gulf?"
+    },
+    {
+      "id": "check-page-b3f1f0d3d5",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "Features Sirati: From Launch to Bahrain’s largest AI-powered hiring platform Features DOO: How DOO is bringing Arabic-first AI to customer experience across the GCC?"
+    },
+    {
+      "id": "check-page-81e5faba68",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "BLOG Bahrain’s community for innovative startups, made up friends, support, opportunity, and you."
+    },
+    {
+      "id": "check-page-1a471825d7",
+      "url": "https://startupbahrain.com/",
+      "page": "details",
+      "excerpt": "Contact Tamkeen Programs Sectors Reports Toolkit Stories Quick Links About Resources Blog Questions Press Socials Instagram LinkedIn TikTok StartUp Bahrain is powered by Tamkeen , the Kingdom of Bahrain's Labour Fund, and is in strategic partnership with Brinc , Spring , General Assembly , Reboot Coding Institute , and ordable/ . © 2025 StartUp Bahrain"
+    },
+    {
+      "id": "check-page-1e36343913",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Ecosystem Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain About Contact The movers and shakers of the ecosystem. This is your starting point and finish line to who’s who in the community to your perfect jumping off point! Never miss a moment. Add the StartUp Bahrain calendar and keep track of everything happening in the ecosystem. Ecosystem Band together, build a community. Your one-stop database for everyone in the ecosystem, from startups to government to incubators to investors. Startups Innovative and bold startups and scaleups built around high-potential and scalable business models. Unipal unipal.me Procural procural.com Parcel tryparcel.com Bookr bookr.co Flooss flooss.com Lumofy lumofy.com Lumofy lumofy.com Doobi getdoobi.app Croozz croozz.app Tamarran tamarran.com RimRubber rimrubber.com Lumofy lumofy.com Calo calo.app Malaeb malaebapp.com TellSaleem tellsaleem.com Tarabut Gateway tarabutgateway.com Doo doo.ooo Lumofy lumofy.com Daleel getdaleel.com PLAYBOOK get-playbook.com Faceki faceki.com Procode procode.gg Magnitt magnitt.com Lumofy lumofy.com Submit to the database → Did we miss your entity? Share your details with us. Enablers Supporting entities within the ecosystem, from investors to incubators to accelerators and more. Tamkeen tamkeen.bh The Collective Hub collectivehub.co Bahrain FinTech Bay bahrainfintechbay Reboot Coding Institute reboot01.com"
+    },
+    {
+      "id": "check-page-8aa7be2821",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Founded in Bahrain in 2019 by Ahmed Alrawi and Moayed Almoayed, they became the region's favorite meal plan option with over 10 million personalized meals."
+    },
+    {
+      "id": "check-page-8aa7be2821",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Founded in Bahrain in 2019 by Ahmed Alrawi and Moayed Almoayed, they became the region's favorite meal plan option with over 10 million personalized meals."
+    },
+    {
+      "id": "check-page-8d5d8ec94c",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "StartUp Bahrain Weekend The world’s largest startup community of founders."
+    },
+    {
+      "id": "check-page-e7b728854b",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "StartUp Bahrain Pitch The world’s largest startup community of founders."
+    },
+    {
+      "id": "check-page-33970d72f9",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Fintech Forward The world’s largest startup community of founders."
+    },
+    {
+      "id": "check-page-1e1d3b2501",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Success Story Unipal is the answer to giving students the perks they deserve, started in 2020 by Ali Alalawi and Ali Al Shaer, it quickly became a hit, with 98% of Bahrain's student population signing up."
+    },
+    {
+      "id": "check-page-1e1d3b2501",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Success Story Unipal is the answer to giving students the perks they deserve, started in 2020 by Ali Alalawi and Ali Al Shaer, it quickly became a hit, with 98% of Bahrain's student population signing up."
+    },
+    {
+      "id": "check-page-96ea4192d6",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Find the best co-working space for your needs here."
+    },
+    {
+      "id": "check-page-d2fbdbc6cb",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "The Collective Hub → The Collective Hub is Bahrain’s largest community workspace with branches in Adliya, Bahrain Bay, and Yateem Centre."
+    },
+    {
+      "id": "check-page-eaf694483d",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Notable Events Fundraising for Startups Driving Innovation Through Gamification Growth Hacking: Digital Marketing Notable Startups Siin Hekaya Creative Production Diwan → Diwan is a coworking space in the heart of Manama, offering affordable offices, meeting rooms, and key amenities for startups and small businesses."
+    },
+    {
+      "id": "check-page-567907b417",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Notable Events SSEA 2025 Business Plan & Investor Pitching with KPMG Notable Startups Ordable Palm Stays Riyada Hub → A launchpad for startups and SMEs, offering coworking spaces, mentorship, networking, and access to government services."
+    },
+    {
+      "id": "check-page-57f73dc139",
+      "url": "https://startupbahrain.com/ecosystem",
+      "page": "terms",
+      "excerpt": "Notable Events Riyada Accelerator Program Notable Startups ProCode IndieSouq TellSaleem Maktab → The Maktab is a collaborative workspace in Adliya offering private offices, coworking desks, meeting rooms, and essential amenities."
+    },
+    {
+      "id": "check-page-2c067350e1",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "About Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain About Contact A community where your dreams come alive . A launchpad for scalable startups in the Middle East. StartUp Bahrain is the national ecosystem for innovative scalable startups. It’s made up of startups, corporates, investors, enablers, and you! The national startup ecosystem's biggest fans. StartUp Bahrain is powered by Tamkeen and is supported through strategic partnership with the public and private sector. Tamkeen Bahrain’s labor fund supporting startups and private sector growth through grants, training, and talent programs. American University of Bahrain Academic partner providing venue, talent pipelines, and research support for programs and community events. General Assembly Global tech education leader offering bootcamps and upskilling in product, data, design, and engineering. Reboot Coding Institute Bahrain coding institute delivering intensive, job-focused training and developer talent for startups and scaleups. Brinc Global accelerator and venture firm backing founders with capital, mentorship, and hardware-to-software go-to-market support. ordable/ Bahrain-based startup providing digital operations and procurement tools for SMEs, enabling faster orders, payments, and fulfillment. Spring Startup advisory providing strategy, fundraising readiness, and corporate services to help founders"
+    },
+    {
+      "id": "check-page-e1477ac8b1",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "Why Bahrain Bahrain is the perfect launchpad for startups in the region."
+    },
+    {
+      "id": "check-page-a6d84f2287",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "Photography Etar Productions Founders Shaifa Jalil, Abdullatif Ameen, Safa Mohamed, Dana Hameed Awachi, Pooja Rajendra Joshi Doobi Bahrain’s favorite on-demand laundry app."
+    },
+    {
+      "id": "check-page-fbd4b27e75",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "We’re happy to help, ask us questions about the startup ecosystem in Bahrain."
+    },
+    {
+      "id": "check-page-d67c9c0cec",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "Contact Introverts If you don't feel like talking to us, learn more about who’s who in the ecosystem , get your startup an awesome perk , and learn why Bahrain is the perfect launchpad."
+    },
+    {
+      "id": "check-page-4925d32a4b",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "Careers The startup community is always on the lookout for awesome and skilled people to hire."
+    },
+    {
+      "id": "check-page-1c86c8327f",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "Apply Press Information What is StartUp Bahrain?"
+    },
+    {
+      "id": "check-page-95d2734f27",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "Since 2013, StartUp Bahrain has been the national ecosystem and community for innovative scalable startups."
+    },
+    {
+      "id": "check-page-c2393229e9",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "The Startup Bahrain ecosystem is not just a place, it’s a movement – a movement of change-makers who are driven by a shared vision of creating a better world through their startups."
+    },
+    {
+      "id": "check-page-a3bcf090a1",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "What does StartUp Bahrain offer?"
+    },
+    {
+      "id": "check-page-39f8ff0f99",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "There are lots of programs and workshops happening for startups in Bahrain!"
+    },
+    {
+      "id": "check-page-abb642c1ed",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "Can StartUp Bahrain promote my event?"
+    },
+    {
+      "id": "check-page-4ecc7b7379",
+      "url": "https://startupbahrain.com/about",
+      "page": "details",
+      "excerpt": "StartUp Bahrain promotes events that are startup-related, around technology, investment, skills, and more."
+    },
+    {
+      "id": "check-page-6f3282b857",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "StartUp Bahrain Pitch Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain About Contact Compete with the best, pitch to win. Where the best pitch to win. Pitch and win with StartUp Bahrain's popular pitch competition. Learn from industry experts, network with like-minded individuals, showcase your best for the grand prize. arrow_right_alt arrow_right_alt APPLY Applications are manually reviewed. APPLY Applications are manually reviewed. Application Criteria Your startup needs to meet the following criteria when applying for StartUp Bahrain Pitch . ✔︎ A minimum viable product ready to showcase. ✔︎ A high potential for scalability with an innovative concept. ✔︎ A product/service relevant to the local/regional market. ✔︎ Be Bahrain-based with an existing Commercial Registration (CR). ✔︎ Have at least one Bahraini founder. The criteria may be adjusted from time to time based on the requirements of the program. Requirements To participate, you need to first apply to StartUp Bahrain Pitch, this process is easy. Fill out the application form, wait for your application to be reviewed, and hear back with an acceptance or rejection. Information Required Personal Information : Your name, email, phone number, nationality, age, and government-issued Identity Card number. Employment & Educational : Your current employment status and educational background. Startup : Commercial"
+    },
+    {
+      "id": "check-page-16e24dedb2",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Overview The bootcamp is your starting point, the training you need to prepare you for pitching and investment."
+    },
+    {
+      "id": "check-page-105337dd62",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Facilitator : The bootcamp ' Raise: The Art of Fundraising ' is conducted by Spring Venture Services ."
+    },
+    {
+      "id": "check-page-f9465f0277",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "They empower MENA founders to build the next wave of exceptional startups."
+    },
+    {
+      "id": "check-page-936b11ff29",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Backed by Al-Waha Fund of Funds , and global venture capital firm Hambro Perks , they equip founders with capital and expert in-house investors and mentorship."
+    },
+    {
+      "id": "check-page-c9dec25726",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Delivery : The bootcamp will be delivered through hands-on workshops, and fireside chats with one-on-one office hours."
+    },
+    {
+      "id": "check-page-34aed4d865",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Pitch Agenda The agenda for the main event at the StartUp Bahrain Pitch normally follows the following format: Arrival, Registration, Networking : Attendance registration and networking while everyone gathers."
+    },
+    {
+      "id": "check-page-d68d851e8b",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Winner Announcement : The winner is announced and is awarded the StartUp Bahrain Pitch prize."
+    },
+    {
+      "id": "check-page-021d73fb3a",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Features ARRAY: How a sovereign-backed venture is building Bahrain’s AI and Digital Capability Features Siin: How is Siin bringing live-stream shopping to the Gulf?"
+    },
+    {
+      "id": "check-page-16bed47b9b",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Features Sirati: From Launch to Bahrain’s largest AI-powered hiring platform Features DOO: How DOO is bringing Arabic-first AI to customer experience across the GCC?"
+    },
+    {
+      "id": "check-page-b2894b29e2",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "BLOG Bahrain’s community for innovative startups, made up friends, support, opportunity, and you."
+    },
+    {
+      "id": "check-page-a87f96fd93",
+      "url": "https://startupbahrain.com/pitch",
+      "page": "details",
+      "excerpt": "Contact Tamkeen Programs Sectors Reports Toolkit Stories Quick Links About Resources Blog Questions Press Socials Instagram LinkedIn TikTok StartUp Bahrain is powered by Tamkeen , the Kingdom of Bahrain's Labour Fund, and is in strategic partnership with Brinc , Spring , General Assembly , Reboot Coding Institute , and ordable/ . © 2025 StartUp Bahrain"
+    },
+    {
+      "id": "check-page-df6ba44f41",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "StartUp Bahrain Weekend Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain About Contact 900+ Participants 100+ Startups 20+ Winners 30+ Partners We help you build a startup in three days StartUp Bahrain Weekend is Bahrain's most exciting event to build your startup, validate it, pitch it, and win. Register May 12-17, 2026 StartUp Bahrain University of Bahrain Trusted by the best in the Kingdom of Bahrain 900+ Participants 100+ Startups 20+ Winners 30+ Partners We help you build a startup in three days StartUp Bahrain Weekend is Bahrain's most exciting event to build your startup, validate it, pitch it, and win. Register May 12-17, 2026 StartUp Bahrain University of Bahrain Trusted by the best in the Kingdom of Bahrain star star star star star \"The energy was absolutely electric, can’t wait for more\" star star star star star \"Really really can’t wait for the next event\" star star star star star \"The people here are truly talented and inspiring\" star star star star star \"Stepping out of my comfort zone was the best decision\" star star star star star \"The energy was absolutely electric, can’t wait for more\" star star star star star \"Really really can’t wait for the next event\" star star star star star \"The people here are truly talented and inspiring\" star star star star star \"Stepping out of my comfort zone was the best decision\" How does this work? Keep it chill or go"
+    },
+    {
+      "id": "check-page-d165bb8897",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "Day 2 Build, Test, & Learn Spend the day working with your team to shape the problem, define customers, build prototypes/mockups, prepare the pitch, and learn from mentors."
+    },
+    {
+      "id": "check-page-ba7614c358",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "Editions StartUp Bahrain Weekend comes in two formats: an open ecosystem edition for builders across Bahrain, and campus-exclusive editions created with partner universities for their students."
+    },
+    {
+      "id": "check-page-33527861ae",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "OPEN EDITION StartUp Bahrain Weekend The original 54-hour Weekend for founders, students, professionals, developers, designers, marketers, and anyone ambitious who wants to start, join, or build a startup."
+    },
+    {
+      "id": "check-page-5b33ce768f",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "Founders Students Professionals CAMPUS EDITION StartUp Bahrain University An exclusive version offering a structured path to build teams, and turn ideas into MVPs for students in participating universities, who want a hands-on startup experience on campus."
+    },
+    {
+      "id": "check-page-2779cc753a",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "University students Founders Upcoming Weekends The next StartUp Bahrain Weekend is our biggest university-exclusive edition yet, built for University of Bahrain students ready to form teams, build MVPs, and pitch for the win."
+    },
+    {
+      "id": "check-page-1f7b0438f9",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "CAMPUS EDITION Mandatory Free UPCOMING StartUp Bahrain University of Bahrain A university-exclusive edition for University of Bahrain students, bringing hundreds together to form teams, build products, learn from mentors, and pitch to win."
+    },
+    {
+      "id": "check-page-fb7eb45dc7",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "Date May 12–17, 2026 Venue University of Bahrain Teams 4 to 6 Attendance You and your team are expected to attend on all the days you qualify for to form your team or go through the program."
+    },
+    {
+      "id": "check-page-67f2bb0a2c",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "Eligibility Only final-year students from the University of Bahrain and in the Colleges of Business Administration and Information Technology can create teams, everyone else can join them."
+    },
+    {
+      "id": "check-page-c3dc313a3e",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "Imran Al Aradi Sometimes Funny Facilitator Ali Mohsen DOO Keynote Speaker Ali Mohsen Unipal Keynote Speaker Imran Al Aradi Sometimes Funny Facilitator Ali Mohsen DOO Keynote Speaker Ali Mohsen Unipal Keynote Speaker Mentors The gurus, the street-smarts, your go-to's during the weekend."
+    },
+    {
+      "id": "check-page-76c939e554",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "1 Start here before choosing tools During StartUp Bahrain Weekend, your goal is to move from idea to pitch as quickly as possible."
+    },
+    {
+      "id": "check-page-90c9bb0ea9",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "October 2026 American University of Bahrain With 260+ participants, this event was a major strategic milestone with the announcement of embedding StartUp Bahrain into the national curriculum."
+    },
+    {
+      "id": "check-page-3f012c8801",
+      "url": "https://startupbahrain.com/weekend",
+      "page": "details",
+      "excerpt": "April 2026 Bahrain Polytechnic This edition became the biggest operational step up yet, with 225+ participants, 35+ mentors, 75 first-day pitches, and 35 teams formed with an expansion through university roadshows."
+    },
+    {
+      "id": "check-page-7e44d33f2b",
+      "url": "https://startupbahrain.com/blog/alrawi-wins-best-application-for-smart-devices-award",
+      "page": "application",
+      "excerpt": "AlRawi wins “Best Application for Smart Devices” Award - StartUp Bahrain Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain About Contact AlRawi wins “Best Application for Smart Devices” Award Apr 30, 2019 The eGovernment Excellence Award , under the Patronage of H.H. Sheikh Mohammed bin Mubarak Al Khalifa, was held on April 28, 2019 at the Gulf Hotel Bahrain. The Information and eGovernment Authority has organized the award ceremony to recognize various talents around the Kingdom and reward them for their achievements. One of our very own Bahraini startups, AlRawi , has won under the category of Best Application for Smart Devices. AlRawi won the award because of its successful app that has an impact on society, the ability to provide effective communication to the audience, and the degree of effectiveness in society. Founded by Hala Sulaiman , Ameera Al-Qubaiti, and Mohamed Ebrahim, Alrawi is a platform to make books and cultural content more accessible to a wider audience in the Arab world. To encourage continuous learning, AlRawi Books has a wide variety of audiobooks in Arabic that cater to those who want to read books with busy schedules. It creates a network between the reader and the author and gives new opportunities for publishers, authors, narrators, etc. Commenting on the award, CEO Mohamed Ebrahim said, “We are honored to receive this prestigious award.” He"
+    },
+    {
+      "id": "check-page-25feab94d4",
+      "url": "https://startupbahrain.com/blog/applications-are-open-for-bahrain-fintech-bays-ambitious-fintech-national-fintech-program",
+      "page": "application",
+      "excerpt": "Applications are open for Bahrain FinTech Bay’s ambitious National FinTech Talent Program - StartUp Bahrain Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain About Contact Applications are open for Bahrain FinTech Bay’s ambitious National FinTech Talent Program Aug 26, 2019 Eyes set on incorporating fresh blood into the country’s burgeoning FinTech ecosystem, Bahrain FinTech Bay (BFB) will soon be launching its flagship National FinTech Talent Program, supported by Tamkeen. The program is open for Bahrainis who are fresh graduates and looking to gain some experience within the FinTech field and to master the skills and knowledge needed to begin a career in the field. The program will be divided into the following steps: Career Fair: Applicants will be invited to a career fair on September 19 with networking opportunities to over 30 potential employees in one roof. 6- month internship: The internship, starting in October, will enable candidates to receive training and mentorship from BFB partners across corporates, financial institutions, and universities from across the region and beyond. Georgetown FinTech Program: Study with a leading business school, spread across 12 weeks with two live sessions in Bahrain. The course will begin in October 2019 and end on January 2020. Blockchain & AI Academies: BFB will organize a special training session on Blockchain & AI"
+    },
+    {
+      "id": "check-page-3648e97f72",
+      "url": "https://startupbahrain.com/blog/applications-are-open-now-for-georgetown-fintech-program-2-0",
+      "page": "application",
+      "excerpt": "Applications are open now for Georgetown FinTech Program 2.0 - StartUp Bahrain Ecosystem Guide Pitch Weekend Blog Perks Resources Bahrain About Contact Applications are open now for Georgetown FinTech Program 2.0 Aug 27, 2019 The second cohort of the prestigious Georgetown FinTech Program will kick off on Oct 26, 2019, with the vision of enabling candidates to comprehend the scope of FinTech and how disruptive technologies can be used to pave the way for new opportunities. Whether you work for an Islamic retail bank aiming to go digital, or simply an employee looking to get out of your comfort zone and establish your own FinTech startup, you will benefit from applying for this program. The minimum educational qualification of the applicant must be a Bachelor's degree or higher. In addition, the applicant must also have fluency in English in addition to a minimum of two years of work experience in any of finance, technology, or other related fields. The shortlisted candidates will be charged BHD 2,500 (approx $6,630) as the program fee for the six-month-long program. So if you have always wanted to pursue a career in the cutting-edge FinTech sector in the region, this is the one opportunity you don't want to miss out on! The application window is currently open for all Bahraini and GCC residents, including Lebanon and Jordan. The 12-week-long program by the Georgetown"
+    }
+  ],
+  "findings": {
+    "emails": [
+      {
+        "value": "help@startupbahrain.com",
+        "evidenceId": "check-email-86a48517f2"
+      },
+      {
+        "value": "contact@startupbahrain.com",
+        "evidenceId": "check-email-0d3af469fe"
+      }
+    ],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://form.typeform.com/to/P0xjxiNJ?typeform-source=shor.by#source=startupbahrain",
+        "evidenceId": "check-route-490ff39867"
+      },
+      {
+        "value": "https://xh9h5t58017.typeform.com/to/P0xjxiNJ?typeform-source=startupbahrain.com",
+        "evidenceId": "check-route-b9b02d8baf"
+      },
+      {
+        "value": "https://startupbahrain.com/blog/applications-are-open-now-for-georgetown-fintech-program-2-0",
+        "evidenceId": "check-route-fae2dbfc4e"
+      },
+      {
+        "value": "https://startupbahrain.com/blog/applications-are-open-for-bahrain-fintech-bays-ambitious-fintech-national-fintech-program",
+        "evidenceId": "check-route-21d824af64"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://startupbahrain.com/",
+        "evidenceId": "check-route-8b570f7408"
+      }
+    ],
+    "applicationsOpen": [
+      {
+        "value": true,
+        "evidenceId": "check-status-a8fe361c54"
+      }
+    ],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [],
+    "announcedIntake": [],
+    "cohortStarts": [],
+    "durationWeeks": [
+      {
+        "value": "2",
+        "evidenceId": "check-duration-f2bbe29beb"
+      }
+    ],
+    "format": [
+      {
+        "value": "remote",
+        "evidenceId": "check-format-93f3ee7d7a"
+      }
+    ],
+    "location": [
+      {
+        "value": "Seef Mall",
+        "evidenceId": "check-location-88b23d8a5e"
+      }
+    ],
+    "selectivity": [],
+    "dealText": [],
+    "dealComponents": [],
+    "portfolioPages": [],
+    "name": [
+      {
+        "value": "Startup Bahrain",
+        "evidenceId": "check-name-2d1cbacfce"
+      }
+    ],
+    "examplePages": []
+  }
+}

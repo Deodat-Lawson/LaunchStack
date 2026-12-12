@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "copenhagen-fintech",
+  "name": "Copenhagen Fintech",
+  "logo": {
+    "path": "/accelerators/logos/copenhagen-fintech.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://copenhagenfintech.dk/",
+  "applyUrl": "https://copenhagenfintech.dk/",
+  "description": {
+    "text": "Copenhagen Fintech is a non-profit innovation hub connecting fintech startups, scaleups, banks, investors, universities and partners across Denmark and the Nordics.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://copenhagenfintech.dk/",
+      "title": "Copenhagen Fintech — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/63ecf11d37657eb5d606d8df/63f3600be687717950d47958_Footer--Logo.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://copenhagenfintech.dk/",
+      "title": "Copenhagen Fintech — visible page text",
+      "quote": "Copenhagen Fintech | Nordic Fintech Innovation Hub Nordic Fintech Week Home Lab Events Membership More Close Home Lab About Memberships & Partnerships Startups & Scaleups Tech for Fin Incubation Scale Up Mentorship Help Desk Delegations Nordic Fintech Lab Corporates Partnership Fast Track Investors Nordic Fintech Center Intelligence Strategic Projects Collaboration Projects CPHFT 10 Years of Fintech Events Host with us Nordic Fintech Week News Press Room About Nordic Fintech Week Home Lab Events Membership More Close Home Lab About Memberships & Partnerships Startups & Scaleups Tech for Fin Incubation Scale Up Mentorship Help Desk Delegations Nordic Fintech Lab Corporates Partnership Fast Track Investors Nordic Fintech Center Intelligence Strategic Projects Collaboration Projects CPHFT 10 Years of Fintech Events Host with us Nordic Fintech Week News Press Room About Nordic Fintech Week Home Lab Events Membership More Close Home Lab About Memberships & Partnerships Startups & Scaleups Tech for Fin Incubation Scale Up Mentorship Help Desk Delegations Nordic Fintech Lab Corporates Partnership Fast Track Investors Nordic Fintech Center Intelligence Strategic Projects Collaboration Projects CPHFT 10 Years of Fintech Events Host with us Nordic Fintech Week News Press Room About Nordic Fintech Week Home Lab Events Membership More Close Home Lab About Memberships & Partnerships",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

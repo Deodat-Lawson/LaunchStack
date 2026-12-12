@@ -31,16 +31,22 @@
  * A step body does not inherit the handler's async context, so each step
  * that can call a model enters the workspace's models itself.
  *
- * Retries are few, and they are for faults outside the work itself. A phase
- * that fails for a reason repeating cannot fix (the model refused, the agent
- * ran out of steps or time, the plan is invalid) records that outcome and
- * returns; only what nobody classified — a lost database connection, a worker
- * stopped by a deploy in the middle of a step — reaches Inngest as a thrown
- * error, along with a workspace's own model endpoint that could not be
- * reached just then. Each step may then be tried twice more. A retried step
- * repeats its agent phase, model calls included; nothing is recorded twice.
- * A child that still fails is recorded as failed, and the parent carries on
- * without it.
+ * Retries are for faults outside the work itself. A phase that fails for a
+ * reason repeating cannot fix (the model refused, its answer could not be
+ * used, the agent ran out of steps or time, the plan is invalid) records that
+ * outcome and returns; only what nobody classified — a lost database
+ * connection, a worker stopped by a deploy in the middle of a step, a model
+ * provider that could not be reached — reaches Inngest as a thrown error.
+ *
+ * Inngest counts a try it could not deliver (the worker was down) as an
+ * attempt, so a step gets enough retries for its growing backoff to outlast a
+ * restart: tens of minutes, not two quick tries inside one. They do not
+ * multiply the work. The executor counts the attempts that reached a worker
+ * in Postgres and holds each phase to three (`phaseAttempts`): the third ends
+ * an unclassified fault with a named error and records it, and a try after
+ * that ends the phase without starting work. A retried step repeats its agent
+ * phase, model calls included; nothing is recorded twice. A child that still
+ * fails is recorded as failed, and the parent carries on without it.
  *
  * When a function gives up, its failure handler records that. The handler is
  * not allowed to swallow its own failure: what made the steps fail is most
@@ -68,8 +74,13 @@ export interface InvokedChild {
     error?: string;
 }
 
-/** Tries after the first that Inngest gives a step. */
-const RETRIES = 2;
+/**
+ * Tries after the first that Inngest gives a step. With Inngest's growing
+ * backoff, eight span tens of minutes: a worker that is down for a restart
+ * or a deploy is waited for. The work itself is held to fewer attempts by the
+ * executor (above), so a fault in it is not paid for eight times over.
+ */
+const RETRIES = 8;
 const isLastAttempt = (attempt: number) => attempt >= RETRIES;
 
 function messageOf(error: unknown): string {

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "starburst",
+  "name": "Starburst",
+  "logo": {
+    "path": "/accelerators/logos/starburst.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://starburst.aero/",
+  "applyUrl": "https://starburst.aero/",
+  "description": {
+    "text": "Starburst drives global aerospace and defense innovation through startup accelerators, strategy consulting and venture investments.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Combining three complementary activities – startup accelerators, strategy consulting, & venture investments – we help aerospace and defense stakeholders innovate, navigate and invest in the dynamic ecosystem.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://starburst.aero/",
+      "title": "Starburst — official mark on the retrieved page",
+      "quote": "https://starburst.aero/wp-content/themes/starburst/build/assets/images/svg/starburst_patch-mobile.svg",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://starburst.aero/",
+      "title": "Starburst — visible page text",
+      "quote": "Join us as we build a greener, safer, and more connected world. Combining three complementary activities – startup accelerators, strategy consulting, & venture investments – we help aerospace and defense stakeholders innovate, navigate and invest in the dynamic ecosystem. Learn More Accelerators Define your strategy, refine your pitch, get mentorship from industry leaders and subject matter experts, raise venture capital, and bring your product to market faster. Connect with our network of startups, corporate, government, and academic partners. Learn More Strategy Consulting Tackle critical challenges and get actionable insights for technology development, go-to-market strategy, investment and acquisition ventures. Starburst is the trusted growth advisor and counselor to the world’s leading aerospace firms. Learn More Investments Partner with us to invest in proven and validated deep tech, in products that are changing electric flight, autonomous drones, urban air mobility, future travel, climate monitoring, communication, AI, energy, national security, new materials, and so much more. Learn More INDUSTRY EXPERIENCE, MARKET RESEARCH, DEEP TECH ACCELERATORS, AND INVESTMENT",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

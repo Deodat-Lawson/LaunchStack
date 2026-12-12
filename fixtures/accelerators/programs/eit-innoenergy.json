@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "eit-innoenergy",
+  "name": "EIT InnoEnergy",
+  "logo": {
+    "path": "/accelerators/logos/eit-innoenergy.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://innoenergy.com/",
+  "applyUrl": "https://innoenergy.com/",
+  "description": {
+    "text": "InnoEnergy is industrialising clean tech innovation for a net zero economy. We invest in startups and build industrial value chains.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "110+ portfolio start-ups spanning the entire energy value chain, including the industrial scale-ups driving Europe’s energy transition.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://innoenergy.com/",
+      "title": "EIT InnoEnergy — official mark on the retrieved page",
+      "quote": "https://innoenergy.com/favicon.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://innoenergy.com/",
+      "title": "EIT InnoEnergy — visible page text",
+      "quote": "InnoEnergy - Industrialising clean tech innovation Skip To Main Content Transitioning global energy Transforming every industry Contact us InnoEnergy is industrialising clean tech innovation to enable and grow a global net-zero economy We invest in early-stage companies and the current and future workforce, building resilient clean tech value chains that drive sustainable economic growth. Through the collective power of our ecosystem – with partners spanning industry, finance, public policy, and academia – we scale the energy transition at speed. We have been at the forefront of the clean energy transition since being initiated in 2010 by the European Institute of Innovation and Technology (EIT). Portfolio accumulated CO2e reduction potential by 2030",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

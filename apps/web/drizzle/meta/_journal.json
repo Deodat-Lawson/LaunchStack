@@ -572,8 +572,36 @@
     {
       "idx": 81,
       "version": "7",
-      "when": 1796959869556,
-      "tag": "20261211033109_vantage_review_reservation_fences",
+      "when": 1796785825068,
+      "tag": "20261209031025_accelerators",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796788301472,
+      "tag": "20261209035141_accelerator_profile_embeddings",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796992994193,
+      "tag": "20261211124314_accelerator_tracker_id_company_unique_constraint",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797110154170,
+      "tag": "20261212211554_scheduler_phase_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797110601156,
+      "tag": "20261212212321_prospects_run_durability",
       "breakpoints": true
     }
   ]

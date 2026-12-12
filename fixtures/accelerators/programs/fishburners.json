@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "fishburners",
+  "name": "Fishburners",
+  "logo": {
+    "path": "/accelerators/logos/none.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://fishburners.org/",
+  "applyUrl": "https://fishburners.org/",
+  "description": {
+    "text": "Fishburners is the leading startup community for startups in Australia. Join and accelerate the growth of your startup.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Fishburners is the home of Australia’s largest community of tech startups. We connect ambitious founders to the people, opportunities, and networks that drive their growth.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://fishburners.org/",
+      "title": "Fishburners — no rule-validated official mark",
+      "quote": "no-validated-logo",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://fishburners.org/",
+      "title": "Fishburners — visible page text",
+      "quote": "The Leading Startup Community in Australia FISHBURNERS FISHBURNERS FISHBURNERS How It Works About us Residency Passport Manifesto Newsroom Ecosystem Navigator Login Login Build with people who’ve been there. Build with people who’ve been there. Build with people who’ve been there. Get direct access to mentors , investors , partners , and fellow founders. Get direct access to mentors , investors , partners , and fellow founders. WE ARE AUSTRALIA’S LEADING STARTUP COMMUNITY Fishburners is the home of Australia’s largest community of tech startups. We connect ambitious founders to the people, opportunities, and networks that drive their growth. Fishburners is the home of Australia’s largest community of tech startups. We connect ambitious founders to the people, opportunities, and networks that drive their growth. Fishburners is the home of Australia’s largest community of tech startups. We connect ambitious founders to the people, opportunities, and networks that drive their growth. From first idea through to Series A, Fishburners is where startups generate revenue, attract capital, and build companies with global ambition—surrounded by others on the same path. From first idea through to Series A, Fishburners is where startups generate revenue, attract capital, and build companies with global ambition—surrounded by others on the same path. From first idea through to Series A,",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

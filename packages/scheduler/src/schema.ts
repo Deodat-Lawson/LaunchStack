@@ -254,6 +254,17 @@ export const schedulerRuns = pgTable(
         finishedAt: timestamp("finished_at", { withTimezone: true }),
         createdAt: createdAt(),
         updatedAt: updatedAt(),
+        /**
+         * How many times the current phase's step has started work: the
+         * first phase until the plan is saved, then the last phase. Inngest
+         * counts an attempt it could not deliver (the worker was down) as a
+         * try too; this counts only the ones that reached a worker, so an
+         * outage uses Inngest's retries and never the run's own.
+         *
+         * Last of the columns: it was added to the table, which puts it
+         * after `updated_at`, and the declaration has to match.
+         */
+        phaseAttempts: integer("phase_attempts").notNull().default(0),
     },
     table => [
         uniqueIndex("scheduler_runs_job_slot_unique").on(table.jobId, table.scheduledInstant),
@@ -290,6 +301,7 @@ export const schedulerChildTasks = pgTable(
             .default("pending"),
         /** The Inngest run executing the child; fences its writes like a run's. */
         claimToken: varchar("claim_token", { length: 128 }),
+        /** How many times the child's step has started work: each one that reached a worker. */
         attempts: integer("attempts").notNull().default(0),
         timeoutSeconds: integer("timeout_seconds").notNull(),
         result: jsonb("result").$type<JsonValue>(),

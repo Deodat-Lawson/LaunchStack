@@ -299,6 +299,13 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         },
     ],
     [
+        "pipelines/src/distribution/clarify.ts",
+        {
+            scopedBy: ["apps/web/src/app/api/prospects/segments/[id]/clarify/route.ts"],
+            note: "the questions asked before a run, inside the clarify route's scope",
+        },
+    ],
+    [
         "pipelines/src/distribution/plan.ts",
         { scopedBy: [DISTRIBUTION_JOB], note: "prepareRun in the prepare step" },
     ],
@@ -445,6 +452,7 @@ const PROSPECT_ROWS = [
     `${PROSPECTS}/home/route.ts`,
     `${PROSPECTS}/people/route.ts`,
     `${PROSPECTS}/runs/[id]/route.ts`,
+    `${PROSPECTS}/runs/[id]/results/route.ts`,
     `${PROSPECTS}/runs/[id]/stop/route.ts`,
     `${PROSPECTS}/segments/route.ts`,
     `${PROSPECTS}/segments/[id]/route.ts`,
@@ -501,6 +509,8 @@ const NO_MODEL_CALL: Record<string, string> = {
         "sample runs use fixture ports (scripted model, built plan); live runs queue distribution/run.requested, whose steps scope",
     [`${PROSPECTS}/runs/route.ts`]:
         "sample and keyless runs use fixture or keyless ports (no model); live runs queue distribution/run.requested, whose steps scope",
+    [`${PROSPECTS}/runs/[id]/rerun/route.ts`]:
+        "starts a run as runs/route.ts does (startProspectsRun): keyless work scopes itself in keyless-run, live runs queue distribution/run.requested",
     [`${API}/company/onboarding/route.ts`]:
         "saves profile facts; the reassembly it asks for enters the scope itself in company-profile/service's after()",
     [`${API}/email-campaigns/[campaignId]/route.ts`]: "getCampaign reads rows",
@@ -516,6 +526,12 @@ const NO_MODEL_CALL: Record<string, string> = {
         "renders a finished explanation to markdown and uploads it with the repo-explainer barrel's pure helpers",
     [`${API}/repo-workspaces/route.ts`]:
         "parseGitHubUrl from the repo-explainer barrel; queues repo-workspace/sync.requested, which calls no model",
+    [`${API}/accelerators/programs/[id]/similar/route.ts`]:
+        "loadSimilarCompanies reads the stored org profile and past companies and embeds the profile with the env-configured embedding endpoint; no chat model",
+    [`${API}/accelerators/match/route.ts`]:
+        "matchPrograms creates a one-time accelerators/fit-score job and starts its run; the grading runs in schedulerRun's child step, which enters the scope",
+    [`${API}/accelerators/runs/[id]/route.ts`]:
+        "loadAcceleratorRun reads a scheduler run and its child tasks; nothing is generated",
     "apps/worker/src/main.ts":
         "builds the scheduler to run its loop (tick, dispatch outbox, reconciler): SQL and event sends only. A run's agent phases execute in schedulerRun's steps, which enter the scope",
     "apps/worker/src/ports/notes.ts":

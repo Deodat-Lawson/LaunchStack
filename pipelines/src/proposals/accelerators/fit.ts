@@ -294,6 +294,14 @@ export interface FitBasis {
     checkedAt: string;
 }
 
+/** The imported data, beyond the catalogue row, that a Program's fit is graded from. */
+export interface FitInputVersions {
+    /** The dossier's `contentHash`; null when the Program has none. */
+    dossierHash: string | null;
+    /** Fingerprint of the embedded past companies the portfolio dimension compares; null when none. */
+    portfolioHash: string | null;
+}
+
 /**
  * Freshness is decided on the server each time a result is served.
  * `currentProfileHash` is null when the company has no profile any more.

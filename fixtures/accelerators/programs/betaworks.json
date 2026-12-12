@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "betaworks",
+  "name": "Betaworks",
+  "logo": {
+    "path": "/accelerators/logos/betaworks.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.betaworks.com/",
+  "applyUrl": "https://www.betaworks.com/",
+  "description": {
+    "text": "Betaworks is a product-focused, seed-stage venture capital fund.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.betaworks.com/",
+      "title": "Betaworks — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/6022fac80367ca7c9121c178/654f9fa4a0623d92b060314c_Betaworks_Logo_white.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.betaworks.com/",
+      "title": "Betaworks — visible page text",
+      "quote": "Home | Betaworks Camp About Previous Camps AI Camp: Agent Systems AI Camp: Interfaces AI Camp: App Layer AI Camp: Native Applications Apply Companies Team Events Writing News Connect Deadline Extended! Apply to AI Camp Hugging Face acquired by NVIDIA for $12.9B, how we got here . Get invited to our next event, updates from the Betaworks family, and more in our newsletter. * indicates required First Name Last Name Email Address *",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "zinc",
+  "name": "Zinc",
+  "logo": {
+    "path": "/accelerators/logos/zinc.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.zinc.vc/",
+  "applyUrl": "https://www.zinc.vc/",
+  "description": {
+    "text": "Zinc exists to accelerate Science-for-Impact innovation, partnering with people and organisations to build a better future for people and the planet.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Zinc’s network of Visiting Fellows are experts and advisors from business, academia, design, technology and the public sector. Fellows support Founders and their newly created ventures by offering expertise in the form of talks, workshops, office hours and access to research and partners.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.zinc.vc/",
+      "title": "Zinc — official mark on the retrieved page",
+      "quote": "https://www.zinc.vc/wp-content/uploads/2021/10/cropped-half-32x32.png",
+      "checkedAt": "2026-11-16T23:23:28.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.zinc.vc/",
+      "title": "Zinc — visible page text",
+      "quote": "Zinc exists to accelerate Science-for-Impact innovation, partnering with people and organisations to build a better future for people and the planet. Through our venture building , talent initiatives and innovation partnerships , we work across the entire Science-for-Impact ecosystem to create the conditions, capabilities, and coalitions needed for transformative change. Learn More Zinc’s network of Visiting Fellows are experts and advisors from business, academia, design, technology and the public sector. Fellows support Founders and their newly created ventures by offering expertise in the form of talks, workshops, office hours and access to research and partners. Register Your Interest Zinc works with a range of certified and trained executive coaches who support the personal development of the individuals and teams building their ventures at Zinc. Register Your Interest Partners and investors are individuals and organisations who help Founders and their newly created businesses to gain traction with users and partners to drive growth. Register Your Interest Check out current job opportunities with the Zinc team. Job opportunities",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

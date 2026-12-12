@@ -1,0 +1,198 @@
+{
+  "programId": "seraphim-space",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://academy.seraphim.vc/",
+      "page": "other",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://accelerator.seraphim.vc/",
+      "page": "details",
+      "anchor": "Academy",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/about/",
+      "page": "details",
+      "anchor": "About",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/about/team/",
+      "page": "details",
+      "anchor": "Team",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/generation-space/live-stream/meet-the-seraphim-space-accelerator-mission-14-cohort/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/generation-space/live-stream/seraphim-space-accelerator-mission-15-cohort-reveal-webinar/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/generation-space/live-stream/spacetech-investment-tracker-q1-2025-3/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/generation-space/live-stream/spacetech-investment-tracker-q2-2025-2/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/generation-space/live-stream/spacetech-investment-tracker-q2-2026-3/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/generation-space/live-stream/spacetech-investment-tracker-q3-2026-4/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/generation-space/live-stream/spacetech-investment-tracker-q3-2026/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/generation-space/live-stream/the-seraphim-100-discover-the-investment-landscape-for-space-2016-2023/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/news/mp-space-raises-16m-in-seed-funding/",
+      "page": "terms",
+      "anchor": "New Investment: MP Space Raises $16M In Seed Funding TL;DR / Executive Summary The MP Space Team Sydney-based space power technology company MP Space has closed a $23 million (US$1",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/news/seraphim-launches-academy/",
+      "page": "portfolio",
+      "anchor": "Seraphim Launches Academy to Back the Next Generation of Global SpaceTech Leaders TL;DR / Executive Summary Seraphim, a global leader in SpaceTech investment, today launched the Se",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/news/seraphim-portfolio-launch-on-spacex-bandwagon-5/",
+      "page": "portfolio",
+      "anchor": "Seraphim Portfolio Launch On SpaceX Bandwagon-5 TL;DR / Executive Summary [Credit: SpaceX] Tuesday’s fifth SpaceX Bandwagon mission was a particularly busy one for the Seraphim por",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/portfolio/",
+      "page": "portfolio",
+      "anchor": "Portfolio",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/research/spacetech-investment-tracker-q1-2025-2/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/research/spacetech-investment-tracker-q1-2025/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/research/spacetech-investment-tracker-q2-2025/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/research/spacetech-investment-tracker-q2-2026-2/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/research/spacetech-investment-tracker-q2-2026/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/research/spacetech-investment-tracker-q3-2025/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/research/spacetech-investment-tracker-q3-2026-2/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://seraphim.vc/seraphim-spacetech-investment-tracker/",
+      "page": "terms",
+      "anchor": "SpaceTech Tracker",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

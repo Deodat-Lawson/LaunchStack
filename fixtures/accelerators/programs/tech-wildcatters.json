@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "tech-wildcatters",
+  "name": "Tech Wildcatters",
+  "logo": {
+    "path": "/accelerators/logos/tech-wildcatters.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://techwildcatters.com/",
+  "applyUrl": "https://techwildcatters.com/",
+  "description": {
+    "text": "Mid 21st century is changing faster than ever. Our program invests in visionary founders who strive to be at the forefront of driving these changes.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Mid 21st century is changing faster than ever. Our program invests in visionary founders who strive to be at the forefront of driving these changes.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://techwildcatters.com/",
+      "title": "Tech Wildcatters — official mark on the retrieved page",
+      "quote": "https://wildcatters.tech/beta/wp-content/uploads/2023/04/tech_logo.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://techwildcatters.com/",
+      "title": "Tech Wildcatters — visible page text",
+      "quote": "Tech Wildcatters Skip to content 5960 Berkshire Ln, 6th Floor, Dallas, TX 75225 info@techwildcatters.com Investor Login Follow us: Home About Us Team News & Insights Portfolio Careers Mentorship Program Investor Contact info@techwildcatters.com search here Tech Wildcatters is a venture capital firm investing in visionary founders with a framework to disrupt on a global scale. Trusted Guidance for Startup Founders Learn More Global Vision Identify lucrative markets early on with strategy to pursue Mentor Driven Hands-on mentorship to increase probability of success Scalable Pathway Capital-efficient path to growth and funding Become a Mentor Learn More Global Vision Identify lucrative markets early on with strategy to pursue Mentor Driven Hands-on mentorship to increase probability of success Scalable Pathway Capital-efficient path to growth and funding Investing in the Future Learn More Global Vision Identify lucrative markets early on with strategy to pursue Mentor Driven Hands-on mentorship to increase probability of success Scalable Pathway Capital-efficient path to growth and funding 00 Years of Experience About TECH WILDCATTERS WE BELIEVE IN ENTREPRENEURS THAT ADAPT TO CHALLENGES AND CREATE OPPORTUNITIES Mid 21st century is changing faster than ever. Our program invests in visionary founders who strive to be at the forefront of driving these changes. Hands-on Mentorship",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

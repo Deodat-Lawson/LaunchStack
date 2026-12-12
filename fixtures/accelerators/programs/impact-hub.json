@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "impact-hub",
+  "name": "Impact Hub",
+  "logo": {
+    "path": "/accelerators/logos/impact-hub.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://impacthub.net/",
+  "applyUrl": "https://impacthub.net/",
+  "description": {
+    "text": "Building from the ground up How we build partnerships that find, fund and scale solutions to the world’s social and environmental challenges. The report bri ...",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "How we build partnerships that find, fund and scale solutions to the world’s social and environmental challenges. The report brings together stories, examples of collaboration and founder perspectives to show both the work itself and the relationships that make it possible.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://impacthub.net/",
+      "title": "Impact Hub — official mark on the retrieved page",
+      "quote": "https://impacthub.net/wp-content/uploads/2023/05/logo-impact-hub.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://impacthub.net/",
+      "title": "Impact Hub — visible page text",
+      "quote": "Home | Impact Hub Skip to content About us Our story Our methodology Meet the team Impact Hub locations Work with us Our services For Corporates For Public Sector For Entrepreneurs Our work Our Impact Impact stories Impact resources Media & PR Join us Start an Impact Hub Impact Maker Membership Impact Report Impact Report 2025-26 Impact Report 2024-25 Impact Report 2023-24 Impact Report 2022-23 Impact Report 2021-22 About us Our story Our methodology Meet the team Impact Hub locations Work with us Our services For Corporates For Public Sector For Entrepreneurs Our work Our Impact Impact stories Impact resources Media & PR Join us Start an Impact Hub Impact Maker Membership Impact Report Impact Report 2025-26 Impact Report 2024-25 Impact Report 2023-24 Impact Report 2022-23 Impact Report 2021-22 Building from the ground up How we build partnerships that find, fund and scale solutions to the world’s social and environmental challenges. The report brings together stories, examples of collaboration and founder perspectives to show both the work itself and the relationships that make it possible. Read our new Impact Report Turning ideas into lasting impact We inspire, connect, and enable Impact Makers worldwide. Together, our mission is to build a just and sustainable world where business and profit serve people and the planet. Whether you’re an entrepreneur shaping ideas, a",
+      "checkedAt": "2026-11-12T00:23:26.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

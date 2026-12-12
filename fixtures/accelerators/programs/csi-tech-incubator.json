@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "csi-tech-incubator",
+  "name": "CSI Tech Incubator",
+  "logo": {
+    "path": "/accelerators/logos/csi-tech-incubator.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.csiinnovationhub.com/techincubator",
+  "applyUrl": "https://www.csiinnovationhub.com/techincubator",
+  "description": {
+    "text": "The CSI Tech Incubator is a 9-week intensive program designed to support startups with emerging technologies as they prepare to raise a Seed or Series A round. Our program provides a comprehensive curriculum focused on investment readiness, scaling strategies, and market positioning. In addition, participants gain access to a powerful network of experienced tech founders, investors, and industry experts, ensuring they have the guidance, resources, and connections needed to secure funding and accelerate growth.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "The CSI Tech Incubator is a 9-week intensive program designed to support startups with emerging technologies as they prepare to raise a Seed or Series A round. Our program provides a comprehensive curriculum focused on investment readiness, scaling strategies, and market positioning. In addition, participants gain access to a powerful network of experienced tech founders, investors, and industry experts, ensuring they have the guidance, resources, and connections needed to secure funding and accelerate growth.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.csiinnovationhub.com/techincubator",
+      "title": "CSI Tech Incubator — official mark on the retrieved page",
+      "quote": "https://www.csiinnovationhub.com/favicon.ico",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.csiinnovationhub.com/techincubator",
+      "title": "CSI Tech Incubator — visible page text",
+      "quote": "Tech Incubator | CSI Innovation Hub top of page FOUNDERS PARTNERS MEMBER LOGIN COMMUNITY Home About Resources Programs Tech Incubator Incubator Cohort Alumni Emerging Tech Impact Cohort VR Powered by Glimpse Group Thrive Program Partners Events FAQ Directions Contact Us More... Use tab to navigate through the menu items. tech incubator program The CSI Tech Incubator is a 9-week intensive program designed to support startups with emerging technologies as they prepare to raise a Seed or Series A round. Our program provides a comprehensive curriculum focused on investment readiness, scaling strategies, and market positioning. In addition, participants gain access to a powerful network of experienced tech founders, investors, and industry experts, ensuring they have the guidance, resources, and connections needed to secure funding and accelerate growth. ​ Our hands-on incubator program is designed to provide tailored support to startups with emerging technologies as they prepare to raise a Seed or Series A round. Our team of experienced mentors, investors, and industry leaders works closely with each founder to understand their unique business challenges and develop actionable solutions. Unlike a one-size-fits-all approach, our consultative model ensures that startups receive the personalized guidance and strategic insights needed to refine their business model, strengthen their",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

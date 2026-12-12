@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "cchub",
+  "name": "CcHUB",
+  "logo": {
+    "path": "/accelerators/logos/cchub.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://cchub.africa/",
+  "applyUrl": "https://cchub.africa/",
+  "description": {
+    "text": "We are an innovation centre dedicated to accelerating the application of social capital and technology for economic prosperity.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Of the 75 founders in the Global Cleantech Innovation Programme (GCIP) Nigeria, 27 are women. Across Africa, under 10% of all the venture funding raised in 2025 was invested...",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://cchub.africa/",
+      "title": "CcHUB — official mark on the retrieved page",
+      "quote": "https://cchub.africa/favicon.ico",
+      "checkedAt": "2026-11-14T20:38:33.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://cchub.africa/",
+      "title": "CcHUB — visible page text",
+      "quote": "Home - Co-creation HUB Africa (CcHUB) : Co-creation HUB Africa (CcHUB) ­ ­ ­ ­ Security Verification Please verify you're human to continue Loading verification... One-time verification: This verification will be remembered permanently About us Meet the team Board Members Areas of Focus Startups Innovation Support Home About Us Board Members Areas of Focus COVID-19 Support News & Updates Future of Learning Careers Our Locations Who we are We are the leading pan-African creative and innovation ecosystem enabler. Our mission is to accelerate the application of social capital and technology for economic prosperity across Africa. Our Work Areas Of Focus Creative Economy Higher Education Institution (HEI) Innovation Design for Health Design Lab Education Green and Sustainable Tech iHUB Innovation Support Startup Funding Technology and Society From our Blog Updates Africa Internet Rights Alliance CcHUB at AIRA Convening and Forum on Internet Freedom in Africa United for an Open Africa: Reclaiming Rights and Inclusion in Digital Spaces Technology is advancing exponentially, therefore we must be a part of how it is governed, shape our... 2 weeks ago GCIP Nigeria Meet the Women Behind Solar-Powered Solutions in Nigeria Of the 75 founders in the Global Cleantech Innovation Programme (GCIP) Nigeria, 27 are women. Across Africa, under 10% of all the venture funding raised in 2025 was",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

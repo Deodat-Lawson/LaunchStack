@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "stone-and-chalk",
+  "name": "Stone & Chalk",
+  "logo": {
+    "path": "/accelerators/logos/stone-and-chalk.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.stoneandchalk.com.au/",
+  "applyUrl": "https://www.stoneandchalk.com.au/",
+  "description": {
+    "text": "Find workspace, mentors, programs, investors, customers and a community built to help your company grow.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Feezi is a licensed healthcare payment platform startup to help Australians cover the out-of-pocket costs of medical treatment.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.stoneandchalk.com.au/",
+      "title": "Stone & Chalk — official mark on the retrieved page",
+      "quote": "https://www.stoneandchalk.com.au/_nuxt/logo.DwoXkII7.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.stoneandchalk.com.au/",
+      "title": "Stone & Chalk — visible page text",
+      "quote": "The home of Australia’s startup community | Stone & Chalk Contact us Menu We're not For everyone But we might be for you Learn more Get in touch We support at every stage of their innovation journey Learn more Sorry, your browser doesn't support embedded videos. Sorry, your browser doesn't support embedded videos. We are the largest innovation community in Australia Together we ideate, innovate and impact with Australia's emerging tech founders How a family emergency in Somalia led two brothers to build MasterRemit MasterRemit lets people send money to family and friends in more than 50 countries, including places where access to traditional banking is limited. How Murder at Mine gives your next dinner party a killer twist Unlike traditional boxed games with set stories and fixed characters, startup Murder at Mine creates a new mystery each time based on your group. What happens when a solo founder puts AI agents to work? Tribu founder Katie joined the AI Solopreneur Accelerator to find a more structured way to use AI while building a business largely on her own. How Wrote It Myself puts the human back into job applications The AI platform helps job seekers research potential employers, understand the role, tailor their applications and prepare for interviews, without writing the application for them. Why ELIoT Energy is tackling climate change one refrigerator at a time David",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

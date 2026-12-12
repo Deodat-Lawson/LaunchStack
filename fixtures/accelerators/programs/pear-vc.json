@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "pear-vc",
+  "name": "Pear VC",
+  "logo": {
+    "path": "/accelerators/logos/pear-vc.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://pear.vc/",
+  "applyUrl": "https://pear.vc/",
+  "description": {
+    "text": "Pear VC is an early stage venture firm founded in 2013. We partner with founders at the earliest stages to build enduring companies.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://pear.vc/",
+      "title": "Pear VC — official mark on the retrieved page",
+      "quote": "https://pear.vc/wp-content/uploads/2026/08/pear-logo.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://pear.vc/",
+      "title": "Pear VC — visible page text",
+      "quote": "Pear VC How We Invest Companies Team Founder Services News & Events PearX How We Invest Companies Team Founder Services News & Events PearX We first backed Alfred & Florian AI research partner for hundreds of brands. We partnered with Tony Stanley & Andy in 2013. DoorDash is now an $83B public company (DASH). We invested in Sonya & Aadi when they joined PearX S25. Phinity is building the future of autonomous chip design. during PearX S23. Vals AI raised a $40M Series A to revolutionize AI benchmarking. We invested in Laureen at seed. Hertha Metals is forging the future of steel. We met Aryo before he joined PearX S24. Andera is building the first AI-native GRC and testing platform. We backed Michael when he joined PearX S23. Bobyard raised $35M to build AI infrastructure for construction trades. We partnered with Get dedicated support from investors who’ve started, built, and scaled companies themselves. Team Close your first hires and first customers Our talent and GTM teams operate as an extension of your team. Founder Services Fundraise with confidence",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

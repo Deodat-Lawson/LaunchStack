@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "accelerace",
+  "name": "Accelerace",
+  "logo": {
+    "path": "/accelerators/logos/accelerace.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://accelerace.io/",
+  "applyUrl": "https://accelerace.io/",
+  "description": {
+    "text": "Leading pre-seed investor and startup accelerator in the Nordics with 1000+ accelerated startups since 2008. 120+ investments, primarily in first time founders.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Since 2008, Accelerace has been the first stop for 2000+ parents, university students, c-level executives, first-timers, crazy people and everyone in-between that today lead some of Europe’s most promising startups and scaleups.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://accelerace.io/",
+      "title": "Accelerace — official mark on the retrieved page",
+      "quote": "https://accelerace.io/wp-content/uploads/2021/03/AA_logo_RGB_pos@2x.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://accelerace.io/",
+      "title": "Accelerace — visible page text",
+      "quote": "Accelerace – Leading Pre-Seed Investor & Accelerator Investments Get funding Portfolio Transparency report Matchmaking Sidel Pilot Project 2025 For startups For corporates Stories About Accelerace Our story Partner programs Team Careers Presskit Contact Home of the Nordic founders building the great companies of tomorrow We are the leading pre-seed investor and startup accelerator in the Nordics This is Accelerace Since 2008, Accelerace has been the first stop for 2000+ parents, university students, c-level executives, first-timers, crazy people and everyone in-between that today lead some of Europe’s most promising startups and scaleups. Pre-seed funding We invest in Nordic and Baltic pre-seed stage startups and invite you to our lifelong founders community, Accelerace Allstars. Get funding Partner programmes We co-manage several accelerator and mentoring programmes around Europe for startups in different industries and stages. Get accelerated Corporate matchmaking We leverage our understanding of both startups and corporates, to find the perfect curated matches, that benefits everyone. Match now Accelerace allstars Pre-seed funding and support from top founders By becoming a portfolio company of Accelerace, you automatically become part of Accelerace Allstars. This is a lifelong community for founders in the Nordics and Baltics, where we help you prepare to raise seed",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

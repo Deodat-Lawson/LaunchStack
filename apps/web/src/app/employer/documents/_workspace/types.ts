@@ -25,6 +25,7 @@ import {
     HandCoins as IconInvestors,
     KeyRound as IconKey,
     PenLine as IconProposals,
+    Rocket as IconAccelerators,
     Link as IconLink,
     Megaphone as IconMegaphone,
     MessageSquareText as IconFeedback,
@@ -542,6 +543,13 @@ export const DEMOTED_FEATURES: readonly DemotedFeature[] = [
         href: "/employer/documents?feature=proposals",
     },
     {
+        id: "accelerators",
+        label: "Accelerators",
+        Icon: IconAccelerators,
+        desc: "Explore accelerator Programs and understand how well they fit your company",
+        href: "/employer/documents?feature=accelerators",
+    },
+    {
         id: "investors",
         label: "Investor relations",
         Icon: IconInvestors,
@@ -756,6 +764,14 @@ export const STUDIO_GROUPS: readonly StudioGroup[] = [
                 Icon: IconProposals,
                 desc: "Write grant and funding proposals from what your sources prove: profile the organisation once, find the funders that fit, turn a call into a checklist, draft every answer with citations, review before you submit",
                 href: "/employer/documents?feature=proposals",
+            },
+            {
+                id: "accelerators",
+                label: "Accelerators",
+                Icon: IconAccelerators,
+                desc: "Explore accelerator Programs and match them to your company, with sourced Program profiles and explained fit scores",
+                href: "/employer/documents?feature=accelerators",
+                requires: "documents.read",
             },
             {
                 // Second only to Growth: being known, then being funded. The
@@ -1091,6 +1107,7 @@ export function studioGroupLabel(
 const TOOL_REGISTRY_KEYS = {
     growth: "growth",
     proposals: "proposals",
+    accelerators: "accelerators",
     vantage: "vantage",
     scenarios: "scenarios",
     extract: "extract",
@@ -1221,6 +1238,7 @@ const PALETTE_LINK_DESCRIPTION_KEYS = {
     byok: "byok",
     growth: "growth",
     proposals: "proposals",
+    accelerators: "accelerators",
     vantage: "vantage",
     scenarios: "scenarios",
     extract: "extract",

@@ -73,12 +73,18 @@ jest.mock("@launchstack/pipelines/distribution/db", () => {
         "createAgreement",
         "updateAgreement",
     ];
-    return Object.fromEntries(
-        names.map(name => [
-            name,
-            (...args: unknown[]) => (mockDb as Record<string, jest.Mock>)[name]!(...args),
-        ])
-    );
+    return {
+        ...Object.fromEntries(
+            names.map(name => [
+                name,
+                (...args: unknown[]) => (mockDb as Record<string, jest.Mock>)[name]!(...args),
+            ])
+        ),
+        // Starting a run: one at a time per program, after ending runs that died.
+        createRunIfIdle: (...args: unknown[]) => mockDb.createRun(...args),
+        failStaleRuns: async () => 0,
+        RunInProgressError: class RunInProgressError extends Error {},
+    };
 });
 
 const mockPrepareEmailCampaign = jest.fn();

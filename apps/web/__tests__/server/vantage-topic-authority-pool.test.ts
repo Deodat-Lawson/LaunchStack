@@ -305,6 +305,7 @@ it.each(["service", "HTTP"] as const)(
         const recordDigestPreparation = jest.fn();
         jest.mocked(createWeeklyReviewRepository).mockReturnValue({
             findByKey: async () => null,
+            liveRun: async () => null,
             reserveTopic: async (_actor: unknown, key: string) => ({ created: true, id: key }),
             beginDigestPreparation: async () => {},
             recordDigestPreparation,

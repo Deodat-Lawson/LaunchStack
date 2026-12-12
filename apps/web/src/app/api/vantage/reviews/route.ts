@@ -97,7 +97,9 @@ export async function POST(request: Request) {
                                 criticalExpectations,
                                 recovery,
                             };
-                        }
+                        },
+                        // Sent as soon as the run is reserved (or found), before any paid stage.
+                        runId => send({ type: "run", runId })
                     )
                         .then(result => send({ type: "result", result }))
                         .catch(async error => {

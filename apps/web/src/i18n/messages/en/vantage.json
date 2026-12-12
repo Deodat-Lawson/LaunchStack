@@ -808,6 +808,7 @@
       "judgeNotIndependent": "Weekly Review is not set up correctly: the model that checks a report is the same one that writes it. Ask an administrator to assign a separate judge model. Nothing was charged.",
       "notFound": "This report is no longer available in this workspace.",
       "alreadyRequested": "This request was already used for different changes. Reload before trying again.",
+      "inProgress": "A review for this week is already being generated. Wait for it to finish, then reload.",
       "uncertain": "The request was interrupted. Check report history before generating another report."
     },
     "openContextSection": "Open {section}",

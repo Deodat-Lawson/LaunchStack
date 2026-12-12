@@ -58,6 +58,7 @@ import {
 } from "~/server/vantage/v2/worker";
 
 import { vantageDocumentDigestBackfillJob } from "~/server/vantage/document-digest-worker";
+import { vantageWeeklyReviewExpiryJob } from "~/server/vantage/weekly-review-expiry-worker";
 
 export function createInngestHandler() {
     return serve({
@@ -68,6 +69,7 @@ export function createInngestHandler() {
             vantageHeartbeatJob,
             vantageHeartbeatScheduleJob,
             vantageDocumentDigestBackfillJob,
+            vantageWeeklyReviewExpiryJob,
             trendSearchJob,
             clientProspectorJob,
             predictiveAnalysisJob,

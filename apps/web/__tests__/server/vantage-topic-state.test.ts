@@ -44,6 +44,7 @@ function fixture() {
     const state = { active: "previous", inserted: true };
     const query: WeeklyReviewQuery = jest.fn(async (sql, args = []) => {
         if (sql.startsWith("SET ")) return [];
+        if (sql.startsWith("SELECT pg_advisory_xact_lock")) return [];
         if (sql.startsWith("SELECT * FROM pdr_ai_v2_vantage_weekly_review_runs")) return [row];
         if (sql.startsWith("SELECT * FROM pdr_ai_v2_vantage_weekly_review_run_manifests"))
             return [{ manifest, manifest_hash: topicManifestHash(manifest) }];
@@ -71,7 +72,9 @@ function fixture() {
             return state.inserted ? [{ id: args[0], status: "reserved" }] : [];
         if (sql.includes("INSERT INTO pdr_ai_v2_vantage_weekly_review_run_manifests")) return [];
         if (sql.startsWith("SELECT id,week_start,status"))
-            return [{ id: "original", week_start: manifest.week, status: "reserved" }];
+            return state.inserted
+                ? []
+                : [{ id: "original", week_start: manifest.week, status: "reserved" }];
         throw Error(sql);
     });
     const authority = jest.fn(async () => {});

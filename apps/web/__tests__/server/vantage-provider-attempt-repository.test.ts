@@ -119,6 +119,19 @@ function fixture() {
                             a.company_id === args[2] &&
                             a.owner_id === args[3]
                     );
+                if (sql.includes("SET estimate_metered_at=")) {
+                    // Expiry meters unsettled attempts at an estimate, once, and leaves them unsettled.
+                    const marked = local.attempts.filter(
+                        a =>
+                            a.run_id === args[0] &&
+                            a.settled_at === null &&
+                            !(a as { estimate_metered_at?: string }).estimate_metered_at
+                    );
+                    for (const a of marked)
+                        (a as { estimate_metered_at?: string }).estimate_metered_at =
+                            new Date().toISOString();
+                    return marked;
+                }
                 if (sql.startsWith("UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts")) {
                     if (sql.includes("jsonb_set")) {
                         if (sql.includes("'{compactionRepair}'") && !sql.includes("WHERE id=$1")) {

@@ -77,7 +77,8 @@ pg("real PostgreSQL Vantage context contracts", () => {
     it("ranks topic and goal candidates while excluding future, restricted and actor-denied documents", () =>
         run(async query => {
             await query(`
-                CREATE TEMP TABLE pdr_ai_v2_document (id bigint, title text, category text, creation_key text, company_id bigint) ON COMMIT DROP;
+                CREATE TEMP TABLE pdr_ai_v2_document (id bigint, title text, category text, creation_key text, company_id bigint, current_version_id bigint) ON COMMIT DROP;
+                CREATE TEMP TABLE pdr_ai_v2_vantage_digest_work (version_id bigint, content_hash text, lease_token uuid, next_attempt_at timestamptz NOT NULL, attempts int NOT NULL, PRIMARY KEY(version_id,content_hash)) ON COMMIT DROP;
                 CREATE TEMP TABLE pdr_ai_v2_document_versions (id bigint, document_id bigint, created_at timestamptz) ON COMMIT DROP;
                 CREATE TEMP TABLE pdr_ai_v2_document_settings (document_id bigint, restricted boolean) ON COMMIT DROP;
                 CREATE TEMP TABLE pdr_ai_v2_folder_settings (category_id bigint,company_id bigint, visibility text) ON COMMIT DROP;

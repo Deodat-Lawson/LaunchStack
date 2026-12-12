@@ -86,8 +86,9 @@ import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
         );
         await sql`DELETE FROM ${sql(schema)}.pdr_ai_v2_vantage_v2_tasks`;
         await sql`INSERT INTO ${sql(schema)}.pdr_ai_v2_vantage_v2_tasks
-            (id,plan_id,status,assignee_type,assignee_id,version,ciphertext)
-            VALUES(${taskId},${planId},'queued','persona','persona',1,'{"title":"Compare","description":"Analyze"}')`;
+            (id,plan_id,status,assignee_type,assignee_id,version,ciphertext,next_dispatch_at)
+            VALUES(${taskId},${planId},'queued','persona','persona',1,'{"title":"Compare","description":"Analyze"}',
+                   now()-interval '10 minutes')`;
     });
     afterAll(async () => {
         if (sql) {
@@ -103,11 +104,12 @@ import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
         await expect(
             sweepVantageTasks({
                 enabled: () => true,
+                exhaust: () => repository.exhaustAutomaticDispatches(),
                 due: () => repository.dueAutomaticDispatches(),
                 reserve: id => repository.reserveAutomaticDispatch(id),
                 dispatch,
             })
-        ).resolves.toEqual({ examined: 1, dispatched: 1 });
+        ).resolves.toEqual({ examined: 1, dispatched: 1, undelivered: 0, exhausted: 0 });
         expect(dispatch).toHaveBeenCalledWith([taskId]);
         expect(await repository.claim(taskId)).toBeNull();
         const [row] = await sql`SELECT status,attempt,automatic_dispatches,reason
@@ -140,7 +142,11 @@ import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
             expectedVersion: 1,
             answer: "The second one.",
         });
-        // No immediate event is sent. The committed due time alone drives recovery.
+        // No immediate event is sent. The committed due time alone drives recovery
+        // (after the first-wake grace, in which the heartbeat may claim it first).
+        await sql`UPDATE ${sql(schema)}.pdr_ai_v2_vantage_v2_tasks
+            SET next_dispatch_at=now()-(${VANTAGE_TASK_SWEEP_LIMITS.firstWakeGraceMs}::int*interval '1 millisecond')
+            WHERE id=${taskId}`;
         const dispatch = jest.fn(async (ids: readonly string[]) => {
             expect(ids).toEqual([taskId]);
             const claim = await repository.claim(taskId);
@@ -152,12 +158,23 @@ import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
         });
         const ports = {
             enabled: () => true,
+            exhaust: () => repository.exhaustAutomaticDispatches(),
             due: () => repository.dueAutomaticDispatches(),
             reserve: (id: string) => repository.reserveAutomaticDispatch(id),
             dispatch,
         };
-        expect(await sweepVantageTasks(ports)).toEqual({ examined: 1, dispatched: 1 });
-        expect(await sweepVantageTasks(ports)).toEqual({ examined: 0, dispatched: 0 });
+        expect(await sweepVantageTasks(ports)).toEqual({
+            examined: 1,
+            dispatched: 1,
+            undelivered: 0,
+            exhausted: 0,
+        });
+        expect(await sweepVantageTasks(ports)).toEqual({
+            examined: 0,
+            dispatched: 0,
+            undelivered: 0,
+            exhausted: 0,
+        });
         expect(dispatch).toHaveBeenCalledTimes(1);
     });
 
@@ -183,13 +200,24 @@ import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
         });
         const ports = {
             enabled: () => true,
+            exhaust: () => repository.exhaustAutomaticDispatches(),
             due: () => repository.dueAutomaticDispatches(),
             reserve: (id: string) => repository.reserveAutomaticDispatch(id),
             dispatch,
         };
-        expect(await sweepVantageTasks(ports)).toEqual({ examined: 20, dispatched: 0 });
+        expect(await sweepVantageTasks(ports)).toEqual({
+            examined: 20,
+            dispatched: 0,
+            undelivered: 0,
+            exhausted: 0,
+        });
         expect(await repository.dueAutomaticDispatches()).toEqual([taskId]);
-        expect(await sweepVantageTasks(ports)).toEqual({ examined: 1, dispatched: 1 });
+        expect(await sweepVantageTasks(ports)).toEqual({
+            examined: 1,
+            dispatched: 1,
+            undelivered: 0,
+            exhausted: 0,
+        });
         const [uncharged] = await sql`SELECT count(*)::int AS count
             FROM ${sql(schema)}.pdr_ai_v2_vantage_v2_tasks
             WHERE plan_id=${revokedPlan} AND automatic_dispatches=0 AND claim_token IS NULL

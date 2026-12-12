@@ -44,6 +44,7 @@ const SAFE_REASONS = [
     "task_journal_refused",
     "task_journal_unavailable",
     "task_retrying_automatically",
+    "task_retry_exhausted",
 ] as const;
 
 function textSignature(text: string) {

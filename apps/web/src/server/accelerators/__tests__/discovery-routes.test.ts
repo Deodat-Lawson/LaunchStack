@@ -178,6 +178,7 @@ function schedulerRun(overrides: Partial<SchedulerRunWithChildren> = {}): Schedu
         errorCode: null,
         errorMessage: null,
         usage: null,
+        phaseAttempts: 0,
         startedAt: null,
         deadlineAt: null,
         waitingSince: null,
@@ -185,6 +186,7 @@ function schedulerRun(overrides: Partial<SchedulerRunWithChildren> = {}): Schedu
         createdAt: new Date("2026-12-08T10:00:00Z"),
         updatedAt: new Date("2026-12-08T10:00:00Z"),
         children: [],
+        totalUsage: null,
         ...overrides,
     };
 }

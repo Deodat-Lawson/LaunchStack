@@ -15,7 +15,13 @@ import type {
     SchedulerJobRow,
     SchedulerRunRow,
 } from "./schema";
-import type { JsonObject, JsonValue, MissingChild, TokenUsage } from "./types";
+import {
+    addUsage,
+    type JsonObject,
+    type JsonValue,
+    type MissingChild,
+    type TokenUsage,
+} from "./types";
 
 /** A job's schedule as stored: the caller's spec with defaults filled in. */
 export type StoredSchedule =
@@ -80,7 +86,14 @@ export interface SchedulerRun {
     missing: MissingChild[] | null;
     errorCode: string | null;
     errorMessage: string | null;
+    /**
+     * The model calls of the run's own phases (the first and the last),
+     * every attempt of them, whether the phase is an agent or code. Each
+     * child's are on the child; `totalUsage` adds them up.
+     */
     usage: TokenUsage | null;
+    /** How many times the current phase's step has started work (see the schema). */
+    phaseAttempts: number;
     startedAt: Date | null;
     deadlineAt: Date | null;
     waitingSince: Date | null;
@@ -99,6 +112,7 @@ export interface SchedulerChildTask {
     input: JsonObject;
     skills: string[] | null;
     status: ChildTaskStatus;
+    /** How many times the child's step has started work: once per attempt that reached a worker. */
     attempts: number;
     timeoutSeconds: number;
     result: JsonValue | null;
@@ -116,6 +130,23 @@ export interface SchedulerChildTask {
 
 export interface SchedulerRunWithChildren extends SchedulerRun {
     children: SchedulerChildTask[];
+    /**
+     * Everything the run has spent: its own phases and every child's,
+     * attempts that failed included. Null when nothing was counted.
+     */
+    totalUsage: TokenUsage | null;
+}
+
+/** A run with its children, and what they spent between them. */
+export function withChildren(
+    run: SchedulerRun,
+    children: SchedulerChildTask[]
+): SchedulerRunWithChildren {
+    let total: TokenUsage | null = run.usage;
+    for (const child of children) {
+        if (child.usage) total = addUsage(total, child.usage);
+    }
+    return { ...run, children, totalUsage: total };
 }
 
 /** The stored schedule of a job row; throws when the row does not describe one. */
@@ -210,6 +241,7 @@ export function toRun(row: SchedulerRunRow): SchedulerRun {
         errorCode: row.errorCode,
         errorMessage: row.errorMessage,
         usage: row.usage ?? null,
+        phaseAttempts: row.phaseAttempts,
         startedAt: row.startedAt,
         deadlineAt: row.deadlineAt,
         waitingSince: row.waitingSince,

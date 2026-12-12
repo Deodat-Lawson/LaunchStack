@@ -110,9 +110,10 @@ beforeEach(() => {
 describe("scheduler-run", () => {
     it("listens for run events, per-workspace limited, and stops on a cancel for its run", () => {
         expect(parent.options.id).toBe("scheduler-run");
-        // Two retries a step: enough to ride out a deploy, few enough that a
+        // Retries enough to outlast a worker restart (see below); the work
+        // itself is held to three attempts by the executor.
         // fault which keeps happening does not keep paying for model calls.
-        expect(parent.options.retries).toBe(2);
+        expect(parent.options.retries).toBe(8);
         expect(parent.trigger.event).toBe("scheduler/run.requested");
         expect(parent.options.concurrency).toEqual([
             { key: "event.data.companyId", limit: 4 },
@@ -293,17 +294,54 @@ describe("scheduler-run", () => {
             children: [{ taskId: 501, childKey: "only", waitMs: 1000 }],
         });
         executor.finish.mockResolvedValue({ state: "finished", runId: 41, status: "succeeded" });
-        // Attempts count from zero; with two retries the third is the last.
+        // Attempts count from zero; with eight retries the ninth is the last.
         await parent.handler({
             event: runEvent,
             step: recordingStep(),
             runId: "inngest-run-test-a",
-            attempt: 2,
+            attempt: 8,
         });
         expect(executor.plan).toHaveBeenCalledWith(expect.objectContaining({ lastAttempt: true }));
         expect(executor.finish).toHaveBeenCalledWith(
             expect.objectContaining({ lastAttempt: true })
         );
+    });
+
+    // Durability review X5: the worker was killed 5 s into a call and came
+    // back 157 s later. Inngest counted each try it could not deliver as an
+    // attempt, at 23 s and then 58 s after the crash; with two retries the
+    // run failed `run_failed` once the worker was back, with nothing saved.
+    describe("a worker that cannot be reached for a few minutes", () => {
+        it("is waited for: the tries Inngest could not deliver are not the step's last", async () => {
+            executor.claim.mockResolvedValue(CLAIMED);
+            executor.plan.mockResolvedValue({ state: "finished", runId: 41, status: "succeeded" });
+            // The third try, where the run used to fail: still not the last.
+            for (const attempt of [2, 5, 7]) {
+                executor.plan.mockClear();
+                await parent.handler({
+                    event: runEvent,
+                    step: recordingStep(),
+                    runId: "inngest-run-test-a",
+                    attempt,
+                });
+                expect(executor.plan).toHaveBeenCalledWith(
+                    expect.objectContaining({ lastAttempt: false })
+                );
+            }
+        });
+
+        it("has retries that span more than the outage that failed runs", () => {
+            // Inngest's backoff grows; the observed waits were 23 s, then 35 s.
+            // Counting every later wait as no longer than 35 s gives the
+            // least time the retries can span, and it outlasts the 157 s
+            // outage with room to spare.
+            const observed = [23, 35];
+            const least =
+                observed.reduce((sum, wait) => sum + wait, 0) +
+                (parent.options.retries - observed.length) * observed[observed.length - 1]!;
+            expect(least).toBeGreaterThan(157 + 60);
+            expect(child.options.retries).toBe(parent.options.retries);
+        });
     });
 
     it("counts a workflow with no usage feature of its own as scheduled jobs", async () => {
@@ -360,7 +398,7 @@ describe("scheduler-child-task", () => {
 
     it("is its own function with its own limits, cancelled with its run", () => {
         expect(child.options.id).toBe("scheduler-child-task");
-        expect(child.options.retries).toBe(2);
+        expect(child.options.retries).toBe(8);
         expect(child.trigger.event).toBe("scheduler/child-task.requested");
         expect(child.options.concurrency).toEqual([
             { key: "event.data.companyId", limit: 6 },

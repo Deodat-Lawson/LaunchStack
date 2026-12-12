@@ -21,9 +21,11 @@ CREATE UNIQUE INDEX "distribution_run_results_run_relationship_unique" ON "pdr_a
 CREATE INDEX "distribution_run_results_company_idx" ON "pdr_ai_v2_distribution_run_results" USING btree ("company_id");--> statement-breakpoint
 CREATE INDEX "distribution_run_results_relationship_idx" ON "pdr_ai_v2_distribution_run_results" USING btree ("relationship_id");--> statement-breakpoint
 CREATE INDEX "distribution_run_results_org_idx" ON "pdr_ai_v2_distribution_run_results" USING btree ("org_id");--> statement-breakpoint
--- Research debited twice for one reference before charges were once-only:
--- the later rows keep their amounts but get a reference of their own, so the
--- unique index below can be built. The ledger stays append-only otherwise.
+-- launchstack:allow-dml — research debited twice for one reference comes from
+-- before charges were once-only. The later rows keep their amounts but get a
+-- reference of their own, which token_tx_debit_once_unique below needs before
+-- it can be built; a backfill runs after migrations, too late for that. On a
+-- clean database it changes nothing.
 UPDATE "pdr_ai_v2_token_transactions" t SET "reference_id" = t."reference_id" || ':dup:' || t."id"
 WHERE t."type" = 'debit' AND t."service" = 'distribution_research' AND t."reference_id" IS NOT NULL
   AND EXISTS (

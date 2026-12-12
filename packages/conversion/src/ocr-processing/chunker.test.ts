@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { TextAdapter } from "../document-converter/converters/text-adapter";
-import { chunkDocument, contextHeader, prepareForEmbedding, stripContextHeader } from "./chunker";
+import {
+    chunkDocument,
+    contextHeader,
+    prepareForEmbedding,
+    storedContextHeading,
+    stripContextHeader,
+} from "./chunker";
 import { estimateCounter } from "./tokenizer";
 import type { DocumentChunk, PageContent } from "./types";
 
@@ -56,6 +62,18 @@ describe("contextHeader", () => {
         expect(
             contextHeader({ pageNumber: 1, chunkIndex: 0, totalChunksInPage: 1, isTable: false })
         ).toBeNull();
+    });
+});
+
+describe("storedContextHeading", () => {
+    it("is the last step of a stored chunk's breadcrumb", () => {
+        expect(
+            storedContextHeading("Q3 plan › Infrastructure › Databases\n\nWe run Postgres.")
+        ).toBe("Databases");
+    });
+
+    it("is undefined for a chunk without one", () => {
+        expect(storedContextHeading("We run Postgres.\n\nAnd Redis.")).toBeUndefined();
     });
 });
 

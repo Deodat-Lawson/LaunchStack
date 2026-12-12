@@ -293,7 +293,7 @@ describeDb("Accelerators scoring durability (review A2, A3, X4)", () => {
         expect(await loadAcceleratorRun(member, viewB.id)).toMatchObject({ status: "completed" });
     });
 
-    it("A2: the upsert keeps a row saved after the writing run started", async () => {
+    it("A2: the upsert keeps a row a newer run saved", async () => {
         const companyId = await newCompany("Conditional upsert");
         const assessment = (note: string) => ({
             rubricVersion: FIT_RUBRIC_VERSION,
@@ -315,12 +315,13 @@ describeDb("Accelerators scoring durability (review A2, A3, X4)", () => {
             programHash: "a".repeat(64),
             assessment: assessment(note) as never,
         });
+        // Each run saves with its start as checkedAt; run A started before run B.
         const runAStarted = new Date(Date.now() - 60_000);
         await expect(
-            saveCompanyMatches(companyId, "profile-b", [row("Run B.")], { notBefore: new Date() })
+            saveCompanyMatches(companyId, "profile-b", [row("Run B.")], new Date())
         ).resolves.toEqual([program.id]);
         await expect(
-            saveCompanyMatches(companyId, "profile-a", [row("Run A.")], { notBefore: runAStarted })
+            saveCompanyMatches(companyId, "profile-a", [row("Run A.")], runAStarted)
         ).resolves.toEqual([]);
         expect((await listCompanyMatches(companyId))[program.id]).toMatchObject({
             profileHash: "profile-b",

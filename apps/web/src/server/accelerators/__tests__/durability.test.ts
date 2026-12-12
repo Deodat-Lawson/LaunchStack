@@ -27,23 +27,17 @@ const mockSave = jest.fn(
         _company: bigint,
         profileHash: string,
         results: { programId: string; programHash: string; assessment: unknown }[],
-        options: { notBefore?: Date } = {}
+        checkedAt: Date = new Date()
     ) => {
-        const checkedAt = new Date().toISOString();
         const written: string[] = [];
         for (const result of results) {
+            // The real upsert's fence: a row is replaced only when it is not newer.
             const existing = mockRows.get(result.programId);
-            if (
-                existing &&
-                options.notBefore &&
-                new Date(existing.checkedAt).getTime() >= options.notBefore.getTime()
-            ) {
-                continue;
-            }
+            if (existing && new Date(existing.checkedAt).getTime() > checkedAt.getTime()) continue;
             mockRows.set(result.programId, {
                 profileHash,
                 programHash: result.programHash,
-                checkedAt,
+                checkedAt: checkedAt.toISOString(),
                 assessment: result.assessment,
             });
             written.push(result.programId);
@@ -52,8 +46,12 @@ const mockSave = jest.fn(
     }
 );
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
-    listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
-    listProgramIntelligence: async () => [],
+    listCatalogueByIds: async (ids: string[]) =>
+        ((await mockCatalogue()) as { program: { id: string } }[]).filter(entry =>
+            ids.includes(entry.program.id)
+        ),
+    listProgramIntelligenceByIds: async () => [],
+    listPortfolioFingerprints: async () => new Map(),
     listCompanyMatches: async () => Object.fromEntries(mockRows),
     saveCompanyMatches: (...args: Parameters<typeof mockSave>) => mockSave(...args),
 }));
@@ -74,10 +72,6 @@ jest.mock("~/server/accelerators/access", () => {
 });
 jest.mock("~/server/accelerators/portfolio-evidence", () => ({
     portfolioEvidenceFor: () => () => Promise.resolve({ supported: false }),
-}));
-const mockRunGet = jest.fn();
-jest.mock("~/server/scheduler", () => ({
-    getScheduler: () => ({ runs: { get: (...args: unknown[]) => mockRunGet(...args) } }),
 }));
 const mockStructured = jest.fn();
 jest.mock("~/server/proposals/ports", () => ({
@@ -331,7 +325,7 @@ describe("A3: what one batch costs", () => {
     });
 
     it("a retried attempt of the same run asks only what is still missing", async () => {
-        const startedAt = new Date(Date.now() - 1000);
+        const checkedAt = new Date(Date.now() - 1000);
         model((id, size) => (size > 1 && (id === "p04" || id === "p07") ? offAnchor() : good()));
         const singles = mockStructured.getMockImplementation()!;
         // An unexpected fault in one retry fails the step after the rest were saved.
@@ -339,7 +333,7 @@ describe("A3: what one batch costs", () => {
             if (programsIn(args).join() === "p07") throw new Error("unexpected fault");
             return singles(...args);
         });
-        await expect(scoreProgramBatch(COMPANY, TEN, deps({ startedAt }))).rejects.toThrow(
+        await expect(scoreProgramBatch(COMPANY, TEN, deps({ checkedAt }))).rejects.toThrow(
             "unexpected fault"
         );
         expect(mockStructured).toHaveBeenCalledTimes(3);
@@ -348,7 +342,7 @@ describe("A3: what one batch costs", () => {
         // Inngest retries the step: only p07 is asked, and the batch counts all ten.
         mockStructured.mockClear();
         model(() => good());
-        const score = await scoreProgramBatch(COMPANY, TEN, deps({ startedAt }));
+        const score = await scoreProgramBatch(COMPANY, TEN, deps({ checkedAt }));
         expect(mockStructured.mock.calls.map(call => programsIn(call as unknown[]))).toEqual([
             ["p07"],
         ]);
@@ -470,7 +464,7 @@ describe("A10: a Program that leaves the catalogue mid-run", () => {
     });
 });
 
-describe("A2: a child its run no longer waits for", () => {
+describe("A2: a child its run no longer waits for (the team's signal and checkedAt fence)", () => {
     function childContext(signal: AbortSignal) {
         return workflowContext({
             companyId: COMPANY,
@@ -494,7 +488,6 @@ describe("A2: a child its run no longer waits for", () => {
 
     beforeEach(() => {
         mockCatalogue.mockResolvedValue(catalogueOf(["p00"]));
-        mockRunGet.mockResolvedValue({ status: "waiting_for_children" });
     });
 
     it("an aborted child makes no model call and saves nothing", async () => {
@@ -510,7 +503,7 @@ describe("A2: a child its run no longer waits for", () => {
         expect(mockSave).not.toHaveBeenCalled();
     });
 
-    it("a child aborted while the model answers saves nothing, and hands the call the signal", async () => {
+    it("a child aborted while the model answers saves nothing", async () => {
         const controller = new AbortController();
         model(() => good());
         const valid = mockStructured.getMockImplementation()!;
@@ -523,27 +516,13 @@ describe("A2: a child its run no longer waits for", () => {
             fitScoreWorkflow.runChild!(childContext(controller.signal), task)
         ).rejects.toThrow();
 
-        expect(mockStructured.mock.calls[0]![5]).toEqual({ signal: controller.signal });
-        expect(mockSave).not.toHaveBeenCalled();
-    });
-
-    it("a child whose run has ended saves nothing when its slow answer arrives", async () => {
-        model(() => good());
-        mockRunGet.mockResolvedValue({ status: "failed" });
-
-        const result = await fitScoreWorkflow.runChild!(
-            childContext(new AbortController().signal),
-            task
-        );
-
         expect(mockStructured).toHaveBeenCalledTimes(1);
         expect(mockSave).not.toHaveBeenCalled();
-        expect(result).toMatchObject({ scored: [] });
     });
 
     it("never overwrites a result saved after its run started", async () => {
         model(() => good());
-        const startedAt = new Date(Date.now() - 60_000);
+        const checkedAt = new Date(Date.now() - 60_000);
         mockRows.set("p00", {
             profileHash: "newer-profile",
             programHash: "x",
@@ -551,9 +530,9 @@ describe("A2: a child its run no longer waits for", () => {
             assessment: { from: "run B" },
         });
 
-        const score = await scoreProgramBatch(COMPANY, ["p00"], deps({ startedAt }));
+        const score = await scoreProgramBatch(COMPANY, ["p00"], deps({ checkedAt }));
 
-        expect(mockSave.mock.calls[0]![3]).toEqual({ notBefore: startedAt });
+        expect(mockSave.mock.calls[0]![3]).toBe(checkedAt);
         expect(mockRows.get("p00")!.assessment).toEqual({ from: "run B" });
         expect(score.scored).toEqual([]);
     });

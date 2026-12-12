@@ -40,19 +40,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["homepage"],
-      "form": {
-        "id": "techstars-network-unconfirmed",
-        "status": "unconfirmed",
-        "sourceUrl": "https://apply.techstars.com/",
-        "checkedAt": "2026-10-27T00:25:00.000Z",
-        "supported": false,
-        "limitations": [
-          "apply.techstars.com was retrieved and did not include the application questions in the public HTML. No account was created and nothing was submitted. Fields stay empty and Start Application stays blocked.",
-          "The homepage states $220K and three months for every company. The linked investment-terms page was not opened, and city accelerator pages were not re-checked. Techstars London remains a separate record. No single network deadline is stored."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["homepage"]
     }
   ],
   "schemaVersion": 2

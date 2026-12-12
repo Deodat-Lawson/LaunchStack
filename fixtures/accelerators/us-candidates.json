@@ -63,18 +63,11 @@
     {
       "key": "3-day-startup-3ds",
       "name": "3 Day Startup (3DS)",
-      "aliases": [
-        "3 Day Startup",
-        "3DS"
-      ],
+      "aliases": ["3 Day Startup", "3DS"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Austin, College Station, Houston, San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin, College Station, Houston, San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -99,13 +92,8 @@
       "name": "406 Labs",
       "aliases": [],
       "state": "MT",
-      "cities": [
-        "Bozeman"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Bozeman"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -130,12 +118,8 @@
       "name": "712 Innovations",
       "aliases": [],
       "state": "KS",
-      "cities": [
-        "Topeka"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Topeka"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -161,9 +145,7 @@
       "aliases": [],
       "state": "MT",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -186,18 +168,10 @@
     {
       "key": "a-force-for-social-innovation-propeller",
       "name": "A Force for Social Innovation/Propeller",
-      "aliases": [
-        "A Force for Social Innovation",
-        "Propeller"
-      ],
+      "aliases": ["A Force for Social Innovation", "Propeller"],
       "state": "LA",
-      "cities": [
-        "Propeller"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Propeller"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -220,18 +194,11 @@
     {
       "key": "abilene-laboratories-ablabs",
       "name": "Abilene Laboratories (abLABS)",
-      "aliases": [
-        "Abilene Laboratories",
-        "abLABS"
-      ],
+      "aliases": ["Abilene Laboratories", "abLABS"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Abilene"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Abilene"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -256,12 +223,8 @@
       "name": "ABQid",
       "aliases": [],
       "state": "NM",
-      "cities": [
-        "Albuquerque"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Albuquerque"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -296,19 +259,16 @@
           "website": "https://www.accelerateli.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.accelerateli.org/",
       "applyUrl": null,
       "programId": "accelerate-long-island-hot-spot",
-      "note": "Startup wording on the official site: Accelerate | Long Island Home Programs Events Portfolio Board Resources Apply Contact",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application, startup-program).",
-        "signals": [
-          "application",
-          "startup-program"
-        ]
+        "signals": ["application", "startup-program"]
       }
     },
     {
@@ -317,9 +277,7 @@
       "aliases": [],
       "state": null,
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -345,9 +303,7 @@
       "aliases": [],
       "state": "KY",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -373,12 +329,8 @@
       "aliases": [],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Waco"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Waco"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -404,12 +356,8 @@
       "aliases": [],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -417,11 +365,11 @@
           "website": "https://www.accelerateh2o.org"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.accelerateh2o.org",
       "applyUrl": null,
       "programId": "accelerateh2o",
-      "note": "Startup wording on the official site: Texas Water Infrastructure at Risk from Extreme Weather - accelerateh2o.org Skip to content Home About Blog Harnessing Future H2O: Strategies for",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -434,12 +382,8 @@
       "name": "AccelerateHER™, Inc.",
       "aliases": [],
       "state": "VA",
-      "cities": [
-        "Williamsburg"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Williamsburg"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -465,12 +409,8 @@
       "aliases": [],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Richar dson"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Richar dson"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -496,12 +436,8 @@
       "aliases": [],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Lubbock"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Lubbock"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -526,12 +462,8 @@
       "name": "Accelerator for the Commercialization of Technology",
       "aliases": [],
       "state": "MD",
-      "cities": [
-        "Columbia"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Columbia"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -557,9 +489,7 @@
       "aliases": [],
       "kind": "unknown",
       "state": "OK",
-      "cities": [
-        "Oklahoma City"
-      ],
+      "cities": ["Oklahoma City"],
       "years": [],
       "sources": [
         {
@@ -577,9 +507,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: investment).",
-        "signals": [
-          "investment"
-        ]
+        "signals": ["investment"]
       }
     },
     {
@@ -588,9 +516,7 @@
       "aliases": [],
       "state": "WV",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -613,15 +539,10 @@
     {
       "key": "advanced-functional-fabrics-of-america-affoa",
       "name": "Advanced Functional Fabrics of America (AFFOA)",
-      "aliases": [
-        "Advanced Functional Fabrics of America",
-        "AFFOA"
-      ],
+      "aliases": ["Advanced Functional Fabrics of America", "AFFOA"],
       "state": "MA",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -644,10 +565,7 @@
     {
       "key": "advanced-science-technology-commercialization-center-astecc",
       "name": "Advanced Science & Technology Commercialization Center (ASTeCC)",
-      "aliases": [
-        "Advanced Science & Technology Commercialization Center",
-        "ASTeCC"
-      ],
+      "aliases": ["Advanced Science & Technology Commercialization Center", "ASTeCC"],
       "kind": "university program",
       "state": "KY",
       "cities": [],
@@ -668,9 +586,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -678,12 +594,8 @@
       "name": "Alaska Small Business Incubator, LLC",
       "aliases": [],
       "state": "AK",
-      "cities": [
-        "Homer"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Homer"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -706,10 +618,7 @@
     {
       "key": "albany-college-of-pharmacy-and-health-sciences-amps",
       "name": "Albany College of Pharmacy and Health Sciences (AMPS)",
-      "aliases": [
-        "Albany College of Pharmacy and Health Sciences",
-        "AMPS"
-      ],
+      "aliases": ["Albany College of Pharmacy and Health Sciences", "AMPS"],
       "kind": "university program",
       "state": "NY",
       "cities": [],
@@ -721,35 +630,25 @@
           "website": "https://cbet.acphs.edu/amps/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://cbet.acphs.edu/amps/",
       "applyUrl": null,
       "programId": "albany-college-of-pharmacy-and-health-sciences-amps",
-      "note": "Startup wording on the official site: Incubator - Albany College of Pharmacy and Health Sciences Skip Main Navigation Cookies",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
       "key": "alphalab-gear-alpha-lab",
       "name": "AlphaLab Gear/Alpha Lab",
-      "aliases": [
-        "AlphaLab Gear",
-        "Alpha Lab"
-      ],
+      "aliases": ["AlphaLab Gear", "Alpha Lab"],
       "state": "PA",
-      "cities": [
-        "Pittsburgh"
-      ],
-      "years": [
-        2014,
-        2016
-      ],
+      "cities": ["Pittsburgh"],
+      "years": [2014, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -775,9 +674,7 @@
       "aliases": [],
       "state": "IL",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -802,12 +699,8 @@
       "name": "Arizona Center for Innovation",
       "aliases": [],
       "state": "AZ",
-      "cities": [
-        "Tucson"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Tucson"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -833,9 +726,7 @@
       "aliases": [],
       "state": "NM",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -861,9 +752,7 @@
       "aliases": [],
       "state": "AL",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -889,9 +778,7 @@
       "aliases": [],
       "kind": "incubator",
       "state": "OK",
-      "cities": [
-        "Guymon"
-      ],
+      "cities": ["Guymon"],
       "years": [],
       "sources": [
         {
@@ -918,12 +805,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Plano"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Plano"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -949,12 +832,8 @@
       "aliases": [],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Cor pus Chr isti"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Cor pus Chr isti"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -971,9 +850,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -982,12 +859,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -1004,27 +877,17 @@
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
       "key": "austin-technology-incubator-ati-at-ut-austin",
       "name": "Austin Technology Incubator (ATI) at UT Austin",
-      "aliases": [
-        "Austin Technology Incubator",
-        "ATI",
-        "at UT Austin"
-      ],
+      "aliases": ["Austin Technology Incubator", "ATI", "at UT Austin"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -1041,9 +904,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -1051,12 +912,8 @@
       "name": "Authentically Confederated Tribes of Warm Springs",
       "aliases": [],
       "state": "OR",
-      "cities": [
-        "Portland"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Portland"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1081,12 +938,8 @@
       "name": "Autonomous Alley",
       "aliases": [],
       "state": "ND",
-      "cities": [
-        "Grand Forks"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Grand Forks"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1129,12 +982,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, demo-day, application, startup-program).",
-        "signals": [
-          "accelerator",
-          "demo-day",
-          "application",
-          "startup-program"
-        ]
+        "signals": ["accelerator", "demo-day", "application", "startup-program"]
       },
       "programId": "awesome"
     },
@@ -1144,10 +992,7 @@
       "aliases": [],
       "state": "MI",
       "cities": [],
-      "years": [
-        2021,
-        2025
-      ],
+      "years": [2021, 2025],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1176,12 +1021,8 @@
       "name": "Ben Franklin Techcelerator",
       "aliases": [],
       "state": "PA",
-      "cities": [
-        "Harrisburg"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Harrisburg"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1207,9 +1048,7 @@
       "aliases": [],
       "state": "MD",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1234,12 +1073,8 @@
       "name": "BioAccel",
       "aliases": [],
       "state": "AZ",
-      "cities": [
-        "Phoenix"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Phoenix"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1265,12 +1100,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -1296,9 +1127,7 @@
       "aliases": [],
       "state": "NY",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1324,9 +1153,7 @@
       "aliases": [],
       "state": "TX",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -1352,9 +1179,7 @@
       "aliases": [],
       "state": "MT",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1379,13 +1204,8 @@
       "name": "Bioscience & Technology Business Center",
       "aliases": [],
       "state": "KS",
-      "cities": [
-        "Lawrence"
-      ],
-      "years": [
-        2014,
-        2016
-      ],
+      "cities": ["Lawrence"],
+      "years": [2014, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1411,9 +1231,7 @@
       "aliases": [],
       "state": "MO",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1438,12 +1256,8 @@
       "name": "BioSTL Fundamentals",
       "aliases": [],
       "state": "MO",
-      "cities": [
-        "St. Louis"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["St. Louis"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1466,18 +1280,11 @@
     {
       "key": "biotech-manufacturing-center-of-texas-bmc",
       "name": "Biotech Manufacturing Center of Texas (BMC)",
-      "aliases": [
-        "Biotech Manufacturing Center of Texas",
-        "BMC"
-      ],
+      "aliases": ["Biotech Manufacturing Center of Texas", "BMC"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Athens"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Athens"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -1503,9 +1310,7 @@
       "aliases": [],
       "state": "AR",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -1531,12 +1336,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Flower Mound"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Flower Mound"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -1562,9 +1363,7 @@
       "aliases": [],
       "state": "MA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1589,12 +1388,8 @@
       "name": "BoomStartup Online",
       "aliases": [],
       "state": "UT",
-      "cities": [
-        "Salt Lake City"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Salt Lake City"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1617,18 +1412,11 @@
     {
       "key": "bootstrap-dallas-bsd",
       "name": "Bootstrap Dallas (BSD)",
-      "aliases": [
-        "Bootstrap Dallas",
-        "BSD"
-      ],
+      "aliases": ["Bootstrap Dallas", "BSD"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -1653,12 +1441,8 @@
       "name": "The Brandery",
       "aliases": [],
       "state": "OH",
-      "cities": [
-        "Cincinnati"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Cincinnati"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1683,12 +1467,8 @@
       "name": "Break Fast & Launch",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["San Antonio"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1714,12 +1494,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -1744,12 +1520,8 @@
       "name": "Bridgeworks Enterprise Center",
       "aliases": [],
       "state": "PA",
-      "cities": [
-        "Allentown"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Allentown"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1774,12 +1546,8 @@
       "name": "Bunker Labs",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Chicago"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Chicago"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -1804,13 +1572,8 @@
       "name": "Capital Factory",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015,
-        2021
-      ],
+      "cities": ["Austin"],
+      "years": [2015, 2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1836,9 +1599,7 @@
       "aliases": [],
       "state": "MA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1873,19 +1634,16 @@
           "website": "https://www.albany.edu/innovate518/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.albany.edu/innovate518/",
       "applyUrl": null,
       "programId": "capital-region-innovate-518",
-      "note": "Startup wording on the official site: Innovate 518 | Capital Region Incubator | Startups and Entrepreneurs .full-width-banner { width: 100%; background:",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, application).",
-        "signals": [
-          "accelerator",
-          "application"
-        ]
+        "signals": ["accelerator", "application"]
       }
     },
     {
@@ -1894,9 +1652,7 @@
       "aliases": [],
       "state": "CO",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1922,10 +1678,7 @@
       "aliases": [],
       "state": "AL",
       "cities": [],
-      "years": [
-        2021,
-        2025
-      ],
+      "years": [2021, 2025],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -1955,12 +1708,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -1983,10 +1732,7 @@
     {
       "key": "center-for-agricultural-development-and-entrepreneurship-cade",
       "name": "Center for Agricultural Development and Entrepreneurship, Inc (CADE)",
-      "aliases": [
-        "Center for Agricultural Development and Entrepreneurship, Inc",
-        "CADE"
-      ],
+      "aliases": ["Center for Agricultural Development and Entrepreneurship, Inc", "CADE"],
       "kind": "unknown",
       "state": "NY",
       "cities": [],
@@ -1998,11 +1744,11 @@
           "website": "https://cadefarms.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://cadefarms.org/",
       "applyUrl": null,
       "programId": "center-for-agricultural-development-and-entrepreneurship-cad",
-      "note": "Startup wording on the official site: CADE | Center for Agricultural Development & Entrepreneurship top of page Who We Are About CADE Staff and Board Vision 2050 Reports &",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -2013,19 +1759,11 @@
     {
       "key": "center-for-business-excellence-cbe-of-central-texas",
       "name": "Center for Business Excellence (CBE) of Central Texas",
-      "aliases": [
-        "Center for Business Excellence",
-        "CBE",
-        "of Central Texas"
-      ],
+      "aliases": ["Center for Business Excellence", "CBE", "of Central Texas"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Waco"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Waco"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -2050,12 +1788,8 @@
       "name": "Center for Innovation and Entrepreneurship",
       "aliases": [],
       "state": "NC",
-      "cities": [
-        "Wilmington"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Wilmington"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2078,19 +1812,11 @@
     {
       "key": "center-for-innovation-cfi-at-arlington",
       "name": "Center for Innovation (CFI) at Arlington",
-      "aliases": [
-        "Center for Innovation",
-        "CFI",
-        "at Arlington"
-      ],
+      "aliases": ["Center for Innovation", "CFI", "at Arlington"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Ar lington"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Ar lington"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -2116,12 +1842,8 @@
       "aliases": [],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -2146,12 +1868,8 @@
       "name": "Center for Unique Business Enterprises",
       "aliases": [],
       "state": "NV",
-      "cities": [
-        "Reno"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Reno"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2186,18 +1904,15 @@
           "website": "https://www.cnybac.com/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.cnybac.com/",
       "applyUrl": null,
-      "note": "Startup wording on the official site: Board Members Location Staff Contact Us Resources Resources Mentors and Startup Support Organizations Mentors and Startup Support Organizations Mentor",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, application).",
-        "signals": [
-          "accelerator",
-          "application"
-        ]
+        "signals": ["accelerator", "application"]
       },
       "programId": "central-new-york-biotech-accelerator"
     },
@@ -2207,9 +1922,7 @@
       "aliases": [],
       "kind": "university program",
       "state": "OK",
-      "cities": [
-        "Cushing"
-      ],
+      "cities": ["Cushing"],
       "years": [],
       "sources": [
         {
@@ -2236,9 +1949,7 @@
       "aliases": [],
       "state": "MI",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -2263,12 +1974,8 @@
       "name": "Chef Space",
       "aliases": [],
       "state": "KY",
-      "cities": [
-        "Louisville"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Louisville"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2293,12 +2000,8 @@
       "name": "Cherokee Center for Cultural Art and Technology",
       "aliases": [],
       "state": "NC",
-      "cities": [
-        "Cherokee"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Cherokee"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2323,12 +2026,8 @@
       "name": "Circular Board",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Houston"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2353,12 +2052,8 @@
       "name": "City Startup Labs",
       "aliases": [],
       "state": "NC",
-      "cities": [
-        "Charlotte"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Charlotte"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2384,9 +2079,7 @@
       "aliases": [],
       "state": "MD",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -2412,9 +2105,7 @@
       "aliases": [],
       "state": "IL",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -2434,13 +2125,8 @@
       "name": "CO.LAB",
       "aliases": [],
       "state": "TN",
-      "cities": [
-        "Chattanooga"
-      ],
-      "years": [
-        2015,
-        2021
-      ],
+      "cities": ["Chattanooga"],
+      "years": [2015, 2021],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2469,13 +2155,8 @@
       "name": "Coalition for Queens",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "Long Island City"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Long Island City"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2498,17 +2179,10 @@
     {
       "key": "codetrotters-academy-accelerator",
       "name": "Codetrotters Academy/Accelerator",
-      "aliases": [
-        "Codetrotters Academy",
-        "Accelerator"
-      ],
+      "aliases": ["Codetrotters Academy", "Accelerator"],
       "state": "PR",
-      "cities": [
-        "San Juan"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Juan"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2533,12 +2207,8 @@
       "name": "Cohab",
       "aliases": [],
       "state": "LA",
-      "cities": [
-        "Shreveport"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Shreveport"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2564,9 +2234,7 @@
       "aliases": [],
       "state": "NY",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -2589,18 +2257,11 @@
     {
       "key": "collide-village-accelerator-program-cvap",
       "name": "Collide Village Accelerator Program (CVAP)",
-      "aliases": [
-        "Collide Village Accelerator Program",
-        "CVAP"
-      ],
+      "aliases": ["Collide Village Accelerator Program", "CVAP"],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Addison"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Addison"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -2623,15 +2284,10 @@
     {
       "key": "columbia-river-economic-development-council-credc",
       "name": "Columbia River Economic Development Council (CREDC)",
-      "aliases": [
-        "Columbia River Economic Development Council",
-        "CREDC"
-      ],
+      "aliases": ["Columbia River Economic Development Council", "CREDC"],
       "state": "WA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -2674,9 +2330,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       },
       "programId": null
     },
@@ -2686,9 +2340,7 @@
       "aliases": [],
       "state": "AR",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -2713,12 +2365,8 @@
       "name": "CONNECT",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "San Diego"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["San Diego"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2743,12 +2391,8 @@
       "name": "Coolhouse Labs",
       "aliases": [],
       "state": "MI",
-      "cities": [
-        "Harbor Springs"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Harbor Springs"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2783,11 +2427,11 @@
           "website": "https://www.thetechnologyfarm.com/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.thetechnologyfarm.com/",
       "applyUrl": null,
       "programId": "cornell-food-and-ag",
-      "note": "Startup wording on the official site: Lakes Region’s premier destination for food, beverage, and ag tech innovation, acceleration, and incubation. Our state-of-the-art facilities offer access to the",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -2801,9 +2445,7 @@
       "aliases": [],
       "state": "NY",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -2828,12 +2470,8 @@
       "name": "CPLC Pickle House",
       "aliases": [],
       "state": "AZ",
-      "cities": [
-        "Phoenix"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Phoenix"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2856,18 +2494,10 @@
     {
       "key": "creative-startups-accelerator-creative-startups",
       "name": "Creative Startups Accelerator/Creative Startups",
-      "aliases": [
-        "Creative Startups Accelerator",
-        "Creative Startups"
-      ],
+      "aliases": ["Creative Startups Accelerator", "Creative Startups"],
       "state": "NM",
-      "cities": [
-        "Albuquerque"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Albuquerque"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -2910,10 +2540,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: cohort, application).",
-        "signals": [
-          "cohort",
-          "application"
-        ]
+        "signals": ["cohort", "application"]
       },
       "programId": "csi-tech-incubator"
     },
@@ -2923,9 +2550,7 @@
       "aliases": [],
       "state": "CO",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -2951,9 +2576,7 @@
       "aliases": [],
       "state": "CO",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -2978,12 +2601,8 @@
       "name": "Cumberland Business Incubator",
       "aliases": [],
       "state": "TN",
-      "cities": [
-        "Crossville"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Crossville"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3006,18 +2625,11 @@
     {
       "key": "dallas-entrepreneur-center-dec",
       "name": "The Dallas Entrepreneur Center (DEC)",
-      "aliases": [
-        "The Dallas Entrepreneur Center",
-        "DEC"
-      ],
+      "aliases": ["The Dallas Entrepreneur Center", "DEC"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3034,10 +2646,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, application).",
-        "signals": [
-          "accelerator",
-          "application"
-        ]
+        "signals": ["accelerator", "application"]
       }
     },
     {
@@ -3046,9 +2655,7 @@
       "aliases": [],
       "state": "MN",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -3074,9 +2681,7 @@
       "aliases": [],
       "state": "IN",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -3102,9 +2707,7 @@
       "aliases": [],
       "state": "DE",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -3130,9 +2733,7 @@
       "aliases": [],
       "state": "DE",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -3158,12 +2759,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3188,12 +2785,8 @@
       "name": "Dirt Works Incubator Farm",
       "aliases": [],
       "state": "SC",
-      "cities": [
-        "Charleston"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Charleston"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3219,12 +2812,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Denton"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Denton"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3250,9 +2839,7 @@
       "aliases": [],
       "state": "FL",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -3278,9 +2865,7 @@
       "aliases": [],
       "state": "VA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -3306,9 +2891,7 @@
       "aliases": [],
       "state": "SC",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -3343,17 +2926,15 @@
           "website": "https://www.downstate.edu/research/biotech-incubators/park-incubator.html"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.downstate.edu/research/biotech-incubators/park-incubator.html",
       "applyUrl": null,
-      "note": "Startup wording on the official site: Downstate Biotechnology Incubator - Facilities and Resources | SUNY Downstate Health Sciences University SUNY",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       },
       "programId": "downstate-biotech-incubator-and-biobat"
     },
@@ -3362,12 +2943,8 @@
       "name": "DreamIt Ventures",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Austin"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3393,12 +2970,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3424,9 +2997,7 @@
       "aliases": [],
       "kind": "unknown",
       "state": "OK",
-      "cities": [
-        "Duncan"
-      ],
+      "cities": ["Duncan"],
       "years": [],
       "sources": [
         {
@@ -3450,18 +3021,11 @@
     {
       "key": "e-cluster-at-university-of-texas-pan-american-utpa",
       "name": "E-Cluster at the University of Texas-Pan American (UTPA)",
-      "aliases": [
-        "E-Cluster at the University of Texas-Pan American",
-        "UTPA"
-      ],
+      "aliases": ["E-Cluster at the University of Texas-Pan American", "UTPA"],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Edinbur g"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Edinbur g"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3486,12 +3050,8 @@
       "name": "E2Tech—Environmental & Energy Technology Council of Maine",
       "aliases": [],
       "state": "ME",
-      "cities": [
-        "Portland"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Portland"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3517,9 +3077,7 @@
       "aliases": [],
       "state": "MT",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -3544,12 +3102,8 @@
       "name": "Eastern Foundry",
       "aliases": [],
       "state": "VA",
-      "cities": [
-        "Arlington"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Arlington"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3574,12 +3128,8 @@
       "name": "EatsPlace",
       "aliases": [],
       "state": "DC",
-      "cities": [
-        "Washington"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Washington"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3602,18 +3152,11 @@
     {
       "key": "economic-growth-business-incubator-egbi",
       "name": "Economic Growth Business Incubator (EGBI)",
-      "aliases": [
-        "Economic Growth Business Incubator",
-        "EGBI"
-      ],
+      "aliases": ["Economic Growth Business Incubator", "EGBI"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3621,35 +3164,26 @@
           "website": "https://www.egbi.org"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.egbi.org",
       "applyUrl": null,
       "programId": "economic-growth-business-incubator-egbi",
-      "note": "Startup wording on the official site: EGBI Business Accelerator | Economic Growth Business Incubator (EGBI) (512)928-2594 hello@egbi.org",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator).",
-        "signals": [
-          "accelerator"
-        ]
+        "signals": ["accelerator"]
       }
     },
     {
       "key": "eden-business-incubator-coebi",
       "name": "Eden Business Incubator (COEBI)",
-      "aliases": [
-        "Eden Business Incubator",
-        "COEBI"
-      ],
+      "aliases": ["Eden Business Incubator", "COEBI"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Eden"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Eden"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3674,12 +3208,8 @@
       "name": "Edson Student Entrepreneur Initiative",
       "aliases": [],
       "state": "AZ",
-      "cities": [
-        "Scottsdale"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Scottsdale"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3704,12 +3234,8 @@
       "name": "EforAll",
       "aliases": [],
       "state": "MA",
-      "cities": [
-        "Lowell"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Lowell"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3735,12 +3261,8 @@
       "aliases": [],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3766,9 +3288,7 @@
       "aliases": [],
       "state": "SD",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -3794,9 +3314,7 @@
       "aliases": [],
       "state": "SD",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -3821,12 +3339,8 @@
       "name": "EMERGE powered by Tech Wildcatters",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3852,12 +3366,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3865,18 +3375,16 @@
           "website": "https://www.etibio.com"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.etibio.com",
       "applyUrl": null,
       "programId": "emergent-incubator",
-      "note": "Startup wording on the official site: real-world applications. We offer this knowledge and innovation access to: Start-ups and Inventors seeking capital to grow a new business. Small Businesses seeking",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -3884,12 +3392,8 @@
       "name": "EnterPRize Accelerator",
       "aliases": [],
       "state": "PR",
-      "cities": [
-        "San Juan"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Juan"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3912,18 +3416,11 @@
     {
       "key": "entrepreneur-center-of-central-texas-tec-centex",
       "name": "The Entrepreneur Center of Central Texas (TEC-CenTex)",
-      "aliases": [
-        "The Entrepreneur Center of Central Texas",
-        "TEC-CenTex"
-      ],
+      "aliases": ["The Entrepreneur Center of Central Texas", "TEC-CenTex"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Temple"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Temple"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -3948,12 +3445,8 @@
       "name": "Entrepreneurial Development Center, Inc.",
       "aliases": [],
       "state": "IA",
-      "cities": [
-        "Cedar Rapids"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Cedar Rapids"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -3976,18 +3469,11 @@
     {
       "key": "entrepreneurial-development-cvced",
       "name": "Entrepreneurial Development (CVCED)",
-      "aliases": [
-        "Entrepreneurial Development",
-        "CVCED"
-      ],
+      "aliases": ["Entrepreneurial Development", "CVCED"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "San Angelo"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Angelo"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -4012,12 +3498,8 @@
       "name": "Equita",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "San Francisco"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Francisco"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4069,12 +3551,8 @@
       "name": "Fab Lab ICC",
       "aliases": [],
       "state": "KS",
-      "cities": [
-        "Independence"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Independence"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4099,12 +3577,8 @@
       "name": "Fannin Innovation Studio",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Houston"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4129,12 +3603,8 @@
       "name": "FAST",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "San Francisco"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["San Francisco"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4159,12 +3629,8 @@
       "name": "FastForward",
       "aliases": [],
       "state": "MD",
-      "cities": [
-        "Baltimore"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Baltimore"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4190,9 +3656,7 @@
       "aliases": [],
       "state": "VA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -4217,12 +3681,8 @@
       "name": "First Batch",
       "aliases": [],
       "state": "OH",
-      "cities": [
-        "Cincinnati"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Cincinnati"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4247,14 +3707,8 @@
       "name": "First Flight Venture Center",
       "aliases": [],
       "state": "NC",
-      "cities": [
-        "Durham"
-      ],
-      "years": [
-        2015,
-        2016,
-        2021
-      ],
+      "cities": ["Durham"],
+      "years": [2015, 2016, 2021],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4281,19 +3735,10 @@
     {
       "key": "firstwave-accelerator-tampa-bay-wave",
       "name": "FirstWaVE Accelerator/Tampa Bay WaVE, Inc.",
-      "aliases": [
-        "FirstWaVE Accelerator",
-        "Tampa Bay WaVE, Inc."
-      ],
+      "aliases": ["FirstWaVE Accelerator", "Tampa Bay WaVE, Inc."],
       "state": "FL",
-      "cities": [
-        "Tampa"
-      ],
-      "years": [
-        2015,
-        2016,
-        2021
-      ],
+      "cities": ["Tampa"],
+      "years": [2015, 2016, 2021],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4322,12 +3767,8 @@
       "name": "Flagship Accelerator Program",
       "aliases": [],
       "state": "IN",
-      "cities": [
-        "Anderson"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Anderson"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4353,9 +3794,7 @@
       "aliases": [],
       "state": "FL",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -4378,18 +3817,10 @@
     {
       "key": "focus-inculator-big-accelerator",
       "name": "FOCUS Inculator/BIG Accelerator",
-      "aliases": [
-        "FOCUS Inculator",
-        "BIG Accelerator"
-      ],
+      "aliases": ["FOCUS Inculator", "BIG Accelerator"],
       "state": "GA",
-      "cities": [
-        "Atlanta"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Atlanta"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4412,19 +3843,11 @@
     {
       "key": "food-lab-tfl-ut",
       "name": "The Food Lab (TFL) @ UT",
-      "aliases": [
-        "The Food Lab",
-        "TFL",
-        "@ UT"
-      ],
+      "aliases": ["The Food Lab", "TFL", "@ UT"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -4450,9 +3873,7 @@
       "aliases": [],
       "state": "MA",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -4464,19 +3885,17 @@
           "website": "https://www.tedcnet.com"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.tedcnet.com",
       "applyUrl": null,
       "programId": "forge",
-      "note": "Startup wording on the official site: Business Planning Programs The Power of Real Estate Investing Cash Flow for Entrepreneurs Leading Greenwood Entrepreneurship at Moton The Shoppes on Peoria JW Vann",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-10T04:12:34.000Z",
       "kind": "unknown",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -4485,9 +3904,7 @@
       "aliases": [],
       "state": "TN",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -4539,12 +3956,8 @@
       "name": "Fraunhofer TechBridge",
       "aliases": [],
       "state": "MA",
-      "cities": [
-        "Boston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Boston"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4570,9 +3983,7 @@
       "aliases": [],
       "state": "MD",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -4597,12 +4008,8 @@
       "name": "Fresh Future Farm, Inc.",
       "aliases": [],
       "state": "SC",
-      "cities": [
-        "North Charleston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["North Charleston"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4627,12 +4034,8 @@
       "name": "Fulton-Carroll Center",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Chicago"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Chicago"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4658,9 +4061,7 @@
       "aliases": [],
       "state": "WI",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -4680,13 +4081,8 @@
       "name": "Good Food Business Accelerator Incubator without Walls",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Chicago"
-      ],
-      "years": [
-        2014,
-        2016
-      ],
+      "cities": ["Chicago"],
+      "years": [2014, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4712,9 +4108,7 @@
       "aliases": [],
       "kind": "incubator",
       "state": "OK",
-      "cities": [
-        "Tulsa"
-      ],
+      "cities": ["Tulsa"],
       "years": [],
       "sources": [
         {
@@ -4732,9 +4126,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator).",
-        "signals": [
-          "accelerator"
-        ]
+        "signals": ["accelerator"]
       }
     },
     {
@@ -4743,9 +4135,7 @@
       "aliases": [],
       "kind": "university program",
       "state": "OK",
-      "cities": [
-        "Lawton"
-      ],
+      "cities": ["Lawton"],
       "years": [],
       "sources": [
         {
@@ -4771,12 +4161,8 @@
       "name": "Great Turning Advisors Social Business Accelerator",
       "aliases": [],
       "state": "NJ",
-      "cities": [
-        "Ironia"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Ironia"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4802,12 +4188,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -4833,12 +4215,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -4863,12 +4241,8 @@
       "name": "Greentown Labs",
       "aliases": [],
       "state": "MA",
-      "cities": [
-        "Somerville"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Somerville"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4888,12 +4262,8 @@
       "name": "Greenville Chamber Minority Business Accelerator Program",
       "aliases": [],
       "state": "SC",
-      "cities": [
-        "Greenville"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Greenville"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4916,10 +4286,7 @@
     {
       "key": "griffiss-institute-certified-business-incubator-gi",
       "name": "Griffiss Institute Certified Business Incubator (GI)",
-      "aliases": [
-        "Griffiss Institute Certified Business Incubator",
-        "GI"
-      ],
+      "aliases": ["Griffiss Institute Certified Business Incubator", "GI"],
       "kind": "incubator",
       "state": "NY",
       "cities": [],
@@ -4931,18 +4298,15 @@
           "website": "https://www.griffissinstitute.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.griffissinstitute.org/",
       "applyUrl": null,
-      "note": "Startup wording on the official site: next generation of STEM talent, disruptive technologies, and mission-driven startups to strengthen U.S. national security and expand economic opportunity for our",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, application).",
-        "signals": [
-          "accelerator",
-          "application"
-        ]
+        "signals": ["accelerator", "application"]
       },
       "programId": "griffiss-institute-certified-business-incubator-gi"
     },
@@ -4951,14 +4315,8 @@
       "name": "GVS Transmedia Accelerator",
       "aliases": [],
       "state": "HI",
-      "cities": [
-        "Kailua-Kona"
-      ],
-      "years": [
-        2014,
-        2015,
-        2016
-      ],
+      "cities": ["Kailua-Kona"],
+      "years": [2014, 2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -4983,12 +4341,8 @@
       "name": "Halcyon Incubator",
       "aliases": [],
       "state": "DC",
-      "cities": [
-        "Washington"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Washington"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5013,12 +4367,8 @@
       "name": "Hannah Grimes Center",
       "aliases": [],
       "state": "NH",
-      "cities": [
-        "Keene"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Keene"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5043,12 +4393,8 @@
       "name": "Harlem Biospace",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "New York"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["New York"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5074,9 +4420,7 @@
       "aliases": [],
       "state": "HI",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -5102,9 +4446,7 @@
       "aliases": [],
       "state": "CT",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -5127,18 +4469,11 @@
     {
       "key": "hbdi",
       "name": "Inc. (HBDI)",
-      "aliases": [
-        "Inc.",
-        "HBDI"
-      ],
+      "aliases": ["Inc.", "HBDI"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -5163,13 +4498,8 @@
       "name": "Health Wildcatters",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015,
-        2021
-      ],
+      "cities": ["Dallas"],
+      "years": [2015, 2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -5190,12 +4520,7 @@
       "vetting": {
         "decision": "accept",
         "reason": "Accelerator signals: accelerator, investment, application, startup-program.",
-        "signals": [
-          "accelerator",
-          "investment",
-          "application",
-          "startup-program"
-        ]
+        "signals": ["accelerator", "investment", "application", "startup-program"]
       },
       "programId": "health-wildcatters"
     },
@@ -5204,13 +4529,8 @@
       "name": "Hera Labs",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "San Diego"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["San Diego"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5235,12 +4555,8 @@
       "name": "Ho’okahua Capacity-Building Accelerator",
       "aliases": [],
       "state": "HI",
-      "cities": [
-        "Waimanalo"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Waimanalo"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5266,9 +4582,7 @@
       "aliases": [],
       "state": "DE",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -5291,18 +4605,11 @@
     {
       "key": "houston-arts-alliance-haa",
       "name": "Houston Arts Alliance (HAA)",
-      "aliases": [
-        "Houston Arts Alliance",
-        "HAA"
-      ],
+      "aliases": ["Houston Arts Alliance", "HAA"],
       "kind": "support organisation",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -5325,18 +4632,11 @@
     {
       "key": "houston-technology-center-htc",
       "name": "Houston Technology Center (HTC)",
-      "aliases": [
-        "Houston Technology Center",
-        "HTC"
-      ],
+      "aliases": ["Houston Technology Center", "HTC"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -5358,10 +4658,7 @@
     {
       "key": "hub-for-innovation-and-entrepreneurship-nycrin",
       "name": "Hub for Innovation and Entrepreneurship (NYCRIN)",
-      "aliases": [
-        "Hub for Innovation and Entrepreneurship",
-        "NYCRIN"
-      ],
+      "aliases": ["Hub for Innovation and Entrepreneurship", "NYCRIN"],
       "kind": "unknown",
       "state": "NY",
       "cities": [],
@@ -5373,11 +4670,11 @@
           "website": "https://www.nycinnovationhotspot.org"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.nycinnovationhotspot.org",
       "applyUrl": null,
       "programId": "hub-for-innovation-and-entrepreneurship-nycrin",
-      "note": "Startup wording on the official site: to sponsors and other industry partners, and by supporting formation of new start-up companies. The TCO facilitates transfer of CUNY innovations to industry by",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -5391,12 +4688,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "El Paso"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["El Paso"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -5412,10 +4705,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: application, startup-program).",
-        "signals": [
-          "application",
-          "startup-program"
-        ]
+        "signals": ["application", "startup-program"]
       },
       "programId": "hub-of-human-innovation"
     },
@@ -5443,26 +4733,17 @@
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
       "key": "huntsville-area-technology-and-business-complex-ha-tch",
       "name": "The Huntsville Area Technology and Business Complex (HA/tch)",
-      "aliases": [
-        "The Huntsville Area Technology and Business Complex",
-        "HA/tch"
-      ],
+      "aliases": ["The Huntsville Area Technology and Business Complex", "HA/tch"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Huntsville"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Huntsville"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -5487,12 +4768,8 @@
       "name": "I-Start",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Champaign"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Champaign"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5518,9 +4795,7 @@
       "aliases": [],
       "state": "ID",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -5543,18 +4818,11 @@
     {
       "key": "idea-finishing-school-ifs",
       "name": "Idea Finishing School (IFS)",
-      "aliases": [
-        "Idea Finishing School",
-        "IFS"
-      ],
+      "aliases": ["Idea Finishing School", "IFS"],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -5579,12 +4847,8 @@
       "name": "IDEA Food Accelerator",
       "aliases": [],
       "state": "PA",
-      "cities": [
-        "Reading"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Reading"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5609,12 +4873,8 @@
       "name": "Idea Village",
       "aliases": [],
       "state": "LA",
-      "cities": [
-        "New Orleans"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["New Orleans"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5637,18 +4897,11 @@
     {
       "key": "idea-works-fw-fort-worth",
       "name": "IDEA Works FW (Fort Worth)",
-      "aliases": [
-        "IDEA Works FW",
-        "Fort Worth"
-      ],
+      "aliases": ["IDEA Works FW", "Fort Worth"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Fort Wor th"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Fort Wor th"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -5656,27 +4909,22 @@
           "website": "http://ideaworksfw.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "http://ideaworksfw.org/",
       "applyUrl": null,
       "programId": "idea-works-fw-fort-worth",
-      "note": "Startup wording on the official site: IDEA Works FW is a Multi-Industry Incubator in Fort Worth Start Small. THINK BIG. About Member Profiles Support The Cause",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
       "key": "ideahub-hofstra-university",
       "name": "ideaHUb / Hofstra University",
-      "aliases": [
-        "ideaHUb",
-        "Hofstra University"
-      ],
+      "aliases": ["ideaHUb", "Hofstra University"],
       "kind": "university program",
       "state": "NY",
       "cities": [],
@@ -5688,18 +4936,16 @@
           "website": "https://www.hofstra.edu/academics/entrepreneurship/ideahub.html"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.hofstra.edu/academics/entrepreneurship/ideahub.html",
       "applyUrl": null,
       "programId": "ideahub-hofstra-university",
-      "note": "Startup wording on the official site: Apply News Events Athletics Alumni MyHofstra Give INSTITUTE OF INNOVATION AND ENTREPRENEURSHIP IDEAHUB Home Research Centers and Institutes Institute of Innovation and",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Coworking space that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -5707,12 +4953,8 @@
       "name": "IGNITE Community Accelerator",
       "aliases": [],
       "state": "NM",
-      "cities": [
-        "Albuquerque"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Albuquerque"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5737,12 +4979,8 @@
       "name": "Ignite Northwest",
       "aliases": [],
       "state": "WA",
-      "cities": [
-        "Spokane"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Spokane"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5767,12 +5005,8 @@
       "name": "Impact Engine",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Chicago"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Chicago"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5797,12 +5031,8 @@
       "name": "Impact Hub Oakland",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "Oakland"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Oakland"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5827,12 +5057,8 @@
       "name": "InciteHealth",
       "aliases": [],
       "state": "MA",
-      "cities": [
-        "Boston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Boston"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5876,9 +5102,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator).",
-        "signals": [
-          "accelerator"
-        ]
+        "signals": ["accelerator"]
       }
     },
     {
@@ -5887,12 +5111,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -5909,9 +5129,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -5919,12 +5137,8 @@
       "name": "Inge’s Place",
       "aliases": [],
       "state": "MI",
-      "cities": [
-        "Battle Creek"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Battle Creek"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -5950,9 +5164,7 @@
       "aliases": [],
       "state": "MD",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -5977,12 +5189,8 @@
       "name": "Innosphere",
       "aliases": [],
       "state": "CO",
-      "cities": [
-        "Fort Collins"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Fort Collins"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6008,9 +5216,7 @@
       "aliases": [],
       "state": "MS",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6033,18 +5239,11 @@
     {
       "key": "innovation-greenhouse-at-university-of-north-texas-unt",
       "name": "Innovation Greenhouse at the University of North Texas (UNT)",
-      "aliases": [
-        "Innovation Greenhouse at the University of North Texas",
-        "UNT"
-      ],
+      "aliases": ["Innovation Greenhouse at the University of North Texas", "UNT"],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Denton"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Denton"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -6097,9 +5296,7 @@
       "aliases": [],
       "state": "AL",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6122,18 +5319,11 @@
     {
       "key": "innovation-underground-iu",
       "name": "Innovation Underground (IU)",
-      "aliases": [
-        "Innovation Underground",
-        "IU"
-      ],
+      "aliases": ["Innovation Underground", "IU"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Bryan"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Bryan"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -6159,9 +5349,7 @@
       "aliases": [],
       "state": "PA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6204,11 +5392,7 @@
       "vetting": {
         "decision": "accept",
         "reason": "Accelerator signals: accelerator, cohort, application.",
-        "signals": [
-          "accelerator",
-          "cohort",
-          "application"
-        ]
+        "signals": ["accelerator", "cohort", "application"]
       },
       "programId": "inspyre-innovation-hub"
     },
@@ -6218,9 +5402,7 @@
       "aliases": [],
       "state": "NJ",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6246,9 +5428,7 @@
       "aliases": [],
       "state": "KY",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6274,9 +5454,7 @@
       "aliases": [],
       "state": "GA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6301,13 +5479,8 @@
       "name": "Iowa Startup Accelerator",
       "aliases": [],
       "state": "IA",
-      "cities": [
-        "Cedar Rapids"
-      ],
-      "years": [
-        2014,
-        2015
-      ],
+      "cities": ["Cedar Rapids"],
+      "years": [2014, 2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6332,12 +5505,8 @@
       "name": "James E. Hogge Technology and Entrepreneurial Center",
       "aliases": [],
       "state": "ID",
-      "cities": [
-        "Nampa"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Nampa"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6362,12 +5531,8 @@
       "name": "Jefferson Education Accelerator",
       "aliases": [],
       "state": "VA",
-      "cities": [
-        "Arlington"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Arlington"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6390,19 +5555,11 @@
     {
       "key": "jon-brumley-texas-venture-labs-tvl-accelerator-at-ut-austin",
       "name": "Jon Brumley Texas Venture Labs (TVL) Accelerator at UT Austin",
-      "aliases": [
-        "Jon Brumley Texas Venture Labs",
-        "TVL",
-        "Accelerator at UT Austin"
-      ],
+      "aliases": ["Jon Brumley Texas Venture Labs", "TVL", "Accelerator at UT Austin"],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -6427,12 +5584,8 @@
       "name": "Jump Start Incubator",
       "aliases": [],
       "state": "PA",
-      "cities": [
-        "Reading"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Reading"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6457,12 +5610,8 @@
       "name": "Jumpstart Foundry",
       "aliases": [],
       "state": "TN",
-      "cities": [
-        "Nashville"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Nashville"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6488,9 +5637,7 @@
       "aliases": [],
       "state": "MO",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -6513,15 +5660,10 @@
     {
       "key": "kentucky-science-and-technology-kstc",
       "name": "Kentucky Science and Technology Corporation (KSTC)",
-      "aliases": [
-        "Kentucky Science and Technology Corporation",
-        "KSTC"
-      ],
+      "aliases": ["Kentucky Science and Technology Corporation", "KSTC"],
       "state": "KY",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6574,9 +5716,7 @@
       "aliases": [],
       "state": "NC",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6601,12 +5741,8 @@
       "name": "KiiLN—Keystone for Incubating Innovation in Life Sciences Network",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "New York"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["New York"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6632,12 +5768,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -6659,18 +5791,11 @@
     {
       "key": "knowledge-for-success-kfs",
       "name": "Knowledge for Success (KFS)",
-      "aliases": [
-        "Knowledge for Success",
-        "KFS"
-      ],
+      "aliases": ["Knowledge for Success", "KFS"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Fort Wor th"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Fort Wor th"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -6696,9 +5821,7 @@
       "aliases": [],
       "state": "NY",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6710,19 +5833,17 @@
           "website": "https://southerntierincubator.com/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://southerntierincubator.com/",
       "applyUrl": null,
       "programId": "koffman-southern-tier-incubator",
-      "note": "Startup wording on the official site: Home Page | Koffman Incubator | Binghamton N.Y. Skip to content About About Our Team Koffman Staff Program",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-10T04:12:34.000Z",
       "kind": "incubator",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: accelerator).",
-        "signals": [
-          "accelerator"
-        ]
+        "signals": ["accelerator"]
       }
     },
     {
@@ -6731,9 +5852,7 @@
       "aliases": [],
       "state": "KS",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -6758,12 +5877,8 @@
       "name": "La Cocina’s Business Incubator Program",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "San Diego"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["San Diego"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6788,12 +5903,8 @@
       "name": "Lansing PROTO",
       "aliases": [],
       "state": "MI",
-      "cities": [
-        "Lansing"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Lansing"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6818,13 +5929,8 @@
       "name": "Launch Alaska",
       "aliases": [],
       "state": "AK",
-      "cities": [
-        "Anchorage"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Anchorage"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6849,12 +5955,8 @@
       "name": "Launch Box Growth Accelerator",
       "aliases": [],
       "state": "WI",
-      "cities": [
-        "Kenosha"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Kenosha"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6879,12 +5981,8 @@
       "name": "Launch Chattanooga",
       "aliases": [],
       "state": "TN",
-      "cities": [
-        "Chattanooga"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Chattanooga"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6907,19 +6005,11 @@
     {
       "key": "launch-innovative-business-accelerator-iba-at-baylor-university",
       "name": "LAUNCH Innovative Business Accelerator (IBA) at Baylor University",
-      "aliases": [
-        "LAUNCH Innovative Business Accelerator",
-        "IBA",
-        "at Baylor University"
-      ],
+      "aliases": ["LAUNCH Innovative Business Accelerator", "IBA", "at Baylor University"],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Waco"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Waco"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -6944,12 +6034,8 @@
       "name": "Launch Pad",
       "aliases": [],
       "state": "DC",
-      "cities": [
-        "Washington"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Washington"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -6975,9 +6061,7 @@
       "aliases": [],
       "state": "TN",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -7002,12 +6086,8 @@
       "name": "Launch TN",
       "aliases": [],
       "state": "TN",
-      "cities": [
-        "Chattanooga"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Chattanooga"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7032,12 +6112,8 @@
       "name": "LaunchPad for Impact",
       "aliases": [],
       "state": "CT",
-      "cities": [
-        "Hartford"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Hartford"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7062,12 +6138,8 @@
       "name": "LaunchTN Network",
       "aliases": [],
       "state": "TN",
-      "cities": [
-        "Nashville"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Nashville"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7093,9 +6165,7 @@
       "aliases": [],
       "state": "MN",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -7121,9 +6191,7 @@
       "aliases": [],
       "state": "WA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -7158,18 +6226,15 @@
           "website": "https://LifeSciKY.com"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://LifeSciKY.com",
       "applyUrl": null,
-      "note": "Startup wording on the official site: innovation, or exploring a future in science — LifeSciKY is built for you. For Founders Start & Scale Your Company Start and scale your company Access fully equipped",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application, startup-program).",
-        "signals": [
-          "application",
-          "startup-program"
-        ]
+        "signals": ["application", "startup-program"]
       },
       "programId": "lifesciky"
     },
@@ -7178,12 +6243,8 @@
       "name": "Lighthouse",
       "aliases": [],
       "state": "VA",
-      "cities": [
-        "Richmond"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Richmond"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7209,9 +6270,7 @@
       "aliases": [],
       "state": "PA",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -7234,15 +6293,10 @@
     {
       "key": "lindenwood-university-iten",
       "name": "Lindenwood University (ITEN)",
-      "aliases": [
-        "Lindenwood University",
-        "ITEN"
-      ],
+      "aliases": ["Lindenwood University", "ITEN"],
       "state": "MO",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -7268,9 +6322,7 @@
       "aliases": [],
       "kind": "unknown",
       "state": "OK",
-      "cities": [
-        "Sand Springs"
-      ],
+      "cities": ["Sand Springs"],
       "years": [],
       "sources": [
         {
@@ -7287,9 +6339,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       },
       "programId": "link"
     },
@@ -7298,12 +6348,8 @@
       "name": "Live Work Unit Accelerator",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7328,12 +6374,8 @@
       "name": "Local First Delta Spark",
       "aliases": [],
       "state": "AR",
-      "cities": [
-        "Little Rock"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Little Rock"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7358,13 +6400,8 @@
       "name": "Local Works",
       "aliases": [],
       "state": "SC",
-      "cities": [
-        "Charleston"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Charleston"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7390,9 +6427,7 @@
       "aliases": [],
       "state": "CA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -7418,12 +6453,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -7446,18 +6477,10 @@
     {
       "key": "los-angeles-cleantech-incubator-laci",
       "name": "Los Angeles Cleantech Incubator (LACI)",
-      "aliases": [
-        "Los Angeles Cleantech Incubator",
-        "LACI"
-      ],
+      "aliases": ["Los Angeles Cleantech Incubator", "LACI"],
       "state": "CA",
-      "cities": [
-        "Los Angeles"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Los Angeles"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7482,12 +6505,8 @@
       "name": "LVL1, Inc.",
       "aliases": [],
       "state": "KY",
-      "cities": [
-        "Louisville"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Louisville"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7539,12 +6558,8 @@
       "name": "Maine Center for Entrepreneurial Development",
       "aliases": [],
       "state": "ME",
-      "cities": [
-        "Portland"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Portland"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7569,12 +6584,8 @@
       "name": "Makervillage",
       "aliases": [],
       "state": "GA",
-      "cities": [
-        "Rome"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Rome"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7599,12 +6610,8 @@
       "name": "Manos Accelerator",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "San Jose"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Jose"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7629,13 +6636,8 @@
       "name": "Manufacture New York",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "Brooklyn"
-      ],
-      "years": [
-        2014,
-        2015
-      ],
+      "cities": ["Brooklyn"],
+      "years": [2014, 2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7660,12 +6662,8 @@
       "name": "Manufacturing Diversity Institute",
       "aliases": [],
       "state": "WI",
-      "cities": [
-        "Milwaukee"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Milwaukee"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7690,12 +6688,8 @@
       "name": "Massachusetts Biomedical Initiatives",
       "aliases": [],
       "state": "MA",
-      "cities": [
-        "Worcester"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Worcester"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7723,13 +6717,8 @@
         "Maui Food Industry X-celerator"
       ],
       "state": "HI",
-      "cities": [
-        "Kahului"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Kahului"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7755,9 +6744,7 @@
       "aliases": [],
       "state": "LA",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -7780,19 +6767,11 @@
     {
       "key": "mca2-creative-incubator-mca2-in-mcallen",
       "name": "The McA2 Creative Incubator (McA2) in McAllen",
-      "aliases": [
-        "The McA2 Creative Incubator",
-        "McA2",
-        "in McAllen"
-      ],
+      "aliases": ["The McA2 Creative Incubator", "McA2", "in McAllen"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "McAllen"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["McAllen"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -7817,12 +6796,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -7847,12 +6822,8 @@
       "name": "MedTech Innovator",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "Los Angeles"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Los Angeles"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7878,12 +6849,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -7908,13 +6875,8 @@
       "name": "MergeLane",
       "aliases": [],
       "state": "CO",
-      "cities": [
-        "Boulder"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Boulder"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7940,9 +6902,7 @@
       "aliases": [],
       "kind": "university program",
       "state": "OK",
-      "cities": [
-        "Guthrie"
-      ],
+      "cities": ["Guthrie"],
       "years": [],
       "sources": [
         {
@@ -7951,11 +6911,11 @@
           "website": "https://www.meridiantech.edu"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.meridiantech.edu",
       "applyUrl": null,
       "programId": "meridian-technology-center-peak",
-      "note": "Startup wording on the official site: Industry Training Computer Training Industrial Training Health Care Training Entrepreneurial Services Startups start here Programs and Classes Clients About Meridian",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -7968,12 +6928,8 @@
       "name": "Mess Hall",
       "aliases": [],
       "state": "DC",
-      "cities": [
-        "Washington"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Washington"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -7996,19 +6952,11 @@
     {
       "key": "microsoft-technology-center-mtc-dallas-houston",
       "name": "Microsoft Technology Center (MTC): Dallas & Houston",
-      "aliases": [
-        "Microsoft Technology Center",
-        "MTC",
-        ": Dallas & Houston"
-      ],
+      "aliases": ["Microsoft Technology Center", "MTC", ": Dallas & Houston"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Ir ving (Dallas) & Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Ir ving (Dallas) & Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -8031,19 +6979,11 @@
     {
       "key": "midland-hispanic-chamber-of-commerce-mhcc-business-incubator",
       "name": "Midland Hispanic Chamber of Commerce (MHCC) Business Incubator",
-      "aliases": [
-        "Midland Hispanic Chamber of Commerce",
-        "MHCC",
-        "Business Incubator"
-      ],
+      "aliases": ["Midland Hispanic Chamber of Commerce", "MHCC", "Business Incubator"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Midland"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Midland"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -8068,12 +7008,8 @@
       "name": "Mill",
       "aliases": [],
       "state": "NV",
-      "cities": [
-        "Las Vegas"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Las Vegas"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8098,12 +7034,8 @@
       "name": "Minority Venture Partners Accelerator",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "New York"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["New York"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8126,19 +7058,11 @@
     {
       "key": "mit-enterprise-forum-mitef-of-texas",
       "name": "MIT Enterprise Forum (MITEF) of Texas",
-      "aliases": [
-        "MIT Enterprise Forum",
-        "MITEF",
-        "of Texas"
-      ],
+      "aliases": ["MIT Enterprise Forum", "MITEF", "of Texas"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -8154,9 +7078,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       },
       "programId": null
     },
@@ -8193,9 +7115,7 @@
       "aliases": [],
       "state": "MT",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -8220,12 +7140,8 @@
       "name": "Mortar",
       "aliases": [],
       "state": "OH",
-      "cities": [
-        "Cincinnati"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Cincinnati"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8248,20 +7164,11 @@
     {
       "key": "mountain-view-college-mvc-business-incubator-program",
       "name": "Mountain View College (MVC) Business Incubator Program",
-      "aliases": [
-        "Mountain View College",
-        "MVC",
-        "Business Incubator Program"
-      ],
+      "aliases": ["Mountain View College", "MVC", "Business Incubator Program"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Dallas",
-        "Silsbee"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas", "Silsbee"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -8287,9 +7194,7 @@
       "aliases": [],
       "state": "MN",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -8312,19 +7217,10 @@
     {
       "key": "mystartupxx-mystartupxx-at-university-of-california-san-diego",
       "name": "mystartupXX/mystartupxx at University of California, San Diego",
-      "aliases": [
-        "mystartupXX",
-        "mystartupxx at University of California, San Diego"
-      ],
+      "aliases": ["mystartupXX", "mystartupxx at University of California, San Diego"],
       "state": "CA",
-      "cities": [
-        "La Jolla"
-      ],
-      "years": [
-        2014,
-        2015,
-        2016
-      ],
+      "cities": ["La Jolla"],
+      "years": [2014, 2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8350,12 +7246,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -8380,12 +7272,8 @@
       "name": "Native American Business Incubator Network",
       "aliases": [],
       "state": "AZ",
-      "cities": [
-        "Flagstaff"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Flagstaff"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8408,18 +7296,10 @@
     {
       "key": "native-entrepreneur-in-residence-program-native-entrepreneur-in-residence",
       "name": "Native Entrepreneur in Residence Program/Native Entrepreneur in Residence",
-      "aliases": [
-        "Native Entrepreneur in Residence Program",
-        "Native Entrepreneur in Residence"
-      ],
+      "aliases": ["Native Entrepreneur in Residence Program", "Native Entrepreneur in Residence"],
       "state": "NM",
-      "cities": [
-        "Albuquerque"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Albuquerque"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8444,12 +7324,8 @@
       "name": "Neo Lab: Fast Track to Inclusiveness",
       "aliases": [],
       "state": "PA",
-      "cities": [
-        "Pittsburgh"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Pittsburgh"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8474,12 +7350,8 @@
       "name": "NEON Business Incubator",
       "aliases": [],
       "state": "MN",
-      "cities": [
-        "Minneapolis"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Minneapolis"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8504,12 +7376,8 @@
       "name": "NeuroLaunch",
       "aliases": [],
       "state": "GA",
-      "cities": [
-        "Atlanta"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Atlanta"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8534,12 +7402,8 @@
       "name": "New Biz Launchpad",
       "aliases": [],
       "state": "WV",
-      "cities": [
-        "Wardensville"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Wardensville"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8562,15 +7426,10 @@
     {
       "key": "new-bohemian-innovation-collaborative-newboco",
       "name": "The New Bohemian Innovation Collaborative (NewBoCo)",
-      "aliases": [
-        "The New Bohemian Innovation Collaborative",
-        "NewBoCo"
-      ],
+      "aliases": ["The New Bohemian Innovation Collaborative", "NewBoCo"],
       "state": "IA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -8595,12 +7454,8 @@
       "name": "New England Pediatric Device Consortium",
       "aliases": [],
       "state": "NH",
-      "cities": [
-        "Lebanon"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Lebanon"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8626,10 +7481,7 @@
       "aliases": [],
       "state": "NJ",
       "cities": [],
-      "years": [
-        2021,
-        2025
-      ],
+      "years": [2021, 2025],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -8659,9 +7511,7 @@
       "aliases": [],
       "state": "NM",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -8687,9 +7537,7 @@
       "aliases": [],
       "state": "NM",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -8714,12 +7562,8 @@
       "name": "New Orleans BioInnovation Center",
       "aliases": [],
       "state": "LA",
-      "cities": [
-        "New Orleans"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["New Orleans"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8762,11 +7606,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, application, startup-program).",
-        "signals": [
-          "accelerator",
-          "application",
-          "startup-program"
-        ]
+        "signals": ["accelerator", "application", "startup-program"]
       },
       "programId": "new-paltz-venture-hub-hot-spot"
     },
@@ -8776,9 +7616,7 @@
       "aliases": [],
       "state": "WV",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -8822,26 +7660,16 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, application).",
-        "signals": [
-          "accelerator",
-          "application"
-        ]
+        "signals": ["accelerator", "application"]
       }
     },
     {
       "key": "newschools-ignite-wested-research-partnership",
       "name": "NewSchools Ignite/WestEd Research Partnership",
-      "aliases": [
-        "NewSchools Ignite",
-        "WestEd Research Partnership"
-      ],
+      "aliases": ["NewSchools Ignite", "WestEd Research Partnership"],
       "state": "CA",
-      "cities": [
-        "Redwood City"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Redwood City"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8884,12 +7712,7 @@
       "vetting": {
         "decision": "accept",
         "reason": "Accelerator signals: accelerator, cohort, application, startup-program.",
-        "signals": [
-          "accelerator",
-          "cohort",
-          "application",
-          "startup-program"
-        ]
+        "signals": ["accelerator", "cohort", "application", "startup-program"]
       },
       "programId": "nextcorps"
     },
@@ -8898,12 +7721,8 @@
       "name": "NextEnergy",
       "aliases": [],
       "state": "MI",
-      "cities": [
-        "Detroit"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Detroit"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -8929,12 +7748,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -8960,9 +7775,7 @@
       "aliases": [],
       "state": "LA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -8997,18 +7810,16 @@
           "website": "http://cob.nku.edu/inkubator.html"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "http://cob.nku.edu/inkubator.html",
       "applyUrl": null,
       "programId": "nku-inkubator",
-      "note": "Startup wording on the official site: Sports Business & Construction Management Centers Center for Innovation and Entrepreneurship Center for Economic Analysis and Development Alternative Dispute Resolution",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -9017,9 +7828,7 @@
       "aliases": [],
       "state": "WA",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -9044,12 +7853,8 @@
       "name": "North Shore InnoVentures, Inc.",
       "aliases": [],
       "state": "MA",
-      "cities": [
-        "Beverly"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Beverly"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -9072,18 +7877,11 @@
     {
       "key": "north-texas-enterprise-center-for-technology-ntec",
       "name": "North Texas Enterprise Center for Technology (NTEC)",
-      "aliases": [
-        "North Texas Enterprise Center for Technology",
-        "NTEC"
-      ],
+      "aliases": ["North Texas Enterprise Center for Technology", "NTEC"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Fr isco"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Fr isco"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -9091,19 +7889,16 @@
           "website": "https://www.ntec-inc.org"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.ntec-inc.org",
       "applyUrl": null,
       "programId": "north-texas-enterprise-center-for-technology-ntec",
-      "note": "Startup wording on the official site: Effective March 1, 2017 Launch Pad City will assume management of Frisco's entrepreneurship center. Read More NTEC | North Texas Enterprise Center About Mission Facility",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, startup-program).",
-        "signals": [
-          "accelerator",
-          "startup-program"
-        ]
+        "signals": ["accelerator", "startup-program"]
       }
     },
     {
@@ -9111,13 +7906,8 @@
       "name": "Northeast Indiana Innovation Center",
       "aliases": [],
       "state": "IN",
-      "cities": [
-        "Fort Wayne"
-      ],
-      "years": [
-        2016,
-        2021
-      ],
+      "cities": ["Fort Wayne"],
+      "years": [2016, 2021],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -9147,9 +7937,7 @@
       "aliases": [],
       "kind": "university program",
       "state": "OK",
-      "cities": [
-        "Grove"
-      ],
+      "cities": ["Grove"],
       "years": [],
       "sources": [
         {
@@ -9158,18 +7946,16 @@
           "website": "https://www.netech.edu"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.netech.edu",
       "applyUrl": null,
       "programId": "northeast-technology-center",
-      "note": "Startup wording on the official site: Business and Industry Services BIS Overview Register for Training Business Incubator Safety Training Industrial Maintenance Show submenu for Industrial Maintenance",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -9178,12 +7964,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -9218,18 +8000,16 @@
           "website": "https://desertpacificicorps.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://desertpacificicorps.org/",
       "applyUrl": null,
       "programId": "nsf-i-corps-desert-and-pacific-region-hub",
-      "note": "Startup wording on the official site: your research into practical solutions. Together, we foster a culture of entrepreneurship that supports both your individual and collective success. Learn more Get",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -9274,18 +8054,15 @@
           "website": "https://gp-icorps.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://gp-icorps.org/",
       "applyUrl": null,
-      "note": "Startup wording on the official site: INVENTION TO IMPACT The Great Plains I-Corps Hub provides immersive, entrepreneurial training for scientists, researchers, engineers and innovators alike. With",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: cohort, application).",
-        "signals": [
-          "cohort",
-          "application"
-        ]
+        "signals": ["cohort", "application"]
       },
       "programId": "nsf-i-corps-great-plains-region-hub"
     },
@@ -9304,11 +8081,11 @@
           "website": "https://www.in-icorps.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.in-icorps.org/",
       "applyUrl": null,
       "programId": "nsf-i-corps-interior-northeast-region-hub",
-      "note": "Startup wording on the official site: rural regions and small cities. Intentional, Effective, Impactful What We Do Entrepreneurship Training for Scientists and Engineers This Hub will offer frequent regional",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -9340,9 +8117,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: cohort).",
-        "signals": [
-          "cohort"
-        ]
+        "signals": ["cohort"]
       }
     },
     {
@@ -9360,19 +8135,16 @@
           "website": "https://www.midsouthhub.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.midsouthhub.org/",
       "applyUrl": null,
       "programId": "nsf-i-corps-mid-south-region-hub",
-      "note": "Startup wording on the official site: Innovation Open Mic Builder Program Mid-South Hub REACH CREST GAME Change Accelerator SXSW Events News & Media Sign Up for Newsletter Media Archive Press Impact",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: accelerator, cohort).",
-        "signals": [
-          "accelerator",
-          "cohort"
-        ]
+        "signals": ["accelerator", "cohort"]
       }
     },
     {
@@ -9390,18 +8162,15 @@
           "website": "https://neicorps.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://neicorps.org/",
       "applyUrl": null,
-      "note": "Startup wording on the official site: New England I‑Corps Hub | Innovation and Entrepreneurial Training Founders’ Stories About Programs Course Calendar Get Involved Hub",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: cohort, application).",
-        "signals": [
-          "cohort",
-          "application"
-        ]
+        "signals": ["cohort", "application"]
       },
       "programId": "nsf-i-corps-new-england-region-hub"
     },
@@ -9420,11 +8189,11 @@
           "website": "https://www.newyorkicorps.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.newyorkicorps.org/",
       "applyUrl": null,
       "programId": "nsf-i-corps-new-york-region-hub",
-      "note": "Startup wording on the official site: the menu items. New York I-Corps From experiential education to successful entrepreneurship Learn More To play, press and hold the enter key. To stop, release the enter",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -9474,18 +8243,16 @@
           "website": "https://www.nwicorps.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.nwicorps.org/",
       "applyUrl": null,
       "programId": "nsf-i-corps-northwest-region-hub",
-      "note": "Startup wording on the official site: Apply NSF I-Corps Hub Northwest Transform your innovative technology into a startup About us The NSF I-Corps Northwest Hub offers Lean Startup courses, where",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -9503,18 +8270,16 @@
           "website": "https://icorpssoutheasthub.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://icorpssoutheasthub.org/",
       "applyUrl": null,
       "programId": "nsf-i-corps-southeast-region-hub",
-      "note": "Startup wording on the official site: Programs NSF I-Corps Program Regional I-Corps Courses Local I-Corps Courses Accelerate Program Get Involved I-Corps Mentor Network I-Corps Instructor Training Events",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -9532,18 +8297,15 @@
           "website": "https://www.swicorps.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.swicorps.org/",
       "applyUrl": null,
-      "note": "Startup wording on the official site: News Contact Spurring Innovation The NSF I-Corps™ Hub: Southwest fosters entrepreneurial thinking in academic research to create a thriving innovation ecosystem",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: cohort, application).",
-        "signals": [
-          "cohort",
-          "application"
-        ]
+        "signals": ["cohort", "application"]
       },
       "programId": "nsf-i-corps-southwest-region-hub"
     },
@@ -9562,18 +8324,16 @@
           "website": "https://www.icorpshubwest.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.icorpshubwest.org/",
       "applyUrl": null,
       "programId": "nsf-i-corps-west-region-hub",
-      "note": "Startup wording on the official site: Hub West Impact 11 Partner Institutions 1612 Regional Teams Trained 170 Startups Formed 935 Jobs Created 11,600 Program Participants $303M Raised in Follow-up",
+      "note": "NSF I-Corps is customer-discovery training for research teams, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: cohort).",
-        "signals": [
-          "cohort"
-        ]
+        "signals": ["cohort"]
       }
     },
     {
@@ -9591,18 +8351,15 @@
           "website": "https://engineering.nyu.edu/business/future-labs"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://engineering.nyu.edu/business/future-labs",
       "applyUrl": null,
-      "note": "Startup wording on the official site: Centers & Institutes Labs & Groups Student Research Student Life Career Hub Entrepreneurship Experiential Learning MakerSpace Support & Resources Alumni Giving Industry",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: cohort, application).",
-        "signals": [
-          "cohort",
-          "application"
-        ]
+        "signals": ["cohort", "application"]
       },
       "programId": "nyu-tandon-future-labs"
     },
@@ -9612,9 +8369,7 @@
       "aliases": [],
       "state": "CA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -9664,18 +8419,11 @@
     {
       "key": "of-texas-at-brownsville-utb",
       "name": "of Texas at Brownsville (UTB)",
-      "aliases": [
-        "of Texas at Brownsville",
-        "UTB"
-      ],
+      "aliases": ["of Texas at Brownsville", "UTB"],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Brownsville"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Brownsville"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -9701,9 +8449,7 @@
       "aliases": [],
       "state": "OH",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -9729,9 +8475,7 @@
       "aliases": [],
       "state": "OK",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -9775,10 +8519,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, cohort).",
-        "signals": [
-          "accelerator",
-          "cohort"
-        ]
+        "signals": ["accelerator", "cohort"]
       }
     },
     {
@@ -9786,12 +8527,8 @@
       "name": "ONABEN",
       "aliases": [],
       "state": "OR",
-      "cities": [
-        "Portland"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Portland"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -9817,9 +8554,7 @@
       "aliases": [],
       "state": "OR",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -9844,12 +8579,8 @@
       "name": "Oregon BEST StartSpace",
       "aliases": [],
       "state": "OR",
-      "cities": [
-        "Portland"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Portland"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -9875,12 +8606,8 @@
       "aliases": [],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -9906,10 +8633,7 @@
       "aliases": [],
       "state": "PR",
       "cities": [],
-      "years": [
-        2021,
-        2025
-      ],
+      "years": [2021, 2025],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -9933,12 +8657,8 @@
       "name": "Park Forest Maker Space",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "East Hazel Crest"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["East Hazel Crest"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -9973,11 +8693,11 @@
           "website": "https://hamiltonpcd.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://hamiltonpcd.org/",
       "applyUrl": null,
       "programId": "partnership-for-community-development",
-      "note": "Startup wording on the official site: PCD encompasses The Hamilton Chamber of Commerce and The Hub Small Business Incubator under its fiscal umbrella. These entities serve to enhance the business",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -9990,12 +8710,8 @@
       "name": "Passenger to Pilot: Empowering Women Entrepreneurs",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "Ithaca"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Ithaca"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10021,9 +8737,7 @@
       "aliases": [],
       "state": "NC",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -10051,13 +8765,8 @@
         "Peninsula Technology Incubator"
       ],
       "state": "VA",
-      "cities": [
-        "Hampton"
-      ],
-      "years": [
-        2014,
-        2015
-      ],
+      "cities": ["Hampton"],
+      "years": [2014, 2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10082,12 +8791,8 @@
       "name": "Piloto 151",
       "aliases": [],
       "state": "PR",
-      "cities": [
-        "San Juan"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["San Juan"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10112,12 +8817,8 @@
       "name": "Pioneer Business Incubator",
       "aliases": [],
       "state": "FL",
-      "cities": [
-        "Fort Pierce"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Fort Pierce"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10143,9 +8844,7 @@
       "aliases": [],
       "kind": "incubator",
       "state": "OK",
-      "cities": [
-        "Ponca City"
-      ],
+      "cities": ["Ponca City"],
       "years": [],
       "sources": [
         {
@@ -10154,18 +8853,16 @@
           "website": "https://www.pioneertech.edu/page/business-incubator"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.pioneertech.edu/page/business-incubator",
       "applyUrl": null,
       "programId": "pioneer-technology-center-business-incubator",
-      "note": "Startup wording on the official site: Business Incubator | PIONEER TECHNOLOGY CENTER Skip to content Rooms Support Search site PIONEER",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -10173,12 +8870,8 @@
       "name": "Points of Light Civic Accelerator",
       "aliases": [],
       "state": "GA",
-      "cities": [
-        "Atlanta"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Atlanta"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10203,12 +8896,8 @@
       "name": "Portland State University Business Accelerator",
       "aliases": [],
       "state": "OR",
-      "cities": [
-        "Portland"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Portland"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10233,12 +8922,8 @@
       "name": "PowerMoves.NOLA",
       "aliases": [],
       "state": "LA",
-      "cities": [
-        "New Orleans"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["New Orleans"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10263,12 +8948,8 @@
       "name": "Prince William Science Accelerator",
       "aliases": [],
       "state": "VA",
-      "cities": [
-        "Manassas"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Manassas"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10320,12 +9001,8 @@
       "name": "PROPEL at the iBIO Institute",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Chicago"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Chicago"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10351,9 +9028,7 @@
       "aliases": [],
       "state": "LA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -10382,14 +9057,8 @@
         "Prosper Women Entrepreneurs"
       ],
       "state": "MO",
-      "cities": [
-        "St. Louis"
-      ],
-      "years": [
-        2014,
-        2015,
-        2016
-      ],
+      "cities": ["St. Louis"],
+      "years": [2014, 2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10412,19 +9081,11 @@
     {
       "key": "rapid-response-manufacturing-center-rrmc-at-utpa",
       "name": "Rapid Response Manufacturing Center (RRMC) at UTPA",
-      "aliases": [
-        "Rapid Response Manufacturing Center",
-        "RRMC",
-        "at UTPA"
-      ],
+      "aliases": ["Rapid Response Manufacturing Center", "RRMC", "at UTPA"],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Edinbur g"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Edinbur g"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -10447,18 +9108,11 @@
     {
       "key": "red-labs-at-university-of-houston-uh",
       "name": "RED Labs at the University of Houston (UH)",
-      "aliases": [
-        "RED Labs at the University of Houston",
-        "UH"
-      ],
+      "aliases": ["RED Labs at the University of Houston", "UH"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -10483,12 +9137,8 @@
       "name": "RedSky",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "El Paso"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["El Paso"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10513,13 +9163,8 @@
       "name": "Refinery",
       "aliases": [],
       "state": "CT",
-      "cities": [
-        "Westport"
-      ],
-      "years": [
-        2014,
-        2016
-      ],
+      "cities": ["Westport"],
+      "years": [2014, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10544,12 +9189,8 @@
       "name": "Relevant Health",
       "aliases": [],
       "state": "MD",
-      "cities": [
-        "Rockville"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Rockville"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10572,18 +9213,11 @@
     {
       "key": "research-valley-innovation-center-rvic",
       "name": "Research Valley Innovation Center (RVIC)",
-      "aliases": [
-        "Research Valley Innovation Center",
-        "RVIC"
-      ],
+      "aliases": ["Research Valley Innovation Center", "RVIC"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Br yan/College Station"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Br yan/College Station"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -10636,9 +9270,7 @@
       "aliases": [],
       "state": "UT",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -10661,18 +9293,11 @@
     {
       "key": "revtech-fka-venturespur-dallas",
       "name": "REVTECH (FKA VentureSpur Dallas)",
-      "aliases": [
-        "REVTECH",
-        "FKA VentureSpur Dallas"
-      ],
+      "aliases": ["REVTECH", "FKA VentureSpur Dallas"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -10695,18 +9320,10 @@
     {
       "key": "revtech-labs-revtech-labs-qc-fintech",
       "name": "RevTech Labs/RevTech Labs & QC FinTech",
-      "aliases": [
-        "RevTech Labs",
-        "RevTech Labs & QC FinTech"
-      ],
+      "aliases": ["RevTech Labs", "RevTech Labs & QC FinTech"],
       "state": "NC",
-      "cities": [
-        "Charlotte"
-      ],
-      "years": [
-        2014,
-        2015
-      ],
+      "cities": ["Charlotte"],
+      "years": [2014, 2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10759,12 +9376,8 @@
       "aliases": [],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -10790,12 +9403,8 @@
       "aliases": [],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -10821,9 +9430,7 @@
       "aliases": [],
       "state": "NC",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -10849,12 +9456,8 @@
       "aliases": [],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -10879,12 +9482,8 @@
       "name": "Rocket City Launch",
       "aliases": [],
       "state": "AL",
-      "cities": [
-        "Madison"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Madison"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10910,9 +9509,7 @@
       "aliases": [],
       "kind": "incubator",
       "state": "OK",
-      "cities": [
-        "Midwest City"
-      ],
+      "cities": ["Midwest City"],
       "years": [],
       "sources": [
         {
@@ -10921,18 +9518,16 @@
           "website": "https://www.workforce.rose.edu/rose-state-colleges-aerospace-and-cybersecurity-incubator"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.workforce.rose.edu/rose-state-colleges-aerospace-and-cybersecurity-incubator",
       "applyUrl": null,
       "programId": "rose-state-college-aerospace-and-cybersecurity-incubator",
-      "note": "Startup wording on the official site: Rose State College's Aerospace and Cybersecurity Incubator — Rose State College Workforce Development 0 Join us for Parent’s Night Out!",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Coworking space that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -10940,12 +9535,8 @@
       "name": "Rosie Network’s Military Entrepreneur Center",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "San Diego"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["San Diego"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -10980,11 +9571,11 @@
           "website": "https://eship.rpi.edu/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://eship.rpi.edu/",
       "applyUrl": null,
       "programId": "rpi-incubator",
-      "note": "Startup wording on the official site: 11, 2026 4:30 PM RPI Biotech Center Auditorium 1623 15th Street Troy, NY 12180 Startup Tech Valley Social Night ⏰ Decemb er 17, 2026 5:00 PM Location TBD View More",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -10998,9 +9589,7 @@
       "aliases": [],
       "state": "IA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -11025,12 +9614,8 @@
       "name": "Rutgers Food Innovation Center—Rutgers Food Accelerator",
       "aliases": [],
       "state": "NJ",
-      "cities": [
-        "Bridgeton"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Bridgeton"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11080,18 +9665,11 @@
     {
       "key": "san-antonio-clean-energy-incubator-sacei",
       "name": "San Antonio Clean Energy Incubator (SACEI)",
-      "aliases": [
-        "San Antonio Clean Energy Incubator",
-        "SACEI"
-      ],
+      "aliases": ["San Antonio Clean Energy Incubator", "SACEI"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -11116,12 +9694,8 @@
       "name": "San Luis Valley Local Foods Coalition",
       "aliases": [],
       "state": "CO",
-      "cities": [
-        "Alamosa"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Alamosa"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11147,9 +9721,7 @@
       "aliases": [],
       "state": "AR",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -11174,12 +9746,8 @@
       "name": "SDTBC Business Launch Boot Camp and Accelerator",
       "aliases": [],
       "state": "SD",
-      "cities": [
-        "Sioux Falls"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Sioux Falls"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11204,14 +9772,8 @@
       "name": "SEED SPOT",
       "aliases": [],
       "state": "AZ",
-      "cities": [
-        "Phoenix"
-      ],
-      "years": [
-        2015,
-        2016,
-        2021
-      ],
+      "cities": ["Phoenix"],
+      "years": [2015, 2016, 2021],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11241,12 +9803,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Bryan/College Station"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Bryan/College Station"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -11272,12 +9830,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Houston and elsewher e"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston and elsewher e"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -11312,18 +9866,16 @@
           "website": "https://www.clarkson.edu/academics/research/labs-centers/shipley"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.clarkson.edu/academics/research/labs-centers/shipley",
       "applyUrl": null,
       "programId": "shipley-center-for-innovation-at-clarkson-university",
-      "note": "Startup wording on the official site: Do you have a great business idea? Enter the Shipley Center for Innovation, an entrepreneurial support hub where we help bring ideas to life. Through a collaborative,",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -11350,26 +9902,17 @@
       "vetting": {
         "decision": "reject",
         "reason": "Incubator that does not run an accelerator (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
       "key": "sku-fka-incubation-station",
       "name": "SKU (FKA Incubation Station)",
-      "aliases": [
-        "SKU",
-        "FKA Incubation Station"
-      ],
+      "aliases": ["SKU", "FKA Incubation Station"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -11385,11 +9928,7 @@
       "vetting": {
         "decision": "accept",
         "reason": "Accelerator signals: accelerator, cohort, application.",
-        "signals": [
-          "accelerator",
-          "cohort",
-          "application"
-        ]
+        "signals": ["accelerator", "cohort", "application"]
       },
       "programId": "sku-fka-incubation-station"
     },
@@ -11398,12 +9937,8 @@
       "name": "Smarter in the City",
       "aliases": [],
       "state": "MA",
-      "cities": [
-        "Boston"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Boston"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11428,12 +9963,8 @@
       "name": "Social Enterprise Greenhouse Accelerator",
       "aliases": [],
       "state": "RI",
-      "cities": [
-        "Providence"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Providence"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11459,9 +9990,7 @@
       "aliases": [],
       "state": "GA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -11487,9 +10016,7 @@
       "aliases": [],
       "state": "OK",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -11515,9 +10042,7 @@
       "aliases": [],
       "state": "IL",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -11543,9 +10068,7 @@
       "aliases": [],
       "state": "AL",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -11570,12 +10093,8 @@
       "name": "Southern Tier Hardware Accelerator",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "Ithaca"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Ithaca"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11618,28 +10137,17 @@
       "vetting": {
         "decision": "reject",
         "reason": "Training program or member organisation, not an accelerator (found: accelerator, cohort, startup-program).",
-        "signals": [
-          "accelerator",
-          "cohort",
-          "startup-program"
-        ]
+        "signals": ["accelerator", "cohort", "startup-program"]
       },
       "programId": "southern-tier-startup-alliance"
     },
     {
       "key": "southwest-colorado-accelerator-program-for-entrepreneurs-scape",
       "name": "Southwest Colorado Accelerator Program for Entrepreneurs (SCAPE)",
-      "aliases": [
-        "Southwest Colorado Accelerator Program for Entrepreneurs",
-        "SCAPE"
-      ],
+      "aliases": ["Southwest Colorado Accelerator Program for Entrepreneurs", "SCAPE"],
       "state": "CO",
-      "cities": [
-        "Durango"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Durango"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11664,12 +10172,8 @@
       "name": "SouthWorks MakerLab in Park Forest",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Park Forest"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Park Forest"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11695,12 +10199,8 @@
       "aliases": [],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "San Mar cos"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Mar cos"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -11717,9 +10217,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application).",
-        "signals": [
-          "application"
-        ]
+        "signals": ["application"]
       }
     },
     {
@@ -11727,13 +10225,8 @@
       "name": "Start Co. Integration Accelerator",
       "aliases": [],
       "state": "TN",
-      "cities": [
-        "Memphis"
-      ],
-      "years": [
-        2014,
-        2015
-      ],
+      "cities": ["Memphis"],
+      "years": [2014, 2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11758,12 +10251,8 @@
       "name": "Starter Studio",
       "aliases": [],
       "state": "FL",
-      "cities": [
-        "Orlando"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Orlando"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11789,9 +10278,7 @@
       "aliases": [],
       "state": "WI",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -11817,9 +10304,7 @@
       "aliases": [],
       "kind": "unknown",
       "state": "OK",
-      "cities": [
-        "Norman"
-      ],
+      "cities": ["Norman"],
       "years": [],
       "sources": [
         {
@@ -11828,19 +10313,16 @@
           "website": "https://www.startup405.com"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.startup405.com",
       "applyUrl": null,
       "programId": "startup-405",
-      "note": "Startup wording on the official site: Startup 405 Home ABOUT ABOUT OUR TEAM NEWS EVENTS Innovation Week More Home ABOUT",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator, application).",
-        "signals": [
-          "accelerator",
-          "application"
-        ]
+        "signals": ["accelerator", "application"]
       }
     },
     {
@@ -11849,12 +10331,8 @@
       "aliases": [],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "College Station"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["College Station"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -11879,13 +10357,8 @@
       "name": "Startup Junkie Consulting",
       "aliases": [],
       "state": "AR",
-      "cities": [
-        "Fayetteville"
-      ],
-      "years": [
-        2015,
-        2025
-      ],
+      "cities": ["Fayetteville"],
+      "years": [2015, 2025],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11915,9 +10388,7 @@
       "aliases": [],
       "state": "CA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -11942,13 +10413,8 @@
       "name": "Startup Tucson",
       "aliases": [],
       "state": "AZ",
-      "cities": [
-        "Tucson"
-      ],
-      "years": [
-        2016,
-        2021
-      ],
+      "cities": ["Tucson"],
+      "years": [2016, 2021],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -11978,12 +10444,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Austin, Dallas, Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin, Dallas, Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -11991,19 +10453,16 @@
           "website": "http://startupweekend.org/"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "http://startupweekend.org/",
       "applyUrl": null,
       "programId": "startup-weekend",
-      "note": "Startup wording on the official site: Startup Weekend: Build a Startup in 54 Hours | Techstars Join Us Portfolio Locations I",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: application, startup-program).",
-        "signals": [
-          "application",
-          "startup-program"
-        ]
+        "signals": ["application", "startup-program"]
       }
     },
     {
@@ -12011,12 +10470,8 @@
       "name": "Sunshine Labs",
       "aliases": [],
       "state": "FL",
-      "cities": [
-        "Longwood"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Longwood"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -12041,13 +10496,8 @@
       "name": "SURGE Accelerator",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2014,
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2014, 2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -12069,9 +10519,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator).",
-        "signals": [
-          "accelerator"
-        ]
+        "signals": ["accelerator"]
       }
     },
     {
@@ -12079,13 +10527,8 @@
       "name": "Sustainable Startups",
       "aliases": [],
       "state": "UT",
-      "cities": [
-        "Salt Lake City"
-      ],
-      "years": [
-        2014,
-        2015
-      ],
+      "cities": ["Salt Lake City"],
+      "years": [2014, 2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -12113,13 +10556,8 @@
         "Sustainable Valley Technology Group"
       ],
       "state": "OR",
-      "cities": [
-        "Medford"
-      ],
-      "years": [
-        2014,
-        2015
-      ],
+      "cities": ["Medford"],
+      "years": [2014, 2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -12145,12 +10583,8 @@
       "aliases": [],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12176,12 +10610,8 @@
       "aliases": [],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12207,12 +10637,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Fort Wor th"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Fort Wor th"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12228,12 +10654,7 @@
       "vetting": {
         "decision": "accept",
         "reason": "Accelerator signals: accelerator, investment, application, startup-program.",
-        "signals": [
-          "accelerator",
-          "investment",
-          "application",
-          "startup-program"
-        ]
+        "signals": ["accelerator", "investment", "application", "startup-program"]
       },
       "programId": "tech-fort-worth"
     },
@@ -12243,12 +10664,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12274,9 +10691,7 @@
       "aliases": [],
       "state": "LA",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -12329,12 +10744,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Dallas"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Dallas"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12352,19 +10763,11 @@
     {
       "key": "technology-business-accelerator-techba-austin",
       "name": "Technology Business Accelerator (TechBA) Austin",
-      "aliases": [
-        "Technology Business Accelerator",
-        "TechBA",
-        "Austin"
-      ],
+      "aliases": ["Technology Business Accelerator", "TechBA", "Austin"],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12387,18 +10790,11 @@
     {
       "key": "technology-incubator-west-houston-tiwh",
       "name": "Technology Incubator West Houston (TIWH)",
-      "aliases": [
-        "Technology Incubator West Houston",
-        "TIWH"
-      ],
+      "aliases": ["Technology Incubator West Houston", "TIWH"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Katy"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Katy"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12424,12 +10820,8 @@
       "aliases": [],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12450,12 +10842,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12481,9 +10869,7 @@
       "aliases": [],
       "state": "MI",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -12508,12 +10894,8 @@
       "name": "Telluride Venture Accelerator",
       "aliases": [],
       "state": "CO",
-      "cities": [
-        "Telluride"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Telluride"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -12539,9 +10921,7 @@
       "aliases": [],
       "state": "PA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -12567,12 +10947,8 @@
       "aliases": [],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "College Station"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["College Station"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12597,12 +10973,8 @@
       "name": "Texas Health Catalyst",
       "aliases": [],
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Austin"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -12625,18 +10997,11 @@
     {
       "key": "texas-health-science-center-at-houston-uthsc-h",
       "name": "Texas Health Science Center at Houston (UTHSC-H)",
-      "aliases": [
-        "Texas Health Science Center at Houston",
-        "UTHSC-H"
-      ],
+      "aliases": ["Texas Health Science Center at Houston", "UTHSC-H"],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12659,18 +11024,11 @@
     {
       "key": "texas-medical-center-accelerator-tmcx",
       "name": "Texas Medical Center Accelerator (TMCx)",
-      "aliases": [
-        "Texas Medical Center Accelerator",
-        "TMCx"
-      ],
+      "aliases": ["Texas Medical Center Accelerator", "TMCx"],
       "kind": "accelerator",
       "state": "TX",
-      "cities": [
-        "Houston"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Houston"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12696,12 +11054,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Waco"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Waco"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12727,12 +11081,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12749,27 +11099,17 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator).",
-        "signals": [
-          "accelerator"
-        ]
+        "signals": ["accelerator"]
       }
     },
     {
       "key": "tigua-business-center-tbc-incubator",
       "name": "Tigua Business Center (TBC) Incubator",
-      "aliases": [
-        "Tigua Business Center",
-        "TBC",
-        "Incubator"
-      ],
+      "aliases": ["Tigua Business Center", "TBC", "Incubator"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "El Paso"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["El Paso"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12777,11 +11117,11 @@
           "website": "https://www.ysletadelsurpueblo.org/news_detail.sstg?id=127"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.ysletadelsurpueblo.org/news_detail.sstg?id=127",
       "applyUrl": null,
       "programId": "tigua-business-center-tbc-incubator",
-      "note": "Startup wording on the official site: Division Department of Economic Development Financial Support Division Entrepreneurship Support Division Tribal Government Support Division Workforce Development",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -12792,18 +11132,11 @@
     {
       "key": "tyler-area-business-incubator-tabi",
       "name": "Tyler Area Business Incubator (TABI)",
-      "aliases": [
-        "Tyler Area Business Incubator",
-        "TABI"
-      ],
+      "aliases": ["Tyler Area Business Incubator", "TABI"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "Tyler"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Tyler"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -12829,9 +11162,7 @@
       "aliases": [],
       "state": "WV",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -12857,9 +11188,7 @@
       "aliases": [],
       "state": "CA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -12882,18 +11211,10 @@
     {
       "key": "university-city-science-center-digital-health-accelerator-phase-1-ventures",
       "name": "University City Science Center (Digital Health Accelerator/Phase 1 Ventures)",
-      "aliases": [
-        "University City Science Center",
-        "Digital Health Accelerator/Phase 1 Ventures"
-      ],
+      "aliases": ["University City Science Center", "Digital Health Accelerator/Phase 1 Ventures"],
       "state": "PA",
-      "cities": [
-        "Philadelphia"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Philadelphia"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -12919,9 +11240,7 @@
       "aliases": [],
       "state": "PA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -12947,9 +11266,7 @@
       "aliases": [],
       "state": "OH",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -12975,9 +11292,7 @@
       "aliases": [],
       "state": "AZ",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13003,9 +11318,7 @@
       "aliases": [],
       "state": "NE",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13031,9 +11344,7 @@
       "aliases": [],
       "state": "NV",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13059,9 +11370,7 @@
       "aliases": [],
       "state": "NV",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -13087,9 +11396,7 @@
       "aliases": [],
       "state": "NM",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -13115,9 +11422,7 @@
       "aliases": [],
       "state": "ND",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13143,9 +11448,7 @@
       "aliases": [],
       "state": "SD",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13171,9 +11474,7 @@
       "aliases": [],
       "state": "MS",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -13198,12 +11499,8 @@
       "name": "University of Toledo Launchpad Incubator",
       "aliases": [],
       "state": "OH",
-      "cities": [
-        "Toledo"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Toledo"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13229,12 +11526,8 @@
       "aliases": [],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "Austin"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Austin"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -13259,12 +11552,8 @@
       "name": "Unreasonable Institute",
       "aliases": [],
       "state": "CO",
-      "cities": [
-        "Boulder"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Boulder"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13289,12 +11578,8 @@
       "name": "Upstate Accelerator",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "Buffalo"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Buffalo"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13319,12 +11604,8 @@
       "name": "UpTech, Inc.",
       "aliases": [],
       "state": "KY",
-      "cities": [
-        "Covington"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Covington"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13354,12 +11635,8 @@
       "name": "Urban Workshop",
       "aliases": [],
       "state": "CA",
-      "cities": [
-        "Costa Mesa"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Costa Mesa"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13385,9 +11662,7 @@
       "aliases": [],
       "state": "SC",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13410,18 +11685,11 @@
     {
       "key": "utsa-new-venture-incubator-nvi",
       "name": "The UTSA New Venture Incubator (NVI)",
-      "aliases": [
-        "The UTSA New Venture Incubator",
-        "NVI"
-      ],
+      "aliases": ["The UTSA New Venture Incubator", "NVI"],
       "kind": "incubator",
       "state": "TX",
-      "cities": [
-        "San Antonio"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["San Antonio"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -13447,9 +11715,7 @@
       "aliases": [],
       "state": "VT",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -13474,12 +11740,8 @@
       "name": "Velocity",
       "aliases": [],
       "state": "AL",
-      "cities": [
-        "Birmingham"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Birmingham"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13502,20 +11764,11 @@
     {
       "key": "venture-development-center-vdc-at-ut-dallas-utd",
       "name": "The Venture Development Center (VDC) at UT Dallas (UTD)",
-      "aliases": [
-        "The Venture Development Center",
-        "VDC",
-        "at UT Dallas",
-        "UTD"
-      ],
+      "aliases": ["The Venture Development Center", "VDC", "at UT Dallas", "UTD"],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Richar dson"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Richar dson"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -13540,12 +11793,8 @@
       "name": "Venture Hive",
       "aliases": [],
       "state": "FL",
-      "cities": [
-        "Miami"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Miami"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13570,12 +11819,8 @@
       "name": "VentureScaleUp",
       "aliases": [],
       "state": "FL",
-      "cities": [
-        "Orlando"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Orlando"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13601,9 +11846,7 @@
       "aliases": [],
       "state": "MA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13626,10 +11869,7 @@
     {
       "key": "verge-entrepreneurship-hub-foundation-verge",
       "name": "The Verge Entrepreneurship Hub Foundation (The Verge)",
-      "aliases": [
-        "The Verge Entrepreneurship Hub Foundation",
-        "The Verge"
-      ],
+      "aliases": ["The Verge Entrepreneurship Hub Foundation", "The Verge"],
       "kind": "support organisation",
       "state": "OK",
       "cities": [],
@@ -13641,11 +11881,11 @@
           "website": "https://www.vergeokc.com"
         }
       ],
-      "status": "added",
+      "status": "rejected",
       "website": "https://www.vergeokc.com",
       "applyUrl": null,
       "programId": "verge-entrepreneurship-hub-foundation-verge",
-      "note": "Startup wording on the official site: is where OKC builds. Become a Member Book a Tour The community for scaling entrepreneurs. Many OKC resources do one thing well: funding, acceleration, space. The Verge",
+      "note": "discover vet rejects it: an incubator, coworking space or training program, not a startup program",
       "firstSeenAt": "2026-11-12T00:28:45.000Z",
       "vetting": {
         "decision": "reject",
@@ -13658,12 +11898,8 @@
       "name": "Veteran Incubator",
       "aliases": [],
       "state": "NY",
-      "cities": [
-        "Brooklyn"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Brooklyn"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13688,12 +11924,8 @@
       "name": "Vetransfer",
       "aliases": [],
       "state": "WI",
-      "cities": [
-        "Milwaukee"
-      ],
-      "years": [
-        2014
-      ],
+      "cities": ["Milwaukee"],
+      "years": [2014],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13718,12 +11950,8 @@
       "name": "VictoryStart",
       "aliases": [],
       "state": "OH",
-      "cities": [
-        "Cleveland"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Cleveland"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13748,12 +11976,8 @@
       "name": "Village Capital",
       "aliases": [],
       "state": "DC",
-      "cities": [
-        "Washington"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Washington"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13791,13 +12015,7 @@
       "vetting": {
         "decision": "accept",
         "reason": "Accelerator signals: accelerator, cohort, demo-day, application, startup-program.",
-        "signals": [
-          "accelerator",
-          "cohort",
-          "demo-day",
-          "application",
-          "startup-program"
-        ]
+        "signals": ["accelerator", "cohort", "demo-day", "application", "startup-program"]
       },
       "programId": "vogt-awards"
     },
@@ -13807,9 +12025,7 @@
       "aliases": [],
       "state": "DC",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13834,12 +12050,8 @@
       "name": "Warehouse Business Accelerator",
       "aliases": [],
       "state": "CO",
-      "cities": [
-        "Loveland"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Loveland"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13862,16 +12074,10 @@
     {
       "key": "water-energy-and-technology-wet-center",
       "name": "Water, Energy and Technology (WET) Center",
-      "aliases": [
-        "Water, Energy and Technology",
-        "WET",
-        "Center"
-      ],
+      "aliases": ["Water, Energy and Technology", "WET", "Center"],
       "state": "CA",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13896,12 +12102,8 @@
       "name": "The Wedge",
       "aliases": [],
       "state": "WA",
-      "cities": [
-        "Tacoma"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Tacoma"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13927,9 +12129,7 @@
       "aliases": [],
       "state": "DC",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -13954,12 +12154,8 @@
       "name": "WERCBench Labs",
       "aliases": [],
       "state": "WI",
-      "cities": [
-        "Milwaukee"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Milwaukee"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -13985,9 +12181,7 @@
       "aliases": [],
       "state": "WI",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -14010,18 +12204,11 @@
     {
       "key": "werx-fka-collide-center",
       "name": "The WERX (FKA Collide Center)",
-      "aliases": [
-        "The WERX",
-        "FKA Collide Center"
-      ],
+      "aliases": ["The WERX", "FKA Collide Center"],
       "kind": "unknown",
       "state": "TX",
-      "cities": [
-        "McKinney"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["McKinney"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -14044,19 +12231,11 @@
     {
       "key": "west-texas-a-m-university-wtamu-enterprise-center",
       "name": "West Texas A&M University (WTAMU) Enterprise Center",
-      "aliases": [
-        "West Texas A&M University",
-        "WTAMU",
-        "Enterprise Center"
-      ],
+      "aliases": ["West Texas A&M University", "WTAMU", "Enterprise Center"],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Amar illo"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Amar illo"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",
@@ -14081,12 +12260,8 @@
       "name": "West Virginia Hive",
       "aliases": [],
       "state": "WV",
-      "cities": [
-        "Beckley"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Beckley"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -14138,12 +12313,8 @@
       "name": "WIN for Life Sciences Entrepreneur Mentoring Program",
       "aliases": [],
       "state": "WA",
-      "cities": [
-        "Seattle"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Seattle"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -14168,12 +12339,8 @@
       "name": "Windy City Harvest",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Glencoe"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Glencoe"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -14199,9 +12366,7 @@
       "aliases": [],
       "state": "AR",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -14227,9 +12392,7 @@
       "aliases": [],
       "state": "NC",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -14254,12 +12417,8 @@
       "name": "WiSTEM",
       "aliases": [],
       "state": "IL",
-      "cities": [
-        "Chicago"
-      ],
-      "years": [
-        2016
-      ],
+      "cities": ["Chicago"],
+      "years": [2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -14312,9 +12471,7 @@
       "aliases": [],
       "state": "OH",
       "cities": [],
-      "years": [
-        2025
-      ],
+      "years": [2025],
       "sources": [
         {
           "id": "sba-gafc-2025-republished",
@@ -14339,14 +12496,8 @@
       "name": "XLerateHealth",
       "aliases": [],
       "state": "KY",
-      "cities": [
-        "Louisville"
-      ],
-      "years": [
-        2014,
-        2015,
-        2016
-      ],
+      "cities": ["Louisville"],
+      "years": [2014, 2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -14368,9 +12519,7 @@
       "vetting": {
         "decision": "reject",
         "reason": "Insufficient accelerator signals (found: accelerator).",
-        "signals": [
-          "accelerator"
-        ]
+        "signals": ["accelerator"]
       }
     },
     {
@@ -14379,9 +12528,7 @@
       "aliases": [],
       "state": "KY",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -14407,9 +12554,7 @@
       "aliases": [],
       "state": "HI",
       "cities": [],
-      "years": [
-        2021
-      ],
+      "years": [2021],
       "sources": [
         {
           "id": "sba-gafc-2021",
@@ -14434,13 +12579,8 @@
       "name": "XLR8UH",
       "aliases": [],
       "state": "HI",
-      "cities": [
-        "Honolulu"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Honolulu"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -14465,13 +12605,8 @@
       "name": "Year of the Startup",
       "aliases": [],
       "state": "NE",
-      "cities": [
-        "Omaha"
-      ],
-      "years": [
-        2015,
-        2016
-      ],
+      "cities": ["Omaha"],
+      "years": [2015, 2016],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -14496,12 +12631,8 @@
       "name": "ZeroTo510",
       "aliases": [],
       "state": "TN",
-      "cities": [
-        "Memphis"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Memphis"],
+      "years": [2015],
       "sources": [
         {
           "id": "sba-gafc-2014-2016",
@@ -14530,12 +12661,8 @@
       ],
       "kind": "university program",
       "state": "TX",
-      "cities": [
-        "Cor pus Chr isti"
-      ],
-      "years": [
-        2015
-      ],
+      "cities": ["Cor pus Chr isti"],
+      "years": [2015],
       "sources": [
         {
           "id": "tx-incubator-directory-2015",

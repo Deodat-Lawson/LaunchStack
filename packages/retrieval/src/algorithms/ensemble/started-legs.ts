@@ -9,10 +9,11 @@
  * ensemble built the plain way, so the fused ranking is the same; only the
  * waiting overlaps.
  */
-import { EnsembleRetriever } from "langchain/retrievers/ensemble";
 import type { CallbackManagerForRetrieverRun } from "@langchain/core/callbacks/manager";
 import type { Document } from "@langchain/core/documents";
 import { BaseRetriever } from "@langchain/core/retrievers";
+
+import { PassageFusionRetriever, type PieceCredit } from "./fusion";
 
 /**
  * Every leg but the lexical one, in the order the ensemble lists them, and
@@ -86,12 +87,14 @@ export function startOtherLegs(query: string, build: () => OtherLegs): StartedLe
 export async function fuse(
     query: string,
     lexical: BaseRetriever,
-    started: StartedLegs
+    started: StartedLegs,
+    pieceCredit?: PieceCredit
 ): Promise<Document[]> {
     if ("error" in started) throw started.error;
-    const ensemble = new EnsembleRetriever({
+    const ensemble = new PassageFusionRetriever({
         retrievers: [lexical, ...started.legs],
         weights: started.weights,
+        pieceCredit,
     });
-    return ensemble.getRelevantDocuments(query);
+    return ensemble.invoke(query);
 }

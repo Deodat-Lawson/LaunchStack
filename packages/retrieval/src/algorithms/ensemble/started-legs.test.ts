@@ -1,9 +1,9 @@
-import { EnsembleRetriever } from "langchain/retrievers/ensemble";
 import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
 import { Document } from "@langchain/core/documents";
 import { BaseRetriever } from "@langchain/core/retrievers";
 import { describe, expect, it } from "vitest";
 
+import { PassageFusionRetriever } from "./fusion";
 import { StartedLeg, fuse, startOtherLegs } from "./started-legs";
 
 /** A leg that answers from a fixed list after a delay, counting its runs. */
@@ -47,7 +47,7 @@ describe("started legs", () => {
     it("fuse to the same ranking as the plain ensemble, each leg run once", async () => {
         const lexical = new FakeLeg(["a", "b", "c", "d"]);
         const answers = { vector: ["c", "e", "a"], facts: ["f", "a"] };
-        const plain = await new EnsembleRetriever({
+        const plain = await new PassageFusionRetriever({
             retrievers: [lexical, new FakeLeg(answers.vector), new FakeLeg(answers.facts)],
             weights: [0.4, 0.6, 0.2],
         }).invoke("query");
@@ -88,7 +88,7 @@ describe("started legs", () => {
         const vector = new FakeLeg(["v"]);
         const started = startOtherLegs("query", () => ({ legs: [vector], weights: [0.5, 0.5] }));
         if ("error" in started) throw started.error;
-        await new EnsembleRetriever({
+        await new PassageFusionRetriever({
             retrievers: [new FakeLeg(["l"]), ...started.legs],
             weights: started.weights,
         }).invoke("query", { callbacks: [new Recorder()] });

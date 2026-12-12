@@ -89,20 +89,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["ef-bangalore-page", "ef-apply-hub"],
-      "form": {
-        "id": "ef-bangalore-winter-2027-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://apply.joinef.com/app/bangalore-winter/",
-        "checkedAt": "2026-10-26T23:19:30.000Z",
-        "supported": false,
-        "limitations": [
-          "The public Bangalore Winter 2027 page shows a first step (name, email, phone, LinkedIn) and says to use the verification email to reach the remainder of the questions. No details were entered, Next was not clicked, and no verification email was requested. The remainder of the Form, including its order, required flags, options, and limits, was not seen. Fields are empty and Start Application stays blocked.",
-          "The page says to apply by 02 November 2026 to be considered for the second of three selection rounds. It does not say that applications close on that date, and it does not publish a time or timezone. deadlineAt and dateOnly stay empty so the product does not label that round cutoff as the deadline. rolling is false for this cycle: the FAQ describes rolling review generally, while this page describes three selection rounds. That is not recorded as a single rolling-intake claim.",
-          "The first-step consent and newsletter checkboxes were not accepted. The visible first step was not converted into a partial checked Form."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["ef-bangalore-page", "ef-apply-hub"]
     },
     {
       "id": "bridge-winter-2027",
@@ -110,19 +97,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["ef-bridge-page"],
-      "form": {
-        "id": "ef-bridge-winter-2027-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://apply.joinef.com/app/san-francisco-thebridge-winter/",
-        "checkedAt": "2026-10-26T23:19:30.000Z",
-        "supported": false,
-        "limitations": [
-          "The public Bridge Winter 2027 page shows the same kind of first step and an inbox popup that says the application has not been submitted until the email link is followed. No details were entered and the email step was not started. The rest of the Form was not seen. Fields are empty and Start Application stays blocked.",
-          "The page says Apply by 23 Nov 2026 and Start February 2027, without a clock time or timezone, and without stating that 23 November is the final close. Those dates are not stored as deadlineAt or dateOnly. The hub's separate US funding and fellowships text about rolling review was not applied to this cycle."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["ef-bridge-page"]
     }
   ]
 }

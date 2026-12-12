@@ -1,4 +1,3 @@
-import { EnsembleRetriever } from "langchain/retrievers/ensemble";
 import type { BaseRetriever } from "@langchain/core/retrievers";
 import { createEmbeddingModel } from "@launchstack/llm/embeddings";
 import { resolveEmbeddingIndex } from "@launchstack/llm/embeddings";
@@ -20,6 +19,7 @@ import {
 } from "../bm25";
 import { createNeo4jGraphRetriever, shouldUseNeo4jRetriever, createGraphRetriever } from "../graph";
 import { getEnsembleConfig } from "./config";
+import { PassageFusionRetriever, filePieceCredit, workspacePieceCredit } from "./fusion";
 import { fuse, startOtherLegs, type OtherLegs } from "./started-legs";
 import type {
     SearchResult,
@@ -243,34 +243,46 @@ function multiDocLegs(
 export async function createDocumentEnsembleRetriever(
     options: DocumentSearchOptions,
     embeddings?: EmbeddingsProvider
-): Promise<EnsembleRetriever> {
+): Promise<PassageFusionRetriever> {
     const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
     const candidateK = (options.topK ?? DEFAULT_TOP_K) * RERANK_CANDIDATE_MULTIPLIER;
     const lexical = await createDocumentBM25Retriever(options.documentId, candidateK);
     const { legs, weights } = documentLegs(options, emb, candidateK);
-    return new EnsembleRetriever({ retrievers: [lexical, ...legs], weights });
+    return new PassageFusionRetriever({
+        retrievers: [lexical, ...legs],
+        weights,
+        pieceCredit: filePieceCredit(lexical),
+    });
 }
 
 export async function createCompanyEnsembleRetriever(
     options: CompanySearchOptions,
     embeddings?: EmbeddingsProvider
-): Promise<EnsembleRetriever> {
+): Promise<PassageFusionRetriever> {
     const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
     const candidateK = (options.topK ?? 10) * RERANK_CANDIDATE_MULTIPLIER;
     const lexical = await createCompanyBM25Retriever(options.companyId, candidateK, options.scope);
     const { legs, weights } = companyLegs(options, emb, candidateK);
-    return new EnsembleRetriever({ retrievers: [lexical, ...legs], weights });
+    return new PassageFusionRetriever({
+        retrievers: [lexical, ...legs],
+        weights,
+        pieceCredit: workspacePieceCredit(lexical),
+    });
 }
 
 export async function createMultiDocEnsembleRetriever(
     options: MultiDocSearchOptions,
     embeddings?: EmbeddingsProvider
-): Promise<EnsembleRetriever> {
+): Promise<PassageFusionRetriever> {
     const emb = embeddings ?? createEmbeddingsForIndex(options.embeddingIndexKey);
     const candidateK = (options.topK ?? DEFAULT_TOP_K) * RERANK_CANDIDATE_MULTIPLIER;
     const lexical = await createMultiDocBM25Retriever(options.documentIds, candidateK);
     const { legs, weights } = multiDocLegs(options, emb, candidateK);
-    return new EnsembleRetriever({ retrievers: [lexical, ...legs], weights });
+    return new PassageFusionRetriever({
+        retrievers: [lexical, ...legs],
+        weights,
+        pieceCredit: workspacePieceCredit(lexical),
+    });
 }
 
 /**
@@ -317,7 +329,7 @@ export async function documentEnsembleSearch(
             )
         );
         const lexical = await createDocumentBM25Retriever(documentId, candidateK);
-        const results = await fuse(query, lexical, started);
+        const results = await fuse(query, lexical, started, filePieceCredit(lexical));
 
         console.log(
             `[EnsembleSearch] Found ${results.length} candidates for document ${documentId} (topK=${topK}, graph=${graphEnabled ? "ON" : "OFF"})`
@@ -335,7 +347,7 @@ export async function documentEnsembleSearch(
 
         logLegBreakdown("document", results);
         const reranked = await rerankResults(query, mapped);
-        return mergeSiblingChunks(reranked).slice(0, topK);
+        return reranked.slice(0, topK);
     } catch (error) {
         console.error("[EnsembleSearch] Document search error:", error);
         return fallbackBM25Search(query, "document", { documentId }, topK);
@@ -379,7 +391,7 @@ export async function companyEnsembleSearch(
 
     try {
         const lexical = new ChunkBM25Retriever({ chunks, searchScope: "company", k: candidateK });
-        const results = await fuse(query, lexical, started);
+        const results = await fuse(query, lexical, started, workspacePieceCredit(lexical));
 
         console.log(
             `[EnsembleSearch] Found ${results.length} candidates for company ${companyId} (topK=${topK}, graph=${graphEnabled ? "ON" : "OFF"})`
@@ -397,7 +409,7 @@ export async function companyEnsembleSearch(
 
         logLegBreakdown("company", results);
         const reranked = await rerankResults(query, mapped);
-        return mergeSiblingChunks(reranked).slice(0, topK);
+        return reranked.slice(0, topK);
     } catch (error) {
         console.error("[EnsembleSearch] Company search error:", error);
         return fallbackBM25Search(query, "company", { companyId, scope }, topK, chunks);
@@ -432,7 +444,7 @@ export async function multiDocEnsembleSearch(
             )
         );
         const lexical = await createMultiDocBM25Retriever(documentIds, candidateK);
-        const results = await fuse(query, lexical, started);
+        const results = await fuse(query, lexical, started, workspacePieceCredit(lexical));
 
         console.log(
             `[EnsembleSearch] Found ${results.length} candidates from ${documentIds.length} documents (topK=${topK}, graph=${graphEnabled ? "ON" : "OFF"})`
@@ -450,7 +462,7 @@ export async function multiDocEnsembleSearch(
 
         logLegBreakdown("multi-document", results);
         const reranked = await rerankResults(query, mapped);
-        return mergeSiblingChunks(reranked).slice(0, topK);
+        return reranked.slice(0, topK);
     } catch (error) {
         console.error("[EnsembleSearch] Multi-doc search error:", error);
         return fallbackBM25Search(query, "multi-document", { documentIds }, topK);
@@ -471,54 +483,6 @@ export async function multiDocEnsembleSearch(
  * Unconfigured or failing reranking is not fatal: the candidates pass through
  * in their existing RRF order.
  */
-/**
- * Collapse results that came from the same section.
- *
- * A document's section is stored once as a context chunk and several times as
- * the retrieval chunks cut from it. Both legs can therefore return the same
- * section more than once — the vector leg as several children, the lexical
- * leg as the parent — and under rank fusion those near-identical entries
- * compete for the top slots, pushing genuinely different sections out of the
- * results. Small-to-big retrieval's answer is to return the parent once, so
- * that is what this does: the best-ranked entry per parent survives, keeping
- * its position, and the rest are dropped.
- *
- * Entries with no parent id are left alone; nothing is merged on a guess.
- */
-export function mergeSiblingChunks(results: SearchResult[]): SearchResult[] {
-    const merged: SearchResult[] = [];
-    const seen = new Map<number, number>();
-
-    for (const result of results) {
-        const raw = (result.metadata as { parentChunkId?: unknown }).parentChunkId;
-        const parentId = typeof raw === "number" && Number.isFinite(raw) ? raw : null;
-        if (parentId === null) {
-            merged.push(result);
-            continue;
-        }
-        const at = seen.get(parentId);
-        if (at === undefined) {
-            seen.set(parentId, merged.length);
-            merged.push({
-                ...result,
-                metadata: { ...result.metadata, mergedSiblings: 1 },
-            });
-            continue;
-        }
-        // Already have this section; record that more of it matched.
-        const kept = merged[at]!;
-        const count = ((kept.metadata as { mergedSiblings?: number }).mergedSiblings ?? 1) + 1;
-        merged[at] = { ...kept, metadata: { ...kept.metadata, mergedSiblings: count } };
-    }
-
-    if (merged.length !== results.length) {
-        console.log(
-            `[EnsembleSearch] Merged ${results.length - merged.length} sibling chunk(s) into their section`
-        );
-    }
-    return merged;
-}
-
 async function rerankResults(query: string, results: SearchResult[]): Promise<SearchResult[]> {
     if (results.length === 0) {
         return results;

@@ -4,9 +4,10 @@
  * advisory lock while the scheduler took more connections from the same pool
  * and waited on the Inngest publish: ten overlapping clicks in one process
  * took all ten connections and waited on each other for good, and every other
- * query in the process queued behind them. Now the scheduler refuses a second
- * live job in its own transaction, the publish runs after commit holding no
- * connection, and the pool's sessions carry server-side timeouts.
+ * query in the process queued behind them. Now admissions in one process wait
+ * on an in-process queue before taking a connection, the per-company lock and
+ * live-run check admit one run, and the run is queued without an Inngest call
+ * under the lock (the worker's drain delivers it).
  */
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -232,13 +233,5 @@ describeDb("Accelerators Score under concurrency (A1)", () => {
                   WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.granted) AS advisory_locks
         `)) as unknown as { idle_in_tx: number; advisory_locks: number }[];
         expect(server).toEqual({ idle_in_tx: 0, advisory_locks: 0 });
-    });
-
-    it("every session of the pool carries a statement and an idle-in-transaction timeout", async () => {
-        const [settings] = (await pool!.db.execute(sql`
-            SELECT current_setting('statement_timeout') AS statement_timeout,
-                   current_setting('idle_in_transaction_session_timeout') AS idle_timeout
-        `)) as unknown as { statement_timeout: string; idle_timeout: string }[];
-        expect(settings).toEqual({ statement_timeout: "2min", idle_timeout: "1min" });
     });
 });

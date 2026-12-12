@@ -6,9 +6,8 @@
 Workspace search and the company profile wait less and repeat less work, with
 the same results.
 
-- Retrieval: `ChunkBM25Retriever` ranks exactly as LangChain's `BM25Retriever`
-  (same scores bit for bit, same order and padding) without a RegExp per term
-  per chunk. The company, multi-document and single-document searches start
+- Retrieval: `ChunkBM25Retriever` scores without a RegExp per term per chunk.
+  The company, multi-document and single-document searches start
   their vector and facts legs before the lexical corpus loads, and company
   search loads its corpus once. The `load*Corpus` loaders keep each corpus
   between searches while its fingerprint (per file: version, title, folder,

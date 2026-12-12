@@ -163,6 +163,17 @@ export function stripStoredContextHeader(content: string): string {
 }
 
 /**
+ * The last heading in a stored chunk's breadcrumb: the section the chunk is
+ * in. A section's own heading is kept only there, so text matched against
+ * the document after `stripStoredContextHeader` loses it. Undefined when the
+ * chunk has no breadcrumb.
+ */
+export function storedContextHeading(content: string): string | undefined {
+    if (stripStoredContextHeader(content) === content) return undefined;
+    return content.slice(0, content.indexOf("\n\n")).split(CRUMB).at(-1);
+}
+
+/**
  * A stored chunk's text as the document has it, for quoting it or finding
  * it in the document: the breadcrumb dropped, and the backslash taken off a
  * plain-text line that opens like a heading or a code fence. The index added

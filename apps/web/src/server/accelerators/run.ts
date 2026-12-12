@@ -5,6 +5,7 @@ import {
     FIT_DIMENSION_KEYS,
     FIT_RUBRIC_VERSION,
     FitAssessmentV1Schema,
+    fitInputHash,
     hashProfile,
     MAX_PROGRAMS_PER_RUN,
     portfolioDimension,
@@ -17,9 +18,10 @@ import {
     type ProgramIntelligence,
 } from "@launchstack/pipelines/accelerators";
 import {
-    listCatalogue,
+    listCatalogueByIds,
     listCompanyMatches,
-    listProgramIntelligence,
+    listPortfolioFingerprints,
+    listProgramIntelligenceByIds,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
 import type { OrgProfile, ProposalPorts } from "@launchstack/pipelines/proposals";
@@ -392,33 +394,16 @@ export interface ScoreBatchDeps {
     ports: Pick<ProposalPorts, "structured">;
     /** Re-resolves the run's member; throws when they lost access. */
     assertAccess: () => Promise<void>;
+    /** When the scoring run started; saved results from an older run never replace newer ones. */
+    checkedAt?: Date;
+    /** Aborts on cancel or at the step's deadline: no further model call, and nothing is saved. */
+    signal?: AbortSignal;
     /** Injectable so grading does not depend on where past-company data lives. */
     portfolioFor?: (companyId: bigint, profile: OrgProfile) => PortfolioEvidenceLookup;
-    /** Aborts when the batch is out of time or no longer wanted: no further model call or save. */
-    signal?: AbortSignal;
-    /**
-     * Is the run still waiting for this batch? Asked before every save: once the
-     * run has ended, a newer run may own these Programs, so nothing more is saved.
-     */
-    isLive?: () => Promise<boolean>;
-    /**
-     * When the run started. A saved row checked at or after it is newer than
-     * this run (or is this run's own, from an earlier attempt): it is never
-     * overwritten, and a Program this run already saved is not asked again.
-     */
-    startedAt?: Date;
 }
 
 /** Note stored when the model gave a grade without citing evidence it was given. */
 const UNSUPPORTED_NOTE = "No valid evidence was cited for this grade, so it is treated as unknown.";
-
-function abortError(signal: AbortSignal): Error {
-    const reason: unknown = signal.reason;
-    if (reason instanceof Error) return reason;
-    const error = new Error("Scoring stopped: the batch is no longer wanted");
-    error.name = "AbortError";
-    return error;
-}
 
 type MatchResult = { programId: string; programHash: string; assessment: FitAssessmentV1 };
 
@@ -434,8 +419,10 @@ type MatchResult = { programId: string; programHash: string; assessment: FitAsse
  * made. A batch never makes more than MAX_CALLS_PER_BATCH model calls.
  *
  * The portfolio lookup runs before any model call, so an embedding outage fails
- * the batch before paid work. Access, the abort signal and the run's liveness
- * are checked before grading and again before every save.
+ * the batch before paid work. Access is checked before grading and again before
+ * every save; an aborted `signal` stops before each model call and before each
+ * save. A Program whose stored result came from a newer run keeps it and is in
+ * no list, like a Program this batch never reached.
  */
 export async function scoreProgramBatch(
     companyId: bigint,
@@ -443,9 +430,7 @@ export async function scoreProgramBatch(
     deps: ScoreBatchDeps
 ): Promise<BatchScore> {
     const { signal } = deps;
-    const checkSignal = () => {
-        if (signal?.aborted) throw abortError(signal);
-    };
+    const checkSignal = () => signal?.throwIfAborted();
     checkSignal();
     await deps.assertAccess();
     const profile = await loadOrgProfile(companyId, await companySharedScope(companyId));
@@ -456,9 +441,17 @@ export async function scoreProgramBatch(
             "profile_required"
         );
     }
-    const [catalogue, dossiers] = await Promise.all([listCatalogue(), listProgramIntelligence()]);
     const requested = parseProgramIds(programIds);
+    // Only this batch's Programs and dossiers are read.
+    const [catalogue, dossiers, portfolios] = await Promise.all([
+        listCatalogueByIds(requested),
+        listProgramIntelligenceByIds(requested),
+        // Read before the portfolio lookups below: a portfolio that changes during grading
+        // leaves the saved hash behind it, so the result reads out of date, never falsely current.
+        listPortfolioFingerprints(requested),
+    ]);
     const byId = new Map(catalogue.map(entry => [entry.program.id, entry]));
+    const dossierOf = new Map(dossiers.map(row => [row.dossier.programId, row]));
     const removed = requested.filter(id => !byId.has(id));
     if (removed.length) {
         console.warn(
@@ -467,18 +460,24 @@ export async function scoreProgramBatch(
     }
     const ids = requested.filter(id => byId.has(id));
     const profileHash = hashProfile(profile);
+    /** The hash a result is saved under: catalogue row, dossier and portfolio as graded. */
+    const programHashOf = (id: string) =>
+        fitInputHash(byId.get(id)!.contentHash, {
+            dossierHash: dossierOf.get(id)?.contentHash ?? null,
+            portfolioHash: portfolios.get(id) ?? null,
+        });
 
-    // Programs this run saved in an earlier attempt (or a newer run has since saved).
+    // Programs this run saved in an earlier attempt of the step (or a newer run since).
     const done = new Set<string>();
-    if (deps.startedAt && ids.length) {
+    if (deps.checkedAt && ids.length) {
         const saved = await listCompanyMatches(companyId);
         for (const id of ids) {
             const row = saved[id];
             if (
                 row &&
                 row.profileHash === profileHash &&
-                row.programHash === byId.get(id)!.contentHash &&
-                new Date(row.checkedAt).getTime() >= deps.startedAt.getTime()
+                row.programHash === programHashOf(id) &&
+                new Date(row.checkedAt).getTime() >= deps.checkedAt.getTime()
             ) {
                 done.add(id);
             }
@@ -494,7 +493,6 @@ export async function scoreProgramBatch(
     const pending = ids.filter(id => !done.has(id));
     if (!pending.length) return finish();
 
-    const dossierOf = new Map(dossiers.map(({ dossier }) => [dossier.programId, dossier]));
     const portfolio = (deps.portfolioFor ?? portfolioEvidenceFor)(companyId, profile);
     const portfolioOf = new Map(
         await Promise.all(
@@ -507,7 +505,7 @@ export async function scoreProgramBatch(
     const prepared = new Map(
         pending.map(id => {
             const entry = byId.get(id)!;
-            const { payload, evidenceIds } = programPayload(entry, dossierOf.get(id));
+            const { payload, evidenceIds } = programPayload(entry, dossierOf.get(id)?.dossier);
             // Evidence IDs are scoped to their Program ("<id>:<source>") in the prompt.
             const citable = new Set([
                 ...entry.program.sources.map(source => scopedEvidenceId(id, source.id)),
@@ -555,10 +553,9 @@ export async function scoreProgramBatch(
 
     let calls = 0;
     let providerFailure: unknown = null;
-    /** The run stopped waiting for this batch: nothing more is asked or saved. */
-    let ended = false;
 
     const ask = async (batch: string[]): Promise<Record<string, ModelOutput | null>> => {
+        // The model call takes no signal, so a stopped step makes no further call.
         checkSignal();
         calls += 1;
         const outputSchema = z
@@ -575,15 +572,14 @@ export async function scoreProgramBatch(
                 availableCompanyEvidenceIds,
                 programs: batch.map(id => prepared.get(id)!.payload),
             }),
-            "accelerator_matches",
-            { signal }
+            "accelerator_matches"
         );
         return result.assessments as Record<string, ModelOutput | null>;
     };
 
     /** Arithmetic, citation checks and rubric rules, not the model, complete the assessment. */
     const assess = (id: string, output: ModelOutput): MatchResult | null => {
-        const { entry, citable } = prepared.get(id)!;
+        const { citable } = prepared.get(id)!;
         /** This Program's own citations, unscoped to the IDs stored with the assessment. */
         const cite = (refs: string[]) =>
             [...new Set(refs)]
@@ -636,31 +632,23 @@ export async function scoreProgramBatch(
                 ...claimed,
                 eligibility: settleEligibility(claimed),
             };
-            return { programId: id, programHash: entry.contentHash, assessment };
+            return { programId: id, programHash: programHashOf(id), assessment };
         } catch (error) {
             console.warn(`[accelerators] ${id} not assessed:`, error);
             return null;
         }
     };
 
-    /** Saves as results arrive, gated on the signal, the run and the member, every time. */
+    /**
+     * Saves as results arrive, gated on the member and the signal every time. The
+     * upsert keeps a row a newer run saved (its `checkedAt` is later): such a Program
+     * is not written and reported in no list.
+     */
     const save = async (results: MatchResult[]): Promise<void> => {
-        if (!results.length || ended) return;
-        checkSignal();
-        if (deps.isLive && !(await deps.isLive())) {
-            ended = true;
-            console.warn(
-                `[accelerators] run ended before its batch saved; kept newer results for ${results.map(result => result.programId).join(", ")}`
-            );
-            return;
-        }
+        if (!results.length) return;
         await deps.assertAccess();
-        const written = await saveCompanyMatches(
-            companyId,
-            profileHash,
-            results,
-            deps.startedAt ? { notBefore: deps.startedAt } : {}
-        );
+        checkSignal();
+        const written = await saveCompanyMatches(companyId, profileHash, results, deps.checkedAt);
         outcome.scored.push(...written);
     };
 
@@ -705,7 +693,7 @@ export async function scoreProgramBatch(
     /** A fault that is neither the provider nor the answer: it fails the step once lanes stop. */
     const failed: { fault: Error | null } = { fault: null };
     await pool(retry, PARALLEL_RETRIES, async id => {
-        if (ended || failed.fault || signal?.aborted) return;
+        if (failed.fault || signal?.aborted) return;
         if (providerFailure !== null || calls >= MAX_CALLS_PER_BATCH) {
             outcome.unavailable.push(id);
             return;

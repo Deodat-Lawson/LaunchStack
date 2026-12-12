@@ -169,13 +169,13 @@ export const config = {
         "^@launchstack/tools$": "<rootDir>/../../packages/tools/src/index.ts",
         "^@launchstack/tools/(.*)$": "<rootDir>/../../packages/tools/src/$1",
         "^@launchstack/pipelines$": "<rootDir>/../../pipelines/src/index.ts",
+        // Subpaths whose files are named or placed differently (see pipelines/package.json exports).
+        "^@launchstack/pipelines/scenarios/v2/db$":
+            "<rootDir>/../../pipelines/src/scenarios/v2/store.ts",
         "^@launchstack/pipelines/accelerators$":
             "<rootDir>/../../pipelines/src/proposals/accelerators/index.ts",
         "^@launchstack/pipelines/accelerators/(.*)$":
             "<rootDir>/../../pipelines/src/proposals/accelerators/$1",
-        // The one subpath whose file is named differently (see pipelines/package.json exports).
-        "^@launchstack/pipelines/scenarios/v2/db$":
-            "<rootDir>/../../pipelines/src/scenarios/v2/store.ts",
         "^@launchstack/pipelines/(.*)$": "<rootDir>/../../pipelines/src/$1",
         "\\.(css|less|scss|sass)$": "<rootDir>/__mocks__/styleMock.js",
     },

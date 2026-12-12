@@ -1,21 +1,34 @@
+import { sql } from "drizzle-orm";
+
 import {
     AcceleratorError,
+    fitInputHash,
     hashProfile,
     programFit,
+    type CatalogueProgram,
     type ProgramView,
     type RunViewStatus,
+    type StoredFit,
 } from "@launchstack/pipelines/accelerators";
-import { listCatalogue, listCompanyMatches } from "@launchstack/pipelines/accelerators/db";
+import {
+    getCatalogueProgram,
+    getCompanyMatch,
+    listCatalogue,
+    listCompanyMatches,
+    listFitInputVersions,
+} from "@launchstack/pipelines/accelerators/db";
+import type { OrgProfile } from "@launchstack/pipelines/proposals";
 import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
-import { SchedulerJobBusyError, type SchedulerRunWithChildren } from "@launchstack/scheduler";
+import type { SchedulerRunWithChildren } from "@launchstack/scheduler";
 
 import type { AcceleratorRunView, AcceleratorsHome } from "~/app/employer/tools/accelerators/api";
 
 import type { WorkspaceContext } from "~/lib/require-workspace-context";
+import { db } from "~/server/db";
 import { getScheduler } from "~/server/scheduler";
 
 import { companySharedScope } from "./access";
-import { loadProgramDetails } from "./details";
+import { getCatalogue } from "./catalogue-cache";
 import {
     FIT_SCORE_SUBAPP,
     FIT_SCORE_WORKFLOW,
@@ -82,31 +95,61 @@ export async function loadLiveAcceleratorRun(
     return view.status === "queued" || view.status === "running" ? view : null;
 }
 
-export async function loadAccelerators(member: WorkspaceContext): Promise<AcceleratorsHome> {
-    const sharedScope = await companySharedScope(member.companyId);
-    const [catalogue, matches, profile, details, activeRun] = await Promise.all([
-        listCatalogue(),
-        listCompanyMatches(member.companyId),
-        loadOrgProfile(member.companyId, sharedScope),
-        loadProgramDetails(),
-        loadLiveAcceleratorRun(member.companyId),
-    ]);
-    const profileHash = profile ? hashProfile(profile) : null;
+/** Today's company profile and whether saved results must be limited to the shared scope. */
+async function loadFitContext(
+    companyId: bigint
+): Promise<{ profile: OrgProfile | null; profileHash: string | null; restricted: boolean }> {
+    const sharedScope = await companySharedScope(companyId);
+    const profile = await loadOrgProfile(companyId, sharedScope);
     // A saved result's notes can quote whatever profile it was scored from. Where the
     // workspace has private sources, only results scored from today's company-shared
     // profile are shown; older ones read as out of date, with no grades or notes.
-    const restricted = sharedScope.kind !== "everything";
+    return {
+        profile,
+        profileHash: profile ? hashProfile(profile) : null,
+        restricted: sharedScope.kind !== "everything",
+    };
+}
+
+/**
+ * One Program and its saved fit, as the browser receives it. `fitHash` is the Program's
+ * `fitInputHash`, which the saved result's `programHash` must equal to be current.
+ */
+function programView(
+    {
+        program,
+        contentHash,
+        fitHash,
+    }: { program: CatalogueProgram; contentHash: string; fitHash: string },
+    saved: StoredFit | null,
+    fit: { profileHash: string | null; restricted: boolean }
+): ProgramView {
+    const view = programFit(saved, { profileHash: fit.profileHash, programHash: fitHash });
+    const fromShared = !saved || saved.profileHash === fit.profileHash;
+    return {
+        program,
+        contentHash,
+        ...(fit.restricted && !fromShared ? { ...view, fit: null } : view),
+    };
+}
+
+export async function loadAccelerators(member: WorkspaceContext): Promise<AcceleratorsHome> {
+    const [{ catalogue, details }, matches, fitContext, activeRun] = await Promise.all([
+        getCatalogue(),
+        listCompanyMatches(member.companyId),
+        loadFitContext(member.companyId),
+        loadLiveAcceleratorRun(member.companyId),
+    ]);
+    const { profile } = fitContext;
     // No ranking here: the homepage sorts and filters, and fit is one field among many.
-    const programs = catalogue.map(({ program, contentHash }): ProgramView => {
-        const saved = matches[program.id] ?? null;
-        const view = programFit(saved, { profileHash, programHash: contentHash });
-        const fromShared = !saved || saved.profileHash === profileHash;
-        return {
-            program,
-            contentHash,
-            ...(restricted && !fromShared ? { ...view, fit: null } : view),
-        };
-    });
+    // Own keys only: a Program id such as `constructor` must not read Object.prototype.
+    const programs = catalogue.map(entry =>
+        programView(
+            entry,
+            Object.hasOwn(matches, entry.program.id) ? matches[entry.program.id]! : null,
+            fitContext
+        )
+    );
     return {
         programs,
         // Every grade must cite the profile, so a profile with nothing citable cannot score.
@@ -121,18 +164,36 @@ export async function loadAcceleratorProgram(
     member: WorkspaceContext,
     id: string
 ): Promise<ProgramView> {
-    const home = await loadAccelerators(member);
-    const program = home.programs.find(view => view.program.id === id);
-    if (!program) throw new AcceleratorError("Program not found", 404, "program_not_found");
-    return program;
+    // Postgres rejects NUL in text and the column is varchar(64): no such Program can exist.
+    if (id.length > 64 || id.includes("\u0000")) {
+        throw new AcceleratorError("Program not found", 404, "program_not_found");
+    }
+    const [entry, versions, saved, fitContext] = await Promise.all([
+        getCatalogueProgram(id),
+        listFitInputVersions([id]),
+        getCompanyMatch(member.companyId, id),
+        loadFitContext(member.companyId),
+    ]);
+    if (!entry) throw new AcceleratorError("Program not found", 404, "program_not_found");
+    return programView(
+        { ...entry, fitHash: fitInputHash(entry.contentHash, versions.get(id)) },
+        saved,
+        fitContext
+    );
 }
 
+const LIVE_FIT_SCORE_STATUSES = ["queued", "running", "waiting_for_children"] as const;
+const FIT_SCORE_RUN_PAGE_SIZE = 200;
+
+// Scheduler calls use the same pool as the advisory-lock transaction. Wait here
+// before taking a connection so other Score requests cannot exhaust that pool.
+let matchAdmissionTail: Promise<number | undefined> = Promise.resolve(undefined);
+
 /**
- * Starts scoring the chosen Programs on the scheduler: one one-time job per request,
- * run at once. Unless `rescore` is set, Programs whose saved result is current (same
- * profile, Program and rubric) are left out, so the run grades only what would change.
- * One scoring run per company at a time: requests are serialised on a per-company
- * lock, and a company with an accelerators job that has not finished is refused.
+ * Queues scoring of the chosen Programs: one one-time job and run per request.
+ * Unless `rescore` is set, Programs whose saved result is current (same profile,
+ * Program and rubric) are left out, so the run grades only what would change.
+ * A per-company lock across processes admits only one live scoring run at a time.
  * The run re-validates its Programs, since the catalogue may change before it executes.
  */
 export async function matchPrograms(
@@ -157,16 +218,19 @@ export async function matchPrograms(
     );
     let ids = chosen;
     if (!rescore) {
-        const matches = await listCompanyMatches(member.companyId);
-        const programHashes = new Map(
+        const [matches, versions] = await Promise.all([
+            listCompanyMatches(member.companyId),
+            listFitInputVersions(chosen),
+        ]);
+        const contentHashes = new Map(
             catalogue.map(({ program, contentHash }) => [program.id, contentHash])
         );
         const profileHash = hashProfile(profile);
         ids = chosen.filter(
             id =>
-                programFit(matches[id] ?? null, {
+                programFit(Object.hasOwn(matches, id) ? matches[id]! : null, {
                     profileHash,
-                    programHash: programHashes.get(id)!,
+                    programHash: fitInputHash(contentHashes.get(id)!, versions.get(id)),
                 }).freshness.status !== "current"
         );
         if (!ids.length) {
@@ -178,43 +242,71 @@ export async function matchPrograms(
         }
     }
 
-    // No transaction here: each scheduler call takes and returns its own
-    // connection, and the publish to Inngest runs after its commit holding
-    // none. (Holding a pooled transaction across those calls let ten
-    // overlapping clicks take every connection and wait on each other.)
     const scheduler = getScheduler();
-    const at = new Date();
-    // `exclusive`: the scheduler refuses a second active job of this
-    // workflow in the same transaction that inserts it, so of any number
-    // of overlapping clicks exactly one starts a run. A one-time job stays
-    // active until its run has ended.
-    const job = await scheduler.jobs
-        .create({
-            companyId: member.companyId,
-            subapp: FIT_SCORE_SUBAPP,
-            workflow: FIT_SCORE_WORKFLOW,
-            name: `Score ${ids.length} Program${ids.length === 1 ? "" : "s"}`,
-            schedule: { kind: "once", at },
-            input: { programIds: ids },
-            jobKey: `fit-score:${crypto.randomUUID()}`,
-            allowPartialResults: true,
-            createdBy: member.authUserId,
-            exclusive: true,
-        })
-        .catch((error: unknown) => {
-            if (error instanceof SchedulerJobBusyError) {
-                throw new AcceleratorError(
-                    "A scoring run is already in progress",
-                    409,
-                    "run_in_progress"
-                );
+    const admission = matchAdmissionTail.then(() =>
+        db.transaction(async tx => {
+            // Hold the cross-process lock until the run is visible to the next request.
+            await tx.execute(
+                sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accelerators.match:${member.companyId.toString()}`}, 0))`
+            );
+            for (const status of LIVE_FIT_SCORE_STATUSES) {
+                let beforeId: number | undefined;
+                for (;;) {
+                    const runs = await scheduler.runs.list({
+                        companyId: member.companyId,
+                        status,
+                        limit: FIT_SCORE_RUN_PAGE_SIZE,
+                        beforeId,
+                    });
+                    if (
+                        runs.some(
+                            run =>
+                                run.subapp === FIT_SCORE_SUBAPP &&
+                                run.workflow === FIT_SCORE_WORKFLOW
+                        )
+                    ) {
+                        throw new AcceleratorError(
+                            "A scoring run is already in progress",
+                            409,
+                            "run_in_progress"
+                        );
+                    }
+                    if (runs.length < FIT_SCORE_RUN_PAGE_SIZE) break;
+                    beforeId = runs[runs.length - 1]!.id;
+                }
             }
-            throw error;
-        });
-    // Should this fail, the job is still due at `at` and the worker's tick
-    // starts it in the same slot.
-    const { run } = await scheduler.jobs.runNow(member.companyId, job.id, { at });
-    return loadAcceleratorRun(member, String(run.id));
+            // Use the database clock so the late-write fence orders runs on one clock.
+            const [clock] = await tx.execute<{ ms: number }>(
+                sql`SELECT (extract(epoch FROM clock_timestamp()) * 1000)::double precision AS ms`
+            );
+            const at = new Date(clock!.ms);
+            const job = await scheduler.jobs.create({
+                companyId: member.companyId,
+                subapp: FIT_SCORE_SUBAPP,
+                workflow: FIT_SCORE_WORKFLOW,
+                name: `Score ${ids.length} Program${ids.length === 1 ? "" : "s"}`,
+                schedule: { kind: "once", at },
+                input: { programIds: ids },
+                jobKey: `fit-score:${crypto.randomUUID()}`,
+                allowPartialResults: true,
+                createdBy: member.authUserId,
+            });
+            try {
+                // The worker's drain delivers the run; no Inngest call under this lock.
+                const { run } = await scheduler.jobs.runNow(member.companyId, job.id, {
+                    at,
+                    deliver: false,
+                });
+                return run.id;
+            } catch (error) {
+                // Best effort: disarm a job whose run could not be queued.
+                await scheduler.jobs.archive(member.companyId, job.id).catch(() => undefined);
+                throw error;
+            }
+        })
+    );
+    matchAdmissionTail = admission.catch(() => undefined);
+    return loadAcceleratorRun(member, String(await admission));
 }
 
 async function loadScoringRun(member: WorkspaceContext, id: string) {

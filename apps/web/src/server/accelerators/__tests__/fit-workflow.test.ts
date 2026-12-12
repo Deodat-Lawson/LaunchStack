@@ -15,16 +15,12 @@ jest.mock("@launchstack/pipelines/proposals/db", () => ({
 }));
 const mockCatalogue = jest.fn();
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
-    listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
+    listCatalogueByIds: (...args: unknown[]) => mockCatalogue(...args),
 }));
 const mockScoreBatch = jest.fn();
 jest.mock("~/server/accelerators/run", () => ({
     ...jest.requireActual("~/server/accelerators/run"),
     scoreProgramBatch: (...args: unknown[]) => mockScoreBatch(...args),
-}));
-const mockRunGet = jest.fn();
-jest.mock("~/server/scheduler", () => ({
-    getScheduler: () => ({ runs: { get: (...args: unknown[]) => mockRunGet(...args) } }),
 }));
 const mockWarm = jest.fn();
 jest.mock("~/server/accelerators/portfolio-evidence", () => ({
@@ -128,39 +124,17 @@ describe("plan", () => {
 describe("runChild", () => {
     it("grades and saves its own batch, re-checking the creator's access", async () => {
         mockScoreBatch.mockResolvedValue({ scored: ["program-00"], notAssessed: ["program-01"] });
-        const result = await fitScoreWorkflow.runChild!(
-            context(),
-            task(["program-00", "program-01"])
-        );
+        const ctx = context();
+        const result = await fitScoreWorkflow.runChild!(ctx, task(["program-00", "program-01"]));
         expect(result).toEqual({ scored: ["program-00"], notAssessed: ["program-01"] });
         const [companyId, programIds, deps] = mockScoreBatch.mock.calls[0]!;
         expect([companyId, programIds]).toEqual([9n, ["program-00", "program-01"]]);
         expect(deps.ports.structured).toBe(mockStructured);
+        expect(deps.checkedAt).toBe(ctx.scheduledInstant);
+        // Cancel and the step's deadline reach the grading.
+        expect(deps.signal).toBe(ctx.signal);
         await deps.assertAccess();
         expect(mockResolveMember).toHaveBeenCalledWith("u1", 9n, "documents.edit");
-    });
-
-    it("hands the batch the phase's signal, the run's start and a check that the run still waits", async () => {
-        mockScoreBatch.mockResolvedValue({ scored: [], notAssessed: [] });
-        const controller = new AbortController();
-        const scheduledInstant = new Date("2026-12-01T10:00:00Z");
-        await fitScoreWorkflow.runChild!(
-            { ...context(), runId: 41, signal: controller.signal, scheduledInstant },
-            task(["program-00"])
-        );
-        const [, , deps] = mockScoreBatch.mock.calls[0]!;
-        expect(deps.signal).toBe(controller.signal);
-        expect(deps.startedAt).toBe(scheduledInstant);
-
-        mockRunGet.mockResolvedValueOnce({ status: "waiting_for_children" });
-        await expect(deps.isLive()).resolves.toBe(true);
-        expect(mockRunGet).toHaveBeenCalledWith(9n, 41);
-        for (const ended of ["failed", "succeeded", "partial", "cancelled", "timed_out"]) {
-            mockRunGet.mockResolvedValueOnce({ status: ended });
-            await expect(deps.isLive()).resolves.toBe(false);
-        }
-        mockRunGet.mockResolvedValueOnce(null);
-        await expect(deps.isLive()).resolves.toBe(false);
     });
 
     it("ends the child for good when access is lost mid-run", async () => {

@@ -35,8 +35,15 @@ const mockCatalogue = jest.fn();
 const mockDossiers = jest.fn();
 const mockSave = jest.fn();
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
-    listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
-    listProgramIntelligence: (...args: unknown[]) => mockDossiers(...args),
+    listCatalogueByIds: async (ids: string[]) =>
+        ((await mockCatalogue()) as { program: { id: string } }[]).filter(entry =>
+            ids.includes(entry.program.id)
+        ),
+    listProgramIntelligenceByIds: async (ids: string[]) =>
+        ((await mockDossiers()) as { dossier: { programId: string } }[]).filter(row =>
+            ids.includes(row.dossier.programId)
+        ),
+    listPortfolioFingerprints: async () => new Map(),
     saveCompanyMatches: (...args: unknown[]) => mockSave(...args),
 }));
 const mockProfile = jest.fn();

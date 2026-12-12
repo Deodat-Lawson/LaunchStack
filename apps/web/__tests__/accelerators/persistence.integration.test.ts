@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import {
     configureChatModels,
@@ -15,19 +15,32 @@ import {
     CatalogueProgramSchema,
     FIT_DIMENSION_KEYS,
     FIT_RUBRIC_VERSION,
+    fitInputHash,
     hashProfile,
     hashValue,
     sanitizeCatalogueProgram,
     type CatalogueProgram,
     type FitAssessmentV1,
+    type PastCompany,
 } from "@launchstack/pipelines/accelerators";
+import { loadPublishedCatalogue } from "@launchstack/pipelines/accelerators/catalogue";
 import {
     getCatalogueProgram,
     importCatalogue,
+    importPortfolioCompanies,
+    importProgramIntelligence,
+    listCatalogue,
     listCompanyMatches,
+    savePortfolioEmbeddings,
     saveCompanyMatches,
 } from "@launchstack/pipelines/accelerators/db";
-import { acceleratorProfileEmbeddings } from "@launchstack/pipelines/accelerators/schema";
+import {
+    acceleratorPortfolioCompanies,
+    acceleratorProfileEmbeddings,
+    acceleratorProgramIntelligence,
+    acceleratorPrograms,
+    acceleratorTrackerOpportunities,
+} from "@launchstack/pipelines/accelerators/schema";
 import {
     applyFactEdit,
     createEmptyMetadata,
@@ -134,6 +147,8 @@ jest.mock("~/server/notes/embedding-config", () => ({
 }));
 
 const describeDb = process.env.LAUNCHSTACK_TEST_DATABASE_URL ? describe : describe.skip;
+
+const FIXTURES = join(__dirname, "../../../../fixtures/accelerators");
 
 const NO_EVIDENCE = { sourceIds: [], companyEvidenceIds: [] };
 
@@ -246,10 +261,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             CatalogueProgramSchema.parse(
                 JSON.parse(
                     await readFile(
-                        join(
-                            __dirname,
-                            "../../../../fixtures/accelerators/programs/abovea-startup-accelerator.json"
-                        ),
+                        join(FIXTURES, "programs/abovea-startup-accelerator.json"),
                         "utf8"
                     )
                 )
@@ -301,7 +313,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
     const member = () =>
         makeWorkspaceContext({ companyId, authUserId: "regression-author", role: "owner" });
 
-    async function historicalApplication() {
+    async function historicalApplication(source = program) {
         const applicationId = randomUUID();
         const sectionId = randomUUID();
         await fixture.db.insert(proposalApplications).values({
@@ -309,8 +321,8 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             companyId,
             title: "Private historical Accelerator Form",
             kind: "accelerator",
-            programId: program.id,
-            cycleId: program.cycles[0]!.id,
+            programId: source.id,
+            cycleId: source.cycles[0]!.id,
             formHash: "historical-form-hash",
             createdByUserId: "historical-author",
         });
@@ -324,7 +336,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             draft: "Private historical answer",
             revision: 4,
             status: "edited",
-            formField: program.cycles[0]!.form?.fields[0] ?? null,
+            formField: { key: "private-answer", question: "Private historical question" },
         });
         return { applicationId, sectionId };
     }
@@ -349,29 +361,94 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         return { accounts, transactions };
     }
 
-    it("imports a discovery Program with no Form while retaining its sourced preview and hash", async () => {
-        const discovery = CatalogueProgramSchema.parse({
-            ...program,
-            cycles: program.cycles.map(({ form: _form, ...cycle }) => cycle),
-        });
-        expect(await importCatalogue([discovery])).toEqual({
-            inserted: 0,
-            updated: 1,
-            unchanged: 0,
-        });
-        expect(await importCatalogue([discovery])).toEqual({
+    it("re-imports an unchanged Program idempotently and previews it as stored", async () => {
+        expect(await importCatalogue([program])).toEqual({
             inserted: 0,
             updated: 0,
             unchanged: 1,
         });
         expect(await getCatalogueProgram(program.id)).toEqual({
-            program: discovery,
-            contentHash: hashValue(discovery),
+            program,
+            contentHash: hashValue(program),
         });
         const preview = await loadAcceleratorProgram(member(), program.id);
-        expect(preview.program).toEqual(discovery);
+        expect(preview.program).toEqual(program);
         expect(preview.program.cycles[0]).not.toHaveProperty("form");
         expect(preview).toMatchObject({ fit: null, freshness: { status: "not_assessed" } });
+    });
+
+    describe("catalogue pruning", () => {
+        const absentId = "prune-absent";
+        const proposalId = "prune-proposal";
+        const incomingId = "prune-incoming";
+
+        afterEach(async () => {
+            await fixture.db.delete(company).where(eq(company.id, Number(companyId)));
+            await fixture.db
+                .delete(acceleratorPrograms)
+                .where(inArray(acceleratorPrograms.id, [absentId, proposalId, incomingId]));
+        });
+
+        it("prunes an absent, unreferenced Program and cascades its saved matches", async () => {
+            const absent = { ...program, id: absentId };
+            await importCatalogue([absent]);
+            await saveCompanyMatches(companyId, "prune-profile", [
+                {
+                    programId: absentId,
+                    programHash: hashValue(absent),
+                    assessment: storedAssessment(),
+                },
+            ]);
+            expect(await listCompanyMatches(companyId)).toHaveProperty(absentId);
+
+            expect(await importCatalogue([program], { prune: true })).toEqual({
+                inserted: 0,
+                updated: 0,
+                unchanged: 1,
+                pruned: [absentId],
+                keptReferenced: [],
+            });
+            expect(await getCatalogueProgram(absentId)).toBeNull();
+            expect(await listCompanyMatches(companyId)).toEqual({});
+        });
+
+        it("keeps absent Programs referenced by the Tracker or a proposal", async () => {
+            const proposalProgram = { ...program, id: proposalId };
+            await importCatalogue([{ ...program, id: absentId }, proposalProgram]);
+            await fixture.db
+                .insert(acceleratorTrackerOpportunities)
+                .values({ companyId, programId: absentId });
+            await historicalApplication(proposalProgram);
+
+            expect(await importCatalogue([program], { prune: true })).toMatchObject({
+                pruned: [],
+                keptReferenced: [absentId, proposalId],
+            });
+            expect(await getCatalogueProgram(absentId)).not.toBeNull();
+            expect(await getCatalogueProgram(proposalId)).not.toBeNull();
+        });
+
+        it("rolls back the import if more Programs would be pruned than supplied", async () => {
+            await importCatalogue([{ ...program, id: absentId }]);
+            const before = await listCatalogue();
+
+            await expect(
+                importCatalogue([{ ...program, id: incomingId }], { prune: true })
+            ).rejects.toMatchObject({ code: "partial_catalogue" });
+
+            expect(await listCatalogue()).toEqual(before);
+        });
+
+        it("does not delete absent Programs by default", async () => {
+            await importCatalogue([{ ...program, id: absentId }]);
+
+            expect(await importCatalogue([program])).toEqual({
+                inserted: 0,
+                updated: 0,
+                unchanged: 1,
+            });
+            expect(await getCatalogueProgram(absentId)).not.toBeNull();
+        });
     });
 
     it("keeps historical private Forms outside discovery and Grants without deleting their answers", async () => {
@@ -597,7 +674,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
                     dimensions: { portfolio: { score: null, applicable: false } },
                 },
                 profileHash: hashProfile(profile!),
-                programHash: hashValue(program),
+                programHash: fitInputHash(hashValue(program), undefined),
             },
         });
         expect(await listCompanyMatches(otherCompanyId)).toEqual({});
@@ -644,6 +721,142 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             status: "failed",
             errorCode: "access_revoked",
             summary: null,
+        });
+    });
+
+    it("keeps a newer run's result when a batch from an older run saves late", async () => {
+        const result = {
+            programId: program.id,
+            programHash: hashValue(program),
+            assessment: storedAssessment(),
+        };
+        const newer = new Date("2026-12-11T10:30:00.000Z");
+        expect(await saveCompanyMatches(companyId, "newer-profile", [result], newer)).toEqual([
+            program.id,
+        ]);
+        // Fenced out: nothing is written, and the save says so.
+        expect(
+            await saveCompanyMatches(
+                companyId,
+                "older-profile",
+                [result],
+                new Date(newer.getTime() - 60_000)
+            )
+        ).toEqual([]);
+        expect((await listCompanyMatches(companyId))[program.id]).toMatchObject({
+            profileHash: "newer-profile",
+            checkedAt: newer.toISOString(),
+        });
+
+        // The same run retrying its batch still overwrites.
+        expect(await saveCompanyMatches(companyId, "retried-profile", [result], newer)).toEqual([
+            program.id,
+        ]);
+        expect((await listCompanyMatches(companyId))[program.id]!.profileHash).toBe(
+            "retried-profile"
+        );
+    });
+
+    describe("fit freshness after the Program's imported data changes", () => {
+        afterEach(async () => {
+            // Other tests grade this Program without a dossier or past companies.
+            await fixture.db
+                .delete(acceleratorProgramIntelligence)
+                .where(eq(acceleratorProgramIntelligence.programId, program.id));
+            await fixture.db
+                .delete(acceleratorPortfolioCompanies)
+                .where(eq(acceleratorPortfolioCompanies.programId, program.id));
+        });
+
+        /** Grades the Program through the scheduler: the real write path. */
+        async function score() {
+            const view = await matchPrograms(member(), [program.id]);
+            expect((await work(Number(view.id))).status).toBe("succeeded");
+        }
+
+        /** The saved result's freshness on the list and on the Program page. */
+        async function freshness() {
+            const [home, page] = await Promise.all([
+                loadAccelerators(member()),
+                loadAcceleratorProgram(member(), program.id),
+            ]);
+            const listed = home.programs.find(view => view.program.id === program.id)!;
+            expect(page.freshness).toEqual(listed.freshness);
+            return listed.freshness;
+        }
+
+        it("reads a current fit as out of date once the Program's dossier changes", async () => {
+            const dossier = loadPublishedCatalogue(FIXTURES).dossiers.find(
+                item => item.programId === program.id
+            );
+            if (!dossier) throw new Error(`No dossier for ${program.id}`);
+            await importProgramIntelligence([dossier]);
+            await score();
+            expect(await freshness()).toMatchObject({ status: "current" });
+            await expect(matchPrograms(member(), [program.id])).rejects.toMatchObject({
+                code: "all_current",
+            });
+
+            await importProgramIntelligence([
+                {
+                    ...dossier,
+                    checkedAt: new Date(Date.parse(dossier.checkedAt) + 60_000).toISOString(),
+                },
+            ]);
+            expect(await freshness()).toMatchObject({
+                status: "out_of_date",
+                reasons: ["program_changed"],
+            });
+            // Score no longer skips it, and the new grade is current again.
+            await score();
+            expect(await freshness()).toMatchObject({ status: "current" });
+        });
+
+        it("reads a current fit as out of date once the Program's past companies are embedded", async () => {
+            await score();
+            expect(await freshness()).toMatchObject({ status: "current" });
+
+            const past: PastCompany = {
+                id: `${program.id}:fixture-co`,
+                programId: program.id,
+                slug: "fixture-co",
+                externalId: "fixture-co",
+                name: "Fixture Co",
+                formerNames: [],
+                batch: "Winter 2020",
+                batchStartsOn: "2020-01-01",
+                oneLiner: "Software for growing companies.",
+                description: null,
+                industries: [],
+                tags: [],
+                location: null,
+                regions: [],
+                status: "Active",
+                teamSize: null,
+                website: null,
+                profileUrl: null,
+                sourceUrl: "https://example.com/fixture-co",
+            };
+            await importPortfolioCompanies(program.id, [past]);
+            // Grading compares embedded past companies only, so collecting alone changes nothing.
+            expect(await freshness()).toMatchObject({ status: "current" });
+
+            await savePortfolioEmbeddings([
+                {
+                    id: past.id,
+                    embedding: Array.from({ length: 1536 }, (_, i) => (i % 8) / 8),
+                    embeddingHash: "e".repeat(64),
+                },
+            ]);
+            expect(await freshness()).toMatchObject({
+                status: "out_of_date",
+                reasons: ["program_changed"],
+            });
+            await score();
+            expect(await freshness()).toMatchObject({ status: "current" });
+            expect(
+                (await listCompanyMatches(companyId))[program.id]!.assessment!.dimensions.portfolio
+            ).toMatchObject({ applicable: true });
         });
     });
 

@@ -9,19 +9,24 @@
  *   runChild    grades one batch and saves each Program's result as it arrives.
  *   synthesize  counts what was scored and closes the run.
  *
- * A child saves only while its run still waits for it: it stops at the phase's
- * signal, checks the run is live before each save, and never overwrites a row
- * saved after its run started (a newer run's grades win over a slow, older one).
+ * Each batch saves with its run's start as `checkedAt`; the upsert keeps a row a
+ * newer run saved, so a slow, older batch never overwrites newer grades.
  *
  * Every phase re-resolves the job's creator: a member who lost access (or the
  * permission to edit) stops the run. Children that have not started grading fail
  * before any model call, a batch already grading saves nothing, and the last
- * phase fails the run.
+ * phase fails the run. A cancelled run, or a child past its deadline, makes no
+ * further model call and saves nothing.
+ *
+ * Model usage is recorded the scheduler's way for every run: under the job's
+ * creator, as feature `proposals` (`usageFeature`, see server/scheduler/usage.ts).
+ * Scoring is deliberately not gated by the creator's AI allowance (the scheduler
+ * enforces it only in `plan`, which calls no model) nor charged credits.
  */
 import { z } from "zod";
 
 import { AcceleratorError, MAX_PROGRAMS_PER_RUN } from "@launchstack/pipelines/accelerators";
-import { listCatalogue } from "@launchstack/pipelines/accelerators/db";
+import { listCatalogueByIds } from "@launchstack/pipelines/accelerators/db";
 import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
 import {
     defineWorkflow,
@@ -32,7 +37,6 @@ import {
 } from "@launchstack/scheduler";
 
 import { createProposalPorts } from "~/server/proposals/ports";
-import { getScheduler } from "~/server/scheduler";
 
 import { AcceleratorAccessError, companySharedScope, resolveAcceleratorMember } from "./access";
 import { warmProfileVector } from "./portfolio-evidence";
@@ -66,14 +70,6 @@ const BatchScoreSchema = z
         removed: z.array(z.string()).default([]),
     })
     .strict();
-
-const LIVE_RUN_STATUSES: readonly string[] = ["queued", "running", "waiting_for_children"];
-
-/** Is the run still waiting for its children? A run that is gone is not. */
-async function runIsLive(context: WorkflowContext): Promise<boolean> {
-    const run = await getScheduler().runs.get(context.companyId, context.runId);
-    return run !== null && LIVE_RUN_STATUSES.includes(run.status);
-}
 
 /** The run's result, counted in Programs. */
 export const FitScoreResultSchema = z
@@ -128,7 +124,7 @@ export const fitScoreWorkflow = defineWorkflow({
                 );
             }
             const { programIds } = FitScoreInputSchema.parse(context.input);
-            const catalogue = await listCatalogue();
+            const catalogue = await listCatalogueByIds(programIds);
             const ids = validateProgramIds(
                 programIds,
                 new Set(catalogue.map(({ program }) => program.id))
@@ -154,10 +150,8 @@ export const fitScoreWorkflow = defineWorkflow({
                 {
                     ports: createProposalPorts(context.companyId),
                     assertAccess: () => assertCreatorAccess(context),
+                    checkedAt: context.scheduledInstant,
                     signal: context.signal,
-                    isLive: () => runIsLive(context),
-                    // A one-time job's run is for the instant of the Score click.
-                    startedAt: context.scheduledInstant,
                 }
             );
             return { ...score } satisfies JsonObject;

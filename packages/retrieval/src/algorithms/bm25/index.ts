@@ -12,6 +12,13 @@ export {
     createMultiDocBM25Retriever,
 } from "./bm25";
 
-export { ChunkBM25Retriever, type ChunkBM25RetrieverFields } from "./chunk-retriever";
+export {
+    ChunkBM25Retriever,
+    LEXICAL_TERM_OPTIONS,
+    rankChunks,
+    type ChunkBM25RetrieverFields,
+} from "./chunk-retriever";
+
+export { lexicalTokens, queryTerms, type TermOptions } from "./terms";
 
 export { ftsSearch } from "./fts";

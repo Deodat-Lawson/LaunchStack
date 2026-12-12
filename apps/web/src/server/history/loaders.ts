@@ -24,6 +24,7 @@
 import { listVisibleLegacyAgendas } from "~/server/vantage/legacy-agenda-list";
 import type { VantageCtx } from "~/app/api/vantage/_http";
 
+import { RUN_KINDS } from "@launchstack/pipelines/proposals/types";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
 
 import type { Locale } from "~/i18n/locales";
@@ -463,10 +464,7 @@ const proposalsLoader: HistoryLoader = {
             .from(proposalRuns)
             .leftJoin(proposalApplications, eq(proposalRuns.applicationId, proposalApplications.id))
             .where(
-                and(
-                    eq(proposalRuns.companyId, companyId),
-                    inArray(proposalRuns.kind, ["funders", "extract", "draft", "rewrite", "review"])
-                )
+                and(eq(proposalRuns.companyId, companyId), inArray(proposalRuns.kind, RUN_KINDS))
             )
             .orderBy(desc(proposalRuns.createdAt))
             .limit(limit);
@@ -495,7 +493,7 @@ const proposalsLoader: HistoryLoader = {
                 and(
                     eq(proposalRuns.id, refId),
                     eq(proposalRuns.companyId, companyId),
-                    inArray(proposalRuns.kind, ["funders", "extract", "draft", "rewrite", "review"])
+                    inArray(proposalRuns.kind, RUN_KINDS)
                 )
             )
             .returning({ id: proposalRuns.id });

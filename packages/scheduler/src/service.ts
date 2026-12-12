@@ -56,7 +56,12 @@ import {
     type SchedulerEventSink,
 } from "./ports";
 import type { SchedulerJob, SchedulerRun, SchedulerRunWithChildren } from "./records";
-import { newReconcileState, reconcileRuns, type ReconcileResult } from "./reconcile";
+import {
+    newReconcileState,
+    queuedExpiriesOf,
+    reconcileRuns,
+    type ReconcileResult,
+} from "./reconcile";
 import { cancelRun, createManualRun, getRun, listRuns, type ListRunsInput } from "./runs";
 import {
     schedulerDispatches,
@@ -558,7 +563,11 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
         },
         drain: () => drainDispatches(deps, publisher),
         async reconcile(reconcileOptions = {}) {
-            const result = await reconcileRuns(deps, reconcileState);
+            const result = await reconcileRuns(
+                deps,
+                reconcileState,
+                queuedExpiriesOf(registry.list(), deps.config.queuedExpiryMs)
+            );
             const delivered =
                 reconcileOptions.drain !== false && result.dispatchIds.length > 0
                     ? await drainDispatches(deps, publisher)

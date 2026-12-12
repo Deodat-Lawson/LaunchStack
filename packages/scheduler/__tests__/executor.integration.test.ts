@@ -921,6 +921,58 @@ describe.skipIf(!TEST_DATABASE_URL)("run executor (integration)", () => {
             });
         });
 
+        it("asks a code-only workflow that declares no model spend for no model", async () => {
+            const quiet = defineWorkflow({
+                subapp: "vantage",
+                name: "quiet-code",
+                version: "1",
+                plan: async () => ({ kind: "result", result: { ok: true } }),
+                runChild: async () => null,
+                synthesize: async () => null,
+            });
+            const { service } = scheduler([], [quiet]);
+            const noModel = createScheduler({
+                db: ctx.handle.db,
+                clock: ctx.clock,
+                registry: service.registry,
+                publisher: recordingPublisher(),
+                models: () => {
+                    throw new ChatConfigurationError("no model here");
+                },
+            });
+            const { runId } = await queued(service, { workflow: "quiet-code" });
+            const claimToken = token();
+            await noModel.executor.claim({ runId, claimToken });
+            expect(await noModel.executor.plan({ runId, claimToken })).toEqual({
+                state: "finished",
+                runId,
+                status: "succeeded",
+            });
+        });
+
+        it("ends a run claimed after its workflow's queued expiry as never started", async () => {
+            const prompt = defineWorkflow({
+                subapp: "vantage",
+                name: "prompt-code",
+                version: "1",
+                queuedExpiryMs: 5 * 60_000,
+                plan: async () => ({ kind: "result", result: { ok: true } }),
+                runChild: async () => null,
+                synthesize: async () => null,
+            });
+            const { service } = scheduler([], [prompt]);
+            const { runId } = await queued(service, { workflow: "prompt-code" });
+            ctx.clock.advance(6 * 60_000);
+            const claimToken = token();
+            await service.executor.claim({ runId, claimToken });
+            expect(await service.executor.plan({ runId, claimToken })).toEqual({
+                state: "finished",
+                runId,
+                status: "failed",
+            });
+            expect((await run(service, runId))!).toMatchObject({ errorCode: "never_started" });
+        });
+
         it("throws a fault that may pass, so the step is retried; the run stays claimed", async () => {
             const { service } = scheduler();
             flaky.failures = 2;

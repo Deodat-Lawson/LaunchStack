@@ -30,6 +30,8 @@ interface AcceleratorsContextValue {
     resumePolling: () => void;
     /** Starts scoring these Programs; the server skips current results unless `rescore`. */
     match: (programIds: string[], rescore: boolean) => Promise<void>;
+    /** Stops the live run; results already saved are kept. */
+    cancelRun: () => Promise<void>;
 }
 
 const Context = createContext<AcceleratorsContextValue | null>(null);
@@ -94,6 +96,16 @@ export function AcceleratorsProvider({
         [clearStoredRun]
     );
 
+    // The company's live run comes with the page, so a run started in another tab,
+    // on another device or by a teammate is shown (and can be cancelled) here too.
+    const adoptLiveRun = useCallback((run: AcceleratorRunView | null) => {
+        if (!run || !runIsLive(run) || runLiveRef.current || startingRunRef.current) return;
+        runLiveRef.current = true;
+        setActiveRun(run);
+        setRestoredRunId(null);
+        setPollError(null);
+    }, []);
+
     const refresh = useCallback(async () => {
         const sequence = ++requestSequence.current;
         try {
@@ -103,6 +115,7 @@ export function AcceleratorsProvider({
             setDenied(false);
             setError(null);
             setHome(incoming);
+            adoptLiveRun(incoming.activeRun);
         } catch (failure) {
             if (sequence === requestSequence.current) {
                 setError(failure);
@@ -112,7 +125,7 @@ export function AcceleratorsProvider({
         } finally {
             if (sequence === requestSequence.current || accessDenied.current) setLoading(false);
         }
-    }, [guardError]);
+    }, [guardError, adoptLiveRun]);
 
     useEffect(() => {
         void refresh().catch(() => undefined);
@@ -229,6 +242,10 @@ export function AcceleratorsProvider({
                 }
             } catch (failure) {
                 guardError(failure);
+                // Someone else's run holds Score: read it, so it shows here with its cancel.
+                if (failure instanceof AcceleratorsApiError && failure.code === "run_in_progress") {
+                    void refresh().catch(() => undefined);
+                }
                 throw failure;
             } finally {
                 startingRunRef.current = false;
@@ -237,6 +254,26 @@ export function AcceleratorsProvider({
         },
         [storageKey, clearStoredRun, refresh, guardError, t]
     );
+
+    const cancelRun = useCallback(async () => {
+        const id = activeRun?.id ?? restoredRunId;
+        if (!id) return;
+        try {
+            const { run } = await acceleratorsApi.cancelRun(id);
+            if (accessDenied.current) return;
+            runLiveRef.current = runIsLive(run);
+            setActiveRun(run);
+            setRestoredRunId(null);
+            setPollError(null);
+            if (!runIsLive(run)) {
+                clearStoredRun();
+                void refresh().catch(() => undefined);
+            }
+        } catch (failure) {
+            guardError(failure);
+            throw failure;
+        }
+    }, [activeRun, restoredRunId, clearStoredRun, refresh, guardError]);
 
     return (
         <Context.Provider
@@ -251,6 +288,7 @@ export function AcceleratorsProvider({
                 runBusy: startingRun || live,
                 resumePolling: () => setPollNonce(value => value + 1),
                 match,
+                cancelRun,
             }}
         >
             {children}

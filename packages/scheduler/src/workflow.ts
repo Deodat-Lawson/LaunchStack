@@ -148,6 +148,13 @@ export interface WorkflowDefinition {
      */
     usageFeature?: string;
     /**
+     * How long a run may sit queued before it fails as never started, when
+     * that should be shorter than the service's own expiry (which still caps
+     * it). For runs someone is waiting on: a click that no worker picks up
+     * should end in minutes, not hold its job for a day.
+     */
+    queuedExpiryMs?: number;
+    /**
      * The model, prompts and skills. A function is called at the start of
      * each phase, so they can depend on the workspace or the input. May be
      * left out only when all three phases are code (`plan`, `runChild`,
@@ -195,6 +202,14 @@ export function defineWorkflow(definition: WorkflowDefinition): WorkflowDefiniti
     if (definition.version.length > 64) {
         throw new WorkflowDefinitionError(
             `Workflow ${definition.subapp}/${definition.name}: version is too long`
+        );
+    }
+    if (
+        definition.queuedExpiryMs !== undefined &&
+        !(Number.isFinite(definition.queuedExpiryMs) && definition.queuedExpiryMs >= 60_000)
+    ) {
+        throw new WorkflowDefinitionError(
+            `Workflow ${definition.subapp}/${definition.name}: queuedExpiryMs must be at least a minute`
         );
     }
     if (definition.agent === undefined) {

@@ -32,8 +32,14 @@ export type {
 } from "@launchstack/pipelines/accelerators";
 
 export type AcceleratorRunView = RunView;
-/** Public, sourced dossier facts alongside company-specific fit results. */
-export type AcceleratorsHome = HomeResponse & { details: ProgramDetailsMap };
+/**
+ * Public, sourced dossier facts alongside company-specific fit results, and the
+ * company's scoring run that has not ended (whoever started it, from wherever).
+ */
+export type AcceleratorsHome = HomeResponse & {
+    details: ProgramDetailsMap;
+    activeRun: AcceleratorRunView | null;
+};
 export class AcceleratorsApiError extends Error {
     constructor(
         message: string,
@@ -89,6 +95,11 @@ export const acceleratorsApi = {
             method: "POST",
             body: JSON.stringify({ programIds, rescore }),
         }),
+    cancelRun: (id: string) =>
+        call<{ run: AcceleratorRunView }>(
+            `/api/accelerators/runs/${encodeURIComponent(id)}/cancel`,
+            { method: "POST" }
+        ),
     run: (id: string, signal?: AbortSignal) =>
         call<{ run: AcceleratorRunView }>(`/api/accelerators/runs/${encodeURIComponent(id)}`, {
             signal,

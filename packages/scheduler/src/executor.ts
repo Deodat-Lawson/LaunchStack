@@ -685,6 +685,23 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     })
                 );
             }
+            // A workflow with a short queued expiry: a run claimed after it
+            // (a late or repeated delivery) is as stale as one the reconciler
+            // ended, and its person has been told so.
+            if (
+                workflow.queuedExpiryMs !== undefined &&
+                run.startedAt &&
+                run.startedAt.getTime() - run.createdAt.getTime() >
+                    Math.min(workflow.queuedExpiryMs, deps.config.queuedExpiryMs)
+            ) {
+                return finished(
+                    await endRun(run, claimToken, {
+                        status: "failed",
+                        errorCode: "never_started",
+                        errorMessage: "No worker picked this run up before it expired",
+                    })
+                );
+            }
             const untilDeadline = (run.deadlineAt?.getTime() ?? 0) - deps.clock.now().getTime();
             if (untilDeadline <= 0) {
                 return finished(

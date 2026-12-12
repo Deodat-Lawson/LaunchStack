@@ -26,6 +26,10 @@ const mockRunGet = jest.fn();
 jest.mock("~/server/scheduler", () => ({
     getScheduler: () => ({ runs: { get: (...args: unknown[]) => mockRunGet(...args) } }),
 }));
+const mockWarm = jest.fn();
+jest.mock("~/server/accelerators/portfolio-evidence", () => ({
+    warmProfileVector: (...args: unknown[]) => mockWarm(...args),
+}));
 const mockStructured = jest.fn();
 jest.mock("~/server/proposals/ports", () => ({
     createProposalPorts: () => ({ structured: mockStructured }),
@@ -81,6 +85,21 @@ describe("plan", () => {
         ]);
         expect(mockResolveMember).toHaveBeenCalledWith("u1", 9n, "documents.edit");
         expect(mockProfile).toHaveBeenCalledWith(9n, SHARED_SCOPE);
+    });
+
+    it("embeds the profile once for a run of several batches, before they start (A11)", async () => {
+        await fitScoreWorkflow.plan!(context());
+        expect(mockWarm).toHaveBeenCalledTimes(1);
+        expect(mockWarm).toHaveBeenCalledWith(9n, profile, ids);
+    });
+
+    it("leaves a single batch to embed for itself", async () => {
+        await fitScoreWorkflow.plan!(context(ids.slice(0, 10)));
+        expect(mockWarm).not.toHaveBeenCalled();
+    });
+
+    it("declares a short queued expiry (A6)", () => {
+        expect(fitScoreWorkflow.queuedExpiryMs).toBeLessThanOrEqual(30 * 60_000);
     });
 
     it("stops the run when its creator lost access, before reading anything", async () => {

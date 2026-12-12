@@ -922,8 +922,9 @@ export function reusableResearch(
     if (!relationship.dossier || !relationship.researchedAt) return null;
     if (relationship.researchedFor !== inputKey) return null;
     // Researched by this very run: a step repeated after a restart (its
-    // result lost before it was reported) does not research or bill again,
-    // even in a run that asked for fresh research.
+    // result lost before it was reported) does not research again, even in a
+    // run that asked for fresh research. Its debit is retried (the step may
+    // have died before it), and the ledger makes that once-only.
     if (run.createdAt && relationship.researchedAt.getTime() >= run.createdAt.getTime())
         return emptyAgentResult(
             { status: "ok", dossier: relationship.dossier, repaired: false },
@@ -1403,9 +1404,12 @@ export async function enrichCandidate(
     // meter after the work
     let creditsDebited = 0;
     // Credits pay for research: none for reused research or research that failed.
+    // A repeated step of this run did its research (only that stamps it), but
+    // may have died before or during its debit: it debits again under the same
+    // reference, which the ledger charges once ("already_charged" otherwise).
     if (
         ports.debitCredits &&
-        !reused &&
+        (!reused || repeatedStep) &&
         !researchFailed &&
         agentResult.outcome.status !== "gate_failed"
     ) {

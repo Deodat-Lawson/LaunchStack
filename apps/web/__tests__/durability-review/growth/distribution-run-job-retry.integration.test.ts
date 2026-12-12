@@ -26,6 +26,19 @@ jest.mock("~/server/deployment", () => ({
     ...jest.requireActual<object>("~/server/deployment"),
     isMeteringEnforced: () => mockEnforced,
 }));
+/** What each once-only debit did, by reference: the real ledger, observed. */
+const mockDebitOutcomes: Array<{ referenceId: string; status: string }> = [];
+jest.mock("~/lib/credits", () => {
+    const actual = jest.requireActual<typeof CreditsModule>("~/lib/credits");
+    return {
+        ...actual,
+        debitTokensOnce: async (opts: Parameters<typeof actual.debitTokensOnce>[0]) => {
+            const outcome = await actual.debitTokensOnce(opts);
+            mockDebitOutcomes.push({ referenceId: opts.referenceId, status: outcome.status });
+            return outcome;
+        },
+    };
+});
 jest.mock("~/server/inngest/client", () => ({
     inngest: {
         createFunction: (options: unknown, trigger: unknown, handler: unknown) => ({
@@ -80,6 +93,7 @@ jest.mock("@launchstack/pipelines/distribution", () => {
 });
 
 import type * as DistributionModule from "@launchstack/pipelines/distribution";
+import type * as CreditsModule from "~/lib/credits";
 import { and, eq } from "drizzle-orm";
 
 import {
@@ -226,6 +240,7 @@ describeReviewDb("Growth review: live Prospects job, retries and the ledger", ()
             });
             const runner = stepRunner();
             runner.loseOnce.add("enrich-0");
+            mockDebitOutcomes.length = 0;
 
             await expect(
                 job.handler({ event, step: runner.step, attempt: 0 })
@@ -241,7 +256,13 @@ describeReviewDb("Growth review: live Prospects job, retries and the ledger", ()
             expect(runner.executions.get("enrich-0")).toBe(2);
             expect(runner.executions.get("prepare")).toBe(1);
 
-            // One ledger row per company: the reference is charged once.
+            // The repeated step debits again, and the ledger says it was
+            // charged already: one ledger row per company.
+            expect(
+                mockDebitOutcomes
+                    .filter(d => d.referenceId === `${run.id}:${first}`)
+                    .map(d => d.status)
+            ).toEqual(["charged", "already_charged"]);
             const debits = await debitsFor(companyId);
             expect(debits.filter(d => d.referenceId === `${run.id}:${first}`)).toHaveLength(1);
             expect(debits).toHaveLength(shortlisted);
@@ -259,6 +280,44 @@ describeReviewDb("Growth review: live Prospects job, retries and the ledger", ()
             expect(partners).toHaveLength(shortlisted);
         }
     );
+
+    it("G4: a step repeated after its research was stored but before its debit charges exactly once", async () => {
+        const { companyId, run, event } = await setUp("Prospects died before debit", {
+            freshResearch: true,
+        });
+        const runner = stepRunner();
+        runner.loseOnce.add("enrich-0");
+        mockDebitOutcomes.length = 0;
+
+        await expect(job.handler({ event, step: runner.step, attempt: 0 })).rejects.toBeInstanceOf(
+            LostBeforeReport
+        );
+        await runner.settle();
+        const prepared = runner.memo.get("prepare") as { candidateRelationshipIds: string[] };
+        const first = prepared.candidateRelationshipIds[0]!;
+        const reference = `${run.id}:${first}`;
+        // The worker died after the dossier was stored and stamped, before its
+        // debit landed: the ledger holds no row for this company.
+        await h.db.delete(tokenTransactions).where(eq(tokenTransactions.referenceId, reference));
+
+        const done = await job.handler({ event, step: runner.step, attempt: 1 });
+        expect(done.status).toBe("completed");
+        expect(runner.executions.get("enrich-0")).toBe(2);
+
+        // The retry did not research again, but it did charge — once.
+        const researched = (await listEvents(companyId, first)).filter(
+            e => e.type === "researched"
+        );
+        expect(researched).toHaveLength(1);
+        expect(mockDebitOutcomes.filter(d => d.referenceId === reference).at(-1)?.status).toBe(
+            "charged"
+        );
+        const debits = await debitsFor(companyId);
+        expect(debits.filter(d => d.referenceId === reference)).toHaveLength(1);
+        expect(debits).toHaveLength(prepared.candidateRelationshipIds.length);
+        const finished = (await getRun(run.id, companyId))!;
+        expect(finished.creditsUsed).toBe(2_000 * prepared.candidateRelationshipIds.length);
+    });
 
     it("G4: the same reference debited twice at once is charged once", async () => {
         const companyId = await newCompany(h.db, "Prospects debit race");

@@ -256,3 +256,55 @@ export function weeklyReviewDerivationMatches(
     const rounded = absolute / divisor + ((absolute % divisor) * 2n >= divisor ? 1n : 0n);
     return (negative ? -rounded : rounded) === rendered.coefficient;
 }
+
+function sourceMagnitudes(text: string): Fraction[] {
+    const values: Fraction[] = [];
+    for (const token of sourceTokens(normalizeSpaces(text))) {
+        if (!token.number) continue;
+        const actual = decimalFraction(token.number);
+        values.push(absoluteFraction(actual), {
+            numerator:
+                token.number.coefficient < 0n
+                    ? -token.number.coefficient
+                    : token.number.coefficient,
+            denominator: actual.denominator,
+        });
+    }
+    return values;
+}
+
+function absoluteFraction(value: Fraction): Fraction {
+    return {
+        numerator: value.numerator < 0n ? -value.numerator : value.numerator,
+        denominator: value.denominator,
+    };
+}
+
+/**
+ * The numbers written in `text` that none of `sources` states, compared by
+ * magnitude: `$9.9M`, `9,900,000` and `9.9 million` are one value, and a sign
+ * or unit is not evidence on its own. A number fused to letters (`Q3`, `v2`,
+ * `1st`) is a name rather than a quantity and is not checked. Strip citation
+ * refs from `text` first; their digits are identifiers.
+ */
+export function weeklyReviewUngroundedNumbers(text: string, sources: readonly string[]): string[] {
+    const normalized = normalizeSpaces(text);
+    const tokens = sourceTokens(normalized).filter(token => token.number);
+    if (!tokens.length) return [];
+    const known = sources.flatMap(sourceMagnitudes);
+    return tokens
+        .filter(token => {
+            const actual = absoluteFraction(decimalFraction(token.number!));
+            const literal = {
+                numerator:
+                    token.number!.coefficient < 0n
+                        ? -token.number!.coefficient
+                        : token.number!.coefficient,
+                denominator: actual.denominator,
+            };
+            return !known.some(
+                value => equalFraction(value, actual) || equalFraction(value, literal)
+            );
+        })
+        .map(token => normalized.slice(token.start, token.end).trim());
+}

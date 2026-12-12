@@ -156,6 +156,13 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         "all generation and Judge stages enter workspace scope"
     ),
     [
+        "apps/web/src/server/vantage/weekly-review-models.ts",
+        {
+            scopedBy: ["apps/web/src/server/vantage/weekly-review-service.ts"],
+            note: "the judge model plan is read inside the review owner's workspace scope, both before reserving and in the Generation stage",
+        },
+    ],
+    [
         "apps/web/src/server/vantage/weekly-review-generation-effort.ts",
         {
             scopedBy: ["apps/web/src/server/vantage/weekly-review-service.ts"],

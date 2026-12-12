@@ -4,7 +4,8 @@ import {
     DOCUMENT_DIGEST_WORK_KEY_SQL,
     type DocumentDigest,
 } from "@launchstack/store/document-digests";
-import { WeeklyReviewConflict, type WeeklyReviewQuery } from "./weekly-review-types";
+import { DigestOutputInvalid } from "./document-digest-provider";
+import type { WeeklyReviewQuery } from "./weekly-review-types";
 
 export const DIGEST_WORK_ATTEMPT_MS = 65_000;
 
@@ -77,6 +78,13 @@ const sharedDigestWorkStatus = async (
     };
 };
 
+/**
+ * Returns the cached digests, with this version's when it could be made. A version
+ * whose digest cannot be produced (the model's reply was unusable, or its work gave
+ * up after three attempts) comes back without one: the review shows it as
+ * "unavailable" rather than failing every owner's review over one document.
+ * Cancellation and authority errors still propagate.
+ */
 export async function prepareSharedDocumentDigest(
     query: WeeklyReviewQuery,
     versionId: string,
@@ -100,12 +108,14 @@ export async function prepareSharedDocumentDigest(
                 const result = await generate(attemptSignal);
                 ready = result.has(versionId);
                 return result;
+            } catch (error) {
+                if (signal.aborted || !(error instanceof DigestOutputInvalid)) throw error;
+                return cached;
             } finally {
                 await settleDocumentDigest(query, versionId, hash, token, ready);
             }
         }
-        if ((await sharedDigestWorkStatus(query, versionId, hash)).exhausted)
-            throw new WeeklyReviewConflict("topic_digest_failed:provider");
+        if ((await sharedDigestWorkStatus(query, versionId, hash)).exhausted) return cached;
         await sleep(1000, undefined, { signal });
     }
 }

@@ -35,13 +35,28 @@ test("waits outside discovery for missing ranking digests and reports the remain
     expect(enqueue).toHaveBeenCalledTimes(1);
 });
 
-test("enforces the preparation limit without ranking a cold pool", async () => {
-    collect.mockRejectedValue(new TopicRankingDigestsPending(["1"]));
+test("at the cutoff ranks a cold pool with what is ready instead of failing", async () => {
+    const ready = { topicSeed: { documents: [] } };
+    collect.mockImplementation(
+        async (_deadline?: number, options?: { allowPendingDigests?: true }) => {
+            if (options?.allowPendingDigests) return ready;
+            throw new TopicRankingDigestsPending(["1"]);
+        }
+    );
     enqueue.mockImplementation(() => new Promise(() => {}));
     const pending = prepareTopicRankingContext(collect, enqueue, onMissing, 10_000);
+    await jest.advanceTimersByTimeAsync(5_000);
+    await expect(pending).resolves.toEqual({ context: ready, preparationDeadlineAt: 110_000 });
+    // Half of the budget stays for the seed digests that share the same deadline.
+    expect(collect.mock.calls).toEqual([[undefined], [110_000, { allowPendingDigests: true }]]);
+    expect(onMissing).toHaveBeenCalledWith(1);
+});
+
+test("still fails when even the ready-only pass reports pending digests", async () => {
+    collect.mockRejectedValue(new TopicRankingDigestsPending(["1"]));
+    const pending = prepareTopicRankingContext(collect, enqueue, onMissing, 10_000, 2_000);
     const rejected = expect(pending).rejects.toThrow("topic_digest_failed:timeout");
     await jest.advanceTimersByTimeAsync(10_000);
     await rejected;
-    expect(collect).toHaveBeenCalledTimes(1);
-    expect(onMissing).toHaveBeenCalledWith(1);
+    expect(collect).toHaveBeenLastCalledWith(110_000, { allowPendingDigests: true });
 });

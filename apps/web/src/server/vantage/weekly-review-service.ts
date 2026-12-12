@@ -229,7 +229,7 @@ export async function generateWeeklyReview(
     const identity = { candidateId: randomUUID(), asOf: new Date().toISOString() };
     stage("gathering");
     const { context, preparationDeadlineAt: rankingDeadlineAt } = await prepareTopicRankingContext(
-        async rankingDeadline => {
+        async (rankingDeadline, rankingOptions) => {
             let contextTimer: ReturnType<typeof setTimeout> | undefined;
             const deadline =
                 rankingDeadline === undefined
@@ -245,7 +245,8 @@ export async function generateWeeklyReview(
             const collected = await Promise.race([
                 authority.collectWeeklyReviewContext(actor, args.weekStart, identity, {
                     provider: topicProvider,
-                    requireReadyDigests: topicProvider === "configured",
+                    requireReadyDigests:
+                        topicProvider === "configured" && !rankingOptions?.allowPendingDigests,
                     ...(v2 ? { v2 } : {}),
                     expectedActiveId: args.expectedActiveId,
                     carryover: query => repository.topicCarryover(query, actor, args.weekStart),

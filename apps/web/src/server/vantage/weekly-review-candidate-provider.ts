@@ -1,6 +1,7 @@
 import {
     canonicalTextHash,
     DOCUMENT_DIGEST_FORMAT_VERSION,
+    DOCUMENT_DIGEST_WORK_KEY_SQL,
 } from "@launchstack/store/document-digests";
 import { rankQuestion } from "@launchstack/pipelines/vantage/question-lexical-ranking";
 import { scopeAllowsDocument } from "~/lib/authz/scope-types";
@@ -15,6 +16,11 @@ import {
 import { WeeklyReviewConflict, type WeeklyReviewQuery } from "./weekly-review-types";
 
 const TOPIC_LEXICAL_CANDIDATE_LIMIT = 256;
+/** The work key of the version's current content; `body` is that content's hash. */
+const EXHAUSTED_WORK_KEY_SQL = DOCUMENT_DIGEST_WORK_KEY_SQL.replace(
+    "$2::text",
+    "body.content_hash::text"
+);
 const ASTRAL_CODE_POINT = "[\u{10000}-\u{10ffff}]";
 const ECMASCRIPT_TRIM_CHARACTERS =
     "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
@@ -75,6 +81,9 @@ async function readyCandidateDigests(
 /**
  * A candidate without a usable parent cannot be offered even with a digest.
  * Only inspect the already-authorized, unprotected misses from this snapshot.
+ * A version whose digest work for its current content gave up (three failed
+ * attempts, no live lease) is unavailable rather than pending: ranking goes on
+ * without it instead of waiting for work that is not running.
  */
 async function missingRankingDigestVersions(
     query: WeeklyReviewQuery,
@@ -85,6 +94,7 @@ async function missingRankingDigestVersions(
         `SELECT candidate.version_id::text AS pending_digest_version
          FROM unnest($1::bigint[]) WITH ORDINALITY AS candidate(version_id,position)
          JOIN pdr_ai_v2_document_versions v ON v.id=candidate.version_id
+         JOIN pdr_ai_v2_document d ON d.id=v.document_id
          CROSS JOIN LATERAL (
              SELECT count(*) AS chunks, sum(octet_length(content))+count(*)-1 AS bytes,
                     sum(length(content) + CASE WHEN length(content)<200
@@ -98,6 +108,19 @@ async function missingRankingDigestVersions(
          ) stats
          WHERE stats.chunks BETWEEN 1 AND 1024 AND stats.bytes<=$2
            AND stats.code_units>=200 AND stats.has_text
+           AND NOT EXISTS (
+               SELECT 1 FROM pdr_ai_v2_vantage_digest_work existing_work
+               CROSS JOIN LATERAL (
+                   SELECT encode(sha256(convert_to(COALESCE(string_agg(content,E'\\n'
+                          ORDER BY page_number,line_start,id),''),'UTF8')),'hex') AS content_hash
+                   FROM pdr_ai_v2_document_context_chunks
+                   WHERE version_id=v.id AND document_id=v.document_id
+               ) body
+               WHERE existing_work.version_id=v.id AND existing_work.attempts>=3
+                 AND (existing_work.lease_token IS NULL
+                      OR existing_work.next_attempt_at<=clock_timestamp())
+                 AND existing_work.content_hash=${EXHAUSTED_WORK_KEY_SQL}
+           )
          ORDER BY candidate.position`,
         [versionIds, TOPIC_FIRST_LIMITS.parentBytes, ASTRAL_CODE_POINT, ECMASCRIPT_TRIM_CHARACTERS]
     );

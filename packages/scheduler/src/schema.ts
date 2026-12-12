@@ -237,14 +237,6 @@ export const schedulerRuns = pgTable(
          * time nor overwrite its outcome.
          */
         claimToken: varchar("claim_token", { length: 128 }),
-        /**
-         * How many times the current phase's step has started work: the
-         * first phase until the plan is saved, then the last phase. Inngest
-         * counts an attempt it could not deliver (the worker was down) as a
-         * try too; this counts only the ones that reached a worker, so an
-         * outage uses Inngest's retries and never the run's own.
-         */
-        phaseAttempts: integer("phase_attempts").notNull().default(0),
         // What was loaded for the run (model, prompts, skills), for audit.
         definitionVersion: varchar("definition_version", { length: 64 }),
         definitionHash: varchar("definition_hash", { length: 64 }),
@@ -262,6 +254,17 @@ export const schedulerRuns = pgTable(
         finishedAt: timestamp("finished_at", { withTimezone: true }),
         createdAt: createdAt(),
         updatedAt: updatedAt(),
+        /**
+         * How many times the current phase's step has started work: the
+         * first phase until the plan is saved, then the last phase. Inngest
+         * counts an attempt it could not deliver (the worker was down) as a
+         * try too; this counts only the ones that reached a worker, so an
+         * outage uses Inngest's retries and never the run's own.
+         *
+         * Last of the columns: it was added to the table, which puts it
+         * after `updated_at`, and the declaration has to match.
+         */
+        phaseAttempts: integer("phase_attempts").notNull().default(0),
     },
     table => [
         uniqueIndex("scheduler_runs_job_slot_unique").on(table.jobId, table.scheduledInstant),

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "next-canada",
+  "name": "Next Canada",
+  "logo": {
+    "path": "/accelerators/logos/next-canada.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.nextcanada.com/",
+  "applyUrl": "https://my.nextcanada.com/apply/nai",
+  "description": {
+    "text": "NEXT uncovers Canada’s next generation of entrepreneurs and accelerates their trajectory with access to education, mentorship, venture funding and more.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Canada’s strongest and most dedicated entrepreneurial network made up of 500+ top Canadian academics, entrepreneurs, investors and founders. We rally around the next generation of entrepreneurs, making it hard for them to fail.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.nextcanada.com/",
+      "title": "Next Canada — official mark on the retrieved page",
+      "quote": "https://i0.wp.com/www.nextcanada.com/wp-content/uploads/2019/11/Next_Logo_2019-scaled.png?fit=2560%2C660&ssl=1",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.nextcanada.com/",
+      "title": "Next Canada — visible page text",
+      "quote": "NEXT Canada - Building a more ambitious and competitive Canada 2026 Cohort Programs Programs Overview NEXT 36 NEXT Founders NEXT AI Leadership Our Network Board and Staff Supporters Our Supporters Make a Donation Annual Reports Alumni Next Alumni Alumni Directory Venture Directory Spotlights Stories GRIT Magazine Video News Donate 2026 Cohort Programs Programs Overview NEXT 36 NEXT Founders NEXT AI Leadership Our Network Board and Staff Supporters Our Supporters Make a Donation Annual Reports Alumni Next Alumni Alumni Directory Venture Directory Spotlights Stories GRIT Magazine Video News Donate Search Paul Desmarais Sr. 14 November, 2024 The Weston Family 14 November, 2024 Tim and Frances Price 14 November, 2024 Follow Us CREATING CANADA’S NEXT GENERATION OF HIGH-IMPACT ENTREPRENEURS 1,000+ entrepreneurs launched. 500+ ventures scaled. And counting. APPLY TO NEXT AI WHO WE ARE Canada’s strongest and most dedicated entrepreneurial network made up of 500+ top Canadian academics, entrepreneurs, investors and founders. We rally around the next generation of entrepreneurs, making it hard for them to fail. WHAT WE DO We uncover Canada’s next generation of entrepreneurs and supercharge their ambition by showing them what’s possible. We accelerate their trajectory with access to education, mentorship and funding. WHY WE DO IT To ensure a more ambitious and competitive Canada. We need",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

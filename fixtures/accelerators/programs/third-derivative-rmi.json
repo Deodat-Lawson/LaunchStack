@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "third-derivative-rmi",
+  "name": "RMI Third Derivative",
+  "logo": {
+    "path": "/accelerators/logos/third-derivative-rmi.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://rmi.org/third-derivative-2/",
+  "applyUrl": "https://rmi.org/third-derivative-2/",
+  "description": {
+    "text": "RMI can pursue the highest-impact climate and energy solutions because we’re supported by people who believe change is possible. Every gift helps advance the work needed to make clean energy the default choice worldwide.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://rmi.org/third-derivative-2/",
+      "title": "RMI Third Derivative — official mark on the retrieved page",
+      "quote": "https://rmi.org/app/themes/duo/public/build/assets/rmi-logo-white-BVX2NWgd.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://rmi.org/third-derivative-2/",
+      "title": "RMI Third Derivative — visible page text",
+      "quote": "Diversity, Equity, and Inclusion Events and News Events and News Internships Contact Us Contact Us Get Updates Get Updates Our Approach Our Solutions Our Insights Learn how we are working to transform how we use and produce energy. Scaling Clean Energy Electricity Buildings Transportation Heavy Industry Driving Investment Climate Finance Market Creation US Policy Technology and Innovation Workforce Development Reducing Energy Waste Methane Carbon Dioxide Removal Energy Efficiency Deploying Globally Africa China India Islands Southeast Asia United States Our Approach Our Solutions Our Insights Get Involved About Us Events and News Careers Contact Us Get Updates Donate Close Menu Our Approach Back to Main Menu Our Solutions Learn how we are working to transform how we use and produce energy. Scaling Clean Energy Electricity Buildings Transportation Heavy Industry Driving Investment Climate Finance Market Creation US Policy Technology and Innovation Workforce Development Reducing Energy Waste Methane Carbon Dioxide Removal Energy Efficiency Deploying Globally Africa China India Islands Southeast Asia United States Back to Main Menu Our Insights Learn how we are working to transform how we use and produce energy. Clean Energy Basics Collections Tools and Applications Explore All Back to Main Menu Get Involved Be part of the energy solution. Donate to RMI Leadership & Legacy Giving",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

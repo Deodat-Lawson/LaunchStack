@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "venture-center",
+  "name": "Venture Center",
+  "logo": {
+    "path": "/accelerators/logos/venture-center.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.venturecenter.co.in/",
+  "applyUrl": "https://www.venturecenter.co.in/",
+  "description": {
+    "text": "A facility to test and cycle batteries and cells for energy storage applications, including performance and durability assessment — supporting startups working on next-generation battery chemistries and energy storage systems. Read more",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "A facility to test and cycle batteries and cells for energy storage applications, including performance and durability assessment — supporting startups working on next-generation battery chemistries and energy storage systems. Read more",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.venturecenter.co.in/",
+      "title": "Venture Center — official mark on the retrieved page",
+      "quote": "https://www.venturecenter.co.in/app-images/brand/venture-center-logo-colored.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.venturecenter.co.in/",
+      "title": "Venture Center — visible page text",
+      "quote": "India's top incubator for inventive startups - Venture Center About Careers Contact Programs Support Talk Series Incubate with us Incubation & Mentoring Pre-Incubation Virtual Resident Funding Grants Seed Investment Fellowship CSR Funding Database Services Scientific services & Facilities Prototyping Facility & Support Analytical & Measurement Support Advisory Consulting Infrastructural support services Regulatory Services Programs Investor Readiness Program BFI BIOME MSME DEIA Catalyst Lab2Mkt: Spinouts from academic organizations Early Translation Accelerator MeiTY SAMRIDH Bioincubation Social Innovation BRBC Our Startups Startup directory Success Stories About us History & Milestones Life at VC Awards & Recognition Corporate Governance Our People Resources Annual Reports AiM Prime Playbook Candid Venture Center Library Technology Database Whitepapers Projects MSME IP Facilitation Center BIRAC BioNest NBM – CBA Bajaj Auto CSR — Med Tech Clean Room NIDHI-CoE BIRAC-BRBC NBM-RTTO MEITY-SAMRIDH IBPL — Solar Farm Networks NCL Technology & Entrepreneurship Club Rx Innovation Circle Careers Events Impact News Blog Support us Contact India's top incubator for inventive startups From Concept to Market Learn more Seeding tomorrow's enterprises today Translate your ideas into successful businesses. Learn more Announcements Know More 28 Oct Now Open: Specialized Testing Facilities for Cl",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -201,6 +201,9 @@ const eslintConfig = [
             // type-checks every copy and dies of heap exhaustion (exit 134)
             // however large the heap is. CI never sees them.
             ".claude/**",
+            // The accelerator scraper's local Python venv (git-ignored) can
+            // ship Playwright's JS driver, which is not ours to lint.
+            "services/accelerator-scraper/.venv/**",
             // Disposable local runs and their fixture scripts are outside the workspace.
             "test-output/**",
             // Generated migration SQL + drizzle journal/snapshots.

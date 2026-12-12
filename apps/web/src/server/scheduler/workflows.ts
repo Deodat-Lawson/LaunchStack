@@ -12,4 +12,6 @@
  */
 import type { WorkflowDefinition } from "@launchstack/scheduler";
 
-export const subappWorkflows: readonly WorkflowDefinition[] = [];
+import { fitScoreWorkflow } from "~/server/accelerators/fit-workflow";
+
+export const subappWorkflows: readonly WorkflowDefinition[] = [fitScoreWorkflow];

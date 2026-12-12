@@ -1,0 +1,182 @@
+{
+  "programId": "next-canada",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "http://www.nextcanada.com/2021-cohort/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/2024-cohort/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/2026-cohort/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/apply-to-next-ai-founder/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/apply-to-next-ai-venture/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/federal-covid-19-support-programs-demystified-by-a-next-insider/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/nai-timeline-fr/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/next-36-alum-venture-sniply-acquired-in-multi-million-dollar-deal/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/next-canada-celebrates-cohorts-at-venture-day-receives-1m-investment/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/next-canada-midsummer-updates-2/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/nextfounders_2022_apply/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/program-timeline/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/programs-overview/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/tales-from-two-cities-how-an-accelerator-program-shifted-from-the-physical-world-to-the-digital-amidst-a-pandemic/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "http://www.nextcanada.com/voicehero-accepted-to-third-class-of-techstars-amazon-alexa-accelerator/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://my.nextcanada.com/apply/nai",
+      "page": "application",
+      "anchor": "APPLY TO NEXT AI",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.nextcanada.com/2026-cohort/",
+      "page": "batches",
+      "anchor": "2026 Cohort",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.nextcanada.com/alumni/",
+      "page": "portfolio",
+      "anchor": "SEE MORE OF OUR ALUMNI",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.nextcanada.com/directory/alumni/",
+      "page": "portfolio",
+      "anchor": "Alumni Directory",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.nextcanada.com/next-alumni/",
+      "page": "portfolio",
+      "anchor": "Next Alumni",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.nextcanada.com/program-timeline/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.nextcanada.com/programs-overview/",
+      "page": "details",
+      "anchor": "Programs Overview",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

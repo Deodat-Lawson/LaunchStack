@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "afore-capital",
+  "name": "Afore Capital",
+  "logo": {
+    "path": "/accelerators/logos/afore-capital.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.afore.vc/",
+  "applyUrl": "https://www.afore.vc/",
+  "description": {
+    "text": "Proven product and investment expertise, on your side on Day 0 — helping you build now and raise later.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We play to win. We don’t tell you something’s awesome just to be nice. We have your back and ask the tough questions. Think of us as your SWAT team.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.afore.vc/",
+      "title": "Afore Capital — no rule-validated official mark",
+      "quote": "https://cdn.prod.website-files.com/62715edd66fdd76d96199f00/657076da07df81470a9fc302_image%20170%20(Traced).webp",
+      "checkedAt": "2026-11-14T20:18:03.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.afore.vc/",
+      "title": "Afore Capital — visible page text",
+      "quote": "Afore Capital Portfolio Founders-In-Residence FIR University Proven product and investment expertise, on your side on Day 0 — helping you build now and raise later. CHECK OUT OUR FOUNDERS-IN-RESIDENCE PROGRAM Learn more We’re a $500M fund investing $500k - $2M+ with high conviction in pre-traction, pre-everything companies! We look for what can go right. Just like you, we’re risk-takers — not risk-mitigators. All-in with you! We play to win. We don’t tell you something’s awesome just to be nice.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

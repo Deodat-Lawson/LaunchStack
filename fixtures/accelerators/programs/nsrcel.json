@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "nsrcel",
+  "name": "NSRCEL",
+  "logo": {
+    "path": "/accelerators/logos/nsrcel.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://nsrcel.org/",
+  "applyUrl": "https://kotakbizlabs.accubate.app/ext/form/23736/1/apply",
+  "description": {
+    "text": "NSRCEL is the leading incubation centre for startups, emerging business and women entrepreneurs in India. Discover top incubation programs in Bangalore for startups.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "🚀 Women Founders - Build the startup you've been dreaming of! Join the Women Startup Program.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://nsrcel.org/",
+      "title": "NSRCEL — official mark on the retrieved page",
+      "quote": "https://nsrcel.org/wp-content/uploads/2025/04/6d815999ab025465baf4dbe395bc5bdf6c93ac25.webp",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://nsrcel.org/",
+      "title": "NSRCEL — visible page text",
+      "quote": "Maruti Suzuki – NSRCEL Incubation Program for Mobility Startups 🚀 Women Founders - Build the startup you've been dreaming of! Join the Women Startup Program. Apply Now Empowering Startups to Lead the Next Wave of Innovation For over two decades, NSRCEL has empowered startups to drive technological innovation, scale globally, and create lasting impact. Find your fit Take the next step in your startup journey with NSRCEL Applications are now open for Impact Orbit - AgeTech Innovations Circular Bharat Accelerator Impact Orbit - Skilling and Livelihood Innovations Circular Bharat Accelerator Women Startup Program NSRCEL at a Glance Our Impact Ventures Incubated 0 + Jobs Created 0 + Ventures Impacted 0 + Billion Combined Valuation of Incubated Ventures $ 0 +",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

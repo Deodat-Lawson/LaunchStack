@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "new-energy-nexus-usa",
+  "name": "New Energy Nexus USA",
+  "logo": {
+    "path": "/accelerators/logos/new-energy-nexus-usa.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.newenergynexus.com/programs/",
+  "applyUrl": "https://apply.workable.com/newenergynexus/",
+  "description": {
+    "text": "New Energy Nexus partners with organizations to jointly develop and manage startup support programs. Here are all of our current programs around the world.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Are you a startup or an aspiring clean energy entrepreneur? We have carefully designed programs to support every stage of your growth.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.newenergynexus.com/programs/",
+      "title": "New Energy Nexus USA — official mark on the retrieved page",
+      "quote": "https://www.newenergynexus.com/wp-content/uploads/2024/08/NEX_LOGO_CMYK_Full_White-Orange.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.newenergynexus.com/programs/",
+      "title": "New Energy Nexus USA — visible page text",
+      "quote": "Programs - New Energy Nexus Search for: Discover programs & events in your region Discover programs & events in your region New Energy Nexus programs China Indonesia Japan Philippines Thailand Uganda USA - California USA - New York Vietnam NEX Ventures Programs we run with our partners Australia - Energy Lab Australia - AusTestBed Nigeria - Clean Technology Hub Pakistan - Renewables First Back to global website About Our story Our people Chapters & partners Australia California China India Indonesia New York Nigeria Pakistan Philippines Thailand UAE Uganda Vietnam Careers Contact us Impact Portfolio News For Entrepreneurs Donate Our programs Are you a startup or an aspiring clean energy entrepreneur? We have carefully designed programs to support every stage of your growth. Our programs Are you a startup or an aspiring clean energy entrepreneur? We have carefully designed programs to support every stage of your growth. 815,876 participants in our programs & events US$ 51.8 M + distributed (grants, loans, investments and vouchers) 880 portfolio startups supported 5362 entrepreneurs supported *The data above showcases metrics collected since 2016. LAUNCH These programs are designed to inspire new clean energy solutions and form startup teams. Bootcamps Hackathons Educational courses ACCELERATE Providing startups with the training, mentorship, and networks to grow locally and",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

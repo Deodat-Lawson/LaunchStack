@@ -28,6 +28,11 @@ export const PROPOSALS_MODELS = {
     draft: { route: "default", temperature: 0.4 },
     rewrite: { route: "default", temperature: 0.3 },
     review: { route: "default", temperature: 0.2 },
+    /**
+     * Accelerator fit grading: temperature 0 so re-scoring the same inputs repeats its
+     * grades on models that accept a temperature (some, like GPT-6 Luna, ignore it).
+     */
+    acceleratorScore: { route: "fast", temperature: 0 },
 } as const satisfies Record<string, ResolveChatModelOptions>;
 
 export type ProposalStage = keyof typeof PROPOSALS_MODELS;

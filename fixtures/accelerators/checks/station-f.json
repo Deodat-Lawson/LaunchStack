@@ -1,0 +1,606 @@
+{
+  "programId": "station-f",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pagesRead": [
+    "https://stationf.co/",
+    "https://stationf.co/terms",
+    "https://stationf.co/about",
+    "https://stationf.co/programs",
+    "https://landingzone-apply.stationf.co",
+    "https://stationf.co/programs/in-house",
+    "https://stationf.co/programs/resources",
+    "https://stationf.co/news/7-common-mistakes-to-avoid-when-applying-to-the-founders-program",
+    "https://stationf.co/news/applications-for-fighters-program-season-5-open-today",
+    "https://stationf.co/news/applications-of-blockchain-technology-beyond-cryptocurrencies"
+  ],
+  "evidence": [
+    {
+      "id": "check-announced-f0191b747a",
+      "url": "https://stationf.co/news/7-common-mistakes-to-avoid-when-applying-to-the-founders-program",
+      "title": "Station F — application page",
+      "excerpt": "for now. Applications are currently open for January’s batch, the deadline to apply on our website is Oct 4th. If you have any questions, feel free to reach out to the",
+      "page": "application"
+    },
+    {
+      "id": "check-duration-11098f732c",
+      "url": "https://landingzone-apply.stationf.co",
+      "title": "Station F — application page",
+      "excerpt": "batch? + No. Founders program selection happens 2 weeks before each batch starts, after reviewing every",
+      "page": "application"
+    },
+    {
+      "id": "check-duration-138ad63139",
+      "url": "https://landingzone-apply.stationf.co",
+      "title": "Station F — application page",
+      "excerpt": "F? + Yes, if your startup spent less than 6 months in a STATION F program. Startups that stayed",
+      "page": "application"
+    },
+    {
+      "id": "check-duration-30c54f6356",
+      "url": "https://landingzone-apply.stationf.co",
+      "title": "Station F — application page",
+      "excerpt": "seat on the world's biggest startup campus. 1 month's notice departure 1 desk = 1 person Add desks",
+      "page": "application"
+    },
+    {
+      "id": "check-duration-5773efbc1a",
+      "url": "https://stationf.co/programs/in-house",
+      "title": "Station F — program page",
+      "excerpt": "top startups: targeting €1M in revenue within 6 months Powered by the best: from VCs to LLM, GPU,",
+      "page": "details"
+    },
+    {
+      "id": "check-duration-fb41781fc4",
+      "url": "https://stationf.co/programs/in-house",
+      "title": "Station F — program page",
+      "excerpt": "aiming to go fast and far. Duration: 3 to 18 months The most experienced entrepreneurs on campus",
+      "page": "details"
+    },
+    {
+      "id": "check-format-69b78e3b04",
+      "url": "https://stationf.co/programs/in-house",
+      "title": "Station F — program page",
+      "excerpt": "or underprivileged backgrounds Location: STATION F Format: Hybrid Price: Free Language: French Join Now Applications are",
+      "page": "details"
+    },
+    {
+      "id": "check-format-cb6defbae0",
+      "url": "https://landingzone-apply.stationf.co",
+      "title": "Station F — application page",
+      "excerpt": "social media and marketing. Landing → P26 The AI coach for in-person field reps. Landing → S26 A digital twin of public",
+      "page": "application"
+    },
+    {
+      "id": "check-format-de758a3d0d",
+      "url": "https://stationf.co/programs/in-house",
+      "title": "Station F — program page",
+      "excerpt": "Tech startups (early stage) Location: STATION F Format: Hybrid – minimum presence is required Price: Starting from €259 /",
+      "page": "details"
+    },
+    {
+      "id": "check-format-fdf2d08724",
+      "url": "https://stationf.co/programs/in-house",
+      "title": "Station F — program page",
+      "excerpt": "the most promising projects will move on to Round 2. Hybrid format: accessible both online and on-site Designed to fit",
+      "page": "details"
+    },
+    {
+      "id": "check-location-29ca6fff7d",
+      "url": "https://stationf.co/programs/resources",
+      "title": "Station F — program page",
+      "excerpt": "old desk Our emblematic building is based in Central Paris, and it happens to be a historical",
+      "page": "details"
+    },
+    {
+      "id": "check-location-6d9da4ee68",
+      "url": "https://stationf.co/",
+      "title": "Station F — homepage",
+      "excerpt": "just desks! Our emblematic building is based in Central Paris, and it happens to be a historical",
+      "page": "details"
+    },
+    {
+      "id": "check-name-0591cd8fca",
+      "url": "https://stationf.co/",
+      "title": "Station F — homepage",
+      "excerpt": "STATION F Startups Programs Events News About Contact Home Startups",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-217510a830",
+      "url": "https://stationf.co/programs/in-house",
+      "title": "Station F — program page",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-42b5002c45",
+      "url": "https://stationf.co/",
+      "title": "Station F — homepage",
+      "excerpt": "View more → https://stationf.co/startups",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-4bf5561863",
+      "url": "https://stationf.co/terms",
+      "title": "Station F — terms page",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-66a148d3be",
+      "url": "https://stationf.co/news/applications-for-fighters-program-season-5-open-today",
+      "title": "Station F — application page",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-71af153c86",
+      "url": "https://stationf.co/about",
+      "title": "Station F — program page",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-72f2277854",
+      "url": "https://stationf.co/",
+      "title": "Station F — homepage",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-bd60243794",
+      "url": "https://stationf.co/news/applications-of-blockchain-technology-beyond-cryptocurrencies",
+      "title": "Station F — application page",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-bf996e2c78",
+      "url": "https://stationf.co/programs",
+      "title": "Station F — program page",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-db0f2da604",
+      "url": "https://stationf.co/news/7-common-mistakes-to-avoid-when-applying-to-the-founders-program",
+      "title": "Station F — application page",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-ee4f7a07be",
+      "url": "https://stationf.co/programs/resources",
+      "title": "Station F — program page",
+      "excerpt": "Startups → https://stationf.co/startups",
+      "page": "details"
+    },
+    {
+      "id": "check-rolling-9ab804982d",
+      "url": "https://landingzone-apply.stationf.co",
+      "title": "Station F — application page",
+      "excerpt": "at STATION F. Take off anywhere. Apply now ↗ Now open · applications reviewed on a rolling basis The space Work at the heart of the campus. Flex office space in the CREATE",
+      "page": "application"
+    },
+    {
+      "id": "check-rolling-f2bcceaa17",
+      "url": "https://stationf.co/programs/in-house",
+      "title": "Station F — program page",
+      "excerpt": "Format: Hybrid Price: Free Language: French Join Now Applications are reviewed on a rolling basis The most selective program on campus built for early-stage startups aiming to",
+      "page": "details"
+    },
+    {
+      "id": "check-route-46b4d6a3bd",
+      "url": "https://stationf.co/",
+      "title": "Station F — homepage",
+      "excerpt": "https://stationf.co/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-9e484c245f",
+      "url": "https://stationf.co/programs",
+      "title": "Station F — program page",
+      "excerpt": "Join → https://fai-apply.stationf.co",
+      "page": "details"
+    },
+    {
+      "id": "check-route-bbd5e6e038",
+      "url": "https://stationf.co/programs",
+      "title": "Station F — program page",
+      "excerpt": "Join → https://landingzone-apply.stationf.co",
+      "page": "details"
+    },
+    {
+      "id": "check-route-d106397305",
+      "url": "https://stationf.co/news/applications-for-fighters-program-season-5-open-today",
+      "title": "Station F — application page",
+      "excerpt": "apply online on STATION F’s website → https://stationf.co/apply?program=fighters",
+      "page": "application"
+    },
+    {
+      "id": "check-route-da9970442a",
+      "url": "https://stationf.co/programs",
+      "title": "Station F — program page",
+      "excerpt": "Join → https://www.f6s.com/shakeupfactory/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-status-330d2c7bba",
+      "url": "https://stationf.co/programs/in-house",
+      "title": "Station F — program page",
+      "excerpt": "and support entrepreneurs at every stage – from idea to scale. Join Now Batch started on September 15, 2026 Applications are now closed, stay tuned for the next round! Europe's premier place to build AI. Built for top startups: targeting €1M in",
+      "page": "details"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-1a22772bf8",
+      "url": "https://stationf.co/",
+      "page": "details",
+      "excerpt": "STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact The world's biggest startup campus There's no better place to build: from idea to scale, STATION F gives 1,000+ startups access to a high-impact ecosystem and a network of top-tier partners, entrepreneurs, and funds. Join 9,000 startups €1B+ raised / year 30+ programs 700+ investors Proudly built at STATION F View more From our campus to the global stage — meet some of STATION F's most successful startups. Unicorn Unicorn 70M users globally Raised €50M Series B Raised €26M Series B Raised $73M Series B Acquired by Hugging Face Acquired by H Company Unicorn Acquired by Samsung Medison Raised $31M Series A Raised €25M Series A Previous slide Next slide Join one of STATION F's 30+ startup programs Our campus is home to over 30 startup programs run by STATION F as well as top-tier partners. Discover all Programs Join our In-house Programs What you get at STATION F STATION F is not your average place to work. Unparalleled international business contacts Business is largely relationship-based. If you are looking to meet someone - whether they be CEO or Prime Minister - you have a pretty good chance of meeting them at STATION F. This is one of the most international communities in Europe. Be surrounded by leading startups & companies Build your startup alongside 1,000 cutting-edge"
+    },
+    {
+      "id": "check-page-eb8bf0994d",
+      "url": "https://stationf.co/",
+      "page": "details",
+      "excerpt": "Our emblematic building is based in Central Paris, and it happens to be a historical monument."
+    },
+    {
+      "id": "check-page-68590b08f0",
+      "url": "https://stationf.co/",
+      "page": "details",
+      "excerpt": "Access world-first programs in deeptech, AI, and quantum, plus in-house experts to help with visas, funding, and admin."
+    },
+    {
+      "id": "check-page-76c1da6ef7",
+      "url": "https://stationf.co/",
+      "page": "details",
+      "excerpt": "5 Parvis Alan Turing, 75013 Paris, France Follow us Programs In-house programs Resources Events Spaces News About Contact Visits Sales Press Sites Future 40 Flatmates Newsletter I agree to receive regular information and news about STATION F."
+    },
+    {
+      "id": "check-page-a10049bffe",
+      "url": "https://stationf.co/terms",
+      "page": "terms",
+      "excerpt": "Terms of Use | STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact Terms of Use Definition Words or expressions starting with a capital letter have the following meanings: “General Conditions of use” : means the present general conditions of use applicable to the designated Services. “Newsletter” : means the emails sent on a regular basis to inform about the news regarding the STATION F campus (news, events, etc.). “Privacy Policy” : refers to the privacy policy regarding the processing of personal data of Website users. “Services” : refers to the sending of the Newsletter, the possibility of contacting STATION F via the contact form and, more generally, the browsing on the Website. “Website” : refers to the website at URL “https://stationf.co” and any affiliated sub-domains. “STATION F” : French simplified joint-stock company with sole shareholder (société par actions simplifiée à associé unique), with share capital of €125,393,275, with corporate registration number 794 493 841 RCS Paris and whose registered office is located at 16 rue de la Ville l'Evêque in Paris (75008). “User” : means any person browsing the Website. Article 1: Object The purpose of these General Conditions of use is to specify the rights and responsibilities of the User in his/her use of the Website. They also apply when the User subscribes to the"
+    },
+    {
+      "id": "check-page-61e4fec61a",
+      "url": "https://stationf.co/terms",
+      "page": "terms",
+      "excerpt": "Failing this, the courts of Paris shall have exclusive jurisdiction."
+    },
+    {
+      "id": "check-page-5abbf7deee",
+      "url": "https://stationf.co/terms",
+      "page": "terms",
+      "excerpt": "5 Parvis Alan Turing, 75013 Paris, France Follow us Programs In-house programs Resources Events Spaces News About Contact Visits Sales Press Sites Future 40 Flatmates Newsletter I agree to receive regular information and news about STATION F."
+    },
+    {
+      "id": "check-page-2be2525fb5",
+      "url": "https://stationf.co/about",
+      "page": "details",
+      "excerpt": "About | STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact About Long before it was home to startups, STATION F was already a place of innovation. STATION F: innovating since 1927! A monument 1927 The building was built by engineer Eugène Freyssinet, who happens to also be the person who first patented prestressed concrete. The former Halle Freyssinet building was originally a freight station and represented a major breakthrough for its time. Iconic, luminous, and visionary, the building was listed as a historical monument in 2012. A bold idea 2013 Our founder, Xavier Niel, purchased the building with a bold idea: to transform this industrial masterpiece into the world's largest startup campus. His goal? Bring together 1,000 startups under one roof and provide all the services they need to grow. Leading innovation Since 2017 At the time, the idea seemed quite far-fetched – even former President François Hollande wasn't sure whether or not there were 1,000 startups in France. And yet, since opening, that bet has paid off: over 1,000 startups call STATION F home each year, in addition to many world-class partners. Transforming the French ecosystem Since opening, STATION F has played a key role in reshaping the French tech ecosystem. Before, the startup landscape in France was fragmented, siloed, and largely under the radar. By"
+    },
+    {
+      "id": "check-page-0276c1f302",
+      "url": "https://stationf.co/about",
+      "page": "details",
+      "excerpt": "By bringing together top startups and leading innovation partners, STATION F quickly became a main hub for tech in Europe."
+    },
+    {
+      "id": "check-page-0a66118b51",
+      "url": "https://stationf.co/about",
+      "page": "details",
+      "excerpt": "The country has quickly moved up the ranks and now tops the charts in Europe and around the world for innovation."
+    },
+    {
+      "id": "check-page-98fa251617",
+      "url": "https://stationf.co/about",
+      "page": "details",
+      "excerpt": "Today, STATION F is home to the largest AI startup community in Europe."
+    },
+    {
+      "id": "check-page-bbdfcb92b8",
+      "url": "https://stationf.co/about",
+      "page": "details",
+      "excerpt": "5 Parvis Alan Turing, 75013 Paris, France Follow us Programs In-house programs Resources Events Spaces News About Contact Visits Sales Press Sites Future 40 Flatmates Newsletter I agree to receive regular information and news about STATION F."
+    },
+    {
+      "id": "check-page-1d36b2758d",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "All Programs | STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact Programs Thousands of founders have built here – now it's your turn . Find your perfect program to fit your needs and support your growth in STATION F's unique ecosystem. All Programs In-house Programs Resources Landing A space for early-stage startups to discover STATION F before choosing a program. Generalist Join F/ai The place to build AI. AI Join Fighters STATION F's program for unconventional founders from all backgrounds. No degree? No problem. Generalist Join Founders STATION F's flagship program for early-stage companies. Generalist Join TikTok Online Safety Innovation Program The TikTok Online Safety Innovation Program, in partnership with STATION F, supports startups developing breakthrough technologies that make digital services safer, more trusted and more empowering for everyone. Cybersecurity & Digital Trust Join Future of Tourism by The Royal Commission for AlUla x Galeries Lafayette Join the international acceleration program positioning AlUla as a living laboratory for the future of tourism. Tourism Join Université Paris 1 Panthéon-Sorbonne x IAE Paris-Sorbonne Support entrepreneurs who place humans, societal responsibility, and sustainable innovation at the heart of their projects. Generalist Join Cisco Program by the global leader in secure"
+    },
+    {
+      "id": "check-page-3be618fa4c",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Generalist Join Cisco Program by the global leader in secure AI infrastructure to support the growth of startups in the Agentic AI revolution."
+    },
+    {
+      "id": "check-page-b00259f6f5",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "AI Join Care Forward by Doctolib, @Hôtel-Dieu (AP-HP), and Roche Three major health players launch \"Care Forward\" at STATION F to help Europe's next-gen health startups scale from concept to clinical adoption."
+    },
+    {
+      "id": "check-page-1ac0df0808",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Health Join Sanofi Program on Digital & AI research in the pharmaceutical industry."
+    },
+    {
+      "id": "check-page-e7357dc21e",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Health Join PSG PSG Labs, a first-ever program run by the iconic football club."
+    },
+    {
+      "id": "check-page-346485573c",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Sports Join Meta Program to empower European open-source AI startups, in partnership with Hugging Face."
+    },
+    {
+      "id": "check-page-b66eff91a6",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "AI Join Microsoft The GenAI startup accelerator, in partnership with GitHub, Mistral, Nvidia and Tech consulting firm Cellenza."
+    },
+    {
+      "id": "check-page-97d7685027",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "AI Join LVMH La Maison des Startups by LVMH, to invent the future of luxury."
+    },
+    {
+      "id": "check-page-95084fc3d5",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Luxury Join HEC Incubator leveraging the ecosystem of leading business school HEC to help entrepreneurs grow."
+    },
+    {
+      "id": "check-page-8364502297",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Generalist Join L'Oréal Providing mentoring and key beauty industry stakeholders for early-stage beautytech startups."
+    },
+    {
+      "id": "check-page-fa74a867ca",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Generalist Join Huawei Huawei's program is for ambitious startups in industrial, retail or new energy vehicle sectors, looking to drive impact and build sustainable growth."
+    },
+    {
+      "id": "check-page-3acb464f08",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Sustainability Join Marble Leading startup studio in climate tech."
+    },
+    {
+      "id": "check-page-f8ed2605fa",
+      "url": "https://stationf.co/programs",
+      "page": "details",
+      "excerpt": "Brings together scientists, engineers and operators to build deeptech to cool the planet."
+    },
+    {
+      "id": "check-page-178b4d017f",
+      "url": "https://landingzone-apply.stationf.co",
+      "page": "application",
+      "excerpt": "Landing Zone — STATION F The offer FAQ Apply now ↗ Land at STATION F. Take off anywhere. Apply now ↗ Now open · applications reviewed on a rolling basis The space Work at the heart of the campus. Flex office space in the CREATE zone Set up anywhere in the dedicated area, bring your monitor. Surrounded by 1000+ startups Bring investors, clients and candidates through the SHARE zone. Who it's for Built for early-stage founders. Join at any step Whatever stage you are in currently, the Landing Zone will help you get to the next stage. 01 02 03 04 01 Idea 02 MVP 03 Pilots 04 First clients 05 Incubation At every step of the journey, you get access to Meet co-founders Expert office hours 200+ perks: cloud credits & AI tokens and more Get featured in our investor newsletter Unlimited guest invites (Share Zone) 12h of meeting rooms per desk / month In numbers Landing Zone in a nutshell. 370+ Early stage entrepreneurs 70+ startups transferred to another STATION F program 5 Landing Zone startups selected for Future 40 in 2026 74% started as solo founders 61 verticals represented 1/3 of the startups featured in the investor newsletter come from the Landing Zone Success stories Landing alumni hall of fame. Landing alumni went on to and many more… Acquired Query Juriste The AI legal assistant for lawyers. Built at the Landing Zone, then acquired by Lexroom for millions. Landing → Acquired"
+    },
+    {
+      "id": "check-page-c4386a80c4",
+      "url": "https://landingzone-apply.stationf.co",
+      "page": "application",
+      "excerpt": "Landing → Acquired The AI OS for enterprise social media and marketing."
+    },
+    {
+      "id": "check-page-2574a18c60",
+      "url": "https://landingzone-apply.stationf.co",
+      "page": "application",
+      "excerpt": "Landing → P26 The AI coach for in-person field reps."
+    },
+    {
+      "id": "check-page-e978912b5f",
+      "url": "https://landingzone-apply.stationf.co",
+      "page": "application",
+      "excerpt": "Landing → SandrAI Your AI partner for dealership operations."
+    },
+    {
+      "id": "check-page-72c3252af4",
+      "url": "https://landingzone-apply.stationf.co",
+      "page": "application",
+      "excerpt": "1 month's notice departure 1 desk = 1 person Add desks anytime Apply now ↗ What is included With your desk Full-time desk Free seating in the CREATE zone Program applications Apply to any program from the inside Expert office hours Bring your challenges, our mentorship offices guide you."
+    },
+    {
+      "id": "check-page-5bf5212c18",
+      "url": "https://landingzone-apply.stationf.co",
+      "page": "application",
+      "excerpt": "5 Parvis Alan Turing, 75013 Paris, France Follow us Programs In-house programs Resources Events Spaces Contact Visits Sales Press Sites STATION F Future 40 Flatmates © STATION F Landing Zone"
+    },
+    {
+      "id": "check-page-d5e1743f00",
+      "url": "https://stationf.co/programs/in-house",
+      "page": "details",
+      "excerpt": "In-house Programs | STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact Programs Thousands of founders have built here – now it's your turn . Find your perfect program to fit your needs and support your growth in STATION F's unique ecosystem. All Programs In-house Programs Resources In-house Programs are run directly by the STATION F team and support entrepreneurs at every stage – from idea to scale. Join Now Batch started on September 15, 2026 Applications are now closed, stay tuned for the next round! Europe's premier place to build AI. Built for top startups: targeting €1M in revenue within 6 months Powered by the best: from VCs to LLM, GPU, agentic and cloud providers Join Now Batch started on July 15, 2026 Applications are now closed, stay tuned for the next round! For entrepreneurs who've fought harder to get here: a free two-round program for founders from atypical or less privileged backgrounds. Round 1 - One month to learn the basics of entrepreneurship. You'll get advice from top founders, office hours with our team, and access to the Fighters community. At the end of this round, the most promising projects will move on to Round 2. Hybrid format: accessible both online and on-site Designed to fit around your schedule Round 2 - Full access to STATION F. You'll get a dedicated desk, tap into STATION F's top resources,"
+    },
+    {
+      "id": "check-page-00bbd3d65d",
+      "url": "https://stationf.co/programs/in-house",
+      "page": "details",
+      "excerpt": "On-site presence required to benefit fully from the program Key Features Audience: Entrepreneurs from atypical or underprivileged backgrounds Location: STATION F Format: Hybrid Price: Free Language: French Join Now Applications are reviewed on a rolling basis The most selective program on campus built for early-stage startups aiming to go fast and far."
+    },
+    {
+      "id": "check-page-97f6343bf1",
+      "url": "https://stationf.co/programs/in-house",
+      "page": "details",
+      "excerpt": "Join a strong community with dedicated mentorship and support at every step."
+    },
+    {
+      "id": "check-page-6a209ab927",
+      "url": "https://stationf.co/programs/in-house",
+      "page": "details",
+      "excerpt": "5 Parvis Alan Turing, 75013 Paris, France Follow us Programs In-house programs Resources Events Spaces News About Contact Visits Sales Press Sites Future 40 Flatmates Newsletter I agree to receive regular information and news about STATION F."
+    },
+    {
+      "id": "check-page-763f17bb41",
+      "url": "https://stationf.co/programs/resources",
+      "page": "details",
+      "excerpt": "Resources | STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact Programs Thousands of founders have built here – now it's your turn . Find your perfect program to fit your needs and support your growth in STATION F's unique ecosystem. All Programs In-house Programs Resources All the services and resources entrepreneurs need, so that they can focus on what's most important: building their business. Unparalleled international business contacts One of the most international communities in Europe STATION F boasts a community of 70 different nationalities spanning all continents. If you are trying to build an international business, this is the place to do it. Access to literally anyone We receive tons of delegations and visitors from around the world, which provides a lot of unique opportunities. If there is someone you want to meet - whether it be CEO of a company or Prime Minister of a specific country - you'll increase your chances by being on campus. Funding with top-tier investors This is one of the first places investors stop when they want to invest in early-stage innovation. We have a massive investor community, with investors from around the world. If there is someone you want on your cap table, we can help make it happen. Too many leading brands, organizations & events Our campus has one of the highest densities of"
+    },
+    {
+      "id": "check-page-7dbf46abb2",
+      "url": "https://stationf.co/programs/resources",
+      "page": "details",
+      "excerpt": "One-of-a-kind work and living space Not just any old desk Our emblematic building is based in Central Paris, and it happens to be a historical monument."
+    },
+    {
+      "id": "check-page-a617ef4ee0",
+      "url": "https://stationf.co/programs/resources",
+      "page": "details",
+      "excerpt": "Flexible & communal housing Paris is no easy feat when it comes to finding housing - and it's often more of a challenge for entrepreneurs."
+    },
+    {
+      "id": "check-page-ce7fc2c28f",
+      "url": "https://stationf.co/programs/resources",
+      "page": "details",
+      "excerpt": "Leading Programs in AI, Climate, Quantum and more Many of our programs are unique within the French & European ecosystem - sometimes even in the world."
+    },
+    {
+      "id": "check-page-13717b6f4b",
+      "url": "https://stationf.co/programs/resources",
+      "page": "details",
+      "excerpt": "We have startup studios that are building the future deeptech and climate tech companies, AI programs with the top AI brands, one of the only quantum computing programs in Europe, and more!"
+    },
+    {
+      "id": "check-page-532b40b01c",
+      "url": "https://stationf.co/programs/resources",
+      "page": "details",
+      "excerpt": "We have La French Tech staff based at STATION F to help you navigate the many government services that you may need to get in touch with."
+    },
+    {
+      "id": "check-page-208f913f4f",
+      "url": "https://stationf.co/programs/resources",
+      "page": "details",
+      "excerpt": "5 Parvis Alan Turing, 75013 Paris, France Follow us Programs In-house programs Resources Events Spaces News About Contact Visits Sales Press Sites Future 40 Flatmates Newsletter I agree to receive regular information and news about STATION F."
+    },
+    {
+      "id": "check-page-28a1ee3d1b",
+      "url": "https://stationf.co/news/7-common-mistakes-to-avoid-when-applying-to-the-founders-program",
+      "page": "application",
+      "excerpt": "7 Common Mistakes to Avoid when Applying to the Founders Program | STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact 7 Common Mistakes to Avoid when Applying to the Founders Program By Marine Wetzel, Startup Program Officer (Founders Program) at STATION F Published on Sep 29, 2020 In over 3 years of running the Founders Program, I’ve reviewed thousands and thousands of startup applications. In the end, we select very few companies to join. So, a question that I get a lot is “how can I optimize my chances to make the cut?” Here are some crucial things to keep in mind if you’re applying for the next batch. 1. KPIs, KPIs, KPIs! Did I mention KPIs? What gets measured gets managed. There is always something relevant to measure, even from day 1. Be as concrete and as clear as possible when sharing your numbers. Highlight the evolution of your numbers, especially if you already applied in the past and did not make the cut. 2. Detail your competition benchmark That’s something we never see enough in the majority of startup applications. Spend time on detailing your competitors but especially on making cristal clear why you are different from them. Keep in mind that judges are not necessarily experts in your industry, so make it easy for them to get the information about how you actually differentiate. 3. Spend time on your vision:"
+    },
+    {
+      "id": "check-page-3125148fb8",
+      "url": "https://stationf.co/news/applications-for-fighters-program-season-5-open-today",
+      "page": "application",
+      "excerpt": "Applications for Fighters Program season 5 open today | STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact Applications for Fighters Program season 5 open today STATION F, the world’s largest startup campus, announced today the opening of applications for season 5 of the Fighters Program supported by TikTok. Published on Jul 1, 2021 The Fighters Program is dedicated to entrepreneurs coming from underprivileged backgrounds. Entrepreneurs who want to join can apply online on STATION F’s website until October 15 to join in January 2022. By joining the program, entrepreneurs benefit from a free one-year support with access to all STATION F’s ressources and visibility. They get access to our unique ecosystem of entrepreneurs & investors as well as specific workshops on early stage strategy. Our team tracks their progress and provides dedicated office hours & mentors. “Fighters are usually people that face difficulties and obstacles to become entrepreneurs. You just need to be working full time on your tech project and to have big ambitions! Some of our Fighters come from Quartiers Prioritaires de la Ville (QPV), isolated territories, are refugees and more... You have a doubt? Don’t hesitate to apply and we will review your application!”, said Marwan Elfitesse, Head of Startup Programs & Services at STATION F. Launched in January"
+    },
+    {
+      "id": "check-page-824a0d5295",
+      "url": "https://stationf.co/news/applications-of-blockchain-technology-beyond-cryptocurrencies",
+      "page": "application",
+      "excerpt": "Applications of Blockchain Technology Beyond Cryptocurrencies | STATION F Startups Programs Events News About Contact Home Startups Programs Events News About Contact Applications of Blockchain Technology Beyond Cryptocurrencies When most people think of blockchain, the first thing that comes to mind is very likely to be \"Bitcoin\". However, many applications of blockchain technology exist beyond cryptocurrencies. Published on Apr 19, 2020 Listen on Acast Blockchain has been one of the most talked-about new technologies in the last decade. Since it was first introduced in 2008, we have seen a huge hype around the technology with high expectations for its disruptive potential to contribute to a more “democratic internet”. Over the years, we’ve seen interest wane as some experiments have failed to pick up. However, as the technology becomes more widely understood, the ways in which it can benefit individuals and companies start to crystallize. Many people naturally associate blockchain to cryptocurrency but many interesting use cases of the technology exist beyond crypto and that’s what we set out to explore in this week’s podcast episode with: – Jagoda Hebda, founder of Venezvit (Chain Accelerator), a startup using blockchain to reduce medication fraud in humanitarian aid efforts; – Harry Halpin, co-founder of Nym Technologies (Founders Program), a startup that is building"
+    }
+  ],
+  "findings": {
+    "emails": [],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://landingzone-apply.stationf.co",
+        "evidenceId": "check-route-bbd5e6e038"
+      },
+      {
+        "value": "https://fai-apply.stationf.co",
+        "evidenceId": "check-route-9e484c245f"
+      },
+      {
+        "value": "https://www.f6s.com/shakeupfactory/apply",
+        "evidenceId": "check-route-da9970442a"
+      },
+      {
+        "value": "https://stationf.co/apply?program=fighters",
+        "evidenceId": "check-route-d106397305"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://stationf.co/",
+        "evidenceId": "check-route-46b4d6a3bd"
+      }
+    ],
+    "applicationsOpen": [
+      {
+        "value": false,
+        "evidenceId": "check-status-330d2c7bba"
+      }
+    ],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [
+      {
+        "value": true,
+        "evidenceId": "check-rolling-9ab804982d"
+      }
+    ],
+    "announcedIntake": [
+      {
+        "value": "Oct",
+        "evidenceId": "check-announced-f0191b747a"
+      }
+    ],
+    "cohortStarts": [],
+    "durationWeeks": [
+      {
+        "value": "1 month",
+        "evidenceId": "check-duration-30c54f6356"
+      },
+      {
+        "value": "2",
+        "evidenceId": "check-duration-11098f732c"
+      },
+      {
+        "value": "6 months",
+        "evidenceId": "check-duration-138ad63139"
+      },
+      {
+        "value": "18 months",
+        "evidenceId": "check-duration-fb41781fc4"
+      }
+    ],
+    "format": [
+      {
+        "value": "in-person",
+        "evidenceId": "check-format-cb6defbae0"
+      },
+      {
+        "value": "hybrid",
+        "evidenceId": "check-format-fdf2d08724"
+      }
+    ],
+    "location": [
+      {
+        "value": "Central Paris",
+        "evidenceId": "check-location-6d9da4ee68"
+      }
+    ],
+    "selectivity": [],
+    "dealText": [],
+    "dealComponents": [],
+    "portfolioPages": [
+      {
+        "value": "https://stationf.co/startups",
+        "evidenceId": "check-portfolio-72f2277854"
+      }
+    ],
+    "name": [
+      {
+        "value": "Station F",
+        "evidenceId": "check-name-0591cd8fca"
+      }
+    ],
+    "examplePages": []
+  }
+}

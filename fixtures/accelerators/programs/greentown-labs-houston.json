@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "greentown-labs-houston",
+  "name": "Greentown Labs Houston",
+  "logo": {
+    "path": "/accelerators/logos/greentown-labs-houston.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://greentown.org/news/all-news",
+  "applyUrl": "https://greentown.org/apply-now",
+  "description": {
+    "text": "The latest all news from Greentown Labs, the largest climatetech startup incubator in North America.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://greentown.org/news/all-news",
+      "title": "Greentown Labs Houston — official mark on the retrieved page",
+      "quote": "https://greentown.org/images/favicon.png",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://greentown.org/news/all-news",
+      "title": "Greentown Labs Houston — visible page text",
+      "quote": "All News | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership News We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies. Donate Donate Take Action Take Action The latest updates, stories, and press from the Greentown ecosystem All News Stories Press Releases Newsletters Member News In the Press Greentown Labs Launches Second Year of First Valley Fellowship to Support Early-Stage Climate and Energy Founders Oct 28, 2026 / Greentown Labs Going Global + Our Final Transition On Tap of the Year Oct 26, 2026 Greentown Labs Startup News Roundup — October 2026 Oct 26, 2026 / Ella Wander",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

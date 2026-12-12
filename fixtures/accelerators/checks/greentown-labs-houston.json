@@ -1,0 +1,622 @@
+{
+  "programId": "greentown-labs-houston",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pagesRead": [
+    "https://greentown.org/news/all-news",
+    "https://greentown.org/apply-now",
+    "https://greentown.org/terms-of-service",
+    "https://greentown.org/about",
+    "https://greentown.org/about/history",
+    "https://greentown.org/boston-overview-brochure",
+    "https://greentown.org/greentown-go",
+    "https://greentown.org/houston-ion-district-investor-activation-program",
+    "https://greentown.org/houston-overview-brochure",
+    "https://greentown.org/investor-program",
+    "https://greentown.org/programs",
+    "https://greentown.org/news/5-tips-entrepreneurs-keep-mind-applying-government-grants",
+    "https://greentown.org/news/announcing-go-make-2026-with-shell-and-technip-energies-apply-now",
+    "https://greentown.org/news/announcing-go-make-2027-advanced-carbon-materials-apply-now"
+  ],
+  "evidence": [
+    {
+      "id": "check-duration-ef0aeeb05f",
+      "url": "https://greentown.org/apply-now",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "& review process typically completes in 2 weeks. Step 01 Online Application Submit your",
+      "page": "application"
+    },
+    {
+      "id": "check-format-12b5f05948",
+      "url": "https://greentown.org/apply-now",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "Visit our Boston or Houston campus and see the incubator in person. Step 04 Committee Review Our review committee makes a",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-1ecb437807",
+      "url": "https://greentown.org/terms-of-service",
+      "title": "Greentown Labs Houston — terms page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-3e293f8a27",
+      "url": "https://greentown.org/news/announcing-go-make-2027-advanced-carbon-materials-apply-now",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-51f4161294",
+      "url": "https://greentown.org/greentown-go",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-66a6b20ada",
+      "url": "https://greentown.org/apply-now",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-6a56377d39",
+      "url": "https://greentown.org/news/announcing-go-make-2026-with-shell-and-technip-energies-apply-now",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-7988407345",
+      "url": "https://greentown.org/about",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-8d7fd21579",
+      "url": "https://greentown.org/news/5-tips-entrepreneurs-keep-mind-applying-government-grants",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-920b4ecc7f",
+      "url": "https://greentown.org/programs",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-9468365037",
+      "url": "https://greentown.org/houston-ion-district-investor-activation-program",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-dadd2efa0b",
+      "url": "https://greentown.org/news/all-news",
+      "title": "Greentown Labs Houston — homepage",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-e78bd164c8",
+      "url": "https://greentown.org/houston-overview-brochure",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-ec0cd03bbf",
+      "url": "https://greentown.org/investor-program",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-f3fa9d08e1",
+      "url": "https://greentown.org/about/history",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-f5f1c09c5e",
+      "url": "https://greentown.org/boston-overview-brochure",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Startups → https://greentown.org/members",
+      "page": "details"
+    },
+    {
+      "id": "check-route-0d8edc10ac",
+      "url": "https://greentown.org/programs",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-43e2f2ec7d",
+      "url": "https://greentown.org/news/all-news",
+      "title": "Greentown Labs Houston — homepage",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-5b031aff0e",
+      "url": "https://greentown.org/greentown-go",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-6bf27d8f90",
+      "url": "https://greentown.org/houston-overview-brochure",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-6d8c262a74",
+      "url": "https://greentown.org/houston-ion-district-investor-activation-program",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-7f17a8feaf",
+      "url": "https://greentown.org/news/announcing-go-make-2027-advanced-carbon-materials-apply-now",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "application"
+    },
+    {
+      "id": "check-route-8e3a437508",
+      "url": "https://greentown.org/investor-program",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply to Join the Network Apply to Join the Network → https://forms.greentown.org/260546409900052",
+      "page": "details"
+    },
+    {
+      "id": "check-route-aa39554302",
+      "url": "https://greentown.org/terms-of-service",
+      "title": "Greentown Labs Houston — terms page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-aef00f9734",
+      "url": "https://greentown.org/news/announcing-go-make-2026-with-shell-and-technip-energies-apply-now",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "application"
+    },
+    {
+      "id": "check-route-b7bb0c6d24",
+      "url": "https://greentown.org/houston-overview-brochure",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply to Join Apply to Join → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-b977c7025a",
+      "url": "https://greentown.org/about/history",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-b993112577",
+      "url": "https://greentown.org/boston-overview-brochure",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply to Join Apply to Join → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-dad641aa64",
+      "url": "https://greentown.org/about",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-e8d06bcdae",
+      "url": "https://greentown.org/investor-program",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    },
+    {
+      "id": "check-route-ea8f9e707e",
+      "url": "https://greentown.org/news/5-tips-entrepreneurs-keep-mind-applying-government-grants",
+      "title": "Greentown Labs Houston — application page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "application"
+    },
+    {
+      "id": "check-route-f07ffe8859",
+      "url": "https://greentown.org/boston-overview-brochure",
+      "title": "Greentown Labs Houston — program page",
+      "excerpt": "Apply for Membership → https://greentown.org/apply-now",
+      "page": "details"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-f6857bffdf",
+      "url": "https://greentown.org/news/all-news",
+      "page": "details",
+      "excerpt": "All News | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership News Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies. Donate Donate Take Action Take Action Stay in the loop Subscribe for startup stories, events, and announcements from the ecosystem. Email address Next Next Boston 444 Somerville Ave. Somerville, MA 02143 Houston 4200 San Jacinto St. Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown News The latest updates, stories, and press from the Greentown ecosystem All News Stories Press Releases Newsletters Member News In the Press 1567 posts Stories Deployment Takes All of Us: What Buyers and Founders Said at Boston Climatetech Summit 2026 Nov 5, 2026 7+ can't-miss Houston business and innovation events for November Nov 5, 2026 Deployment Takes All of Us: Three Takeaways From Boston Climatetech Summit 2026 Nov 3, 2026 Greentown Labs Launches Second Year of First Valley"
+    },
+    {
+      "id": "check-page-f2e988e7ff",
+      "url": "https://greentown.org/news/all-news",
+      "page": "details",
+      "excerpt": "Oct 21, 2026 Wu reaches across the river again with Somerville business confab Oct 16, 2026 Greentown Deepens Global Engagement With Third Edition of Ecosystem Exchange in Norway Oct 9, 2026 / Ella Wander Here Are the Startups You’ll Meet at Boston Climatetech Summit Oct 8, 2026 1 2 … 11 … 101 … 131 Next »"
+    },
+    {
+      "id": "check-page-bdc2e96693",
+      "url": "https://greentown.org/apply-now",
+      "page": "application",
+      "excerpt": "Apply Now | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] Membership Ready to join the community? Climate and energy entrepreneurs build faster here. At Greentown Labs, founders find the labs, community, first customers, and shared momentum to turn bold ideas into companies that can change the world. [ 02 ] What We Look For Climate & Energy Ambition You’re developing an innovation that boosts efficiency, reduces emissions, promotes smarter use of resources, or otherwise brings us a step closer to a sustainable future. If your work makes the planet more livable and the economy stronger, you belong here! Ready to Build Most of our members are developing a prototype and working to enter their market. We typically support founders from early R&D through commercialization. Community Fit Innovation is a team sport! The founders who thrive here are ready to become active members of our community: they show up for each other, sharing equipment tips, warm intros, hard-won lessons, and celebrations, all in the name of our shared mission. [ 03 ] Apply Start Your Application Fill out the form below to begin the membership process. Questions? Reach out to recruitment@greentownlabs.com The Process The application & review process typically completes in 2 weeks. Step 01 Online Application Submit your application through the form below. Step 02"
+    },
+    {
+      "id": "check-page-41d4043bb2",
+      "url": "https://greentown.org/apply-now",
+      "page": "application",
+      "excerpt": "Step 03 Campus Tour Visit our Boston or Houston campus and see the incubator in person."
+    },
+    {
+      "id": "check-page-015ee42385",
+      "url": "https://greentown.org/apply-now",
+      "page": "application",
+      "excerpt": "Step 04 Committee Review Our review committee makes a decision, typically within two weeks. [ 04 ] Our Commitment Greentown Labs is committed to increasing the diversity of the climatetech ecosystem."
+    },
+    {
+      "id": "check-page-7408241e3f",
+      "url": "https://greentown.org/apply-now",
+      "page": "application",
+      "excerpt": "Membership Benefits Membership Benefits Boston Campus Boston Campus Houston Campus Houston Campus Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies."
+    },
+    {
+      "id": "check-page-a604ae1fe7",
+      "url": "https://greentown.org/apply-now",
+      "page": "application",
+      "excerpt": "Email address Next Next Boston 444 Somerville Ave."
+    },
+    {
+      "id": "check-page-22e0bfd1d3",
+      "url": "https://greentown.org/apply-now",
+      "page": "application",
+      "excerpt": "Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-ef0c0715c4",
+      "url": "https://greentown.org/terms-of-service",
+      "page": "terms",
+      "excerpt": "Terms of Service | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] Legal Terms of Service Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies. Donate Donate Take Action Take Action Stay in the loop Subscribe for startup stories, events, and announcements from the ecosystem. Email address Next Next Boston 444 Somerville Ave. Somerville, MA 02143 Houston 4200 San Jacinto St. Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-90213b9290",
+      "url": "https://greentown.org/about",
+      "page": "details",
+      "excerpt": "About | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership Welcome to an opportunity of a lifetime. A new industrial era is being built right now, one with more energy, fewer emissions, cleaner materials, resilient communities, and good jobs. At Greentown Labs, climate and energy entrepreneurs are building it faster. The only question is how fast . Read a letter from our CEO Georgina Campbell Flatter Chief Executive Officer Our Impact 15 Years of Impact Startups Incubated Startups Incubated at Greentown 700 + 0 + About Greentown We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies. Careers 16,000 + 0 + Jobs Created Resilience 88 % 0 % Of our Startups are Still in Business Current Members Active Greentown Startups 302 + 0 + “ This is a hard place to be and not get excited by the amount of energy and innovation that's happening. ” Scott Strazik CEO, GE Vernova How We Work The Greentown Way These six values are lived behaviors, put to work in hiring, performance reviews, recognition, and the daily culture of both our sites. 01 Entrepreneur-First Who we exist for Founders are our north star. Greentown was built by entrepreneurs, for entrepreneurs, and we’re betting on them to solve the world’s hardest climate"
+    },
+    {
+      "id": "check-page-7fbdd8bd1f",
+      "url": "https://greentown.org/about",
+      "page": "details",
+      "excerpt": "Greentown was built by entrepreneurs, for entrepreneurs, and we’re betting on them to solve the world’s hardest climate and energy challenges and capture transformational opportunities."
+    },
+    {
+      "id": "check-page-1cd0207a81",
+      "url": "https://greentown.org/about",
+      "page": "details",
+      "excerpt": "03 Urgent Optimism The mindset we bring We believe the climate and energy challenges are solvable, and that belief compels action."
+    },
+    {
+      "id": "check-page-a11c8cdd30",
+      "url": "https://greentown.org/about",
+      "page": "details",
+      "excerpt": "We focus on real-world outcomes: more energy, fewer emissions, and good jobs."
+    },
+    {
+      "id": "check-page-147dd24acd",
+      "url": "https://greentown.org/about",
+      "page": "details",
+      "excerpt": "Our History Team Meet the people behind Greentown Behind every thriving founder community is a team that genuinely cares."
+    },
+    {
+      "id": "check-page-05375535dc",
+      "url": "https://greentown.org/about",
+      "page": "details",
+      "excerpt": "Donate Now Donate Now Let’s chat Let’s chat Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies."
+    },
+    {
+      "id": "check-page-f6678e42eb",
+      "url": "https://greentown.org/about",
+      "page": "details",
+      "excerpt": "Email address Next Next Boston 444 Somerville Ave."
+    },
+    {
+      "id": "check-page-91c3ff6296",
+      "url": "https://greentown.org/about",
+      "page": "details",
+      "excerpt": "Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-988a680aa6",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Our History | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] History Greentown’s Story Begins With Four Startups Here’s how they unintentionally founded the world’s largest climatetech and energy incubator 42 Charles Street, Cambridge — Greentown Labs’ first home Promethean Power Systems needed to find new prototyping space after one of its founders, Sorin Grama, graduated from MIT, eventually locating a warehouse on Cambridge’s Charles Street. They teamed up with three other startups in 2011, all of which had founders who’d graduated from MIT and seen firsthand how out-of-reach lab space can be for new companies. As news spread about the warehouse, more climatetech companies joined the ragtag group of startups. Promethean co-founder Sam White describes the group as “a hodgepodge of nomads” who would trade technical tips and work alongside each other late into the night. When Jason Hanna, the co-founder of Coincident, spent a significant amount of time helping Promethean edit a grant proposal, White “realized something special was going on.” Soon, the spirit of collaboration spread to every facet of entrepreneurship. From sharing equipment to swapping staff to lending emotional support, the climatetech startups that banded together were benefiting far beyond a smaller rent check. “We would bring in investors, and they couldn’t"
+    },
+    {
+      "id": "check-page-d0aebee7bc",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "The benefits of that collaboration carried the unforeseen incubator from the Cambridge warehouse to Boston’s Fort Point neighborhood (which was just then being dubbed the “Innovation District” by Boston’s late Mayor Thomas Menino) to Somerville’s Union Square."
+    },
+    {
+      "id": "check-page-29ac6811fe",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Greentown expanded to another building in December 2017, and the 100,000-square-foot campus now offers prototyping and wet lab space, shared office space, a machine shop, a tool shop, and an electronics lab."
+    },
+    {
+      "id": "check-page-3e144b6366",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Secretary of Energy Jennifer Granholm visits Greentown Houston in 2021 to meet with clean energy entrepreneurs In Spring 2021, Greentown Houston , Greentown’s first out-of-state expansion, opened with the intention of accelerating the energy transition in the energy capital of the world."
+    },
+    {
+      "id": "check-page-551c152888",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "This 30,000-square-foot incubator, located in the Innovation District being developed by Rice Management Company, offers prototyping lab, office, and community space."
+    },
+    {
+      "id": "check-page-52ed71ca4b",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Whether that involves introductions to strategic partners or high-end equipment or the community itself, Greentown has now buoyed hundreds of cutting-edge startups that are tackling climate change head on."
+    },
+    {
+      "id": "check-page-bcbde8a0b8",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Member Growth 15 Years of Community Growth The Founding Four Sam White + Sorin Grama Promethean Power Systems’ mobile chilling technology serves more than 65,000 dairy farmers throughout India."
+    },
+    {
+      "id": "check-page-485bd9db3e",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Jason Hanna Coincident, now Embue, offers building owners, property managers, and tenants insights to save energy and money."
+    },
+    {
+      "id": "check-page-26646e6157",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies."
+    },
+    {
+      "id": "check-page-340b5d2a56",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Email address Next Next Boston 444 Somerville Ave."
+    },
+    {
+      "id": "check-page-2e17eb2891",
+      "url": "https://greentown.org/about/history",
+      "page": "details",
+      "excerpt": "Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-526fdbb76b",
+      "url": "https://greentown.org/boston-overview-brochure",
+      "page": "details",
+      "excerpt": "Boston Overview Brochure | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] Boston Greentown Boston Overview Brochure Explore our 100,000 ft² of prototyping lab, wet lab, machine shop, and coworking space in the heart of Somerville. We're home to 160+ climatetech startups building the future of energy, materials, and industry—ready to join the community? Download Brochure Explore Boston Explore Boston Apply to Join Apply to Join Click to view PDF Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies. Donate Donate Take Action Take Action Stay in the loop Subscribe for startup stories, events, and announcements from the ecosystem. Email address Next Next Boston 444 Somerville Ave. Somerville, MA 02143 Houston 4200 San Jacinto St. Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-0324a96d27",
+      "url": "https://greentown.org/greentown-go",
+      "page": "details",
+      "excerpt": "Greentown Go | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] Greentown Go Accelerating Partnerships to Scale Climatetech The world's leading open-innovation program for climatetech, unlocking traction for game-changing collaborations. Partner With Go Partner With Go Where industry giants and innovators go faster Cutting-edge technologies are poised to transform industries, but they don't make it to market alone. While startups bring the solutions, corporates often bring commercialization pathways and scale. That’s why Greentown Go injects momentum and traction into startup-corporate collaborations, accelerating speed to scale. “ Greentown's expertise in fostering startup-corporate partnerships provided us with the necessary guidance and resources to accelerate this initiative far more than we could have alone. ” Anil Saxena Vice President RD&I, Evonik [ 02 ] Program Tracks Supercharging innovation in key verticals Each track leverages the proven Greentown Go framework to drive breakthrough innovation and powerful startup partnerships, fast . Let's reinvent buildings and infrastructure, old and new. Learn More Let's transform how we power our world. Learn More Let's change how we produce food and feed the Earth's population. Learn More Let's redesign how we manufacture everything. Learn More Let's reimagine how people and goods"
+    },
+    {
+      "id": "check-page-d66cd06499",
+      "url": "https://greentown.org/greentown-go",
+      "page": "details",
+      "excerpt": "It helped us understand exactly what they are looking for in order to partner with them. ” Justin Danko Former CEO, Puro Renewables “ We hosted Saint-Gobain at our facility in Calgary, Alberta three times to learn more about the differences that our magnesium cements can make, and we've had our mentors out to an active build site in Houston."
+    },
+    {
+      "id": "check-page-3807269bc1",
+      "url": "https://greentown.org/greentown-go",
+      "page": "details",
+      "excerpt": "They've literally gotten to get their hands dirty testing our cements. ” Kristin Davis Cofounder & COO, ZS2 Technologies (Go Build 2023) Past Program Partners Inspired by Greentown Go The Carbon to Value (C2V) Initiative combines a best-in-class partnership accelerator program with exclusive corporate access to industry leaders shaping the carbontech marketplace of tomorrow."
+    },
+    {
+      "id": "check-page-6cb10e646c",
+      "url": "https://greentown.org/greentown-go",
+      "page": "details",
+      "excerpt": "Partner with Go Partner with Go Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies."
+    },
+    {
+      "id": "check-page-6174c9d017",
+      "url": "https://greentown.org/greentown-go",
+      "page": "details",
+      "excerpt": "Email address Next Next Boston 444 Somerville Ave."
+    },
+    {
+      "id": "check-page-ff06a80e34",
+      "url": "https://greentown.org/greentown-go",
+      "page": "details",
+      "excerpt": "Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-892f57de6e",
+      "url": "https://greentown.org/houston-ion-district-investor-activation-program",
+      "page": "details",
+      "excerpt": "Houston Ion District Investor Activation Program | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] Houston Ion District Investor Activation Program Curated deal flow from startups leading the energy transition. [ 02 ] The Program The Houston Ion District Investor Activation Program connects regional investors with early-stage climatetech startups, with a focus on underrepresented founders. The program builds an equitable, diversity-focused investment ecosystem in Greater Houston. [ 03 ] Investor Benefits By participating, investors gain access to: 01 Curated startup introductions based on stage, industry, and check size preferences 02 Deal Flow Digests, Pilot Digests, and investor-specific newsletters 03 Invite-only events: investor roundtables, topic-specific Startup Pitch Days, and networking opportunities 04 Educational workshops on climatetech investing run by Vinson & Elkins [ 04 ] Details Supported by Build to Scale Capital Challenge grant from the U.S. Economic Development Administration. Free to join. Open to accredited investors and those interested in climatetech investing. [ 05 ] Join Join the Investor Activation Program Connect with early-stage climatetech startups leading the energy transition in Houston. Apply Now Apply Now Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster,"
+    },
+    {
+      "id": "check-page-196813802e",
+      "url": "https://greentown.org/houston-ion-district-investor-activation-program",
+      "page": "details",
+      "excerpt": "Apply Now Apply Now Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies."
+    },
+    {
+      "id": "check-page-32129383f1",
+      "url": "https://greentown.org/houston-ion-district-investor-activation-program",
+      "page": "details",
+      "excerpt": "Email address Next Next Boston 444 Somerville Ave."
+    },
+    {
+      "id": "check-page-ede8177cf7",
+      "url": "https://greentown.org/houston-ion-district-investor-activation-program",
+      "page": "details",
+      "excerpt": "Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-405cea600a",
+      "url": "https://greentown.org/houston-overview-brochure",
+      "page": "details",
+      "excerpt": "Houston Overview Brochure | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] Houston Greentown Houston Overview Brochure Explore our 40,000 ft² of lab, prototyping, and coworking space in Houston's Innovation District. We're home to a growing community of climatetech founders tackling energy, petrochemical innovation, and industrial decarbonization—ready to join the community? Download Brochure Explore Houston Explore Houston Apply to Join Apply to Join Click to view PDF Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies. Donate Donate Take Action Take Action Stay in the loop Subscribe for startup stories, events, and announcements from the ecosystem. Email address Next Next Boston 444 Somerville Ave. Somerville, MA 02143 Houston 4200 San Jacinto St. Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-7ad5270eba",
+      "url": "https://greentown.org/investor-program",
+      "page": "details",
+      "excerpt": "Investor Program | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] Investor Program Where climate solutions meet ROI If you're ready to tap into all that climatetech startups have to offer, this is the place. Join the Investor Network Join the Investor Network [ 02 ] Deal Flow Investment recommendations matched to your thesis Receive curated startup introductions based on stage, industry, check size, and fundraising status. Apply to Join the Network Apply to Join the Network Browse Startups Browse Startups [ 03 ] Connections Direct access to founders, fellow investors, and corporate partners Ready to dive into the world’s largest climate + energy innovation ecosystem? Build relationships with leading founders and fellow investors through office hours, investor roundtables, mentor relationships, invite-only pitch days, and beyond. Apply to Join the Network Apply to Join the Network Upcoming Events Upcoming Events [ 04 ] Visibility Showcase thought leadership across the ecosystem This ecosystem moves faster when we all work together. Come meet the founders, corporates, and investors that are building it with you: swap notes, open doors, and stay close to what's next. Ready to explore investing? Apply to Join the Network Apply to Join the Network [ 05 ] Results Case studies: connections that close rounds + florrent makes"
+    },
+    {
+      "id": "check-page-e3e4f2a232",
+      "url": "https://greentown.org/investor-program",
+      "page": "details",
+      "excerpt": "The Investor Program has led to so many investor conversations, some of which are already lined up for when we're ready to raise our seed."
+    },
+    {
+      "id": "check-page-24bcf05ba5",
+      "url": "https://greentown.org/investor-program",
+      "page": "details",
+      "excerpt": "“ It's amazing how many people found us through the Deal Flow Digest. ” Elemental Recycling “ The Deal Flow Digest is a great reference to stay up to date on who in the cleantech venture space is looking for capital and what the latest developments at each company are."
+    },
+    {
+      "id": "check-page-b50575b863",
+      "url": "https://greentown.org/investor-program",
+      "page": "details",
+      "excerpt": "It also allows for an easy filter by maturity and fundraising stage (pre-seed through Series B) and allows investors to reach out directly to founders to schedule introductory meetings."
+    },
+    {
+      "id": "check-page-5368959334",
+      "url": "https://greentown.org/investor-program",
+      "page": "details",
+      "excerpt": "Email address Next Next Boston 444 Somerville Ave."
+    },
+    {
+      "id": "check-page-1f418aeb5e",
+      "url": "https://greentown.org/investor-program",
+      "page": "details",
+      "excerpt": "Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-3b2b6f9d41",
+      "url": "https://greentown.org/programs",
+      "page": "details",
+      "excerpt": "Programs | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership [ 01 ] Programs Accelerating Innovation Beyond the Lab. Greentown runs programs designed to address critical challenges in the climatetech industry: forming startup-corporate partnerships, supporting BIPOC founders, and building a thriving carbontech ecosystem. Open innovation, sector by sector Greentown Go is an open-innovation program with tracks for each of the key greenhouse-gas-emitting sectors. Each program is run with one or more corporate partners, bridging the gap between breakthrough startups and the industries that need them. Go Build Go Energize Go Grow Go Make Go Move Learn More Learn More First Valley Fellowship Bridging research to a first prototype. The First Valley Fellowship helps researchers and early-stage founders cross the gap from groundbreaking research to a first prototype, with no-cost membership, dedicated mentorship, and over $1M in in-kind resources. Learn More Learn More Shaping the carbontech marketplace of tomorrow. The Carbon to Value Initiative combines a best-in-class partnership accelerator with exclusive access to industry leaders. Run by Greentown, the Urban Future Lab at NYU Tandon School of Engineering, and Fraunhofer USA. Learn More Learn More Student-driven climate entrepreneurship in Texas. TEX-E, the Texas Exchange for Energy and Climate"
+    },
+    {
+      "id": "check-page-fc4995d205",
+      "url": "https://greentown.org/programs",
+      "page": "details",
+      "excerpt": "TEX-E, the Texas Exchange for Energy and Climate Entrepreneurship, is a first-of-a-kind collaboration among local universities."
+    },
+    {
+      "id": "check-page-3e17f3a74b",
+      "url": "https://greentown.org/programs",
+      "page": "details",
+      "excerpt": "Become a Partner Become a Partner Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies."
+    },
+    {
+      "id": "check-page-dd6869fae5",
+      "url": "https://greentown.org/programs",
+      "page": "details",
+      "excerpt": "Email address Next Next Boston 444 Somerville Ave."
+    },
+    {
+      "id": "check-page-24e0f3e50a",
+      "url": "https://greentown.org/programs",
+      "page": "details",
+      "excerpt": "Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-2866ef003f",
+      "url": "https://greentown.org/news/5-tips-entrepreneurs-keep-mind-applying-government-grants",
+      "page": "application",
+      "excerpt": "5 Tips Entrepreneurs Should Keep in Mind When Applying for Government Grants | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership Stories 5 Tips Entrepreneurs Should Keep in Mind When Applying for Government Grants March 14, 2017 / Greentown Labs The Greentown Labs community recently gleaned great insight from Anzu Partners , an investment firm located in Washington DC that teams with entrepreneurs and strategic players to transform their industries with investment and expertise. Anzu’s Technology Partnerships Team provides grant advisory support to internal and external companies. Their recent presentation focused on Small Business Innovation Research (SBIR) grants , what entrepreneurs need to know, how to be successful, and what to plan for, particularly in the new political environment. Plan and be patient. When applying for government grants, you need to plan ahead. There are long wait times and delays associated with application submissions and receiving funds. SBIR grants, for example, take at least 9 months altogether: 3 months to apply, 3 months to hear whether you won the award, and another 3 months to receive the funding. After receiving the money, you will need to continuously share data and milestones with the award agency. Plant the seed of your innovation by submitting a white paper. A helpful way to receive funding is to write"
+    },
+    {
+      "id": "check-page-f6b41002cd",
+      "url": "https://greentown.org/news/announcing-go-make-2026-with-shell-and-technip-energies-apply-now",
+      "page": "application",
+      "excerpt": "Announcing Go Make 2026 with Shell and Technip Energies—Apply Now! | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership Newsletters Announcing Go Make 2026 with Shell and Technip Energies—Apply Now! January 6, 2026 / Greentown Labs Back to News Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies. Donate Donate Take Action Take Action Stay in the loop Subscribe for startup stories, events, and announcements from the ecosystem. Email address Next Next Boston 444 Somerville Ave. Somerville, MA 02143 Houston 4200 San Jacinto St. Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    },
+    {
+      "id": "check-page-c53923384c",
+      "url": "https://greentown.org/news/announcing-go-make-2027-advanced-carbon-materials-apply-now",
+      "page": "application",
+      "excerpt": "Announcing Go Make 2027: Advanced Carbon Materials—Apply Now! | Greentown Labs Supporting Startups Startups Industry Engage About Apply for Membership Newsletters Announcing Go Make 2027: Advanced Carbon Materials—Apply Now! July 14, 2026 / Greentown Labs Back to News Greentown Labs is a 501(c)(3) nonprofit We help climate and energy entrepreneurs build faster, connecting them to the labs, community, capital, customers, talent, and partners they need to build, deploy, and scale new technologies. Donate Donate Take Action Take Action Stay in the loop Subscribe for startup stories, events, and announcements from the ecosystem. Email address Next Next Boston 444 Somerville Ave. Somerville, MA 02143 Houston 4200 San Jacinto St. Houston, TX 77004 Member Benefits Become a Member Current Members About & Impact Team Board of Directors History Partnerships Mentor a Startup Resource Network News Events Careers Go Programs First Valley Fellowship Carbon to Value Initiative Contact GRID (Member Login) Privacy Policy Terms of Service Your Privacy Choices © 2026 Greentown"
+    }
+  ],
+  "findings": {
+    "emails": [],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://greentown.org/apply-now",
+        "evidenceId": "check-route-43e2f2ec7d"
+      },
+      {
+        "value": "https://forms.greentown.org/260546409900052",
+        "evidenceId": "check-route-8e3a437508"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://greentown.org/apply-now",
+        "evidenceId": "check-route-43e2f2ec7d"
+      }
+    ],
+    "applicationsOpen": [],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [],
+    "announcedIntake": [],
+    "cohortStarts": [],
+    "durationWeeks": [
+      {
+        "value": "2",
+        "evidenceId": "check-duration-ef0aeeb05f"
+      }
+    ],
+    "format": [
+      {
+        "value": "in-person",
+        "evidenceId": "check-format-12b5f05948"
+      }
+    ],
+    "location": [],
+    "selectivity": [],
+    "dealText": [],
+    "dealComponents": [],
+    "portfolioPages": [
+      {
+        "value": "https://greentown.org/members",
+        "evidenceId": "check-portfolio-dadd2efa0b"
+      }
+    ],
+    "name": [],
+    "examplePages": []
+  }
+}

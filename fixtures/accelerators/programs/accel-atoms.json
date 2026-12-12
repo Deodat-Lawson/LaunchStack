@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "accel-atoms",
+  "name": "Accel Atoms",
+  "logo": {
+    "path": "/accelerators/logos/accel-atoms.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://atoms.accel.com/",
+  "applyUrl": "https://apply.accel-atoms.com/",
+  "description": {
+    "text": "Pre-seed program by Accel designed to help you hit escape velocity. Apply early to our AI program and Atoms X for up to $2m in funding.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Accel Atoms is a pre-seed scaling program that brings together the best of Accel’s resources and global network, for Indian & Indian-origin founders building from anywhere.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://atoms.accel.com/",
+      "title": "Accel Atoms — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/6688cec5405f589965a98623/6707db6528c8db372ff65349_Atoms%20New%20Logo-White.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://atoms.accel.com/",
+      "title": "Accel Atoms — visible page text",
+      "quote": "Accel Atoms | Catalyst to your 0→1 journey X Philosophy Portfolio News FAQs Perks Apply Early APPLY Apply Early AI Cohort 2026: Meet the Startups Read the Blog Atoms X: Meet the startups Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog AI Cohort 2026: Meet the Founders Read the Blog Accel Atoms X + Prosus: Meet the Founders Read the Blog Accel Atoms is a pre-seed scaling program that brings together the best of Accel’s resources and global network, for Indian & Indian-origin founders building from anywhere. Atoms X Read the blog Sign up for our Newsletter Be the first to know about our latest cohorts, upcoming events, and updates from the portfolio Subscribe Hit Escape Velocity with Accel Atoms Check Your Inbox Oops! Something went wrong while submitting the form.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

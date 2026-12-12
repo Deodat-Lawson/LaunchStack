@@ -1,1 +1,0 @@
-ALTER TABLE "pdr_ai_v2_scheduler_runs" ADD COLUMN "phase_attempts" integer DEFAULT 0 NOT NULL;

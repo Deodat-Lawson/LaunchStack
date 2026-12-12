@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "norrsken",
+  "name": "Norrsken",
+  "logo": {
+    "path": "/accelerators/logos/norrsken.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.norrsken.org/",
+  "applyUrl": "https://www.norrsken.org/",
+  "description": {
+    "text": "Norrsken is a non-profit impact ecosystem connecting founders with the capital, knowledge and network they need to make saving the world their business.Because if they win, we all win.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Norrsken Houses bring founders, funders, operators and advocates together to build, connect, and scale. Each House operates independently, with its own community and programming shaped by the region it serves.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.norrsken.org/",
+      "title": "Norrsken — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/65e76a14af207274f46c7f0e/665dbf14c7f8d8e979b03ada_norrsken-logo-white.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.norrsken.org/",
+      "title": "Norrsken — visible page text",
+      "quote": "Norrsken - Be part of the solution Close Houses Investments Good News Your browser doesn't support HTML5 video. Download it About Your browser doesn't support HTML5 video. Download it Initiatives Your browser doesn't support HTML5 video. Download it Events Your browser doesn't support HTML5 video. Download it Careers Norrsken/100 Stockholm AI Lab Amsterdam Brussels Barcelona Kigali Stockholm Work at Norrsken Job board Talent Network Learn more Menu Close Cookie Popup Cookie Preferences We use cookies to make our site work smoothly and understand how you interact with it. Curious? Check our Privacy Policy . Strictly Necessary (Always Active) Cookies required to enable basic website functionality. Analytics Cookies helping us understand how this website performs, how visitors interact with the site, and whether there may be technical issues. Marketing Cookies used to deliver advertising that is more relevant to you and your interests. Personalization Cookies allowing the website to remember choices you make (such as your user name, language, or the region you are in). Customize Save Decline All Accept All View video Close video NEWS norrsken100 2026 Read more Get your tickets Good News View all articles The Norrsken100 is Electric Article October 14, 2026 / Sara Kappelmark Europtimism is Rising: European Impact Index 2026 Article October 8, 2026 / Norrsken 5 Stages of Grief",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

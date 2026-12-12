@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "startup-autobahn",
+  "name": "STARTUP AUTOBAHN",
+  "logo": {
+    "path": "/accelerators/logos/startup-autobahn.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://startup-autobahn.com/",
+  "applyUrl": "https://startup-autobahn.com/",
+  "description": {
+    "text": "STARTUP AUTOBAHN is an innovation platform that connects startups of all development stages with industry-leading corporates to pilot their technology.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We are the open innovation platform that connects startups with industry-leading corporate partners to pilot their technology and drive the ultimate goal: a successful production-ready implementation.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://startup-autobahn.com/",
+      "title": "STARTUP AUTOBAHN — official mark on the retrieved page",
+      "quote": "https://startup-autobahn.com/wp-content/uploads/2019/07/SA_Keyvisual_white_on_black.png",
+      "checkedAt": "2026-11-12T00:23:26.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://startup-autobahn.com/",
+      "title": "STARTUP AUTOBAHN — visible page text",
+      "quote": "STARTUP AUTOBAHN powered by Plug and Play – Speed up Innovation! Hey Tech Enthusiasts! Make innovation real with STARTUP AUTOBAHN. We are the open innovation platform that connects startups with industry-leading corporate partners to pilot their technology and drive the ultimate goal: a successful production-ready implementation. STARTUP AUTOBAHN’s flagship event returns to Stuttgart on July 2, 2026. On our platform, startups gain access to industry-leading corporates and are connected directly to the relevant contacts and key decision makers. There is no being redirected or lost between hierarchies and failed leads. STARTUP AUTOBAHN is the interface that enables young companies to collaborate with the key industry players with the aim of bringing innovation to life. We have moved beyond acceleration. STARTUP AUTOBAHN is all about evaluating and driving technology in a real-world environment. Together with our established partners, we have set a clear goal – developing successful production-ready implementations or long-term investments with startups.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

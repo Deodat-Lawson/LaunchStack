@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
+import { memo } from "react";
 
 import { ToolLink } from "~/components/tool-app/ToolLink";
 
@@ -10,7 +11,7 @@ import { daysBetween, isConfirmedIneligible } from "../_lib/vision-filters";
 import { ProgramLogo, ScoreRing } from "./ProgramFacts";
 
 /** One line per Program: who and for whom, then the saved fit as a ring. */
-export function ProgramRow({
+export const ProgramRow = memo(function ProgramRow({
     view,
     details,
     tracked,
@@ -88,4 +89,4 @@ export function ProgramRow({
             )}
         </ToolLink>
     );
-}
+});

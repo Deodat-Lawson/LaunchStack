@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "sginnovate",
+  "name": "SGInnovate",
+  "logo": {
+    "path": "/accelerators/logos/sginnovate.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.sginnovate.com/",
+  "applyUrl": "https://www.sginnovate.com/",
+  "description": {
+    "text": "Growing some of Singapore's most exciting emerging tech domains, tackling important challenges.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.sginnovate.com/",
+      "title": "SGInnovate — official mark on the retrieved page",
+      "quote": "https://www.sginnovate.com/sites/default/files/brand-logo_0.png",
+      "checkedAt": "2026-11-10T03:12:20.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.sginnovate.com/",
+      "title": "SGInnovate — visible page text",
+      "quote": "Home | SGInnovate × About SGInnovate Our Mission Growing Singapore’s Deep Tech Landscape Our Leadership Board Members & Management Our Partners SGInnovate’s Global Network Press Room Latest Announcements Need Help? Contact Us FAQs What We Do Deep Tech Central Our ecosystem approach to developing talent Deep Tech Community Learn more about emerging tech trends and opportunities Career Development & Jobs Discover Deep Tech jobs and development programmes Startup Growth & Funding Access resources and support dedicated to Deep Tech companies Need Help? Contact Us FAQs Our Investments Our Portfolio Explore our portfolio companies Our Approach Building startups at the frontiers of emerging tech Our Team Connect with our team Need Help? Contact Us FAQs Experience Events Connect with Singapore's vibrant Deep Tech Community Learn @ Deep Tech Central Explore and develop skills in Deep Tech Need Help? Contact Us FAQs Resources Insights Trends & perspectives on emerging tech FAQs Have a question? Let us help! Contact Us Get in touch with us Need Help? Contact Us FAQs × Login/Sign up 190,000+ Deep Tech Community 1,000+ Community Activities 2,000+ Industry Partners Empowering innovators and talent We Invest in Deep Tech Startups Growing some of Singapore's most exciting emerging tech domains, tackling important challenges. Learn More We Develop Deep Tech Talent Nurturing talent at every",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

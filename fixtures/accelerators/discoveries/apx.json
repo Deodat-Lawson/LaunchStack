@@ -1,0 +1,30 @@
+{
+  "programId": "apx",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://apx.vc/jobs/investment-manager-fdm-at-apx-in-berlin",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://apx.vc/press/21-01-2021-apx-raises-significant-new-funds-from-investors-axel-springer-and-porsche-and-announces-ambitious-new-investment-strategy-english-german",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://apx.vc/press/porsche-and-axel-springer-increase-investment-into-early-stage-fund-apx-to-e55m",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

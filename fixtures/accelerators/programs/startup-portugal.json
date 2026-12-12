@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "startup-portugal",
+  "name": "Startup Portugal",
+  "logo": {
+    "path": "/accelerators/logos/startup-portugal.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://startupportugal.com/",
+  "applyUrl": "https://startupportugal.dealroom.co/dashboard?applyDefaultFilters=true",
+  "description": {
+    "text": "Startup Portugal brings the public and private sectors together around one goal: making it simpler to start, grow and invest in a company in Portugal. From support programs to policy to the right connections, we work on the conditions so founders can focus on what they’re building.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Startup Portugal brings the public and private sectors together around one goal: making it simpler to start, grow and invest in a company in Portugal. From support programs to policy to the right connections, we work on the conditions so founders can focus on what they’re building.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://startupportugal.com/",
+      "title": "Startup Portugal — official mark on the retrieved page",
+      "quote": "https://startupportugal.com/wp-content/uploads/2026/11/footer-logos.webp",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://startupportugal.com/",
+      "title": "Startup Portugal — visible page text",
+      "quote": "Homepage • Startup Portugal Jump to main content Investors & Decision Makers Discover the national entrepreneurship ecosystem. Ecosystem Reports Why Portugal? SIM = Startups & Invesment Matching Above & Beyond Hangouts Entrepreneurs Startup Recognition Above & Beyond Hangouts Events and Opportunities SIM = Startups & Investment Matching Founder’s Guide Ecosystem Reports Why Portugal? Incubators RNi – Portugal Incubators RNi Accreditation #IncubXdiscoveries Why Portugal? SIM = Startups & Investment Matching Above & Beyond Hangouts Programs Ignite Entrepreneurs Ecosystem See all Resources RNi – Portugal Incubators Events and Opportunities Blog Founder’s Guide Ecosystem Reports Why Portugal? Memoranda of Understanding About About us Our Team Strategic Council Reports & Accounts and Legal Information Media Kit Ecosystem One Stop Shop EN PT Investors & Decision Makers Entrepreneurs Incubators Programs Resources About Ecosystem One Stop Shop EN PT Investors & Decision Makers Discover the national entrepreneurship ecosystem. Ecosystem Reports Why Portugal? SIM = Startups & Invesment Matching Above & Beyond Hangouts Entrepreneurs Startup Recognition Above & Beyond Hangouts Events and Opportunities SIM = Startups & Investment Matching Founder’s Guide Ecosystem Reports Why Portugal? Incubators RNi – Portugal Incubators RNi Accreditation #IncubXdiscoveries Why Portugal? SIM = Startups &",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

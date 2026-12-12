@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "bessemer",
+  "name": "Bessemer Venture Partners",
+  "logo": {
+    "path": "/accelerators/logos/bessemer.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.bvp.com/",
+  "applyUrl": "https://www.bvp.com/",
+  "description": {
+    "text": "Global in reach and decentralized by design, Bessemer Venture Partners backs founders in any sector—from seed to growth and beyond—with any check size.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We exist to back audacious founders through dedicated early and growth practices.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.bvp.com/",
+      "title": "Bessemer Venture Partners — official mark on the retrieved page",
+      "quote": "https://www.bvp.com/favicon.ico?favicon.2rmsoxim8swnj.ico",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.bvp.com/",
+      "title": "Bessemer Venture Partners — visible page text",
+      "quote": "Bessemer Venture Partners Portfolio Team Atlas Beyond the capital Portfolio Team Atlas Beyond the capital About News Portfolio careers Search / Forged in steel. Building what’s next. We exist to back audacious founders through dedicated early and growth practices. Founder-focused for the long term. With two dedicated practices, seed/early and growth, we’re ready to meet you exactly where you are. Explore our portfolio Where we invest Every sector we back starts with a Roadmap: our thesis on where the market is heading and what it will take to win. AI is reshaping every one of them. Vertical Crypto Fintech Deep Tech & Defense Enterprise Consumer Biotech Developer Vertical Crypto Fintech Deep Tech & Defense Enterprise Consumer Biotech Developer Vertical Crypto Fintech Deep Tech & Defense Enterprise Consumer Biotech Developer AI Infrastructure Marketplaces Physical AI & Robotics Healthcare Data & Cloud Cybersecurity AI Infrastructure Marketplaces Physical AI & Robotics Healthcare Data & Cloud Cybersecurity AI Infrastructure Marketplaces Physical AI & Robotics Healthcare Data & Cloud Cybersecurity Read the roadmaps Insights that matter to founders. Subscribe to Atlas Article The AI 100: benchmarks for the third supercycle November 12, 2026 The inaugural list of the top 100 private AI companies is worth $3.6T, with ARR growth averaging 480%. A decade of Cloud 100 painted greatness;",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

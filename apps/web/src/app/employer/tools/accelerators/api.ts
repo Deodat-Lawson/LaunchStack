@@ -9,8 +9,6 @@ import type {
 } from "@launchstack/pipelines/accelerators";
 import type { HomeResponse, ProgramView, RunView } from "@launchstack/pipelines/accelerators/types";
 
-import type { Copy } from "~/i18n/copy";
-
 import type { ProgramDetailsMap } from "./_lib/details";
 
 export type {
@@ -33,7 +31,7 @@ export type {
     UpdateTrackerOpportunity,
 } from "@launchstack/pipelines/accelerators";
 
-export type AcceleratorRunView = RunView & { errorCopy?: Copy };
+export type AcceleratorRunView = RunView;
 /** Public, sourced dossier facts alongside company-specific fit results. */
 export type AcceleratorsHome = HomeResponse & { details: ProgramDetailsMap };
 export class AcceleratorsApiError extends Error {
@@ -91,8 +89,10 @@ export const acceleratorsApi = {
             method: "POST",
             body: JSON.stringify({ programIds, rescore }),
         }),
-    run: (id: string) =>
-        call<{ run: AcceleratorRunView }>(`/api/accelerators/runs/${encodeURIComponent(id)}`),
+    run: (id: string, signal?: AbortSignal) =>
+        call<{ run: AcceleratorRunView }>(`/api/accelerators/runs/${encodeURIComponent(id)}`, {
+            signal,
+        }),
     similar: (id: string) =>
         call<{ similar: SimilarCompaniesView }>(
             `/api/accelerators/programs/${encodeURIComponent(id)}/similar`

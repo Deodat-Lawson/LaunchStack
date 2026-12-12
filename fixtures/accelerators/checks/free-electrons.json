@@ -1,0 +1,549 @@
+{
+  "programId": "free-electrons",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pagesRead": [
+    "https://freeelectrons.org/",
+    "https://freeelectrons.org/faqs/",
+    "https://freeelectrons.org/terms-conditions/",
+    "https://freeelectrons.org/2027-program/",
+    "http://freeelectrons.org/guide-to-apply-to-free-electrons/",
+    "https://freeelectrons.org/our-alumni/",
+    "https://freeelectrons.org/wp-content/uploads/2025/10/Free-Electrons-2025-PROGRAM-CATEGORIES.pdf",
+    "https://freeelectrons.org/news/powering-change-inspiring-success-stories-from-free-electrons-2022-cohort-alumni/"
+  ],
+  "evidence": [
+    {
+      "id": "check-deadline-1ef477fe30",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "(Indicative only) Applications open October 16th, 2026 Application closing time February 6th, 2027, 11:59pm UTC Successful applicants notified March 24th,",
+      "page": "terms"
+    },
+    {
+      "id": "check-deadline-8e1d615372",
+      "url": "https://freeelectrons.org/",
+      "title": "Free Electrons — homepage",
+      "excerpt": "More Get in touch HURRY! 14 D 08 H 59 M 03 S DAYS LEFT Apply before November 30th, 2026 and get these exclusive perks An exclusive Utility",
+      "page": "details"
+    },
+    {
+      "id": "check-format-161001ed70",
+      "url": "https://freeelectrons.org/faqs/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "Attendance from both roles is mandatory for every in-person module. If your startup cannot guarantee participation",
+      "page": "terms"
+    },
+    {
+      "id": "check-format-1dce3aeb5b",
+      "url": "https://freeelectrons.org/2027-program/",
+      "title": "Free Electrons — program page",
+      "excerpt": "nd 2026 Bootcamp Lisbon, Portugal Bootcamp marks the first in-person module of the Free Electrons journey. It’s where startups",
+      "page": "details"
+    },
+    {
+      "id": "check-format-2104ad9a82",
+      "url": "https://freeelectrons.org/faqs/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "will be delivered in a hybrid format, combining online and in-person modules hosted across the utilities’ home markets.",
+      "page": "terms"
+    },
+    {
+      "id": "check-format-7f2f098e21",
+      "url": "https://freeelectrons.org/2027-program/",
+      "title": "Free Electrons — program page",
+      "excerpt": "Participants will gather globally, engaging in both in-person and virtual modules, designed to fast-track their",
+      "page": "details"
+    },
+    {
+      "id": "check-format-84884693cf",
+      "url": "https://freeelectrons.org/faqs/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "network. This immersive experience enables teams to engage in-person with the full ecosystem of mentors, partners, investors,",
+      "page": "terms"
+    },
+    {
+      "id": "check-format-8a7689a59b",
+      "url": "https://freeelectrons.org/2027-program/",
+      "title": "Free Electrons — program page",
+      "excerpt": "will gather globally, engaging in both in-person and virtual modules, designed to fast-track their progress. The",
+      "page": "details"
+    },
+    {
+      "id": "check-format-a029c64d5a",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "Program itself consists of 1 initial online module and 3 in person modules, which it is intended they take place in China,",
+      "page": "terms"
+    },
+    {
+      "id": "check-format-bb398ec7fd",
+      "url": "https://freeelectrons.org/2027-program/",
+      "title": "Free Electrons — program page",
+      "excerpt": ". click for details W/C April 13 th 2026 Pitch Event Virtual Selected startups present their technologies and teams",
+      "page": "details"
+    },
+    {
+      "id": "check-format-bb7a062f77",
+      "url": "https://freeelectrons.org/faqs/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "The 10th edition of Free Electrons will be delivered in a hybrid format, combining online and in-person modules hosted",
+      "page": "terms"
+    },
+    {
+      "id": "check-format-bba10b2fa6",
+      "url": "https://freeelectrons.org/faqs/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "of the start-up be present at each module. Participating in person allows startups to fully leverage the program’s extensive",
+      "page": "terms"
+    },
+    {
+      "id": "check-name-99e19e45a7",
+      "url": "https://freeelectrons.org/",
+      "title": "Free Electrons — homepage",
+      "excerpt": "Free Electrons - The Global Energy Startup Program Skip to content HOME",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-357a7315c1",
+      "url": "https://freeelectrons.org/faqs/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "ALUMNI → https://freeelectrons.org/our-alumni/",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-7f8423428c",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "ALUMNI → https://freeelectrons.org/our-alumni/",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-7f8f1fbd95",
+      "url": "https://freeelectrons.org/",
+      "title": "Free Electrons — homepage",
+      "excerpt": "startups → https://freeelectrons.org/our-alumni/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-99427fa7b9",
+      "url": "https://freeelectrons.org/2027-program/",
+      "title": "Free Electrons — program page",
+      "excerpt": "ALUMNI → https://freeelectrons.org/our-alumni/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-bdd84c68b9",
+      "url": "http://freeelectrons.org/guide-to-apply-to-free-electrons/",
+      "title": "Free Electrons — application page",
+      "excerpt": "ALUMNI → http://freeelectrons.org/our-alumni/",
+      "page": "application"
+    },
+    {
+      "id": "check-portfolio-d7947494e6",
+      "url": "https://freeelectrons.org/",
+      "title": "Free Electrons — homepage",
+      "excerpt": "ALUMNI → https://freeelectrons.org/our-alumni/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-dd7bcc1223",
+      "url": "https://freeelectrons.org/news/powering-change-inspiring-success-stories-from-free-electrons-2022-cohort-alumni/",
+      "title": "Free Electrons — portfolio page",
+      "excerpt": "ALUMNI → https://freeelectrons.org/our-alumni/",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-route-08ad63cc7d",
+      "url": "https://freeelectrons.org/",
+      "title": "Free Electrons — homepage",
+      "excerpt": "Apply now → https://www.f6s.com/free-electrons-2027/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-route-0d698b8a4a",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "Apply now → https://www.f6s.com/free-electrons-2027/apply",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-5f97fb4bd6",
+      "url": "https://freeelectrons.org/",
+      "title": "Free Electrons — homepage",
+      "excerpt": "Apply Now → https://www.f6s.com/free-electrons-2027/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-route-88ca8a9be0",
+      "url": "https://freeelectrons.org/our-alumni/",
+      "title": "Free Electrons — portfolio page",
+      "excerpt": "Apply now → https://www.f6s.com/free-electrons-2027/apply",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-route-d05d7635cd",
+      "url": "http://freeelectrons.org/guide-to-apply-to-free-electrons/",
+      "title": "Free Electrons — application page",
+      "excerpt": "Apply now → https://www.f6s.com/free-electrons-2027/apply",
+      "page": "application"
+    },
+    {
+      "id": "check-route-dfd8f729ba",
+      "url": "https://freeelectrons.org/2027-program/",
+      "title": "Free Electrons — program page",
+      "excerpt": "Apply now → https://www.f6s.com/free-electrons-2027/apply",
+      "page": "details"
+    },
+    {
+      "id": "check-route-f290dfc23a",
+      "url": "https://freeelectrons.org/2027-program/",
+      "title": "Free Electrons — program page",
+      "excerpt": "Download - PDF File → http://freeelectrons.org/guide-to-apply-to-free-electrons/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-f9308fba3f",
+      "url": "https://freeelectrons.org/faqs/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "Apply now → https://www.f6s.com/free-electrons-2027/apply",
+      "page": "terms"
+    },
+    {
+      "id": "check-route-ff87360d52",
+      "url": "https://freeelectrons.org/news/powering-change-inspiring-success-stories-from-free-electrons-2022-cohort-alumni/",
+      "title": "Free Electrons — portfolio page",
+      "excerpt": "Apply now → https://www.f6s.com/free-electrons-2027/apply",
+      "page": "portfolio"
+    },
+    {
+      "id": "check-status-13095760ab",
+      "url": "https://freeelectrons.org/2027-program/",
+      "title": "Free Electrons — program page",
+      "excerpt": "Oct. 17 th 2025 - Jan. 31 st 2026 Applications Open Worldwide From October 17th 2025, to January 31st 2026, applications are open to startups ready to scale their solutions and explore opportunities for pilots, investment, and shared",
+      "page": "details"
+    },
+    {
+      "id": "check-status-b75bb3c562",
+      "url": "https://freeelectrons.org/faqs/",
+      "title": "Free Electrons — terms page",
+      "excerpt": "apply, we encourage you to explore the opportunity and see how your solution could fit within the program. Applications are closed. How can a startup show interest? We’re always interested in hearing from startups. If you’d like to",
+      "page": "terms"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-9dd8b8adfa",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Free Electrons - The Global Energy Startup Program Skip to content HOME PROGRAM 2027 Program Categories FAQS PARTNERS ALUMNI Our Alumni Startup of the year Akimoto Award ABOUT US News Research Ecosystem CONTACT Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award RESEARCH Ecosystem News CONTACT Apply now WELCOME TO FREE ELECTRONS Connecting startups with world leading energy utilities Applications for the 2027 edition of Free Electrons are open. Building an energy solution ready for utility scale? Applications for Free Electrons 2027 are now open. Apply Now Learn More Get in touch HURRY! 14 D 08 H 59 M 03 S DAYS LEFT Apply before November 30th, 2026 and get these exclusive perks An exclusive Utility Innovation Landscape Report , detailing challenges and opportunity areas identified by Free Electrons utilities Feedback on your application , with the opportunity to strengthen it before the final deadline A chance to be featured in the Free Electrons Newsletter , reaching 1,600+ subscribers Apply Now FREE ELECTRONS 10TH EDITION The ultimate Open Innovation Program For the past decade, Free Electrons has brought together startups , utilities , and ecosystem partners to co-create the future of energy. This milestone celebrates a decade of innovation and collaboration while marking the start of a new chapter in our shared journey to advance the energy"
+    },
+    {
+      "id": "check-page-3fc0f838ea",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "This milestone celebrates a decade of innovation and collaboration while marking the start of a new chapter in our shared journey to advance the energy transition."
+    },
+    {
+      "id": "check-page-c3ccae3bfb",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "The program includes a series of modules held across the globe (physically and digitally), where startups have direct access to global Utilities, local accelerators and experts to refine and test their solution and explore options to jump-start their company’s growth."
+    },
+    {
+      "id": "check-page-effa8b3772",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Each module is structured to facilitate ongoing conversations between startups and utilities to refine value propositions, seed pilot projects, and explore investment opportunities."
+    },
+    {
+      "id": "check-page-1fe60b75ad",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Access Global Markets Showcase your solution across the leading energy hubs worldwide."
+    },
+    {
+      "id": "check-page-fb5b72f569",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Work with Open Innovation Experts Shape your collaboration strategy alongside our experienced innovation team."
+    },
+    {
+      "id": "check-page-a0afcc4e95",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Access Mentors and Specialists Receive tailored guidance from a global pool of mentors and technical experts."
+    },
+    {
+      "id": "check-page-087e26d073",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Read more September 29, 2026 Utilities Powering Partnership: How PPC Group and Free Electrons are Accelerating Energy Innovation The global energy transition is no longer a distant target; it is an active, fast-moving transformation demanding rapid technological evolution, bold ..."
+    },
+    {
+      "id": "check-page-2b60f4ffa2",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Read more September 17, 2026 Program Modules Recap of the Free Electrons 10th Edition Master Module in London Free Electrons 2026 Master Module: Turning Collaboration into Action Against the unmistakable backdrop of London, the Free Electrons 2026 Master ..."
+    },
+    {
+      "id": "check-page-dc7c2b0037",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Read more August 27, 2026 Utilities We are roughly 400,000 years too late to start Free Electrons Humans started energy tech at least 400,000 years ago when we first mastered fire."
+    },
+    {
+      "id": "check-page-a29e3a24b9",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Read more August 4, 2026 Energy Insights The AI Load Surge AI demand is moving from a technology story to an electricity-system story."
+    },
+    {
+      "id": "check-page-7d42f89084",
+      "url": "https://freeelectrons.org/",
+      "page": "details",
+      "excerpt": "Read more Explore all news and announcements VIEW ALL NEWS Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award Research Ecosystem News CONTACT Terms & Conditions Privacy Policy Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award Research Ecosystem News CONTACT Terms & Conditions Privacy Policy ©2025 Free Electrons."
+    },
+    {
+      "id": "check-page-daa570b0e0",
+      "url": "https://freeelectrons.org/faqs/",
+      "page": "terms",
+      "excerpt": "FAQS - Free Electrons Skip to content HOME PROGRAM 2027 Program Categories FAQS PARTNERS ALUMNI Our Alumni Startup of the year Akimoto Award ABOUT US News Research Ecosystem CONTACT Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award RESEARCH Ecosystem News CONTACT Apply now Free Electrons 2026 Frequently Asked Questions The 10th edition of Free Electrons will be delivered in a hybrid format, combining online and in-person modules hosted across the utilities’ home markets. Throughout the year, startups and utilities work side by side to scale solutions through hands-on collaboration, direct engagement and exposure to the right investors and industry leaders. During the journey, startups take part in pitch events, one-on-one meetings and pilot and project scoping sessions, receiving guidance to refine their solutions while exploring opportunities for funding and long-term growth. How does joining Free Electrons help a startup? Free Electrons gives startups the opportunity to test and scale solutions with some of the world’s leading utilities. Through collaboration, startups gain access to operational environments, pilot opportunities and direct engagement with industry decision-makers. What stage startup are The Utilities looking for? The Utilities support a variety of startups at different stages. Typically, the startup’s applying for Free Electrons"
+    },
+    {
+      "id": "check-page-8172cb0793",
+      "url": "https://freeelectrons.org/faqs/",
+      "page": "terms",
+      "excerpt": "During these modules, start-ups work closely with utilities, local accelerators and mentors to refine their company’s solution and explore options to jump start their company’s growth."
+    },
+    {
+      "id": "check-page-af5e7f81ef",
+      "url": "https://freeelectrons.org/faqs/",
+      "page": "terms",
+      "excerpt": "Those progressing to the Bootcamp will receive a written confirmation at least four weeks in advance to plan any necessary travel arrangements."
+    },
+    {
+      "id": "check-page-74da5d5b1b",
+      "url": "https://freeelectrons.org/faqs/",
+      "page": "terms",
+      "excerpt": "This immersive experience enables teams to engage in-person with the full ecosystem of mentors, partners, investors, and other program startups."
+    },
+    {
+      "id": "check-page-b036269fc7",
+      "url": "https://freeelectrons.org/faqs/",
+      "page": "terms",
+      "excerpt": "The programs concludes with an Open Day where start-ups have the opportunity to showcase their business to an extended audience of investors, partners, mentors and the local ecosystem."
+    },
+    {
+      "id": "check-page-8d2bb5295d",
+      "url": "https://freeelectrons.org/faqs/",
+      "page": "terms",
+      "excerpt": "Start-ups that attend the program become part of the Alumni, which provides continued access to a global ecosystem of The Utilities, other start-ups, founders and mentors."
+    },
+    {
+      "id": "check-page-1b830ea1c0",
+      "url": "https://freeelectrons.org/faqs/",
+      "page": "terms",
+      "excerpt": "CONTACT PAGE Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award Research Ecosystem News CONTACT Terms & Conditions Privacy Policy Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award Research Ecosystem News CONTACT Terms & Conditions Privacy Policy ©2025 Free Electrons."
+    },
+    {
+      "id": "check-page-ff9cebd8a1",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "page": "terms",
+      "excerpt": "Terms & Conditions - Free Electrons Skip to content HOME PROGRAM 2027 Program Categories FAQS PARTNERS ALUMNI Our Alumni Startup of the year Akimoto Award ABOUT US News Research Ecosystem CONTACT Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award RESEARCH Ecosystem News CONTACT Apply now FREE ELECTRONS TERMS & CONDITIONS FREE ELECTRONS PROGRAM TERMS & CONDITIONS OF APPLICATION AND PARTICIPATION When you submit your application form to participate in the Free Electrons Program, you agree to the following terms and conditions ( Terms and Conditions ) in relation to your application for, and if selected, participation in the Program. SECTION ONE – CONDITIONS OF APPLICATION Eligibility Criteria In order to be eligible to apply for the Program, your start-up must: Be incorporated (in any country), and provide proof of that registration if requested by the Program Members; Offer a product or service solution in at least one of the following recruitment categories: Accelerating, Renewable Deployments Digital, AI & Computing Operations Asset Optimisation & Maintenance Industrial Electrification Grid Capacity & Resilience Customer Empowerment Other/Wildcard Have at least four full-time employees or the equivalent thereof (consultants​ and/or advisors​ do not qualify as employees or the equivalent of employees). Note that start-ups with business models that"
+    },
+    {
+      "id": "check-page-80bb79db02",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "page": "terms",
+      "excerpt": "If you’re applying through an Ecosystem Partner, such as the SET Award, please note that the same terms and conditions apply."
+    },
+    {
+      "id": "check-page-de1bb3035a",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "page": "terms",
+      "excerpt": "The Program itself consists of 1 initial online module and 3 in person modules, which it is intended they take place in China, Ireland and Australia respectively."
+    },
+    {
+      "id": "check-page-ca5df89f85",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "page": "terms",
+      "excerpt": "Participants must pay for any other expenses incurred. ​In addition, participants are solely responsible for obtaining and maintaining adequate travel, medical, and liability insurance (including coverage for personal injury, illness, accidents, and loss of property) for the duration of their participation in the ​Program-related​ travels."
+    },
+    {
+      "id": "check-page-8700a44398",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "page": "terms",
+      "excerpt": "The Organizers shall bear no responsibility for any costs, damages, or losses arising from a participant’s failure to obtain such insurance.​ Some Participants may be awarded prizes during the Program, at the discretion of the Program Members."
+    },
+    {
+      "id": "check-page-8312da5832",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "page": "terms",
+      "excerpt": "Ecosystem Partners mean: Beta-i; EnergyLab; HKSTP; Ignite Nordic; InnovateUK; DENA; EDGE Transition. and are direct affiliates of the Program."
+    },
+    {
+      "id": "check-page-19b99d9435",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "page": "terms",
+      "excerpt": "Program Members mean: CLP Power Hong Kong Ltd.; EDP Inovação S.A.; ​​​E.ON Innovation Co-lnvestments Inc.​​​ Electricity Supply Board​​; Hydro-Quebéc; Origin Energy; PPC SA."
+    },
+    {
+      "id": "check-page-e72ee8dbb4",
+      "url": "https://freeelectrons.org/terms-conditions/",
+      "page": "terms",
+      "excerpt": "Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award Research Ecosystem News CONTACT Terms & Conditions Privacy Policy Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award Research Ecosystem News CONTACT Terms & Conditions Privacy Policy ©2025 Free Electrons."
+    },
+    {
+      "id": "check-page-a6fa7c6bfa",
+      "url": "https://freeelectrons.org/2027-program/",
+      "page": "details",
+      "excerpt": "2027 Program - Free Electrons Skip to content HOME PROGRAM 2027 Program Categories FAQS PARTNERS ALUMNI Our Alumni Startup of the year Akimoto Award ABOUT US News Research Ecosystem CONTACT Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award RESEARCH Ecosystem News CONTACT Apply now 2027 PROGRAM Be part of the clean energy transition with Free Electrons Free Electrons is the world’s largest open innovation program designed to bring disruptive energy solutions to market Selected startups will work alongside leading energy utilities to deliver innovative solutions that advance the energy transition. Participants will gather globally, engaging in both in-person and virtual modules, designed to fast-track their progress. The program provides an accelerated path for startups to develop and scale their businesses, pilot solutions and access potential investment opportunities. timeline A step-by-step journey from application to global impact. Oct. 17 th 2025 - Jan. 31 st 2026 Applications Open Worldwide From October 17th 2025, to January 31st 2026, applications are open to startups ready to scale their solutions and explore opportunities for pilots, investment, and shared learning alongside leading utility partners – CLP , EDP, E.ON , ESB , Hydro Québec , and Origin Energy . click for details W/C April 13 th 2026 Pitch Event Virtual Selected startups"
+    },
+    {
+      "id": "check-page-4ad3812c1d",
+      "url": "https://freeelectrons.org/2027-program/",
+      "page": "details",
+      "excerpt": "Startups advancing to this phase will be notified at the end of March 2026. click for details W/C June 22 nd 2026 Bootcamp Lisbon, Portugal Bootcamp marks the first in-person module of the Free Electrons journey."
+    },
+    {
+      "id": "check-page-f518b0ee60",
+      "url": "https://freeelectrons.org/2027-program/",
+      "page": "details",
+      "excerpt": "Together, they define pilot concepts, outline roadmaps, and move forward from ideation to clear project scope through focused 1-on-1 meetings."
+    },
+    {
+      "id": "check-page-db2e9c0f4b",
+      "url": "https://freeelectrons.org/2027-program/",
+      "page": "details",
+      "excerpt": "Utilities convene after Bootcamp and agree upon a shortlist of successful startups to participate in the remaining modules. click for details W/C Sep."
+    },
+    {
+      "id": "check-page-7994a463d2",
+      "url": "https://freeelectrons.org/2027-program/",
+      "page": "details",
+      "excerpt": "14 th 2026 Master Module United Kingdom The Master Module brings startups and utilities together for focused collaboration, building on connections made during the Bootcamp."
+    },
+    {
+      "id": "check-page-bc322b7345",
+      "url": "https://freeelectrons.org/2027-program/",
+      "page": "details",
+      "excerpt": "16 th 2026 Grand Finale Montreal, Canada Grand Finale focuses on consolidating partnerships and shaping projects ready for scaling and long-term growth."
+    },
+    {
+      "id": "check-page-307d548ed3",
+      "url": "https://freeelectrons.org/2027-program/",
+      "page": "details",
+      "excerpt": "Participants also join an Open Day attended by the Free Electrons consortium, venture capital investors, guests, and members of the local ecosystem. click for details Categories WHAT ARE WE LOOKING FOR?"
+    },
+    {
+      "id": "check-page-3b97857849",
+      "url": "https://freeelectrons.org/2027-program/",
+      "page": "details",
+      "excerpt": "Free Electrons aims to address specific key challenges in the energy sector."
+    },
+    {
+      "id": "check-page-ba8382a57f",
+      "url": "http://freeelectrons.org/guide-to-apply-to-free-electrons/",
+      "page": "application",
+      "excerpt": "Utility-Proof your Pitch - Free Electrons Skip to content HOME PROGRAM 2027 Program Categories FAQS PARTNERS ALUMNI Our Alumni Startup of the year Akimoto Award ABOUT US News Research Ecosystem CONTACT Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award RESEARCH Ecosystem News CONTACT Apply now Guide to Apply to Free Electrons What do utilities look for when selecting startups? Everything you need to know to prepare a standout application to Free Electrons Explore more about Free Electrons From program details to FAQs, everything you need to know is right here: program page faq page terms & conditions Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award Research Ecosystem News CONTACT Terms & Conditions Privacy Policy Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award Research Ecosystem News CONTACT Terms & Conditions Privacy Policy ©2025 Free Electrons. All rights reserved. Credits Join our newsletter SUBSCRIBE Plug in to what’s next. Subscribe to our newsletter and get insights, events, and ideas from Free Electrons straight to your inbox. site credits website management: Beta-i website design & UX: Oh My Digital website development: Dimensão Global Be the first to know when applications open. Sign up to be notified when applications for the 11th edition officially open"
+    },
+    {
+      "id": "check-page-733547c33b",
+      "url": "https://freeelectrons.org/our-alumni/",
+      "page": "portfolio",
+      "excerpt": "Our Alumni - Free Electrons Skip to content HOME PROGRAM 2027 Program Categories FAQS PARTNERS ALUMNI Our Alumni Startup of the year Akimoto Award ABOUT US News Research Ecosystem CONTACT Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award RESEARCH Ecosystem News CONTACT Apply now OUR ALUMNI Check out our growing list of future makers, innovative startups from all around the world who have participated in previous editions of the Free Electrons Program. Select Year 2017 2018 2019 2020 2021 2022 2023 2024 2025 2026 Bootcamp Bootcamp FINALISTS FREE ELECTRONS 2026 Bootcamp AeroBeam View website AirDefender View website airpelago View website Arbell Energy View website Beyond Sustainable Tech View website Birdsview View website BlueGen.ai View website ChillSkyn View website Cognittiv View website DeCarbon Tech View website Gridsight View website Hibot View website hylosense View website HyperHeat View website Infyos View website Magnefy View website Manual.to View website Nanofil Filtration Technology Limited View website NOC Energy View website NovoPower View website Quantum Brilliance View website RIZM View website RW Seals View website Shuffle Energy View website SolarSDGs View website Solyntek View website Tether View website Voltquant View website WattAnyWhere View website Windfall Energy View website FREE ELECTRONS 2026 FINALISTS AirDefender View"
+    },
+    {
+      "id": "check-page-4814e0b88b",
+      "url": "https://freeelectrons.org/wp-content/uploads/2025/10/Free-Electrons-2025-PROGRAM-CATEGORIES.pdf",
+      "page": "details",
+      "excerpt": "%PDF-1.4 %�쏢 %%Invocation: gs -sDEVICE=pdfwrite -dPDFSETTINGS=/printer -dCompatibilityLevel=1.4 -dColorConversionStrategy=/LeaveColorUnchanged -dDownsampleMonoImages=true -dDownsampleGrayImages=true -dDownsampleColorImages=true -dAutoFilterColorImages=true %%+ -dAutoFilterGrayImages=true -dColorImageFilter=/FlateEncode -dGrayImageFilter=/FlateEncode -dCompressFonts=true -dColorImageResolution=250 -dGrayImageResolution=250 -dMonoImageResolution=250 -dNOPAUSE -dQUIET -dBATCH ? ? ? 6 0 obj < > stream x��[M�\\G }�a�4Q\"�b (�\"3��R� ) ��c͇ ׋���&� �d � �~� �{A ��[� O�^s �� 43Zq��2�[;3� �Bqvz�} � �O �׆�� < ���� �C|:/�F�E%&��NE�� �K)����*�G�W) < ��v�dZ��7���D4�Y ��6l� < $����Ù�%�#�j�?h�D�҈���=x/��^ >b�$ h�����N> e�If ��a%ѥ��ɣ�v�Ӎ_4�樹ל�7 �f�ל5c\\����W�q�� ׽�vs�� 6�;'�4���}@^��>j���]� ��A3�yc� �1�\\L�� � � To��Є ғ�l 0��w��^��� ő� ��� ��[2*�#��f �����d���yw� ~٧���E󰹟:�* U�w� uư��� 2A� Yy:�I�d�= < 9�V��Fnk�;���̙z �q�x��ʻ'X ��M��Ab�jä��g҈�Y����K3Q#z)��g�{�ͷo�k'�` L�er��H��d�d�ZrK>�͈ 7[(���� b�A�����8�8 � ��]�0+񝮀 )� �yeڌ�N`��7�Z��(�vs��5��-x����/p���J3� �F4S2 � L�% �;�hf�ZmL�L�!���5B��% ��L� Q �|��cL �k� Вu�L� -����C쳋���x�TѬ�G��(��2�×�楢�z M��* �A+��\\ � �?��_�2�W�r 3�����_� R� �l����O�� ���Us 6� ϴ� H��L~'Dz dZ ��z�� �&F}� �� �&�{ ����T2���L��>nM��� $j�)�\"�����u�gL��d�=4q��$�Ou45�G �,��$�}*vJ eQ� ���TE4af�& � 5 ƏO�\\ 5�v� ���Z� >?.� � � �: hF�W����o�z�uhkU '7�} � � I �N � >Mlx � �� y��g��� �G�?"
+    },
+    {
+      "id": "check-page-ff01b63831",
+      "url": "https://freeelectrons.org/news/powering-change-inspiring-success-stories-from-free-electrons-2022-cohort-alumni/",
+      "page": "portfolio",
+      "excerpt": "Powering Change: Inspiring Success Stories from Free Electrons 2022 Cohort Alumni - Free Electrons Skip to content HOME PROGRAM 2027 Program Categories FAQS PARTNERS ALUMNI Our Alumni Startup of the year Akimoto Award ABOUT US News Research Ecosystem CONTACT Home PROGRAM Categories FAQS PARTNERS ALUMNI Startup of the year Akimoto Award RESEARCH Ecosystem News CONTACT Apply now Success Stories Powering Change: Inspiring Success Stories from Free Electrons 2022 Cohort Alumni August 14, 2023 freeelectrons.admin The Free Electrons program has been a driving force behind the clean energy transition, bringing together startups and leading energy utilities to create a sustainable future. In the 2022 cohort, we witnessed remarkable success stories from some outstanding startups that have reshaped the energy landscape. In this blog post, we shine a spotlight on three inspiring alumni from the 2022 cohort: Power to Hydrogen, Simerse AI, and Brainbox AI. These startups have not only achieved significant milestones but are also paving the way for a greener and more efficient energy industry. Power to Hydrogen Power to Hydrogen is revolutionizing the production and storage of hydrogen, a key component in the clean energy transition. Through their innovative electrolysis technology, they have developed an efficient and sustainable method for generating hydrogen from renewable sources. With"
+    }
+  ],
+  "findings": {
+    "emails": [],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://www.f6s.com/free-electrons-2027/apply",
+        "evidenceId": "check-route-08ad63cc7d"
+      },
+      {
+        "value": "http://freeelectrons.org/guide-to-apply-to-free-electrons/",
+        "evidenceId": "check-route-f290dfc23a"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://www.f6s.com/free-electrons-2027/apply",
+        "evidenceId": "check-route-08ad63cc7d"
+      }
+    ],
+    "applicationsOpen": [
+      {
+        "value": false,
+        "evidenceId": "check-status-b75bb3c562"
+      },
+      {
+        "value": true,
+        "evidenceId": "check-status-13095760ab"
+      }
+    ],
+    "operatingStatus": [],
+    "deadlines": [
+      {
+        "value": "2026-11-30",
+        "evidenceId": "check-deadline-8e1d615372"
+      },
+      {
+        "value": "2027-02-06",
+        "evidenceId": "check-deadline-1ef477fe30"
+      }
+    ],
+    "rolling": [],
+    "announcedIntake": [],
+    "cohortStarts": [],
+    "durationWeeks": [],
+    "format": [
+      {
+        "value": "hybrid",
+        "evidenceId": "check-format-bb7a062f77"
+      },
+      {
+        "value": "in-person",
+        "evidenceId": "check-format-2104ad9a82"
+      },
+      {
+        "value": "remote",
+        "evidenceId": "check-format-8a7689a59b"
+      }
+    ],
+    "location": [],
+    "selectivity": [],
+    "dealText": [],
+    "dealComponents": [],
+    "portfolioPages": [
+      {
+        "value": "https://freeelectrons.org/our-alumni/",
+        "evidenceId": "check-portfolio-d7947494e6"
+      },
+      {
+        "value": "http://freeelectrons.org/our-alumni/",
+        "evidenceId": "check-portfolio-bdd84c68b9"
+      }
+    ],
+    "name": [
+      {
+        "value": "Free Electrons",
+        "evidenceId": "check-name-99e19e45a7"
+      }
+    ],
+    "examplePages": []
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "ati-clean-energy-incubator-at-university-of-texas-at-austin",
+  "name": "ATI Clean Energy Incubator at the University of Texas at Austin",
+  "logo": {
+    "path": "/accelerators/logos/ati-clean-energy-incubator-at-university-of-texas-at-austin.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "http://ati.utexas.edu/current-portfolio/clean-energy/",
+  "applyUrl": "http://ati.utexas.edu/current-portfolio/clean-energy/",
+  "description": {
+    "text": "Founded in 2001, the ATI Clean Energy Incubator (CEI) is one of the longest-established energy and clean-tech incubators in the United States. Our parent institution, The University of Texas, does more energy research than any other university in the world. To date we’ve worked with companies in a variety of areas including energy efficiency, renewables, grid modernization and optimization, batteries and storage, demand response, and distributed generation.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "http://ati.utexas.edu/current-portfolio/clean-energy/",
+      "title": "ATI Clean Energy Incubator at the University of Texas at Austin — official mark on the retrieved page",
+      "quote": "https://ati.utexas.edu/wp-content/uploads/2018/12/ATI-logo-ut-1.png",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "http://ati.utexas.edu/current-portfolio/clean-energy/",
+      "title": "ATI Clean Energy Incubator at the University of Texas at Austin — visible page text",
+      "quote": "Energy – Austin Technology Incubator Skip to content About About ATI Contact Meet the Team Partners FAQ Success Stories Companies Portfolio Circular Economy Energy Food & Agtech Healthcare Microelectronics Mobility Water Alumni Companies Programs IMPACT Lab Southwest I-Corps Student Programs TEXVMS Venture Mentoring Service Events & Opportunities News Apply Subscribe Menu Close About About ATI Contact Meet the Team Partners FAQ Success Stories Companies Portfolio Circular Economy Energy Food & Agtech Healthcare Microelectronics Mobility Water Alumni Companies Programs IMPACT Lab Southwest I-Corps Student Programs TEXVMS Venture Mentoring Service Events & Opportunities News Apply Subscribe Founded in 2001, the ATI Clean Energy Incubator (CEI) is one of the longest-established energy and clean-tech incubators in the United States. Our parent institution, The University of Texas, does more energy research than any other university in the world. To date we’ve worked with companies in a variety of areas including energy efficiency, renewables, grid modernization and optimization, batteries and storage, demand response, and distributed generation. We are founding members of the Incubatenergy Network and Clean Energy Alliance. We’ve worked internationally with the World Bank’s Climate Innovation Centers and participated with various international organizations including the",
+      "checkedAt": "2026-11-14T19:00:10.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "apx",
+  "name": "APX",
+  "logo": {
+    "path": "/accelerators/logos/apx.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://apx.vc/",
+  "applyUrl": "https://apx.vc/",
+  "description": {
+    "text": "Europe's leading earliest-stage venture capitalist. Based in Berlin, we support ambitious founding teams with pre-seed funding and long-term partnership.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Based in Berlin and backed by Axel Springer and Porsche, we support and partner with the most ambitious pre-seed startups from Europe and beyond – often as their first investor.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://apx.vc/",
+      "title": "APX — official mark on the retrieved page",
+      "quote": "https://apx.vc/app/themes/APX-child/dist/Components/NavigationBurger/Assets/logo-5656bc53d3.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://apx.vc/",
+      "title": "APX — visible page text",
+      "quote": "APX - Earliest-stage startup investor. VC in Berlin. Raphael and Christian develop a “do-it-yourself investment software”. Emmora Evgeniya and Victoria digitize the funeral industry to give the best farewell. Offmade Lucas and Lennart create the digital investment real estate platform. Unown Tina and Linda make premium, sustainable fashion leasable online. Based in Berlin and backed by Axel Springer and Porsche, we support and partner with the most ambitious pre-seed startups from Europe and beyond – often as their first investor.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

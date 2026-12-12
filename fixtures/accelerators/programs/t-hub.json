@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "t-hub",
+  "name": "T-Hub",
+  "logo": {
+    "path": "/accelerators/logos/t-hub.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.t-hub.co/",
+  "applyUrl": "https://www.t-hub.co/",
+  "description": {
+    "text": "T-Hub is India's pioneering startup enabler in Hyderabad, connecting founders with corporates, investors, government and academia.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Three real-world challenges for Indian startups: disaster awareness, crop health and zero-waste communities. ₹10 lakh prize pool, Challenge Day at T-Hub on 24 November.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.t-hub.co/",
+      "title": "T-Hub — no rule-validated official mark",
+      "quote": "https://cdn.prod.website-files.com/69130479501764fda8a895c6/69c378f1cf7622868a5628e6_Untitled%20design%20(9).png",
+      "checkedAt": "2026-11-14T20:18:03.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.t-hub.co/",
+      "title": "T-Hub — visible page text",
+      "quote": "T-Hub | The World's Largest Home for Startups About About About Us About T-Hub Our Leadership The T-Hub Team Incubators within T-Hub Google For Startups Hub India's First Hub AIC T-Hub Atal Innovation Mission MATH AI & ML Innovation Support T-Edge Founder Execution Platform T-Drive Defence Research Innovation Ecosystem T-Recruit Startup Hiring Support Telangana Vision 2047 Ecosystem Ecosystem Startups Startup Growth Enablement Corporates Corporate Innovation Programs Government Public Innovation Enablement Investors Startup–Investor Ecosystem T-Bridge The International Arm of T-Hub Partnership Collaborate To Scale Mentors Startup Mentor Network Value Partners Partner Support Network Academia Academia Academic Innovation Hub Kick Start Campus Innovation Catalyst Student Visit Student Visit Student Innovation Experience Programs Programs All Programs Programs at T-Hub Foundation For Founders Ready to Scale Resources News News T-Hub News Newsletter Monthly Updates Studio Founder Talk Founder Conversations Podcast Startup Podcast Videos Video Content Library Blogs Insights & Stories Case Studies Startup Success Stories White Papers Research & Reports Co-Working Co-Working Co-Working Membership Managed Workspaces Life at T-Hub Beyond the Workplace Events Events Events Calender Upcoming Events Host an Event Event Hosting Services Contact Founders Let's build. Together. T-Hub is the",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Accelerators: find, score and track Programs** - a scraped Catalogue of
+  sourced accelerator Programs with deal terms, deadlines, application routes and
+  tags; anything the official pages did not publish says "Not published".
+  - Minimal Program pages: known facts, one line naming what was not published,
+    titled application links, deal amounts with the program's own wording, and
+    the pages used listed once per Program.
+  - Search and tag filters (sector, stage, region, deal, deadline, tracking,
+    priority) across the whole Catalogue; filters survive opening a Program.
+  - Score the Programs you choose (top N of the filtered list, or all of it).
+    Scoring runs in the background on the worker's scheduler, ten Programs per
+    batch with progress shown as batches finish, and costs no credits; results
+    that are still current are reused, not re-scored. Fit uses seven weighted
+    areas; an area with nothing to go on carries no weight and takes 5% off the
+    overall score. A score is not an admission probability.
+  - For Y Combinator, the most similar past companies and their published
+    applications, which also grade the "Similar past companies" area.
+  - A private application tracker: priority, status, notes, next action, tasks
+    and the deadline planned against. Nothing is filled in or submitted for you.
+
 - **Self-host installer** - run your own instance on a machine that has only
   Docker: `curl … | bash`, then `launchstack setup`
   - The wizard asks for the address, a chat key and an embeddings key,
@@ -82,7 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     (⌘⌥⇧\), maximize (⌘⇧↩), focus the next or previous pane (⌘⌥] and ⌘⌥[),
     close the current app (⌘⌥W)
   - Apps fit the pane they are in, not the window: the composer drops to icons
-    and Meetings stacks its channel list in a narrow pane  - The document viewer folds its versions and notes rail into a Details
+    and Meetings stacks its channel list in a narrow pane - The document viewer folds its versions and notes rail into a Details
     panel once its column is too narrow for both
 - **Resizable sidebar** - drag its edge (or use the arrow keys) between 220 and
   520px; the width is remembered

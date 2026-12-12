@@ -1,0 +1,254 @@
+{
+  "programId": "carbon13",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://carbonthirteen.com/about-us/",
+      "page": "details",
+      "anchor": "About us",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/about-us/corporate-partner-overview/",
+      "page": "details",
+      "anchor": "Partnerships",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/about-us/our-community/domain-startup-experts-application-form/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/about-us/our-community/partner-domain-expert-application-form/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/berlin-cohort-5-onboarding-form/",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/frequently-asked-questions/",
+      "page": "terms",
+      "anchor": "FAQs",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/home/founders-home/investment-case-resources/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/home/founders-home/investment-checklist/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/investment-documentation-berlin-europe-venture-builder/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/investment-documentation-cambridge-uk-venture-builder/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/investment-documentation-venture-accelerator/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/login/?redirect_to=https%3A%2F%2Fcarbonthirteen.com%2Fhome%2Ffounders-home%2Finvestment-case-resources%2F",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/login/?redirect_to=https%3A%2F%2Fcarbonthirteen.com%2Fhome%2Ffounders-home%2Finvestment-checklist%2F",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/login/?redirect_to=https%3A%2F%2Fcarbonthirteen.com%2Finvestment-documentation-berlin-europe-venture-builder%2F",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/login/?redirect_to=https%3A%2F%2Fcarbonthirteen.com%2Finvestment-documentation-cambridge-uk-venture-builder%2F",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/login/?redirect_to=https%3A%2F%2Fcarbonthirteen.com%2Finvestment-documentation-venture-accelerator%2F",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/news/climate-takes-100-investments/",
+      "page": "terms",
+      "anchor": "Climate Takes 100 Investments",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/our-portfolio/",
+      "page": "portfolio",
+      "anchor": "Portfolio",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/our-portfolio/bluemethane/",
+      "page": "portfolio",
+      "anchor": "Bluemethane",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/our-portfolio/future-greens/",
+      "page": "portfolio",
+      "anchor": "Future Greens",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/programmes/",
+      "page": "details",
+      "anchor": "Programmes",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/programmes/apply-now/",
+      "page": "application",
+      "anchor": "Apply Now",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/programmes/venture-accelerator/",
+      "page": "details",
+      "anchor": "Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/programmes/venture-builder-berlin/",
+      "page": "details",
+      "anchor": "Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/programmes/venture-builder-cambridge/",
+      "page": "details",
+      "anchor": "Learn more",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/programmes/venture-builder-cambridge/venture-builder-application-stage-1-cambridge/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/programmes/venture-builder-code-of-conduct/",
+      "page": "details",
+      "anchor": "Code of Conduct",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/programmes/venture-launchpad/",
+      "page": "details",
+      "anchor": "Venture Launchpad",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/resources/founder-faqs/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/resources/investment-case-resources/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://carbonthirteen.com/terms-conditions/",
+      "page": "terms",
+      "anchor": "Terms & Conditions",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

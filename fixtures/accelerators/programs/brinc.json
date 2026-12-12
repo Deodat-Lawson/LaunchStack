@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "brinc",
+  "name": "BRINC",
+  "logo": {
+    "path": "/accelerators/logos/brinc.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://brinc.io/",
+  "applyUrl": "https://brinc.io/",
+  "description": {
+    "text": "Brinc connects investors, corporates, governments, and founders through venture acceleration, innovation programs, and private market opportunities.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "We give investors access to private opportunities, help corporates and governments innovate with accelerator programs and support founders to build lasting businesses.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://brinc.io/",
+      "title": "BRINC — no rule-validated official mark",
+      "quote": "https://cdn.prod.website-files.com/68fde81a26a65040a9639b53/68ff7a32efda8c5949d3d084_brinc%20logo.png",
+      "checkedAt": "2026-11-14T20:18:03.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://brinc.io/",
+      "title": "BRINC — visible page text",
+      "quote": "Brinc | Venture Accelerator & Private Market Innovation Investors Partners Link 1 Link 2 Founders Portfolio Thank you! Your submission has been received! Oops! Something went wrong while submitting the form. Shaping the Future of Private Markets Through Innovation We give investors access to private opportunities, help corporates and governments innovate with accelerator programs and support founders to build lasting businesses. Brinc is focused on transforming how private markets operate. We connect capital, corporates, and founders through investment structures, tailored programs, and scalable communities. Our mission is to accelerate the next generation of businesses by bridging ecosystems, deploying capital intelligently, and enabling founders with the tools they need to thrive. We work with accredited investors and partner firms on private-market co-investment, alongside operators and syndicate leads across our global network.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

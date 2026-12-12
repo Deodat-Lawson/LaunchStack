@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "insight-partners",
+  "name": "Insight Partners",
+  "logo": {
+    "path": "/accelerators/logos/insight-partners.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.insightpartners.com/",
+  "applyUrl": "https://www.insightpartners.com/",
+  "description": {
+    "text": "Insight Partners is a global software investor partnering with high-growth technology, software, and Internet startup and ScaleUp companies.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Our Onsite team helped accelerate SentinelOne’s meteoric growth through several deep engagements. Our Talent Center of Excellence helped the team add their CSO and participated in active CMO interview cycles, later working with their CMO to prepare for an IPO.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.insightpartners.com/",
+      "title": "Insight Partners — official mark on the retrieved page",
+      "quote": "https://www.insightpartners.com/wp-content/themes/insight/images/cropped-IP-icon-orange-grey-rgb-192x192.png",
+      "checkedAt": "2026-11-10T03:18:18.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.insightpartners.com/",
+      "title": "Insight Partners — visible page text",
+      "quote": "Insight Partners | We Scale Ambition at Every Stage Go to home page Scaling the future of AI. Previous slide Next slide Series A The leading AI writing platform for teams May Habib is challenging a $13B incumbent Series A / ScaleUp:AI Partner SAN FRANCISCO, CA Read Full Article Series A Definitive Agreement From Series A to $32B Acquisition A Landmark Journey Series A / Series C / Acq. Agreement Palo Alto, California Read More Private Round Definitive Agreement Healthcare Digital Innovation in Science Private Round / Acq. Agreement Boston, MA Series A CrewAI is a leading AI multi-agent platform Behind the Investment: meet João Moura Series A / ScaleUp:AI Partner New York, NY Read Full Article Series B IPO Business Operations Rebranding Monday.com A New Channel Partner Program From Growth to IPO Series B / Series C / Series D / IPO Tel Aviv, Israel ScaleUp: monday.com Series B Acquired Fintech Transforming Corporate Expense Tracking Scaling Operations Acquisition by Bill.com Series B / Series C / Series D / Acquired Draper, UT Series A Series C Healthtech First Mental Health Unicorn Series A / Series B / Series C San Francisco, CA Series C Acquired Driving Digital Innovation in the Circular Economy Unifying Sales and Marketing Expanding Through Strategic Acquisitions Transitioning to a SaaS Model Series C / Series D / Acquisition Limerick, Ireland Series C Acquired Enterprise Ar",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "mhub",
+  "name": "mHUB",
+  "logo": {
+    "path": "/accelerators/logos/mhub.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://mhub.org/",
+  "applyUrl": "https://mhub.org/apply-to-be-a-member",
+  "description": {
+    "text": "mHUB is an innovation platform that drives the commercialization of hardtech, helping companies build, scale, and innovate with speed and purpose.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Join the mHUB startup community that has raised over $2.B in capital and launched over 1,700 products.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://mhub.org/",
+      "title": "mHUB — official mark on the retrieved page",
+      "quote": "https://mhub.org/hs-fs/hubfs/Brand_Assets/mhub-logo-resize.png?width=130&height=32&name=mhub-logo-resize.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://mhub.org/",
+      "title": "mHUB — visible page text",
+      "quote": "Innovation Hub for Physical Product Development & HardTech | mHUB Skip to content Book a Tour Log In Apply Now Donate Startups Show submenu for Startups Membership Accelerator Programs Show submenu for Accelerator Programs Energy Tech Accelerator MedTech Accelerator Sustainable Manufacturing Accelerator Prototyping Labs Other Programs Show submenu for Other Programs Landis Family Fellowship mPOWER Partners Show submenu for Partners Corporate Innovation Venture Capital Show submenu for Venture Capital HardTech Venture Capital Impact Show submenu for Impact Impact Report Coalitions Community Partners Resources Show submenu for Resources Blog Virtual Tour FAQ Events Show submenu for Events Events Host an Event HardTech Summit About Show submenu for About About mHUB Team Board Ecosystem Careers Contact Startups Show submenu for Startups Membership Accelerator Programs Show submenu for Accelerator Programs Energy Tech Accelerator MedTech Accelerator Sustainable Manufacturing Accelerator Prototyping Labs Other Programs Show submenu for Other Programs Landis Family Fellowship mPOWER Partners Show submenu for Partners Corporate Innovation Venture Capital Show submenu for Venture Capital HardTech Venture Capital Impact Show submenu for Impact Impact Report Coalitions Community Partners Resources Show submenu for Resources Blog Virtual Tour FAQ Events Show submenu for Events Events Host",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

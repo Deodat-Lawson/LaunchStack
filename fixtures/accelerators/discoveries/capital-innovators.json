@@ -1,0 +1,166 @@
+{
+  "programId": "capital-innovators",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://capitalinnovators.com/about",
+      "page": "details",
+      "anchor": "About",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/about-ci",
+      "page": "details",
+      "anchor": "About CI",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/acceleratorprogram",
+      "page": "details",
+      "anchor": "Accelerator Program",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/alumni-workshop-week",
+      "page": "portfolio",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/ameren-accelerator-case-study",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/blog/2020/2/24/capital-innovators-welcomes-spring-2020-cohort-to-st-louis",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/blog/2020/3/4/using-equity-crowdfunding-alongside-traditional-investment-vehicles",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/blog/tag/investments",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/corporate-accelerator",
+      "page": "details",
+      "anchor": "Corporate Accelerator",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/fall2020cohort",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/fall2021cohort",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/meren-accelerator-case-study-form",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/nga-accelerator-press",
+      "page": "details",
+      "anchor": "NGA Accelerator Press",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/nga-accelerator-program",
+      "page": "details",
+      "anchor": "NGA Accelerator",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/portfolio",
+      "page": "portfolio",
+      "anchor": "Portfolio",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/s/Ameren-Accelerator-Case-Study-Long-Version-1.pdf",
+      "page": "details",
+      "anchor": "",
+      "fetched": false,
+      "blocked": "fetch_failed",
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/spring-2022-cohort",
+      "page": "batches",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/terms-policies",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/ventureinvestments",
+      "page": "terms",
+      "anchor": "Venture Investments",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://capitalinnovators.com/venturereadymissouri",
+      "page": "details",
+      "anchor": "Learn More about Venture Ready Missouri",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

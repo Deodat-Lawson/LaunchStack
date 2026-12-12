@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "sequoia",
+  "name": "Sequoia",
+  "logo": {
+    "path": "/accelerators/logos/sequoia.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://sequoiacap.com/",
+  "applyUrl": "https://sequoiacap.com/",
+  "description": {
+    "text": "We help the daring build legendary companies from idea to IPO and beyond.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://sequoiacap.com/",
+      "title": "Sequoia — official mark on the retrieved page",
+      "quote": "https://framerusercontent.com/images/BjlCZkZ0WlX5JcURORpeyljjCmM.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://sequoiacap.com/",
+      "title": "Sequoia — visible page text",
+      "quote": "Home | Sequoia Capital our founders our companies our team stories Podcasts We help the daring build legendary companies. We help the daring build legendary companies. A Model For Everyone: How Ronak From Trajectory Is Building Products For Continual Learning Training Data hosted by Pat Grady and Lauren Reeder Podcast Listen Congratulations, Cresta Team by Doug Leone and Carl Eschenbach News Read Read Access Granted: How Serval Is Transforming IT for the AI Age by Harry Spitzer Spotlight Read Crusoe CEO Chase Lochmiller: Turning Stranded Energy Into Intelligence Hosted by Brian Halligan Podcast Listen Own Your Own Intelligence Video Watch AI Ascent 2026 by Team Sequoia Perspective Read 2026: This is AGI by Pat Grady and Sonya Huang Perspective Read Partnering with Whop: Bet on Yourself By Doug Leone News Read The Coming ASI Era by Stephanie Zhan Video Watch The Arc Product-Market Fit Framework Perspective Read Explore our companies Find Jobs at Sequoia Companies About Our Ethos Our History Jobs Legal Business Entities Sequoia Capital Sequoia Global Equities Login LP Login Sequoia Ampersand Login MOTION ON OFF © 2026 Sequoia Capital About Our Ethos Our History Jobs Legal Business Entities Sequoia Capital Sequoia Global Equities Login LP Login Sequoia Ampersand Login MOTION ON OFF © 2026 Sequoia Capital About Our Ethos Our History Jobs Legal Business Entities Sequoia Capital",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -5,7 +5,9 @@
     {
       "programId": "500-global",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["flagship-batch-36"],
+      "cycleIds": [
+        "flagship-batch-36"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -35,7 +37,10 @@
     {
       "programId": "a16z-speedrun",
       "checkedAt": "2026-11-17T00:44:46.000Z",
-      "cycleIds": ["sr008", "sr009"],
+      "cycleIds": [
+        "sr008",
+        "sr009"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "instrument.safe",
@@ -64,7 +69,9 @@
     {
       "programId": "abovea-startup-accelerator",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-application"],
+      "cycleIds": [
+        "public-application"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -113,7 +120,9 @@
     {
       "programId": "accel-atoms",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -139,7 +148,9 @@
     {
       "programId": "accelerace",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -175,7 +186,9 @@
     {
       "programId": "accelerating-asia",
       "checkedAt": "2026-11-17T00:44:46.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -224,7 +237,9 @@
     {
       "programId": "activate",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -261,7 +276,9 @@
     {
       "programId": "afore-capital",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -283,16 +300,23 @@
     {
       "programId": "agoranov",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.incubator", "geography.france"],
+      "tagIds": [
+        "program_type.incubator",
+        "geography.france"
+      ],
       "openReviewIds": [],
       "contentHash": "157af71da5f38782c0668348d4fae69d6462e0690b063b9f24fdaf595aa98379"
     },
     {
       "programId": "alchemist",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["flagship"],
+      "cycleIds": [
+        "flagship"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -330,13 +354,18 @@
         "geography.middle-east",
         "geography.east-asia"
       ],
-      "openReviewIds": ["alchemist:stale:flagship", "alchemist:stale:homepage"],
+      "openReviewIds": [
+        "alchemist:stale:flagship",
+        "alchemist:stale:homepage"
+      ],
       "contentHash": "0adc8ed99a2b40bb91b1f696cc6eab6d2ca5cfdcba5b9cd4b6c14131584b0033"
     },
     {
       "programId": "alven",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -354,7 +383,9 @@
     {
       "programId": "angelpad",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["seed-cohort"],
+      "cycleIds": [
+        "seed-cohort"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -385,7 +416,9 @@
     {
       "programId": "antler",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["published-start-dates"],
+      "cycleIds": [
+        "published-start-dates"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -426,7 +459,9 @@
     {
       "programId": "appworks",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -463,7 +498,9 @@
     {
       "programId": "apx",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -480,7 +517,9 @@
     {
       "programId": "arch-grants",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -501,7 +540,9 @@
     {
       "programId": "astrolabs",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -535,7 +576,9 @@
     {
       "programId": "ati-clean-energy-incubator-at-university-of-texas-at-austin",
       "checkedAt": "2026-11-17T00:20:40.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -573,16 +616,26 @@
     {
       "programId": "atomico",
       "checkedAt": "2026-11-03T00:18:31.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.investor", "technology.ai", "geography.europe"],
-      "openReviewIds": ["atomico:inaccessible:homepage"],
+      "tagIds": [
+        "program_type.investor",
+        "technology.ai",
+        "geography.europe"
+      ],
+      "openReviewIds": [
+        "atomico:inaccessible:homepage"
+      ],
       "contentHash": "579241818638c8d4a36836103af6b206b5c53b326e1e7e3055bc168c411c91b9"
     },
     {
       "programId": "austin-technology-incubator-ati-at-ut-austin",
       "checkedAt": "2026-11-17T00:20:40.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -620,7 +673,9 @@
     {
       "programId": "awesome",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -649,7 +704,9 @@
     {
       "programId": "aws-activate",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -680,7 +737,9 @@
     {
       "programId": "backstage-capital",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -715,7 +774,10 @@
     {
       "programId": "berkeley-skydeck",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["batch-23", "batch-24"],
+      "cycleIds": [
+        "batch-23",
+        "batch-24"
+      ],
       "portfolioCompanyIds": [
         "vectorial-ai",
         "solidsky",
@@ -786,7 +848,9 @@
     {
       "programId": "bessemer",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -824,7 +888,9 @@
     {
       "programId": "beta-i",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -846,7 +912,9 @@
     {
       "programId": "betaworks",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -875,7 +943,9 @@
     {
       "programId": "bethnal-green-ventures",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -899,7 +969,9 @@
     {
       "programId": "boost-vc",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["winter-fellowship"],
+      "cycleIds": [
+        "winter-fellowship"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -921,16 +993,24 @@
     {
       "programId": "bp-ventures",
       "checkedAt": "2026-11-03T00:18:31.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["sector.energy"],
-      "openReviewIds": ["bp-ventures:inaccessible:homepage"],
+      "tagIds": [
+        "sector.energy"
+      ],
+      "openReviewIds": [
+        "bp-ventures:inaccessible:homepage"
+      ],
       "contentHash": "69fdfce8f87df8527c00faab67fe20fa5ad85efa954d0f43f8ca40fdd595c682"
     },
     {
       "programId": "brightlands",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -960,7 +1040,9 @@
     {
       "programId": "brinc",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -992,13 +1074,17 @@
         "geography.southeast-asia",
         "geography.east-asia"
       ],
-      "openReviewIds": ["brinc:applicationsOpen"],
+      "openReviewIds": [
+        "brinc:applicationsOpen"
+      ],
       "contentHash": "11ba6b9561eb5da2027cdaaf2f6bffa9b380344919d2be85f5e59c87515ce4e5"
     },
     {
       "programId": "building-global-innovators",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1036,7 +1122,9 @@
     {
       "programId": "capital-factory",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1073,7 +1161,9 @@
     {
       "programId": "capital-innovators",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1115,7 +1205,9 @@
     {
       "programId": "carbon13",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1151,7 +1243,9 @@
     {
       "programId": "catalyst-fund",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1189,7 +1283,9 @@
     {
       "programId": "cchub",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1233,7 +1329,9 @@
     {
       "programId": "chain-reaction",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1273,7 +1371,9 @@
     {
       "programId": "chalmers-ventures",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.venture-studio",
@@ -1291,7 +1391,9 @@
     {
       "programId": "cic",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1329,7 +1431,9 @@
     {
       "programId": "clean-energy-trust",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1366,7 +1470,9 @@
     {
       "programId": "climate-kic",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1398,7 +1504,9 @@
     {
       "programId": "climate-kic-accelerator",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1432,7 +1540,9 @@
     {
       "programId": "climate-launchpad",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.community",
@@ -1464,22 +1574,31 @@
         "geography.oceania",
         "geography.latin-america"
       ],
-      "openReviewIds": ["climate-launchpad:applicationsOpen"],
+      "openReviewIds": [
+        "climate-launchpad:applicationsOpen"
+      ],
       "contentHash": "987ce82ea120ddd24b00b136888a81c2a2be719a8d37f32a183a24586b8f4998"
     },
     {
       "programId": "coastal-bend-business-innovation-center",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.university", "program_type.community"],
+      "tagIds": [
+        "program_type.university",
+        "program_type.community"
+      ],
       "openReviewIds": [],
       "contentHash": "0e7b07812710fc7a670c26bf06b62d59c0311088cfc94199e865637db84a805e"
     },
     {
       "programId": "communitech",
       "checkedAt": "2026-11-14T19:43:41.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1492,13 +1611,17 @@
         "benefit.workspace",
         "geography.canada"
       ],
-      "openReviewIds": ["communitech:inaccessible:homepage"],
+      "openReviewIds": [
+        "communitech:inaccessible:homepage"
+      ],
       "contentHash": "a3c4678c229f40a9d36e11a312c9ab05d050176410f88f464a7f1511447b3900"
     },
     {
       "programId": "company-ventures",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -1519,7 +1642,9 @@
     {
       "programId": "conception-x",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1559,7 +1684,9 @@
     {
       "programId": "connect-ventures",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -1599,7 +1726,9 @@
     {
       "programId": "contrary",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -1630,7 +1759,9 @@
     {
       "programId": "copenhagen-fintech",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1663,7 +1794,9 @@
     {
       "programId": "creative-destruction-lab",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["objectives-program"],
+      "cycleIds": [
+        "objectives-program"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1698,13 +1831,17 @@
         "geography.middle-east",
         "geography.oceania"
       ],
-      "openReviewIds": ["creative-destruction-lab:stale:official-logo"],
+      "openReviewIds": [
+        "creative-destruction-lab:stale:official-logo"
+      ],
       "contentHash": "c807e6218ff366207bdd74157476c1f6225a809249c2d5ab5fc8a0edc8767d90"
     },
     {
       "programId": "csi-tech-incubator",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -1722,7 +1859,9 @@
     {
       "programId": "cubo",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -1746,7 +1885,9 @@
     {
       "programId": "cyclotron-road",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -1770,7 +1911,9 @@
     {
       "programId": "czechinvest",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -1796,7 +1939,9 @@
     {
       "programId": "dallas-entrepreneur-center-dec",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1810,13 +1955,17 @@
         "benefit.workspace",
         "geography.united-states"
       ],
-      "openReviewIds": ["dallas-entrepreneur-center-dec:email"],
+      "openReviewIds": [
+        "dallas-entrepreneur-center-dec:email"
+      ],
       "contentHash": "f759a57038fa97e6abec3022ed68fe98f1de36d5905c008c26ef37d3fa1889f8"
     },
     {
       "programId": "design-terminal",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1852,7 +2001,9 @@
     {
       "programId": "district3",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -1881,7 +2032,9 @@
     {
       "programId": "dmz",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1902,7 +2055,9 @@
     {
       "programId": "dogpatch-labs",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1939,7 +2094,9 @@
     {
       "programId": "dorm-room-fund",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.venture-studio",
@@ -1960,7 +2117,9 @@
     {
       "programId": "dreamit",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["pitch"],
+      "cycleIds": [
+        "pitch"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -1983,7 +2142,9 @@
     {
       "programId": "eit-digital",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2029,7 +2190,9 @@
     {
       "programId": "eit-health",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2069,7 +2232,9 @@
     {
       "programId": "eit-innoenergy",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2121,7 +2286,9 @@
     {
       "programId": "eit-manufacturing",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.competition",
@@ -2139,7 +2306,9 @@
     {
       "programId": "eit-rawmaterials",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -2167,7 +2336,9 @@
     {
       "programId": "eit-urban-mobility",
       "checkedAt": "2026-11-14T19:43:41.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2184,7 +2355,9 @@
     {
       "programId": "elemental-impact",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -2221,7 +2394,10 @@
     {
       "programId": "entrepreneurs-first",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["bangalore-winter-2027", "bridge-winter-2027"],
+      "cycleIds": [
+        "bangalore-winter-2027",
+        "bridge-winter-2027"
+      ],
       "portfolioCompanyIds": [
         "tractable",
         "cleo",
@@ -2312,7 +2488,9 @@
     {
       "programId": "entrepreneurs-roundtable-accelerator",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["winter-2027"],
+      "cycleIds": [
+        "winter-2027"
+      ],
       "portfolioCompanyIds": [
         "aiptimise",
         "brio",
@@ -2726,7 +2904,9 @@
     {
       "programId": "epfl-innovation",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2754,7 +2934,9 @@
     {
       "programId": "eqt-ventures",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -2801,7 +2983,9 @@
     {
       "programId": "esa-bic",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2835,7 +3019,9 @@
     {
       "programId": "esa-space-solutions",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -2874,25 +3060,36 @@
     {
       "programId": "eth-entrepreneurship",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["geography.switzerland"],
+      "tagIds": [
+        "geography.switzerland"
+      ],
       "openReviewIds": [],
       "contentHash": "fdc1e42d8c46a26363ad6c6e0f8416fc400167d5266d8e8e19cbc718438117d2"
     },
     {
       "programId": "factory-berlin",
       "checkedAt": "2026-11-14T19:43:41.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["technology.ai", "geography.germany"],
+      "tagIds": [
+        "technology.ai",
+        "geography.germany"
+      ],
       "openReviewIds": [],
       "contentHash": "2a630ee37215efd42c1aa4f871fbad4cee0025e4202f6072d67a2c026ef31a26"
     },
     {
       "programId": "falak",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2914,13 +3111,17 @@
         "geography.middle-east",
         "geography.africa"
       ],
-      "openReviewIds": ["falak:inaccessible:homepage"],
+      "openReviewIds": [
+        "falak:inaccessible:homepage"
+      ],
       "contentHash": "83245ad356fcdf728df646d96e4a28e72e259d9ddba00ae07e62df01b8d90935"
     },
     {
       "programId": "first-round",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2951,7 +3152,9 @@
     {
       "programId": "fishburners",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -2976,7 +3179,9 @@
     {
       "programId": "fitt-iitd",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -3004,7 +3209,9 @@
     {
       "programId": "flat6labs",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3036,7 +3243,9 @@
     {
       "programId": "flat6labs-bahrain",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3051,7 +3260,9 @@
     {
       "programId": "fledge",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3076,7 +3287,9 @@
     {
       "programId": "founder-institute",
       "checkedAt": "2026-11-17T00:44:46.000Z",
-      "cycleIds": ["washington-dc-philadelphia-fall-2026"],
+      "cycleIds": [
+        "washington-dc-philadelphia-fall-2026"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3123,7 +3336,9 @@
     {
       "programId": "founders-factory",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["accelerator-cohort"],
+      "cycleIds": [
+        "accelerator-cohort"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3170,13 +3385,17 @@
         "geography.southeast-asia",
         "geography.oceania"
       ],
-      "openReviewIds": ["founders-factory:stale:official-logo"],
+      "openReviewIds": [
+        "founders-factory:stale:official-logo"
+      ],
       "contentHash": "d97258c76a4fa8216457839fdcd4f59b2c82d1cdc4a6de6aa920633114cccade"
     },
     {
       "programId": "free-electrons",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3205,16 +3424,26 @@
     {
       "programId": "free-electrons-program",
       "checkedAt": "2026-11-12T00:23:26.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["sector.energy", "technology.ai", "geography.london"],
-      "openReviewIds": ["free-electrons-program:inaccessible:homepage"],
+      "tagIds": [
+        "sector.energy",
+        "technology.ai",
+        "geography.london"
+      ],
+      "openReviewIds": [
+        "free-electrons-program:inaccessible:homepage"
+      ],
       "contentHash": "2f8cf5d42bb224837d422ce92df90d0d36922dd6f7c9161e621610a67a294327"
     },
     {
       "programId": "gener8tor",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["investment-accelerator"],
+      "cycleIds": [
+        "investment-accelerator"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3263,7 +3492,9 @@
     {
       "programId": "general-catalyst",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.competition",
@@ -3280,7 +3511,9 @@
     {
       "programId": "german-accelerator",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3323,7 +3556,9 @@
     {
       "programId": "google-for-startups",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["accelerator"],
+      "cycleIds": [
+        "accelerator"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3349,13 +3584,17 @@
         "geography.oceania",
         "geography.latin-america"
       ],
-      "openReviewIds": ["google-for-startups:stale:programs"],
+      "openReviewIds": [
+        "google-for-startups:stale:programs"
+      ],
       "contentHash": "edf75e7dcdf071c7291bf55092a05c9983946afcced19b7fc264c987c424b48b"
     },
     {
       "programId": "greentown-labs",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3391,7 +3630,9 @@
     {
       "programId": "greentown-labs-houston",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3425,7 +3666,9 @@
     {
       "programId": "greylock",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "sector.fintech",
@@ -3443,16 +3686,22 @@
     {
       "programId": "gsf-accelerator",
       "checkedAt": "2026-11-14T19:43:41.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["geography.southeast-asia"],
+      "tagIds": [
+        "geography.southeast-asia"
+      ],
       "openReviewIds": [],
       "contentHash": "b73a7b231233c0bbd04d02c2d6dcf4ecb56fc81daaa79aec5db5ac27aaf4cf39"
     },
     {
       "programId": "harvard-innovation-labs",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3498,7 +3747,9 @@
     {
       "programId": "hax",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["hard-tech-residency"],
+      "cycleIds": [
+        "hard-tech-residency"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.venture-studio",
@@ -3526,13 +3777,18 @@
         "geography.oceania",
         "geography.latin-america"
       ],
-      "openReviewIds": ["hax:stale:official-logo", "hax:stale:program"],
+      "openReviewIds": [
+        "hax:stale:official-logo",
+        "hax:stale:program"
+      ],
       "contentHash": "62822915ea18d0f1a65c70b5931ed024c9e60b6535016a7d8face8b15df5e5c0"
     },
     {
       "programId": "health-wildcatters",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3551,9 +3807,14 @@
     {
       "programId": "hf0",
       "checkedAt": "2026-10-27T00:25:00.000Z",
-      "cycleIds": ["residency"],
+      "cycleIds": [
+        "residency"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.residency", "benefit.demo-day"],
+      "tagIds": [
+        "program_type.residency",
+        "benefit.demo-day"
+      ],
       "openReviewIds": [
         "hf0:inaccessible:apply",
         "hf0:inaccessible:homepage",
@@ -3564,7 +3825,9 @@
     {
       "programId": "hightechxl",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3600,7 +3863,9 @@
     {
       "programId": "hkstp",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -3638,7 +3903,9 @@
     {
       "programId": "how-to-web",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3672,7 +3939,9 @@
     {
       "programId": "htgf",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3717,7 +3986,9 @@
     {
       "programId": "hub71",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3744,7 +4015,9 @@
     {
       "programId": "hubraum",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3794,7 +4067,9 @@
     {
       "programId": "hustle-fund",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3833,7 +4108,9 @@
     {
       "programId": "icebreaker",
       "checkedAt": "2026-11-14T20:18:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -3845,22 +4122,33 @@
         "geography.nordics",
         "geography.central-eastern-europe"
       ],
-      "openReviewIds": ["icebreaker:inaccessible:homepage"],
+      "openReviewIds": [
+        "icebreaker:inaccessible:homepage"
+      ],
       "contentHash": "4409f1d5e00cc32f7228f7b4422023b4f4888a4893129c3ae766974332467ac0"
     },
     {
       "programId": "ideaspace",
       "checkedAt": "2026-11-12T00:23:26.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.community", "benefit.workspace"],
-      "openReviewIds": ["ideaspace:inaccessible:homepage"],
+      "tagIds": [
+        "program_type.community",
+        "benefit.workspace"
+      ],
+      "openReviewIds": [
+        "ideaspace:inaccessible:homepage"
+      ],
       "contentHash": "c1b6910d9786205b86306444010e4a76fad122470c614868ef7cbe753033ca2b"
     },
     {
       "programId": "ihub",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3903,7 +4191,9 @@
     {
       "programId": "illumina-accelerator",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3932,7 +4222,9 @@
     {
       "programId": "imec-istart",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -3975,7 +4267,9 @@
     {
       "programId": "impact-hub",
       "checkedAt": "2026-11-17T00:20:40.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4002,7 +4296,9 @@
     {
       "programId": "imperial-enterprise",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4046,7 +4342,9 @@
     {
       "programId": "incubatorworks",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4063,7 +4361,9 @@
     {
       "programId": "index-ventures",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -4102,7 +4402,9 @@
     {
       "programId": "injini",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4126,25 +4428,35 @@
     {
       "programId": "innovation-greenhouse-at-university-of-north-texas-unt",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.university"],
+      "tagIds": [
+        "program_type.university"
+      ],
       "openReviewIds": [],
       "contentHash": "00cf1cc2202ef3aa7928fae429e70f207207f6af38d32482fbe1cb7385e94854"
     },
     {
       "programId": "innovation-labs",
       "checkedAt": "2026-11-14T19:43:41.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [],
-      "openReviewIds": ["innovation-labs:inaccessible:homepage"],
+      "openReviewIds": [
+        "innovation-labs:inaccessible:homepage"
+      ],
       "contentHash": "f944ff8fe3b6f7dfd8e8c8b3655afe79b448875113edeafedda0f0d830ba9e0a"
     },
     {
       "programId": "insight-partners",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.venture-studio",
@@ -4192,7 +4504,9 @@
     {
       "programId": "inspyre-innovation-hub",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4233,7 +4547,9 @@
     {
       "programId": "iterative",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4261,16 +4577,22 @@
     {
       "programId": "k-startup",
       "checkedAt": "2026-11-14T19:43:41.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.government"],
+      "tagIds": [
+        "program_type.government"
+      ],
       "openReviewIds": [],
       "contentHash": "987f574f9d89ac05ebce442dcb48d66284bfe2b3dbe0ee43746333f8dbbeb4cf"
     },
     {
       "programId": "kalaari",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4310,7 +4632,9 @@
     {
       "programId": "katapult",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4326,7 +4650,9 @@
     {
       "programId": "kickstart-innovation",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4358,7 +4684,9 @@
     {
       "programId": "la-french-tech",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -4393,7 +4721,9 @@
     {
       "programId": "launch-africa",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4428,7 +4758,9 @@
     {
       "programId": "launchvic",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4473,7 +4805,9 @@
     {
       "programId": "lawrence-berkeley",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.competition",
@@ -4495,7 +4829,9 @@
     {
       "programId": "lifeline-ventures",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -4518,7 +4854,9 @@
     {
       "programId": "lightspeed",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -4573,7 +4911,9 @@
     {
       "programId": "lightspeed-india",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -4624,7 +4964,9 @@
     {
       "programId": "lventure",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4659,7 +5001,9 @@
     {
       "programId": "mars-discovery",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4687,13 +5031,17 @@
         "benefit.lab-space",
         "geography.canada"
       ],
-      "openReviewIds": ["mars-discovery:inaccessible:homepage"],
+      "openReviewIds": [
+        "mars-discovery:inaccessible:homepage"
+      ],
       "contentHash": "847ff5d0dcb473d985f60bb11f31a1d7106db3f03d29efdcad8825a14048205d"
     },
     {
       "programId": "masschallenge",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["accelerators-listed"],
+      "cycleIds": [
+        "accelerators-listed"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4735,13 +5083,17 @@
         "geography.israel",
         "geography.east-asia"
       ],
-      "openReviewIds": ["masschallenge:applicationsOpen"],
+      "openReviewIds": [
+        "masschallenge:applicationsOpen"
+      ],
       "contentHash": "6cddb12b11172d1e44bdf1f85123bcb2e26203edded9773890f6182806c743fc"
     },
     {
       "programId": "mesh",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -4760,7 +5112,9 @@
     {
       "programId": "mhub",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4797,7 +5151,9 @@
     {
       "programId": "microsoft-for-startups",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4840,7 +5196,9 @@
     {
       "programId": "mit-delta-v",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4893,7 +5251,9 @@
     {
       "programId": "murud",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -4919,7 +5279,9 @@
     {
       "programId": "new-energy-nexus",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -4961,7 +5323,9 @@
     {
       "programId": "new-energy-nexus-usa",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5002,7 +5366,9 @@
     {
       "programId": "new-paltz-venture-hub-hot-spot",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5049,7 +5415,9 @@
     {
       "programId": "new-york-institute-of-technology",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5075,7 +5443,9 @@
     {
       "programId": "newlab",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -5107,7 +5477,9 @@
     {
       "programId": "next-canada",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5142,13 +5514,17 @@
         "geography.canada",
         "geography.london"
       ],
-      "openReviewIds": ["next-canada:applicationsOpen"],
+      "openReviewIds": [
+        "next-canada:applicationsOpen"
+      ],
       "contentHash": "304207598ae76fe5ffcf9564475adbf4feb44eced1aa461a3b56bdaf198025d9"
     },
     {
       "programId": "nextcorps",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5198,7 +5574,9 @@
     {
       "programId": "nexus-venture-partners",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -5216,7 +5594,9 @@
     {
       "programId": "norrsken",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5247,7 +5627,9 @@
     {
       "programId": "norrsken22",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -5266,7 +5648,9 @@
     {
       "programId": "northzone",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -5292,7 +5676,9 @@
     {
       "programId": "nsrcel",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5336,7 +5722,9 @@
     {
       "programId": "nus-enterprise",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5388,7 +5776,9 @@
     {
       "programId": "olean-business-development",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5403,7 +5793,9 @@
     {
       "programId": "on-deck",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -5429,7 +5821,9 @@
     {
       "programId": "one-eight-seven-one",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -5457,7 +5851,9 @@
     {
       "programId": "one-eleven",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5488,16 +5884,25 @@
     {
       "programId": "one-hundred-x",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.investor", "stage.early", "benefit.mentorship", "geography.india"],
+      "tagIds": [
+        "program_type.investor",
+        "stage.early",
+        "benefit.mentorship",
+        "geography.india"
+      ],
       "openReviewIds": [],
       "contentHash": "0f51f1b009581fb0b25347a424bb6e297d1b3f82bdff43fa7bf61ef1430998b1"
     },
     {
       "programId": "orbit-startups",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5549,7 +5954,9 @@
     {
       "programId": "parallel18",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5596,13 +6003,17 @@
         "geography.iberia",
         "geography.latin-america"
       ],
-      "openReviewIds": ["parallel18:applicationsOpen"],
+      "openReviewIds": [
+        "parallel18:applicationsOpen"
+      ],
       "contentHash": "2074103f73230ed3e784669f53c043f3c7f01221b2a2b8710c291874675ecbc5"
     },
     {
       "programId": "partech",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -5619,7 +6030,9 @@
     {
       "programId": "passion-capital",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5647,7 +6060,9 @@
     {
       "programId": "peak-xv",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -5688,7 +6103,9 @@
     {
       "programId": "pear-vc",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5737,7 +6154,9 @@
     {
       "programId": "pioneer",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5751,7 +6170,9 @@
     {
       "programId": "playfair-capital",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -5768,7 +6189,9 @@
     {
       "programId": "porter-shed",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5807,7 +6230,9 @@
     {
       "programId": "prime-coalition",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5829,7 +6254,9 @@
     {
       "programId": "rainmaking",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5869,7 +6296,9 @@
     {
       "programId": "ref-studio",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5898,7 +6327,9 @@
     {
       "programId": "rev-ithaca-startup-works",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5939,7 +6370,9 @@
     {
       "programId": "rev1-ventures",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -5967,7 +6400,9 @@
     {
       "programId": "seedcamp",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -5995,13 +6430,17 @@
         "geography.central-eastern-europe",
         "geography.israel"
       ],
-      "openReviewIds": ["seedcamp:applicationsOpen"],
+      "openReviewIds": [
+        "seedcamp:applicationsOpen"
+      ],
       "contentHash": "38e6a08b220a3334f0ff24e7d06a38ae00d09fc6b667005b759e6e1b4c23236e"
     },
     {
       "programId": "seedstars",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6032,25 +6471,41 @@
     {
       "programId": "sequoia",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.residency", "technology.ai"],
+      "tagIds": [
+        "program_type.residency",
+        "technology.ai"
+      ],
       "openReviewIds": [],
       "contentHash": "81e23116df2ac813fea3764710c6b20d0b2ade0ab0e1933c8f87f4c5583a64a5"
     },
     {
       "programId": "sequoia-arc",
       "checkedAt": "2026-11-03T00:18:31.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["stage.pre-seed", "stage.seed", "stage.early", "stage.pre-revenue"],
-      "openReviewIds": ["sequoia-arc:inaccessible:homepage"],
+      "tagIds": [
+        "stage.pre-seed",
+        "stage.seed",
+        "stage.early",
+        "stage.pre-revenue"
+      ],
+      "openReviewIds": [
+        "sequoia-arc:inaccessible:homepage"
+      ],
       "contentHash": "48077b82f559afaa3d06b48dfb35807ec0c8ad33b327b132237638e7851e1ac4"
     },
     {
       "programId": "seraphim-space",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6075,7 +6530,9 @@
     {
       "programId": "setsquared",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6115,7 +6572,9 @@
     {
       "programId": "sginnovate",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -6155,7 +6614,9 @@
     {
       "programId": "sheraa",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -6175,7 +6636,9 @@
     {
       "programId": "sku-fka-incubation-station",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6201,7 +6664,9 @@
     {
       "programId": "social-alpha",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6237,7 +6702,9 @@
     {
       "programId": "sosv",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["program-picker"],
+      "cycleIds": [
+        "program-picker"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -6273,13 +6740,17 @@
         "geography.oceania",
         "geography.latin-america"
       ],
-      "openReviewIds": ["sosv:stale:about"],
+      "openReviewIds": [
+        "sosv:stale:about"
+      ],
       "contentHash": "0cb4db4747a7733c7a90aa6ca5a5d86e578e22f1829b3e1257a98e35cd7e41bc"
     },
     {
       "programId": "sosv-ny",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -6315,7 +6786,9 @@
     {
       "programId": "south-park-commons",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["residency"],
+      "cycleIds": [
+        "residency"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -6342,7 +6815,9 @@
     {
       "programId": "southern-tier-startup-alliance",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6378,7 +6853,9 @@
     {
       "programId": "space-capital",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -6409,7 +6886,9 @@
     {
       "programId": "sparklabs",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6448,7 +6927,9 @@
     {
       "programId": "starburst",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6502,7 +6983,9 @@
     {
       "programId": "startmate",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6550,7 +7033,9 @@
     {
       "programId": "startup-autobahn",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6602,7 +7087,9 @@
     {
       "programId": "startup-bahrain",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6631,7 +7118,9 @@
     {
       "programId": "startup-braga",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6649,16 +7138,24 @@
     {
       "programId": "startup-chile",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.accelerator", "instrument.non-dilutive", "geography.latin-america"],
+      "tagIds": [
+        "program_type.accelerator",
+        "instrument.non-dilutive",
+        "geography.latin-america"
+      ],
       "openReviewIds": [],
       "contentHash": "d1b986ee37e26e6e5aa16274784a039bc9f8199fe3cd345320fa84f281ba88ae"
     },
     {
       "programId": "startup-energy-transition",
       "checkedAt": "2026-11-17T00:20:40.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6705,7 +7202,9 @@
     {
       "programId": "startup-health",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6730,7 +7229,9 @@
     {
       "programId": "startup-portugal",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6757,7 +7258,9 @@
     {
       "programId": "startup-wise-guys",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6810,7 +7313,9 @@
     {
       "programId": "startup-yard",
       "checkedAt": "2026-11-17T00:44:46.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6838,7 +7343,9 @@
     {
       "programId": "startupbootcamp",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6894,7 +7401,9 @@
     {
       "programId": "startuplab",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6913,13 +7422,17 @@
         "benefit.investor-access",
         "geography.nordics"
       ],
-      "openReviewIds": ["startuplab:applicationsOpen"],
+      "openReviewIds": [
+        "startuplab:applicationsOpen"
+      ],
       "contentHash": "be365715202d9dfcc7318eb965203d3116552b4a749b65375b6d5547e0ef67ca"
     },
     {
       "programId": "startx",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["community"],
+      "cycleIds": [
+        "community"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6952,7 +7465,9 @@
     {
       "programId": "station-f",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -6979,7 +7494,9 @@
     {
       "programId": "stellaris-vp",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -6999,7 +7516,9 @@
     {
       "programId": "sting",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7031,7 +7550,9 @@
     {
       "programId": "stone-and-chalk",
       "checkedAt": "2026-11-17T00:20:40.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7074,7 +7595,9 @@
     {
       "programId": "surge",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7121,7 +7644,9 @@
     {
       "programId": "t-hub",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7163,7 +7688,9 @@
     {
       "programId": "tech-fort-worth",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7194,7 +7721,9 @@
     {
       "programId": "tech-ranch-austin",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7217,7 +7746,9 @@
     {
       "programId": "tech-wildcatters",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7243,7 +7774,9 @@
     {
       "programId": "technology-business-accelerator-techba-austin",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7268,7 +7801,9 @@
     {
       "programId": "techstars",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["network"],
+      "cycleIds": [
+        "network"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7304,13 +7839,18 @@
         "geography.india",
         "geography.east-asia"
       ],
-      "openReviewIds": ["techstars:stale:homepage", "techstars:stale:official-logo"],
+      "openReviewIds": [
+        "techstars:stale:homepage",
+        "techstars:stale:official-logo"
+      ],
       "contentHash": "3751741bef967598046cc38be41745a842c1996c71d43e6ea44d553ba5e274a7"
     },
     {
       "programId": "techstars-anywhere",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7351,7 +7891,9 @@
     {
       "programId": "techstars-chicago",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7393,7 +7935,9 @@
     {
       "programId": "techstars-london",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["london-march-2027"],
+      "cycleIds": [
+        "london-march-2027"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7429,13 +7973,17 @@
         "geography.india",
         "geography.east-asia"
       ],
-      "openReviewIds": ["techstars-london:stale:london-schedule"],
+      "openReviewIds": [
+        "techstars-london:stale:london-schedule"
+      ],
       "contentHash": "94b84012c4b29af2d399cb1f7b1a3272754f8b700de94984c427382154325781"
     },
     {
       "programId": "techstars-usc",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7479,7 +8027,9 @@
     {
       "programId": "tenity",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7533,7 +8083,9 @@
     {
       "programId": "the-engine",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7573,16 +8125,23 @@
     {
       "programId": "the-house-fund",
       "checkedAt": "2026-11-14T19:43:41.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
-      "tagIds": ["program_type.investor", "program_type.university"],
+      "tagIds": [
+        "program_type.investor",
+        "program_type.university"
+      ],
       "openReviewIds": [],
       "contentHash": "ab7f362aec96ac6197dc7ee6e43d59ed0d5e24cf2f623f6dd6208565fc7d2358"
     },
     {
       "programId": "third-derivative",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7609,7 +8168,9 @@
     {
       "programId": "third-derivative-rmi",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7638,7 +8199,9 @@
     {
       "programId": "three-one-four",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.residency",
@@ -7685,7 +8248,9 @@
     {
       "programId": "ucla-anderson",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7719,7 +8284,9 @@
     {
       "programId": "unternehmertum",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7766,7 +8333,9 @@
     {
       "programId": "urban-us",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7797,7 +8366,9 @@
     {
       "programId": "usc-startup-garage",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7823,13 +8394,17 @@
         "geography.london",
         "geography.east-asia"
       ],
-      "openReviewIds": ["usc-startup-garage:applicationsOpen"],
+      "openReviewIds": [
+        "usc-startup-garage:applicationsOpen"
+      ],
       "contentHash": "885fc1be8675ef4eabb93e7c5c67f85322aabc1c2068035e944e946f44dac462"
     },
     {
       "programId": "utrechtinc",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -7861,7 +8436,9 @@
     {
       "programId": "venture-center",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7899,7 +8476,9 @@
     {
       "programId": "venturelab",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -7937,7 +8516,9 @@
     {
       "programId": "vertex-ventures",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -7967,7 +8548,9 @@
     {
       "programId": "village-capital",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -8009,7 +8592,9 @@
     {
       "programId": "village-global",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.investor",
@@ -8030,7 +8615,9 @@
     {
       "programId": "villgro",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -8056,7 +8643,9 @@
     {
       "programId": "villgro-africa",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -8095,7 +8684,9 @@
     {
       "programId": "vogt-awards",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -8114,7 +8705,9 @@
     {
       "programId": "wayra",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -8146,7 +8739,9 @@
     {
       "programId": "wennovation",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -8165,7 +8760,9 @@
     {
       "programId": "western-new-york-win-wny-incubator-network",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.incubator",
@@ -8186,7 +8783,9 @@
     {
       "programId": "xleratehealth",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -8231,7 +8830,9 @@
     {
       "programId": "y-combinator",
       "checkedAt": "2026-11-17T03:22:03.000Z",
-      "cycleIds": ["w2027"],
+      "cycleIds": [
+        "w2027"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "instrument.post-money-safe",
@@ -8271,7 +8872,9 @@
     {
       "programId": "y-combinator-startup-school",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -8286,7 +8889,9 @@
     {
       "programId": "yes-delft",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",
@@ -8325,7 +8930,9 @@
     {
       "programId": "z-fellows",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "sector.fintech",
@@ -8348,7 +8955,9 @@
     {
       "programId": "zinc",
       "checkedAt": "2026-11-16T23:23:28.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.venture-studio",
@@ -8384,7 +8993,9 @@
     {
       "programId": "zone-startups",
       "checkedAt": "2026-11-17T00:44:46.000Z",
-      "cycleIds": ["public-page"],
+      "cycleIds": [
+        "public-page"
+      ],
       "portfolioCompanyIds": [],
       "tagIds": [
         "program_type.accelerator",

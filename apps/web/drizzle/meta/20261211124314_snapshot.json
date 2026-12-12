@@ -128,8 +128,12 @@
           "name": "pdr_ai_v2_document_grants_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_document_grants",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -137,8 +141,12 @@
           "name": "pdr_ai_v2_document_grants_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_document_grants",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -276,8 +284,12 @@
           "name": "pdr_ai_v2_document_public_links_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_document_public_links",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -285,8 +297,12 @@
           "name": "pdr_ai_v2_document_public_links_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_document_public_links",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -356,8 +372,12 @@
           "name": "pdr_ai_v2_document_settings_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_document_settings",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -365,8 +385,12 @@
           "name": "pdr_ai_v2_document_settings_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_document_settings",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -501,8 +525,12 @@
           "name": "pdr_ai_v2_folder_grants_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_folder_grants",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -510,8 +538,12 @@
           "name": "pdr_ai_v2_folder_grants_category_id_pdr_ai_v2_category_id_fk",
           "tableFrom": "pdr_ai_v2_folder_grants",
           "tableTo": "pdr_ai_v2_category",
-          "columnsFrom": ["category_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -581,8 +613,12 @@
           "name": "pdr_ai_v2_folder_settings_category_id_pdr_ai_v2_category_id_fk",
           "tableFrom": "pdr_ai_v2_folder_settings",
           "tableTo": "pdr_ai_v2_category",
-          "columnsFrom": ["category_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -590,8 +626,12 @@
           "name": "pdr_ai_v2_folder_settings_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_folder_settings",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -717,8 +757,12 @@
           "name": "pdr_ai_v2_workspace_activity_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_activity",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -832,8 +876,12 @@
           "name": "pdr_ai_v2_workspace_audit_events_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_audit_events",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -923,8 +971,12 @@
           "name": "pdr_ai_v2_workspace_group_members_group_id_pdr_ai_v2_workspace_groups_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_group_members",
           "tableTo": "pdr_ai_v2_workspace_groups",
-          "columnsFrom": ["group_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -932,8 +984,12 @@
           "name": "pdr_ai_v2_workspace_group_members_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_group_members",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1041,8 +1097,12 @@
           "name": "pdr_ai_v2_workspace_groups_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_groups",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1190,8 +1250,12 @@
           "name": "pdr_ai_v2_workspace_invitations_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_invitations",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1308,8 +1372,12 @@
           "name": "pdr_ai_v2_workspace_notifications_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_notifications",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1424,8 +1492,12 @@
           "name": "pdr_ai_v2_workspace_roles_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_roles",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1479,8 +1551,12 @@
           "name": "pdr_ai_v2_workspace_settings_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_settings",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1631,8 +1707,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_document_chat_id_pdr_ai_v2_agent_ai_chatbot_chat_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_document",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_chat",
-          "columnsFrom": ["chat_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "chat_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1640,8 +1720,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_document_task_id_pdr_ai_v2_agent_ai_chatbot_task_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_document",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_task",
-          "columnsFrom": ["task_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1649,7 +1733,10 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_agent_ai_chatbot_document_id_created_at_pk": {
           "name": "pdr_ai_v2_agent_ai_chatbot_document_id_created_at_pk",
-          "columns": ["id", "created_at"]
+          "columns": [
+            "id",
+            "created_at"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1758,8 +1845,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_execution_step_task_id_pdr_ai_v2_agent_ai_chatbot_task_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_execution_step",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_task",
-          "columnsFrom": ["task_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1881,8 +1972,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_memory_chat_id_pdr_ai_v2_agent_ai_chatbot_chat_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_memory",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_chat",
-          "columnsFrom": ["chat_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "chat_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1948,8 +2043,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_message_chat_id_pdr_ai_v2_agent_ai_chatbot_chat_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_message",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_chat",
-          "columnsFrom": ["chat_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "chat_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2027,8 +2126,14 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_suggestion_document_id_document_created_at_pdr_ai_v2_agent_ai_chatbot_document_id_created_at_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_suggestion",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_document",
-          "columnsFrom": ["document_id", "document_created_at"],
-          "columnsTo": ["id", "created_at"],
+          "columnsFrom": [
+            "document_id",
+            "document_created_at"
+          ],
+          "columnsTo": [
+            "id",
+            "created_at"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2119,8 +2224,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_task_chat_id_pdr_ai_v2_agent_ai_chatbot_chat_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_task",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_chat",
-          "columnsFrom": ["chat_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "chat_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2210,8 +2319,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_tool_call_message_id_pdr_ai_v2_agent_ai_chatbot_message_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_tool_call",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_message",
-          "columnsFrom": ["message_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "message_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2219,8 +2332,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_tool_call_task_id_pdr_ai_v2_agent_ai_chatbot_task_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_tool_call",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_task",
-          "columnsFrom": ["task_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2305,7 +2422,9 @@
         "pdr_ai_v2_agent_ai_chatbot_tool_registry_name_unique": {
           "name": "pdr_ai_v2_agent_ai_chatbot_tool_registry_name_unique",
           "nullsNotDistinct": false,
-          "columns": ["name"]
+          "columns": [
+            "name"
+          ]
         }
       },
       "policies": {},
@@ -2354,8 +2473,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_vote_chat_id_pdr_ai_v2_agent_ai_chatbot_chat_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_vote",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_chat",
-          "columnsFrom": ["chat_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "chat_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2363,8 +2486,12 @@
           "name": "pdr_ai_v2_agent_ai_chatbot_vote_message_id_pdr_ai_v2_agent_ai_chatbot_message_id_fk",
           "tableFrom": "pdr_ai_v2_agent_ai_chatbot_vote",
           "tableTo": "pdr_ai_v2_agent_ai_chatbot_message",
-          "columnsFrom": ["message_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "message_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2372,7 +2499,10 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_agent_ai_chatbot_vote_chat_id_message_id_pk": {
           "name": "pdr_ai_v2_agent_ai_chatbot_vote_chat_id_message_id_pk",
-          "columns": ["chat_id", "message_id"]
+          "columns": [
+            "chat_id",
+            "message_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2597,8 +2727,12 @@
           "name": "pdr_ai_v2_ai_usage_daily_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_ai_usage_daily",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2685,8 +2819,12 @@
           "name": "pdr_ai_v2_member_ai_limits_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_member_ai_limits",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2918,8 +3056,12 @@
           "name": "pdr_ai_v2_claude_artifacts_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_claude_artifacts",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3062,8 +3204,12 @@
           "name": "pdr_ai_v2_auth_account_user_id_pdr_ai_v2_auth_user_id_fk",
           "tableFrom": "pdr_ai_v2_auth_account",
           "tableTo": "pdr_ai_v2_auth_user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3321,8 +3467,12 @@
           "name": "pdr_ai_v2_auth_oauth_access_token_client_id_pdr_ai_v2_auth_oauth_client_client_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_access_token",
           "tableTo": "pdr_ai_v2_auth_oauth_client",
-          "columnsFrom": ["client_id"],
-          "columnsTo": ["client_id"],
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "client_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3330,8 +3480,12 @@
           "name": "pdr_ai_v2_auth_oauth_access_token_session_id_pdr_ai_v2_auth_session_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_access_token",
           "tableTo": "pdr_ai_v2_auth_session",
-          "columnsFrom": ["session_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3339,8 +3493,12 @@
           "name": "pdr_ai_v2_auth_oauth_access_token_user_id_pdr_ai_v2_auth_user_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_access_token",
           "tableTo": "pdr_ai_v2_auth_user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3348,8 +3506,12 @@
           "name": "pdr_ai_v2_auth_oauth_access_token_refresh_id_pdr_ai_v2_auth_oauth_refresh_token_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_access_token",
           "tableTo": "pdr_ai_v2_auth_oauth_refresh_token",
-          "columnsFrom": ["refresh_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "refresh_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3606,8 +3768,12 @@
           "name": "pdr_ai_v2_auth_oauth_client_user_id_pdr_ai_v2_auth_user_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_client",
           "tableTo": "pdr_ai_v2_auth_user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3617,7 +3783,9 @@
         "auth_oauth_client_client_id_unique": {
           "name": "auth_oauth_client_client_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["client_id"]
+          "columns": [
+            "client_id"
+          ]
         }
       },
       "policies": {},
@@ -3742,8 +3910,12 @@
           "name": "pdr_ai_v2_auth_oauth_client_resource_client_id_pdr_ai_v2_auth_oauth_client_client_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_client_resource",
           "tableTo": "pdr_ai_v2_auth_oauth_client",
-          "columnsFrom": ["client_id"],
-          "columnsTo": ["client_id"],
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "client_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3751,8 +3923,12 @@
           "name": "pdr_ai_v2_auth_oauth_client_resource_resource_id_pdr_ai_v2_auth_oauth_resource_identifier_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_client_resource",
           "tableTo": "pdr_ai_v2_auth_oauth_resource",
-          "columnsFrom": ["resource_id"],
-          "columnsTo": ["identifier"],
+          "columnsFrom": [
+            "resource_id"
+          ],
+          "columnsTo": [
+            "identifier"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3859,8 +4035,12 @@
           "name": "pdr_ai_v2_auth_oauth_consent_client_id_pdr_ai_v2_auth_oauth_client_client_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_consent",
           "tableTo": "pdr_ai_v2_auth_oauth_client",
-          "columnsFrom": ["client_id"],
-          "columnsTo": ["client_id"],
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "client_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3868,8 +4048,12 @@
           "name": "pdr_ai_v2_auth_oauth_consent_user_id_pdr_ai_v2_auth_user_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_consent",
           "tableTo": "pdr_ai_v2_auth_user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4075,8 +4259,12 @@
           "name": "pdr_ai_v2_auth_oauth_refresh_token_client_id_pdr_ai_v2_auth_oauth_client_client_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_refresh_token",
           "tableTo": "pdr_ai_v2_auth_oauth_client",
-          "columnsFrom": ["client_id"],
-          "columnsTo": ["client_id"],
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "client_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4084,8 +4272,12 @@
           "name": "pdr_ai_v2_auth_oauth_refresh_token_session_id_pdr_ai_v2_auth_session_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_refresh_token",
           "tableTo": "pdr_ai_v2_auth_session",
-          "columnsFrom": ["session_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -4093,8 +4285,12 @@
           "name": "pdr_ai_v2_auth_oauth_refresh_token_user_id_pdr_ai_v2_auth_user_id_fk",
           "tableFrom": "pdr_ai_v2_auth_oauth_refresh_token",
           "tableTo": "pdr_ai_v2_auth_user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4210,7 +4406,9 @@
         "auth_oauth_resource_identifier_unique": {
           "name": "auth_oauth_resource_identifier_unique",
           "nullsNotDistinct": false,
-          "columns": ["identifier"]
+          "columns": [
+            "identifier"
+          ]
         }
       },
       "policies": {},
@@ -4307,8 +4505,12 @@
           "name": "pdr_ai_v2_auth_session_user_id_pdr_ai_v2_auth_user_id_fk",
           "tableFrom": "pdr_ai_v2_auth_session",
           "tableTo": "pdr_ai_v2_auth_user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4657,8 +4859,12 @@
           "name": "pdr_ai_v2_brand_channels_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_brand_channels",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4666,8 +4872,12 @@
           "name": "pdr_ai_v2_brand_channels_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_brand_channels",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4851,8 +5061,12 @@
           "name": "pdr_ai_v2_brand_comments_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_brand_comments",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4860,8 +5074,12 @@
           "name": "pdr_ai_v2_brand_comments_channel_id_pdr_ai_v2_brand_channels_id_fk",
           "tableFrom": "pdr_ai_v2_brand_comments",
           "tableTo": "pdr_ai_v2_brand_channels",
-          "columnsFrom": ["channel_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "channel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4869,8 +5087,12 @@
           "name": "pdr_ai_v2_brand_comments_post_id_pdr_ai_v2_brand_posts_id_fk",
           "tableFrom": "pdr_ai_v2_brand_comments",
           "tableTo": "pdr_ai_v2_brand_posts",
-          "columnsFrom": ["post_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "post_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4987,8 +5209,12 @@
           "name": "pdr_ai_v2_brand_media_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_brand_media",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5191,8 +5417,12 @@
           "name": "pdr_ai_v2_collab_agent_persona_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_collab_agent_persona",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5313,8 +5543,12 @@
           "name": "pdr_ai_v2_collab_channel_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_collab_channel",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5537,8 +5771,12 @@
           "name": "pdr_ai_v2_collab_meeting_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_collab_meeting",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5546,8 +5784,12 @@
           "name": "pdr_ai_v2_collab_meeting_channel_id_pdr_ai_v2_collab_channel_id_fk",
           "tableFrom": "pdr_ai_v2_collab_meeting",
           "tableTo": "pdr_ai_v2_collab_channel",
-          "columnsFrom": ["channel_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "channel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5692,8 +5934,12 @@
           "name": "pdr_ai_v2_collab_message_channel_id_pdr_ai_v2_collab_channel_id_fk",
           "tableFrom": "pdr_ai_v2_collab_message",
           "tableTo": "pdr_ai_v2_collab_channel",
-          "columnsFrom": ["channel_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "channel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5775,8 +6021,12 @@
           "name": "pdr_ai_v2_collab_node_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_collab_node",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6002,8 +6252,12 @@
           "name": "pdr_ai_v2_connector_connections_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_connector_connections",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6011,8 +6265,12 @@
           "name": "pdr_ai_v2_connector_connections_granted_by_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_connector_connections",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["granted_by_user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "granted_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6020,8 +6278,12 @@
           "name": "pdr_ai_v2_connector_connections_owner_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_connector_connections",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["owner_user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6108,8 +6370,12 @@
           "name": "pdr_ai_v2_connector_deleted_item_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_connector_deleted_item",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6117,8 +6383,12 @@
           "name": "pdr_ai_v2_connector_deleted_item_deleted_by_user_pk_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_connector_deleted_item",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["deleted_by_user_pk"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "deleted_by_user_pk"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -6304,8 +6574,12 @@
           "name": "pdr_ai_v2_document_drive_links_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_document_drive_links",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6313,8 +6587,12 @@
           "name": "pdr_ai_v2_document_drive_links_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_document_drive_links",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6322,8 +6600,12 @@
           "name": "pdr_ai_v2_document_drive_links_linked_by_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_document_drive_links",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["linked_by_user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "linked_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6331,8 +6613,12 @@
           "name": "pdr_ai_v2_document_drive_links_base_version_id_pdr_ai_v2_document_versions_id_fk",
           "tableFrom": "pdr_ai_v2_document_drive_links",
           "tableTo": "pdr_ai_v2_document_versions",
-          "columnsFrom": ["base_version_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "base_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6340,8 +6626,12 @@
           "name": "pdr_ai_v2_document_drive_links_last_synced_version_id_pdr_ai_v2_document_versions_id_fk",
           "tableFrom": "pdr_ai_v2_document_drive_links",
           "tableTo": "pdr_ai_v2_document_versions",
-          "columnsFrom": ["last_synced_version_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "last_synced_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -6443,8 +6733,12 @@
           "name": "pdr_ai_v2_gmail_sync_scope_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_gmail_sync_scope",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6508,8 +6802,12 @@
           "name": "pdr_ai_v2_gmail_sync_state_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_gmail_sync_state",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6629,8 +6927,12 @@
           "name": "pdr_ai_v2_google_drive_picked_item_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_google_drive_picked_item",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6638,8 +6940,12 @@
           "name": "pdr_ai_v2_google_drive_picked_item_added_by_user_pk_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_google_drive_picked_item",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["added_by_user_pk"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "added_by_user_pk"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6703,8 +7009,12 @@
           "name": "pdr_ai_v2_google_drive_sync_state_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_google_drive_sync_state",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6842,8 +7152,12 @@
           "name": "pdr_ai_v2_microsoft365_picked_item_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_microsoft365_picked_item",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6851,8 +7165,12 @@
           "name": "pdr_ai_v2_microsoft365_picked_item_added_by_user_pk_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_microsoft365_picked_item",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["added_by_user_pk"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "added_by_user_pk"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6910,8 +7228,12 @@
           "name": "pdr_ai_v2_microsoft365_sync_state_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_microsoft365_sync_state",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6975,8 +7297,12 @@
           "name": "pdr_ai_v2_notion_sync_state_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_notion_sync_state",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7078,8 +7404,12 @@
           "name": "pdr_ai_v2_outlook_sync_scope_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_outlook_sync_scope",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7143,8 +7473,12 @@
           "name": "pdr_ai_v2_outlook_sync_state_connection_id_pdr_ai_v2_connector_connections_id_fk",
           "tableFrom": "pdr_ai_v2_outlook_sync_state",
           "tableTo": "pdr_ai_v2_connector_connections",
-          "columnsFrom": ["connection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7235,8 +7569,12 @@
           "name": "pdr_ai_v2_token_accounts_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_token_accounts",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7317,8 +7655,12 @@
           "name": "pdr_ai_v2_token_grants_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_token_grants",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7450,8 +7792,12 @@
           "name": "pdr_ai_v2_token_transactions_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_token_transactions",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7545,8 +7891,12 @@
           "name": "pdr_ai_v2_token_usage_daily_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_token_usage_daily",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7688,8 +8038,12 @@
           "name": "pdr_ai_v2_chat_history_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_chat_history",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7764,8 +8118,12 @@
           "name": "pdr_ai_v2_document_reference_resolutions_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_document_reference_resolutions",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7885,8 +8243,12 @@
           "name": "pdr_ai_v2_document_views_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_document_views",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7894,8 +8256,12 @@
           "name": "pdr_ai_v2_document_views_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_document_views",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8030,8 +8396,12 @@
           "name": "pdr_ai_v2_generated_documents_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_generated_documents",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8134,8 +8504,12 @@
           "name": "pdr_ai_v2_predictive_document_analysis_results_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_predictive_document_analysis_results",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8143,8 +8517,12 @@
           "name": "pdr_ai_v2_predictive_document_analysis_results_version_id_pdr_ai_v2_document_versions_id_fk",
           "tableFrom": "pdr_ai_v2_predictive_document_analysis_results",
           "tableTo": "pdr_ai_v2_document_versions",
-          "columnsFrom": ["version_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8709,8 +9087,12 @@
           "name": "pdr_ai_v2_feedback_attachments_report_id_pdr_ai_v2_feedback_reports_id_fk",
           "tableFrom": "pdr_ai_v2_feedback_attachments",
           "tableTo": "pdr_ai_v2_feedback_reports",
-          "columnsFrom": ["report_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8792,8 +9174,12 @@
           "name": "pdr_ai_v2_feedback_replies_report_id_pdr_ai_v2_feedback_reports_id_fk",
           "tableFrom": "pdr_ai_v2_feedback_replies",
           "tableTo": "pdr_ai_v2_feedback_reports",
-          "columnsFrom": ["report_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8984,8 +9370,12 @@
           "name": "pdr_ai_v2_feedback_reports_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_feedback_reports",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -9069,8 +9459,12 @@
           "name": "pdr_ai_v2_feedback_votes_report_id_pdr_ai_v2_feedback_reports_id_fk",
           "tableFrom": "pdr_ai_v2_feedback_votes",
           "tableTo": "pdr_ai_v2_feedback_reports",
-          "columnsFrom": ["report_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9193,8 +9587,12 @@
           "name": "pdr_ai_v2_invite_codes_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_invite_codes",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9204,7 +9602,9 @@
         "pdr_ai_v2_invite_codes_code_unique": {
           "name": "pdr_ai_v2_invite_codes_code_unique",
           "nullsNotDistinct": false,
-          "columns": ["code"]
+          "columns": [
+            "code"
+          ]
         }
       },
       "policies": {},
@@ -9331,8 +9731,12 @@
           "name": "pdr_ai_v2_profile_images_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_profile_images",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9340,8 +9744,12 @@
           "name": "pdr_ai_v2_profile_images_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_profile_images",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9499,8 +9907,12 @@
           "name": "pdr_ai_v2_user_company_memberships_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_user_company_memberships",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9508,8 +9920,12 @@
           "name": "pdr_ai_v2_user_company_memberships_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_user_company_memberships",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9661,8 +10077,12 @@
           "name": "pdr_ai_v2_users_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_users",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9672,7 +10092,9 @@
         "pdr_ai_v2_users_userId_unique": {
           "name": "pdr_ai_v2_users_userId_unique",
           "nullsNotDistinct": false,
-          "columns": ["userId"]
+          "columns": [
+            "userId"
+          ]
         }
       },
       "policies": {},
@@ -9795,8 +10217,12 @@
           "name": "pdr_ai_v2_mindmap_presence_mindmap_id_pdr_ai_v2_mindmaps_id_fk",
           "tableFrom": "pdr_ai_v2_mindmap_presence",
           "tableTo": "pdr_ai_v2_mindmaps",
-          "columnsFrom": ["mindmap_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "mindmap_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9905,8 +10331,12 @@
           "name": "pdr_ai_v2_mindmap_revisions_mindmap_id_pdr_ai_v2_mindmaps_id_fk",
           "tableFrom": "pdr_ai_v2_mindmap_revisions",
           "tableTo": "pdr_ai_v2_mindmaps",
-          "columnsFrom": ["mindmap_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "mindmap_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10162,8 +10592,12 @@
           "name": "pdr_ai_v2_mindmaps_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_mindmaps",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10290,8 +10724,12 @@
           "name": "pdr_ai_v2_workspace_session_grants_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_session_grants",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10299,8 +10737,12 @@
           "name": "pdr_ai_v2_workspace_session_grants_session_id_pdr_ai_v2_workspace_sessions_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_session_grants",
           "tableTo": "pdr_ai_v2_workspace_sessions",
-          "columnsFrom": ["session_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10455,8 +10897,12 @@
           "name": "pdr_ai_v2_workspace_session_messages_session_id_pdr_ai_v2_workspace_sessions_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_session_messages",
           "tableTo": "pdr_ai_v2_workspace_sessions",
-          "columnsFrom": ["session_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10549,8 +10995,12 @@
           "name": "pdr_ai_v2_workspace_session_user_state_session_id_pdr_ai_v2_workspace_sessions_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_session_user_state",
           "tableTo": "pdr_ai_v2_workspace_sessions",
-          "columnsFrom": ["session_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10558,8 +11008,12 @@
           "name": "pdr_ai_v2_workspace_session_user_state_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_session_user_state",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10567,7 +11021,10 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_workspace_session_user_state_session_id_user_id_pk": {
           "name": "pdr_ai_v2_workspace_session_user_state_session_id_user_id_pk",
-          "columns": ["session_id", "user_id"]
+          "columns": [
+            "session_id",
+            "user_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -10749,8 +11206,12 @@
           "name": "pdr_ai_v2_workspace_sessions_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_sessions",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10884,8 +11345,12 @@
           "name": "pdr_ai_v2_settings_values_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_settings_values",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11030,8 +11495,12 @@
           "name": "pdr_ai_v2_assistant_conversations_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_assistant_conversations",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11039,8 +11508,12 @@
           "name": "pdr_ai_v2_assistant_conversations_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_assistant_conversations",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11048,8 +11521,12 @@
           "name": "pdr_ai_v2_assistant_conversations_saved_by_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_assistant_conversations",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["saved_by_user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "saved_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11169,8 +11646,12 @@
           "name": "pdr_ai_v2_mcp_access_keys_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_mcp_access_keys",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11178,8 +11659,12 @@
           "name": "pdr_ai_v2_mcp_access_keys_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_mcp_access_keys",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11226,8 +11711,12 @@
           "name": "pdr_ai_v2_mcp_oauth_workspace_choices_session_id_pdr_ai_v2_auth_session_id_fk",
           "tableFrom": "pdr_ai_v2_mcp_oauth_workspace_choices",
           "tableTo": "pdr_ai_v2_auth_session",
-          "columnsFrom": ["session_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11235,8 +11724,12 @@
           "name": "pdr_ai_v2_mcp_oauth_workspace_choices_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_mcp_oauth_workspace_choices",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11244,7 +11737,10 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_mcp_oauth_workspace_choices_session_id_flow_key_pk": {
           "name": "pdr_ai_v2_mcp_oauth_workspace_choices_session_id_flow_key_pk",
-          "columns": ["session_id", "flow_key"]
+          "columns": [
+            "session_id",
+            "flow_key"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -11418,8 +11914,12 @@
           "name": "pdr_ai_v2_mcp_staged_files_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_mcp_staged_files",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11427,8 +11927,12 @@
           "name": "pdr_ai_v2_mcp_staged_files_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_mcp_staged_files",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11520,8 +12024,12 @@
           "name": "pdr_ai_v2_workspace_model_endpoints_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_model_endpoints",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11529,8 +12037,12 @@
           "name": "pdr_ai_v2_workspace_model_endpoints_updated_by_user_id_pdr_ai_v2_users_id_fk",
           "tableFrom": "pdr_ai_v2_workspace_model_endpoints",
           "tableTo": "pdr_ai_v2_users",
-          "columnsFrom": ["updated_by_user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "updated_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -11764,8 +12276,12 @@
           "name": "pdr_ai_v2_storage_deletion_items_request_id_pdr_ai_v2_storage_deletion_requests_id_fk",
           "tableFrom": "pdr_ai_v2_storage_deletion_items",
           "tableTo": "pdr_ai_v2_storage_deletion_requests",
-          "columnsFrom": ["request_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "request_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11773,8 +12289,12 @@
           "name": "pdr_ai_v2_storage_deletion_items_stored_object_id_pdr_ai_v2_storage_objects_id_fk",
           "tableFrom": "pdr_ai_v2_storage_deletion_items",
           "tableTo": "pdr_ai_v2_storage_objects",
-          "columnsFrom": ["stored_object_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "stored_object_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -12313,8 +12833,12 @@
           "name": "pdr_ai_v2_scheduler_child_tasks_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scheduler_child_tasks",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -12322,8 +12846,12 @@
           "name": "pdr_ai_v2_scheduler_child_tasks_run_id_pdr_ai_v2_scheduler_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scheduler_child_tasks",
           "tableTo": "pdr_ai_v2_scheduler_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12501,8 +13029,12 @@
           "name": "pdr_ai_v2_scheduler_dispatches_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scheduler_dispatches",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -12510,8 +13042,12 @@
           "name": "pdr_ai_v2_scheduler_dispatches_run_id_pdr_ai_v2_scheduler_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scheduler_dispatches",
           "tableTo": "pdr_ai_v2_scheduler_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12774,8 +13310,12 @@
           "name": "pdr_ai_v2_scheduler_jobs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scheduler_jobs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13090,8 +13630,12 @@
           "name": "pdr_ai_v2_scheduler_runs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scheduler_runs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -13099,8 +13643,12 @@
           "name": "pdr_ai_v2_scheduler_runs_job_id_pdr_ai_v2_scheduler_jobs_id_fk",
           "tableFrom": "pdr_ai_v2_scheduler_runs",
           "tableTo": "pdr_ai_v2_scheduler_jobs",
-          "columnsFrom": ["job_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "job_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13257,8 +13805,12 @@
           "name": "pdr_ai_v2_trend_search_jobs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_trend_search_jobs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13463,8 +14015,12 @@
           "name": "pdr_ai_v2_client_prospector_jobs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_client_prospector_jobs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13571,8 +14127,12 @@
           "name": "pdr_ai_v2_company_metadata_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_company_metadata",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -13580,8 +14140,12 @@
           "name": "pdr_ai_v2_company_metadata_last_extraction_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_company_metadata",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["last_extraction_document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "last_extraction_document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -13707,8 +14271,12 @@
           "name": "pdr_ai_v2_company_metadata_history_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_company_metadata_history",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -13716,8 +14284,12 @@
           "name": "pdr_ai_v2_company_metadata_history_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_company_metadata_history",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -13893,8 +14465,12 @@
           "name": "pdr_ai_v2_company_profile_sources_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_company_profile_sources",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -13902,8 +14478,12 @@
           "name": "pdr_ai_v2_company_profile_sources_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_company_profile_sources",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -14416,8 +14996,12 @@
           "name": "pdr_ai_v2_marketing_runs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_marketing_runs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -14624,8 +15208,12 @@
           "name": "pdr_ai_v2_founder_weekly_review_dispatches_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_founder_weekly_review_dispatches",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -14633,8 +15221,12 @@
           "name": "pdr_ai_v2_founder_weekly_review_dispatches_run_id_pdr_ai_v2_founder_weekly_review_runs_id_fk",
           "tableFrom": "pdr_ai_v2_founder_weekly_review_dispatches",
           "tableTo": "pdr_ai_v2_founder_weekly_review_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -14787,8 +15379,12 @@
           "name": "pdr_ai_v2_founder_weekly_review_operations_run_id_pdr_ai_v2_founder_weekly_review_runs_id_fk",
           "tableFrom": "pdr_ai_v2_founder_weekly_review_operations",
           "tableTo": "pdr_ai_v2_founder_weekly_review_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -14796,8 +15392,12 @@
           "name": "pdr_ai_v2_founder_weekly_review_operations_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_founder_weekly_review_operations",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -15168,8 +15768,12 @@
           "name": "pdr_ai_v2_founder_weekly_review_runs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_founder_weekly_review_runs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -15284,8 +15888,12 @@
           "name": "pdr_ai_v2_email_campaign_approvals_campaign_id_pdr_ai_v2_email_campaigns_id_fk",
           "tableFrom": "pdr_ai_v2_email_campaign_approvals",
           "tableTo": "pdr_ai_v2_email_campaigns",
-          "columnsFrom": ["campaign_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15293,8 +15901,12 @@
           "name": "pdr_ai_v2_email_campaign_approvals_template_version_id_pdr_ai_v2_email_template_versions_id_fk",
           "tableFrom": "pdr_ai_v2_email_campaign_approvals",
           "tableTo": "pdr_ai_v2_email_template_versions",
-          "columnsFrom": ["template_version_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "template_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -15437,8 +16049,12 @@
           "name": "pdr_ai_v2_email_campaigns_approved_version_id_pdr_ai_v2_email_template_versions_id_fk",
           "tableFrom": "pdr_ai_v2_email_campaigns",
           "tableTo": "pdr_ai_v2_email_template_versions",
-          "columnsFrom": ["approved_version_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "approved_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -15559,8 +16175,12 @@
           "name": "pdr_ai_v2_email_recipients_campaign_id_pdr_ai_v2_email_campaigns_id_fk",
           "tableFrom": "pdr_ai_v2_email_recipients",
           "tableTo": "pdr_ai_v2_email_campaigns",
-          "columnsFrom": ["campaign_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -15724,8 +16344,12 @@
           "name": "pdr_ai_v2_email_send_attempts_campaign_id_pdr_ai_v2_email_campaigns_id_fk",
           "tableFrom": "pdr_ai_v2_email_send_attempts",
           "tableTo": "pdr_ai_v2_email_campaigns",
-          "columnsFrom": ["campaign_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15733,8 +16357,12 @@
           "name": "pdr_ai_v2_email_send_attempts_template_version_id_pdr_ai_v2_email_template_versions_id_fk",
           "tableFrom": "pdr_ai_v2_email_send_attempts",
           "tableTo": "pdr_ai_v2_email_template_versions",
-          "columnsFrom": ["template_version_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "template_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -15889,8 +16517,12 @@
           "name": "pdr_ai_v2_email_sends_campaign_id_pdr_ai_v2_email_campaigns_id_fk",
           "tableFrom": "pdr_ai_v2_email_sends",
           "tableTo": "pdr_ai_v2_email_campaigns",
-          "columnsFrom": ["campaign_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15898,8 +16530,12 @@
           "name": "pdr_ai_v2_email_sends_attempt_id_pdr_ai_v2_email_send_attempts_id_fk",
           "tableFrom": "pdr_ai_v2_email_sends",
           "tableTo": "pdr_ai_v2_email_send_attempts",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15907,8 +16543,12 @@
           "name": "pdr_ai_v2_email_sends_recipient_id_pdr_ai_v2_email_recipients_id_fk",
           "tableFrom": "pdr_ai_v2_email_sends",
           "tableTo": "pdr_ai_v2_email_recipients",
-          "columnsFrom": ["recipient_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "recipient_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -16120,8 +16760,12 @@
           "name": "pdr_ai_v2_email_template_versions_campaign_id_pdr_ai_v2_email_campaigns_id_fk",
           "tableFrom": "pdr_ai_v2_email_template_versions",
           "tableTo": "pdr_ai_v2_email_campaigns",
-          "columnsFrom": ["campaign_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -16217,8 +16861,12 @@
           "name": "pdr_ai_v2_repo_context_bundles_workspace_id_pdr_ai_v2_repo_workspaces_id_fk",
           "tableFrom": "pdr_ai_v2_repo_context_bundles",
           "tableTo": "pdr_ai_v2_repo_workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -16390,8 +17038,12 @@
           "name": "pdr_ai_v2_repo_explainer_jobs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_repo_explainer_jobs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -16399,8 +17051,12 @@
           "name": "pdr_ai_v2_repo_explainer_jobs_workspace_id_pdr_ai_v2_repo_workspaces_id_fk",
           "tableFrom": "pdr_ai_v2_repo_explainer_jobs",
           "tableTo": "pdr_ai_v2_repo_workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -16525,8 +17181,12 @@
           "name": "pdr_ai_v2_repo_sync_requests_workspace_id_pdr_ai_v2_repo_workspaces_id_fk",
           "tableFrom": "pdr_ai_v2_repo_sync_requests",
           "tableTo": "pdr_ai_v2_repo_workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -16699,8 +17359,12 @@
           "name": "pdr_ai_v2_repo_workspaces_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_repo_workspaces",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -16823,8 +17487,12 @@
           "name": "pdr_ai_v2_deal_stage_history_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_deal_stage_history",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -16832,8 +17500,12 @@
           "name": "pdr_ai_v2_deal_stage_history_relationship_id_pdr_ai_v2_partner_relationships_id_fk",
           "tableFrom": "pdr_ai_v2_deal_stage_history",
           "tableTo": "pdr_ai_v2_partner_relationships",
-          "columnsFrom": ["relationship_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "relationship_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -16961,8 +17633,12 @@
           "name": "pdr_ai_v2_distribution_agreements_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_distribution_agreements",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -16970,8 +17646,12 @@
           "name": "pdr_ai_v2_distribution_agreements_relationship_id_pdr_ai_v2_partner_relationships_id_fk",
           "tableFrom": "pdr_ai_v2_distribution_agreements",
           "tableTo": "pdr_ai_v2_partner_relationships",
-          "columnsFrom": ["relationship_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "relationship_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -17130,8 +17810,12 @@
           "name": "pdr_ai_v2_distribution_fit_verdicts_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_distribution_fit_verdicts",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -17139,8 +17823,12 @@
           "name": "pdr_ai_v2_distribution_fit_verdicts_program_id_pdr_ai_v2_distribution_programs_id_fk",
           "tableFrom": "pdr_ai_v2_distribution_fit_verdicts",
           "tableTo": "pdr_ai_v2_distribution_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -17148,8 +17836,12 @@
           "name": "pdr_ai_v2_distribution_fit_verdicts_run_id_pdr_ai_v2_distribution_runs_id_fk",
           "tableFrom": "pdr_ai_v2_distribution_fit_verdicts",
           "tableTo": "pdr_ai_v2_distribution_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -17292,8 +17984,12 @@
           "name": "pdr_ai_v2_distribution_programs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_distribution_programs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -17460,8 +18156,12 @@
           "name": "pdr_ai_v2_distribution_runs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_distribution_runs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -17469,8 +18169,12 @@
           "name": "pdr_ai_v2_distribution_runs_program_id_pdr_ai_v2_distribution_programs_id_fk",
           "tableFrom": "pdr_ai_v2_distribution_runs",
           "tableTo": "pdr_ai_v2_distribution_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -17599,8 +18303,12 @@
           "name": "pdr_ai_v2_market_edges_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_market_edges",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -17608,8 +18316,12 @@
           "name": "pdr_ai_v2_market_edges_from_org_id_pdr_ai_v2_partner_orgs_id_fk",
           "tableFrom": "pdr_ai_v2_market_edges",
           "tableTo": "pdr_ai_v2_partner_orgs",
-          "columnsFrom": ["from_org_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "from_org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -17617,8 +18329,12 @@
           "name": "pdr_ai_v2_market_edges_to_org_id_pdr_ai_v2_partner_orgs_id_fk",
           "tableFrom": "pdr_ai_v2_market_edges",
           "tableTo": "pdr_ai_v2_partner_orgs",
-          "columnsFrom": ["to_org_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "to_org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -17626,8 +18342,12 @@
           "name": "pdr_ai_v2_market_edges_evidence_id_pdr_ai_v2_partner_evidence_id_fk",
           "tableFrom": "pdr_ai_v2_market_edges",
           "tableTo": "pdr_ai_v2_partner_evidence",
-          "columnsFrom": ["evidence_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "evidence_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -17763,8 +18483,12 @@
           "name": "pdr_ai_v2_partner_evidence_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_partner_evidence",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -17772,8 +18496,12 @@
           "name": "pdr_ai_v2_partner_evidence_org_id_pdr_ai_v2_partner_orgs_id_fk",
           "tableFrom": "pdr_ai_v2_partner_evidence",
           "tableTo": "pdr_ai_v2_partner_orgs",
-          "columnsFrom": ["org_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -17781,8 +18509,12 @@
           "name": "pdr_ai_v2_partner_evidence_run_id_pdr_ai_v2_distribution_runs_id_fk",
           "tableFrom": "pdr_ai_v2_partner_evidence",
           "tableTo": "pdr_ai_v2_distribution_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -17991,8 +18723,12 @@
           "name": "pdr_ai_v2_partner_orgs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_partner_orgs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -18236,8 +18972,12 @@
           "name": "pdr_ai_v2_partner_relationships_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_partner_relationships",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -18245,8 +18985,12 @@
           "name": "pdr_ai_v2_partner_relationships_program_id_pdr_ai_v2_distribution_programs_id_fk",
           "tableFrom": "pdr_ai_v2_partner_relationships",
           "tableTo": "pdr_ai_v2_distribution_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -18254,8 +18998,12 @@
           "name": "pdr_ai_v2_partner_relationships_org_id_pdr_ai_v2_partner_orgs_id_fk",
           "tableFrom": "pdr_ai_v2_partner_relationships",
           "tableTo": "pdr_ai_v2_partner_orgs",
-          "columnsFrom": ["org_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -18358,8 +19106,12 @@
           "name": "pdr_ai_v2_relationship_events_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_relationship_events",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -18367,8 +19119,12 @@
           "name": "pdr_ai_v2_relationship_events_relationship_id_pdr_ai_v2_partner_relationships_id_fk",
           "tableFrom": "pdr_ai_v2_relationship_events",
           "tableTo": "pdr_ai_v2_partner_relationships",
-          "columnsFrom": ["relationship_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "relationship_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -18669,8 +19425,12 @@
           "name": "pdr_ai_v2_vantage_agenda_topics_agenda_id_pdr_ai_v2_vantage_agendas_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_agenda_topics",
           "tableTo": "pdr_ai_v2_vantage_agendas",
-          "columnsFrom": ["agenda_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "agenda_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -18678,8 +19438,12 @@
           "name": "pdr_ai_v2_vantage_agenda_topics_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_agenda_topics",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -18823,8 +19587,12 @@
           "name": "pdr_ai_v2_vantage_agendas_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_agendas",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -18989,8 +19757,12 @@
           "name": "pdr_ai_v2_vantage_commitments_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_commitments",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -18998,8 +19770,12 @@
           "name": "pdr_ai_v2_vantage_commitments_agenda_id_pdr_ai_v2_vantage_agendas_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_commitments",
           "tableTo": "pdr_ai_v2_vantage_agendas",
-          "columnsFrom": ["agenda_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "agenda_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -19007,8 +19783,12 @@
           "name": "pdr_ai_v2_vantage_commitments_topic_id_pdr_ai_v2_vantage_agenda_topics_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_commitments",
           "tableTo": "pdr_ai_v2_vantage_agenda_topics",
-          "columnsFrom": ["topic_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "topic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -19215,8 +19995,12 @@
           "name": "pdr_ai_v2_vantage_evidence_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_evidence",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -19310,8 +20094,12 @@
           "name": "pdr_ai_v2_vantage_metric_definitions_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_metric_definitions",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -19422,8 +20210,12 @@
           "name": "pdr_ai_v2_vantage_metric_observations_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_metric_observations",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -19431,8 +20223,12 @@
           "name": "pdr_ai_v2_vantage_metric_observations_metric_id_pdr_ai_v2_vantage_metric_definitions_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_metric_observations",
           "tableTo": "pdr_ai_v2_vantage_metric_definitions",
-          "columnsFrom": ["metric_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "metric_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -19519,8 +20315,12 @@
           "name": "pdr_ai_v2_vantage_program_deadlines_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_program_deadlines",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -19768,8 +20568,12 @@
           "name": "pdr_ai_v2_proposal_applications_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_applications",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -19777,8 +20581,12 @@
           "name": "pdr_ai_v2_proposal_applications_opportunity_id_pdr_ai_v2_proposal_opportunities_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_applications",
           "tableTo": "pdr_ai_v2_proposal_opportunities",
-          "columnsFrom": ["opportunity_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "opportunity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -19786,8 +20594,12 @@
           "name": "pdr_ai_v2_proposal_applications_program_id_pdr_ai_v2_accelerator_programs_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_applications",
           "tableTo": "pdr_ai_v2_accelerator_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -19910,8 +20722,12 @@
           "name": "pdr_ai_v2_proposal_library_items_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_library_items",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -19919,8 +20735,12 @@
           "name": "pdr_ai_v2_proposal_library_items_source_application_id_pdr_ai_v2_proposal_applications_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_library_items",
           "tableTo": "pdr_ai_v2_proposal_applications",
-          "columnsFrom": ["source_application_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "source_application_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -20135,8 +20955,12 @@
           "name": "pdr_ai_v2_proposal_opportunities_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_opportunities",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -20317,8 +21141,12 @@
           "name": "pdr_ai_v2_proposal_runs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_runs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -20326,8 +21154,12 @@
           "name": "pdr_ai_v2_proposal_runs_application_id_pdr_ai_v2_proposal_applications_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_runs",
           "tableTo": "pdr_ai_v2_proposal_applications",
-          "columnsFrom": ["application_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "application_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -20486,8 +21318,12 @@
           "name": "pdr_ai_v2_proposal_sections_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_sections",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -20495,8 +21331,12 @@
           "name": "pdr_ai_v2_proposal_sections_application_id_pdr_ai_v2_proposal_applications_id_fk",
           "tableFrom": "pdr_ai_v2_proposal_sections",
           "tableTo": "pdr_ai_v2_proposal_applications",
-          "columnsFrom": ["application_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "application_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -20600,8 +21440,12 @@
           "name": "pdr_ai_v2_scenario_actor_contexts_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_actor_contexts",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -20609,8 +21453,12 @@
           "name": "pdr_ai_v2_scenario_actor_contexts_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_actor_contexts",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -20756,8 +21604,12 @@
           "name": "pdr_ai_v2_scenario_call_attempts_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_call_attempts",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -20765,8 +21617,12 @@
           "name": "pdr_ai_v2_scenario_call_attempts_call_id_pdr_ai_v2_scenario_calls_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_call_attempts",
           "tableTo": "pdr_ai_v2_scenario_calls",
-          "columnsFrom": ["call_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "call_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -20904,8 +21760,12 @@
           "name": "pdr_ai_v2_scenario_calls_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_calls",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -20913,8 +21773,12 @@
           "name": "pdr_ai_v2_scenario_calls_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_calls",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -21044,8 +21908,12 @@
           "name": "pdr_ai_v2_scenario_checkpoints_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_checkpoints",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -21053,8 +21921,12 @@
           "name": "pdr_ai_v2_scenario_checkpoints_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_checkpoints",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -21181,8 +22053,12 @@
           "name": "pdr_ai_v2_scenario_credit_reservations_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_credit_reservations",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -21190,8 +22066,12 @@
           "name": "pdr_ai_v2_scenario_credit_reservations_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_credit_reservations",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -21341,8 +22221,12 @@
           "name": "pdr_ai_v2_scenario_dispatches_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_dispatches",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -21350,8 +22234,12 @@
           "name": "pdr_ai_v2_scenario_dispatches_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_dispatches",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -21502,8 +22390,12 @@
           "name": "pdr_ai_v2_scenario_graph_builds_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_graph_builds",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -21615,8 +22507,12 @@
           "name": "pdr_ai_v2_scenario_graph_ingestions_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_graph_ingestions",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -21624,8 +22520,12 @@
           "name": "pdr_ai_v2_scenario_graph_ingestions_build_id_pdr_ai_v2_scenario_graph_builds_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_graph_ingestions",
           "tableTo": "pdr_ai_v2_scenario_graph_builds",
-          "columnsFrom": ["build_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "build_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -21700,8 +22600,12 @@
           "name": "pdr_ai_v2_scenario_graph_snapshots_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_graph_snapshots",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -21709,8 +22613,12 @@
           "name": "pdr_ai_v2_scenario_graph_snapshots_build_id_pdr_ai_v2_scenario_graph_builds_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_graph_snapshots",
           "tableTo": "pdr_ai_v2_scenario_graph_builds",
-          "columnsFrom": ["build_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "build_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -21797,8 +22705,12 @@
           "name": "pdr_ai_v2_scenario_injections_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_injections",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -21806,8 +22718,12 @@
           "name": "pdr_ai_v2_scenario_injections_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_injections",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -21906,8 +22822,12 @@
           "name": "pdr_ai_v2_scenario_interviews_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_interviews",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -21915,8 +22835,12 @@
           "name": "pdr_ai_v2_scenario_interviews_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_interviews",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -22021,8 +22945,12 @@
           "name": "pdr_ai_v2_scenario_ontology_specs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_ontology_specs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -22030,8 +22958,12 @@
           "name": "pdr_ai_v2_scenario_ontology_specs_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_ontology_specs",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -22039,8 +22971,12 @@
           "name": "pdr_ai_v2_scenario_ontology_specs_request_spec_id_pdr_ai_v2_scenario_request_specs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_ontology_specs",
           "tableTo": "pdr_ai_v2_scenario_request_specs",
-          "columnsFrom": ["request_spec_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "request_spec_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -22124,8 +23060,12 @@
           "name": "pdr_ai_v2_scenario_post_links_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_post_links",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -22133,8 +23073,12 @@
           "name": "pdr_ai_v2_scenario_post_links_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_post_links",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -22233,8 +23177,12 @@
           "name": "pdr_ai_v2_scenario_request_specs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_request_specs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -22560,8 +23508,12 @@
           "name": "pdr_ai_v2_scenario_runs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_runs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -22654,8 +23606,12 @@
           "name": "pdr_ai_v2_scenario_source_manifests_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_source_manifests",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -22663,8 +23619,12 @@
           "name": "pdr_ai_v2_scenario_source_manifests_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_source_manifests",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -22871,8 +23831,12 @@
           "name": "pdr_ai_v2_scenario_units_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_units",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -22880,8 +23844,12 @@
           "name": "pdr_ai_v2_scenario_units_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_units",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -22974,8 +23942,12 @@
           "name": "pdr_ai_v2_scenario_world_specs_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_world_specs",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -22983,8 +23955,12 @@
           "name": "pdr_ai_v2_scenario_world_specs_run_id_pdr_ai_v2_scenario_runs_id_fk",
           "tableFrom": "pdr_ai_v2_scenario_world_specs",
           "tableTo": "pdr_ai_v2_scenario_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -23141,8 +24117,12 @@
           "name": "pdr_ai_v2_extraction_rows_table_id_pdr_ai_v2_extraction_tables_id_fk",
           "tableFrom": "pdr_ai_v2_extraction_rows",
           "tableTo": "pdr_ai_v2_extraction_tables",
-          "columnsFrom": ["table_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "table_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -23150,8 +24130,12 @@
           "name": "pdr_ai_v2_extraction_rows_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_extraction_rows",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -23159,8 +24143,12 @@
           "name": "pdr_ai_v2_extraction_rows_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_extraction_rows",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -23317,8 +24305,12 @@
           "name": "pdr_ai_v2_extraction_tables_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_extraction_tables",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -23399,8 +24391,12 @@
           "name": "pdr_ai_v2_accelerator_application_responses_program_id_pdr_ai_v2_accelerator_programs_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_application_responses",
           "tableTo": "pdr_ai_v2_accelerator_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -23408,8 +24404,12 @@
           "name": "pdr_ai_v2_accelerator_application_responses_company_id_pdr_ai_v2_accelerator_portfolio_companies_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_application_responses",
           "tableTo": "pdr_ai_v2_accelerator_portfolio_companies",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -23495,8 +24495,12 @@
           "name": "pdr_ai_v2_accelerator_company_matches_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_company_matches",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -23504,8 +24508,12 @@
           "name": "pdr_ai_v2_accelerator_company_matches_program_id_pdr_ai_v2_accelerator_programs_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_company_matches",
           "tableTo": "pdr_ai_v2_accelerator_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -23604,8 +24612,12 @@
           "name": "pdr_ai_v2_accelerator_portfolio_companies_program_id_pdr_ai_v2_accelerator_programs_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_portfolio_companies",
           "tableTo": "pdr_ai_v2_accelerator_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -23658,8 +24670,12 @@
           "name": "pdr_ai_v2_accelerator_profile_embeddings_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_profile_embeddings",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -23667,7 +24683,11 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_accelerator_profile_embeddings_company_id_profile_hash_model_pk": {
           "name": "pdr_ai_v2_accelerator_profile_embeddings_company_id_profile_hash_model_pk",
-          "columns": ["company_id", "profile_hash", "model"]
+          "columns": [
+            "company_id",
+            "profile_hash",
+            "model"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -23717,8 +24737,12 @@
           "name": "pdr_ai_v2_accelerator_program_intelligence_program_id_pdr_ai_v2_accelerator_programs_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_program_intelligence",
           "tableTo": "pdr_ai_v2_accelerator_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -23919,8 +24943,12 @@
           "name": "pdr_ai_v2_accelerator_tracker_opportunities_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_tracker_opportunities",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -23928,8 +24956,12 @@
           "name": "pdr_ai_v2_accelerator_tracker_opportunities_program_id_pdr_ai_v2_accelerator_programs_id_fk",
           "tableFrom": "pdr_ai_v2_accelerator_tracker_opportunities",
           "tableTo": "pdr_ai_v2_accelerator_programs",
-          "columnsFrom": ["program_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -23939,7 +24971,10 @@
         "accelerator_tracker_id_company_unique": {
           "name": "accelerator_tracker_id_company_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "company_id"]
+          "columns": [
+            "id",
+            "company_id"
+          ]
         }
       },
       "policies": {},
@@ -24044,8 +25079,14 @@
           "name": "accelerator_tracker_tasks_opportunity_company_fk",
           "tableFrom": "pdr_ai_v2_accelerator_tracker_tasks",
           "tableTo": "pdr_ai_v2_accelerator_tracker_opportunities",
-          "columnsFrom": ["opportunity_id", "company_id"],
-          "columnsTo": ["id", "company_id"],
+          "columnsFrom": [
+            "opportunity_id",
+            "company_id"
+          ],
+          "columnsTo": [
+            "id",
+            "company_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -24186,8 +25227,12 @@
           "name": "pdr_ai_v2_vantage_weekly_review_activation_events_run_id_fkey",
           "tableFrom": "pdr_ai_v2_vantage_weekly_review_activation_events",
           "tableTo": "pdr_ai_v2_vantage_weekly_review_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -24195,8 +25240,12 @@
           "name": "pdr_ai_v2_vantage_weekly_review_activation_previous_run_id_fkey",
           "tableFrom": "pdr_ai_v2_vantage_weekly_review_activation_events",
           "tableTo": "pdr_ai_v2_vantage_weekly_review_runs",
-          "columnsFrom": ["previous_run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "previous_run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -24206,7 +25255,11 @@
         "pdr_ai_v2_vantage_weekly_revi_company_id_owner_id_idempote_key1": {
           "name": "pdr_ai_v2_vantage_weekly_revi_company_id_owner_id_idempote_key1",
           "nullsNotDistinct": false,
-          "columns": ["company_id", "owner_id", "idempotency_key"]
+          "columns": [
+            "company_id",
+            "owner_id",
+            "idempotency_key"
+          ]
         }
       },
       "policies": {},
@@ -24253,8 +25306,12 @@
           "name": "pdr_ai_v2_vantage_weekly_review_active_run_id_fkey",
           "tableFrom": "pdr_ai_v2_vantage_weekly_review_active",
           "tableTo": "pdr_ai_v2_vantage_weekly_review_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -24262,7 +25319,11 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_vantage_weekly_review_active_pkey": {
           "name": "pdr_ai_v2_vantage_weekly_review_active_pkey",
-          "columns": ["company_id", "owner_id", "week_start"]
+          "columns": [
+            "company_id",
+            "owner_id",
+            "week_start"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -24336,8 +25397,12 @@
           "name": "pdr_ai_v2_vantage_weekly_review_decisions_run_id_fkey",
           "tableFrom": "pdr_ai_v2_vantage_weekly_review_decisions",
           "tableTo": "pdr_ai_v2_vantage_weekly_review_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -24347,12 +25412,20 @@
         "pdr_ai_v2_vantage_weekly_revi_company_id_run_id_actor_id_id_key": {
           "name": "pdr_ai_v2_vantage_weekly_revi_company_id_run_id_actor_id_id_key",
           "nullsNotDistinct": false,
-          "columns": ["company_id", "run_id", "actor_id", "idempotency_key"]
+          "columns": [
+            "company_id",
+            "run_id",
+            "actor_id",
+            "idempotency_key"
+          ]
         },
         "pdr_ai_v2_vantage_weekly_review_decisions_run_id_version_key": {
           "name": "pdr_ai_v2_vantage_weekly_review_decisions_run_id_version_key",
           "nullsNotDistinct": false,
-          "columns": ["run_id", "version"]
+          "columns": [
+            "run_id",
+            "version"
+          ]
         }
       },
       "policies": {},
@@ -24480,7 +25553,10 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_vantage_weekly_review_preferences_pkey": {
           "name": "pdr_ai_v2_vantage_weekly_review_preferences_pkey",
-          "columns": ["company_id", "actor_id"]
+          "columns": [
+            "company_id",
+            "actor_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -24758,8 +25834,12 @@
           "name": "pdr_ai_v2_vantage_weekly_review_provider_attempts_run_id_pdr_ai_v2_vantage_weekly_review_runs_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_weekly_review_provider_attempts",
           "tableTo": "pdr_ai_v2_vantage_weekly_review_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -24865,8 +25945,12 @@
           "name": "pdr_ai_v2_vantage_weekly_review_run_manifests_run_id_pdr_ai_v2_vantage_weekly_review_runs_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_weekly_review_run_manifests",
           "tableTo": "pdr_ai_v2_vantage_weekly_review_runs",
-          "columnsFrom": ["run_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -25080,7 +26164,11 @@
         "pdr_ai_v2_vantage_weekly_revi_company_id_owner_id_idempoten_key": {
           "name": "pdr_ai_v2_vantage_weekly_revi_company_id_owner_id_idempoten_key",
           "nullsNotDistinct": false,
-          "columns": ["company_id", "owner_id", "idempotency_key"]
+          "columns": [
+            "company_id",
+            "owner_id",
+            "idempotency_key"
+          ]
         }
       },
       "policies": {},
@@ -25142,8 +26230,12 @@
           "name": "pdr_ai_v2_vantage_personal_topic_watches_topic_id_pdr_ai_v2_vantage_personal_topics_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_personal_topic_watches",
           "tableTo": "pdr_ai_v2_vantage_personal_topics",
-          "columnsFrom": ["topic_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "topic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -25151,8 +26243,12 @@
           "name": "pdr_ai_v2_vantage_personal_topic_watches_document_id_pdr_ai_v2_document_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_personal_topic_watches",
           "tableTo": "pdr_ai_v2_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -25160,7 +26256,10 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_vantage_personal_topic_watches_topic_id_document_id_pk": {
           "name": "pdr_ai_v2_vantage_personal_topic_watches_topic_id_document_id_pk",
-          "columns": ["topic_id", "document_id"]
+          "columns": [
+            "topic_id",
+            "document_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -25271,8 +26370,12 @@
           "name": "pdr_ai_v2_vantage_personal_topics_company_id_pdr_ai_v2_company_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_personal_topics",
           "tableTo": "pdr_ai_v2_company",
-          "columnsFrom": ["company_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -25327,7 +26430,11 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_vantage_v2_heartbeats_company_id_owner_id_persona_id_pk": {
           "name": "pdr_ai_v2_vantage_v2_heartbeats_company_id_owner_id_persona_id_pk",
-          "columns": ["company_id", "owner_id", "persona_id"]
+          "columns": [
+            "company_id",
+            "owner_id",
+            "persona_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -25401,8 +26508,12 @@
           "name": "pdr_ai_v2_vantage_v2_plans_review_id_pdr_ai_v2_vantage_weekly_review_runs_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_v2_plans",
           "tableTo": "pdr_ai_v2_vantage_weekly_review_runs",
-          "columnsFrom": ["review_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "review_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -25412,7 +26523,9 @@
         "vantage_v2_plan_review": {
           "name": "vantage_v2_plan_review",
           "nullsNotDistinct": false,
-          "columns": ["review_id"]
+          "columns": [
+            "review_id"
+          ]
         }
       },
       "policies": {},
@@ -25460,7 +26573,10 @@
         "vantage_v2_settings_owner": {
           "name": "vantage_v2_settings_owner",
           "nullsNotDistinct": false,
-          "columns": ["company_id", "owner_id"]
+          "columns": [
+            "company_id",
+            "owner_id"
+          ]
         }
       },
       "policies": {},
@@ -25503,8 +26619,12 @@
           "name": "pdr_ai_v2_vantage_v2_task_claim_refusals_task_id_pdr_ai_v2_vantage_v2_tasks_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_v2_task_claim_refusals",
           "tableTo": "pdr_ai_v2_vantage_v2_tasks",
-          "columnsFrom": ["task_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -25713,8 +26833,12 @@
           "name": "pdr_ai_v2_vantage_v2_tasks_plan_id_pdr_ai_v2_vantage_v2_plans_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_v2_tasks",
           "tableTo": "pdr_ai_v2_vantage_v2_plans",
-          "columnsFrom": ["plan_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "plan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -25722,8 +26846,12 @@
           "name": "pdr_ai_v2_vantage_v2_tasks_origin_review_id_pdr_ai_v2_vantage_weekly_review_runs_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_v2_tasks",
           "tableTo": "pdr_ai_v2_vantage_weekly_review_runs",
-          "columnsFrom": ["origin_review_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "origin_review_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -25788,8 +26916,12 @@
           "name": "pdr_ai_v2_vantage_digest_work_version_id_pdr_ai_v2_document_versions_id_fk",
           "tableFrom": "pdr_ai_v2_vantage_digest_work",
           "tableTo": "pdr_ai_v2_document_versions",
-          "columnsFrom": ["version_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -25797,7 +26929,10 @@
       "compositePrimaryKeys": {
         "pdr_ai_v2_vantage_digest_work_version_id_content_hash_pk": {
           "name": "pdr_ai_v2_vantage_digest_work_version_id_content_hash_pk",
-          "columns": ["version_id", "content_hash"]
+          "columns": [
+            "version_id",
+            "content_hash"
+          ]
         }
       },
       "uniqueConstraints": {},

@@ -20,8 +20,11 @@
  *
  * Model usage is recorded the scheduler's way for every run: under the job's
  * creator, as feature `proposals` (`usageFeature`, see server/scheduler/usage.ts).
- * Scoring is deliberately not gated by the creator's AI allowance (the scheduler
- * enforces it only in `plan`, which calls no model) nor charged credits.
+ * Scoring is gated by the creator's AI allowance (review finding A4): the Score
+ * route refuses a person at their allowance with a 429, and `spendsModel` makes
+ * the scheduler resolve a model in `plan`, where the allowance is enforced, so a
+ * refused run ends there instead of spending in its children, which run
+ * unenforced. It is not charged credits.
  */
 import { z } from "zod";
 
@@ -106,6 +109,10 @@ export const fitScoreWorkflow = defineWorkflow({
     version: "1",
     description: "Grades the chosen accelerator Programs against the company-shared profile.",
     usageFeature: "proposals",
+    // Every phase is code, but each child calls the grading model: the plan step
+    // asks for a model on their behalf, so a person at their AI allowance is
+    // refused before any batch spends.
+    spendsModel: true,
     queuedExpiryMs: FIT_SCORE_QUEUED_EXPIRY_MS,
     inputSchema: FitScoreInputSchema,
     maxChildren: MAX_BATCHES,

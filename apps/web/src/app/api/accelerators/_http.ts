@@ -1,9 +1,13 @@
 import { z } from "zod";
 
-import { requestTranslator } from "~/i18n/server";
+import { NextResponse } from "next/server";
+
+import { localeOfRequest, requestTranslator } from "~/i18n/server";
 import type { Permission } from "~/lib/authz/permissions";
 import { requireWorkspaceContext, type WorkspaceContext } from "~/lib/require-workspace-context";
 import { assertAcceleratorAccess, resolveAcceleratorMember } from "~/server/accelerators/access";
+import { isAiAllowanceExceededError } from "~/server/ai-usage/errors";
+import { allowanceRefusalBody } from "~/server/ai-usage/refusal";
 import { error, json } from "~/server/distribution/http";
 
 export { json };
@@ -32,6 +36,14 @@ export async function acceleratorRequest(
         await resolveAcceleratorMember(auth.data.authUserId, auth.data.companyId, permission);
         return json(result);
     } catch (err) {
+        if (isAiAllowanceExceededError(err)) {
+            return NextResponse.json(
+                allowanceRefusalBody(err.allowance, localeOfRequest(request)),
+                {
+                    status: 429,
+                }
+            );
+        }
         const failure = err as { status?: number; code?: string };
         const status =
             failure.status && [400, 401, 403, 404, 409].includes(failure.status)

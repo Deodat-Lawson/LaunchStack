@@ -94,7 +94,8 @@ describe("plan", () => {
         expect(mockWarm).not.toHaveBeenCalled();
     });
 
-    it("declares a short queued expiry (A6)", () => {
+    it("declares that its code phases spend on a model, with a short queued expiry (A4, A6)", () => {
+        expect(fitScoreWorkflow.spendsModel).toBe(true);
         expect(fitScoreWorkflow.queuedExpiryMs).toBeLessThanOrEqual(30 * 60_000);
     });
 

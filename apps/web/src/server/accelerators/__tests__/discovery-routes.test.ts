@@ -105,9 +105,11 @@ jest.mock("~/server/db", () => ({
             }),
     },
 }));
+const mockAllowance = jest.fn();
 jest.mock("~/server/workspace-models/scope", () => ({
     withWorkspaceChatModels: (_companyId: bigint, _feature: string, work: () => Promise<unknown>) =>
         work(),
+    loadAiAllowance: (...args: unknown[]) => mockAllowance(...args),
 }));
 
 import { NextRequest, NextResponse } from "next/server";
@@ -237,6 +239,7 @@ beforeEach(() => {
     mockRuns.list.mockResolvedValue([]);
     mockRuns.get.mockResolvedValue(schedulerRun());
     mockRuns.list.mockResolvedValue([]);
+    mockAllowance.mockResolvedValue({ blocked: false });
     mockRecheck.mockResolvedValue(makeWorkspaceContext({ companyId: 9n, authUserId: "u1" }));
 });
 
@@ -1215,6 +1218,43 @@ describe("matching access and admission", () => {
             expect(mockFitInputVersions).toHaveBeenCalledWith([program.id]);
             expect(scheduled()).toEqual({ programIds: [program.id] });
         });
+    });
+});
+
+describe("the AI allowance at the Score click (A4)", () => {
+    const post = () =>
+        match(
+            new NextRequest("http://x/api/accelerators/match", {
+                method: "POST",
+                body: JSON.stringify({ programIds: [program.id] }),
+            })
+        );
+    const reached = {
+        blocked: true,
+        binding: "workspace",
+        resetsAt: "2027-01-01T00:00:00.000Z",
+        percent: 100,
+        used: 500,
+        workspace: { limit: 500, source: "default" },
+        server: null,
+    };
+
+    it("answers 429 before reading anything or queuing a run", async () => {
+        mockAllowance.mockResolvedValue(reached);
+        const response = await post();
+        expect(response.status).toBe(429);
+        expect(await response.json()).toMatchObject({ code: "ai_allowance_reached" });
+        expect(mockAllowance).toHaveBeenCalledWith(9n, "u1");
+        expect(mockProfile).not.toHaveBeenCalled();
+        expect(mockJobs.create).not.toHaveBeenCalled();
+    });
+
+    it("lets the click through when the allowance cannot be read", async () => {
+        jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        mockAllowance.mockRejectedValue(new Error("database away"));
+        const response = await post();
+        expect(response.status).toBe(200);
+        expect(mockJobs.create).toHaveBeenCalledTimes(1);
     });
 });
 

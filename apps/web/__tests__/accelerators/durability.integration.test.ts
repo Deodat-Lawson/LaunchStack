@@ -29,6 +29,11 @@ import {
 } from "@launchstack/pipelines/company-metadata";
 import { loadOrgProfile } from "@launchstack/pipelines/proposals/db";
 import {
+    configureChatModels,
+    createChatModelsConfig,
+    resetChatModelsConfig,
+} from "@launchstack/llm";
+import {
     createScheduler,
     createWorkflowRegistry,
     schedulerClient,
@@ -91,6 +96,24 @@ jest.mock("~/server/notes/embedding-config", () => ({
 }));
 
 const describeDb = process.env.LAUNCHSTACK_TEST_DATABASE_URL ? describe : describe.skip;
+
+/** fit-score's plan resolves a model on its batches' behalf (A4), so one must be configured. */
+function configureFixtureChatModels() {
+    configureChatModels(
+        createChatModelsConfig({
+            yaml: `
+version: 1
+models:
+  primary:
+    id: fixture-model
+    preset: generic/openai-compatible-text
+routes:
+  default: primary
+`,
+            endpoint: { baseUrl: "https://models.test/v1", apiKey: "fixture" },
+        })
+    );
+}
 
 type Structured = (
     stage: unknown,
@@ -164,6 +187,7 @@ describeDb("Accelerators scoring durability (review A2, A3, X4)", () => {
         mockScheduler = schedulerClient(scheduler);
         previousMode = env.server.DEPLOYMENT_MODE;
         env.server.DEPLOYMENT_MODE = "cloud";
+        configureFixtureChatModels();
         const dir = join(__dirname, "../../../../fixtures/accelerators/programs");
         const files = (await readdir(dir)).filter(name => name.endsWith(".json")).sort();
         ten = await Promise.all(
@@ -188,6 +212,7 @@ describeDb("Accelerators scoring durability (review A2, A3, X4)", () => {
     });
 
     afterAll(async () => {
+        resetChatModelsConfig();
         env.server.DEPLOYMENT_MODE = previousMode;
         mockActiveDb = null;
         mockScheduler = null;

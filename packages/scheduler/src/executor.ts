@@ -732,13 +732,14 @@ export function createRunExecutor(deps: SchedulerDeps, options: RunExecutorOptio
                     // person may not start one (they are at their AI
                     // allowance, say), and it refuses by refusing the model.
                     // A first phase that is code asks for no model, so ask
-                    // here on its behalf whenever a later phase will: the
-                    // children and the last phase are never refused, and
-                    // would otherwise spend on a run that should not have
-                    // started.
+                    // here on its behalf whenever a later phase will — an
+                    // agent phase, or code that declares it calls a model
+                    // itself: the children and the last phase are never
+                    // refused, and would otherwise spend on a run that
+                    // should not have started.
                     const laterPhaseIsAgent =
                         workflow.agent !== undefined && !(workflow.runChild && workflow.synthesize);
-                    if (laterPhaseIsAgent) {
+                    if (laterPhaseIsAgent || workflow.spendsModel === true) {
                         resolveModel({ models, agent, budgetMs: phase.budgetMs });
                     }
                     decision = await workflow.plan(phase.context);

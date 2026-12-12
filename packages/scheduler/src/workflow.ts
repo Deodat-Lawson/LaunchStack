@@ -148,6 +148,16 @@ export interface WorkflowDefinition {
      */
     usageFeature?: string;
     /**
+     * Code phases that call a model themselves (through the host's ports,
+     * not the scheduler's agent) set this. The host refuses a run whose
+     * person may not spend (they are at their AI allowance, say) at the
+     * first phase only, by refusing to resolve a model; a code `plan` asks
+     * for none, so with this set the scheduler asks on its behalf before
+     * planning, and a refused person's run ends there instead of spending
+     * in its children. Implied when a later phase is an agent.
+     */
+    spendsModel?: boolean;
+    /**
      * How long a run may sit queued before it fails as never started, when
      * that should be shorter than the service's own expiry (which still caps
      * it). For runs someone is waiting on: a click that no worker picks up

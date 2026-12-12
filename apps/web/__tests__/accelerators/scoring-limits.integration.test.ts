@@ -1,6 +1,7 @@
 /**
- * Regression tests for the December 2026 durability review, finding A6: a run
- * no worker picks up must not hold the company's Score for a day. The real
+ * Regression tests for the December 2026 durability review, findings A4 and A6:
+ * a scoring run must not spend past its person's AI allowance, and a run no
+ * worker picks up must not hold the company's Score for a day. The real
  * scheduler and a throwaway database; the grading model is an injected
  * `ports.structured`, so nothing leaves the machine.
  */
@@ -24,7 +25,9 @@ import {
 import {
     configureChatModels,
     createChatModelsConfig,
+    getChatModelsConfig,
     resetChatModelsConfig,
+    runWithChatModelsScope,
 } from "@launchstack/llm";
 import {
     createScheduler,
@@ -36,6 +39,8 @@ import {
 import { manualClock, recordingPublisher } from "@launchstack/scheduler/testing";
 
 import { env } from "~/env";
+import { AiAllowanceExceededError } from "~/server/ai-usage/errors";
+import type { AiAllowance } from "~/server/ai-usage/quota";
 import { FIT_SCORE_QUEUED_EXPIRY_MS, fitScoreWorkflow } from "~/server/accelerators/fit-workflow";
 import {
     cancelAcceleratorRun,
@@ -98,32 +103,47 @@ routes:
     );
 }
 
-/** A grading model that answers every Program it is sent, every grade unknown. */
+/**
+ * A grading model that answers every Program it is sent with one cited grade
+ * (sector); an answer with no grade at all is not an assessment (finding A9).
+ */
 async function answerEveryProgram(
     _stage: unknown,
     schema: { parse(value: unknown): unknown },
     _system: string,
     user: string
 ) {
-    const { programs } = JSON.parse(user) as { programs: { id: string }[] };
-    const assessment = {
-        eligibility: { status: "unknown", note: "Admission is not verified." },
+    const { programs, availableCompanyEvidenceIds } = JSON.parse(user) as {
+        programs: { id: string; sources: { id: string }[] }[];
+        availableCompanyEvidenceIds: string[];
+    };
+    const assessment = (sources: { id: string }[]) => ({
+        eligibility: { status: "unknown", note: "Admission is not verified.", ...NO_EVIDENCE },
         dimensions: Object.fromEntries(
             FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
                 key,
-                { score: null, note: "The profile does not say.", ...NO_EVIDENCE },
+                key === "sector"
+                    ? {
+                          score: 75,
+                          note: "Graded from the cited evidence.",
+                          sourceIds: [sources[0]!.id],
+                          companyEvidenceIds: [availableCompanyEvidenceIds[0]!],
+                      }
+                    : { score: null, note: "The profile does not say.", ...NO_EVIDENCE },
             ])
         ),
-    };
+    });
     return {
         result: schema.parse({
-            assessments: Object.fromEntries(programs.map(({ id }) => [id, assessment])),
+            assessments: Object.fromEntries(
+                programs.map(({ id, sources }) => [id, assessment(sources)])
+            ),
         }),
         modelId: "matching-fixture",
     };
 }
 
-describeDb("Accelerator scoring: unclaimed runs", () => {
+describeDb("Accelerator scoring: AI allowance and unclaimed runs", () => {
     jest.setTimeout(120_000);
     const registry = createWorkflowRegistry([fitScoreWorkflow]);
     let fixture: FounderWeeklyReviewTestDatabase;
@@ -204,6 +224,71 @@ describeDb("Accelerator scoring: unclaimed runs", () => {
 
     const memberOf = (companyId: bigint) =>
         makeWorkspaceContext({ companyId, authUserId: "regression-author", role: "owner" });
+
+    describe("A4: the AI allowance", () => {
+        it("refuses a person at their allowance at the plan step, before any batch grades", async () => {
+            const companyId = await newCompany("Allowance");
+            const member = memberOf(companyId);
+            const refusal = new AiAllowanceExceededError({
+                binding: "workspace",
+                resetsAt: "2027-01-01T00:00:00.000Z",
+            } as unknown as AiAllowance);
+            const view = await matchPrograms(member, [program.id]);
+            const runId = Number(view.id);
+            await scheduler.tick({ drain: false });
+            const parent = `inngest-parent-${randomUUID()}`;
+            await scheduler.executor.claim({ runId, claimToken: parent });
+            // schedulerRun.ts plans under schedulerAiUse(claim, true): a blocked
+            // person's scope carries the refusal, which resolving a model throws.
+            const planned = await runWithChatModelsScope(
+                { source: "deployment", error: refusal },
+                () => {
+                    expect(() => getChatModelsConfig()).toThrow(refusal.message);
+                    return scheduler.executor.plan({ runId, claimToken: parent });
+                }
+            );
+            expect(planned).toMatchObject({ state: "finished", status: "failed" });
+            expect(mockStructured).not.toHaveBeenCalled();
+            const ended = await loadAcceleratorRun(member, view.id);
+            expect(ended).toMatchObject({
+                status: "failed",
+                errorCode: "model_unavailable",
+                progress: { done: 0 },
+            });
+            // The refused run frees Score at once.
+            expect((await loadAccelerators(member)).activeRun).toBeNull();
+        });
+
+        it("still scores for a person within their allowance", async () => {
+            const companyId = await newCompany("Within allowance");
+            const member = memberOf(companyId);
+            const view = await matchPrograms(member, [program.id]);
+            const runId = Number(view.id);
+            await scheduler.tick({ drain: false });
+            const parent = `inngest-parent-${randomUUID()}`;
+            await scheduler.executor.claim({ runId, claimToken: parent });
+            const planned = await scheduler.executor.plan({ runId, claimToken: parent });
+            expect(planned.state).toBe("delegated");
+            if (planned.state === "delegated") {
+                for (const child of planned.children) {
+                    const token = `inngest-child-${randomUUID()}`;
+                    await scheduler.executor.claimChild({
+                        taskId: child.taskId,
+                        claimToken: token,
+                    });
+                    await scheduler.executor.executeChild({
+                        taskId: child.taskId,
+                        claimToken: token,
+                    });
+                }
+            }
+            await scheduler.executor.finish({ runId, claimToken: parent });
+            expect(mockStructured).toHaveBeenCalledTimes(1);
+            expect(await loadAcceleratorRun(member, view.id)).toMatchObject({
+                status: "completed",
+            });
+        });
+    });
 
     describe("A6: a run no worker picks up", () => {
         function clocked() {

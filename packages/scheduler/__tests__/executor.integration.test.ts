@@ -921,6 +921,43 @@ describe.skipIf(!TEST_DATABASE_URL)("run executor (integration)", () => {
             });
         });
 
+        it("refuses a code-only workflow that declares model spend at its plan, before its code runs", async () => {
+            const planned: string[] = [];
+            const spending = defineWorkflow({
+                subapp: "vantage",
+                name: "spending-code",
+                version: "1",
+                spendsModel: true,
+                plan: async () => {
+                    planned.push("plan");
+                    return { kind: "result", result: { ok: true } };
+                },
+                runChild: async () => null,
+                synthesize: async () => null,
+            });
+            const { service } = scheduler([], [spending]);
+            const noModel = createScheduler({
+                db: ctx.handle.db,
+                clock: ctx.clock,
+                registry: service.registry,
+                publisher: recordingPublisher(),
+                models: () => {
+                    throw new ChatConfigurationError(
+                        "This person has used their AI allowance for this workspace this month."
+                    );
+                },
+            });
+            const { runId } = await queued(service, { workflow: "spending-code" });
+            const claimToken = token();
+            await noModel.executor.claim({ runId, claimToken });
+            await noModel.executor.plan({ runId, claimToken });
+            expect(planned).toEqual([]);
+            expect((await run(service, runId))!).toMatchObject({
+                status: "failed",
+                errorCode: "model_unavailable",
+            });
+        });
+
         it("asks a code-only workflow that declares no model spend for no model", async () => {
             const quiet = defineWorkflow({
                 subapp: "vantage",

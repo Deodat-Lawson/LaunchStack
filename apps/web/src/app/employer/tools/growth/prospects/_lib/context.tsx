@@ -2,7 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { prospectsApi, type RunDto, type SegmentSummary } from "../api";
+import {
+    ProspectsApiError,
+    prospectsApi,
+    type Clarification,
+    type ClarifyingQuestionDto,
+    type RunDto,
+    type SegmentSummary,
+} from "../api";
 import { useResource } from "~/lib/tools/useResource";
 
 export interface ProspectsContextValue {
@@ -25,8 +32,17 @@ export interface ProspectsContextValue {
     runSheetOpen: boolean;
     openRunSheet: (runId?: string) => void;
     closeRunSheet: () => void;
-    /** Start a run on the selected segment, or on `segmentId` (a segment created a moment ago). */
+    /**
+     * Start a run on the selected segment, or on `segmentId` (a segment
+     * created a moment ago). A live run first asks whether anything in the
+     * segment is ambiguous; when it is, the questions open (`clarifying`)
+     * and the run starts once they are answered or skipped.
+     */
     startRun: (options?: { sample?: boolean; segmentId?: string }) => Promise<void>;
+    /** Questions waiting to be answered before a run starts, if any. */
+    clarifying: { segmentId: string; questions: ClarifyingQuestionDto[] } | null;
+    /** Start the waiting run with these answers (`[]` to skip), or `null` to cancel it. */
+    answerClarifying: (answers: Clarification[] | null) => Promise<void>;
     noteRunFinished: () => void;
     /** Remembered per browser: run with sample data instead of live providers. */
     samplePreferred: boolean;
@@ -89,11 +105,19 @@ export function ProspectsProvider({
     // sheet stay live. The sheet reads the same object.
     const [activeRunId, setActiveRunId] = useState<string | null>(null);
     const [runSheetOpen, setRunSheetOpen] = useState(false);
+    const [runFinished, setRunFinished] = useState(false);
     const runRes = useResource(
         activeRunId ? `run:${activeRunId}` : null,
         () => prospectsApi.run(activeRunId!),
-        { pollMs: activeRunId ? RUN_POLL_MS : null }
+        // A finished run does not change: stop asking.
+        { pollMs: activeRunId && !runFinished ? RUN_POLL_MS : null }
     );
+    // A new run is live until it says otherwise.
+    useEffect(() => setRunFinished(false), [activeRunId]);
+    useEffect(() => {
+        const status = runRes.data?.run.status;
+        setRunFinished(status === "completed" || status === "failed" || status === "stopped");
+    }, [runRes.data]);
     const activeRun = runRes.data?.run ?? null;
 
     // Discover a run already in progress when the segment loads (page refresh).
@@ -134,16 +158,53 @@ export function ProspectsProvider({
         }
     }, []);
 
+    const [clarifying, setClarifying] = useState<{
+        segmentId: string;
+        questions: ClarifyingQuestionDto[];
+    } | null>(null);
+    const launch = useCallback(
+        async (target: string, body: Parameters<typeof prospectsApi.startRun>[1]) => {
+            let runId: string;
+            try {
+                runId = (await prospectsApi.startRun(target, body)).run.id;
+            } catch (startError) {
+                // The segment already has a run going (one at a time): show
+                // that one instead of an error.
+                const live = liveRunOf(startError);
+                if (!live) throw startError;
+                runId = live;
+            }
+            setActiveRunId(runId);
+            setRunSheetOpen(true);
+        },
+        []
+    );
     const startRun = useCallback(
         async (options?: { sample?: boolean; segmentId?: string }) => {
             const target = options?.segmentId ?? segmentId;
             if (!target) return;
             const sample = options?.sample ?? samplePreferred;
-            const { run } = await prospectsApi.startRun(target, sample ? { sample: true } : {});
-            setActiveRunId(run.id);
-            setRunSheetOpen(true);
+            if (sample) return launch(target, { sample: true });
+            // Never in the way: no questions, or a failed ask, starts the run.
+            const { questions } = await prospectsApi
+                .clarify(target)
+                .catch(() => ({ questions: [] as ClarifyingQuestionDto[] }));
+            if (questions.length > 0) {
+                setClarifying({ segmentId: target, questions });
+                return;
+            }
+            return launch(target, {});
         },
-        [segmentId, samplePreferred]
+        [segmentId, samplePreferred, launch]
+    );
+    const answerClarifying = useCallback(
+        async (answers: Clarification[] | null) => {
+            const pending = clarifying;
+            setClarifying(null);
+            if (!pending || answers === null) return;
+            await launch(pending.segmentId, answers.length > 0 ? { clarifications: answers } : {});
+        },
+        [clarifying, launch]
     );
 
     const openRunSheet = useCallback((runId?: string) => {
@@ -171,6 +232,8 @@ export function ProspectsProvider({
             openRunSheet,
             closeRunSheet,
             startRun,
+            clarifying,
+            answerClarifying,
             noteRunFinished,
             samplePreferred,
             setSamplePreferred,
@@ -189,6 +252,8 @@ export function ProspectsProvider({
             openRunSheet,
             closeRunSheet,
             startRun,
+            clarifying,
+            answerClarifying,
             noteRunFinished,
             samplePreferred,
             setSamplePreferred,
@@ -202,4 +267,11 @@ export function useProspects(): ProspectsContextValue {
     const value = useContext(Ctx);
     if (!value) throw new Error("useProspects must be used inside ProspectsProvider");
     return value;
+}
+
+/** The run already going, when starting another was refused for it (409 `run_in_progress`). */
+function liveRunOf(error: unknown): string | null {
+    if (!(error instanceof ProspectsApiError) || error.status !== 409) return null;
+    const body = error.body as { code?: unknown; runId?: unknown } | null;
+    return body?.code === "run_in_progress" && typeof body.runId === "string" ? body.runId : null;
 }

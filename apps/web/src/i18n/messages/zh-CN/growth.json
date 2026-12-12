@@ -239,7 +239,13 @@
       "starting": "正在启动…",
       "spend": "已花费 {spent}（上限 {cap}）· {credits} 点额度",
       "background": "后台运行",
-      "running": "运行中"
+      "running": "运行中",
+      "runAgain": "再次运行",
+      "rerunFailed": "无法再次运行",
+      "results": "本次运行找到 {count, plural, other {# 家公司}}",
+      "resultsMore": "另有 {count, plural, other {# 家}} 在“公司”中",
+      "ruledOut": "已排除",
+      "ruledOutWhy": "已排除：{reason}"
     },
     "home": {
       "off": "已关闭",
@@ -499,6 +505,12 @@
       "placesTooMany": "共 {count, number} 个地点，一个细分最多 {max, number} 个。",
       "offeringTooLong": "已写 {count, number} 个字符，最多 {max, number} 个。",
       "offeringCount": "{count, number} / {max, number}"
+    },
+    "clarify": {
+      "title": "搜索之前",
+      "description": "简单回答一下，结果会更符合你的意思。建议的答案已预先选好。",
+      "skip": "跳过",
+      "run": "查找公司"
     }
   },
   "brand": {
@@ -1354,7 +1366,6 @@
       "invalidKind": "类型无效",
       "invalidLimit": "数量上限无效",
       "invalidOffset": "偏移量无效",
-      "runsCannotStop": "运行一旦进入队列就无法停止，几分钟内即可完成",
       "confirmBeforeRun": "运行前请先确认细分市场",
       "notEnoughCredits": "额度不足，无法启动运行",
       "insufficientCredits": "额度不足",
@@ -1382,7 +1393,10 @@
       "segmentKindsRequired": "每个细分市场至少需要一类买家。",
       "offeringRequired": "请说明你销售什么。",
       "notFitTooLong": "“不合适”有 {count, number} 个字符，最多 {max, number} 个。",
-      "batchFailed": "未能创建这些细分市场，因此一个都没有保留。请重试。"
+      "batchFailed": "未能创建这些细分市场，因此一个都没有保留。请重试。",
+      "runAlreadyFinished": "此次运行已经结束",
+      "invalidRerun": "无法理解这次重新运行的请求",
+      "runInProgress": "这个细分市场已有一次运行正在进行。请等它结束或将其停止后，再开始新的运行。"
     },
     "stageErrors": {
       "unknownStage": "未知阶段“{to}”。",
@@ -1592,7 +1606,14 @@
       "fitUnchecked": "{count} 个未检查",
       "caps": "{count} 个候选",
       "capsSample": "{count} 个候选 · 示例数据",
-      "capsKeyless": "{count} 个候选 · 公开来源，无需密钥"
+      "capsKeyless": "{count} 个候选 · 公开来源，无需密钥",
+      "outOfCredits": "完成 {done} 家后额度用尽",
+      "unresearched": "{count} 家无法调研",
+      "errorNeverStarted": "未能开始：没有后台进程接手这次运行。",
+      "errorStoppedResponding": "在完成前停止了响应。",
+      "errorNotQueued": "无法开始：后台进程未接受这次运行。",
+      "errorTooLong": "耗时过长，已被结束。",
+      "errorCouldNotStart": "无法开始。"
     },
     "outreach": {
       "notFound": "未找到",

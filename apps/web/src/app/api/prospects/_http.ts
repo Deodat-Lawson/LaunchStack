@@ -7,10 +7,12 @@
  */
 import { type NextResponse } from "next/server";
 
+import { RunInProgressError } from "@launchstack/pipelines/distribution/db";
+
 import { isCopy } from "~/i18n/copy";
 import type { Locale } from "~/i18n/locales";
 import { localeOfRequest, requestTranslator } from "~/i18n/server";
-import { wordCopy, wordOr } from "~/i18n/translate";
+import { translatorFor, wordCopy, wordOr } from "~/i18n/translate";
 import { requireWorkspaceContext } from "~/lib/require-workspace-context";
 import { error, handleRouteError, json } from "~/server/distribution/http";
 import { stageErrorText } from "~/server/distribution/stage-errors";
@@ -61,6 +63,12 @@ export function handleProspectsError(scope: string, err: unknown, request?: Requ
             err.status,
             wordExtra(err.extra, locale)
         );
+    if (err instanceof RunInProgressError)
+        // One run at a time per segment: answer with the one that is going.
+        return error(translatorFor(locale, "growth.server.errors")("runInProgress"), 409, {
+            code: "run_in_progress",
+            runId: err.runId,
+        });
     if (err instanceof StageTransitionError) {
         const message = stageErrorText(err, locale);
         const requirement = requirementCopy(err.code);

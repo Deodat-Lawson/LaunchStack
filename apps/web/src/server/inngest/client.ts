@@ -114,6 +114,12 @@ export type DistributionRunEvent = {
     data: DistributionRunEventData;
 };
 
+/** A person stopped a run: cancels its job (`cancelOn` on distribution-run). */
+export type DistributionRunCancelEvent = {
+    name: "distribution/run.cancel";
+    data: { runId: string };
+};
+
 export type ProposalsRunEvent = {
     name: "proposals/run.requested";
     data: ProposalRunEventData;
@@ -299,6 +305,7 @@ export type Events =
     | Microsoft365SyncEvent
     | OutlookSyncEvent
     | DistributionRunEvent
+    | DistributionRunCancelEvent
     | ProposalsRunEvent
     | ScenarioRunEvent
     | ScenarioRunV2Event

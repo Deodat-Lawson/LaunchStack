@@ -11,6 +11,7 @@ import {
 function fixture() {
     const ports: VantageTaskSweepPorts = {
         enabled: () => true,
+        exhaust: jest.fn(async () => []),
         due: jest.fn(async () => ["lost", "expired"]),
         reserve: jest.fn(async () => true),
         dispatch: jest.fn(async () => undefined),
@@ -20,7 +21,12 @@ function fixture() {
 
 test("lost and expired task wakes use the same event dispatcher", async () => {
     const ports = fixture();
-    await expect(sweepVantageTasks(ports)).resolves.toEqual({ examined: 2, dispatched: 2 });
+    await expect(sweepVantageTasks(ports)).resolves.toEqual({
+        examined: 2,
+        dispatched: 2,
+        undelivered: 0,
+        exhausted: 0,
+    });
     expect(ports.reserve).toHaveBeenNthCalledWith(1, "lost");
     expect(ports.reserve).toHaveBeenNthCalledWith(2, "expired");
     expect(ports.dispatch).toHaveBeenNthCalledWith(1, ["lost"]);
@@ -30,7 +36,12 @@ test("lost and expired task wakes use the same event dispatcher", async () => {
 test("nothing due or V2 off makes no dispatch or execution calls", async () => {
     const ports = fixture();
     ports.due = jest.fn(async () => []);
-    await expect(sweepVantageTasks(ports)).resolves.toEqual({ examined: 0, dispatched: 0 });
+    await expect(sweepVantageTasks(ports)).resolves.toEqual({
+        examined: 0,
+        dispatched: 0,
+        undelivered: 0,
+        exhausted: 0,
+    });
     expect(ports.reserve).not.toHaveBeenCalled();
     expect(ports.dispatch).not.toHaveBeenCalled();
     ports.enabled = () => false;
@@ -41,7 +52,12 @@ test("nothing due or V2 off makes no dispatch or execution calls", async () => {
 test("a concurrent claim that makes a candidate live prevents its sweep wake", async () => {
     const ports = fixture();
     ports.reserve = jest.fn(async () => false);
-    await expect(sweepVantageTasks(ports)).resolves.toEqual({ examined: 2, dispatched: 0 });
+    await expect(sweepVantageTasks(ports)).resolves.toEqual({
+        examined: 2,
+        dispatched: 0,
+        undelivered: 0,
+        exhausted: 0,
+    });
     expect(ports.dispatch).not.toHaveBeenCalled();
 });
 
@@ -52,6 +68,8 @@ test("each sweep is bounded and duplicate candidate IDs dispatch once", async ()
     expect(result).toEqual({
         examined: VANTAGE_TASK_SWEEP_LIMITS.batch,
         dispatched: VANTAGE_TASK_SWEEP_LIMITS.batch,
+        undelivered: 0,
+        exhausted: 0,
     });
     expect(ports.dispatch).toHaveBeenCalledTimes(20);
 });
@@ -62,12 +80,39 @@ test("backoff grows from one minute to sixteen minutes and remains bounded", () 
     );
 });
 
-test("failed event delivery leaves the reservation for a later sweep", async () => {
+test("a failed event delivery keeps its reservation and the rest of the batch still dispatches", async () => {
     const ports = fixture();
-    ports.dispatch = jest.fn(async () => {
-        throw new Error("delivery unavailable");
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    ports.dispatch = jest.fn(async (ids: readonly string[]) => {
+        if (ids[0] === "lost") throw new Error("delivery unavailable");
     });
-    await expect(sweepVantageTasks(ports)).rejects.toThrow("delivery unavailable");
-    expect(ports.reserve).toHaveBeenCalledTimes(1);
-    expect(ports.dispatch).toHaveBeenCalledTimes(1);
+    await expect(sweepVantageTasks(ports)).resolves.toEqual({
+        examined: 2,
+        dispatched: 1,
+        undelivered: 1,
+        exhausted: 0,
+    });
+    expect(ports.reserve).toHaveBeenCalledTimes(2);
+    expect(ports.dispatch).toHaveBeenNthCalledWith(2, ["expired"]);
+    warn.mockRestore();
+});
+
+test("exhausted tasks are failed before due work is examined", async () => {
+    const ports = fixture();
+    const order: string[] = [];
+    ports.exhaust = jest.fn(async () => {
+        order.push("exhaust");
+        return ["spent"];
+    });
+    ports.due = jest.fn(async () => {
+        order.push("due");
+        return [];
+    });
+    await expect(sweepVantageTasks(ports)).resolves.toEqual({
+        examined: 0,
+        dispatched: 0,
+        undelivered: 0,
+        exhausted: 1,
+    });
+    expect(order).toEqual(["exhaust", "due"]);
 });

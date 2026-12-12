@@ -1,3 +1,5 @@
+import { confirmsIneligibility } from "@launchstack/pipelines/accelerators/fit";
+
 import type { ProgramView, TrackerOpportunity, TrackerPriority } from "../api";
 import { hasFacet, publishedValue, type ProgramDetailsMap } from "./details";
 
@@ -234,7 +236,11 @@ export function applyVisionFilters(
     });
 }
 
-/** Only a current result confirms ineligibility; an out-of-date one may no longer hold. */
+/**
+ * Only a current result confirms ineligibility; an out-of-date one may no longer hold.
+ * The verdict must also pass the fixed rule (`confirmsIneligibility`: cited requirement,
+ * cited company evidence and a requirement graded 0), never the model's word alone.
+ */
 export function isConfirmedIneligible(view: ProgramView): boolean {
-    return view.freshness.status === "current" && view.fit?.eligibility.status === "ineligible";
+    return view.freshness.status === "current" && !!view.fit && confirmsIneligibility(view.fit);
 }

@@ -118,6 +118,81 @@ describe("social-publish", () => {
         expect(result.error).toContain("USER_REQUIRED");
     });
 
+    describe("an unconfirmed create is never retried (X and Reddit take no idempotency key)", () => {
+        const UNCONFIRMED = /did not confirm the post, so it may have gone out/;
+
+        it("X: a 5xx or a dropped connection may have posted; only a 429 is retryable", async () => {
+            process.env.TWITTER_BEARER_TOKEN = "t";
+
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(async () => new Response("Service Unavailable", { status: 503 }))
+            );
+            const outage = await publishToPlatform({ platform: "x", message: "hi" });
+            expect(outage.success).toBe(false);
+            expect(outage.retryable).toBeUndefined();
+            expect(outage.error).toMatch(UNCONFIRMED);
+
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(async () => {
+                    throw new TypeError("fetch failed");
+                })
+            );
+            const dropped = await publishToPlatform({ platform: "x", message: "hi" });
+            expect(dropped.retryable).toBeUndefined();
+            expect(dropped.error).toMatch(UNCONFIRMED);
+
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(async () => new Response("Too Many Requests", { status: 429 }))
+            );
+            const limited = await publishToPlatform({ platform: "x", message: "hi" });
+            expect(limited).toMatchObject({ success: false, retryable: true });
+            expect(limited.error).not.toMatch(UNCONFIRMED);
+        });
+
+        it("Reddit: a 5xx on submit may have posted; a failed sign-in or a 429 did not", async () => {
+            process.env.REDDIT_CLIENT_ID = "id";
+            process.env.REDDIT_CLIENT_SECRET = "secret";
+            process.env.REDDIT_USER_AGENT = "agent";
+            const token = () =>
+                new Response(JSON.stringify({ access_token: "tok", expires_in: 3600 }), {
+                    status: 200,
+                });
+            const answer = (submit: () => Response) =>
+                vi.fn(async (url: string) =>
+                    String(url).includes("access_token") ? token() : submit()
+                );
+
+            vi.stubGlobal(
+                "fetch",
+                answer(() => new Response("bad gateway", { status: 502 }))
+            );
+            const outage = await publishToPlatform({ platform: "reddit", message: "post" });
+            expect(outage.success).toBe(false);
+            expect(outage.retryable).toBeUndefined();
+            expect(outage.error).toMatch(UNCONFIRMED);
+
+            vi.stubGlobal(
+                "fetch",
+                answer(() => new Response("slow down", { status: 429 }))
+            );
+            const limited = await publishToPlatform({ platform: "reddit", message: "post" });
+            expect(limited).toMatchObject({ success: false, retryable: true });
+
+            // The token request fails before anything is submitted: safe to retry.
+            resetRedditToken();
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(async () => new Response("down", { status: 503 }))
+            );
+            const signIn = await publishToPlatform({ platform: "reddit", message: "post" });
+            expect(signIn).toMatchObject({ success: false, retryable: true });
+            expect(signIn.error).not.toMatch(UNCONFIRMED);
+        });
+    });
+
     describe("publish targets", () => {
         interface Call {
             url: string;

@@ -33,6 +33,8 @@ describe("defineWorkflow", () => {
         ["a name with spaces", { name: "weekly agenda" }],
         ["no version", { version: " " }],
         ["a very long version", { version: "v".repeat(65) }],
+        ["a queued expiry under a minute", { queuedExpiryMs: 30_000 }],
+        ["a queued expiry that is not a number", { queuedExpiryMs: Number.NaN }],
         ["no system prompt", { agent: { prompts: { system: "  " } } }],
         [
             "two skills with one id",

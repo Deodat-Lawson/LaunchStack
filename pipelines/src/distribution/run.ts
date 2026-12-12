@@ -46,7 +46,13 @@ import { mapInPool } from "./pool";
 import { withoutContactDetails } from "./redact";
 import { makeDossierCreationKey, makeDossierFilename, renderDossierMarkdown } from "./render";
 import { bestTerritoryFit, placeLabel, territoryOfListing } from "./locate";
-import { buildRationaleInput, computeFit, deriveRiskFlags, templateRationale } from "./score";
+import {
+    buildRationaleInput,
+    computeFit,
+    deriveRiskFlags,
+    FIT_NOT_CHECKED_FLAG,
+    templateRationale,
+} from "./score";
 import {
     buyerBrief,
     judgeQuestionFor,
@@ -902,6 +908,8 @@ export interface EnrichCandidateResult {
     published: boolean;
     usage: ChatTokenUsage;
     creditsDebited: number;
+    /** The fit check after research gave no verdict on the company (or failed): it is not a confirmed fit. */
+    fitUnchecked?: boolean;
 }
 
 /**
@@ -1186,34 +1194,48 @@ export async function enrichCandidate(
     // For a `companies` list, the check's reason for a yes ("Snap: Santa
     // Monica tech company, market value about $15B") is the best rationale.
     let matchReason: string | null = null;
+    // No verdict after research (none came back, twice, or the call failed):
+    // the company was not checked, so it is not a confirmed fit. It is flagged
+    // on its card and counted in the run's summary.
+    let fitUnchecked = false;
+    let answered = false;
     if (ports.judgeFit) {
         try {
-            const verdicts = await ports.judgeFit({
-                question: judgeQuestionFor(program),
-                brief: buyerBrief(program, [relationship.kind], args.profile),
-                where: askedTerritories.map(placeLabel).join("; "),
-                seller: args.profile,
-                candidates: [
-                    {
-                        id: org.id,
-                        name: org.name,
-                        // Without email addresses and phone numbers: they say
-                        // nothing about fit, and on a small company's site
-                        // they are often one person's.
-                        text: companyText({
-                            name: withoutContactDetails(org.name),
-                            description: withoutContactDetails(org.description ?? ""),
-                            extra: [
-                                dossier?.summary ?? "",
-                                ...(dossier?.risks.map(r => r.risk) ?? []),
-                                ...evidence.slice(0, 20).map(e => e.claim),
-                            ].map(withoutContactDetails),
-                        }),
-                    },
-                ],
-            });
-            const verdict = verdicts.get(org.id);
-            if (verdict && !verdict.fit) {
+            const judgeFit = ports.judgeFit;
+            const ask = () =>
+                judgeFit({
+                    question: judgeQuestionFor(program),
+                    brief: buyerBrief(program, [relationship.kind], args.profile),
+                    where: askedTerritories.map(placeLabel).join("; "),
+                    seller: args.profile,
+                    candidates: [
+                        {
+                            id: org.id,
+                            name: org.name,
+                            // Without email addresses and phone numbers: they say
+                            // nothing about fit, and on a small company's site
+                            // they are often one person's.
+                            text: companyText({
+                                name: withoutContactDetails(org.name),
+                                description: withoutContactDetails(org.description ?? ""),
+                                extra: [
+                                    dossier?.summary ?? "",
+                                    ...(dossier?.risks.map(r => r.risk) ?? []),
+                                    ...evidence.slice(0, 20).map(e => e.claim),
+                                ].map(withoutContactDetails),
+                            }),
+                        },
+                    ],
+                });
+            // An answer without this company's id is asked once more.
+            const verdict = (await ask()).get(org.id) ?? (await ask()).get(org.id);
+            answered = verdict !== undefined;
+            if (!verdict) {
+                fitUnchecked = true;
+                console.warn(
+                    `${LOG_PREFIX} fit check after research gave no verdict on ${org.name}`
+                );
+            } else if (!verdict.fit) {
                 rejectedBecause = verdict.reason;
                 console.info(`${LOG_PREFIX} research ruled out ${org.name}: ${verdict.reason}`);
             } else if (verdict?.fit && program.intent === "companies") {
@@ -1261,6 +1283,9 @@ export async function enrichCandidate(
                         )
                     );
         } catch (error) {
+            // Only the asking decides: keeping a verdict that came back
+            // cannot undo it (that failure is caught where it is kept).
+            if (!answered) fitUnchecked = true;
             console.warn(`${LOG_PREFIX} fit check after research failed for ${org.name}:`, error);
         }
     }
@@ -1284,6 +1309,8 @@ export async function enrichCandidate(
         evidenceCount: evidence.length,
         budgetExhausted: agentResult.outcome.status === "budget_exhausted",
     });
+    // Not a confirmed fit: the check after research gave no verdict.
+    if (fitUnchecked) riskFlags.push(FIT_NOT_CHECKED_FLAG);
     if (agentResult.outcome.status === "gate_failed")
         riskFlags.unshift("dossier failed grounding validation");
     if (screening.status === "flagged")
@@ -1447,6 +1474,7 @@ export async function enrichCandidate(
         published,
         usage: agentResult.usage,
         creditsDebited,
+        ...(fitUnchecked ? { fitUnchecked: true } : {}),
     };
 }
 
@@ -1471,6 +1499,7 @@ export async function finalizeRun(
         }),
         { input: 0, output: 0, total: 0 }
     );
+    const fitUnchecked = enriched.filter(e => e.fitUnchecked).length;
     const summary: RunSummary = {
         sources: prepared.sources,
         mentions: prepared.mentions,
@@ -1484,9 +1513,11 @@ export async function finalizeRun(
         screened: enriched.filter(e => e.screened).length,
         flagged: enriched.filter(e => e.flagged).length,
         published: enriched.filter(e => e.published).length,
+        ...(fitUnchecked > 0 ? { fitUncheckedAfterResearch: fitUnchecked } : {}),
         degraded:
             prepared.sources.some(s => s.status === "degraded" || s.status === "failed") ||
-            prepared.warnings.length > 0,
+            prepared.warnings.length > 0 ||
+            fitUnchecked > 0,
         warnings: prepared.warnings,
         tokens,
         wallMs: Date.now() - startedAt.getTime(),

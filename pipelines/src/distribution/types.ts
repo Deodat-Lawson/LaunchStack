@@ -411,8 +411,9 @@ export interface FitCheckSummary {
     /** Verdicts known before the first round: earlier runs' and people's decisions. */
     startedFrom: number;
     /**
-     * The check broke off on an error before the shortlist was full: the
-     * places it left open went to the next companies down the ranking, unchecked.
+     * The check broke off before the shortlist was full, on an error or on an
+     * answer that left companies without a verdict: the places it left open
+     * went to the next companies down the ranking, unchecked.
      */
     incomplete?: boolean;
 }
@@ -429,6 +430,12 @@ export interface RunSummary {
     screened: number;
     flagged: number;
     published: number;
+    /**
+     * Profiled companies the fit check after research gave no verdict on (or
+     * failed for): they stay on the list unconfirmed, flagged on their cards.
+     * Absent when there were none.
+     */
+    fitUncheckedAfterResearch?: number;
     degraded: boolean;
     warnings: string[];
     tokens: { input: number; output: number; total: number };

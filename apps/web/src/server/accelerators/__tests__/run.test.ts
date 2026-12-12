@@ -113,10 +113,23 @@ beforeEach(() => {
     );
 });
 
+/** A batch outcome with nothing unavailable or removed. */
+const batch = (scored: string[], notAssessed: string[] = []) => ({
+    scored,
+    notAssessed,
+    unavailable: [],
+    removed: [],
+});
+
 /** A model answer: sector rated with evidence, everything else unknown. */
 function modelAnswer(sector: { sourceIds: string[]; companyEvidenceIds: string[] }) {
     return {
-        eligibility: { status: "unknown", note: "Incorporation is not stated." },
+        eligibility: {
+            note: "Incorporation is not stated.",
+            sourceIds: [],
+            companyEvidenceIds: [],
+            status: "unknown",
+        },
         dimensions: Object.fromEntries(
             FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
                 key,
@@ -137,6 +150,23 @@ const goodAnswer = () =>
 
 type Answer = (programId: string) => unknown;
 
+/**
+ * The model sees evidence IDs scoped to their Program ("<programId>:<id>"); tests write
+ * the catalogue's own IDs and this scopes every `sourceIds` entry as the model would.
+ */
+function scoped(programId: string, value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(item => scoped(programId, item));
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(
+        Object.entries(value).map(([key, child]) => [
+            key,
+            key === "sourceIds" && Array.isArray(child)
+                ? child.map(id => `${programId}:${String(id)}`)
+                : scoped(programId, child),
+        ])
+    );
+}
+
 /** Answers every Program the payload names; the schema check is the real one. */
 function answering(answer: Answer = goodAnswer, overrides: Partial<ScoreBatchDeps> = {}) {
     const structured = jest.fn(
@@ -149,7 +179,9 @@ function answering(answer: Answer = goodAnswer, overrides: Partial<ScoreBatchDep
             const { programs } = JSON.parse(user) as { programs: { id: string }[] };
             return {
                 result: schema.parse({
-                    assessments: Object.fromEntries(programs.map(({ id }) => [id, answer(id)])),
+                    assessments: Object.fromEntries(
+                        programs.map(({ id }) => [id, scoped(id, answer(id))])
+                    ),
                 }),
                 modelId: "fixture",
             };
@@ -184,7 +216,10 @@ it("asks the accelerator stage for every dimension except portfolio", async () =
     const schema = structured.mock.calls[0]![1] as { parse(v: unknown): unknown };
     const withPortfolio = goodAnswer() as { dimensions: Record<string, unknown> };
     withPortfolio.dimensions.portfolio = withPortfolio.dimensions.stage;
-    expect(() => schema.parse({ assessments: { [program.id]: withPortfolio } })).toThrow();
+    // One Program's invalid answer reads as no answer, not a failed batch.
+    expect(schema.parse({ assessments: { [program.id]: withPortfolio } })).toEqual({
+        assessments: { [program.id]: null },
+    });
 });
 
 it("completes the assessment by rubric rule and saves the batch under the current rubric", async () => {
@@ -196,10 +231,7 @@ it("completes the assessment by rubric rule and saves the batch under the curren
             return Promise.resolve({ supported: false });
         },
     });
-    expect(await scoreProgramBatch(COMPANY, [program.id], deps)).toEqual({
-        scored: [program.id],
-        notAssessed: [],
-    });
+    expect(await scoreProgramBatch(COMPANY, [program.id], deps)).toEqual(batch([program.id]));
     expect(asked).toEqual([program.id]);
     expect(mockProfile).toHaveBeenCalledWith(COMPANY, SHARED_SCOPE);
     expect(mockSave).toHaveBeenCalledTimes(1);
@@ -212,7 +244,11 @@ it("completes the assessment by rubric rule and saves the batch under the curren
             programHash: fitInputHash(hashValue(program), undefined),
             assessment: expect.objectContaining({
                 rubricVersion: FIT_RUBRIC_VERSION,
-                eligibility: { status: "unknown", note: "Incorporation is not stated." },
+                eligibility: {
+                    status: "unknown",
+                    note: "Incorporation is not stated.",
+                    evidence: { sourceIds: [], companyEvidenceIds: [] },
+                },
             }),
         },
     ]);
@@ -297,11 +333,10 @@ it("looks up past companies before any model call, so an embedding outage costs 
 it("grades the batch in one call and saves only its own Programs", async () => {
     mockCatalogue.mockResolvedValue(catalogueOf(["alpha", "beta", "gamma"]));
     const { deps, structured } = answering();
-    expect(await scoreProgramBatch(COMPANY, ["gamma", "alpha"], deps)).toEqual({
-        scored: ["alpha", "gamma"],
-        notAssessed: [],
-    });
-    expect(mockCatalogueByIds).toHaveBeenCalledWith(["gamma", "alpha"]);
+    expect(await scoreProgramBatch(COMPANY, ["gamma", "alpha"], deps)).toEqual(
+        batch(["alpha", "gamma"])
+    );
+    expect(mockCatalogueByIds).toHaveBeenCalledWith(["alpha", "gamma"]);
     expect(structured).toHaveBeenCalledTimes(1);
     expect(payloadIds(structured.mock.calls[0] as unknown[])).toEqual(["alpha", "gamma"]);
     expect(structured.mock.calls[0]![3]).not.toContain('"beta"');
@@ -312,23 +347,20 @@ it("grades the batch in one call and saves only its own Programs", async () => {
     ]);
 });
 
-it("leaves a Program the model cannot assess validly out, keeping its previous result", async () => {
+it("leaves a Program graded without evidence out, keeping its previous result and the rest of the batch", async () => {
     mockCatalogue.mockResolvedValue(catalogueOf(["alpha", "beta", "gamma"]));
     const { deps, structured } = answering(id =>
         id === "beta"
             ? modelAnswer({ sourceIds: [program.sources[0]!.id], companyEvidenceIds: [] })
             : goodAnswer()
     );
-    expect(await scoreProgramBatch(COMPANY, ["alpha", "beta", "gamma"], deps)).toEqual({
-        scored: ["alpha", "gamma"],
-        notAssessed: ["beta"],
-    });
-    // One failed batch call, then each Program alone.
+    expect(await scoreProgramBatch(COMPANY, ["alpha", "beta", "gamma"], deps)).toEqual(
+        batch(["alpha", "gamma"], ["beta"])
+    );
+    // Citations are checked in code: the uncited grade is unknown, and the answer
+    // is left with no grade at all. No Program is asked again.
     expect(structured.mock.calls.map(call => payloadIds(call as unknown[]))).toEqual([
         ["alpha", "beta", "gamma"],
-        ["alpha"],
-        ["beta"],
-        ["gamma"],
     ]);
     const [, , results] = mockSave.mock.calls[0]!;
     expect(results.map((result: { programId: string }) => result.programId)).toEqual([
@@ -352,10 +384,7 @@ it.each([
     ],
 ])("saves nothing for a Program answered with %s", async (_label, answer) => {
     const { deps } = answering(answer);
-    expect(await scoreProgramBatch(COMPANY, [program.id], deps)).toEqual({
-        scored: [],
-        notAssessed: [program.id],
-    });
+    expect(await scoreProgramBatch(COMPANY, [program.id], deps)).toEqual(batch([], [program.id]));
     expect(mockSave).not.toHaveBeenCalled();
 });
 
@@ -435,10 +464,10 @@ it("counts as scored only the Programs actually written, not those a newer run k
     mockCatalogue.mockResolvedValue(catalogueOf(["alpha", "beta", "gamma"]));
     mockSave.mockResolvedValueOnce(["alpha", "gamma"]);
     const { deps } = answering();
-    expect(await scoreProgramBatch(COMPANY, ["alpha", "beta", "gamma"], deps)).toEqual({
-        scored: ["alpha", "gamma"],
-        notAssessed: [],
-    });
+    // beta is in no list: a newer run's result is kept, like a Program not reached.
+    expect(await scoreProgramBatch(COMPANY, ["alpha", "beta", "gamma"], deps)).toEqual(
+        batch(["alpha", "gamma"])
+    );
     const [, , results] = mockSave.mock.calls[0]!;
     expect(results).toHaveLength(3);
 });
@@ -460,7 +489,6 @@ it.each([
     ["no selection", undefined],
     ["an empty selection", []],
     ["a duplicate", ["abovea-startup-accelerator", "abovea-startup-accelerator"]],
-    ["an unknown Program", ["abovea-startup-accelerator", "not-in-catalogue"]],
     ["too many Programs", Array.from({ length: MAX_PROGRAMS_PER_RUN + 1 }, (_, i) => `p-${i}`)],
 ])("rejects %s before asking the model", async (_label, programIds) => {
     const { deps, structured } = answering();
@@ -542,10 +570,13 @@ it("sends structured dossier facts and lets the model cite their evidence", asyn
     expect(sent.programs[0]!.facts).toMatchObject({
         location: { value: "Berlin" },
         sectors: { value: ["AI"] },
-        deal: { summary: { value: "$150k for 5%", evidenceIds: ["check-deal-1"] } },
+        deal: {
+            summary: { value: "$150k for 5%", evidenceIds: [`${program.id}:check-deal-1`] },
+        },
         tags: [{ facet: "sector", label: "AI" }],
     });
-    expect(sent.programs[0]!.evidence.map(item => item.id)).toEqual(["check-deal-1"]);
+    // Scoped to the Program in the prompt, stored under the catalogue's own ID.
+    expect(sent.programs[0]!.evidence.map(item => item.id)).toEqual([`${program.id}:check-deal-1`]);
     const [, , results] = mockSave.mock.calls[0]!;
     expect(results[0].assessment.dimensions.sector.evidence.sourceIds).toEqual(["check-deal-1"]);
     // The dossier it was graded from is part of the saved hash.

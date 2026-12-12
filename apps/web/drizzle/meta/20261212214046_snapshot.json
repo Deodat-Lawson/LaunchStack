@@ -1,6 +1,6 @@
 {
-  "id": "a814e7f7-a96e-4d5b-82fc-e1f12196d499",
-  "prevId": "21078549-05dc-40e3-8d25-1daa4017a0fc",
+  "id": "d0e85526-cd69-49a2-a56b-3c51a63d3aa6",
+  "prevId": "35433eae-1ff6-464b-9832-c450949b0499",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7785,6 +7785,34 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "token_tx_debit_once_unique": {
+          "name": "token_tx_debit_once_unique",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "service",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reference_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"pdr_ai_v2_token_transactions\".\"type\" = 'debit' AND \"pdr_ai_v2_token_transactions\".\"reference_id\" IS NOT NULL AND \"pdr_ai_v2_token_transactions\".\"service\" = 'distribution_research'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -13537,6 +13565,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "phase_attempts": {
+          "name": "phase_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
@@ -18000,6 +18035,188 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.pdr_ai_v2_distribution_run_results": {
+      "name": "pdr_ai_v2_distribution_run_results",
+      "schema": "",
+      "columns": {
+        "run_id": {
+          "name": "run_id",
+          "type": "varchar(256)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "relationship_id": {
+          "name": "relationship_id",
+          "type": "varchar(256)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "varchar(256)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fit_score": {
+          "name": "fit_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fit_breakdown": {
+          "name": "fit_breakdown",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rationale": {
+          "name": "rationale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "distribution_run_results_run_relationship_unique": {
+          "name": "distribution_run_results_run_relationship_unique",
+          "columns": [
+            {
+              "expression": "run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "relationship_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "distribution_run_results_company_idx": {
+          "name": "distribution_run_results_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "distribution_run_results_relationship_idx": {
+          "name": "distribution_run_results_relationship_idx",
+          "columns": [
+            {
+              "expression": "relationship_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "distribution_run_results_org_idx": {
+          "name": "distribution_run_results_org_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pdr_ai_v2_distribution_run_results_run_id_pdr_ai_v2_distribution_runs_id_fk": {
+          "name": "pdr_ai_v2_distribution_run_results_run_id_pdr_ai_v2_distribution_runs_id_fk",
+          "tableFrom": "pdr_ai_v2_distribution_run_results",
+          "tableTo": "pdr_ai_v2_distribution_runs",
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pdr_ai_v2_distribution_run_results_relationship_id_pdr_ai_v2_partner_relationships_id_fk": {
+          "name": "pdr_ai_v2_distribution_run_results_relationship_id_pdr_ai_v2_partner_relationships_id_fk",
+          "tableFrom": "pdr_ai_v2_distribution_run_results",
+          "tableTo": "pdr_ai_v2_partner_relationships",
+          "columnsFrom": [
+            "relationship_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pdr_ai_v2_distribution_run_results_company_id_pdr_ai_v2_company_id_fk": {
+          "name": "pdr_ai_v2_distribution_run_results_company_id_pdr_ai_v2_company_id_fk",
+          "tableFrom": "pdr_ai_v2_distribution_run_results",
+          "tableTo": "pdr_ai_v2_company",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pdr_ai_v2_distribution_run_results_org_id_pdr_ai_v2_partner_orgs_id_fk": {
+          "name": "pdr_ai_v2_distribution_run_results_org_id_pdr_ai_v2_partner_orgs_id_fk",
+          "tableFrom": "pdr_ai_v2_distribution_run_results",
+          "tableTo": "pdr_ai_v2_partner_orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.pdr_ai_v2_distribution_runs": {
       "name": "pdr_ai_v2_distribution_runs",
       "schema": "",
@@ -18094,6 +18311,18 @@
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input": {
+          "name": "input",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end_reason": {
+          "name": "end_reason",
+          "type": "varchar(32)",
           "primaryKey": false,
           "notNull": false
         }
@@ -18877,6 +19106,18 @@
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "researched_at": {
+          "name": "researched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "researched_for": {
+          "name": "researched_for",
+          "type": "varchar(64)",
           "primaryKey": false,
           "notNull": false
         }
@@ -20464,6 +20705,31 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'grant'"
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cycle_id": {
+          "name": "cycle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "form_hash": {
+          "name": "form_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -20508,6 +20774,34 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "proposal_applications_accelerator_company_cycle_unique": {
+          "name": "proposal_applications_accelerator_company_cycle_unique",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "program_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cycle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"pdr_ai_v2_proposal_applications\".\"kind\" = 'accelerator'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -20536,12 +20830,34 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "pdr_ai_v2_proposal_applications_program_id_pdr_ai_v2_accelerator_programs_id_fk": {
+          "name": "pdr_ai_v2_proposal_applications_program_id_pdr_ai_v2_accelerator_programs_id_fk",
+          "tableFrom": "pdr_ai_v2_proposal_applications",
+          "tableTo": "pdr_ai_v2_accelerator_programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "proposal_applications_kind_check": {
+          "name": "proposal_applications_kind_check",
+          "value": "\"pdr_ai_v2_proposal_applications\".\"kind\" in ('grant', 'accelerator')"
+        },
+        "proposal_applications_program_check": {
+          "name": "proposal_applications_program_check",
+          "value": "(\n            (\"pdr_ai_v2_proposal_applications\".\"kind\" = 'grant' and \"pdr_ai_v2_proposal_applications\".\"program_id\" is null and \"pdr_ai_v2_proposal_applications\".\"cycle_id\" is null and \"pdr_ai_v2_proposal_applications\".\"form_hash\" is null)\n            or (\"pdr_ai_v2_proposal_applications\".\"kind\" = 'accelerator' and \"pdr_ai_v2_proposal_applications\".\"program_id\" is not null and \"pdr_ai_v2_proposal_applications\".\"cycle_id\" is not null and \"pdr_ai_v2_proposal_applications\".\"form_hash\" is not null)\n        )"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.pdr_ai_v2_proposal_library_items": {
@@ -20994,6 +21310,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -21179,6 +21501,19 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "form_field": {
+          "name": "form_field",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
@@ -21250,7 +21585,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "proposal_sections_revision_check": {
+          "name": "proposal_sections_revision_check",
+          "value": "\"pdr_ai_v2_proposal_sections\".\"revision\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.pdr_ai_v2_scenario_actor_contexts": {
@@ -24222,6 +24562,438 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.pdr_ai_v2_accelerator_application_responses": {
+      "name": "pdr_ai_v2_accelerator_application_responses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(160)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response": {
+          "name": "response",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "collected_at": {
+          "name": "collected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "accelerator_applications_company_idx": {
+          "name": "accelerator_applications_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pdr_ai_v2_accelerator_application_responses_program_id_pdr_ai_v2_accelerator_programs_id_fk": {
+          "name": "pdr_ai_v2_accelerator_application_responses_program_id_pdr_ai_v2_accelerator_programs_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_application_responses",
+          "tableTo": "pdr_ai_v2_accelerator_programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pdr_ai_v2_accelerator_application_responses_company_id_pdr_ai_v2_accelerator_portfolio_companies_id_fk": {
+          "name": "pdr_ai_v2_accelerator_application_responses_company_id_pdr_ai_v2_accelerator_portfolio_companies_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_application_responses",
+          "tableTo": "pdr_ai_v2_accelerator_portfolio_companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pdr_ai_v2_accelerator_company_matches": {
+      "name": "pdr_ai_v2_accelerator_company_matches",
+      "schema": "",
+      "columns": {
+        "company_id": {
+          "name": "company_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assessment": {
+          "name": "assessment",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_hash": {
+          "name": "profile_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_hash": {
+          "name": "program_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rubric_version": {
+          "name": "rubric_version",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "accelerator_matches_company_program_unique": {
+          "name": "accelerator_matches_company_program_unique",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "program_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pdr_ai_v2_accelerator_company_matches_company_id_pdr_ai_v2_company_id_fk": {
+          "name": "pdr_ai_v2_accelerator_company_matches_company_id_pdr_ai_v2_company_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_company_matches",
+          "tableTo": "pdr_ai_v2_company",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pdr_ai_v2_accelerator_company_matches_program_id_pdr_ai_v2_accelerator_programs_id_fk": {
+          "name": "pdr_ai_v2_accelerator_company_matches_program_id_pdr_ai_v2_accelerator_programs_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_company_matches",
+          "tableTo": "pdr_ai_v2_accelerator_programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pdr_ai_v2_accelerator_portfolio_companies": {
+      "name": "pdr_ai_v2_accelerator_portfolio_companies",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(160)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company": {
+          "name": "company",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch_starts_on": {
+          "name": "batch_starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "embedding": {
+          "name": "embedding",
+          "type": "vector(1536)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "embedding_hash": {
+          "name": "embedding_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "collected_at": {
+          "name": "collected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "accelerator_portfolio_program_idx": {
+          "name": "accelerator_portfolio_program_idx",
+          "columns": [
+            {
+              "expression": "program_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "batch_starts_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pdr_ai_v2_accelerator_portfolio_companies_program_id_pdr_ai_v2_accelerator_programs_id_fk": {
+          "name": "pdr_ai_v2_accelerator_portfolio_companies_program_id_pdr_ai_v2_accelerator_programs_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_portfolio_companies",
+          "tableTo": "pdr_ai_v2_accelerator_programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pdr_ai_v2_accelerator_profile_embeddings": {
+      "name": "pdr_ai_v2_accelerator_profile_embeddings",
+      "schema": "",
+      "columns": {
+        "company_id": {
+          "name": "company_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_hash": {
+          "name": "profile_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "varchar(256)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "embedding": {
+          "name": "embedding",
+          "type": "vector(1536)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pdr_ai_v2_accelerator_profile_embeddings_company_id_pdr_ai_v2_company_id_fk": {
+          "name": "pdr_ai_v2_accelerator_profile_embeddings_company_id_pdr_ai_v2_company_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_profile_embeddings",
+          "tableTo": "pdr_ai_v2_company",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pdr_ai_v2_accelerator_profile_embeddings_company_id_profile_hash_model_pk": {
+          "name": "pdr_ai_v2_accelerator_profile_embeddings_company_id_profile_hash_model_pk",
+          "columns": [
+            "company_id",
+            "profile_hash",
+            "model"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pdr_ai_v2_accelerator_program_intelligence": {
+      "name": "pdr_ai_v2_accelerator_program_intelligence",
+      "schema": "",
+      "columns": {
+        "program_id": {
+          "name": "program_id",
+          "type": "varchar(64)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "dossier": {
+          "name": "dossier",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pdr_ai_v2_accelerator_program_intelligence_program_id_pdr_ai_v2_accelerator_programs_id_fk": {
+          "name": "pdr_ai_v2_accelerator_program_intelligence_program_id_pdr_ai_v2_accelerator_programs_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_program_intelligence",
+          "tableTo": "pdr_ai_v2_accelerator_programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.pdr_ai_v2_accelerator_programs": {
       "name": "pdr_ai_v2_accelerator_programs",
       "schema": "",
@@ -24260,6 +25032,306 @@
       },
       "indexes": {},
       "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pdr_ai_v2_accelerator_tracker_opportunities": {
+      "name": "pdr_ai_v2_accelerator_tracker_opportunities",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cycle_id": {
+          "name": "cycle_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "priority": {
+          "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'medium'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'shortlisted'"
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "submitted_on": {
+          "name": "submitted_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_action": {
+          "name": "next_action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "planned_deadline": {
+          "name": "planned_deadline",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "planned_deadline_on": {
+          "name": "planned_deadline_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "accelerator_tracker_company_program_cycle_unique": {
+          "name": "accelerator_tracker_company_program_cycle_unique",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "program_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cycle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"pdr_ai_v2_accelerator_tracker_opportunities\".\"cycle_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "accelerator_tracker_company_program_only_unique": {
+          "name": "accelerator_tracker_company_program_only_unique",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "program_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"pdr_ai_v2_accelerator_tracker_opportunities\".\"cycle_id\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pdr_ai_v2_accelerator_tracker_opportunities_company_id_pdr_ai_v2_company_id_fk": {
+          "name": "pdr_ai_v2_accelerator_tracker_opportunities_company_id_pdr_ai_v2_company_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_tracker_opportunities",
+          "tableTo": "pdr_ai_v2_company",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pdr_ai_v2_accelerator_tracker_opportunities_program_id_pdr_ai_v2_accelerator_programs_id_fk": {
+          "name": "pdr_ai_v2_accelerator_tracker_opportunities_program_id_pdr_ai_v2_accelerator_programs_id_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_tracker_opportunities",
+          "tableTo": "pdr_ai_v2_accelerator_programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "accelerator_tracker_id_company_unique": {
+          "name": "accelerator_tracker_id_company_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "company_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pdr_ai_v2_accelerator_tracker_tasks": {
+      "name": "pdr_ai_v2_accelerator_tracker_tasks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opportunity_id": {
+          "name": "opportunity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "priority": {
+          "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'medium'"
+        },
+        "done": {
+          "name": "done",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "accelerator_tracker_tasks_company_opportunity_idx": {
+          "name": "accelerator_tracker_tasks_company_opportunity_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "opportunity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "accelerator_tracker_tasks_opportunity_company_fk": {
+          "name": "accelerator_tracker_tasks_opportunity_company_fk",
+          "tableFrom": "pdr_ai_v2_accelerator_tracker_tasks",
+          "tableTo": "pdr_ai_v2_accelerator_tracker_opportunities",
+          "columnsFrom": [
+            "opportunity_id",
+            "company_id"
+          ],
+          "columnsTo": [
+            "id",
+            "company_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -24805,12 +25877,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "estimate_metered_at": {
-          "name": "estimate_metered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "recovery_slot": {
           "name": "recovery_slot",
           "type": "integer",
@@ -24850,6 +25916,12 @@
         "task_turn": {
           "name": "task_turn",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estimate_metered_at": {
+          "name": "estimate_metered_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

@@ -92,9 +92,6 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         outcome: jsonb("outcome"),
         startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
         settledAt: timestamp("settled_at", { withTimezone: true }),
-        /** When an expired run's unsettled attempt was metered at an estimate; a late
-         * settlement still journals its outcome but does not meter a second time. */
-        estimateMeteredAt: timestamp("estimate_metered_at", { withTimezone: true }),
         recoverySlot: integer("recovery_slot"),
         recoveryStep: jsonb("recovery_step"),
         reservedMaximumUsd: numeric("reserved_maximum_usd", { precision: 18, scale: 8 }),
@@ -102,6 +99,9 @@ export const vantageWeeklyReviewProviderAttempts = pgTable(
         taskClaimToken: uuid("task_claim_token"),
         taskAttemptId: uuid("task_attempt_id"),
         taskTurn: integer("task_turn"),
+        /** When an expired run's unsettled attempt was metered at an estimate; a late
+         * settlement still journals its outcome but does not meter a second time. */
+        estimateMeteredAt: timestamp("estimate_metered_at", { withTimezone: true }),
     },
     t => ({
         history: index("vantage_review_provider_attempt_run").on(

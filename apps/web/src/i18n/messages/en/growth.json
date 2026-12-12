@@ -1456,6 +1456,7 @@
       "riskNoEvidence": "Risk: no evidence recorded",
       "riskThinEvidence": "Risk: thin evidence",
       "riskBudget": "Risk: research budget exhausted",
+      "riskFitUnchecked": "Risk: the fit check after research gave no verdict, so this company is not confirmed as a fit",
       "riskRole": "Risk: role not confirmed",
       "screeningFlagged": "Risk: compliance screening flagged {names} (advisory).",
       "screeningFlaggedMatch": "Risk: compliance screening flagged a match (advisory)."
@@ -1566,6 +1567,7 @@
         "sources": "Sources",
         "shortlist": "Shortlist",
         "fitCheck": "Fit check",
+        "fitAfterResearch": "Fit check after research",
         "profiles": "Profiles",
         "people": "People"
       },
@@ -1583,6 +1585,7 @@
       "fitNotRun": "could not run",
       "fitStartedFrom": "{count, plural, one {# earlier verdict} other {# earlier verdicts}}",
       "failedGrounding": "{count} failed grounding",
+      "fitUnchecked": "{count} not checked",
       "caps": "{count} candidates",
       "capsSample": "{count} candidates · sample data",
       "capsKeyless": "{count} candidates · public sources, no keys"

@@ -1456,6 +1456,7 @@
       "riskNoEvidence": "风险：未记录证据",
       "riskThinEvidence": "风险：证据不足",
       "riskBudget": "风险：研究预算已用尽",
+      "riskFitUnchecked": "风险：研究后的匹配度检查未给出结论，该公司尚未确认匹配",
       "riskRole": "风险：角色未确认",
       "screeningFlagged": "风险：合规筛查标记了 {names}（仅供参考）。",
       "screeningFlaggedMatch": "风险：合规筛查发现了一个匹配项（仅供参考）。"
@@ -1566,6 +1567,7 @@
         "sources": "来源",
         "shortlist": "入围名单",
         "fitCheck": "匹配度检查",
+        "fitAfterResearch": "研究后的匹配度检查",
         "profiles": "画像",
         "people": "联系人"
       },
@@ -1583,6 +1585,7 @@
       "fitNotRun": "未能运行",
       "fitStartedFrom": "此前 {count} 条判断",
       "failedGrounding": "{count} 个未通过依据核验",
+      "fitUnchecked": "{count} 个未检查",
       "caps": "{count} 个候选",
       "capsSample": "{count} 个候选 · 示例数据",
       "capsKeyless": "{count} 个候选 · 公开来源，无需密钥"

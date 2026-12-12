@@ -341,3 +341,9 @@ export function templateRationale(args: {
 }
 
 export const FIT_WEIGHTS = WEIGHTS;
+
+/**
+ * The risk flag on a company the fit check after research gave no verdict on
+ * (or failed for): it stays on the list, but is not confirmed as a fit.
+ */
+export const FIT_NOT_CHECKED_FLAG = "fit not checked after research";

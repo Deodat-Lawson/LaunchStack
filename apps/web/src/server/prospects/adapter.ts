@@ -334,6 +334,8 @@ const RISK_COPY: Record<string, Copy> = {
     "thin evidence": copy("growth.server.claims.riskThinEvidence"),
     "research budget exhausted": copy("growth.server.claims.riskBudget"),
     "role not confirmed": copy("growth.server.claims.riskRole"),
+    // FIT_NOT_CHECKED_FLAG in the pipeline's run.ts.
+    "fit not checked after research": copy("growth.server.claims.riskFitUnchecked"),
 };
 
 function riskCopy(flag: string): Copy {
@@ -1301,6 +1303,25 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
         {
             id: "profiles",
             label: "Profiles",
+            // Profiled companies the fit check after research gave no verdict
+            // on: on the list, but not confirmed as a fit.
+            ...(summary?.fitUncheckedAfterResearch
+                ? {
+                      children: [
+                          {
+                              id: "fit-after-research",
+                              label: "Fit check after research",
+                              detail: `${summary.fitUncheckedAfterResearch} not checked`,
+                              status: "failed" as const,
+                              right: null,
+                              labelCopy: stepLabel("fitAfterResearch"),
+                              detailCopy: copy("growth.server.runs.fitUnchecked", {
+                                  count: n(summary.fitUncheckedAfterResearch),
+                              }),
+                          },
+                      ],
+                  }
+                : {}),
             detail: summary
                 ? `${summary.enriched} of ${summary.shortlisted}`
                 : progress

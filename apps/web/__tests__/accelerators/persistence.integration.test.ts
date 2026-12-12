@@ -4,6 +4,11 @@ import { join } from "node:path";
 
 import { eq, inArray, sql } from "drizzle-orm";
 
+import {
+    configureChatModels,
+    createChatModelsConfig,
+    resetChatModelsConfig,
+} from "@launchstack/llm";
 import { configureDatabase, createDb, type Db, type DbClient } from "@launchstack/store/client";
 import { company } from "@launchstack/store/schema";
 import {
@@ -13,6 +18,7 @@ import {
     fitInputHash,
     hashProfile,
     hashValue,
+    sanitizeCatalogueProgram,
     type CatalogueProgram,
     type FitAssessmentV1,
     type PastCompany,
@@ -146,6 +152,24 @@ const FIXTURES = join(__dirname, "../../../../fixtures/accelerators");
 
 const NO_EVIDENCE = { sourceIds: [], companyEvidenceIds: [] };
 
+/** The plan step resolves a model on its batches' behalf, so one must be configured. */
+function configureFixtureChatModels() {
+    configureChatModels(
+        createChatModelsConfig({
+            yaml: `
+version: 1
+models:
+  primary:
+    id: fixture-model
+    preset: generic/openai-compatible-text
+routes:
+  default: primary
+`,
+            endpoint: { baseUrl: "https://models.test/v1", apiKey: "fixture" },
+        })
+    );
+}
+
 /** A saved fit-v1 result, distinguishable from a new run by its rated sector. */
 function storedAssessment(): FitAssessmentV1 {
     return {
@@ -168,8 +192,8 @@ function storedAssessment(): FitAssessmentV1 {
 }
 
 /**
- * The grading model: answers every Program it is sent. The fixture profile's only
- * evidence is a typed value, so every grade here is unknown; `note` tells runs apart.
+ * Answers every Program with one cited grade (sector) and the rest unknown: an
+ * answer with no grade at all is not an assessment and is never saved.
  */
 function answerEveryProgram(note: string) {
     mockStructured.mockImplementation(
@@ -179,19 +203,31 @@ function answerEveryProgram(note: string) {
             _s: string,
             user: string
         ) => {
-            const { programs } = JSON.parse(user) as { programs: { id: string }[] };
-            const assessment = {
-                eligibility: { status: "unknown", note },
+            const { programs, availableCompanyEvidenceIds } = JSON.parse(user) as {
+                programs: { id: string; sources: { id: string }[] }[];
+                availableCompanyEvidenceIds: string[];
+            };
+            const assessment = (sources: { id: string }[]) => ({
+                eligibility: { status: "unknown", note, ...NO_EVIDENCE },
                 dimensions: Object.fromEntries(
                     FIT_DIMENSION_KEYS.filter(key => key !== "portfolio").map(key => [
                         key,
-                        { score: null, note: "The profile does not say.", ...NO_EVIDENCE },
+                        key === "sector"
+                            ? {
+                                  score: 75,
+                                  note: "Graded from the cited evidence.",
+                                  sourceIds: [sources[0]!.id],
+                                  companyEvidenceIds: [availableCompanyEvidenceIds[0]!],
+                              }
+                            : { score: null, note: "The profile does not say.", ...NO_EVIDENCE },
                     ])
                 ),
-            };
+            });
             return {
                 result: schema.parse({
-                    assessments: Object.fromEntries(programs.map(({ id }) => [id, assessment])),
+                    assessments: Object.fromEntries(
+                        programs.map(({ id, sources }) => [id, assessment(sources)])
+                    ),
                 }),
                 modelId: "matching-fixture",
             };
@@ -218,9 +254,17 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         mockActiveDb = connection.db;
         previousMode = env.server.DEPLOYMENT_MODE;
         env.server.DEPLOYMENT_MODE = "cloud";
-        program = CatalogueProgramSchema.parse(
-            JSON.parse(
-                await readFile(join(FIXTURES, "programs/abovea-startup-accelerator.json"), "utf8")
+        configureFixtureChatModels();
+        // As the import stores it: this fixture's form-page quotes hold raw HTML, which the
+        // import strips (review finding A8).
+        program = sanitizeCatalogueProgram(
+            CatalogueProgramSchema.parse(
+                JSON.parse(
+                    await readFile(
+                        join(FIXTURES, "programs/abovea-startup-accelerator.json"),
+                        "utf8"
+                    )
+                )
             )
         );
         scheduler = createScheduler({
@@ -259,6 +303,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
 
     afterAll(async () => {
         env.server.DEPLOYMENT_MODE = previousMode;
+        resetChatModelsConfig();
         mockActiveDb = null;
         mockScheduler = null;
         await connection?.close();
@@ -410,6 +455,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         const { applicationId, sectionId } = await historicalApplication();
         const home = await loadAccelerators(member());
         expect(Object.keys(home).sort()).toEqual([
+            "activeRun",
             "canEdit",
             "details",
             "profileReady",

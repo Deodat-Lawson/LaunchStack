@@ -7,6 +7,7 @@ import {
 } from "@launchstack/pipelines/accelerators";
 import {
     findSimilarPortfolioCompanies,
+    hasSupportedAccelerator,
     isSupportedAccelerator,
 } from "@launchstack/pipelines/accelerators/db";
 import type { OrgProfile } from "@launchstack/pipelines/proposals";
@@ -44,4 +45,28 @@ export function portfolioEvidenceFor(
             })),
         };
     };
+}
+
+/**
+ * Embeds the profile once, before a run's batches each look it up: they run in
+ * parallel, often on different workers, and would otherwise each pay for the same
+ * vector. Skipped when no chosen Program has past companies to compare with. Best
+ * effort: a batch that still finds no vector embeds it (and fails cleanly) itself.
+ */
+export async function warmProfileVector(
+    companyId: bigint,
+    profile: OrgProfile,
+    programIds: readonly string[]
+): Promise<void> {
+    const profileText = profileEmbeddingText(profile);
+    if (!profileText) return;
+    try {
+        if (!(await hasSupportedAccelerator(programIds))) return;
+        await profileVector(companyId, profileText);
+    } catch (error) {
+        console.warn(
+            "[accelerators] could not embed the profile before scoring; batches will try:",
+            error instanceof Error ? error.message : error
+        );
+    }
 }

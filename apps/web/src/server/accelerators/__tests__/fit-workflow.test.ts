@@ -22,6 +22,10 @@ jest.mock("~/server/accelerators/run", () => ({
     ...jest.requireActual("~/server/accelerators/run"),
     scoreProgramBatch: (...args: unknown[]) => mockScoreBatch(...args),
 }));
+const mockWarm = jest.fn();
+jest.mock("~/server/accelerators/portfolio-evidence", () => ({
+    warmProfileVector: (...args: unknown[]) => mockWarm(...args),
+}));
 const mockStructured = jest.fn();
 jest.mock("~/server/proposals/ports", () => ({
     createProposalPorts: () => ({ structured: mockStructured }),
@@ -77,6 +81,22 @@ describe("plan", () => {
         ]);
         expect(mockResolveMember).toHaveBeenCalledWith("u1", 9n, "documents.edit");
         expect(mockProfile).toHaveBeenCalledWith(9n, SHARED_SCOPE);
+    });
+
+    it("embeds the profile once for a run of several batches, before they start (A11)", async () => {
+        await fitScoreWorkflow.plan!(context());
+        expect(mockWarm).toHaveBeenCalledTimes(1);
+        expect(mockWarm).toHaveBeenCalledWith(9n, profile, ids);
+    });
+
+    it("leaves a single batch to embed for itself", async () => {
+        await fitScoreWorkflow.plan!(context(ids.slice(0, 10)));
+        expect(mockWarm).not.toHaveBeenCalled();
+    });
+
+    it("declares that its code phases spend on a model, with a short queued expiry (A4, A6)", () => {
+        expect(fitScoreWorkflow.spendsModel).toBe(true);
+        expect(fitScoreWorkflow.queuedExpiryMs).toBeLessThanOrEqual(30 * 60_000);
     });
 
     it("stops the run when its creator lost access, before reading anything", async () => {
@@ -151,6 +171,58 @@ describe("synthesize", () => {
             fitScoreWorkflow.synthesize!(context(), [
                 outcome("batch-1", "succeeded", { scored: [], notAssessed: ids.slice(0, 10) }),
                 outcome("batch-2", "timed_out"),
+            ])
+        ).rejects.toMatchObject({ code: "nothing_scored" });
+    });
+
+    it("reads batches recorded before unavailable and removed were reported", async () => {
+        const result = await fitScoreWorkflow.synthesize!(context(ids.slice(0, 10)), [
+            outcome("batch-1", "succeeded", { scored: ids.slice(0, 10), notAssessed: [] }),
+        ]);
+        expect(result).toEqual({ scored: 10, notAssessed: 0, unscored: 0 });
+    });
+
+    it("counts Programs the provider could not answer, or that left the catalogue, as unscored", async () => {
+        const result = await fitScoreWorkflow.synthesize!(context(ids.slice(0, 10)), [
+            outcome("batch-1", "succeeded", {
+                scored: ids.slice(0, 7),
+                notAssessed: [ids[7]],
+                unavailable: [ids[8]],
+                removed: [ids[9]],
+            }),
+        ]);
+        expect(result).toEqual({ scored: 7, notAssessed: 1, unscored: 2 });
+    });
+
+    it("ends a run the provider never answered as provider_unavailable, not nothing_scored", async () => {
+        await expect(
+            fitScoreWorkflow.synthesize!(context(), [
+                outcome("batch-1", "succeeded", {
+                    scored: [],
+                    notAssessed: [],
+                    unavailable: ids.slice(0, 10),
+                    removed: [],
+                }),
+                outcome("batch-2", "succeeded", {
+                    scored: [],
+                    notAssessed: [],
+                    unavailable: ids.slice(10, 20),
+                    removed: [],
+                }),
+                outcome("batch-3", "failed"),
+            ])
+        ).rejects.toMatchObject({ code: "provider_unavailable", retryable: false });
+    });
+
+    it("keeps nothing_scored when the model answered but no answer was usable", async () => {
+        await expect(
+            fitScoreWorkflow.synthesize!(context(), [
+                outcome("batch-1", "succeeded", {
+                    scored: [],
+                    notAssessed: ids.slice(0, 5),
+                    unavailable: ids.slice(5, 10),
+                    removed: [],
+                }),
             ])
         ).rejects.toMatchObject({ code: "nothing_scored" });
     });

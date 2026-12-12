@@ -33,6 +33,20 @@ export class SchedulerStateError extends LaunchstackError {
     }
 }
 
+/**
+ * An `exclusive` job was refused: the workspace already has an active job of
+ * the same subapp and workflow (`jobId`).
+ */
+export class SchedulerJobBusyError extends SchedulerStateError {
+    readonly jobId: number;
+
+    constructor(subapp: string, workflow: string, jobId: number) {
+        super(`This workspace already has an active ${subapp} "${workflow}" job`);
+        this.name = "SchedulerJobBusyError";
+        this.jobId = jobId;
+    }
+}
+
 /** A job names a subapp workflow that this process has not registered. */
 export class WorkflowNotRegisteredError extends LaunchstackError {
     constructor(subapp: string, workflow: string) {

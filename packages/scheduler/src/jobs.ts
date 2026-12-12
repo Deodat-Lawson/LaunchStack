@@ -9,7 +9,12 @@
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 
 import { assertCompanyId, assertRowId, invalid } from "./checks";
-import { InvalidScheduleError, SchedulerNotFoundError, SchedulerStateError } from "./errors";
+import {
+    InvalidScheduleError,
+    SchedulerJobBusyError,
+    SchedulerNotFoundError,
+    SchedulerStateError,
+} from "./errors";
 import type { SchedulerDeps, SchedulerExecutor } from "./ports";
 import { scheduleOfRow, toJob, type SchedulerJob } from "./records";
 import {
@@ -54,6 +59,15 @@ export interface CreateJobInput {
     createdBy?: string | null;
     /** Create the job paused. */
     paused?: boolean;
+    /**
+     * Refuse with `SchedulerJobBusyError` when the workspace already has an
+     * active job of this subapp and workflow. Checked in the transaction that
+     * inserts the job, under the workspace's creation lock, so of any number
+     * of overlapping calls exactly one creates a job. For "one run at a time"
+     * work started by a person: a one-time job stays active until its run
+     * has ended.
+     */
+    exclusive?: boolean;
 }
 
 export interface UpdateJobInput {
@@ -190,6 +204,7 @@ interface ValidatedJob {
     workflow: string;
     name: string;
     jobKey: string | null;
+    exclusive: boolean;
     schedule: Schedule;
     spec: ScheduleSpec;
     values: {
@@ -248,6 +263,7 @@ function validateCreate(
         workflow,
         name: assertName(input.name),
         jobKey,
+        exclusive: input.exclusive === true,
         schedule: parseSchedule(input.schedule, limits),
         spec: input.schedule,
         values: {
@@ -311,6 +327,22 @@ async function insertJob(
                 )
                 .limit(1);
             if (existing) return { row: existing, created: false };
+        }
+        if (job.exclusive) {
+            // Under the lock above, so two creations cannot both find none.
+            const [live] = await tx
+                .select({ id: schedulerJobs.id })
+                .from(schedulerJobs)
+                .where(
+                    and(
+                        eq(schedulerJobs.companyId, job.companyId),
+                        eq(schedulerJobs.subapp, job.subapp),
+                        eq(schedulerJobs.workflow, job.workflow),
+                        eq(schedulerJobs.status, "active")
+                    )
+                )
+                .limit(1);
+            if (live) throw new SchedulerJobBusyError(job.subapp, job.workflow, live.id);
         }
         // Only jobs that can still fire count; a finished one-time job is history.
         const [count] = await tx

@@ -224,10 +224,78 @@ export async function finishMarketingRun(
         .where(eq(marketingRuns.id, id));
 }
 
-/** Put a failed attempt back in the queue (its checkpoints stay). */
-export async function requeueMarketingRun(id: string): Promise<void> {
+/**
+ * Put a failed attempt back in the queue (its checkpoints stay). The
+ * heartbeat is stamped so the reconciler reads the requeue as a sign of life
+ * and gives the retry its full window before taking the run up.
+ */
+export async function requeueMarketingRun(id: string, now = new Date()): Promise<void> {
     await getDb()
         .update(marketingRuns)
-        .set({ status: "queued", heartbeatAt: null })
+        .set({ status: "queued", heartbeatAt: now })
         .where(and(eq(marketingRuns.id, id), eq(marketingRuns.status, "running")));
+}
+
+/** Unfinished, with no sign of life (heartbeat, or creation) since `staleBefore`. */
+const isAbandoned = (staleBefore: Date) =>
+    and(
+        inArray(marketingRuns.status, ["queued", "running"]),
+        sql`coalesce(${marketingRuns.heartbeatAt}, ${marketingRuns.createdAt}) < ${staleBefore.toISOString()}::timestamptz`
+    );
+
+/**
+ * Unfinished runs, across workspaces, that nobody has touched since
+ * `staleBefore`: their executor died, or their start event was never
+ * delivered. Oldest first. The worker's reconciler is the only caller.
+ */
+export async function listAbandonedMarketingRuns(
+    staleBefore: Date,
+    limit = 50
+): Promise<MarketingRunRecord[]> {
+    const rows = await getDb()
+        .select()
+        .from(marketingRuns)
+        .where(isAbandoned(staleBefore))
+        .orderBy(marketingRuns.createdAt)
+        .limit(limit);
+    return rows.map(toRecord);
+}
+
+/**
+ * Fail a run only while it is still abandoned, so a run an executor claimed
+ * a moment ago is left alone. True when this call failed it.
+ */
+export async function failAbandonedMarketingRun(
+    id: string,
+    staleBefore: Date,
+    errorMessage: string,
+    now = new Date()
+): Promise<boolean> {
+    const rows = await getDb()
+        .update(marketingRuns)
+        .set({ status: "failed", errorMessage, completedAt: now })
+        .where(and(eq(marketingRuns.id, id), isAbandoned(staleBefore)))
+        .returning({ id: marketingRuns.id });
+    return rows.length > 0;
+}
+
+/**
+ * Fail a run no executor has claimed yet: its start event could not be
+ * handed over, so nothing will ever run it.
+ */
+export async function failUnclaimedMarketingRun(
+    id: string,
+    errorMessage: string,
+    now = new Date()
+): Promise<void> {
+    await getDb()
+        .update(marketingRuns)
+        .set({ status: "failed", errorMessage, completedAt: now })
+        .where(
+            and(
+                eq(marketingRuns.id, id),
+                eq(marketingRuns.status, "queued"),
+                eq(marketingRuns.attempts, 0)
+            )
+        );
 }

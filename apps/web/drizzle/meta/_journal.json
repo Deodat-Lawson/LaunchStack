@@ -589,6 +589,13 @@
       "when": 1796992994193,
       "tag": "20261211124314_accelerator_tracker_id_company_unique_constraint",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797110154170,
+      "tag": "20261212211554_scheduler_phase_attempts",
+      "breakpoints": true
     }
   ]
 }

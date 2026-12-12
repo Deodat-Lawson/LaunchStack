@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "urban-us",
+  "name": "Urban Us",
+  "logo": {
+    "path": "/accelerators/logos/urban-us.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://thirdsphere.com/",
+  "applyUrl": "https://thirdsphere.com/",
+  "description": {
+    "text": "Minimal equity, rapid revenue, as Plan A. The forgotten history of company building — and a working playbook for founders who want to keep control of what they build.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Minimal equity, rapid revenue, as Plan A. The forgotten history of company building — and a working playbook for founders who want to keep control of what they build.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://thirdsphere.com/",
+      "title": "Urban Us — official mark on the retrieved page",
+      "quote": "https://thirdsphere.com/wp-content/uploads/2022/01/logo.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://thirdsphere.com/",
+      "title": "Urban Us — visible page text",
+      "quote": "Home - Third Sphere Skip to content Portfolio Funds Impact About Contact Updates Book Store T-Sync Portfolio Funds Impact About Contact Updates Book Store T-Sync New from Third Sphere · Out now Speedstrap A Founder’s Playbook Where VCs Aren’t the Main Characters Minimal equity, rapid revenue, as Plan A. The forgotten history of company building — and a working playbook for founders who want to keep control of what they build. Buy on Amazon Explore the book → “Venture capital can be deadly; this book shows founders what to do about it.” David Frankel · Co-founder, Founder Collective We support founders who turn theory into action. Early-stage capital for people building a better world for everyone — from infrastructure to supply chains. Meet the portfolio Impact reaching beyond the surface We fundamentally reshape broken global systems by connecting the best people reimagining our world to resources and each other. We use early stage capital to upgrade systems. That starts with finding the sectors currently not working with consideration for people, businesses, or general public responsibility - everything from infrastructure to supply chains. Because ensuring our future takes more than reducing carbon emissions. Affordable & Clean Energy Sustainable Cities & Communities Industry, Innovation & Infrastructure Clean Water & Sanitation We use early stage capital to upgrade",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

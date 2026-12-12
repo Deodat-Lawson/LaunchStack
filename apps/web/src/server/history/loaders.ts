@@ -24,7 +24,8 @@
 import { listVisibleLegacyAgendas } from "~/server/vantage/legacy-agenda-list";
 import type { VantageCtx } from "~/app/api/vantage/_http";
 
-import { and, desc, eq, lt } from "drizzle-orm";
+import { RUN_KINDS } from "@launchstack/pipelines/proposals/types";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 
 import type { Locale } from "~/i18n/locales";
 import { translatorFor } from "~/i18n/translate";
@@ -462,7 +463,9 @@ const proposalsLoader: HistoryLoader = {
             })
             .from(proposalRuns)
             .leftJoin(proposalApplications, eq(proposalRuns.applicationId, proposalApplications.id))
-            .where(eq(proposalRuns.companyId, companyId))
+            .where(
+                and(eq(proposalRuns.companyId, companyId), inArray(proposalRuns.kind, RUN_KINDS))
+            )
             .orderBy(desc(proposalRuns.createdAt))
             .limit(limit);
 
@@ -486,7 +489,13 @@ const proposalsLoader: HistoryLoader = {
     async remove({ companyId }, refId) {
         const deleted = await db
             .delete(proposalRuns)
-            .where(and(eq(proposalRuns.id, refId), eq(proposalRuns.companyId, companyId)))
+            .where(
+                and(
+                    eq(proposalRuns.id, refId),
+                    eq(proposalRuns.companyId, companyId),
+                    inArray(proposalRuns.kind, RUN_KINDS)
+                )
+            )
             .returning({ id: proposalRuns.id });
         return deleted.length > 0;
     },

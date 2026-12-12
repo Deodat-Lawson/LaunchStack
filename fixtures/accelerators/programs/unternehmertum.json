@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "unternehmertum",
+  "name": "UnternehmerTUM",
+  "logo": {
+    "path": "/accelerators/logos/unternehmertum.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.unternehmertum.de/en",
+  "applyUrl": "https://www.unternehmertum.de/en",
+  "description": {
+    "text": "We bring people, knowledge, and capital together: for founders, established companies, students, researchers, and professionals.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Great ideas need the right foundation. UnternehmerTUM builds it. As Europe’s leading center for innovation and business creation, we bring people, knowledge, and capital together. We support founders from first idea to scale. We drive innovation in established companies, SMEs, and family businesses, and help secure their future, including through succession. We help students, researchers, and professionals turn their own ideas into successful businesses.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.unternehmertum.de/en",
+      "title": "UnternehmerTUM — official mark on the retrieved page",
+      "quote": "https://www.unternehmertum.de/assets/images/favicon/apple-touch-icon.png",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.unternehmertum.de/en",
+      "title": "UnternehmerTUM — visible page text",
+      "quote": "UnternehmerTUM | Europe’s Leading Center for Innovation and Business Creation | UnternehmerTUM Skip to content Offering Offering submenu Innovators Startups & Scaleups Companies Key Industries and Technologies Advanced Manufacturing Aerospace & Space AgriFood AI & Digital Products Built Environment Circular Industries (opens in a new window) Energy GovTech Healthcare Social Tech Mobility Quantum Robotics & Physical AI Initiatives, Network & Cooperations About Facts & Figures Locations Careers Press Network Insights Events Open search Open menu Search term Search DE EN Close menu Offering Innovators Startups & Scaleups Companies Key Industries and Technologies Advanced Manufacturing Aerospace & Space AgriFood AI & Digital Products Built Environment Circular Industries Energy GovTech Healthcare Social Tech Mobility Quantum Robotics & Physical AI Ecosystem International Learning and Exchange Center Women Start-up About Facts & Figures Locations Careers Press Insights Events We’re Europe’s Leading Center for Innovation and Business Creation Learn more Physical AI Growth Lab: A new accelerator program with Microsoft, Infineon, and NVIDIA Read now MSC Frontier Tech Hub 2027: Frontier technologies shaping security and resilience Read now Podcast: Gordon Gorski on family businesses and the AI future Listen now In a Nutshell Great ideas need the right foundation. UnternehmerTUM builds",
+      "checkedAt": "2026-11-12T00:23:26.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

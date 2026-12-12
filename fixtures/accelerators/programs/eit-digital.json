@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "eit-digital",
+  "name": "EIT Digital",
+  "logo": {
+    "path": "/accelerators/logos/eit-digital.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://28digital.eu/",
+  "applyUrl": "https://28digital.eu/",
+  "description": {
+    "text": "28DIGITAL is Europe’s digital innovation engine - we turn knowledge into innovation, scale startups into global ventures, & build top digital talent.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "A European online matchmaking event connecting EDIHs, EEN partners, AI startups, SMEs, investors and stakeholders to showcase trustworthy and efficient AI solutions, explore business opportunities and foster cross-border collaboration.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://28digital.eu/",
+      "title": "EIT Digital — official mark on the retrieved page",
+      "quote": "https://28digital.eu/typo3conf/ext/siteway/Resources/Public/images/dgtl-logo-white.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://28digital.eu/",
+      "title": "EIT Digital — visible page text",
+      "quote": "Talent . Tech . Trust . Talent – Tech Skills and Masters Studies Tech – Startup and Scaleup Programmes Tech – Research to Market Trust – Become a Partner Europe's digital skills gap won't be closed by attraction alone Almost 300 participants gathered in Dublin last week for the Digital Talent EU Days, where… 14 October 2026 Scaling From Lab to Market: 28DIGITAL Welcomes First TTO Club International Associate Member Technology now moves faster than any one region can scale it alone. That was the message… 14 October 2026 The Blue Frontier: Why Europe’s Next Deep Tech Revolution is Offshore",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

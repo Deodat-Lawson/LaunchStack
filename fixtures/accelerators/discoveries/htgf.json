@@ -1,0 +1,590 @@
+{
+  "programId": "htgf",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://startupjobs.htgf.de/jobs",
+      "page": "portfolio",
+      "anchor": "Portfolio Jobs",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/5-millionen-euro-seed-investment-fuer-natif-ai/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/berliner-bitcoin-startup-bitwala-bekommt-e800k-als-seed-investment-um-den-globalen-geldtransfer-zu-revolutionieren/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/computer-aided-engineering-im-ki-zeitalter-neural-concept-sa-erhaelt-siebenstelliges-investment-von-constantia-new-business-und-htgf/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/comydo-smarter-haustueroeffner-fuer-paketboten-sichert-sich-hohes-sechsstelliges-seed-investment/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/crossvertise-gmbh-high-tech-grunderfonds-und-investment-konsortium-bambooventures-finanzieren-die-erste-medienubergreifende-buchungsplattform-fur-werbetrager/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/deal-united-gewinnt-das-vertrauen-des-high-tech-grunderfonds/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/deal-united-schliest-finanzierungsrunde-ab-und-treibt-internationalisierung-voran/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/1-5-million-euro-investment-for-start-up-replex/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/5-million-euro-seed-investment-for-natif-ai/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/a-powerful-motor-for-innovation-and-the-economy-high-tech-grunderfonds-makes-its-500th-investment/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/about-us/",
+      "page": "details",
+      "anchor": "About us",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/about-us/esg/",
+      "page": "details",
+      "anchor": "ESG",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/adtriba-gmbh-receives-seed-investment-to-optimize-advertisers-digital-marketing-campaigns/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/aica-closes-a-seed-investment-round-bringing-real-time-intelligence-to-industrial-control/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/another-multi-million-euro-investment-for-rebelle/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/development-and-first-clinical-application-of-an-innovative-muscle-stimulator-for-the-treatment-of-the-heart-insufficiency-financially-secured/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/innovative-measurement-for-geothermal-probes-and-industrial-applications/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/investors/",
+      "page": "portfolio",
+      "anchor": "from third parties into our portfolio",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/medtech-radar-live-2019-application-submission-for-start-ups-is-now-open/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/microstim-successfully-raised-funds-for-the-first-clinical-application-of-their-heart-assist-system/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/new-safety-solution-for-industrial-applications-keeper-beeper-collision-sweeper/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/",
+      "page": "portfolio",
+      "anchor": "Portfolio",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/altavo/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/angiolutions/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/arga-medtech/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/arioso-systems-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/autarkize/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/bonayou-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/carelane/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/comnovo/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/comodule/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/comydo/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/contros-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/coredinate-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/cycle/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/devicetrust/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/doinstruct/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/dotega/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/eeden/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/egym/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/emax-digital/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/fazua-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/hiperscan-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/hprobe/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/immersight/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/instagrid/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/ledexchange-4/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/make-tv-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/mbiomics/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/more/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/nordantech-solutions-gmbh-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/noxon/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/praxiseins/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/pressmatrix-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/proxima-fusion/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/refoxy/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/replex-gmbh/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/revier-therapeutics/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/rimasys/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/scirhom/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/signatope-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/simscale/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/startup-iatros-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/textunes-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/tm3-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/trans-duodenal-concepts/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/tubulis/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/veodin-2/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/vmray/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/en/portfolio/htgffamily/zedira/",
+      "page": "portfolio",
+      "anchor": "Unternehmen ansehen",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/kiwigrid-entwickelt-bsi-konforme-smart-grid-application-plattform-mit-security-loesung-von-gemalto/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.htgf.de/portfolio",
+      "page": "portfolio",
+      "anchor": "discover now",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

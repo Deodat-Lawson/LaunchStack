@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "startmate",
+  "name": "Startmate",
+  "logo": {
+    "path": "/accelerators/logos/startmate.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.startmate.com/",
+  "applyUrl": "https://www.startmate.com/",
+  "description": {
+    "text": "Startmate backs ANZ's most ambitious founders with $120k, a 14-week Accelerator and mentors who invest. Summer '27 applications close 8 November.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "For 15 years we have invested in and supercharged the best founders in ANZ. It doesn't matter where you are on your founder journey - aspiring or proven - Startmate's DNA is giving founders an unfair advantage.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.startmate.com/",
+      "title": "Startmate — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/67a04d9737a8868afb7c6687/68c8c91d59394adf829e3458_Startmate%20Logo.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.startmate.com/",
+      "title": "Startmate — visible page text",
+      "quote": "Startmate offerings offerings Founders Founders Accelerator Accelerator OPEN HOUSE OPEN HOUSE Investors Investors First Believers First Believers Operators Operators Student Founder Bootcamp Student Founder Bootcamp Explore all SUMMER '27 ACCELERATOR APPLICATIONS OPEN NOW. APPLY HERE. featured writing Meet our Winter ’26 Accelerator Cohort Read more Read more From $0 to $4.5 Billion: How the Startmate Pay-It-Forward Mentorship Model Built a Startup Powerhouse Read more Read more invest invest COMMUNITY COMMUNITY Get inspired Writing Writing events events Merch Merch Get involved mentorS mentors refer a founder refer a founder partner with us partner with us portfolio portfolio about about Our story Our story team team FAQ FAQ APPLY TO ACCELERATOR APPLY TO ACCELERATOR offerings offerings Founders Founders Accelerator Accelerator OPEN HOUSE OPEN HOUSE Investors Investors First Believers First Believers Operators Operators Student Founder Bootcamp Student Founder Bootcamp Explore all SUMMER '27 ACCELERATOR APPLICATIONS OPEN NOW. APPLY HERE. featured writing Meet our Winter ’26 Accelerator Cohort Read more Read more From $0 to $4.5 Billion: How the Startmate Pay-It-Forward Mentorship Model Built a Startup Powerhouse Read more Read more invest invest COMMUNITY COMMUNITY Get inspired Writing Writing events events Merch Merch Get involved mentorS mentors refer a founder refer a founde",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

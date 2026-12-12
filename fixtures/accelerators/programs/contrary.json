@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "contrary",
+  "name": "Contrary",
+  "logo": {
+    "path": "/accelerators/logos/contrary.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://contrary.com/",
+  "applyUrl": "https://contrary.com/",
+  "description": {
+    "text": "We combine technology and research to identify and invest in a small number of exceptional people and the companies they build.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://contrary.com/",
+      "title": "Contrary — official mark on the retrieved page",
+      "quote": "https://contrary.com/favicon.ico",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://contrary.com/",
+      "title": "Contrary — visible page text",
+      "quote": "Home | Contrary Team Companies Research A talent and research-driven investment firm. We identify and invest in a small number of entrepreneurs and the companies they build, from seed to scale. View Portfolio Contrary Research See All METR Finds Evidence of Recursive Improvement Sachin Maini Read more Anthropic IPO Timeline Endangered Claire Schultz Read more Data Centers Lose the Midterms Sachin Maini Read more Anthropic Files S-1 Ahead of Massive IPO Sachin Maini Read more Subscribe Stay updated with Contrary. Subscribe Subscribe Company Team Companies Investors Insights Blog Research Resources Venture Partners Applications Portfolio Jobs Tech Talks Media & Legal Legal Privacy © 2026 Contrary, LLC By navigating this website you agree to our privacy policy . Deny Accept",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

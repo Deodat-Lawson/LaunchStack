@@ -371,7 +371,8 @@ export function segmentApplication(
     window: string,
     knownPrompts: readonly string[]
 ): ApplicationSection[] {
-    const prompts = new Set(knownPrompts);
+    // A blank prompt matches everywhere and would never advance the search below.
+    const prompts = new Set(knownPrompts.filter(prompt => prompt.trim().length > 0));
     for (const line of window.split("\n")) if (isQuestionLine(line)) prompts.add(line.trim());
 
     const hits: { start: number; end: number; question: string }[] = [];

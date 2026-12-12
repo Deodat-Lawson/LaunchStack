@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "greentown-labs",
+  "name": "Greentown Labs",
+  "logo": {
+    "path": "/accelerators/logos/greentown-labs.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://greentown.org/",
+  "applyUrl": "https://greentown.org/apply-now",
+  "description": {
+    "text": "Helping climate & energy startups transform industries faster.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "A 10-week coding bootcamp that adds value to junior contributors on software-engineering teams",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://greentown.org/",
+      "title": "Greentown Labs — official mark on the retrieved page",
+      "quote": "https://greentown.org/images/favicon.png",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://greentown.org/",
+      "title": "Greentown Labs — visible page text",
+      "quote": "Greentown - Where Entrepreneurs Move Faster Supporting Startups Startups Industry Engage About Apply for Membership Helping climate & energy startups Transform industries faster Membership Benefits Membership Benefits [ 01 ] How we support founders Entrepreneurs move faster at Greentown Labs Equipment. Workshops. Warm introductions. We connect companies with the people and resources they need to scale, at the pace the world needs. Build Faster Machine shops, prototyping labs, specialized equipment, and more for rapid R&D. Get Customers Faster Customer discovery, technical validation, field trials, pilots, and more to bridge tech to market. Raise Capital Faster Investor introductions, pitch coaching, grant support, and fundraising guidance. Scale Faster Partner with international industry giants and take your ground-breaking tech to the global level. [ 02 ] Our Startups Our Member Companies View All Startups View All Startups ConnectDER Energy & Power Meter collar devices enabling faster, lower-cost residential solar, battery, and EV interconnection with grid data Adiabatic Materials Manufacturing & Processing Unlocking clean, affordable chemical production with electricity Highland Park Technologies Infrastructure & Construction Bio-based insulated cladding systems with parametric design and automated manufacturing for building retrofits Polymer-X Manufacturing & Processing",
+      "checkedAt": "2026-11-17T03:22:03.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

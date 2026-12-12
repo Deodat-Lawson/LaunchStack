@@ -1,0 +1,991 @@
+{
+  "programId": "eit-rawmaterials",
+  "checkedAt": "2026-11-17T03:22:03.000Z",
+  "pagesRead": [
+    "https://eitrawmaterials.eu/",
+    "https://eitrawmaterials.eu/erma/investment",
+    "https://eitrawmaterials.eu/erma/investment/proposal",
+    "https://eitrawmaterials.eu/terms-and-conditions",
+    "https://eitrawmaterials.eu/about-finance-fundraising",
+    "https://eitrawmaterials.eu/about-us",
+    "https://eitrawmaterials.eu/about-us/contact-us",
+    "https://eitrawmaterials.eu/about-us/governance",
+    "https://eitrawmaterials.eu/about-us/our-mission",
+    "https://eitrawmaterials.eu/about-us/our-organization",
+    "https://eitrawmaterials.eu/about-us/our-organization/all-team-members",
+    "https://eitrawmaterials.eu/about-us/our-organization/executive-board",
+    "https://eitrawmaterials.eu/about-us/our-organization/our-people",
+    "https://eitrawmaterials.eu/about-us/procurement",
+    "https://eitrawmaterials.eu/about-us/procurement/rfp-evaluators-experts-raw-materials-business-startups",
+    "https://eitrawmaterials.eu/about-us/publications",
+    "https://eitrawmaterials.eu/academy/custom-programmes",
+    "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+    "https://seedbook.eitrawmaterials.eu/Login.aspx?Action=SignUp",
+    "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program"
+  ],
+  "evidence": [
+    {
+      "id": "check-announced-0d66c2b794",
+      "url": "https://eitrawmaterials.eu/about-us",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-0e58273b10",
+      "url": "https://eitrawmaterials.eu/about-us/procurement",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-11b73f8ad2",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-16ea8be353",
+      "url": "https://eitrawmaterials.eu/",
+      "title": "EIT RawMaterials — homepage",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-1b59240b10",
+      "url": "https://eitrawmaterials.eu/about-us/publications",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-25efa793c9",
+      "url": "https://eitrawmaterials.eu/erma/investment",
+      "title": "EIT RawMaterials — terms page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "terms"
+    },
+    {
+      "id": "check-announced-385d602f14",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-46d3622bd9",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/executive-board",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-5b0238976e",
+      "url": "https://eitrawmaterials.eu/about-us/contact-us",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-6187ec7bde",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/our-people",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-9c156a5a4b",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-a21baf7a31",
+      "url": "https://eitrawmaterials.eu/about-us/governance",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-a9455cfd95",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/all-team-members",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-bb46254b3e",
+      "url": "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-bb54d4087c",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-bbdd38865a",
+      "url": "https://eitrawmaterials.eu/about-us/procurement/rfp-evaluators-experts-raw-materials-business-startups",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-c0a9df32c1",
+      "url": "https://eitrawmaterials.eu/erma/investment/proposal",
+      "title": "EIT RawMaterials — terms page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "terms"
+    },
+    {
+      "id": "check-announced-ed5631f8a5",
+      "url": "https://eitrawmaterials.eu/",
+      "title": "EIT RawMaterials — homepage",
+      "excerpt": "or sort rare earth-containing magnets in end-of-life waste? Apply by 16 December to pitch it directly to Veolia. Now Live KAVA 14 Call - RIS",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-f1ceb60582",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "details"
+    },
+    {
+      "id": "check-announced-f9bb272f4f",
+      "url": "https://eitrawmaterials.eu/terms-and-conditions",
+      "title": "EIT RawMaterials — terms page",
+      "excerpt": "navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open",
+      "page": "terms"
+    },
+    {
+      "id": "check-duration-08941a6fdb",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "the first RACE for Executives within the 12-month funding period and the potential for future",
+      "page": "details"
+    },
+    {
+      "id": "check-duration-1a954c9bc4",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "two phases, with this call focused on Phase 1 (12 months). This phase involves the ideation, development,",
+      "page": "details"
+    },
+    {
+      "id": "check-duration-52350b69d6",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "development usually takes between 6 to 12 weeks. Shorter formats or pilot modules can be",
+      "page": "details"
+    },
+    {
+      "id": "check-duration-a710e4fbb1",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Materials Management Find out more Beginner · 24 months · Paid Battery recycling and ecosystem Find out",
+      "page": "details"
+    },
+    {
+      "id": "check-format-3424eff2f0",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "workforce. What formats do you offer – is everything in-person? We offer flexible delivery formats: online, blended, or",
+      "page": "details"
+    },
+    {
+      "id": "check-format-55e2ac7010",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "teaching methods Format face-to-face, online, blended, or hybrid Duration & scheduling we work with the availabilities of",
+      "page": "details"
+    },
+    {
+      "id": "check-format-68e41ab305",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "materials… October 14, 2026 Success Story DOK-ING Mining: Remote-Operated Machines for the… Supported by the EIT",
+      "page": "details"
+    },
+    {
+      "id": "check-format-9ba064a577",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "We offer flexible delivery formats: online, blended, or in-person. Many clients choose modular or stackable online sessions",
+      "page": "details"
+    },
+    {
+      "id": "check-format-db3ba30603",
+      "url": "https://eitrawmaterials.eu/about-us/governance",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "reprisals. Reports can be made in writing, orally or in person, and are handled in strict compliance with data protection",
+      "page": "details"
+    },
+    {
+      "id": "check-name-330ba97701",
+      "url": "https://eitrawmaterials.eu/",
+      "title": "EIT RawMaterials — homepage",
+      "excerpt": "Home | EIT RawMaterials - Developing raw materials into a major strength for",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-19f1dc6473",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-2b2d0823bd",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/our-people",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-2fe96b8fca",
+      "url": "https://eitrawmaterials.eu/about-us/procurement",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-310acd0d2e",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-3a12c1422f",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-3bc1e8ec3b",
+      "url": "https://eitrawmaterials.eu/about-us/governance",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-572fa433c0",
+      "url": "https://eitrawmaterials.eu/about-us/contact-us",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-669ca66178",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/all-team-members",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-66ca38b57e",
+      "url": "https://eitrawmaterials.eu/about-us/procurement/rfp-evaluators-experts-raw-materials-business-startups",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-6e53299427",
+      "url": "https://eitrawmaterials.eu/terms-and-conditions",
+      "title": "EIT RawMaterials — terms page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-7ecc1c95f9",
+      "url": "https://eitrawmaterials.eu/",
+      "title": "EIT RawMaterials — homepage",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-8a74bf4a24",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/executive-board",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-9795587228",
+      "url": "https://eitrawmaterials.eu/erma/investment/proposal",
+      "title": "EIT RawMaterials — terms page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-9ea1411f3c",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-a41b1ae65d",
+      "url": "https://eitrawmaterials.eu/",
+      "title": "EIT RawMaterials — homepage",
+      "excerpt": "View our startup portfolio → https://eitrawmaterials.eu/our-portfolio",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-a7af010f6c",
+      "url": "https://eitrawmaterials.eu/erma/investment",
+      "title": "EIT RawMaterials — terms page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "terms"
+    },
+    {
+      "id": "check-portfolio-bb680ec943",
+      "url": "https://eitrawmaterials.eu/about-us/publications",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-ddaf107dc4",
+      "url": "https://eitrawmaterials.eu/about-us",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-e9357244ca",
+      "url": "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-portfolio-ed078458cc",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Alumni → https://alumni.eitrawmaterials.eu/",
+      "page": "details"
+    },
+    {
+      "id": "check-route-0fba86eb52",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Apply Now → https://seedbook.eitrawmaterials.eu/Login.aspx?Action=SignUp",
+      "page": "details"
+    },
+    {
+      "id": "check-route-749874a312",
+      "url": "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+      "title": "EIT RawMaterials — program page",
+      "excerpt": "Apply Now → https://seedbook.eitrawmaterials.eu/Login.aspx?Action=SignUp",
+      "page": "details"
+    },
+    {
+      "id": "check-route-d3bc91d11a",
+      "url": "https://eitrawmaterials.eu/",
+      "title": "EIT RawMaterials — homepage",
+      "excerpt": "https://eitrawmaterials.eu/",
+      "page": "details"
+    }
+  ],
+  "pageQuotes": [
+    {
+      "id": "check-page-047f9d317e",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "Home | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us EIT RawMaterials"
+    },
+    {
+      "id": "check-page-9e158db737",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "Solutions for Professionals & Industry European Raw Materials Academy Modular learning activities strengthening the workforce powering Europe's raw materials future."
+    },
+    {
+      "id": "check-page-17bf805ded",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "Solutions for Students, Professionals, & Industry European Advanced Materials Academy Modular learning activities delivering the skills powering Europe's next generation of innovation."
+    },
+    {
+      "id": "check-page-927cf9099c",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "EIT Higher Education Initiative Call for Proposals Up to €1.25M funding per project to strengthen deep tech and advanced manufacturing innovation in higher education institutions."
+    },
+    {
+      "id": "check-page-9cd99051d7",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "Investor Insights Series: Why traction and circular innovation matter for Europe's raw materials future."
+    },
+    {
+      "id": "check-page-2e081a3d31",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "Accept How can Europe make better use of the raw materials it already has?"
+    },
+    {
+      "id": "check-page-d3fe0848f9",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "From early stage start-ups to scale-ups and SMEs, our strategic advisory services are designed to open doors to funding and investment."
+    },
+    {
+      "id": "check-page-61a5bfd3da",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "What We Do Live Calls We support innovative start-ups and SMEs through live calls and projects that accelerate growth, advance technology and produce sustainable material solutions."
+    },
+    {
+      "id": "check-page-6e07bb65e6",
+      "url": "https://eitrawmaterials.eu/",
+      "page": "details",
+      "excerpt": "Now Live KAVA 14 Call - RIS Innovation Calling proposals for RIS Capacity Building and Innovation projects to enhance Europe’s raw materials value chain through sustainable mining, processing, and recycling."
+    },
+    {
+      "id": "check-page-2e3cfb398f",
+      "url": "https://eitrawmaterials.eu/erma/investment",
+      "page": "terms",
+      "excerpt": "ERMA: Investment | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us ERMA:"
+    },
+    {
+      "id": "check-page-6fbe63d3d6",
+      "url": "https://eitrawmaterials.eu/erma/investment",
+      "page": "terms",
+      "excerpt": "Submit Calling on innovations, mining and recycling projects to strengthen the European economy and enhance its supply chains."
+    },
+    {
+      "id": "check-page-99d25d0bb0",
+      "url": "https://eitrawmaterials.eu/erma/investment/proposal",
+      "page": "terms",
+      "excerpt": "ERMA: Investment Proposal | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact"
+    },
+    {
+      "id": "check-page-5e64b80884",
+      "url": "https://eitrawmaterials.eu/terms-and-conditions",
+      "page": "terms",
+      "excerpt": "Terms and Conditions | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us"
+    },
+    {
+      "id": "check-page-337459e61e",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "page": "details",
+      "excerpt": "About Finance & Fundraising | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement"
+    },
+    {
+      "id": "check-page-06c3fb081c",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "page": "details",
+      "excerpt": "Finance We're Bridging the Financial Gap From market access, to scale-up, to product launch, we help entrepreneurs solve their biggest challenge – access to finance and investment."
+    },
+    {
+      "id": "check-page-40d791727f",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "page": "details",
+      "excerpt": "Access to Funding Gain access to private equity and venture capital via our partner institutions."
+    },
+    {
+      "id": "check-page-2958184b91",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "page": "details",
+      "excerpt": "200M+ € in Start-Up Investment 600+ Start-Ups Supported 260+ Products & Services To-Market ERMA We are mandated by the EU Commission to lead the European Raw Materials Alliance (ERMA)."
+    },
+    {
+      "id": "check-page-d67ca1beb2",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "page": "details",
+      "excerpt": "We focus on advancing sustainable projects across the metals and minerals value… Find out more Europe’s Leading Raw Materials Startups — In One Portfolio Meet the startups shaping Europe’s materials transition."
+    },
+    {
+      "id": "check-page-c3e99a3f97",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "page": "details",
+      "excerpt": "Discover our Start-ups portfolio Strategic European Funding Under the Horizon Europe programme, we help deliver funding via open calls, grants and project-based initiatives designed to strengthen critical raw materials supply."
+    },
+    {
+      "id": "check-page-4a64a9cf0e",
+      "url": "https://eitrawmaterials.eu/about-finance-fundraising",
+      "page": "details",
+      "excerpt": "Recycling The Green & Circular Metals Expert Forum: What Europe needs to make circularity work November 11, 2026 Partner Spotlight Partner Day 2026: Partners at the heart of what comes next October 30, 2026 Education How Girls Go STEM helped Bulgarian student Maria Metodieva turn new skills into an award-winning… October 26, 2026 See more news Filter Content Reset all Filters Need more info?"
+    },
+    {
+      "id": "check-page-499d3fb28a",
+      "url": "https://eitrawmaterials.eu/about-us",
+      "page": "details",
+      "excerpt": "About EIT RawMaterials | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us"
+    },
+    {
+      "id": "check-page-bec9f3472b",
+      "url": "https://eitrawmaterials.eu/about-us",
+      "page": "details",
+      "excerpt": "We’re Securing Raw Materials & the EU’s Competitive Edge Our mission is to foster growth and attractiveness for the European raw materials sector."
+    },
+    {
+      "id": "check-page-440bdd49fa",
+      "url": "https://eitrawmaterials.eu/about-us",
+      "page": "details",
+      "excerpt": "Through radical innovation, new education models and strategic advisory, we’re developing raw materials into a major strength for Europe."
+    },
+    {
+      "id": "check-page-bab358d5f0",
+      "url": "https://eitrawmaterials.eu/about-us",
+      "page": "details",
+      "excerpt": "They are committed to upholding our mission, enabling people to achieve their goals and inspiring the next generation of… Meet our team Our Locations Regional Innovation Scheme The EIT RawMaterials Regional Innovation Scheme (RIS) Hubs play a critical role in reducing regional innovation disparities and boosting innovation capacity in Europe’s raw materials sector."
+    },
+    {
+      "id": "check-page-b91503a0cc",
+      "url": "https://eitrawmaterials.eu/about-us",
+      "page": "details",
+      "excerpt": "RIS Hubs act as local innovation and knowledge centers, connecting stakeholders across industry, academia, and government to drive sustainable resource management and strengthen the raw materials value chain."
+    },
+    {
+      "id": "check-page-0e67069b95",
+      "url": "https://eitrawmaterials.eu/about-us",
+      "page": "details",
+      "excerpt": "Through this network, the EIT RawMaterials RIS initiative fosters regional economic growth while advancing Europe’s transition to a circular and sustainable economy."
+    },
+    {
+      "id": "check-page-ee17f7778f",
+      "url": "https://eitrawmaterials.eu/about-us/contact-us",
+      "page": "details",
+      "excerpt": "Contact us | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us Get in touch"
+    },
+    {
+      "id": "check-page-354e723eeb",
+      "url": "https://eitrawmaterials.eu/about-us/contact-us",
+      "page": "details",
+      "excerpt": "As the leading European initiative for innovation and education in raw materials, EIT RawMaterials connects industry, academia, and research organizations to drive sustainable development and circular economy practices."
+    },
+    {
+      "id": "check-page-4a5fbfa7cd",
+      "url": "https://eitrawmaterials.eu/about-us/contact-us",
+      "page": "details",
+      "excerpt": "Stay Up-to-Date Sign up for our newsletter Join our team We are looking for ambitious, curious, flexible people that want to be part of making the European Union a stronger player in the field of raw materials."
+    },
+    {
+      "id": "check-page-4af96386ac",
+      "url": "https://eitrawmaterials.eu/about-us/governance",
+      "page": "details",
+      "excerpt": "Governance | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us Governance"
+    },
+    {
+      "id": "check-page-d37585fa22",
+      "url": "https://eitrawmaterials.eu/about-us/governance",
+      "page": "details",
+      "excerpt": "At EIT RawMaterials (EITRM), our values are the foundation of how we work, how we engage with our partners, and how we contribute to Europe’s industrial ecosystems."
+    },
+    {
+      "id": "check-page-166fb41c63",
+      "url": "https://eitrawmaterials.eu/about-us/governance",
+      "page": "details",
+      "excerpt": "Our Commitment By embedding these requirements into our Code of Conduct and Anti-Fraud Policy, EIT RawMaterials ensures compliance with European and German law while fostering a culture of integrity, transparency, and accountability."
+    },
+    {
+      "id": "check-page-d46681dd4f",
+      "url": "https://eitrawmaterials.eu/about-us/governance",
+      "page": "details",
+      "excerpt": "Together, these policies are our compass – guiding every decision and action, strengthening Europe’s competitiveness, and contributing to a sustainable and ethical future."
+    },
+    {
+      "id": "check-page-91ab9d9945",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "Our Mission | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us Our Mission"
+    },
+    {
+      "id": "check-page-3eac48ab2c",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "They are fundamental for the EU to develop its strategic autonomy and to re-industrialise key European ecosystems."
+    },
+    {
+      "id": "check-page-304d531772",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "Today, only a fraction of the most relevant raw materials is produced in Europe."
+    },
+    {
+      "id": "check-page-a2749800ed",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "It is the objective of EIT RawMaterials to secure a sustainable raw materials supply by driving innovation, education, and entrepreneurship across European industrial ecosystems."
+    },
+    {
+      "id": "check-page-ad4811ec4a",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "EIT RawMaterials is a key European actor established in 2015 to advance Europe’s transition into a sustainable economy."
+    },
+    {
+      "id": "check-page-b7342694c8",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "EIT RawMaterials overarching mandate is to support securing the supply of critical raw materials to the European industry by driving innovation along the raw materials value chain."
+    },
+    {
+      "id": "check-page-9b7b8d2ec7",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "EIT RawMaterials mission is to develop raw materials into a major strength for Europe by boosting competitiveness, growth and attractiveness of the European raw materials sector via radical innovation, new education approaches and guided entrepreneurship."
+    },
+    {
+      "id": "check-page-ce67cef1c9",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "It also invests in the future generation of innovators for the raw materials sector through initiatives ranging from the education of school students to higher qualifications for industry professionals."
+    },
+    {
+      "id": "check-page-bfb81a0f0d",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "EIT RawMaterials is an Innovation Community within the EIT (European Institute of Innovation and Technology) ."
+    },
+    {
+      "id": "check-page-a1585d7969",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "EIT RawMaterials is committed to supporting Europe’s transition towards a circular, green, and digital economy whilst strengthening its global competitiveness and securing employment."
+    },
+    {
+      "id": "check-page-ce73e50c2f",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "On this foundation, EIT RawMaterials has been mandated by the European Commission to lead and manage the European Raw Materials Alliance (ERMA) ."
+    },
+    {
+      "id": "check-page-477b856639",
+      "url": "https://eitrawmaterials.eu/about-us/our-mission",
+      "page": "details",
+      "excerpt": "The European Raw Materials Alliance (ERMA) aims to make Europe economically more resilient by diversifying its supply chains, creating jobs, attracting investments to the raw materials value chain, fostering innovation, training young talents and contributing to the best enabling framework for raw materials and the Circular Economy worldwide."
+    },
+    {
+      "id": "check-page-9331b7c039",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization",
+      "page": "details",
+      "excerpt": "Our Organization | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us Our"
+    },
+    {
+      "id": "check-page-c8fe2c111c",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization",
+      "page": "details",
+      "excerpt": "Katerina Adam , NTUA, Region East Maria Wallin , NTNU, Region North Francisco “Patxi” Javier Elorza , Polytechnic University of Madrid (UPM), Region South Kamila Mascart , UGhent, Region West Intellectual Property Committee On 25 September 2015, the General Assembly of EIT RawMaterials e.V. unanimously approved the IP Committee of our Innovation Community."
+    },
+    {
+      "id": "check-page-f909e5460f",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/all-team-members",
+      "page": "details",
+      "excerpt": "All Team members | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us Team"
+    },
+    {
+      "id": "check-page-085720e7a1",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/executive-board",
+      "page": "details",
+      "excerpt": "Executive Board | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us"
+    },
+    {
+      "id": "check-page-8eaa4adfae",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/executive-board",
+      "page": "details",
+      "excerpt": "The committees consist of partner representatives, in each Innovation Hub."
+    },
+    {
+      "id": "check-page-a973a09bec",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/our-people",
+      "page": "details",
+      "excerpt": "Our Organization | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us Our"
+    },
+    {
+      "id": "check-page-60783b7d6d",
+      "url": "https://eitrawmaterials.eu/about-us/our-organization/our-people",
+      "page": "details",
+      "excerpt": "Katerina Adam , NTUA, Region East Maria Wallin , NTNU, Region North Francisco “Patxi” Javier Elorza , Polytechnic University of Madrid (UPM), Region South Kamila Mascart , UGhent, Region West Intellectual Property Committee On 25 September 2015, the General Assembly of EIT RawMaterials e.V. unanimously approved the IP Committee of our Innovation Community."
+    },
+    {
+      "id": "check-page-4b46c73963",
+      "url": "https://eitrawmaterials.eu/about-us/procurement",
+      "page": "details",
+      "excerpt": "Procurement | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us Procurement"
+    },
+    {
+      "id": "check-page-a162ef753c",
+      "url": "https://eitrawmaterials.eu/about-us/procurement/rfp-evaluators-experts-raw-materials-business-startups",
+      "page": "details",
+      "excerpt": "Call for Experts with raw materials, business and start-up background | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country"
+    },
+    {
+      "id": "check-page-24f814d715",
+      "url": "https://eitrawmaterials.eu/about-us/procurement/rfp-evaluators-experts-raw-materials-business-startups",
+      "page": "details",
+      "excerpt": "Download PDF EIT RawMaterials is the world’s largest knowledge and innovation community in the raw materials sector, dedicated to supporting Europe’s transition to a green, circular, and digital economy."
+    },
+    {
+      "id": "check-page-78cf620c27",
+      "url": "https://eitrawmaterials.eu/about-us/procurement/rfp-evaluators-experts-raw-materials-business-startups",
+      "page": "details",
+      "excerpt": "This initiative offers an opportunity for experts to engage with innovative ventures and help address Europe’s critical raw materials challenges."
+    },
+    {
+      "id": "check-page-0fdf605450",
+      "url": "https://eitrawmaterials.eu/about-us/procurement/rfp-evaluators-experts-raw-materials-business-startups",
+      "page": "details",
+      "excerpt": "Assessment Areas Innovation and Education Projects Review innovation and education applications submitted to the KAVA Call, which accelerates the development of promising innovations into market-ready products, and other related innovation and education initiatives."
+    },
+    {
+      "id": "check-page-9c4787dcbe",
+      "url": "https://eitrawmaterials.eu/about-us/procurement/rfp-evaluators-experts-raw-materials-business-startups",
+      "page": "details",
+      "excerpt": "Start-up, Scale-ups, and SME Investment Projects Evaluate applications for our Seed to Series A investment programmes, and other related investment initiatives that support the growth of Start-ups, Scale-ups, and SMEs."
+    },
+    {
+      "id": "check-page-9d206e38a6",
+      "url": "https://eitrawmaterials.eu/about-us/publications",
+      "page": "details",
+      "excerpt": "Publications | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us"
+    },
+    {
+      "id": "check-page-3e0613a031",
+      "url": "https://eitrawmaterials.eu/about-us/publications",
+      "page": "details",
+      "excerpt": "Reports & Publications Gain insight with our reports on the future of raw materials in Europe."
+    },
+    {
+      "id": "check-page-4865040a5a",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "page": "details",
+      "excerpt": "Custom Programmes on Raw & Advanced Materials | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers"
+    },
+    {
+      "id": "check-page-d2b1170aaf",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "page": "details",
+      "excerpt": "World-class expertise made accessible for busy professionals Building on our network of partners in raw and advanced materials, the largest in the world, you have access to hundreds of universities, research organizations, and companies for the design, content, and faculty of your custom programme."
+    },
+    {
+      "id": "check-page-a163c48c29",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "page": "details",
+      "excerpt": "ENEL Group, Who we work with Trusted by CHROs, Learning & Development Directors, HR Leaders, CEOs, Managing Directors, General Managers, and R&D Executives across Europe's most innovative companies."
+    },
+    {
+      "id": "check-page-a6a818bf25",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "page": "details",
+      "excerpt": "Fabio Ferri Content facilitation, faculty and program design Benjamin Maloney​ Content facilitation, faculty and program design Dr."
+    },
+    {
+      "id": "check-page-0396158097",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "page": "details",
+      "excerpt": "Whereas standard trainings offer generic content with limited relevance to real business challenges, EIT RawMaterials Custom Programmes are co-created with your team and EIT RawMaterials subject matter experts from innovation, education, operations and business development."
+    },
+    {
+      "id": "check-page-18e053b88d",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "page": "details",
+      "excerpt": "We work with industrial companies across Europe, particularly in sectors like raw materials, energy, automotive, and advanced manufacturing."
+    },
+    {
+      "id": "check-page-9f5095d0d5",
+      "url": "https://eitrawmaterials.eu/academy/custom-programmes",
+      "page": "details",
+      "excerpt": "We also offer post evaluation surveying, follow-up sessions or continued mentoring options to ensure lasting impact."
+    },
+    {
+      "id": "check-page-d399fa065c",
+      "url": "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+      "page": "details",
+      "excerpt": "Skills for Tomorrow Training Programmes – Raw & Advanced Materials | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country"
+    },
+    {
+      "id": "check-page-74303b16e2",
+      "url": "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+      "page": "details",
+      "excerpt": "Download PDF About the Call As part of its commitment to equipping Europe’s workforce for the green and digital transitions, EIT RawMaterials invites consortia from academia, research, and industry to design and deliver high-quality training courses targeting professionals, entrepreneurs, and learners in the raw materials sector."
+    },
+    {
+      "id": "check-page-2d5cc14b6c",
+      "url": "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+      "page": "details",
+      "excerpt": "Selected projects will contribute to EIT RawMaterials’ SkillsHub – a pan-European digital marketplace and training ecosystem designed to match talent with sector needs and drive professional mobility."
+    },
+    {
+      "id": "check-page-f170515b9e",
+      "url": "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+      "page": "details",
+      "excerpt": "Objectives The training programmes funded under this Call will: Equip learners with future-focused skills , particularly in digital transformation , automation , AI , digital twins , and circular economy applications."
+    },
+    {
+      "id": "check-page-f5eb2c5504",
+      "url": "https://eitrawmaterials.eu/call-for-offers/skills-tomorrow-training-programmes-raw-advanced-materials",
+      "page": "details",
+      "excerpt": "Who Should Apply We are looking for multi-disciplinary consortia representing at least two of the EIT Knowledge Triangle pillars (Education, Research, Industry), with partners from at least two different EU or Horizon Europe-associated countries ."
+    },
+    {
+      "id": "check-page-408c38ab16",
+      "url": "https://seedbook.eitrawmaterials.eu/Login.aspx?Action=SignUp",
+      "page": "application",
+      "excerpt": "SeedBook - Login SeedBook Login Sign Up Password Reset Email First Name Last Name I have read and understood the Privacy Policy and acknowledge that my personal data will be processed by EIT RawMaterials GmbH for the purpose of evaluating and administering my funding application in accordance with Art. 6(1)(b) GDPR. Where I provide personal data of third parties, I confirm that I am authorized to disclose these data and that these persons have been informed accordingly. Sign Up Questions on content: Please contact your co-location centre Privacy Policy Imprint Primary Contact: Technical Contact: Laurence Lamm - laurence.lamm@eitrawmaterials.eu To start the proposal submission process, you must sign up or log in Currently Open Calls Call for Academies Subject Matter Experts and Collaborators – RM and AM Academies Call for Learning Content Providers (LCPs) - RM and AM Academies"
+    },
+    {
+      "id": "check-page-4b30048b9b",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "Call for proposals to develop the Raw and Circular Economy Expedition (RACE) for Executives program | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board"
+    },
+    {
+      "id": "check-page-8a068aca20",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "Entrepreneurship in Raw Materials – Visits to venture capital firms and startups in the sector."
+    },
+    {
+      "id": "check-page-d6b53aa9e1",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "This phase involves the ideation, development, and execution of the first RACE for Executives program."
+    },
+    {
+      "id": "check-page-1c119bb6cc",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "Entrepreneurial education components, including strategies for supporting startups and innovation within the raw materials sector."
+    },
+    {
+      "id": "check-page-13ab8c1599",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "A strategy for applying for the EIT Short Course Label , which recognizes high-quality education programs in the raw materials sector."
+    },
+    {
+      "id": "check-page-3c04796b14",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "Important Documents: Raw and Circular Economy Expedition (RACE) for Executives Call… Download Application Guidance and Template Download Apply Now About EIT RawMaterials Minerals, metals, and advanced materials are key enablers to achieve the objectives of the European Green Deal."
+    },
+    {
+      "id": "check-page-27bea1544e",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "Today, only a fraction of the most relevant raw materials is produced in Europe."
+    },
+    {
+      "id": "check-page-260505f616",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "The objective of EIT RawMaterials is to secure a sustainable raw materials supply by driving innovation, education, and entrepreneurship across European industrial ecosystems."
+    },
+    {
+      "id": "check-page-4927eb425a",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "EIT RawMaterials, initiated and funded by the EIT, a body of the European Union, is an Innovation Community which provides a collaborative environment for disruptive and breakthrough innovations by connecting business with academia, research, and investment."
+    },
+    {
+      "id": "check-page-c0c17f21af",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "It also invests in future generations of innovators for the raw materials sector through initiatives ranging from education of school students to higher qualifications for industry professionals, through the EIT RawMaterials Academy."
+    },
+    {
+      "id": "check-page-38596a2803",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "About EIT RawMaterials Academy EIT RawMaterials Academy is the overarching brand of all the education activities of EIT RawMaterials."
+    },
+    {
+      "id": "check-page-d85bd8e3f3",
+      "url": "https://eitrawmaterials.eu/call-proposals-develop-raw-and-circular-economy-expedition-race-executives-program",
+      "page": "details",
+      "excerpt": "These range from innovative education projects launched via calls and run by the Innovation Community’s partners to a number of centrally operated projects."
+    }
+  ],
+  "findings": {
+    "emails": [],
+    "phones": [],
+    "routes": [
+      {
+        "value": "https://seedbook.eitrawmaterials.eu/Login.aspx?Action=SignUp",
+        "evidenceId": "check-route-749874a312"
+      }
+    ],
+    "applicationUrl": [
+      {
+        "value": "https://eitrawmaterials.eu/",
+        "evidenceId": "check-route-d3bc91d11a"
+      }
+    ],
+    "applicationsOpen": [],
+    "operatingStatus": [],
+    "deadlines": [],
+    "rolling": [],
+    "announcedIntake": [
+      {
+        "value": "Dec",
+        "evidenceId": "check-announced-16ea8be353"
+      },
+      {
+        "value": "December",
+        "evidenceId": "check-announced-ed5631f8a5"
+      }
+    ],
+    "cohortStarts": [],
+    "durationWeeks": [
+      {
+        "value": "24 months",
+        "evidenceId": "check-duration-a710e4fbb1"
+      },
+      {
+        "value": "12",
+        "evidenceId": "check-duration-52350b69d6"
+      },
+      {
+        "value": "12 months",
+        "evidenceId": "check-duration-1a954c9bc4"
+      }
+    ],
+    "format": [
+      {
+        "value": "remote",
+        "evidenceId": "check-format-68e41ab305"
+      },
+      {
+        "value": "in-person",
+        "evidenceId": "check-format-db3ba30603"
+      },
+      {
+        "value": "hybrid",
+        "evidenceId": "check-format-55e2ac7010"
+      }
+    ],
+    "location": [],
+    "selectivity": [],
+    "dealText": [],
+    "dealComponents": [],
+    "portfolioPages": [
+      {
+        "value": "https://alumni.eitrawmaterials.eu/",
+        "evidenceId": "check-portfolio-7ecc1c95f9"
+      },
+      {
+        "value": "https://eitrawmaterials.eu/our-portfolio",
+        "evidenceId": "check-portfolio-a41b1ae65d"
+      }
+    ],
+    "name": [
+      {
+        "value": "EIT RawMaterials",
+        "evidenceId": "check-name-330ba97701"
+      }
+    ],
+    "examplePages": []
+  }
+}

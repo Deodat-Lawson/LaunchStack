@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "chain-reaction",
+  "name": "Chain Reaction Innovations",
+  "logo": {
+    "path": "/accelerators/logos/chain-reaction.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://chainreaction.anl.gov/",
+  "applyUrl": "https://chainreaction.anl.gov/apply/",
+  "description": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://chainreaction.anl.gov/",
+      "title": "Chain Reaction Innovations — no rule-validated official mark",
+      "quote": "https://chainreaction.anl.gov/wp-content/themes/innovation/imgs/logos/anl-logo.png",
+      "checkedAt": "2026-11-16T23:23:28.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://chainreaction.anl.gov/",
+      "title": "Chain Reaction Innovations — visible page text",
+      "quote": "Secretary of Energy Meets with CRI and Innovators More A More Powerful Program for Transformational Ideas in Energy and Science Chain Reaction Innovations, now in its tenth year, understands that developing a great idea into a technology that impacts the market remains challenging. Doing so with an energy- or science-based technology can seem nearly impossible. Complex technical challenges, long development cycles, expensive lab equipment, and impatient investors create high hurdles for even the most determined innovators to overcome. It leaves innovators feeling isolated. But they don’t have to be. Chain Reaction Innovations (CRI) is a two-year fellowship program at Argonne National Laboratory for innovators focused on energy and science technologies. Through an annual call, four to six individuals are selected to join CRI. It is part of the U.S. Department of Energy’s Office of Technology Commercialization’s Lab-Embedded Entrepreneurship Program (LEEP), one of four ‘nodes’. The others are located at Oak Ridge National Laboratory, Lawrence Berkeley National Laboratory and the National Laboratory of the Rockies. Neither the U.S. Department of Energy, Argonne nor its employees take equity in CRI startups. Argonne operates as a steward of federal funds and takes seriously any actual or perceived conflicts of interest.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

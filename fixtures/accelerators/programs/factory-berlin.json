@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "factory-berlin",
+  "name": "Factory Berlin",
+  "logo": {
+    "path": "/accelerators/logos/factory-berlin.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.factoryberlin.com/",
+  "applyUrl": "https://www.factoryberlin.com/",
+  "description": {
+    "text": "Factory Berlin, since 2011. The world just changed — AI rewrote every rule. So we change everything.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Tell us what you have in mind and the team will come back to you with dates, spaces and a quote.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.factoryberlin.com/",
+      "title": "Factory Berlin — official mark on the retrieved page",
+      "quote": "https://www.factoryberlin.com/_next/image?url=%2Ffactory-logo.png&w=3840&q=75&dpl=dpl_Dbjt1v9VaGfYr5LeZZ9Uy9DgFUmL",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.factoryberlin.com/",
+      "title": "Factory Berlin — visible page text",
+      "quote": "The world just changed — AI rewrote every rule. Standing still now means falling behind . So we change everything. Members Member login Event agency Host an event Something big is coming Imprint Privacy Berlin --:--:--",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

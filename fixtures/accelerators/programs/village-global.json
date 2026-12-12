@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "village-global",
+  "name": "Village Global",
+  "logo": {
+    "path": "/accelerators/logos/village-global.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.villageglobal.com/",
+  "applyUrl": "https://www.villageglobal.com/",
+  "description": {
+    "text": "Village Global backs early-stage startups with funding, mentorship, and networks from some of the world’s most successful entrepreneurs and investors.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Capital is just the beginning. Join a network of 400+ founders, operator angels, and luminary LPs from the world's greatest tech companies. We're here to help you build the next one.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.villageglobal.com/",
+      "title": "Village Global — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/6a6b7b1087abec0f81984d82/6a6b7b1087abec0f81984e19_Village%20Logo.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.villageglobal.com/",
+      "title": "Village Global — visible page text",
+      "quote": "Village Global VC | Early-Stage Venture Capital with Top Entrepreneurs Network Investing Portfolio Insights Events Team Build with the best network in tech We're backed by world-class visionaries Reid Hoffman Founder, LinkedIn Bill Gates Founder, Microsoft Anne Wojcicki Founder, 23andMe Jeff Bezos Founder, Amazon Michael Dell Founder, Dell Technologies Mark Zuckerberg Founder & CEO, Meta Abby Johnson CEO, Fidelity Meet the rest of the network Join Village Global for connected capital Join Village Global for connected capital Capital is just the beginning. Join a network of 400+ founders, operator angels, and luminary LPs from the world's greatest tech companies. We're here to help you build the next one. We invest in relentlessly resourceful founders Ranjan Reddy Founder, Bureau Jake Cooper Co-founder, Grow Therapy Burkay Gur Co-founder, Fal.AI Maddie Hall Co-founder & CEO, Living Carbon Feross Aboukhadijeh Founder, Socket Felix Steinmeyer Founder, Cherry Brandon Hill Founder, Vori Soups Ranjan Co-founder, Sardine Peter Briffett Co-founder, Wagestream Alex Halliday Founder, AirOps Xinchen Wang Founder, Waypoint Bio Brad Kittredge Co-founder, Brightside Jerry Ting Co-founder & CEO, Evisort Nick Noone Co-founder, Peregrine Phaedra Ellis-Lamkins Founder, PromisePay Gavin Uberti Co-founder, Etched Trent Hedge Co-founder, Pylon Santiago Suarez Co-founder & CEO, Addi Lukas Quanstrom",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

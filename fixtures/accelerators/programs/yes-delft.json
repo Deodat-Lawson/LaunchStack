@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "yes-delft",
+  "name": "YES!Delft",
+  "logo": {
+    "path": "/accelerators/logos/yes-delft.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://yesdelft.com/",
+  "applyUrl": "https://yesdelft.com/",
+  "description": {
+    "text": "YES!Delft is a startup incubator/accelerator in Delft, NL, affiliated with TU Delft, supporting 560+ deeptech startups from validation through scale-up.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "The accelerator strengthens your startup’s foundation and connects you to a large network, without taking equity.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://yesdelft.com/",
+      "title": "YES!Delft — official mark on the retrieved page",
+      "quote": "https://yesdelft.com/wp-content/themes/yesdelft/images/ui/logo-tudelft-campus-white-150x100.png",
+      "checkedAt": "2026-11-10T03:12:20.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://yesdelft.com/",
+      "title": "YES!Delft — visible page text",
+      "quote": "YES!Delft | Tech Startup Incubator YES!Delft Search Menu Building tomorrow’s leading deeptech firms Turning breakthrough technologies into global companies. Apply YES!Delft transforms scientific breakthroughs into globally scalable deeptech companies. About YES!Delft 600+ 600+ Startups More than 600 startups supported already, and counting. 82% 82% Still in business Most of the accelerated startups are still in business or acquired. >€1B >€1B Capital More than one billion euros raised by our startups. Latest news More news Strong comeback for Hardt Hyperloop with multi-million euro investment Unfiltered feedback, big ambitions, and a Silicon Valley mindset: Wibe Wagemans at YES!Delft We are looking for a Program Coordinator More news Startups Tech startups thrive at the YES!Delft incubator. Elephate.ai VYTL QPhoton Recycling Avenue Partners with Sun New Compliance SHM Next Acoustic Insight Breeze Quantified Corbotics Neurophonic Passguard Innovattic Kien We got your back Our experienced mentors offer you their expert support throughout your entire startup journey. Francesca Devrient Wanda Stevens Simon van der Jagt Paul de Backker Haiyan Che Geert van Kuyck Jan Willem Deutekom Engbert Wilmink Pavel Cholakov David Cerda Salzmann Ian Wachters Josefien Groot Charles de Monchy Jin Han Incubator & accelerator Validate your startup idea. Accelerate growth. Become a successful tech",
+      "checkedAt": "2026-11-16T23:23:28.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "programId": "imperial-enterprise",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://www.imperialenterpriselab.com/about/",
+      "page": "details",
+      "anchor": "About",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/about/case-studies/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/about/contact/",
+      "page": "details",
+      "anchor": "Contact",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/about/our-team/",
+      "page": "details",
+      "anchor": "Our Team",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/events/applying-to-the-green-tech-legal-collaborative-top-tips-for-startups/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/events/how-to-apply-innovator-founder/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/investment/",
+      "page": "terms",
+      "anchor": "Investment",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/investment/investment-portal/",
+      "page": "terms",
+      "anchor": "Investment Portal",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/investment/office-hours/",
+      "page": "terms",
+      "anchor": "Investment Office Hours",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/programmes/",
+      "page": "details",
+      "anchor": "Programmes",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/programmes/commonwealth-startup-fellowship/",
+      "page": "details",
+      "anchor": "Commonwealth Startup Fellowship",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/programmes/earthscale/",
+      "page": "details",
+      "anchor": "EarthScale",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/programmes/global-challenge-lab-2026/",
+      "page": "details",
+      "anchor": "Global Challenge Lab",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/programmes/global-challenge-lab/",
+      "page": "details",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/programmes/imperial-be/",
+      "page": "details",
+      "anchor": "Imperial BE",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/programmes/vcc/",
+      "page": "details",
+      "anchor": "Venture Catalyst Challenge",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/programmes/we-innovate/",
+      "page": "details",
+      "anchor": "WE Innovate",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/resource-finder/?_startup_area=startup-accelerators",
+      "page": "details",
+      "anchor": "Find other startup accelerators & networks",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.imperialenterpriselab.com/services/idea-surgeries/",
+      "page": "details",
+      "anchor": "Talk to someone about my idea",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "la-french-tech",
+  "name": "La French Tech",
+  "logo": {
+    "path": "/accelerators/logos/la-french-tech.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://lafrenchtech.gouv.fr/",
+  "applyUrl": "https://lafrenchtech.gouv.fr/",
+  "description": {
+    "text": "La mission French Tech est chargée de soutenir la structuration et la croissance de l’écosystème des start-up françaises, en France et à l’international.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "La Mission French Tech est chargée de déployer les politiques publiques à destination des start-up et de fédérer l’écosystème des start-up françaises, en France et à l’international.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://lafrenchtech.gouv.fr/",
+      "title": "La French Tech — official mark on the retrieved page",
+      "quote": "https://lafrenchtech.gouv.fr/app/themes/actimage-theme/public/build/assets/logo-french-tech-Dt8z5h6P.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://lafrenchtech.gouv.fr/",
+      "title": "La French Tech — visible page text",
+      "quote": "Française Liberté Égalité Fraternité Rechercher Menu Nous contacter Espace presse Changer de langue FR - Français Langue active Accompagner et promouvoir l’écosystème des start-up et scale-up françaises La Mission French Tech est chargée de déployer les politiques publiques à destination des start-up et de fédérer l’écosystème des start-up françaises, en France et à l’international. Découvrir la Mission French Tech 80 entreprises. 1,5 Md€ levés. 46 usines existantes ou en projet. Et une seule ambition : que la France maîtrise les technologies dont dépend son avenir.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "astrolabs",
+  "name": "AstroLabs",
+  "logo": {
+    "path": "/accelerators/logos/astrolabs.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://astrolabs.com/",
+  "applyUrl": "https://astrolabs.com/",
+  "description": {
+    "text": "The Gulf’s leading business expansion platform offering end-to-end company setup, compliance, HR, PRO, and GRO solutions. Trusted by 1,800+ companies entering the UAE and Saudi Arabia, with 12+ years of experience.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "AstroLabs played a pivotal role in helping us build our team in Saudi Arabia. From sourcing top talent to facilitating the hiring process and assembling a skilled and dedicated workforce that aligned with our company culture and goals.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://astrolabs.com/",
+      "title": "AstroLabs — official mark on the retrieved page",
+      "quote": "https://astrolabs.com/_next/image?url=https%3A%2F%2Fcdn.sanity.io%2Fimages%2F732yszuw%2Fproduction%2F38a8f9bb6df4a51cdedc0f9f4121ede95bc635ed-1370x470.png&w=384&q=75",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://astrolabs.com/",
+      "title": "AstroLabs — visible page text",
+      "quote": "Business Expansion in Saudi Arabia & UAE | AstroLabs Products Solutions Company Saudization Calculator Free Sign In Get Started Enquire Now Sign In Get Started Toggle navigation menu Enquire Now Your Partner for Expansion in Saudi Arabia & UAE Set up, operate, and integrate your business with full compliance and market readiness. Enquire now Our Products Business Setup Compliance & Support HR & Payroll Solutions Office Solutions Innovation Programs Accounting & Tax Business Setup Expand and grow your business with confidence Saudi Arabia Business Setup with MISA Launch your Saudi entity with full support compliance and government requirements Explore Saudi Business Setup Services United Arab Emirates Business Setup with DMCC (#1 Free Zone in UAE) Set up your business in the most vibrant market of the UAE with 100% foreign ownership Check Out Our UAE Business Setup Services Our Products Business Setup Compliance & Support HR & Payroll Solutions Office Solutions Innovation Programs Accounting & Tax Business Setup Expand and grow your business with confidence Saudi Arabia Business Setup with MISA Launch your Saudi entity with full support compliance and government requirements Explore Saudi Business Setup Services United Arab Emirates Business Setup with DMCC (#1 Free Zone in UAE) Set up your business in the most vibrant market of the UAE with 100% foreign ownership Check Out Our",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

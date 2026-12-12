@@ -154,9 +154,9 @@ describe("studio registry", () => {
         expect(editor?.Icon).toBeTruthy();
     });
 
-    it("puts Growth first in Tools, Proposals second and Investor relations third, opening in a tab", () => {
+    it("puts Growth, Proposals, Accelerators and Investor relations first in Tools, with Investor relations opening in a tab", () => {
         const tools = STUDIO_GROUPS.find(g => g.id === "tools")!.features.map(f => f.id);
-        expect(tools.slice(0, 3)).toEqual(["growth", "proposals", "investors"]);
+        expect(tools.slice(0, 4)).toEqual(["growth", "proposals", "accelerators", "investors"]);
         const investors = STUDIO_FEATURES_BY_ID.investors!;
         expect(investors.label).toBe("Investor relations");
         expect(investors.requires).toBeUndefined();

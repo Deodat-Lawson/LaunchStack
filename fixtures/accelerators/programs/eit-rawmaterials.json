@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "eit-rawmaterials",
+  "name": "EIT RawMaterials",
+  "logo": {
+    "path": "/accelerators/logos/eit-rawmaterials.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://eitrawmaterials.eu/",
+  "applyUrl": "https://eitrawmaterials.eu/",
+  "description": {
+    "text": "Enabled by our extensive academic network, our education platform is designed to advance workforce skills, and is complemented by innovation and education projects announced via regular open calls.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "How can Europe make better use of the raw materials it already has? What separates a promising circular-economy startup from one investors are ready to back?",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://eitrawmaterials.eu/",
+      "title": "EIT RawMaterials — official mark on the retrieved page",
+      "quote": "https://eitrawmaterials.eu/sites/default/files/logo-desktop-white.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://eitrawmaterials.eu/",
+      "title": "EIT RawMaterials — visible page text",
+      "quote": "Home | EIT RawMaterials - Developing raw materials into a major strength for Europe Skip to main content Main navigation Knowledge & Innovation VEOLIA Open Innovation Challenge Apply by 16 Dec About Knowledge & Innovation Live Calls Innovation Projects Open Innovation Challenge Finance & Fundraising About Finance & Fundraising Live Calls Apply Now ERMA Startup Portfolio EIT Jumpstarter 2026 Education & Skills About Education and Skills European Raw Materials Academy About the Academy Our Trainings Become a Learning Content Provider European Advanced Materials Academy About the Academy Our Trainings Become a Learning Content Provider Strategic Education Initiative EIT Higher Education Initiative Girls Go STEM Advanced Education Master Programmes PhD Summer Schools Professional Courses Customized Services Custom Programmes Open Innovation Challenge for Talent SIGNs Sprint (Open Innovation Challenge for Talent) RACE (Raw & Circular Economy Expedition) Alumni Live Calls News & Events Position on FP10 Press Releases Publications Success Stories Events The EIT RawMaterials Summit Partners Become a Partner Our Partners Strategic Impact Network Groups M2i – Minerals & Metals Intelligence Platform About Us About Us Governance Our Mission Our Organization Executive Board Management Board Departments Committees RIS Country Representatives Careers Procurement Contact Us EIT RawMaterials",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

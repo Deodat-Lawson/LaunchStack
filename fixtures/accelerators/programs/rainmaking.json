@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "rainmaking",
+  "name": "Rainmaking",
+  "logo": {
+    "path": "/accelerators/logos/rainmaking.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://www.rainmaking.io/",
+  "applyUrl": "https://apply.workable.com/rainmaking-innovation/",
+  "description": {
+    "text": "For nearly two decades, Rainmaking has helped ambitious companies, governments, and regions turn entrepreneurship into scaled growth.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "A lean startup, entrepreneurial approach that de-risks the building and launching of new products, services and ventures.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://www.rainmaking.io/",
+      "title": "Rainmaking — official mark on the retrieved page",
+      "quote": "https://framerusercontent.com/images/cVwxHLdKxySNMTTkQ5TkI35Li4.svg",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://www.rainmaking.io/",
+      "title": "Rainmaking — visible page text",
+      "quote": "Rainmaking Capabilities Work Company Contact us Capabilities Work Company Contact us Build your next Build your next Build your next growth engine Build your next growth engine growth engine growth engine We turn entrepreneurship into scaled growth We turn entrepreneurship into scaled growth We turn entrepreneurship into scaled growth Get in touch Get in touch For nearly two decades, Rainmaking has helped ambitious companies, governments, and regions turn entrepreneurship into scaled growth. For nearly two decades, Rainmaking has helped ambitious companies, governments, and regions turn entrepreneurship into scaled growth. $10b+ Equity value created $10b+ Equity value created 1800+ Ventures 1800+ Ventures 85+ Fortune 500 partners 85+ Fortune 500 partners 5 Global offices 5 Global offices Four ways we create growth A systematic process to identify where to focus for new growth, what specific plays unlock it, and how to win across build/partner/buy. Opportunity Mapping A systematic process to identify where to focus for new growth, what specific plays unlock it, and how to win across build/partner/buy. Opportunity Mapping A lean startup, entrepreneurial approach that de-risks the building and launching of new products, services and ventures. New Ventures A lean startup, entrepreneurial approach that de-risks the building and launching of new products, services and ventures. New",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

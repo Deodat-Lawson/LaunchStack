@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "partech",
+  "name": "Partech",
+  "logo": {
+    "path": "/accelerators/logos/partech.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://partechpartners.com/",
+  "applyUrl": "https://partechpartners.com/",
+  "description": {
+    "text": "Partech is a global investment platform for tech and digital companies, led by ex-entrepreneurs and operators of the industry spread across offices….",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Putting ambition in motion. Partech harnesses broad expertise from a collective of experts to deliver the best support for founders across the globe.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://partechpartners.com/",
+      "title": "Partech — official mark on the retrieved page",
+      "quote": "https://partechpartners.com/partech-favi.ico",
+      "checkedAt": "2026-11-14T19:43:41.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://partechpartners.com/",
+      "title": "Partech — visible page text",
+      "quote": "Homepage | Partech INDEPENDENT IN THOUGHT. Putting ambition in motion. Partech harnesses broad expertise from a collective of experts to deliver the best support for founders across the globe. ( Discover Portfolio ) ALLIED IN ACTION. Partech Funds ( Explore Strategies ) Some of the family ( All Portfolio ) The latest stories €131.7M FOR METYCLE, TWO AWARDS, AND THREE RANKINGS It’s fair to say our portfolio companies pulled their weight this month, and a great deal of it came in copper and aluminum. Metycle secured a €131.7M credit facility to keep recycled metal moving to industrial buyers ... TWO NEW UNICORNS, A $450M LIFT-OFF AND 3 NEW COMPANIES Autumn is here, and while the leaves may be falling, our portfolio is doing quite the opposite! The Exploration Company closed a $450M Series C, the largest round ever announced by a European space company... NETSEC RAISES MORE THAN $10M TO GROW ITS AI-NATIVE SOLUTION FOR CYBERSECURITY AND IT Paris, October 6th, 2026 - Netsec, the European company that manages IT and cybersecurity end to end as a single operator, today announced it has raised more than $10 million in equity funding led by Partech with... ( Stay Informed ) Meet the team ( View All ) A Commitment to investing responsibly Global in scope and driven by individuals. Partech's dedicated teams and funds are designed to effectively serve the needs of founders at every stage.",
+      "checkedAt": "2026-11-10T02:51:18.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

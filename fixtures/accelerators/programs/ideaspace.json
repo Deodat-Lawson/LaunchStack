@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "ideaspace",
+  "name": "ideaSpace",
+  "logo": {
+    "path": "/accelerators/logos/ideaspace.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://ideaspace.cam.ac.uk/",
+  "applyUrl": "https://ideaspace.cam.ac.uk/",
+  "description": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Not published on the official page.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://ideaspace.cam.ac.uk/",
+      "title": "ideaSpace — official mark on the retrieved page",
+      "quote": "https://ideaspace.cam.ac.uk/wp-content/uploads/2020/01/Logo-173x63-1.png",
+      "checkedAt": "2026-11-10T03:12:20.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://ideaspace.cam.ac.uk/",
+      "title": "ideaSpace — visible page text",
+      "quote": "A community of founders and entrepreneurs across 3 great locations in Cambridge CO-WORKING AT attractive facilities, a vibrant community and a supportive working environment. SINCE 2010 You don’t need to be a Cambridge student or graduate to come on board. 3 Charles Babbage, Cambridge CB3 0GT See more ideaSpace City Laundress Lane 3 Laundress Lane, Cambridge CB2 1SD See more ideaSpace South Clifford Allbutt Building, Hills Road Biomedical Innovation Hub (Clifford Allbutt Building), Biomedical Campus, Hills Road, Cambridge, CB2 0AH See more \"ideaSpace was a wonderful platform for Undo and a great environment, surrounded by like-minded people with a great network of alumni and advisers. It's a great example of the kind of unique facilities that make Cambridge one of the best places in the world to create a tech start-up.\" Greg Law, Founder of Undo WHY JOIN Membership Being a member of ideaSpace gives you so much more than an office to work in. Here's how we help you tap into the information and advice you need:",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

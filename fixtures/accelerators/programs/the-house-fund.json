@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "the-house-fund",
+  "name": "The House Fund",
+  "logo": {
+    "path": "/accelerators/logos/the-house-fund.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://thehouse.fund/",
+  "applyUrl": "https://thehouse.fund/",
+  "description": {
+    "text": "A pre-seed and early-stage venture capital fund investing in Berkeley's top alumni, faculty, and student startups",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "The House Fund invests at inception in Berkeley’s boldest founders. Home for the unstoppable.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://thehouse.fund/",
+      "title": "The House Fund — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/661fb133566a3f4c767e84d0/6628f6bcd02ecdb694119dc6_Favicon.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://thehouse.fund/",
+      "title": "The House Fund — visible page text",
+      "quote": "The House Fund - We invest in Berkeley alumni, faculty, students The House Fund Berkeley, CA Contact Watch with sound Scroll ↓ The House Fund invests at inception in Berkeley’s boldest founders. Home for the unstoppable.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+{
+  "programId": "rev1-ventures",
+  "checkedAt": "2026-11-16T23:23:28.000Z",
+  "pages": [
+    {
+      "url": "https://www.rev1ventures.com/about/",
+      "page": "details",
+      "anchor": "About",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/about/contact/",
+      "page": "details",
+      "anchor": "Contact Us",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/about/partners/",
+      "page": "details",
+      "anchor": "Partners",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/about/press/",
+      "page": "details",
+      "anchor": "View more press",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/about/team/",
+      "page": "details",
+      "anchor": "Team",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/accelerator-application/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/bootcamp-application/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/company/clarametyx-biosciences/",
+      "page": "details",
+      "anchor": "Learn more about Clarametyx Biosciences",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/company/hubifi/",
+      "page": "details",
+      "anchor": "Learn more about HubiFi",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/company/redi-health/",
+      "page": "details",
+      "anchor": "Learn more about Redi.Health",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/company/sureimpact/",
+      "page": "details",
+      "anchor": "Learn more about SureImpact",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/events/",
+      "page": "details",
+      "anchor": "Fall ’26 Customer to Capital Accelerator Celebration",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/mentor-program/",
+      "page": "details",
+      "anchor": "Our Mentors",
+      "fetched": false,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/7signal-raises-7-million-series-c-investment-round/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/a-bill-of-rights-for-borrowers-help-for-startups-avoiding-investment-scams-and-more/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/benzer-pharmacy-and-scriptdrop-sign-seal-new-deal-for-all-mail-order-deliveries/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/blue-jackets-partnership-1st-stadium-deal-refill/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/business-first-forum-vc-columbus-advantages-attracting-investment-need-much-greater/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/cape-analytics-receives-investment-from-state-farm-ventures/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/cars-com-clarivoy-partner-upgrade-google-analytics-support-dealer-growth/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/central-ohio-startup-sureimpact-lands-distribution-deal-with-microsoft-2/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/clarivoy-launches-measurement-networktm-marketing-vendors-partners-dealer-inspire/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/deal-meetings-dont-come-with-subtitles-but-what-if-they-did/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/despite-unprecedented-disruption-dealmakers-forge-ahead/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/digital-pathology-startup-pathai-closes-75m-series-b-round-with-investments-from-bms-merck/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/gradient-ventures-leads-3-85m-investment-in-insurtech-flyreel/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/here-are-the-20-biggest-vc-deal-makers-in-the-great-lakes/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/heres-how-many-commercialization-deals-nationwide-childrens-made-in-2019-its-busiest-year-yet/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/how-ohio-boosted-venture-capital-investment/",
+      "page": "terms",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    },
+    {
+      "url": "https://www.rev1ventures.com/r1-press/prevedere-makes-wing-data-first-50-ai-powered-business-applications-list/",
+      "page": "application",
+      "anchor": "",
+      "fetched": true,
+      "blocked": null,
+      "origin": "official"
+    }
+  ]
+}

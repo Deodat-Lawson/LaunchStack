@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "surge",
+  "name": "Surge",
+  "logo": {
+    "path": "/accelerators/logos/surge.png",
+    "sourceId": "official-logo"
+  },
+  "websiteUrl": "https://surge.peakxv.com/",
+  "applyUrl": "https://surge.peakxv.com/apply",
+  "description": {
+    "text": "Surge by Peak XV backs founders from day zero with up to $5M in seed capital, dedicated investment partners and hands-on support, and a world-class company building programme.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "targetApplicants": {
+    "text": "Surge also teaches you company building with empathy and care which as founders you will realise is largely missing from Investor community. If I were to build a new company, I would still start with Surge.",
+    "sourceIds": [
+      "homepage"
+    ],
+    "interpretation": true
+  },
+  "sources": [
+    {
+      "id": "official-logo",
+      "url": "https://surge.peakxv.com/",
+      "title": "Surge — official mark on the retrieved page",
+      "quote": "https://cdn.prod.website-files.com/69df604ef6621ee4c73bad64/69dfcce32c05f177427cd6b8_surge%20logo.png",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    },
+    {
+      "id": "homepage",
+      "url": "https://surge.peakxv.com/",
+      "title": "Surge — visible page text",
+      "quote": "Surge by Peak XV | Seed Funding for Day-Zero Founders Startups How we partner People Resources Apply Capital, full-stack support, and a community that builds with you. Apply Where early belief compounds. $ 1 B+ Annual revenue across top 10 Surge companies $ 3 B+ Raised in follow-on funding 95 Net Promoter We invest from $500k up to $5M in seed capital from Peak XV, with an open architecture that welcomes co-investors. Hiring Product Policy Comms & PR Engineering GTM Global Expansion Hands-on, full-stack support across every function that matters for going from zero to one. 170 + Companies 400 + Founders Sector-specific communities, always-on learning, and access to the global leaders shaping the future of technology.",
+      "checkedAt": "2026-11-03T00:18:31.000Z"
+    }
+  ],
+  "cycles": [
+    {
+      "id": "public-page",
+      "label": "Public page",
+      "deadlineAt": null,
+      "deadlineTimezone": null,
+      "rolling": false,
+      "sourceIds": [
+        "homepage"
+      ]
+    }
+  ]
+}

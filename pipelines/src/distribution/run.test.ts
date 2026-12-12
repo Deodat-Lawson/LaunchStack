@@ -135,10 +135,12 @@ vi.mock("./db", () => ({
 import { createFixturePorts } from "./fixture";
 import {
     enrichCandidate,
+    finalizeRun,
     prepareRun,
     runDistributionPipeline,
     type DistributionPorts,
 } from "./run";
+import { FIT_NOT_CHECKED_FLAG } from "./score";
 import { fakeEmbed } from "./semantic.fixture";
 import { LEARNING_ROUND, segmentKey } from "./shortlist";
 
@@ -958,6 +960,8 @@ describe("filing a company under one of the segment's areas", () => {
         runAreas?: Array<{ country: string; region: string }>;
         /** Companies the fit check turns away once research is in. */
         ruledOutByResearch?: string[];
+        /** Companies the fit check after research leaves out of its answer. */
+        unansweredByResearch?: string[];
         /** Changes to the filed relationships between the shortlist and research. */
         beforeResearch?: () => void;
     }
@@ -971,6 +975,17 @@ describe("filing a company under one of the segment's areas", () => {
      * key it was kept under, the area research looked for its places around,
      * and whether its score calls it outside the segment's area.
      */
+    /** How the fit check after research went for each company in the last runOver, by name. */
+    let checkedAfterResearch: Record<
+        string,
+        {
+            timesAsked: number;
+            researchVerdict: { fit: boolean; keptUnder: string } | undefined;
+            flaggedNotChecked: boolean;
+            fitUnchecked: boolean;
+        }
+    > = {};
+
     async function runOver(scene: Scene) {
         store.program = scene.segment ?? twoAreas;
         if (scene.runAreas)
@@ -1006,12 +1021,14 @@ describe("filing a company under one of the segment's areas", () => {
             judgeFit: async ({ where, candidates }) => {
                 asked.push({ where, names: candidates.map(c => c.name) });
                 return new Map(
-                    candidates.map(c => [
-                        c.id,
-                        researching && scene.ruledOutByResearch?.includes(c.name)
-                            ? { fit: false, reason: "Closed last year." }
-                            : { fit: true, reason: "Fulfilment." },
-                    ])
+                    candidates
+                        .filter(c => !(researching && scene.unansweredByResearch?.includes(c.name)))
+                        .map(c => [
+                            c.id,
+                            researching && scene.ruledOutByResearch?.includes(c.name)
+                                ? { fit: false, reason: "Closed last year." }
+                                : { fit: true, reason: "Fulfilment." },
+                        ])
                 );
             },
             profile: async (dossierPorts, input) => {
@@ -1036,9 +1053,15 @@ describe("filing a company under one of the segment's areas", () => {
 
         researching = true;
         asked.length = 0;
+        const enriched = new Map<string, Awaited<ReturnType<typeof enrichCandidate>>>();
         for (const relationshipId of prepared.candidateRelationshipIds)
-            await enrichCandidate(ctx, ports, { relationshipId, profile: prepared.profile });
+            enriched.set(
+                relationshipId,
+                await enrichCandidate(ctx, ports, { relationshipId, profile: prepared.profile })
+            );
         const askedAfterResearch = new Map(asked.map(a => [a.names[0]!, a.where]));
+        const timesAskedAfterResearch = (name: string) =>
+            asked.filter(a => a.names[0] === name).length;
         const researchVerdicts = new Map(
             store.saved
                 .filter(save => save.basis === "research")
@@ -1061,6 +1084,22 @@ describe("filing a company under one of the segment's areas", () => {
                         calledOutsideTheArea: store.researched
                             .get(relationship.id)!
                             .riskFlags.includes("outside the segment's area"),
+                    },
+                ];
+            })
+        );
+        checkedAfterResearch = Object.fromEntries(
+            store.filed.map(relationship => {
+                const org = store.upserted[Number(relationship.orgId.replace("org-", ""))]!;
+                return [
+                    org.name,
+                    {
+                        timesAsked: timesAskedAfterResearch(org.name),
+                        researchVerdict: researchVerdicts.get(org.name),
+                        flaggedNotChecked: store.researched
+                            .get(relationship.id)!
+                            .riskFlags.includes(FIT_NOT_CHECKED_FLAG),
+                        fitUnchecked: enriched.get(relationship.id)!.fitUnchecked === true,
                     },
                 ];
             })
@@ -1136,6 +1175,33 @@ describe("filing a company under one of the segment's areas", () => {
             askedAfterResearch: EVERY_AREA,
             researchVerdict: { fit: false, keptUnder: runKey },
         });
+    });
+
+    it("asks once more when research's fit check leaves a company out, then marks it not checked", async () => {
+        await runOver({
+            found: oneInEach,
+            unansweredByResearch: ["Bergen Fulfilment AS"],
+        });
+
+        // Not a confirmed fit: no verdict kept, flagged on its card, counted for the run.
+        expect(checkedAfterResearch["Bergen Fulfilment AS"]).toEqual({
+            timesAsked: 2,
+            researchVerdict: undefined,
+            flaggedNotChecked: true,
+            fitUnchecked: true,
+        });
+        // The company that was answered is checked as before.
+        const answered = Object.entries(checkedAfterResearch).filter(
+            ([name]) => name !== "Bergen Fulfilment AS"
+        );
+        expect(answered.length).toBeGreaterThan(0);
+        for (const [, company] of answered)
+            expect(company).toMatchObject({
+                timesAsked: 1,
+                researchVerdict: { fit: true },
+                flaggedNotChecked: false,
+                fitUnchecked: false,
+            });
     });
 
     it("keeps research's no about one kind of buyer apart from the run's answer when the segment has two", async () => {
@@ -1316,5 +1382,45 @@ describe("runDistributionPipeline research", () => {
 
         expect(seen.orgs.length).toBeLessThan(12);
         expect(store.statuses.at(-1)).toBe("failed");
+    });
+});
+
+describe("finalizeRun", () => {
+    const result = (fitUnchecked: boolean) => ({
+        relationshipId: "r",
+        status: "ok" as const,
+        fitScore: 50,
+        evidenceCount: 1,
+        flagged: false,
+        screened: false,
+        published: false,
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        creditsDebited: 0,
+        ...(fitUnchecked ? { fitUnchecked: true } : {}),
+    });
+    const prepared = {
+        sources: [],
+        mentions: 0,
+        resolved: 3,
+        excluded: 0,
+        warnings: [],
+        candidateRelationshipIds: ["a", "b", "c"],
+    };
+
+    it("counts the companies research's fit check gave no verdict on, and calls the run degraded", async () => {
+        const summary = await finalizeRun(
+            ctx,
+            prepared,
+            [result(true), result(false), result(true)],
+            new Date()
+        );
+        expect(summary.fitUncheckedAfterResearch).toBe(2);
+        expect(summary.degraded).toBe(true);
+    });
+
+    it("says nothing of it when every company was checked", async () => {
+        const summary = await finalizeRun(ctx, prepared, [result(false)], new Date());
+        expect(summary).not.toHaveProperty("fitUncheckedAfterResearch");
+        expect(summary.degraded).toBe(false);
     });
 });

@@ -296,6 +296,12 @@ export interface RunSummary {
     screened: number;
     flagged: number;
     published: number;
+    /**
+     * Profiled companies the fit check after research gave no verdict on (or
+     * failed for): they stay on the list unconfirmed, flagged on their cards.
+     * Absent when there were none.
+     */
+    fitUncheckedAfterResearch?: number;
     degraded: boolean;
     warnings: string[];
     tokens: { input: number; output: number; total: number };

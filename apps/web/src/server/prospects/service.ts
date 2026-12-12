@@ -78,6 +78,10 @@ import { companyMetadata } from "~/server/db/schema";
 import { copy, isCopy, type Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { segmentLimitProblems } from "~/lib/prospects/segment-limits";
+import {
+    pickOutreachMailbox,
+    withoutAlreadyContacted,
+} from "~/server/prospects/outreach-recipients";
 
 import {
     FIT_THRESHOLD,
@@ -909,13 +913,13 @@ export async function listPeople(
 
 // ── Outreach ──────────────────────────────────────────────────────────────
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /**
  * One campaign in the email vertical for the selected companies; recipients
- * are the public mailboxes in each dossier. Nothing is sent from here: the
- * email vertical's approval gate owns dispatch. Same four exclusions as the
- * Distribution outreach route.
+ * are the public mailboxes in each dossier that are on the company's own
+ * domain and quoted on a page that was read, and that no other campaign has
+ * sent to or still holds (`pickOutreachMailbox`, `withoutAlreadyContacted`).
+ * Nothing is sent from here: the email vertical's approval gate owns
+ * dispatch. Same exclusions as the Distribution outreach route.
  */
 export async function draftOutreach(
     ctx: ProspectsCtx,
@@ -932,6 +936,12 @@ export async function draftOutreach(
 
     const recipients: Recipient[] = [];
     const included: string[] = [];
+    const picks: Array<{
+        relationshipId: string;
+        email: string;
+        name: string;
+        recipient: Recipient;
+    }> = [];
     const skipped: OutreachResult["skipped"] = [];
     const skip = (personId: string, reasonCopy: Copy) =>
         skipped.push({ personId, reason: englishCopy(reasonCopy), reasonCopy });
@@ -969,30 +979,32 @@ export async function draftOutreach(
             skip(relationshipId, copy("growth.server.outreach.excluded", { name: org.name }));
             continue;
         }
-        const emails = (relationship.dossier?.contactChannels ?? [])
-            .map(c => c.value.trim())
-            .filter(v => EMAIL.test(v))
-            .filter(
-                v =>
-                    !org.domain ||
-                    v.toLowerCase().endsWith(`@${org.domain}`) ||
-                    /^(info|sales|hello|contact|office|purchasing|einkauf|import)@/i.test(v)
-            );
-        if (emails.length === 0) {
-            skip(relationshipId, copy("growth.server.outreach.noMailbox", { name: org.name }));
+        const mailbox = await pickOutreachMailbox(ctx.companyId, relationship, org);
+        if (!mailbox.ok) {
+            skip(relationshipId, mailbox.reasonCopy);
             continue;
         }
-        recipients.push({
-            email: emails[0]!,
-            name: null,
-            company: org.name,
-            contextNotes: relationship.dossier?.summary ?? null,
-            vars: {
-                partner_kind: relationship.kind,
-                territory: relationship.territory?.country ?? "",
+        picks.push({
+            relationshipId,
+            email: mailbox.email,
+            name: org.name,
+            recipient: {
+                email: mailbox.email,
+                name: null,
+                company: org.name,
+                contextNotes: relationship.dossier?.summary ?? null,
+                vars: {
+                    partner_kind: relationship.kind,
+                    territory: relationship.territory?.country ?? "",
+                },
             },
         });
-        included.push(relationshipId);
+    }
+    const free = await withoutAlreadyContacted(ctx.companyId, picks);
+    for (const { pick, reasonCopy } of free.dropped) skip(pick.relationshipId, reasonCopy);
+    for (const pick of free.keep) {
+        recipients.push(pick.recipient);
+        included.push(pick.relationshipId);
     }
     if (!program || recipients.length === 0)
         throw new ProspectsError(copy("growth.server.errors.noneContactable"), 409, {

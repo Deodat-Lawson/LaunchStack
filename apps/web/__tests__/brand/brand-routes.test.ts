@@ -61,6 +61,7 @@ jest.mock("~/server/services/connectors/config", () => ({
 
 const mockCreateBrandPosts = jest.fn();
 const mockPublishBrandPost = jest.fn();
+const mockGetBrandPost = jest.fn();
 /** Anything that speaks as the company; a refused role must never reach it. */
 const mockSpeaks = jest.fn();
 jest.mock("@launchstack/pipelines/marketing/posts", () => {
@@ -79,6 +80,7 @@ jest.mock("@launchstack/pipelines/marketing/posts", () => {
         hasDueBrandPosts: jest.fn().mockResolvedValue(false),
         listBrandPosts: jest.fn().mockResolvedValue([]),
         publishBrandPost: (...a: unknown[]) => mockPublishBrandPost(...a),
+        getBrandPost: (...a: unknown[]) => mockGetBrandPost(...a),
         publishDueBrandPosts: (...a: unknown[]) => mockSpeaks("publishDue", ...a),
         updateBrandPost: (...a: unknown[]) => mockSpeaks("update", ...a),
         deleteBrandPost: (...a: unknown[]) => mockSpeaks("delete", ...a),
@@ -177,6 +179,7 @@ beforeEach(() => {
     );
     mockGetBrandMediaRows.mockResolvedValue([{ id: "m1", mimeType: "image/png", size: 1000 }]);
     mockNetworkMediaProblem.mockReturnValue(null);
+    mockGetBrandPost.mockResolvedValue(null);
 });
 
 describe("account management needs connectors.manage", () => {
@@ -649,6 +652,53 @@ describe("the claim gate: unbacked claims don't go out as the company unacknowle
         expect(response.status).toBe(409);
         await expect(response.json()).resolves.toMatchObject({ code: "unsupported_claims" });
         expect(mockCreateBrandPosts).not.toHaveBeenCalled();
+    });
+
+    it("new text for a scheduled campaign post is gated before it can go out", async () => {
+        as("member");
+        mockGetBrandPost.mockResolvedValue({
+            id: "p1",
+            body: "Backed text.",
+            source: { kind: "campaign" },
+        });
+        mockClaimGate.mockResolvedValueOnce(BLOCK);
+        const response = await patchPost(
+            req("/api/brand/posts/p1", "PATCH", { body: "We are SOC 2 certified." }),
+            params({ id: "p1" })
+        );
+        expect(response.status).toBe(409);
+        await expect(response.json()).resolves.toMatchObject({ code: "unsupported_claims" });
+        expect(mockClaimGate).toHaveBeenCalledWith(
+            BigInt(5),
+            expect.any(String),
+            "We are SOC 2 certified."
+        );
+        expect(mockSpeaks).not.toHaveBeenCalled();
+    });
+
+    it("a campaign post's acknowledged edit, or a reschedule, is not checked again", async () => {
+        as("member");
+        mockGetBrandPost.mockResolvedValue({
+            id: "p1",
+            body: "Backed text.",
+            source: { kind: "campaign" },
+        });
+        await patchPost(
+            req("/api/brand/posts/p1", "PATCH", {
+                body: "We are SOC 2 certified.",
+                acknowledgeUnsupportedClaims: true,
+            }),
+            params({ id: "p1" })
+        );
+        await patchPost(
+            req("/api/brand/posts/p1", "PATCH", {
+                scheduledAt: new Date(Date.now() + 86_400_000).toISOString(),
+            }),
+            params({ id: "p1" })
+        );
+        expect(mockClaimGate).not.toHaveBeenCalled();
+        expect(mockSpeaks).toHaveBeenCalledTimes(2);
+        expect(mockSpeaks.mock.calls[0]![3]).not.toHaveProperty("acknowledgeUnsupportedClaims");
     });
 
     it("a member's own Compose post is theirs: no claim check", async () => {

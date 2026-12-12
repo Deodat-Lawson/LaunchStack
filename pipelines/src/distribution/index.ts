@@ -26,3 +26,4 @@ export * from "./fixture";
 export * from "./keyless";
 export * from "./place-pools";
 export * from "./draft";
+export * from "./outreach-mailbox";

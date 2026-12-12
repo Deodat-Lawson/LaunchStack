@@ -8,7 +8,9 @@
  *  - tenant scope (companyId, orgId, runId) is closed over — no tool schema
  *    exposes it, and a test asserts that;
  *  - the grounding gate at submit checks every evidence id exists and its
- *    source was fetched; one repair, then the candidate fails visibly.
+ *    source was fetched; one repair, then the candidate fails visibly;
+ *  - an email, phone number or person's name stays only if a quote its row
+ *    cites contains it (`groundContactValues`); otherwise it is dropped.
  */
 import { z } from "zod";
 
@@ -159,6 +161,72 @@ export function validateDossierGrounding(
         }
     }
     return errors;
+}
+
+/** A value the grounding step removed because no cited quote contains it. */
+export interface DroppedValue {
+    field: "contactChannels" | "decisionMakers.name";
+    value: string;
+}
+
+const EMAIL_VALUE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Seven or more digits, with the usual separators: a phone number, not a year or a postcode. */
+const PHONE_VALUE = /^\+?[\d\s().\-/]{7,}$/;
+
+const collapse = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+const digitsOf = (s: string) => s.replace(/\D+/g, "");
+
+/** True when `value` appears in one of the quotes the row cites. */
+function citedQuoteContains(
+    value: string,
+    evidenceIds: readonly number[],
+    evidence: ReadonlyMap<number, RecordedEvidence>,
+    match: "text" | "digits"
+): boolean {
+    const needle = match === "digits" ? digitsOf(value) : collapse(value);
+    if (!needle) return false;
+    return evidenceIds.some(id => {
+        const quote = evidence.get(id)?.quote;
+        if (!quote) return false;
+        return match === "digits"
+            ? digitsOf(quote).includes(needle)
+            : collapse(quote).includes(needle);
+    });
+}
+
+/**
+ * Values a reader would act on — an email address, a phone number, a
+ * person's name — must appear in a quote the row cites, not just cite some
+ * real evidence id. The quote was checked against the fetched page when it
+ * was recorded, so this ties the value to text the page actually shows.
+ * A value that fails is dropped (a decision maker keeps their title), never
+ * repaired: the model that invented it is the last thing to ask.
+ */
+export function groundContactValues(
+    dossier: Dossier,
+    evidence: ReadonlyMap<number, RecordedEvidence>
+): { dossier: Dossier; dropped: DroppedValue[] } {
+    const dropped: DroppedValue[] = [];
+    const contactChannels = dossier.contactChannels.filter(c => {
+        const value = c.value.trim();
+        const kind = EMAIL_VALUE.test(value)
+            ? "text"
+            : PHONE_VALUE.test(value) && digitsOf(value).length >= 7
+              ? "digits"
+              : null;
+        if (kind === null) return true;
+        if (citedQuoteContains(value, c.evidenceIds, evidence, kind)) return true;
+        dropped.push({ field: "contactChannels", value });
+        return false;
+    });
+    const decisionMakers = dossier.decisionMakers.map(d => {
+        const name = d.name?.trim();
+        if (!name || citedQuoteContains(name, d.evidenceIds, evidence, "text")) return d;
+        dropped.push({ field: "decisionMakers.name", value: name });
+        return { title: d.title, evidenceIds: d.evidenceIds };
+    });
+    if (dropped.length === 0) return { dossier, dropped };
+    return { dossier: { ...dossier, contactChannels, decisionMakers }, dropped };
 }
 
 export function normalizeUrlForMatch(url: string): string {
@@ -574,6 +642,7 @@ export async function runDossierAgent(
         }
     }
 
+    draft = groundContactValues(draft, toolset.getEvidence()).dossier;
     let errors = validateDossierGrounding(draft, toolset.getEvidence(), toolset.getFetched());
     if (errors.length === 0) return finish({ status: "ok", dossier: draft, repaired: false });
 
@@ -604,6 +673,7 @@ export async function runDossierAgent(
         }
         throw error;
     }
+    draft = groundContactValues(draft, toolset.getEvidence()).dossier;
     errors = validateDossierGrounding(draft, toolset.getEvidence(), toolset.getFetched());
     if (errors.length === 0) return finish({ status: "ok", dossier: draft, repaired: true });
     return finish({ status: "gate_failed", dossier: null, errors });

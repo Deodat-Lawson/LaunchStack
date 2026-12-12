@@ -199,7 +199,7 @@ function installPool(max: number) {
                             id: params[0],
                             title: content,
                             category: "Shared",
-                        head_version: String(params[0]) + ":" + String(params[0]),
+                            head_version: String(params[0]) + ":" + String(params[0]),
                             content_hash: hash,
                         },
                     ];

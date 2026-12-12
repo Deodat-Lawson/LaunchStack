@@ -42,6 +42,12 @@ const input = (): WeeklyReviewInput => ({
         },
     ],
 });
+/** These sources replace the revenue and cost sentences the default claims quote. */
+const withoutClaimNumbers = (r: WeeklyReviewV21): WeeklyReviewV21 => {
+    r.topics[0]!.facts = [{ text: "Revenue is recorded.", refs: [ref] }];
+    r.topics[0]!.conflicts = [{ text: "Cost is recorded.", refs: [ref] }];
+    return r;
+};
 const report = (): WeeklyReviewV21 => ({
     schemaVersion: "vantage-weekly-review/v2.1",
     headline: "Revenue review.",
@@ -213,7 +219,7 @@ describe("canonical V2.1 contract and admission", () => {
     ] as const)(
         "uses identical evidence and unit rules in fit and validation",
         (op, a, b, source, value, valid) => {
-            const r = report();
+            const r = withoutClaimNumbers(report());
             const i = input();
             i.sources[0]!.text =
                 source + " Alice proposed review on 2026-11-10. Legal review requested.";
@@ -287,7 +293,7 @@ describe("canonical V2.1 contract and admission", () => {
     ] as const)(
         "applies whole source tokens in fit and final validation (%s, %s, %j, %s)",
         (op, source, operands, value, error) => {
-            const r = report();
+            const r = withoutClaimNumbers(report());
             const i = input();
             i.sources[0]!.text =
                 source + " Alice proposed review on 2026-11-10. Legal review requested.";
@@ -365,7 +371,7 @@ describe("canonical V2.1 contract and admission", () => {
     ] as const)(
         "keeps the numeric grammar and source binding for a direct quantity",
         (source, operand, value, wrongRef, expected) => {
-            const r = report();
+            const r = withoutClaimNumbers(report());
             const i = input();
             i.sources[0]!.text =
                 source + " Alice proposed review on 2026-11-10. Legal review requested.";
@@ -1322,6 +1328,9 @@ describe("content-free topic-first failure diagnostics", () => {
                     }));
                 if (kind === "citation" || kind === "combined")
                     draft.topics[0]!.facts[0]!.refs = [ref, "doc:unfrozen@v1"];
+                // A claim citing an unfrozen source is dropped whole; keep the topic.
+                if (kind === "citation")
+                    draft.topics[0]!.facts.push({ text: "Cost is 3000.", refs: [ref] });
                 if (kind === "derivation" || kind === "combined")
                     draft.keyFigures[0]!.derivation!.inputs[0]!.value = 12001;
                 if (kind === "arithmetic") draft.keyFigures[0]!.value = "11999";
@@ -1332,6 +1341,15 @@ describe("content-free topic-first failure diagnostics", () => {
                 expect(result.report.topics[0]!.facts[0]!.refs).toEqual([ref]);
                 if (kind === "derivation" || kind === "arithmetic" || kind === "combined")
                     expect(result.report.keyFigures).toEqual([]);
+                if (kind === "citation") {
+                    expect(result.report.topics[0]!.facts).toEqual([
+                        { text: "Cost is 3000.", refs: [ref] },
+                    ]);
+                    expect(result.evidence.deterministicFit?.counts).toMatchObject({
+                        invalid_citation_ref: 1,
+                        claim_citation_invalid: 1,
+                    });
+                }
                 if (kind === "arithmetic")
                     expect(result.evidence.deterministicFit?.dropped).toEqual([
                         { path: "keyFigures[0]", reason: "invalid_numeric_derivation", count: 1 },

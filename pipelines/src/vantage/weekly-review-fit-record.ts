@@ -24,6 +24,8 @@ const reasons = new Set<WeeklyReviewFitReason>([
     "topic_scalar_rewrite_unavailable",
     "scalar_sentences_dropped",
     "scalar_citations_dropped",
+    "claim_citation_invalid",
+    "ungrounded_number",
 ]);
 const index = String.raw`\[\d{1,6}\]`;
 const reviewFields = Object.keys(WEEKLY_REVIEW_TEXT_LIMITS.review).join("|");

@@ -40,6 +40,7 @@ export const WEEKLY_REVIEW_DIAGNOSTIC_RULE_CODES = [
     "format_repair_failed",
     "compaction_repair_failed",
     "unsupported_proposal_detail",
+    "ungrounded_number",
     "derivation_reference_mismatch",
     "unsupported_derivation_input",
     "invalid_numeric_derivation",

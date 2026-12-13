@@ -144,7 +144,9 @@ export function PeopleScreen() {
                 />
             ) : (
                 <div className="border-line bg-panel overflow-x-auto rounded-lg border">
-                    <Table className="text-[13px]">
+                    {/* In a narrow pane only the checkbox and person columns stay; the
+                        company, email and source move under the person's name. */}
+                    <Table className="@max-md:table-fixed text-[13px]">
                         <TableHeader>
                             <TableRow className="hover:bg-transparent">
                                 <TableHead className="w-9 pl-3">
@@ -166,13 +168,13 @@ export function PeopleScreen() {
                                 <TableHead className="text-ink-3 text-xs font-medium">
                                     {t("people.person")}
                                 </TableHead>
-                                <TableHead className="text-ink-3 text-xs font-medium">
+                                <TableHead className="text-ink-3 @max-md:hidden text-xs font-medium">
                                     {t("common.company")}
                                 </TableHead>
-                                <TableHead className="text-ink-3 text-xs font-medium">
+                                <TableHead className="text-ink-3 @max-md:hidden text-xs font-medium">
                                     {tc("fields.email")}
                                 </TableHead>
-                                <TableHead className="text-ink-3 text-xs font-medium">
+                                <TableHead className="text-ink-3 @max-md:hidden text-xs font-medium">
                                     {t("common.source")}
                                 </TableHead>
                             </TableRow>
@@ -182,12 +184,45 @@ export function PeopleScreen() {
                                 const ok = canOutreach(p.emailStatus) && !p.blockedReason;
                                 const name = word(p.nameCopy, p.name);
                                 const source = word(p.sourceCopy, p.source);
+                                const company = (
+                                    <ToolLink
+                                        href={href(`/companies/${p.companyId}`)}
+                                        className="text-ink hover:underline"
+                                    >
+                                        {p.companyName}
+                                    </ToolLink>
+                                );
+                                const blocked = p.blockedReason && (
+                                    <span className="text-ink-3 block text-xs">
+                                        {word(p.blockedReasonCopy, p.blockedReason)}
+                                    </span>
+                                );
+                                const email = (
+                                    <span className="@max-md:flex-wrap @max-md:gap-y-1 flex min-w-0 items-center gap-2">
+                                        <span className="text-ink-2 @max-md:whitespace-normal @max-md:[overflow-wrap:anywhere] truncate font-mono text-[12px]">
+                                            {p.email ?? "—"}
+                                        </span>
+                                        <EmailStatus status={p.emailStatus} />
+                                    </span>
+                                );
+                                const sourceText = p.sourceUrl ? (
+                                    <a
+                                        href={p.sourceUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="hover:text-brand-ink hover:underline"
+                                    >
+                                        {source}
+                                    </a>
+                                ) : (
+                                    source
+                                );
                                 return (
                                     <TableRow
                                         key={p.id}
                                         data-state={selected.has(p.id) ? "selected" : undefined}
                                     >
-                                        <TableCell className="pl-3">
+                                        <TableCell className="@max-md:pt-3 @max-md:align-top pl-3">
                                             <Checkbox
                                                 aria-label={t("common.select", { name })}
                                                 checked={selected.has(p.id)}
@@ -202,55 +237,39 @@ export function PeopleScreen() {
                                                 }
                                             />
                                         </TableCell>
-                                        <TableCell>
-                                            <span className="flex items-center gap-2.5">
+                                        <TableCell className="@max-md:whitespace-normal @max-md:py-2.5">
+                                            <span className="@max-md:items-start flex items-center gap-2.5">
                                                 <Avatar className="size-7">
                                                     <AvatarFallback>{p.initials}</AvatarFallback>
                                                 </Avatar>
-                                                <span className="min-w-0">
+                                                <span className="min-w-0 flex-1">
                                                     <span className="text-ink block truncate font-medium">
                                                         {name}
                                                     </span>
                                                     <span className="text-ink-3 block truncate text-xs">
                                                         {word(p.titleCopy, p.title)} · {p.seniority}
                                                     </span>
+                                                    <span className="@max-md:block mt-1.5 hidden space-y-1">
+                                                        <span className="block truncate">
+                                                            {company}
+                                                            <span className="text-ink-3 text-xs">
+                                                                {" · "}
+                                                                {sourceText}
+                                                            </span>
+                                                        </span>
+                                                        {blocked}
+                                                        {email}
+                                                    </span>
                                                 </span>
                                             </span>
                                         </TableCell>
-                                        <TableCell>
-                                            <ToolLink
-                                                href={href(`/companies/${p.companyId}`)}
-                                                className="text-ink hover:underline"
-                                            >
-                                                {p.companyName}
-                                            </ToolLink>
-                                            {p.blockedReason && (
-                                                <span className="text-ink-3 block text-xs">
-                                                    {word(p.blockedReasonCopy, p.blockedReason)}
-                                                </span>
-                                            )}
+                                        <TableCell className="@max-md:hidden">
+                                            {company}
+                                            {blocked}
                                         </TableCell>
-                                        <TableCell>
-                                            <span className="flex items-center gap-2">
-                                                <span className="text-ink-2 truncate font-mono text-[12px]">
-                                                    {p.email ?? "—"}
-                                                </span>
-                                                <EmailStatus status={p.emailStatus} />
-                                            </span>
-                                        </TableCell>
-                                        <TableCell className="text-ink-3 text-xs">
-                                            {p.sourceUrl ? (
-                                                <a
-                                                    href={p.sourceUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="hover:text-brand-ink hover:underline"
-                                                >
-                                                    {source}
-                                                </a>
-                                            ) : (
-                                                source
-                                            )}
+                                        <TableCell className="@max-md:hidden">{email}</TableCell>
+                                        <TableCell className="text-ink-3 @max-md:hidden text-xs">
+                                            {sourceText}
                                         </TableCell>
                                     </TableRow>
                                 );

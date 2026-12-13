@@ -12,6 +12,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { folderLeafName, isUnfiledFolder } from "~/lib/folders/path";
 import { useRouter } from "next/navigation";
 import {
+    ArrowLeft,
     Check as IconCheck,
     Folder as IconFolder,
     Loader2,
@@ -367,6 +368,12 @@ export function AddSourceModal({
     const t = useTranslations("sources.addSourceModal");
     const tc = useTranslations("common");
     const [tab, setTab] = useState<string>(openingTab(initialTab));
+    /**
+     * Phones only: the list of ways and the chosen way's panel take turns,
+     * since side by side neither has room. Opened at a named tab, the panel
+     * shows first; opened plain, the list does.
+     */
+    const [showWays, setShowWays] = useState(!initialTab);
     const [folder, setFolder] = useState<string>(defaultCategory || "Unfiled");
     /** The Folder tab's new folder, made inside `folder`; null until one is picked. */
     const [folderChild, setFolderChild] = useState<string | null>(null);
@@ -377,6 +384,7 @@ export function AddSourceModal({
         if (!open) return;
         setFolder(defaultCategory || "Unfiled");
         setTab(openingTab(initialTab));
+        setShowWays(!initialTab);
     }, [open, defaultCategory, initialTab]);
 
     useEffect(() => {
@@ -642,11 +650,28 @@ export function AddSourceModal({
                 {/* Sidebar */}
                 <nav
                     aria-label={t("waysToAdd")}
-                    className="border-line bg-line-2 flex w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r px-3 py-[18px] max-sm:w-[132px] max-sm:px-1.5"
+                    className={cn(
+                        "border-line bg-line-2 flex w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r px-3 py-[18px] max-sm:w-full max-sm:border-r-0 max-sm:py-3",
+                        !showWays && "max-sm:hidden"
+                    )}
                 >
-                    <h2 id="add-source-title" className="text-ink px-2 text-[15px] font-bold">
-                        {t("title")}
-                    </h2>
+                    <div className="flex items-center justify-between gap-3">
+                        <h2 id="add-source-title" className="text-ink px-2 text-[15px] font-bold">
+                            {t("title")}
+                        </h2>
+                        {/* On a phone the list stands alone, so it needs its own close. */}
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={onClose}
+                            className="text-ink-3 hidden size-8 shrink-0 max-sm:inline-flex"
+                            aria-label={tc("actions.close")}
+                            title={tc("actions.close")}
+                        >
+                            <IconX size={16} />
+                        </Button>
+                    </div>
                     {groups.map(g => (
                         <div key={g.group}>
                             <div className="mono text-ink-3 px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em]">
@@ -660,10 +685,13 @@ export function AddSourceModal({
                                         <button
                                             key={item.id}
                                             type="button"
-                                            onClick={() => setTab(item.id)}
+                                            onClick={() => {
+                                                setTab(item.id);
+                                                setShowWays(false);
+                                            }}
                                             aria-current={isActive ? "page" : undefined}
                                             className={cn(
-                                                "flex items-center gap-2.5 rounded-[7px] px-2 py-[7px] text-left text-[13px]",
+                                                "flex items-center gap-2.5 rounded-[7px] px-2 py-[7px] text-left text-[13px] max-sm:py-2.5 max-sm:text-sm",
                                                 isActive
                                                     ? "bg-brand-soft text-brand-ink font-semibold"
                                                     : "text-ink-2 hover:bg-panel font-medium"
@@ -679,7 +707,22 @@ export function AddSourceModal({
                     ))}
                 </nav>
                 {/* Panel */}
-                <div className="flex min-w-0 flex-1 flex-col overflow-hidden px-[26px] py-[22px] max-sm:px-3 max-sm:py-4">
+                <div
+                    className={cn(
+                        "flex min-w-0 flex-1 flex-col overflow-hidden px-[26px] py-[22px] max-sm:px-3 max-sm:py-3",
+                        showWays && "max-sm:hidden"
+                    )}
+                >
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowWays(true)}
+                        className="text-ink-2 -ml-1.5 mb-2 hidden self-start max-sm:inline-flex"
+                    >
+                        <ArrowLeft className="size-4" />
+                        {t("title")}
+                    </Button>
                     <div className="mb-3.5 flex items-start justify-between gap-3">
                         <div className="min-w-0">
                             <div className="text-ink text-lg font-bold">{tabLabel(t, active)}</div>

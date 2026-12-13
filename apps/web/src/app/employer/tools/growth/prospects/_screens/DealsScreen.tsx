@@ -101,13 +101,15 @@ export function DealsScreen() {
             ) : deals.length - leads === 0 ? (
                 <EmptyState title={t("deals.empty")} body={t("deals.emptyBody")} />
             ) : (
-                <div className="grid auto-cols-[minmax(232px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-3">
+                // A narrow pane stacks the stages instead of scrolling a board
+                // sideways past the edge of the screen.
+                <div className="@max-md:grid-flow-row @max-md:grid-cols-1 @max-md:overflow-visible grid auto-cols-[minmax(232px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-3">
                     {BOARD.map(stage => {
                         const items = byStage.get(stage) ?? [];
                         return (
                             <section
                                 key={stage}
-                                className="bg-surface-2 border-line flex min-h-[300px] flex-col rounded-lg border"
+                                className="bg-surface-2 border-line @max-md:min-h-0 flex min-h-[300px] flex-col rounded-lg border"
                                 aria-label={t(`stages.${stage}`)}
                             >
                                 <header className="flex items-center justify-between px-3 py-2">
@@ -178,7 +180,7 @@ export function DealsScreen() {
                                         </article>
                                     ))}
                                     {items.length === 0 && (
-                                        <p className="text-ink-4 px-1 py-6 text-center text-xs">
+                                        <p className="text-ink-4 @max-md:py-1 @max-md:text-left px-1 py-6 text-center text-xs">
                                             {t("deals.emptyColumn")}
                                         </p>
                                     )}

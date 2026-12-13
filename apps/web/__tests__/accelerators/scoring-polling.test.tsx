@@ -14,6 +14,9 @@ it("keeps Score busy when the tab wakes during a poll and unlocks it once the ru
         id: "41",
         status: "running",
         programs: 1,
+        programProgress: [
+            { programId: "a-program", name: "A Program", state: "scoring", score: null },
+        ],
         progress: { done: 0, total: 1 },
         summary: null,
         errorCode: null,
@@ -24,6 +27,9 @@ it("keeps Score busy when the tab wakes during a poll and unlocks it once the ru
     const completed: AcceleratorRunView = {
         ...running,
         status: "completed",
+        programProgress: [
+            { programId: "a-program", name: "A Program", state: "scored", score: 70 },
+        ],
         progress: { done: 1, total: 1 },
         completedAt: now,
     };

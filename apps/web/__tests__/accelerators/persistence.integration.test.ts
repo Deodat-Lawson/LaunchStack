@@ -621,6 +621,9 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
             id: expect.stringMatching(/^\d+$/),
             status: "queued",
             programs: 1,
+            programProgress: [
+                { programId: program.id, name: program.name, state: "queued", score: null },
+            ],
             progress: { done: 0, total: 1 },
             summary: null,
             errorCode: null,
@@ -662,6 +665,7 @@ describeDb("Accelerator discovery persistence and Grants isolation", () => {
         ]);
         expect(await loadAcceleratorRun(member(), view.id)).toMatchObject({
             status: "completed",
+            programProgress: [{ programId: program.id, state: "scored" }],
             progress: { done: 1, total: 1 },
             summary: { scored: 1, notAssessed: 0, unscored: 0 },
         });

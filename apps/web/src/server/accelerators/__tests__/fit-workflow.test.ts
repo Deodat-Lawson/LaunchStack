@@ -124,10 +124,15 @@ describe("plan", () => {
 
 describe("runChild", () => {
     it("grades and saves its own batch, re-checking the creator's access", async () => {
-        mockScoreBatch.mockResolvedValue({ scored: ["program-00"], notAssessed: ["program-01"] });
+        const score = {
+            scored: ["program-00"],
+            scores: { "program-00": 72 },
+            notAssessed: ["program-01"],
+        };
+        mockScoreBatch.mockResolvedValue(score);
         const ctx = context();
         const result = await fitScoreWorkflow.runChild!(ctx, task(["program-00", "program-01"]));
-        expect(result).toEqual({ scored: ["program-00"], notAssessed: ["program-01"] });
+        expect(result).toEqual(score);
         const [companyId, programIds, deps] = mockScoreBatch.mock.calls[0]!;
         expect([companyId, programIds]).toEqual([9n, ["program-00", "program-01"]]);
         expect(deps.ports.structured).toBe(mockStructured);
@@ -160,7 +165,11 @@ describe("synthesize", () => {
     it("counts scored, unassessed and unscored Programs across batches", async () => {
         const result = await fitScoreWorkflow.synthesize!(context(), [
             outcome("batch-1", "succeeded", { scored: ids.slice(0, 9), notAssessed: [ids[9]] }),
-            outcome("batch-2", "succeeded", { scored: ids.slice(10, 20), notAssessed: [] }),
+            outcome("batch-2", "succeeded", {
+                scored: ids.slice(10, 20),
+                scores: Object.fromEntries(ids.slice(10, 20).map(id => [id, 50])),
+                notAssessed: [],
+            }),
             outcome("batch-3", "failed"),
         ]);
         expect(result).toEqual({ scored: 19, notAssessed: 1, unscored: 3 });

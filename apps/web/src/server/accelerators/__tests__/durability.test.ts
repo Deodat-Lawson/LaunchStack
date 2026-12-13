@@ -182,6 +182,8 @@ const unknown: Dim = {
     companyEvidenceIds: [],
 };
 const good = () => answer(() => cited(75));
+/** The overall score `good` saves for each of these Programs. */
+const goodScores = (ids: string[]) => Object.fromEntries(ids.map(id => [id, 75]));
 /** Off the 0/25/50/75/100 anchors: fails the schema. */
 const offAnchor = () => answer(key => (key === "sector" ? cited(60) : unknown));
 
@@ -241,6 +243,7 @@ describe("A3: what one batch costs", () => {
         ]);
         expect(score).toEqual({
             scored: TEN.filter(id => id !== "p03"),
+            scores: goodScores(TEN.filter(id => id !== "p03")),
             notAssessed: ["p03"],
             unavailable: [],
             removed: [],
@@ -316,6 +319,7 @@ describe("A3: what one batch costs", () => {
 
         expect(score).toEqual({
             scored: TEN.filter(id => id !== "p01"),
+            scores: goodScores(TEN.filter(id => id !== "p01")),
             notAssessed: [],
             unavailable: ["p01"],
             removed: [],
@@ -355,7 +359,13 @@ describe("A3: what one batch costs", () => {
         const score = await scoreProgramBatch(COMPANY, TEN, deps());
 
         expect(mockStructured).toHaveBeenCalledTimes(1);
-        expect(score).toEqual({ scored: [], notAssessed: [], unavailable: TEN, removed: [] });
+        expect(score).toEqual({
+            scored: [],
+            scores: {},
+            notAssessed: [],
+            unavailable: TEN,
+            removed: [],
+        });
         expect(mockSave).not.toHaveBeenCalled();
     });
 
@@ -419,7 +429,13 @@ describe("A9: an answer with no grade", () => {
 
         const score = await scoreProgramBatch(COMPANY, ["p00"], deps());
 
-        expect(score).toEqual({ scored: [], notAssessed: ["p00"], unavailable: [], removed: [] });
+        expect(score).toEqual({
+            scored: [],
+            scores: {},
+            notAssessed: ["p00"],
+            unavailable: [],
+            removed: [],
+        });
         expect(mockSave).not.toHaveBeenCalled();
     });
 
@@ -449,6 +465,7 @@ describe("A10: a Program that leaves the catalogue mid-run", () => {
 
         expect(score).toEqual({
             scored: TEN.filter(id => id !== "p05"),
+            scores: goodScores(TEN.filter(id => id !== "p05")),
             notAssessed: [],
             unavailable: [],
             removed: ["p05"],

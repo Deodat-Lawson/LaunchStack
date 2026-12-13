@@ -10,6 +10,7 @@ import {
     MAX_PROGRAMS_PER_RUN,
     portfolioDimension,
     settleEligibility,
+    summarizeFit,
     type CatalogueProgram,
     type FitAssessmentV1,
     type FitDimensionKey,
@@ -381,6 +382,8 @@ export function scoringBatches(programIds: readonly string[]): string[][] {
 export interface BatchScore {
     /** Saved with a fresh result, by this attempt or an earlier attempt of the same run. */
     scored: string[];
+    /** Each scored Program's overall score as this run saved it; null when the rubric gives none. */
+    scores: Record<string, number | null>;
     /** The model answered, but not with a usable assessment (invalid, or mostly unknown). */
     notAssessed: string[];
     /** The model provider failed for these, or the batch's call cap was reached. */
@@ -469,6 +472,7 @@ export async function scoreProgramBatch(
 
     // Programs this run saved in an earlier attempt of the step (or a newer run since).
     const done = new Set<string>();
+    const scores: Record<string, number | null> = {};
     if (deps.checkedAt && ids.length) {
         const saved = await listCompanyMatches(companyId);
         for (const id of ids) {
@@ -480,12 +484,20 @@ export async function scoreProgramBatch(
                 new Date(row.checkedAt).getTime() >= deps.checkedAt.getTime()
             ) {
                 done.add(id);
+                scores[id] = row.assessment ? summarizeFit(row.assessment.dimensions).score : null;
             }
         }
     }
-    const outcome: BatchScore = { scored: [...done], notAssessed: [], unavailable: [], removed };
+    const outcome: BatchScore = {
+        scored: [...done],
+        scores,
+        notAssessed: [],
+        unavailable: [],
+        removed,
+    };
     const finish = (): BatchScore => ({
         scored: [...outcome.scored].sort(),
+        scores: outcome.scores,
         notAssessed: [...outcome.notAssessed].sort(),
         unavailable: [...outcome.unavailable].sort(),
         removed: [...outcome.removed].sort(),
@@ -650,6 +662,12 @@ export async function scoreProgramBatch(
         checkSignal();
         const written = await saveCompanyMatches(companyId, profileHash, results, deps.checkedAt);
         outcome.scored.push(...written);
+        const saved = new Set(written);
+        for (const { programId, assessment } of results) {
+            if (saved.has(programId)) {
+                outcome.scores[programId] = summarizeFit(assessment.dimensions).score;
+            }
+        }
     };
 
     const take = (id: string, output: ModelOutput | null | undefined, ready: MatchResult[]) => {

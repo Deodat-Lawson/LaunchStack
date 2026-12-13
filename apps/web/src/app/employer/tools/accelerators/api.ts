@@ -16,6 +16,7 @@ export type {
     HomeResponse,
     ProgramCycle,
     ProgramView,
+    RunProgramProgress,
     SourcedNarrative,
 } from "@launchstack/pipelines/accelerators/types";
 export type {

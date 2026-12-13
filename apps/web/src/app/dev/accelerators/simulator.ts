@@ -3,7 +3,7 @@
  * Programs (from fixtures/accelerators) with their sourced details, invented fit
  * results for some of them, a tracker with two saved Programs, three well-known
  * public YC companies for Y Combinator's Similar companies tab, and scoring runs
- * that finish a few seconds after they start and give the chosen Programs a fit.
+ * that give the chosen Programs a fit one at a time.
  */
 import type {
     AcceleratorRunView,
@@ -19,12 +19,13 @@ import type { ProgramDetailsMap } from "~/app/employer/tools/accelerators/_lib/d
 import previewData from "./preview-data.json";
 
 const DATA = previewData as unknown as { programs: ProgramView[]; details: ProgramDetailsMap };
-const RUN_MS = 4_000;
+const EXAMPLE_FIT = DATA.programs.find(({ fit }) => fit?.overall.score != null)?.fit;
+const PROGRAM_MS = 3_000;
 
 interface World {
     programs: ProgramView[];
     tracker: TrackerOpportunity[];
-    runs: Map<string, { view: AcceleratorRunView; programIds: string[]; finishAt: number }>;
+    runs: Map<string, { view: AcceleratorRunView; startedAt: number }>;
     nextId: number;
 }
 
@@ -97,25 +98,34 @@ async function readBody(init?: RequestInit): Promise<Record<string, unknown>> {
     }
 }
 
-/** A finished run gives each chosen Program the first stored fit, marked current. */
-function settleRuns(now: number): void {
-    const template = DATA.programs.find(view => view.fit)?.fit ?? null;
-    for (const run of world.runs.values()) {
-        if (run.view.status !== "running" || now < run.finishAt) continue;
-        for (const id of run.programIds) {
-            const view = world.programs.find(entry => entry.program.id === id);
-            if (!view || !template) continue;
-            view.fit = structuredClone(template);
-            view.freshness = { status: "current", reasons: [], assessedAt: iso(now) };
+/** Each elapsed step gives one Program a fit, then starts the next. */
+function advanceRuns(now: number): void {
+    for (const { view, startedAt } of world.runs.values()) {
+        if (view.status !== "running") continue;
+        const { programProgress, progress } = view;
+        const done = Math.min(Math.floor((now - startedAt) / PROGRAM_MS), progress.total);
+        if (done <= progress.done) continue;
+        for (let i = progress.done; i < done; i++) {
+            const program = programProgress[i]!;
+            if (EXAMPLE_FIT) {
+                const entry = world.programs.find(entry => entry.program.id === program.programId)!;
+                entry.fit = structuredClone(EXAMPLE_FIT);
+                entry.freshness = { status: "current", reasons: [], assessedAt: iso(now) };
+                program.state = "scored";
+                program.score = entry.fit.overall.score;
+            } else {
+                program.state = "not_assessed";
+            }
         }
-        const scored = run.programIds.length;
-        run.view = {
-            ...run.view,
-            status: "completed",
-            progress: { done: run.view.progress.total, total: run.view.progress.total },
-            summary: { scored, notAssessed: 0, unscored: 0 },
-            completedAt: iso(now),
-        };
+        progress.done = done;
+        if (done < progress.total) {
+            programProgress[done]!.state = "scoring";
+        } else {
+            view.status = EXAMPLE_FIT ? "completed" : "failed";
+            view.summary = EXAMPLE_FIT ? { scored: done, notAssessed: 0, unscored: 0 } : null;
+            view.errorCode = EXAMPLE_FIT ? null : "nothing_scored";
+            view.completedAt = iso(startedAt + done * PROGRAM_MS);
+        }
     }
 }
 
@@ -123,18 +133,12 @@ function startRun(programIds: string[], rescore: boolean, now: number): Response
     if ([...world.runs.values()].some(run => run.view.status === "running")) {
         return err(409, "A scoring run is already in progress", "run_in_progress");
     }
-    const known = new Set(world.programs.map(view => view.program.id));
-    const valid = [...new Set(programIds)].filter(id => known.has(id));
+    const byId = new Map(world.programs.map(view => [view.program.id, view]));
+    const valid = [...new Set(programIds)].filter(id => byId.has(id)).sort();
     if (!valid.length || valid.length !== programIds.length) {
         return err(400, "Choose Programs from the catalogue", "invalid_programs");
     }
-    const ids = rescore
-        ? valid
-        : valid.filter(
-              id =>
-                  world.programs.find(view => view.program.id === id)?.freshness.status !==
-                  "current"
-          );
+    const ids = rescore ? valid : valid.filter(id => byId.get(id)!.freshness.status !== "current");
     if (!ids.length) {
         return err(409, "Every chosen Program already has a current result", "all_current");
     }
@@ -143,14 +147,20 @@ function startRun(programIds: string[], rescore: boolean, now: number): Response
         id,
         status: "running",
         programs: ids.length,
-        progress: { done: 0, total: Math.ceil(ids.length / 10) },
+        programProgress: ids.map((programId, index) => ({
+            programId,
+            name: byId.get(programId)!.program.name,
+            state: index === 0 ? "scoring" : "queued",
+            score: null,
+        })),
+        progress: { done: 0, total: ids.length },
         summary: null,
         errorCode: null,
         createdAt: iso(now),
         startedAt: iso(now),
         completedAt: null,
     };
-    world.runs.set(id, { view, programIds: ids, finishAt: now + RUN_MS });
+    world.runs.set(id, { view, startedAt: now });
     return json({ run: view });
 }
 
@@ -201,7 +211,7 @@ export async function simulateAccelerators(
     now: number
 ): Promise<Response | null> {
     if (!url.pathname.startsWith("/api/accelerators")) return null;
-    settleRuns(now);
+    advanceRuns(now);
     const method = (init?.method ?? "GET").toUpperCase();
     const [head, id, third, taskId] = url.pathname
         .replace(/^\/api\/accelerators\/?/, "")
@@ -235,9 +245,21 @@ export async function simulateAccelerators(
         return startRun(ids, body.rescore === true, now);
     }
 
-    if (head === "runs" && id && method === "GET") {
-        const run = world.runs.get(id);
-        return run ? json({ run: run.view }) : err(404, "Run not found", "run_not_found");
+    if (head === "runs" && id && (method === "GET" || (method === "POST" && third === "cancel"))) {
+        const run = world.runs.get(id)?.view;
+        if (!run) return err(404, "Run not found", "run_not_found");
+        if (method === "POST" && run.status === "running") {
+            run.status = "cancelled";
+            run.errorCode = "cancelled";
+            run.completedAt = iso(now);
+            for (const program of run.programProgress) {
+                if (program.state === "scoring" || program.state === "queued") {
+                    program.state = "failed";
+                }
+            }
+            run.progress.done = run.progress.total;
+        }
+        return json({ run });
     }
 
     if (head === "tracker") {

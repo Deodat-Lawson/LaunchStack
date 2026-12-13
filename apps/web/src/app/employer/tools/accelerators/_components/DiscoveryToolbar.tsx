@@ -1,15 +1,14 @@
 "use client";
 
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useMemo, type ReactNode } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import {
     Select,
     SelectContent,
@@ -17,11 +16,22 @@ import {
     SelectTrigger,
     SelectValue,
 } from "~/components/ui/select";
+import {
+    Sheet,
+    SheetClose,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from "~/components/ui/sheet";
 import { Switch } from "~/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 
 import type { TagFacet } from "@launchstack/pipelines/accelerators/intelligence";
 
-import { facetOptions, knowsFacet, publishedValue, type ProgramDetailsMap } from "../_lib/details";
+import { facetOptions, type ProgramDetailsMap } from "../_lib/details";
 import {
     FIT_FILTERS,
     INTAKE_FILTERS,
@@ -37,6 +47,12 @@ import {
 } from "../_lib/vision-filters";
 
 const CHIP = "h-8 w-auto gap-1.5 rounded-full px-3 text-xs";
+const FIELD_GRID = "grid grid-cols-1 gap-3 [@container(min-width:360px)]:grid-cols-2";
+const SECTOR_CHIP = "max-w-full gap-1.5 rounded-full px-3 text-xs font-normal";
+const CHEVRON =
+    "text-ink-3 size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-180";
+const MORE_TRIGGER = "group flex w-full items-center justify-between gap-2 text-left";
+const SHEET_FOOTER = "border-line shrink-0 flex-row items-center justify-between border-t";
 const VIEWS = ["any", "tracked", "pending", "untracked"] as const;
 const TAXONOMY_FACETS = [
     { key: "technology", facet: "technology" },
@@ -114,24 +130,13 @@ function ChipSelect<T extends string>({
     );
 }
 
-function Field({
-    label,
-    hint,
-    children,
-}: {
-    label: string;
-    hint?: string;
-    children: (id: string) => ReactNode;
-}) {
+function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
     const id = useId();
     return (
-        <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-2">
-                <Label htmlFor={id} className="text-ink-2 text-xs">
-                    {label}
-                </Label>
-                {hint && <span className="text-ink-3 text-xs">{hint}</span>}
-            </div>
+        <div className="min-w-0 space-y-1.5">
+            <Label htmlFor={id} className="text-ink-2 text-xs">
+                {label}
+            </Label>
             {children(id)}
         </div>
     );
@@ -169,7 +174,7 @@ function FieldSelect<T extends string>({
 }
 
 /**
- * Search, one Filters panel and sort on a single row, with the result count and the
+ * Search, a Filters sheet and sort on a single row, with the result count and the
  * active filters (each removable) on one quiet line beneath.
  */
 export function DiscoveryToolbar({
@@ -199,6 +204,8 @@ export function DiscoveryToolbar({
 }) {
     const t = useTranslations("accelerators");
     const format = useFormatter();
+    const sectorsLabelId = useId();
+    const ineligibleId = useId();
     // Worked out once per details map, not on every keystroke in the search box.
     const optionsByFacet = useMemo(
         () => new Map(FACETS.map(facet => [facet, facetOptions(details, [facet])])),
@@ -212,19 +219,6 @@ export function DiscoveryToolbar({
         options.find(option => option.id === id)?.label ?? id;
     const sectorLabel = (sector: string) => labelFor(sectors, sector);
     const minScoreValue = catalogue.minScore === null ? "any" : String(catalogue.minScore);
-    const { knownCounts, dealKnown } = useMemo(() => {
-        const all = Object.values(details);
-        return {
-            knownCounts: new Map(
-                FACETS.map(facet => [facet, all.filter(item => knowsFacet(item, facet)).length])
-            ),
-            dealKnown: all.filter(item => (publishedValue(item.deal.equity)?.length ?? 0) > 0)
-                .length,
-        };
-    }, [details]);
-    /** "Known for 171 of 255": how much of the Catalogue a facet can filter at all. */
-    const knownHint = (facet: TagFacet) =>
-        t("vision.knownFor", { count: knownCounts.get(facet) ?? 0, total: totalCount });
     const visionCount =
         <K extends keyof VisionFilters>(key: K, none: VisionFilters[K]) =>
         (option: VisionFilters[K]) =>
@@ -348,6 +342,19 @@ export function DiscoveryToolbar({
         [vision.stage !== "any", vision.deadline !== "any", vision.tracked !== "any"].filter(
             Boolean
         ).length;
+    const moreActive = TAXONOMY_FACETS.filter(({ key }) => vision[key] !== "any").length;
+    const sectorChoices = sectors
+        .map(({ id: sector }) => ({
+            sector,
+            count: countVision({ sectors: [sector] }),
+        }))
+        .filter(({ sector, count }) => count > 0 || vision.sectors.includes(sector));
+    const setSectors = (next: string[]) => {
+        const visible = new Set(sectorChoices.map(choice => choice.sector));
+        const hidden = vision.sectors.filter(sector => !visible.has(sector));
+        const chosen = next.filter(sector => visible.has(sector));
+        onVision({ sectors: [...chosen, ...hidden] });
+    };
 
     return (
         <div className="min-w-0 space-y-2">
@@ -363,264 +370,326 @@ export function DiscoveryToolbar({
                         className="h-8 rounded-full pl-9 text-sm"
                     />
                 </div>
-                <Popover>
-                    <PopoverTrigger asChild>
+                <Sheet>
+                    <SheetTrigger asChild>
                         <Button
                             variant="outline"
                             size="sm"
-                            className={`${CHIP} ${active > 0 ? "border-brand/50 bg-brand-soft text-brand-ink" : ""}`}
+                            className={`${CHIP} ${
+                                active > 0 ? "border-brand/50 bg-brand-soft text-brand-ink" : ""
+                            }`}
                         >
                             <SlidersHorizontal className="size-3.5" />
                             {t("vision.filters")}
                             {active > 0 && <span className="tabular-nums">· {active}</span>}
                         </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                        align="end"
-                        className="max-h-[70vh] w-80 space-y-3 overflow-y-auto"
-                    >
-                        <Field label={t("vision.tracked")}>
-                            {id => (
-                                <FieldSelect
-                                    id={id}
-                                    value={VIEWS.find(value => value === vision.tracked) ?? "any"}
-                                    options={VIEWS}
-                                    optionLabel={option => t(`vision.trackedOptions.${option}`)}
-                                    count={visionCount("tracked", "any")}
-                                    onChange={tracked => onVision({ tracked })}
-                                />
-                            )}
-                        </Field>
-                        <div className="space-y-1.5">
-                            <div className="flex items-baseline justify-between gap-2">
-                                <p className="text-ink-2 text-xs">{t("vision.sectors")}</p>
-                                <span className="text-ink-3 text-xs">{knownHint("sector")}</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-                                {sectors
-                                    .map(({ id: sector }) => ({
-                                        sector,
-                                        count: countVision({ sectors: [sector] }),
-                                    }))
-                                    .filter(
-                                        ({ sector, count }) =>
-                                            count > 0 || vision.sectors.includes(sector)
-                                    )
-                                    .map(({ sector, count }) => {
-                                        const id = `sector-${sector}`;
-                                        return (
-                                            <div key={sector} className="flex items-center gap-2">
-                                                <Checkbox
-                                                    id={id}
-                                                    checked={vision.sectors.includes(sector)}
-                                                    onCheckedChange={checked =>
-                                                        onVision({
-                                                            sectors:
-                                                                checked === true
-                                                                    ? [...vision.sectors, sector]
-                                                                    : vision.sectors.filter(
-                                                                          item => item !== sector
-                                                                      ),
-                                                        })
-                                                    }
-                                                />
-                                                <Label
-                                                    htmlFor={id}
-                                                    className="text-ink-2 flex min-w-0 flex-1 justify-between gap-2 text-xs font-normal"
-                                                >
-                                                    <span className="truncate">
-                                                        {sectorLabel(sector)}
-                                                    </span>
+                    </SheetTrigger>
+                    <SheetContent className="w-full gap-0 overflow-hidden p-0 sm:max-w-md">
+                        <SheetHeader className="border-line shrink-0 border-b pr-10">
+                            <SheetTitle>{t("vision.filtersTitle")}</SheetTitle>
+                            <SheetDescription>{t("vision.filtersDescription")}</SheetDescription>
+                        </SheetHeader>
+                        <div className="divide-line min-h-0 flex-1 divide-y overflow-y-auto">
+                            <section className="space-y-3 p-4">
+                                <h2 className="text-ink text-xs font-medium">
+                                    {t("vision.groups.program")}
+                                </h2>
+                                <div className="space-y-1.5">
+                                    <p id={sectorsLabelId} className="text-ink-2 text-xs">
+                                        {t("vision.sectors")}
+                                    </p>
+                                    <ToggleGroup
+                                        type="multiple"
+                                        variant="outline"
+                                        size="sm"
+                                        value={vision.sectors}
+                                        onValueChange={setSectors}
+                                        aria-labelledby={sectorsLabelId}
+                                        className="flex-wrap justify-start gap-1.5"
+                                    >
+                                        {sectorChoices.map(({ sector, count }) => (
+                                            <ToggleGroupItem
+                                                key={sector}
+                                                value={sector}
+                                                className={SECTOR_CHIP}
+                                            >
+                                                <span className="min-w-0 truncate">
+                                                    {sectorLabel(sector)}
+                                                </span>
+                                                <span className="text-ink-3 shrink-0 tabular-nums">
+                                                    {format.number(count)}
+                                                </span>
+                                            </ToggleGroupItem>
+                                        ))}
+                                    </ToggleGroup>
+                                </div>
+                                <div className={FIELD_GRID}>
+                                    <Field label={t("vision.stage")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={vision.stage}
+                                                options={[
+                                                    "any",
+                                                    ...stages.map(option => option.id),
+                                                ]}
+                                                optionLabel={option =>
+                                                    option === "any"
+                                                        ? t("vision.anyStage")
+                                                        : labelFor(stages, option)
+                                                }
+                                                count={visionCount("stage", "any")}
+                                                onChange={stage => onVision({ stage })}
+                                            />
+                                        )}
+                                    </Field>
+                                    <Field label={t("vision.region")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={vision.region}
+                                                options={[
+                                                    "any",
+                                                    ...regions.map(option => option.id),
+                                                ]}
+                                                optionLabel={option =>
+                                                    option === "any"
+                                                        ? t("vision.any")
+                                                        : labelFor(regions, option)
+                                                }
+                                                count={visionCount("region", "any")}
+                                                onChange={region => onVision({ region })}
+                                            />
+                                        )}
+                                    </Field>
+                                    <Field label={t("vision.deadline")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={vision.deadline}
+                                                options={DEADLINE_WINDOWS}
+                                                optionLabel={option =>
+                                                    t(`vision.deadlineOptions.${option}`)
+                                                }
+                                                count={visionCount("deadline", "any")}
+                                                onChange={deadline => onVision({ deadline })}
+                                            />
+                                        )}
+                                    </Field>
+                                    <Field label={t("vision.deal")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={vision.deal}
+                                                options={DEAL_FILTERS}
+                                                optionLabel={option =>
+                                                    t(`vision.dealOptions.${option}`)
+                                                }
+                                                count={visionCount("deal", "any")}
+                                                onChange={deal => onVision({ deal })}
+                                            />
+                                        )}
+                                    </Field>
+                                </div>
+                            </section>
+                            <section className="p-4">
+                                <Collapsible defaultOpen={moreActive > 0}>
+                                    <h2 className="text-ink text-xs font-medium">
+                                        <CollapsibleTrigger type="button" className={MORE_TRIGGER}>
+                                            <span>{t("vision.groups.more")}</span>
+                                            <span className="flex items-center gap-1.5">
+                                                {moreActive > 0 && (
                                                     <span className="text-ink-3 tabular-nums">
-                                                        {format.number(count)}
+                                                        {format.number(moreActive)}
                                                     </span>
-                                                </Label>
-                                            </div>
-                                        );
-                                    })}
-                            </div>
-                        </div>
-                        <Field label={t("vision.stage")} hint={knownHint("stage")}>
-                            {id => (
-                                <FieldSelect
-                                    id={id}
-                                    value={vision.stage}
-                                    options={["any", ...stages.map(option => option.id)]}
-                                    optionLabel={option =>
-                                        option === "any"
-                                            ? t("vision.anyStage")
-                                            : labelFor(stages, option)
-                                    }
-                                    count={visionCount("stage", "any")}
-                                    onChange={stage => onVision({ stage })}
-                                />
-                            )}
-                        </Field>
-                        <Field label={t("vision.deadline")}>
-                            {id => (
-                                <FieldSelect
-                                    id={id}
-                                    value={vision.deadline}
-                                    options={DEADLINE_WINDOWS}
-                                    optionLabel={option => t(`vision.deadlineOptions.${option}`)}
-                                    count={visionCount("deadline", "any")}
-                                    onChange={deadline => onVision({ deadline })}
-                                />
-                            )}
-                        </Field>
-                        <Field
-                            label={t("vision.deal")}
-                            hint={t("vision.knownFor", { count: dealKnown, total: totalCount })}
-                        >
-                            {id => (
-                                <FieldSelect
-                                    id={id}
-                                    value={vision.deal}
-                                    options={DEAL_FILTERS}
-                                    optionLabel={option => t(`vision.dealOptions.${option}`)}
-                                    count={visionCount("deal", "any")}
-                                    onChange={deal => onVision({ deal })}
-                                />
-                            )}
-                        </Field>
-                        {TAXONOMY_FACETS.map(({ key, facet }) => {
-                            const options = optionsFor(facet);
-                            return (
-                                <Field key={key} label={t(`vision.${key}`)} hint={knownHint(facet)}>
-                                    {id => (
-                                        <FieldSelect
-                                            id={id}
-                                            value={vision[key]}
-                                            options={["any", ...options.map(option => option.id)]}
-                                            optionLabel={option =>
-                                                option === "any"
-                                                    ? t("vision.any")
-                                                    : labelFor(options, option)
-                                            }
-                                            count={visionCount(key, "any")}
-                                            onChange={value => onVision({ [key]: value })}
-                                        />
-                                    )}
-                                </Field>
-                            );
-                        })}
-                        <Field label={t("vision.region")} hint={knownHint("geography")}>
-                            {id => (
-                                <FieldSelect
-                                    id={id}
-                                    value={vision.region}
-                                    options={["any", ...regions.map(option => option.id)]}
-                                    optionLabel={option =>
-                                        option === "any"
-                                            ? t("vision.any")
-                                            : labelFor(regions, option)
-                                    }
-                                    count={visionCount("region", "any")}
-                                    onChange={region => onVision({ region })}
-                                />
-                            )}
-                        </Field>
-                        <Field label={t("vision.priority")}>
-                            {id => (
-                                <FieldSelect
-                                    id={id}
-                                    value={vision.priority}
-                                    options={PRIORITY_FILTERS}
-                                    optionLabel={option =>
-                                        option === "any"
-                                            ? t("vision.any")
-                                            : t(`tracker.priorities.${option}`)
-                                    }
-                                    count={visionCount("priority", "any")}
-                                    onChange={priority => onVision({ priority })}
-                                />
-                            )}
-                        </Field>
-                        <div className="border-line space-y-3 border-t pt-3">
-                            <p className="text-ink-3 text-xs">{t("vision.aiMatchHint")}</p>
-                            <Field label={t("discovery.fit")}>
-                                {id => (
-                                    <FieldSelect
-                                        id={id}
-                                        value={catalogue.fit}
-                                        options={FIT_FILTERS}
-                                        optionLabel={option => t(`discovery.fitOptions.${option}`)}
-                                        count={option =>
-                                            option === "all"
-                                                ? null
-                                                : countCatalogue({ fit: option })
+                                                )}
+                                                <ChevronDown className={CHEVRON} />
+                                            </span>
+                                        </CollapsibleTrigger>
+                                    </h2>
+                                    <CollapsibleContent className="pt-3">
+                                        <div className={FIELD_GRID}>
+                                            {TAXONOMY_FACETS.map(({ key, facet }) => {
+                                                const options = optionsFor(facet);
+                                                return (
+                                                    <Field key={key} label={t(`vision.${key}`)}>
+                                                        {id => (
+                                                            <FieldSelect
+                                                                id={id}
+                                                                value={vision[key]}
+                                                                options={[
+                                                                    "any",
+                                                                    ...options.map(
+                                                                        option => option.id
+                                                                    ),
+                                                                ]}
+                                                                optionLabel={option =>
+                                                                    option === "any"
+                                                                        ? t("vision.any")
+                                                                        : labelFor(options, option)
+                                                                }
+                                                                count={visionCount(key, "any")}
+                                                                onChange={value =>
+                                                                    onVision({ [key]: value })
+                                                                }
+                                                            />
+                                                        )}
+                                                    </Field>
+                                                );
+                                            })}
+                                        </div>
+                                    </CollapsibleContent>
+                                </Collapsible>
+                            </section>
+                            <section className="space-y-3 p-4">
+                                <h2 className="text-ink text-xs font-medium">
+                                    {t("vision.groups.tracking")}
+                                </h2>
+                                <div className={FIELD_GRID}>
+                                    <Field label={t("vision.tracked")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={
+                                                    VIEWS.find(value => value === vision.tracked) ??
+                                                    "any"
+                                                }
+                                                options={VIEWS}
+                                                optionLabel={option =>
+                                                    t(`vision.trackedOptions.${option}`)
+                                                }
+                                                count={visionCount("tracked", "any")}
+                                                onChange={tracked => onVision({ tracked })}
+                                            />
+                                        )}
+                                    </Field>
+                                    <Field label={t("vision.priority")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={vision.priority}
+                                                options={PRIORITY_FILTERS}
+                                                optionLabel={option =>
+                                                    option === "any"
+                                                        ? t("vision.any")
+                                                        : t(`tracker.priorities.${option}`)
+                                                }
+                                                count={visionCount("priority", "any")}
+                                                onChange={priority => onVision({ priority })}
+                                            />
+                                        )}
+                                    </Field>
+                                </div>
+                            </section>
+                            <section className="space-y-3 p-4">
+                                <h2 className="text-ink text-xs font-medium">
+                                    {t("vision.groups.fit")}
+                                </h2>
+                                <p className="text-ink-3 text-xs">{t("vision.aiMatchHint")}</p>
+                                <div className={FIELD_GRID}>
+                                    <Field label={t("discovery.fit")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={catalogue.fit}
+                                                options={FIT_FILTERS}
+                                                optionLabel={option =>
+                                                    t(`discovery.fitOptions.${option}`)
+                                                }
+                                                count={option =>
+                                                    option === "all"
+                                                        ? null
+                                                        : countCatalogue({ fit: option })
+                                                }
+                                                onChange={fit => onCatalogue({ fit })}
+                                            />
+                                        )}
+                                    </Field>
+                                    <Field label={t("discovery.minimumScore")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={minScoreValue}
+                                                options={["any", ...MINIMUM_SCORES.map(String)]}
+                                                optionLabel={option =>
+                                                    option === "any"
+                                                        ? t("discovery.anyScore")
+                                                        : t("discovery.minimumOption", {
+                                                              score: format.number(Number(option)),
+                                                          })
+                                                }
+                                                count={option =>
+                                                    option === "any"
+                                                        ? null
+                                                        : countCatalogue({
+                                                              minScore:
+                                                                  MINIMUM_SCORES.find(
+                                                                      score =>
+                                                                          String(score) === option
+                                                                  ) ?? null,
+                                                          })
+                                                }
+                                                onChange={value =>
+                                                    onCatalogue({
+                                                        minScore:
+                                                            MINIMUM_SCORES.find(
+                                                                score => String(score) === value
+                                                            ) ?? null,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                    </Field>
+                                    <Field label={t("discovery.intake")}>
+                                        {id => (
+                                            <FieldSelect
+                                                id={id}
+                                                value={catalogue.intake}
+                                                options={INTAKE_FILTERS}
+                                                optionLabel={option =>
+                                                    t(`discovery.intakeOptions.${option}`)
+                                                }
+                                                count={option =>
+                                                    option === "all"
+                                                        ? null
+                                                        : countCatalogue({ intake: option })
+                                                }
+                                                onChange={intake => onCatalogue({ intake })}
+                                            />
+                                        )}
+                                    </Field>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Switch
+                                        id={ineligibleId}
+                                        checked={vision.includeIneligible}
+                                        onCheckedChange={includeIneligible =>
+                                            onVision({ includeIneligible })
                                         }
-                                        onChange={fit => onCatalogue({ fit })}
                                     />
-                                )}
-                            </Field>
-                            <Field label={t("discovery.minimumScore")}>
-                                {id => (
-                                    <FieldSelect
-                                        id={id}
-                                        value={minScoreValue}
-                                        options={["any", ...MINIMUM_SCORES.map(String)]}
-                                        optionLabel={option =>
-                                            option === "any"
-                                                ? t("discovery.anyScore")
-                                                : t("discovery.minimumOption", {
-                                                      score: format.number(Number(option)),
-                                                  })
-                                        }
-                                        count={option =>
-                                            option === "any"
-                                                ? null
-                                                : countCatalogue({
-                                                      minScore:
-                                                          MINIMUM_SCORES.find(
-                                                              score => String(score) === option
-                                                          ) ?? null,
-                                                  })
-                                        }
-                                        onChange={value =>
-                                            onCatalogue({
-                                                minScore:
-                                                    MINIMUM_SCORES.find(
-                                                        score => String(score) === value
-                                                    ) ?? null,
-                                            })
-                                        }
-                                    />
-                                )}
-                            </Field>
-                            <Field label={t("discovery.intake")}>
-                                {id => (
-                                    <FieldSelect
-                                        id={id}
-                                        value={catalogue.intake}
-                                        options={INTAKE_FILTERS}
-                                        optionLabel={option =>
-                                            t(`discovery.intakeOptions.${option}`)
-                                        }
-                                        count={option =>
-                                            option === "all"
-                                                ? null
-                                                : countCatalogue({ intake: option })
-                                        }
-                                        onChange={intake => onCatalogue({ intake })}
-                                    />
-                                )}
-                            </Field>
+                                    <Label htmlFor={ineligibleId} className="text-ink-2 text-xs">
+                                        {t("vision.includeIneligible")}
+                                    </Label>
+                                </div>
+                            </section>
                         </div>
-                        <div className="border-line flex items-center gap-2 border-t pt-3">
-                            <Switch
-                                id="include-ineligible"
-                                checked={vision.includeIneligible}
-                                onCheckedChange={includeIneligible =>
-                                    onVision({ includeIneligible })
-                                }
-                            />
-                            <Label htmlFor="include-ineligible" className="text-ink-2 text-xs">
-                                {t("vision.includeIneligible")}
-                            </Label>
-                        </div>
-                    </PopoverContent>
-                </Popover>
+                        <SheetFooter className={SHEET_FOOTER}>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={active === 0}
+                                onClick={onReset}
+                            >
+                                {t("vision.clearAll")}
+                            </Button>
+                            <SheetClose asChild>
+                                <Button type="button">
+                                    {t("vision.showResults", { count: resultCount })}
+                                </Button>
+                            </SheetClose>
+                        </SheetFooter>
+                    </SheetContent>
+                </Sheet>
                 <ChipSelect
                     ariaLabel={t("vision.sort")}
                     value={vision.sort}

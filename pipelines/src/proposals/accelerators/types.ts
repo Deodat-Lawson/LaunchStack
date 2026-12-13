@@ -195,12 +195,22 @@ export interface RunViewSummary {
     unscored: number;
 }
 
+export interface RunProgramProgress {
+    programId: string;
+    name: string;
+    state: "queued" | "scoring" | "scored" | "not_assessed" | "failed";
+    /** Overall score saved by this run, or null when there is no numerical score. */
+    score: number | null;
+}
+
 export interface RunView {
     id: string;
     status: RunViewStatus;
     /** Programs the run was asked to score. */
     programs: number;
-    /** Batches of Programs: those that have finished, and all of them. */
+    /** Progress of each Program, in the run's input order. */
+    programProgress: RunProgramProgress[];
+    /** Programs with an outcome (including failures), and all chosen Programs. */
     progress: { done: number; total: number };
     summary: RunViewSummary | null;
     /** Why the run did not finish cleanly, as the scheduler recorded it (`access_revoked`, …). */

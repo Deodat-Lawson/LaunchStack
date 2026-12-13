@@ -71,6 +71,15 @@ anywhere but a tab.
    `next/link` or `next/navigation`. A site link (a source, `?ask=`,
    Settings) goes through the same `ToolLink` and is handed to the workspace,
    which opens it without leaving the page.
+
+   Each navigation is a new visit, and the frame scrolls a new visit to the
+   top (Back and Forward put a visit's scroll back). That holds for
+   `useToolRouter().replace` and `navigate(to, { replace: true })` too — a
+   filter or a sort shows its results from the top. When a replace only grows
+   what is already on screen ("Show more" on a list), pass
+   `navigate(to, { replace: true, keepVisit: true })`: the location changes
+   but the visit keeps its `entryKey`, so the scroll stays where it is.
+
 6. **Full-height screens.** An editor or a chat that lays itself out to the
    tab's height and brings its own padding passes `fill` to `ToolFrame` for
    that screen. A side panel that cannot sit beside the document in a narrow

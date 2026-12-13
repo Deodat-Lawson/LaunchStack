@@ -64,10 +64,14 @@ export const FitScoreInputSchema = z
     })
     .strict();
 
-/** Children recorded before `unavailable` and `removed` existed read with them empty. */
-const BatchScoreSchema = z
+/**
+ * One child's stored outcome. Children recorded before `scores`, `unavailable`
+ * and `removed` existed read with them empty.
+ */
+export const BatchScoreSchema = z
     .object({
         scored: z.array(z.string()),
+        scores: z.record(z.string(), z.number().min(0).max(100).nullable()).default({}),
         notAssessed: z.array(z.string()),
         unavailable: z.array(z.string()).default([]),
         removed: z.array(z.string()).default([]),

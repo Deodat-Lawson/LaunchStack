@@ -113,9 +113,17 @@ beforeEach(() => {
     );
 });
 
-/** A batch outcome with nothing unavailable or removed. */
-const batch = (scored: string[], notAssessed: string[] = []) => ({
+/**
+ * A batch outcome with nothing unavailable or removed. Each scored Program carries
+ * the overall score of `goodAnswer` unless the test says otherwise.
+ */
+const batch = (
+    scored: string[],
+    notAssessed: string[] = [],
+    scores: Record<string, number | null> = Object.fromEntries(scored.map(id => [id, GOOD_SCORE]))
+) => ({
     scored,
+    scores,
     notAssessed,
     unavailable: [],
     removed: [],
@@ -147,6 +155,8 @@ function modelAnswer(sector: { sourceIds: string[]; companyEvidenceIds: string[]
 }
 const goodAnswer = () =>
     modelAnswer({ sourceIds: [program.sources[0]!.id], companyEvidenceIds: ["3"] });
+/** Sector 75 with five graded areas missing: 75 less 25 percent. */
+const GOOD_SCORE = 56;
 
 type Answer = (programId: string) => unknown;
 

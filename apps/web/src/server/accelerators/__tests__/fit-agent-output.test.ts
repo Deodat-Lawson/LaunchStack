@@ -373,6 +373,7 @@ describe("A8: catalogue text in the grading prompt", () => {
             const score = await scoreProgramBatch(COMPANY, ["p05"], deps());
             expect(score).toEqual({
                 scored: [],
+                scores: {},
                 notAssessed: ["p05"],
                 unavailable: [],
                 removed: [],

@@ -1,16 +1,22 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { ListChecks, Loader2 } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import {
-    useToolNav,
-    useToolPathname,
-    useToolRouter,
-    useToolSearchParams,
-} from "~/components/tool-app/nav";
+import { ToolLink } from "~/components/tool-app/ToolLink";
+import { useToolNav, useToolPathname, useToolSearchParams } from "~/components/tool-app/nav";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
+import {
+    Pagination,
+    PaginationContent,
+    PaginationEllipsis,
+    PaginationItem,
+    PaginationLink,
+    PaginationNext,
+    PaginationPrevious,
+} from "~/components/ui/pagination";
 import { cn } from "~/lib/utils";
 
 import type { ProgramView } from "../api";
@@ -19,6 +25,7 @@ import { ScoreControl } from "../_components/ScoreControl";
 import { FIT_BAND_TEXT, Notice } from "../_components/ProgramFacts";
 import { ProgramRow } from "../_components/ProgramRow";
 import { RecommendedPrograms } from "../_components/RecommendedPrograms";
+import { SelectionBar } from "../_components/SelectionBar";
 import { useAccelerators } from "../_lib/context";
 import type { ProgramDetailsMap } from "../_lib/details";
 import {
@@ -33,8 +40,10 @@ import {
     type DiscoveryFilters,
     type FitBand,
 } from "../_lib/discovery";
+import { FIRST_PAGE, PAGE_SIZE, pageWindow, readPaging, updatePagingParams } from "../_lib/paging";
 import { programPath } from "../_lib/screens";
 import { useTracker } from "../_lib/tracker";
+import { useProgramSelection } from "../_lib/selection";
 import {
     DEFAULT_VISION_FILTERS,
     applyVisionFilters,
@@ -50,11 +59,6 @@ import {
 const RECOMMENDED = 3;
 /** The deadline window the header's "closing soon" figure counts and filters by. */
 const SOON_WINDOW = "30";
-/**
- * Where each visit to the list was scrolled, by tab history entry: the list scrolls
- * inside the screen, so the frame's own per-visit restore does not reach it.
- */
-const listScroll = new Map<number, number>();
 /** Stands in for the details map until the Programs have loaded, so hooks can run first. */
 const NO_DETAILS: ProgramDetailsMap = {};
 
@@ -64,7 +68,7 @@ export function ProgramsScreen() {
     const format = useFormatter();
     const { home } = useAccelerators();
     const { opportunities, latestByProgram } = useTracker();
-    const router = useToolRouter();
+    const { navigate } = useToolNav();
     const pathname = useToolPathname();
     const params = useToolSearchParams();
     // Parsed again only when the address changes: a new object each render would defeat every memo below.
@@ -145,24 +149,38 @@ export function ProgramsScreen() {
             }).length,
         };
     }, [programs, includeIneligible, details, today]);
-    const { entryKey } = useToolNav();
-    const scroller = useRef<HTMLDivElement | null>(null);
-    // Back from a Program returns to the row it was opened from.
-    useLayoutEffect(() => {
-        if (scroller.current) scroller.current.scrollTop = listScroll.get(entryKey) ?? 0;
-    }, [entryKey]);
+    const rows = useRef<HTMLDivElement | null>(null);
+    /** Where among the shown rows "Show more" revealed its first, until that row has focus. */
+    const revealed = useRef<number | null>(null);
+    // Keyboard users carry on from the first new row; the page stays where it was.
+    useEffect(() => {
+        if (revealed.current === null) return;
+        const row = rows.current?.children[revealed.current];
+        revealed.current = null;
+        // In selection mode a row is its checkbox and link; the link is what opens.
+        const target = row?.querySelector("a") ?? row;
+        if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    }, [queryString]);
+    const { selecting, setSelecting, selected, full, select } = useProgramSelection();
+    const selectRow = useCallback(
+        (programId: string, on: boolean) => select([programId], on),
+        [select]
+    );
     if (!home) return null;
 
-    const navigate = (next: URLSearchParams) => {
+    const hrefWith = (next: URLSearchParams) => {
         const search = next.toString();
-        router.replace(search ? `${pathname}?${search}` : pathname);
+        return search ? `${pathname}?${search}` : pathname;
     };
+    // A new filter or sort is a new list: it starts again on the first page.
+    const filterTo = (next: URLSearchParams) =>
+        navigate(hrefWith(updatePagingParams(next, FIRST_PAGE)), { replace: true });
     const setCatalogue = (patch: Partial<DiscoveryFilters>) =>
-        navigate(updateDiscoveryParams(params, patch));
+        filterTo(updateDiscoveryParams(params, patch));
     const setVision = (patch: Partial<VisionFilters>) =>
-        navigate(updateVisionParams(params, patch));
+        filterTo(updateVisionParams(params, patch));
     const resetFilters = () =>
-        navigate(
+        filterTo(
             updateVisionParams(updateDiscoveryParams(params, DEFAULT_DISCOVERY_FILTERS), {
                 ...DEFAULT_VISION_FILTERS,
                 tracked: vision.tracked,
@@ -175,13 +193,30 @@ export function ProgramsScreen() {
     const hrefFor = (programId: string) =>
         `${programPath(programId)}${queryString ? `?${queryString}` : ""}`;
     const deadlineFor = (view: ProgramView) => nextDeadline(view.program, details, today);
-    const recommended = recommendedPrograms(visible, RECOMMENDED);
+    const { start, end, pageCount } = readPaging(params, visible.length);
+    const offset = (start - 1) * PAGE_SIZE;
+    const shown = visible.slice(offset, end * PAGE_SIZE);
+    // Recommended sits above the first page only; later pages are the list alone.
+    const recommended = start === 1 ? recommendedPrograms(visible, RECOMMENDED) : [];
+    const pageHref = (page: number) => hrefWith(updatePagingParams(params, { page, pages: 1 }));
+    // Grows the visit in place: the page stays scrolled where it was.
+    const showMore = () => {
+        revealed.current = shown.length;
+        navigate(hrefWith(updatePagingParams(params, { pages: end - start + 2 })), {
+            replace: true,
+            keepVisit: true,
+        });
+    };
 
     const soonActive = vision.deadline === SOON_WINDOW;
+    const shownIds = shown.map(item => item.program.id);
+    const pagePicked = shownIds.filter(id => selected.has(id)).length;
+    const pageChecked =
+        pagePicked === 0 ? false : pagePicked === shownIds.length ? true : "indeterminate";
 
     return (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6">
-            <div className="shrink-0 space-y-5">
+        <div className="min-w-0 space-y-6">
+            <div className="space-y-5">
                 <header className="border-line space-y-4 border-b pb-5">
                     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
                         <div className="min-w-0 max-w-xl space-y-1.5">
@@ -238,61 +273,180 @@ export function ProgramsScreen() {
                 />
             </div>
 
-            {/* Only the list scrolls (in a tab 860px or wider); narrower, the screen scrolls as one. */}
-            <div
-                ref={scroller}
-                onScroll={event => listScroll.set(entryKey, event.currentTarget.scrollTop)}
-                className="-ml-2 -mr-3 min-h-0 flex-1 space-y-6 overflow-y-auto pb-12 pl-2 pr-3 [scrollbar-gutter:stable] [@container(max-width:859px)]:mx-0 [@container(max-width:859px)]:overflow-visible [@container(max-width:859px)]:px-0 [@container(max-width:859px)]:pb-0"
-            >
-                {home.programs.length === 0 ? (
-                    <Notice>
-                        <h2 className="font-medium">{t("home.emptyTitle")}</h2>
-                        <p className="mt-1">{t("home.emptyBody")}</p>
-                    </Notice>
-                ) : waitingForTracker ? (
-                    <p role="status" className="text-ink-3 flex items-center gap-2 text-sm">
-                        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
-                        {t("tracker.loading")}
-                    </p>
-                ) : visible.length === 0 ? (
-                    <Notice>
-                        <h2 className="font-medium">{t("discovery.noResultsTitle")}</h2>
-                        <p className="mt-1">{t("discovery.noResultsBody")}</p>
-                    </Notice>
-                ) : (
-                    <>
-                        <RecommendedPrograms
-                            views={recommended}
-                            details={home.details}
-                            hrefFor={hrefFor}
-                            trackedFor={trackedFor}
-                            deadlineFor={deadlineFor}
-                            today={today}
-                        />
-                        <section className="space-y-2">
-                            {recommended.length > 0 && (
+            {home.programs.length === 0 ? (
+                <Notice>
+                    <h2 className="font-medium">{t("home.emptyTitle")}</h2>
+                    <p className="mt-1">{t("home.emptyBody")}</p>
+                </Notice>
+            ) : waitingForTracker ? (
+                <p role="status" className="text-ink-3 flex items-center gap-2 text-sm">
+                    <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+                    {t("tracker.loading")}
+                </p>
+            ) : visible.length === 0 ? (
+                <Notice>
+                    <h2 className="font-medium">{t("discovery.noResultsTitle")}</h2>
+                    <p className="mt-1">{t("discovery.noResultsBody")}</p>
+                </Notice>
+            ) : (
+                <>
+                    <RecommendedPrograms
+                        views={recommended}
+                        details={home.details}
+                        hrefFor={hrefFor}
+                        trackedFor={trackedFor}
+                        deadlineFor={deadlineFor}
+                        today={today}
+                    />
+                    <section className="space-y-2">
+                        <div className="flex min-h-9 items-center justify-between gap-3">
+                            {selecting ? (
+                                <label className="text-ink-2 -ml-2 flex cursor-pointer items-center text-sm">
+                                    <span className="flex size-9 items-center justify-center">
+                                        <Checkbox
+                                            checked={pageChecked}
+                                            disabled={full && pagePicked === 0}
+                                            onCheckedChange={() =>
+                                                select(shownIds, pageChecked !== true)
+                                            }
+                                        />
+                                    </span>
+                                    {t("selection.selectPage")}
+                                </label>
+                            ) : recommended.length > 0 ? (
                                 <h2 className="text-ink text-sm font-semibold">
                                     {t("recommended.allPrograms")}
                                 </h2>
+                            ) : (
+                                <span />
                             )}
-                            <div className="-mx-2 space-y-0.5">
-                                {visible.map(item => (
-                                    <ProgramRow
-                                        key={item.program.id}
-                                        view={item}
-                                        details={home.details[item.program.id]}
-                                        tracked={trackedFor(item.program.id)}
-                                        deadline={deadlineFor(item)}
-                                        today={today}
-                                        href={hrefFor(item.program.id)}
-                                    />
-                                ))}
-                            </div>
-                        </section>
-                    </>
-                )}
-            </div>
+                            {home.canEdit && (
+                                <Button
+                                    type="button"
+                                    variant={selecting ? "secondary" : "ghost"}
+                                    size="sm"
+                                    aria-pressed={selecting}
+                                    onClick={() => setSelecting(!selecting)}
+                                >
+                                    <ListChecks />
+                                    {selecting ? t("selection.done") : t("selection.select")}
+                                </Button>
+                            )}
+                        </div>
+                        <div ref={rows} className="-mx-2 space-y-0.5">
+                            {shown.map(item => (
+                                <ProgramRow
+                                    key={item.program.id}
+                                    view={item}
+                                    details={home.details[item.program.id]}
+                                    tracked={trackedFor(item.program.id)}
+                                    deadline={deadlineFor(item)}
+                                    today={today}
+                                    href={hrefFor(item.program.id)}
+                                    onSelect={selecting ? selectRow : undefined}
+                                    checked={selected.has(item.program.id)}
+                                    selectDisabled={full && !selected.has(item.program.id)}
+                                />
+                            ))}
+                        </div>
+                    </section>
+                    {/* Never the scroll anchor: rows revealed above it must not push the page. */}
+                    <div className="space-y-4 [overflow-anchor:none]">
+                        <p className="text-ink-3 text-center text-sm tabular-nums">
+                            {t("pagination.range", {
+                                from: offset + 1,
+                                to: offset + shown.length,
+                                total: visible.length,
+                            })}
+                        </p>
+                        {end < pageCount && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full"
+                                onClick={showMore}
+                            >
+                                {t("pagination.showMore", {
+                                    count: Math.min(PAGE_SIZE, visible.length - end * PAGE_SIZE),
+                                })}
+                            </Button>
+                        )}
+                        {pageCount > 1 && (
+                            <ProgramsPager
+                                start={start}
+                                end={end}
+                                pageCount={pageCount}
+                                hrefFor={pageHref}
+                            />
+                        )}
+                    </div>
+                </>
+            )}
+            <SelectionBar />
         </div>
+    );
+}
+
+/**
+ * Previous, the page numbers and Next, as real links: a page is a new visit, so it
+ * opens at the top and Back returns to the page before; ⌘-click opens a browser tab.
+ * Every page shown (after "Show more") reads as current.
+ */
+function ProgramsPager({
+    start,
+    end,
+    pageCount,
+    hrefFor,
+}: {
+    start: number;
+    end: number;
+    pageCount: number;
+    hrefFor: (page: number) => string;
+}) {
+    const t = useTranslations("accelerators");
+    const format = useFormatter();
+    return (
+        <Pagination aria-label={t("pagination.label")}>
+            <PaginationContent>
+                <PaginationItem>
+                    {start > 1 ? (
+                        <PaginationPrevious asChild aria-label={t("pagination.previousLabel")}>
+                            <ToolLink href={hrefFor(start - 1)}>
+                                {t("pagination.previous")}
+                            </ToolLink>
+                        </PaginationPrevious>
+                    ) : (
+                        <PaginationPrevious aria-disabled="true">
+                            {t("pagination.previous")}
+                        </PaginationPrevious>
+                    )}
+                </PaginationItem>
+                {pageWindow(end, pageCount).map((item, index) => (
+                    <PaginationItem key={item === "ellipsis" ? `gap-${index}` : item}>
+                        {item === "ellipsis" ? (
+                            <PaginationEllipsis label={t("pagination.morePages")} />
+                        ) : (
+                            <PaginationLink
+                                asChild
+                                isActive={item >= start && item <= end}
+                                aria-label={t("pagination.pageLabel", { page: item })}
+                            >
+                                <ToolLink href={hrefFor(item)}>{format.number(item)}</ToolLink>
+                            </PaginationLink>
+                        )}
+                    </PaginationItem>
+                ))}
+                <PaginationItem>
+                    {end < pageCount ? (
+                        <PaginationNext asChild aria-label={t("pagination.nextLabel")}>
+                            <ToolLink href={hrefFor(end + 1)}>{t("pagination.next")}</ToolLink>
+                        </PaginationNext>
+                    ) : (
+                        <PaginationNext aria-disabled="true">{t("pagination.next")}</PaginationNext>
+                    )}
+                </PaginationItem>
+            </PaginationContent>
+        </Pagination>
     );
 }
 

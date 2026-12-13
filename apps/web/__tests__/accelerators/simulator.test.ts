@@ -83,6 +83,33 @@ describe("scoring", () => {
         );
         expect(second.status).toBe(409);
     });
+
+    it("scores the chosen Programs one at a time", async () => {
+        const { body: home } = await call<AcceleratorsHome>("/api/accelerators");
+        const ids = home.programs
+            .filter(view => !view.fit)
+            .slice(0, 2)
+            .map(view => view.program.id)
+            .sort();
+        const started = await call<{ run: AcceleratorRunView }>(
+            "/api/accelerators/match",
+            send("POST", { programIds: [...ids].reverse() })
+        );
+        expect(started.body.run.programProgress.map(program => program.state)).toEqual([
+            "scoring",
+            "queued",
+        ]);
+
+        now += 3_000;
+        const { body } = await call<{ run: AcceleratorRunView }>(
+            `/api/accelerators/runs/${started.body.run.id}`
+        );
+        expect(body.run.progress).toEqual({ done: 1, total: 2 });
+        expect(body.run.programProgress).toMatchObject([
+            { programId: ids[0], state: "scored", score: expect.any(Number) },
+            { programId: ids[1], state: "scoring", score: null },
+        ]);
+    });
 });
 
 describe("tracker", () => {

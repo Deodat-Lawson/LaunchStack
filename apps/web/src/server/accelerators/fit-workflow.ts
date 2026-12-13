@@ -49,8 +49,17 @@ export const FitScoreInputSchema = z
     })
     .strict();
 
-const BatchScoreSchema = z
-    .object({ scored: z.array(z.string()), notAssessed: z.array(z.string()) })
+export const BatchScoreSchema = z
+    .object({
+        // Stored outcomes from before run progress was added contain only the IDs.
+        scored: z.union([
+            z.array(
+                z.object({ programId: z.string(), score: z.number().min(0).max(100).nullable() })
+            ),
+            z.array(z.string()),
+        ]),
+        notAssessed: z.array(z.string()),
+    })
     .strict();
 
 /** The run's result, counted in Programs. */

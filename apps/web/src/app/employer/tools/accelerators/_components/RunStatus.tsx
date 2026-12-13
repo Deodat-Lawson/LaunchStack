@@ -1,13 +1,20 @@
 "use client";
 
-import { Check, Loader2, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 
+import { ToolLink } from "~/components/tool-app/ToolLink";
 import { Button } from "~/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { Progress } from "~/components/ui/progress";
 import { useErrorText } from "~/lib/tools/errorText";
+import { cn } from "~/lib/utils";
 
+import type { RunProgramProgress } from "../api";
 import { runIsLive, useAccelerators } from "../_lib/context";
+import { programPath } from "../_lib/screens";
+import { ScoreRing } from "./ProgramFacts";
 
 /** Error codes a scoring run reports that have their own words; others read as a plain failure. */
 const KNOWN_FAILURES = {
@@ -17,13 +24,117 @@ const KNOWN_FAILURES = {
     nothing_scored: "failure.nothingScored",
 } as const;
 
+/** How long a clean "Completed" stays before it clears itself. */
+export const RUN_AUTO_DISMISS_MS = 8_000;
+
+const VISIBLE_PROGRAMS = 5;
+const PROGRAM_ORDER: Record<RunProgramProgress["state"], number> = {
+    scoring: 0,
+    queued: 1,
+    scored: 2,
+    not_assessed: 2,
+    failed: 2,
+};
+
+function RunProgramRow({ program }: { program: RunProgramProgress }) {
+    const t = useTranslations("accelerators.run");
+    const fit = useTranslations("accelerators.fit");
+    return (
+        <li
+            className={cn(
+                "flex min-h-10 items-center justify-between gap-3 rounded-md px-2 py-1 text-sm",
+                program.state === "scoring" && "bg-brand-soft text-brand-ink"
+            )}
+        >
+            <ToolLink className="min-w-0 hover:underline" href={programPath(program.programId)}>
+                {program.name}
+            </ToolLink>
+            {program.state === "scored" ? (
+                <ScoreRing
+                    score={program.score}
+                    label={
+                        program.score === null
+                            ? t("scoreUnavailable")
+                            : fit("score", { score: program.score })
+                    }
+                    size="xs"
+                />
+            ) : (
+                <span
+                    className={cn(
+                        "flex shrink-0 items-center gap-1.5 text-xs",
+                        program.state === "scoring"
+                            ? "font-medium"
+                            : program.state === "failed"
+                              ? "text-danger"
+                              : "text-ink-3"
+                    )}
+                >
+                    {program.state === "scoring" && (
+                        <Loader2
+                            aria-hidden="true"
+                            className="size-3.5 animate-spin motion-reduce:animate-none"
+                        />
+                    )}
+                    {t(program.state)}
+                </span>
+            )}
+        </li>
+    );
+}
+
+function RunProgramList({ programs }: { programs: RunProgramProgress[] }) {
+    const t = useTranslations("accelerators.run");
+    const ordered = [...programs].sort((a, b) => PROGRAM_ORDER[a.state] - PROGRAM_ORDER[b.state]);
+    const remaining = ordered.length - VISIBLE_PROGRAMS;
+    return (
+        <Collapsible>
+            <ul className="divide-line divide-y">
+                {ordered.slice(0, VISIBLE_PROGRAMS).map(program => (
+                    <RunProgramRow key={program.programId} program={program} />
+                ))}
+            </ul>
+            {remaining > 0 && (
+                <>
+                    <CollapsibleTrigger asChild>
+                        <Button type="button" variant="ghost" size="sm" className="group mt-1">
+                            {t("morePrograms", { count: remaining })}
+                            <ChevronDown className="group-data-[state=open]:rotate-180" />
+                        </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                        <ul className="divide-line max-h-64 divide-y overflow-y-auto">
+                            {ordered.slice(VISIBLE_PROGRAMS).map(program => (
+                                <RunProgramRow key={program.programId} program={program} />
+                            ))}
+                        </ul>
+                    </CollapsibleContent>
+                </>
+            )}
+        </Collapsible>
+    );
+}
+
+/**
+ * The current scoring run. A settled run can be dismissed; a clean completion
+ * also clears itself after a few seconds, unless the pointer or focus is on it.
+ * Gaps and failures stay until dismissed, since they say what was not scored.
+ */
 export function RunStatus() {
     const t = useTranslations("accelerators.run");
     const errorText = useErrorText();
     const ts = useTranslations("accelerators.scoring");
-    const { activeRun: run, pollError, resumePolling } = useAccelerators();
-    if (!run && !pollError) return null;
+    const { activeRun: run, pollError, resumePolling, dismissRun } = useAccelerators();
+    const [hovered, setHovered] = useState(false);
+    const [focused, setFocused] = useState(false);
     const live = run !== null && runIsLive(run);
+    const autoDismiss = run?.status === "completed" && pollError == null && !hovered && !focused;
+    useEffect(() => {
+        if (!autoDismiss) return;
+        const timer = window.setTimeout(dismissRun, RUN_AUTO_DISMISS_MS);
+        return () => window.clearTimeout(timer);
+    }, [autoDismiss, dismissRun, run?.id]);
+    if (!run && !pollError) return null;
     const failure =
         run && (run.status === "failed" || run.status === "cancelled")
             ? (KNOWN_FAILURES[run.errorCode as keyof typeof KNOWN_FAILURES] ??
@@ -33,6 +144,12 @@ export function RunStatus() {
         <section
             aria-live="polite"
             className="border-line bg-panel space-y-3 rounded-xl border p-4"
+            onPointerEnter={() => setHovered(true)}
+            onPointerLeave={() => setHovered(false)}
+            onFocus={() => setFocused(true)}
+            onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+            }}
         >
             {run && (
                 <>
@@ -48,11 +165,25 @@ export function RunStatus() {
                             <span>{t("programs", { count: run.programs })}</span>
                             <span className="text-ink-3 font-normal">{t(run.status)}</span>
                         </div>
-                        {run.progress.total > 0 && (
-                            <span className="text-ink-3 text-xs tabular-nums">
-                                {t("progress", run.progress)}
-                            </span>
-                        )}
+                        <div className="flex items-center gap-2">
+                            {run.progress.total > 0 && (
+                                <span className="text-ink-3 text-xs tabular-nums">
+                                    {t("progress", run.progress)}
+                                </span>
+                            )}
+                            {!live && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="-my-1 -mr-2 size-7"
+                                    aria-label={t("dismiss")}
+                                    onClick={dismissRun}
+                                >
+                                    <X className="size-4" />
+                                </Button>
+                            )}
+                        </div>
                     </div>
                     {live && run.progress.total > 0 && (
                         <Progress
@@ -75,6 +206,9 @@ export function RunStatus() {
                         <p role="alert" className="text-danger text-sm">
                             {t(failure)}
                         </p>
+                    )}
+                    {run.programProgress.length > 0 && (
+                        <RunProgramList key={run.id} programs={run.programProgress} />
                     )}
                 </>
             )}

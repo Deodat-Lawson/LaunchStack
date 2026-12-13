@@ -266,6 +266,20 @@ export async function listCatalogueByIds(
         .orderBy(asc(acceleratorPrograms.id));
 }
 
+/** Run polling needs only names, not the full public catalogue documents. */
+export async function listCatalogueNamesByIds(
+    ids: readonly string[]
+): Promise<{ id: string; name: string }[]> {
+    if (ids.length === 0) return [];
+    return getDb()
+        .select({
+            id: acceleratorPrograms.id,
+            name: sql<string>`${acceleratorPrograms.program}->>'name'`,
+        })
+        .from(acceleratorPrograms)
+        .where(inArray(acceleratorPrograms.id, [...ids]));
+}
+
 export async function listProgramIntelligenceByIds(
     ids: readonly string[]
 ): Promise<{ dossier: ProgramIntelligence; contentHash: string }[]> {

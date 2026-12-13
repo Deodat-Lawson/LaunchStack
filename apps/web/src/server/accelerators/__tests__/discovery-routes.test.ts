@@ -59,10 +59,12 @@ const mockGetProgram = jest.fn();
 const mockGetMatch = jest.fn();
 /** Program id → its dossier and portfolio versions; none unless a test sets them. */
 const mockFitInputVersions = jest.fn();
+const mockCatalogueNames = jest.fn();
 /** What a result scored from this Program, with no dossier or portfolio, is saved under. */
 const fitHash = (entry: CatalogueProgram) => fitInputHash(hashValue(entry), undefined);
 jest.mock("@launchstack/pipelines/accelerators/db", () => ({
     listCatalogue: (...args: unknown[]) => mockCatalogue(...args),
+    listCatalogueNamesByIds: (...args: unknown[]) => mockCatalogueNames(...args),
     listCompanyMatches: (...args: unknown[]) => mockMatches(...args),
     listProgramIntelligence: (...args: unknown[]) => mockIntelligence(...args),
     catalogueVersion: (...args: unknown[]) => mockVersion(...args),
@@ -188,8 +190,20 @@ function schedulerRun(overrides: Partial<SchedulerRunWithChildren> = {}): Schedu
         ...overrides,
     };
 }
-const child = (childKey: string, status: SchedulerChildTask["status"]) =>
-    ({ childKey, status }) as SchedulerChildTask;
+const child = (
+    childKey: string,
+    status: SchedulerChildTask["status"],
+    programIds: string[] = [],
+    result: SchedulerChildTask["result"] = null
+): SchedulerChildTask => {
+    const task: Pick<SchedulerChildTask, "childKey" | "status" | "input" | "result"> = {
+        childKey,
+        status,
+        input: { programIds },
+        result,
+    };
+    return task as SchedulerChildTask;
+};
 
 beforeAll(async () => {
     program = CatalogueProgramSchema.parse(
@@ -216,6 +230,9 @@ beforeEach(() => {
     mockIntelligence.mockResolvedValue([]);
     mockMatches.mockResolvedValue({});
     mockFitInputVersions.mockResolvedValue(new Map());
+    mockCatalogueNames.mockImplementation(async (ids: string[]) =>
+        ids.map(id => ({ id, name: `Program ${id}` }))
+    );
     mockVersion.mockResolvedValue(VERSION_A);
     mockGetProgram.mockImplementation(async (id: string) =>
         id === program.id ? { program, contentHash: hashValue(program) } : null
@@ -580,16 +597,23 @@ describe("discovery reads", () => {
         expect(await response.json()).not.toHaveProperty("programs");
     });
 
-    it("reports progress as finished batches of the scheduler run, never its stored payload", async () => {
+    it("reports each Program by its scheduler batch, never the run's stored payload", async () => {
+        const ids = Array.from({ length: 23 }, (_, i) => `p-${String(i).padStart(2, "0")}`);
         mockRuns.get.mockResolvedValue(
             schedulerRun({
                 status: "waiting_for_children",
-                input: { programIds: Array.from({ length: 23 }, (_, i) => `p-${i}`) },
+                input: { programIds: ids },
                 startedAt: new Date("2026-12-08T10:00:01Z"),
                 children: [
-                    child("batch-1", "succeeded"),
-                    child("batch-2", "failed"),
-                    child("batch-3", "running"),
+                    child("batch-1", "succeeded", ids.slice(0, 10), {
+                        scored: [
+                            { programId: "p-00", score: 81 },
+                            { programId: "p-01", score: null },
+                        ],
+                        notAssessed: ["p-02"],
+                    }),
+                    child("batch-2", "running", ids.slice(10, 20)),
+                    child("batch-3", "pending", ids.slice(20)),
                 ],
                 result: { note: "Private historical text" },
             })
@@ -600,31 +624,80 @@ describe("discovery reads", () => {
         expect(response.status).toBe(200);
         const body = await response.json();
         expect(mockRuns.get).toHaveBeenCalledWith(9n, 41);
-        expect(body.run).toEqual({
+        expect(mockCatalogueNames).toHaveBeenCalledTimes(1);
+        expect(mockCatalogueNames).toHaveBeenCalledWith(ids);
+        const states = Object.fromEntries(
+            body.run.programProgress.map(
+                (entry: { programId: string; state: string; score: number | null }) => [
+                    entry.programId,
+                    [entry.state, entry.score],
+                ]
+            )
+        );
+        expect(body.run).toMatchObject({
             id: "41",
             status: "running",
             programs: 23,
-            progress: { done: 2, total: 3 },
+            progress: { done: 10, total: 23 },
             summary: null,
             errorCode: null,
             createdAt: "2026-12-08T10:00:00.000Z",
             startedAt: "2026-12-08T10:00:01.000Z",
             completedAt: null,
         });
+        expect(body.run.programProgress[0]).toEqual({
+            programId: "p-00",
+            name: "Program p-00",
+            state: "scored",
+            score: 81,
+        });
+        expect(states).toMatchObject({
+            "p-01": ["scored", null],
+            "p-02": ["not_assessed", null],
+            // In neither list: a newer run kept its result, so this run did not score it.
+            "p-03": ["failed", null],
+            "p-10": ["scoring", null],
+            "p-19": ["scoring", null],
+            "p-20": ["queued", null],
+        });
         expect(JSON.stringify(body)).not.toContain("Private historical text");
     });
 
-    it("counts batches from the chosen Programs before the run has planned them", async () => {
+    it("marks Programs from a failed batch, and older ID-only results as scored", async () => {
+        mockRuns.get.mockResolvedValue(
+            schedulerRun({
+                status: "partial",
+                input: { programIds: ["a", "b"] },
+                children: [
+                    child("batch-1", "succeeded", ["a"], { scored: ["a"], notAssessed: [] }),
+                    child("batch-2", "failed", ["b"]),
+                ],
+            })
+        );
+        const response = await progress(new NextRequest("http://x/api/accelerators/runs/41"), {
+            params: Promise.resolve({ id: "41" }),
+        });
+        expect((await response.json()).run).toMatchObject({
+            progress: { done: 2, total: 2 },
+            programProgress: [
+                { programId: "a", state: "scored", score: null },
+                { programId: "b", state: "failed", score: null },
+            ],
+        });
+    });
+
+    it("lists every chosen Program as queued before the run has planned its batches", async () => {
         mockRuns.get.mockResolvedValue(
             schedulerRun({ input: { programIds: Array.from({ length: 23 }, (_, i) => `p-${i}`) } })
         );
         const response = await progress(new NextRequest("http://x/api/accelerators/runs/41"), {
             params: Promise.resolve({ id: "41" }),
         });
-        expect((await response.json()).run).toMatchObject({
-            status: "queued",
-            progress: { done: 0, total: 3 },
-        });
+        const { run } = await response.json();
+        expect(run).toMatchObject({ status: "queued", progress: { done: 0, total: 23 } });
+        expect(new Set(run.programProgress.map((entry: { state: string }) => entry.state))).toEqual(
+            new Set(["queued"])
+        );
     });
 
     it.each([

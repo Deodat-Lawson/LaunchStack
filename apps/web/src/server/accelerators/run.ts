@@ -9,6 +9,7 @@ import {
     hashProfile,
     MAX_PROGRAMS_PER_RUN,
     portfolioDimension,
+    summarizeFit,
     type CatalogueProgram,
     type FitAssessmentV1,
     type FitDimensionKey,
@@ -247,8 +248,8 @@ export function scoringBatches(programIds: readonly string[]): string[][] {
 
 /** What one batch did; Programs left out keep their previous results. */
 export interface BatchScore {
-    /** Saved with a fresh result. */
-    scored: string[];
+    /** Saved with a fresh result, with the overall score at the time of this run. */
+    scored: { programId: string; score: number | null }[];
     /** The model could not assess them validly. */
     notAssessed: string[];
 }
@@ -472,7 +473,11 @@ export async function scoreProgramBatch(
     );
     const assessed = new Set(results.map(result => result.programId));
     return {
-        scored: ids.filter(id => written.has(id)),
+        scored: results.flatMap(({ programId, assessment }) =>
+            written.has(programId)
+                ? [{ programId, score: summarizeFit(assessment.dimensions).score }]
+                : []
+        ),
         notAssessed: ids.filter(id => !assessed.has(id)),
     };
 }

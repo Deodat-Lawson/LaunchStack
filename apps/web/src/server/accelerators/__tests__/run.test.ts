@@ -134,6 +134,8 @@ function modelAnswer(sector: { sourceIds: string[]; companyEvidenceIds: string[]
 }
 const goodAnswer = () =>
     modelAnswer({ sourceIds: [program.sources[0]!.id], companyEvidenceIds: ["3"] });
+/** Sector 75 with five graded areas missing: 75 less 25 percent. */
+const GOOD_SCORE = 56;
 
 type Answer = (programId: string) => unknown;
 
@@ -197,7 +199,7 @@ it("completes the assessment by rubric rule and saves the batch under the curren
         },
     });
     expect(await scoreProgramBatch(COMPANY, [program.id], deps)).toEqual({
-        scored: [program.id],
+        scored: [{ programId: program.id, score: GOOD_SCORE }],
         notAssessed: [],
     });
     expect(asked).toEqual([program.id]);
@@ -298,7 +300,10 @@ it("grades the batch in one call and saves only its own Programs", async () => {
     mockCatalogue.mockResolvedValue(catalogueOf(["alpha", "beta", "gamma"]));
     const { deps, structured } = answering();
     expect(await scoreProgramBatch(COMPANY, ["gamma", "alpha"], deps)).toEqual({
-        scored: ["alpha", "gamma"],
+        scored: [
+            { programId: "alpha", score: GOOD_SCORE },
+            { programId: "gamma", score: GOOD_SCORE },
+        ],
         notAssessed: [],
     });
     expect(mockCatalogueByIds).toHaveBeenCalledWith(["gamma", "alpha"]);
@@ -320,7 +325,10 @@ it("leaves a Program the model cannot assess validly out, keeping its previous r
             : goodAnswer()
     );
     expect(await scoreProgramBatch(COMPANY, ["alpha", "beta", "gamma"], deps)).toEqual({
-        scored: ["alpha", "gamma"],
+        scored: [
+            { programId: "alpha", score: GOOD_SCORE },
+            { programId: "gamma", score: GOOD_SCORE },
+        ],
         notAssessed: ["beta"],
     });
     // One failed batch call, then each Program alone.
@@ -436,7 +444,10 @@ it("counts as scored only the Programs actually written, not those a newer run k
     mockSave.mockResolvedValueOnce(["alpha", "gamma"]);
     const { deps } = answering();
     expect(await scoreProgramBatch(COMPANY, ["alpha", "beta", "gamma"], deps)).toEqual({
-        scored: ["alpha", "gamma"],
+        scored: [
+            { programId: "alpha", score: GOOD_SCORE },
+            { programId: "gamma", score: GOOD_SCORE },
+        ],
         notAssessed: [],
     });
     const [, , results] = mockSave.mock.calls[0]!;

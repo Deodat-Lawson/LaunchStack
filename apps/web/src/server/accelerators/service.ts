@@ -7,6 +7,7 @@ import {
     programFit,
     type CatalogueProgram,
     type ProgramView,
+    type RunProgramProgress,
     type RunViewStatus,
     type StoredFit,
 } from "@launchstack/pipelines/accelerators";
@@ -14,6 +15,7 @@ import {
     getCatalogueProgram,
     getCompanyMatch,
     listCatalogue,
+    listCatalogueNamesByIds,
     listCompanyMatches,
     listFitInputVersions,
 } from "@launchstack/pipelines/accelerators/db";
@@ -30,12 +32,13 @@ import { getScheduler } from "~/server/scheduler";
 import { companySharedScope } from "./access";
 import { getCatalogue } from "./catalogue-cache";
 import {
+    BatchScoreSchema,
     FIT_SCORE_SUBAPP,
     FIT_SCORE_WORKFLOW,
     FitScoreInputSchema,
     FitScoreResultSchema,
 } from "./fit-workflow";
-import { SCORING_BATCH_SIZE, validateProgramIds } from "./run";
+import { validateProgramIds } from "./run";
 
 const RUN_STATUS_VIEW: Record<SchedulerRunWithChildren["status"], RunViewStatus> = {
     queued: "queued",
@@ -49,20 +52,65 @@ const RUN_STATUS_VIEW: Record<SchedulerRunWithChildren["status"], RunViewStatus>
     cancelled: "cancelled",
 };
 
-/** A scheduler run as the screen reads it: progress counts finished batches. */
-export function toAcceleratorRunView(run: SchedulerRunWithChildren): AcceleratorRunView {
-    const input = FitScoreInputSchema.safeParse(run.input);
-    const programs = input.success ? input.data.programIds.length : 0;
-    const total = run.children.length || Math.ceil(programs / SCORING_BATCH_SIZE);
-    const done = run.children.filter(
-        child => child.status !== "pending" && child.status !== "running"
-    ).length;
+/** Each Program follows its scheduler child until the batch saves its outcomes. */
+function toAcceleratorRunView(
+    run: SchedulerRunWithChildren,
+    programIds: string[],
+    catalogue: { id: string; name: string }[]
+): AcceleratorRunView {
+    const status = RUN_STATUS_VIEW[run.status];
+    const live = status === "queued" || status === "running";
+    const names = new Map(catalogue.map(({ id, name }) => [id, name]));
+    const programProgress = programIds.map(
+        (programId): RunProgramProgress => ({
+            programId,
+            name: names.get(programId) ?? programId,
+            state: live ? "queued" : "failed",
+            score: null,
+        })
+    );
+    const byId = new Map(programProgress.map(program => [program.programId, program]));
+    for (const child of run.children) {
+        const batch = FitScoreInputSchema.safeParse(child.input);
+        if (!batch.success) continue;
+        const outcome =
+            child.status === "succeeded" ? BatchScoreSchema.safeParse(child.result) : null;
+        const scores = new Map<string, number | null>();
+        const notAssessed = new Set<string>();
+        if (outcome?.success) {
+            for (const scored of outcome.data.scored) {
+                if (typeof scored === "string") scores.set(scored, null);
+                else scores.set(scored.programId, scored.score);
+            }
+            for (const id of outcome.data.notAssessed) notAssessed.add(id);
+        }
+        for (const id of batch.data.programIds) {
+            const program = byId.get(id);
+            if (!program) continue;
+            const score = scores.get(id);
+            if (score !== undefined) {
+                program.state = "scored";
+                program.score = score;
+            } else if (notAssessed.has(id)) {
+                program.state = "not_assessed";
+            } else if (live && child.status === "running") {
+                program.state = "scoring";
+            } else if (!live || child.status !== "pending") {
+                program.state = "failed";
+            }
+        }
+    }
+    let done = 0;
+    for (const { state } of programProgress) {
+        if (state !== "queued" && state !== "scoring") done++;
+    }
     const result = FitScoreResultSchema.safeParse(run.result);
     return {
         id: String(run.id),
-        status: RUN_STATUS_VIEW[run.status],
-        programs,
-        progress: { done, total },
+        status,
+        programs: programIds.length,
+        programProgress,
+        progress: { done, total: programIds.length },
         summary: result.success ? result.data : null,
         errorCode: run.errorCode,
         createdAt: run.createdAt.toISOString(),
@@ -295,5 +343,7 @@ export async function loadAcceleratorRun(
     if (!run || run.subapp !== FIT_SCORE_SUBAPP || run.workflow !== FIT_SCORE_WORKFLOW) {
         throw new AcceleratorError("Run not found", 404, "run_not_found");
     }
-    return toAcceleratorRunView(run);
+    const input = FitScoreInputSchema.safeParse(run.input);
+    const programIds = input.success ? input.data.programIds : [];
+    return toAcceleratorRunView(run, programIds, await listCatalogueNamesByIds(programIds));
 }

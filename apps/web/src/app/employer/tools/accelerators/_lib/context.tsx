@@ -28,6 +28,8 @@ interface AcceleratorsContextValue {
     runBusy: boolean;
     pollError: unknown;
     resumePolling: () => void;
+    /** Clears a settled run's status from the screen; a live run stays. */
+    dismissRun: () => void;
     /** Starts scoring these Programs; the server skips current results unless `rescore`. */
     match: (programIds: string[], rescore: boolean) => Promise<void>;
 }
@@ -242,6 +244,12 @@ export function AcceleratorsProvider({
         [storageKey, clearStoredRun, refresh, guardError, t]
     );
 
+    const dismissRun = useCallback(() => {
+        if (runLiveRef.current) return;
+        setActiveRun(null);
+        setPollError(null);
+    }, []);
+
     return (
         <Context.Provider
             value={{
@@ -254,6 +262,7 @@ export function AcceleratorsProvider({
                 pollError,
                 runBusy: startingRun || live,
                 resumePolling: () => setPollNonce(value => value + 1),
+                dismissRun,
                 match,
             }}
         >

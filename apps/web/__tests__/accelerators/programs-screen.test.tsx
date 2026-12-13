@@ -18,6 +18,7 @@ import { available } from "@launchstack/pipelines/accelerators/intelligence";
 import { join } from "node:path";
 
 import { ProgramsScreen } from "~/app/employer/tools/accelerators/_screens/ProgramsScreen";
+import { SelectionProvider } from "~/app/employer/tools/accelerators/_lib/selection";
 import { TrackerProvider, latestByProgram } from "~/app/employer/tools/accelerators/_lib/tracker";
 import {
     applyVisionFilters,
@@ -175,12 +176,15 @@ it("keeps the first of two tracker items updated at the same time", () => {
     expect(latestByProgram([]).size).toBe(0);
 });
 
+/** The list stays readable behind the open Filters sheet, which hides it from assistive tech. */
 function snapshot() {
-    const list = screen.getByRole("heading", { name: "All Programs" }).closest("section")!;
+    const list = screen
+        .getByRole("heading", { name: "All Programs", hidden: true })
+        .closest("section")!;
     const rows = within(list)
-        .getAllByRole("link")
+        .getAllByRole("link", { hidden: true })
         .map(link => link.textContent);
-    const figures = screen.getAllByRole("listitem").map(item => item.textContent);
+    const figures = screen.getAllByRole("listitem", { hidden: true }).map(item => item.textContent);
     const dialog = screen.getByRole("dialog");
     const options = within(dialog)
         .getAllByText(/./)
@@ -210,7 +214,9 @@ it("shows the same rows, header figures, facet counts and tracked badges after a
     // A fresh element each time, so React re-renders instead of reusing the last one.
     const ui = () => (
         <TrackerProvider>
-            <ProgramsScreen />
+            <SelectionProvider>
+                <ProgramsScreen />
+            </SelectionProvider>
         </TrackerProvider>
     );
     const { rerender } = renderWithLocale(ui(), "en");
@@ -241,4 +247,45 @@ it("shows the same rows, header figures, facet counts and tracked badges after a
     rerender(ui());
     await act(async () => {});
     expect(snapshot()).toEqual(before);
+});
+
+it("keeps hand-picked Programs through a filter change and scores exactly those", async () => {
+    const match = jest.fn().mockResolvedValue(undefined);
+    mockUseAccelerators.mockReturnValue({
+        home: {
+            programs,
+            details,
+            costs: { matchPerProgram: 1 },
+            canEdit: true,
+            profileReady: true,
+        },
+        runBusy: false,
+        match,
+    });
+    jest.mocked(acceleratorsApi.tracker.list).mockResolvedValue({ opportunities: [] });
+    mockSearch = "";
+    const ui = () => (
+        <TrackerProvider>
+            <SelectionProvider>
+                <ProgramsScreen />
+            </SelectionProvider>
+        </TrackerProvider>
+    );
+    const { rerender } = renderWithLocale(ui(), "en");
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha Labs" }));
+    expect(screen.getByText("1 Program selected")).toBeInTheDocument();
+
+    // A filter that hides the pick does not drop it.
+    mockSearch = "q=no-such-program";
+    rerender(ui());
+    expect(screen.queryByRole("checkbox", { name: "Select Alpha Labs" })).not.toBeInTheDocument();
+    expect(screen.getByText("1 Program selected")).toBeInTheDocument();
+
+    // Alpha's saved result is current, so the only way to score the pick is to re-score it.
+    await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Re-score 1 Program" }));
+    });
+    expect(match).toHaveBeenCalledWith(["alpha"], true);
+    expect(screen.queryByText("1 Program selected")).not.toBeInTheDocument();
 });

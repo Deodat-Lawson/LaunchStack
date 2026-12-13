@@ -11,6 +11,7 @@ import type { ChatTokenUsage } from "@launchstack/llm";
 import type { ReadablePage } from "@launchstack/tools/web-research";
 
 import {
+    groundContactValues,
     normalizeUrlForMatch,
     validateDossierGrounding,
     type DossierAgentInput,
@@ -578,7 +579,8 @@ export async function dossierFromPages(
             ],
         });
     }
-    const errors = validateDossierGrounding(parsed.data, evidence, fetched);
+    const grounded = groundContactValues(parsed.data, evidence).dossier;
+    const errors = validateDossierGrounding(grounded, evidence, fetched);
     if (errors.length > 0) return finish({ status: "gate_failed", dossier: null, errors });
-    return finish({ status: "ok", dossier: parsed.data, repaired: false });
+    return finish({ status: "ok", dossier: grounded, repaired: false });
 }

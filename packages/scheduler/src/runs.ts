@@ -29,6 +29,7 @@ import type { SchedulerDeps, SchedulerExecutor, SchedulerTx } from "./ports";
 import {
     toChildTask,
     toRun,
+    withChildren,
     type SchedulerChildTask,
     type SchedulerRun,
     type SchedulerRunWithChildren,
@@ -56,7 +57,13 @@ import {
     storableText,
     storableTextOrNull,
 } from "./text";
-import type { JsonObject, JsonValue, MissingChild, TokenUsage } from "./types";
+import {
+    addUsage,
+    type JsonObject,
+    type JsonValue,
+    type MissingChild,
+    type TokenUsage,
+} from "./types";
 
 const ACTIVE: readonly RunStatus[] = ACTIVE_RUN_STATUSES;
 
@@ -261,7 +268,7 @@ export async function getRun(
         .where(and(eq(schedulerRuns.id, runId), eq(schedulerRuns.companyId, companyId)))
         .limit(1);
     if (!row) return null;
-    return { ...toRun(row), children: await listChildTasks(deps.db, row.id) };
+    return withChildren(toRun(row), await listChildTasks(deps.db, row.id));
 }
 
 export async function listChildTasks(
@@ -491,6 +498,8 @@ export async function saveChildPlan(
             .set({
                 status: "waiting_for_children",
                 waitingSince: now,
+                // The last phase counts its own attempts from nothing.
+                phaseAttempts: 0,
                 usage: args.usage ?? run.usage,
                 updatedAt: now,
             })
@@ -498,6 +507,92 @@ export async function saveChildPlan(
             .returning();
         inserted.sort((a, b) => a.position - b.position);
         return { saved: true, children: inserted, run: updated!, replayed: false } as const;
+    });
+}
+
+export type PhaseAttemptResult =
+    | { begun: true; attempt: number; run: SchedulerRunRow }
+    | { begun: false; reason: "not_found" | "lost_claim" | "terminal"; run?: SchedulerRunRow };
+
+/**
+ * Count one more attempt at the run's current phase, before its work starts.
+ * Fenced on the claim. The count is what the executor holds a phase to: an
+ * attempt Inngest could not deliver never gets here, so it is not counted.
+ */
+export async function beginPhaseAttempt(
+    deps: SchedulerDeps,
+    args: { runId: number; claimToken: string }
+): Promise<PhaseAttemptResult> {
+    const now = deps.clock.now();
+    return deps.db.transaction(async tx => {
+        const [run] = await tx
+            .select()
+            .from(schedulerRuns)
+            .where(eq(schedulerRuns.id, args.runId))
+            .for("update");
+        if (!run) return { begun: false, reason: "not_found" } as const;
+        if (isTerminalRunStatus(run.status)) {
+            return { begun: false, reason: "terminal", run } as const;
+        }
+        if (run.claimToken !== args.claimToken) {
+            return { begun: false, reason: "lost_claim", run } as const;
+        }
+        const [updated] = await tx
+            .update(schedulerRuns)
+            .set({ phaseAttempts: run.phaseAttempts + 1, updatedAt: now })
+            .where(eq(schedulerRuns.id, run.id))
+            .returning();
+        return { begun: true, attempt: updated!.phaseAttempts, run: updated! } as const;
+    });
+}
+
+/**
+ * Add what an attempt that failed spent to the run's own usage, so that the
+ * attempt after it (or whatever ends the run) does not lose it. Fenced on the
+ * claim; an ended run is left as it is.
+ */
+export async function addRunUsage(
+    deps: SchedulerDeps,
+    args: { runId: number; claimToken: string; usage: TokenUsage }
+): Promise<boolean> {
+    if (args.usage.modelCalls <= 0 && args.usage.totalTokens <= 0) return false;
+    const now = deps.clock.now();
+    return deps.db.transaction(async tx => {
+        const [run] = await tx
+            .select()
+            .from(schedulerRuns)
+            .where(eq(schedulerRuns.id, args.runId))
+            .for("update");
+        if (!run || run.claimToken !== args.claimToken || isTerminalRunStatus(run.status)) {
+            return false;
+        }
+        await tx
+            .update(schedulerRuns)
+            .set({ usage: addUsage(run.usage, args.usage), updatedAt: now })
+            .where(eq(schedulerRuns.id, run.id));
+        return true;
+    });
+}
+
+/** `addRunUsage` for a child: while it still owes its outcome, fenced on its claim. */
+export async function addChildUsage(
+    deps: SchedulerDeps,
+    args: { taskId: number; claimToken: string; usage: TokenUsage }
+): Promise<boolean> {
+    if (args.usage.modelCalls <= 0 && args.usage.totalTokens <= 0) return false;
+    const now = deps.clock.now();
+    return deps.db.transaction(async tx => {
+        const [task] = await tx
+            .select()
+            .from(schedulerChildTasks)
+            .where(eq(schedulerChildTasks.id, args.taskId))
+            .for("update");
+        if (!task || task.claimToken !== args.claimToken || !owesOutcome(task)) return false;
+        await tx
+            .update(schedulerChildTasks)
+            .set({ usage: addUsage(task.usage, args.usage), updatedAt: now })
+            .where(eq(schedulerChildTasks.id, task.id));
+        return true;
     });
 }
 
@@ -564,7 +659,13 @@ export async function claimChildTask(
             return { claimed: true, task: claimed!, run, resumed: false } as const;
         }
         if (task.claimToken === args.claimToken && owesOutcome(task)) {
-            return { claimed: true, task, run, resumed: true } as const;
+            // The same Inngest run trying again: one more attempt at the work.
+            const [resumed] = await tx
+                .update(schedulerChildTasks)
+                .set({ attempts: task.attempts + 1, updatedAt: now })
+                .where(eq(schedulerChildTasks.id, task.id))
+                .returning();
+            return { claimed: true, task: resumed!, run, resumed: true } as const;
         }
         if (task.status === "running") {
             return { claimed: false, reason: "already_claimed", task } as const;

@@ -1,11 +1,13 @@
 // POST /api/distribution/outreach — { programId, relationshipIds, goal? }
 //
 // Hands selected relationships to the email vertical as ONE campaign:
-// recipients are the public generic mailboxes recorded in each dossier, the
+// recipients are the mailboxes recorded in each dossier that are on the
+// organisation's own domain and quoted on a page that was read, the
 // template is generated with brand voice, and nothing is sent — approval and
-// dispatch stay in the email vertical (design §4.2 "Outreach"). Four checks
-// keep an existing partner out: program exclusions, engaged-stage exclusion,
-// the email vertical's suppression list, and its human approval gate.
+// dispatch stay in the email vertical (design §4.2 "Outreach"). Checks that
+// keep an existing partner or a repeat out: program exclusions, engaged-stage
+// exclusion, addresses another campaign already sent to or holds, the email
+// vertical's suppression list, and its human approval gate.
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -26,6 +28,10 @@ import { refuseAtAiAllowance } from "~/server/ai-usage/refusal";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
 import { error, json, readJsonBody } from "~/server/distribution/http";
 import { distributionRouteError } from "~/server/distribution/stage-errors";
+import {
+    pickOutreachMailbox,
+    withoutAlreadyContacted,
+} from "~/server/prospects/outreach-recipients";
 
 const api = (request: Request) => requestTranslator(request, "errors.api");
 const growth = (request: Request) => requestTranslator(request, "growth.server.errors");
@@ -35,8 +41,6 @@ const OutreachSchema = z.object({
     relationshipIds: z.array(z.string().min(1)).min(1).max(50),
     goal: z.string().max(1000).optional(),
 });
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: NextRequest) {
     const ctx = await requireWorkspaceContext();
@@ -72,6 +76,12 @@ export async function POST(request: NextRequest) {
 
                     const recipients: Recipient[] = [];
                     const included: string[] = [];
+                    const picks: Array<{
+                        relationshipId: string;
+                        email: string;
+                        name: string;
+                        recipient: Recipient;
+                    }> = [];
                     const skipped: Array<{
                         relationshipId: string;
                         reason: string;
@@ -107,32 +117,33 @@ export async function POST(request: NextRequest) {
                             skip(relationshipId, copy("growth.server.outreach.existingPartner"));
                             continue;
                         }
-                        const emails = (relationship.dossier?.contactChannels ?? [])
-                            .map(c => c.value.trim())
-                            .filter(v => EMAIL.test(v))
-                            .filter(
-                                v =>
-                                    !org.domain ||
-                                    v.toLowerCase().endsWith(`@${org.domain}`) ||
-                                    /^(info|sales|hello|contact|office|purchasing|einkauf|import)@/i.test(
-                                        v
-                                    )
-                            );
-                        if (emails.length === 0) {
-                            skip(relationshipId, copy("growth.server.outreach.noDossierMailbox"));
+                        const mailbox = await pickOutreachMailbox(companyId, relationship, org);
+                        if (!mailbox.ok) {
+                            skip(relationshipId, mailbox.reasonCopy);
                             continue;
                         }
-                        recipients.push({
-                            email: emails[0]!,
-                            name: null,
-                            company: org.name,
-                            contextNotes: relationship.dossier?.summary ?? null,
-                            vars: {
-                                partner_kind: relationship.kind,
-                                territory: relationship.territory?.country ?? "",
+                        picks.push({
+                            relationshipId,
+                            email: mailbox.email,
+                            name: org.name,
+                            recipient: {
+                                email: mailbox.email,
+                                name: null,
+                                company: org.name,
+                                contextNotes: relationship.dossier?.summary ?? null,
+                                vars: {
+                                    partner_kind: relationship.kind,
+                                    territory: relationship.territory?.country ?? "",
+                                },
                             },
                         });
-                        included.push(relationshipId);
+                    }
+                    const free = await withoutAlreadyContacted(companyId, picks);
+                    for (const { pick, reasonCopy } of free.dropped)
+                        skip(pick.relationshipId, reasonCopy);
+                    for (const pick of free.keep) {
+                        recipients.push(pick.recipient);
+                        included.push(pick.relationshipId);
                     }
                     if (recipients.length === 0)
                         return error(growth(request)("noEligibleRecipients"), 422, { skipped });

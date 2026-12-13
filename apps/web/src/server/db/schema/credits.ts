@@ -72,6 +72,14 @@ export const tokenTransactions = pgTable(
             table.service,
             table.createdAt
         ),
+        // A debit charged at most once per reference, for the services
+        // `debitTokensOnce` serves (DEBIT_ONCE_SERVICES): a retried step
+        // cannot charge the same research twice.
+        debitOnceUnique: uniqueIndex("token_tx_debit_once_unique")
+            .on(table.companyId, table.service, table.referenceId)
+            .where(
+                sql`${table.type} = 'debit' AND ${table.referenceId} IS NOT NULL AND ${table.service} = 'distribution_research'`
+            ),
     })
 );
 

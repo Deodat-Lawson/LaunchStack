@@ -16,12 +16,26 @@ import { runIsLive, useAccelerators } from "../_lib/context";
 import { programPath } from "../_lib/screens";
 import { ScoreRing } from "./ProgramFacts";
 
-/** Error codes a scoring run reports that have their own words; others read as a plain failure. */
+/**
+ * Error codes a scoring run reports, with their words: the workflow's own refusals
+ * and the scheduler's. Any other code reads as a plain failure.
+ */
 const KNOWN_FAILURES = {
     access_revoked: "failure.accessRevoked",
     profile_required: "failure.profileRequired",
     invalid_programs: "failure.invalidPrograms",
+    invalid_input: "failure.invalidPrograms",
     nothing_scored: "failure.nothingScored",
+    never_started: "failure.neverStarted",
+    deadline_exceeded: "failure.timedOut",
+    phase_time_limit: "failure.timedOut",
+    model_unavailable: "failure.modelUnavailable",
+    provider_unavailable: "failure.providerUnavailable",
+    output_invalid: "failure.outputInvalid",
+    worker_unreachable: "failure.workerUnreachable",
+    attempts_exhausted: "failure.attemptsExhausted",
+    cancelled: "failure.cancelled",
+    run_cancelled: "failure.cancelled",
 } as const;
 
 /** How long a clean "Completed" stays before it clears itself. */
@@ -124,9 +138,18 @@ export function RunStatus() {
     const t = useTranslations("accelerators.run");
     const errorText = useErrorText();
     const ts = useTranslations("accelerators.scoring");
-    const { activeRun: run, pollError, resumePolling, dismissRun } = useAccelerators();
+    const {
+        activeRun: run,
+        pollError,
+        resumePolling,
+        dismissRun,
+        cancelRun,
+        home,
+    } = useAccelerators();
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
+    const [cancelError, setCancelError] = useState<unknown>(null);
     const live = run !== null && runIsLive(run);
     const autoDismiss = run?.status === "completed" && pollError == null && !hovered && !focused;
     useEffect(() => {
@@ -135,6 +158,17 @@ export function RunStatus() {
         return () => window.clearTimeout(timer);
     }, [autoDismiss, dismissRun, run?.id]);
     if (!run && !pollError) return null;
+    const cancel = async () => {
+        setCancelling(true);
+        setCancelError(null);
+        try {
+            await cancelRun();
+        } catch (failure) {
+            setCancelError(failure);
+        } finally {
+            setCancelling(false);
+        }
+    };
     const failure =
         run && (run.status === "failed" || run.status === "cancelled")
             ? (KNOWN_FAILURES[run.errorCode as keyof typeof KNOWN_FAILURES] ??
@@ -171,6 +205,17 @@ export function RunStatus() {
                                     {t("progress", run.progress)}
                                 </span>
                             )}
+                            {live && home?.canEdit && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={cancelling}
+                                    onClick={() => void cancel()}
+                                >
+                                    {cancelling ? t("cancelling") : t("cancel")}
+                                </Button>
+                            )}
                             {!live && (
                                 <Button
                                     type="button"
@@ -185,6 +230,9 @@ export function RunStatus() {
                             )}
                         </div>
                     </div>
+                    {run.status === "queued" && (
+                        <p className="text-ink-3 text-xs">{t("queuedHint")}</p>
+                    )}
                     {live && run.progress.total > 0 && (
                         <Progress
                             value={Math.round((run.progress.done / run.progress.total) * 100)}
@@ -205,6 +253,11 @@ export function RunStatus() {
                     {failure && (
                         <p role="alert" className="text-danger text-sm">
                             {t(failure)}
+                        </p>
+                    )}
+                    {cancelError != null && (
+                        <p role="alert" className="text-danger text-sm">
+                            {errorText(cancelError, t("cancelFailed"))}
                         </p>
                     )}
                     {run.programProgress.length > 0 && (

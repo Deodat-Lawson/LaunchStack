@@ -52,7 +52,11 @@ const RUN_STATUS_VIEW: Record<SchedulerRunWithChildren["status"], RunViewStatus>
     cancelled: "cancelled",
 };
 
-/** Each Program follows its scheduler child until the batch saves its outcomes. */
+/**
+ * Each chosen Program follows its scheduler child until that batch saves its
+ * outcomes: a batch is graded in one call, so a running batch's Programs are all
+ * "scoring" together. Pure: callers supply the run's Program names.
+ */
 function toAcceleratorRunView(
     run: SchedulerRunWithChildren,
     programIds: string[],
@@ -75,27 +79,26 @@ function toAcceleratorRunView(
         if (!batch.success) continue;
         const outcome =
             child.status === "succeeded" ? BatchScoreSchema.safeParse(child.result) : null;
-        const scores = new Map<string, number | null>();
+        const scored = new Set<string>();
         const notAssessed = new Set<string>();
+        let scores: Record<string, number | null> = {};
         if (outcome?.success) {
-            for (const scored of outcome.data.scored) {
-                if (typeof scored === "string") scores.set(scored, null);
-                else scores.set(scored.programId, scored.score);
-            }
+            for (const id of outcome.data.scored) scored.add(id);
             for (const id of outcome.data.notAssessed) notAssessed.add(id);
+            scores = outcome.data.scores;
         }
         for (const id of batch.data.programIds) {
             const program = byId.get(id);
             if (!program) continue;
-            const score = scores.get(id);
-            if (score !== undefined) {
+            if (scored.has(id)) {
                 program.state = "scored";
-                program.score = score;
+                program.score = scores[id] ?? null;
             } else if (notAssessed.has(id)) {
                 program.state = "not_assessed";
             } else if (live && child.status === "running") {
                 program.state = "scoring";
             } else if (!live || child.status !== "pending") {
+                // Unavailable, removed from the catalogue, or kept by a newer run.
                 program.state = "failed";
             }
         }
@@ -117,6 +120,37 @@ function toAcceleratorRunView(
         startedAt: run.startedAt?.toISOString() ?? null,
         completedAt: run.finishedAt?.toISOString() ?? null,
     };
+}
+
+/** The run view with the chosen Programs read from the run's input. */
+async function viewOfRun(run: SchedulerRunWithChildren): Promise<AcceleratorRunView> {
+    const input = FitScoreInputSchema.safeParse(run.input);
+    const programIds = input.success ? input.data.programIds : [];
+    return toAcceleratorRunView(run, programIds, await listCatalogueNamesByIds(programIds));
+}
+
+/**
+ * The company's scoring run that has not ended, if any: the one a Score click is
+ * refused for. Read from the scheduler, so every tab, device and teammate sees it,
+ * not only the tab that started it.
+ */
+export async function loadLiveAcceleratorRun(
+    companyId: bigint
+): Promise<AcceleratorRunView | null> {
+    const scheduler = getScheduler();
+    const [job] = await scheduler.jobs.list({
+        companyId,
+        subapp: FIT_SCORE_SUBAPP,
+        status: "active",
+        limit: 1,
+    });
+    if (!job) return null;
+    const [latest] = await scheduler.runs.list({ companyId, jobId: job.id, limit: 1 });
+    if (!latest || latest.workflow !== FIT_SCORE_WORKFLOW) return null;
+    const run = await scheduler.runs.get(companyId, latest.id);
+    if (!run) return null;
+    const view = await viewOfRun(run);
+    return view.status === "queued" || view.status === "running" ? view : null;
 }
 
 /** Today's company profile and whether saved results must be limited to the shared scope. */
@@ -158,10 +192,11 @@ function programView(
 }
 
 export async function loadAccelerators(member: WorkspaceContext): Promise<AcceleratorsHome> {
-    const [{ catalogue, details }, matches, fitContext] = await Promise.all([
+    const [{ catalogue, details }, matches, fitContext, activeRun] = await Promise.all([
         getCatalogue(),
         listCompanyMatches(member.companyId),
         loadFitContext(member.companyId),
+        loadLiveAcceleratorRun(member.companyId),
     ]);
     const { profile } = fitContext;
     // No ranking here: the homepage sorts and filters, and fit is one field among many.
@@ -179,6 +214,7 @@ export async function loadAccelerators(member: WorkspaceContext): Promise<Accele
         profileReady: profile !== null && profile.evidence.length > 0,
         canEdit: member.can("documents.edit"),
         details,
+        activeRun,
     };
 }
 
@@ -331,10 +367,7 @@ export async function matchPrograms(
     return loadAcceleratorRun(member, String(await admission));
 }
 
-export async function loadAcceleratorRun(
-    member: WorkspaceContext,
-    id: string
-): Promise<AcceleratorRunView> {
+async function loadScoringRun(member: WorkspaceContext, id: string) {
     const runId = Number(id);
     const run =
         Number.isSafeInteger(runId) && runId > 0
@@ -343,7 +376,26 @@ export async function loadAcceleratorRun(
     if (!run || run.subapp !== FIT_SCORE_SUBAPP || run.workflow !== FIT_SCORE_WORKFLOW) {
         throw new AcceleratorError("Run not found", 404, "run_not_found");
     }
-    const input = FitScoreInputSchema.safeParse(run.input);
-    const programIds = input.success ? input.data.programIds : [];
-    return toAcceleratorRunView(run, programIds, await listCatalogueNamesByIds(programIds));
+    return run;
+}
+
+export async function loadAcceleratorRun(
+    member: WorkspaceContext,
+    id: string
+): Promise<AcceleratorRunView> {
+    return viewOfRun(await loadScoringRun(member, id));
+}
+
+/**
+ * Stops a scoring run, queued or under way. Batches already saved keep their
+ * results; the company may score again at once. Cancelling a run that has
+ * already ended changes nothing and returns it as it is.
+ */
+export async function cancelAcceleratorRun(
+    member: WorkspaceContext,
+    id: string
+): Promise<AcceleratorRunView> {
+    const run = await loadScoringRun(member, id);
+    await getScheduler().runs.cancel(member.companyId, run.id, "Cancelled from Accelerators");
+    return loadAcceleratorRun(member, id);
 }

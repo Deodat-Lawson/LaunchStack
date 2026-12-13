@@ -11,7 +11,7 @@ const input = {
             purpose: "workspace-required",
             text: "There are 12 accounts and 3 regions.",
         },
-        { ref: "other", purpose: "retrieved", text: "Other evidence." },
+        { ref: "other", purpose: "retrieved", text: "Other evidence counts 12 accounts." },
         { ref: "watched", purpose: "retrieved", text: "Watched evidence." },
     ],
     priorityRefs: ["watched"],
@@ -50,7 +50,7 @@ describe("deterministic weekly review fitting", () => {
                 topic([fact("unsupported", ["missing"])]),
                 topic([
                     fact("x".repeat(601)),
-                    ...Array.from({ length: 7 }, (_, i) => fact("fact " + i)),
+                    ...Array.from({ length: 7 }, (_, i) => fact("fact " + "abcdefg"[i])),
                 ]),
                 topic(),
                 topic(),
@@ -79,12 +79,12 @@ describe("deterministic weekly review fitting", () => {
     });
     it("prioritizes required and watched citations, then distinct refs, then source order", () => {
         const values = [
-            fact("ordinary 1"),
-            fact("ordinary 2"),
-            fact("ordinary 3"),
-            fact("ordinary 4"),
-            fact("ordinary 5"),
-            fact("ordinary 6"),
+            fact("ordinary a"),
+            fact("ordinary b"),
+            fact("ordinary c"),
+            fact("ordinary d"),
+            fact("ordinary e"),
+            fact("ordinary f"),
             fact("watch", ["watched"]),
             fact("required", ["required", "other"]),
         ];
@@ -518,18 +518,70 @@ describe("deterministic weekly review fitting", () => {
             sanitizeWeeklyReviewFitRecord({ ...value, summaryRewrite: "private sentence" })
         ).not.toHaveProperty("summaryRewrite");
     });
-    it("filters unknown refs while preserving valid ref order and removes unsupported items", () => {
+    it("drops claims that cited an unknown ref, whatever else they cite", () => {
         const raw = {
             ...report(),
             topics: [
-                topic([fact("keep", ["other", "missing", "required"]), fact("drop", ["missing"])]),
+                topic([
+                    fact("keep", ["other", "required"]),
+                    fact("partly invented", ["other", "missing", "required"]),
+                    fact("drop", ["missing"]),
+                ]),
             ],
         };
-        expect(fitted(raw).topics[0]!.facts).toEqual([fact("keep", ["other", "required"])]);
+        const fit = fitWeeklyReview(raw, input);
+        expect((fit.result as typeof raw).topics[0]!.facts).toEqual([
+            fact("keep", ["other", "required"]),
+        ]);
+        expect(fit.record.dropped).toEqual([
+            { path: "topics[0].facts[1].refs", reason: "invalid_citation_ref", count: 1 },
+            { path: "topics[0].facts[1]", reason: "claim_citation_invalid", count: 1 },
+            { path: "topics[0].facts[2].refs", reason: "invalid_citation_ref", count: 1 },
+            { path: "topics[0].facts[2]", reason: "unsupported_item", count: 1 },
+        ]);
+        expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
         expect(raw.topics[0]!.facts).toEqual([
-            fact("keep", ["other", "missing", "required"]),
+            fact("keep", ["other", "required"]),
+            fact("partly invented", ["other", "missing", "required"]),
             fact("drop", ["missing"]),
         ]);
+    });
+    it("drops claims and figures whose numbers their cited sources do not state", () => {
+        const raw = {
+            ...report(),
+            keyFigures: [
+                {
+                    label: "Accounts",
+                    value: "12",
+                    tone: "neutral",
+                    refs: ["required"],
+                    derivation: null,
+                },
+                {
+                    label: "ARR",
+                    value: "$9.9M",
+                    tone: "positive",
+                    refs: ["required"],
+                    derivation: null,
+                },
+            ],
+            topics: [
+                topic([
+                    fact("There are 12 accounts in 3 regions.", ["required"]),
+                    fact("Accounts grew 340%.", ["required"]),
+                    fact("There are 12 accounts.", ["watched"]),
+                ]),
+            ],
+        };
+        const fit = fitWeeklyReview(raw, input);
+        const result = fit.result as typeof raw;
+        expect(result.keyFigures).toEqual([raw.keyFigures[0]]);
+        expect(result.topics[0]!.facts).toEqual([raw.topics[0]!.facts[0]]);
+        expect(fit.record.counts).toEqual({ ungrounded_number: 3 });
+        expect(fit.record.fitRejections).toEqual([
+            { path: "$.keyFigures[1].value", reason: "numeric" },
+        ]);
+        expect(sanitizeWeeklyReviewFitRecord(fit.record)).toEqual(fit.record);
     });
     it("preserves only the original unsupported recommendation for citation repair", () => {
         const recommendation = {

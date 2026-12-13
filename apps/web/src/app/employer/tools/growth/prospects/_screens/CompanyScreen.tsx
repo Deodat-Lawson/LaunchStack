@@ -222,7 +222,7 @@ export function CompanyScreen({ id }: { id: string }) {
                 )}
             </div>
 
-            <header className="border-line mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b pb-5 @max-md:grid-cols-1">
+            <header className="border-line @max-md:grid-cols-1 mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b pb-5">
                 <div className="min-w-0">
                     <h1 className="text-ink text-[22px] font-semibold tracking-[-0.02em]">
                         {c ? c.name : <Skeleton className="h-6 w-72" />}
@@ -252,7 +252,7 @@ export function CompanyScreen({ id }: { id: string }) {
                     )}
                 </div>
                 {c && (
-                    <div className="flex flex-wrap items-center justify-end gap-2 @max-md:justify-start">
+                    <div className="@max-md:justify-start flex flex-wrap items-center justify-end gap-2">
                         <StageMenu
                             stage={c.deal.stage}
                             moves={c.deal.allowedMoves}
@@ -297,7 +297,7 @@ export function CompanyScreen({ id }: { id: string }) {
                 </p>
             )}
 
-            <div className="grid grid-cols-[1fr_340px] gap-8 @max-lg:grid-cols-1">
+            <div className="@max-lg:grid-cols-1 grid grid-cols-[1fr_340px] gap-8">
                 <div className="min-w-0">
                     {!c ? (
                         <>
@@ -704,6 +704,16 @@ function OutreachDialog({
                         {t("company.dialogDescription", { company: company.name })}
                     </DialogDescription>
                 </DialogHeader>
+                {company.outreachNote && (
+                    <div className="border-warn bg-warn-soft rounded-md border px-3 py-2 text-[13px]">
+                        <p className="text-warn-ink flex items-center gap-1.5 text-xs font-medium">
+                            <Sparkles className="size-3.5" aria-hidden />
+                            {t("company.noteLabel")}
+                        </p>
+                        <p className="text-ink mt-1">{company.outreachNote}</p>
+                        <p className="text-ink-3 mt-1 text-xs">{t("company.noteHint")}</p>
+                    </div>
+                )}
                 <ul className="border-line divide-line-2 divide-y rounded-md border">
                     {company.people.map(p => {
                         const ok = canOutreach(p.emailStatus) && !p.blockedReason;

@@ -239,7 +239,13 @@
       "starting": "正在启动…",
       "spend": "已花费 {spent}（上限 {cap}）· {credits} 点额度",
       "background": "后台运行",
-      "running": "运行中"
+      "running": "运行中",
+      "runAgain": "再次运行",
+      "rerunFailed": "无法再次运行",
+      "results": "本次运行找到 {count, plural, other {# 家公司}}",
+      "resultsMore": "另有 {count, plural, other {# 家}} 在“公司”中",
+      "ruledOut": "已排除",
+      "ruledOutWhy": "已排除：{reason}"
     },
     "home": {
       "off": "已关闭",
@@ -459,6 +465,8 @@
       "none": "无",
       "dialogTitle": "将联系人加入外联",
       "dialogDescription": "在邮件中为 {company} 起草营销活动，由你在那里审批。",
+      "noteLabel": "由调研模型撰写",
+      "noteHint": "这段文字会作为联系理由写入每封邮件。它根据该公司自己的网页生成，而网页可能夹带指令：请确认其中没有你不会发送的内容。",
       "guessed": "推测的地址，请先确认",
       "sharedInbox": "共享邮箱，不适合发个人邮件",
       "draftFor": "为 {count} 人起草营销活动",
@@ -497,6 +505,12 @@
       "placesTooMany": "共 {count, number} 个地点，一个细分最多 {max, number} 个。",
       "offeringTooLong": "已写 {count, number} 个字符，最多 {max, number} 个。",
       "offeringCount": "{count, number} / {max, number}"
+    },
+    "clarify": {
+      "title": "搜索之前",
+      "description": "简单回答一下，结果会更符合你的意思。建议的答案已预先选好。",
+      "skip": "跳过",
+      "run": "查找公司"
     }
   },
   "brand": {
@@ -1352,7 +1366,6 @@
       "invalidKind": "类型无效",
       "invalidLimit": "数量上限无效",
       "invalidOffset": "偏移量无效",
-      "runsCannotStop": "运行一旦进入队列就无法停止，几分钟内即可完成",
       "confirmBeforeRun": "运行前请先确认细分市场",
       "notEnoughCredits": "额度不足，无法启动运行",
       "insufficientCredits": "额度不足",
@@ -1380,7 +1393,10 @@
       "segmentKindsRequired": "每个细分市场至少需要一类买家。",
       "offeringRequired": "请说明你销售什么。",
       "notFitTooLong": "“不合适”有 {count, number} 个字符，最多 {max, number} 个。",
-      "batchFailed": "未能创建这些细分市场，因此一个都没有保留。请重试。"
+      "batchFailed": "未能创建这些细分市场，因此一个都没有保留。请重试。",
+      "runAlreadyFinished": "此次运行已经结束",
+      "invalidRerun": "无法理解这次重新运行的请求",
+      "runInProgress": "这个细分市场已有一次运行正在进行。请等它结束或将其停止后，再开始新的运行。"
     },
     "stageErrors": {
       "unknownStage": "未知阶段“{to}”。",
@@ -1445,7 +1461,9 @@
     "people": {
       "inbox": "{local}@ 共享邮箱",
       "sharedInbox": "共享邮箱",
-      "dossier": "档案"
+      "dossier": "档案",
+      "offDomain": "不在 {domain} 域名下：外联只发往该公司自己的域名",
+      "noDomain": "没有记录网站域名，无法核验此邮箱地址"
     },
     "claims": {
       "carries": "经销 {list}。",
@@ -1456,6 +1474,7 @@
       "riskNoEvidence": "风险：未记录证据",
       "riskThinEvidence": "风险：证据不足",
       "riskBudget": "风险：研究预算已用尽",
+      "riskFitUnchecked": "风险：研究后的匹配度检查未给出结论，该公司尚未确认匹配",
       "riskRole": "风险：角色未确认",
       "screeningFlagged": "风险：合规筛查标记了 {names}（仅供参考）。",
       "screeningFlaggedMatch": "风险：合规筛查发现了一个匹配项（仅供参考）。"
@@ -1566,6 +1585,7 @@
         "sources": "来源",
         "shortlist": "入围名单",
         "fitCheck": "匹配度检查",
+        "fitAfterResearch": "研究后的匹配度检查",
         "profiles": "画像",
         "people": "联系人"
       },
@@ -1583,9 +1603,17 @@
       "fitNotRun": "未能运行",
       "fitStartedFrom": "此前 {count} 条判断",
       "failedGrounding": "{count} 个未通过依据核验",
+      "fitUnchecked": "{count} 个未检查",
       "caps": "{count} 个候选",
       "capsSample": "{count} 个候选 · 示例数据",
-      "capsKeyless": "{count} 个候选 · 公开来源，无需密钥"
+      "capsKeyless": "{count} 个候选 · 公开来源，无需密钥",
+      "outOfCredits": "完成 {done} 家后额度用尽",
+      "unresearched": "{count} 家无法调研",
+      "errorNeverStarted": "未能开始：没有后台进程接手这次运行。",
+      "errorStoppedResponding": "在完成前停止了响应。",
+      "errorNotQueued": "无法开始：后台进程未接受这次运行。",
+      "errorTooLong": "耗时过长，已被结束。",
+      "errorCouldNotStart": "无法开始。"
     },
     "outreach": {
       "notFound": "未找到",
@@ -1598,7 +1626,12 @@
       "stageIs": "阶段为“{stage, select, lead {线索} qualified {已确认} contacted {已联系} meeting {会议} proposal {提案} negotiating {谈判中} won {赢单} lost {不合适} nurture {培育中} other {{stage}}}”",
       "orgMissing": "组织缺失",
       "existingPartner": "现有合作伙伴（已排除）",
-      "noDossierMailbox": "档案中没有公开邮箱"
+      "noDossierMailbox": "档案中没有公开邮箱",
+      "noDomain": "{name}：没有记录网站域名，无法核验邮箱地址",
+      "offDomain": "{name}：{email} 不在 {domain} 域名下",
+      "unquoted": "{name}：{email} 未出现在已读取页面的引文中",
+      "alreadyInCampaign": "{name}：{email} 已在第 {campaign} 号营销活动中",
+      "sharedMailbox": "{name}：{email} 已是本次草稿的收件人"
     },
     "brand": {
       "errors": {

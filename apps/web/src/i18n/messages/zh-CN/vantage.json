@@ -805,8 +805,10 @@
       "interrupted": "连接已中断。仍显示此前的报告。重试前请检查历史记录。",
       "unavailable": "无法完成此操作。你的更改并未被丢弃。请在服务可用后重试。",
       "temporarilyUnavailable": "周报暂时无法加载。请重试。",
+      "judgeNotIndependent": "每周回顾配置有误：检查报告的模型与撰写报告的模型相同。请管理员指定一个独立的评审模型。本次未产生任何费用。",
       "notFound": "此报告在此工作区中已不可用。",
       "alreadyRequested": "此请求已用于其他更改。请重新加载后重试。",
+      "inProgress": "本周的报告正在生成中。请等待其完成后再重新加载。",
       "uncertain": "请求已中断。再次生成报告前请检查报告历史。"
     },
     "openContextSection": "打开{section}",
@@ -870,6 +872,7 @@
     "loading": "正在加载计划…",
     "unavailable": "无法加载或保存计划。请刷新后重试。",
     "temporarilyUnavailable": "计划暂时不可用。请刷新计划，确认更改是否已保存后再重试。",
+    "noTasksProposed": "未能从这份简报中生成任何任务。计划未保存，请重新创建。",
     "stale": "计划已变化，已加载最新版本。请重新查看后再批准。",
     "refreshFailed": "计划已变化，但刷新失败。请先刷新再进行修改。",
     "degraded": "部分主题研究不可用。此已接受简报使用了可用的文档上下文。",
@@ -916,6 +919,7 @@
     "resultBlocked": "智能体遇到了阻碍。请查看研究发现与待解问题。",
     "resultReview": "智能体草稿，等待你审核。",
     "reasons": {
+      "task_retry_exhausted": "自动重试次数已用完，智能体仍未完成。请重新运行该任务。",
       "task_retrying_automatically": "正在自动重试",
       "task_authority_revoked": "访问权限或执行许可已变化。请先检查分配，再重试。",
       "task_authority_unavailable": "暂时无法完成访问权限检查。请重新运行任务。",

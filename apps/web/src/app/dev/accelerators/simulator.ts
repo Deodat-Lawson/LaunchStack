@@ -224,6 +224,7 @@ export async function simulateAccelerators(
             programs: world.programs,
             profileReady: true,
             canEdit: true,
+            activeRun: null,
             details: DATA.details,
         };
         return json(home);

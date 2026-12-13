@@ -94,8 +94,27 @@ function view(
         fit: matched
             ? {
                   rubricVersion: FIT_RUBRIC_VERSION,
-                  eligibility: { status: eligibility, note: "" },
-                  dimensions,
+                  // A confirmed "ineligible" (review finding A5): the requirement and the
+                  // company evidence that fails it are cited, and its dimension is graded 0.
+                  eligibility:
+                      eligibility === "ineligible"
+                          ? {
+                                status: eligibility,
+                                note: "",
+                                evidence: { sourceIds: ["terms"], companyEvidenceIds: [1] },
+                            }
+                          : { status: eligibility, note: "" },
+                  dimensions:
+                      eligibility === "ineligible"
+                          ? {
+                                ...dimensions,
+                                stage: {
+                                    ...unknownDimension,
+                                    score: 0,
+                                    evidence: { sourceIds: ["terms"], companyEvidenceIds: [1] },
+                                },
+                            }
+                          : dimensions,
                   overall: { score, missing: 0, deduction: 0 },
               }
             : null,

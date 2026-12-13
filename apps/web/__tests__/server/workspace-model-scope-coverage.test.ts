@@ -156,6 +156,13 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         "all generation and Judge stages enter workspace scope"
     ),
     [
+        "apps/web/src/server/vantage/weekly-review-models.ts",
+        {
+            scopedBy: ["apps/web/src/server/vantage/weekly-review-service.ts"],
+            note: "the judge model plan is read inside the review owner's workspace scope, both before reserving and in the Generation stage",
+        },
+    ],
+    [
         "apps/web/src/server/vantage/weekly-review-generation-effort.ts",
         {
             scopedBy: ["apps/web/src/server/vantage/weekly-review-service.ts"],
@@ -296,6 +303,13 @@ const COVERAGE: Record<string, Coverage> = Object.fromEntries<Coverage>([
         {
             scopedBy: [DISTRIBUTION_JOB, "apps/web/src/server/prospects/keyless-run.ts"],
             note: "the shortlist's fit check, inside the prepare step or the keyless run's scope",
+        },
+    ],
+    [
+        "pipelines/src/distribution/clarify.ts",
+        {
+            scopedBy: ["apps/web/src/app/api/prospects/segments/[id]/clarify/route.ts"],
+            note: "the questions asked before a run, inside the clarify route's scope",
         },
     ],
     [
@@ -445,6 +459,7 @@ const PROSPECT_ROWS = [
     `${PROSPECTS}/home/route.ts`,
     `${PROSPECTS}/people/route.ts`,
     `${PROSPECTS}/runs/[id]/route.ts`,
+    `${PROSPECTS}/runs/[id]/results/route.ts`,
     `${PROSPECTS}/runs/[id]/stop/route.ts`,
     `${PROSPECTS}/segments/route.ts`,
     `${PROSPECTS}/segments/[id]/route.ts`,
@@ -501,6 +516,8 @@ const NO_MODEL_CALL: Record<string, string> = {
         "sample runs use fixture ports (scripted model, built plan); live runs queue distribution/run.requested, whose steps scope",
     [`${PROSPECTS}/runs/route.ts`]:
         "sample and keyless runs use fixture or keyless ports (no model); live runs queue distribution/run.requested, whose steps scope",
+    [`${PROSPECTS}/runs/[id]/rerun/route.ts`]:
+        "starts a run as runs/route.ts does (startProspectsRun): keyless work scopes itself in keyless-run, live runs queue distribution/run.requested",
     [`${API}/company/onboarding/route.ts`]:
         "saves profile facts; the reassembly it asks for enters the scope itself in company-profile/service's after()",
     [`${API}/email-campaigns/[campaignId]/route.ts`]: "getCampaign reads rows",
@@ -522,6 +539,8 @@ const NO_MODEL_CALL: Record<string, string> = {
         "matchPrograms creates a one-time accelerators/fit-score job and starts its run; the grading runs in schedulerRun's child step, which enters the scope",
     [`${API}/accelerators/runs/[id]/route.ts`]:
         "loadAcceleratorRun reads a scheduler run and its child tasks; nothing is generated",
+    [`${API}/accelerators/runs/[id]/cancel/route.ts`]:
+        "cancelAcceleratorRun cancels a scheduler run through the scheduler client and reads it back; nothing is generated",
     "apps/worker/src/main.ts":
         "builds the scheduler to run its loop (tick, dispatch outbox, reconciler): SQL and event sends only. A run's agent phases execute in schedulerRun's steps, which enter the scope",
     "apps/worker/src/ports/notes.ts":

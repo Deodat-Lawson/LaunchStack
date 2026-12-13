@@ -20,6 +20,7 @@ import { proposalApplications } from "../schema";
 import { FitAssessmentV1Schema, type FitAssessmentV1, type FitInputVersions } from "./fit";
 import { hashValue } from "./hash";
 import { ProgramIntelligenceSchema, type ProgramIntelligence } from "./intelligence";
+import { sanitizeCatalogueProgram } from "./sanitize";
 import {
     acceleratorApplicationResponses,
     acceleratorCompanyMatches,
@@ -74,7 +75,10 @@ export async function importCatalogue(
     pruned?: string[];
     keptReferenced?: string[];
 }> {
-    const parsed = z.array(CatalogueProgramSchema).parse(records);
+    // Scraped text is stored plain and bounded; the result is validated again.
+    const parsed = z
+        .array(CatalogueProgramSchema)
+        .parse(z.array(CatalogueProgramSchema).parse(records).map(sanitizeCatalogueProgram));
     if (new Set(parsed.map(program => program.id)).size !== parsed.length) {
         throw new AcceleratorError(
             "A catalogue import cannot repeat a Program ID",
@@ -734,6 +738,22 @@ export async function isSupportedAccelerator(programId: string): Promise<boolean
         .where(
             and(
                 eq(acceleratorPortfolioCompanies.programId, programId),
+                isNotNull(acceleratorPortfolioCompanies.embedding)
+            )
+        )
+        .limit(1);
+    return row !== undefined;
+}
+
+/** Whether any of these Programs has embedded past companies to compare with. */
+export async function hasSupportedAccelerator(programIds: readonly string[]): Promise<boolean> {
+    if (!programIds.length) return false;
+    const [row] = await getDb()
+        .select({ id: acceleratorPortfolioCompanies.id })
+        .from(acceleratorPortfolioCompanies)
+        .where(
+            and(
+                inArray(acceleratorPortfolioCompanies.programId, [...programIds]),
                 isNotNull(acceleratorPortfolioCompanies.embedding)
             )
         )

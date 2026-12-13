@@ -355,6 +355,43 @@ function reviewRunDeadline(row: Record<string, unknown>): number {
     const time = anchor instanceof Date ? anchor.getTime() : Date.parse(String(anchor));
     return time + REVIEW_RUN_LIMIT_MS - (topic ? TOPIC_FIRST_LIMITS.explorationMs : 0);
 }
+/** A reservation whose owner can no longer be working on it: nothing dispatched
+ * for the expiry window, and its run (or digest preparation) deadline has passed.
+ * `r` names a weekly-review run row. The limits are constants, inlined. */
+const overdueReservation = (r: string) => `${r}.status='reserved'
+    AND coalesce(${r}.last_dispatch_at,${r}.created_at)<=now()-(${TOPIC_FIRST_LIMITS.expirySeconds}*interval '1 second')
+    AND CASE WHEN ${r}.exploration_dispatched THEN
+        coalesce(${r}.exploration_deadline_at+(${REVIEW_RUN_LIMIT_MS - TOPIC_FIRST_LIMITS.explorationMs}*interval '1 millisecond'),'-infinity'::timestamptz)<=clock_timestamp()
+      ELSE NOT EXISTS (
+        SELECT 1 FROM pdr_ai_v2_vantage_weekly_review_run_manifests m
+        WHERE m.run_id=${r}.id AND (m.trace->'stages'->>'digestDeadlineAt')::timestamptz>clock_timestamp()
+      ) END`;
+/** Rough input size of an attempt that never reported usage (about four bytes a token). */
+const estimatedInputTokens = (messageBytes: unknown) => {
+    const bytes = Number(messageBytes);
+    return Number.isFinite(bytes) && bytes > 0 ? Math.ceil(bytes / 4) : 0;
+};
+/** One lock per (company, owner, week): reservation, activation and restore queue on it.
+ * The database spells the week, so a date value and a date string take the same lock. */
+const lockWeek = (query: WeeklyReviewQuery, actor: WeeklyReviewActor, week: unknown) =>
+    query("SELECT pg_advisory_xact_lock(hashtextextended($1||':'||$2||':'||$3::date::text,0))", [
+        actor.companyId,
+        actor.userId,
+        week,
+    ]);
+/** The week's active pointer and its version; version 0 means no pointer yet. */
+async function activePointer(query: WeeklyReviewQuery, actor: WeeklyReviewActor, week: unknown) {
+    const [row] = await query(
+        "SELECT run_id,version::text AS version FROM pdr_ai_v2_vantage_weekly_review_active WHERE company_id=$1::bigint AND owner_id=$2 AND week_start=$3::date",
+        [actor.companyId, actor.userId, week]
+    );
+    return {
+        runId: row?.run_id == null ? null : scalarText(row.run_id),
+        version: row ? String(row.version) : "0",
+    };
+}
+const SET_ACTIVE =
+    "INSERT INTO pdr_ai_v2_vantage_weekly_review_active(company_id,owner_id,week_start,run_id) VALUES($1::bigint,$2,$3::date,$4::uuid) ON CONFLICT(company_id,owner_id,week_start) DO UPDATE SET run_id=EXCLUDED.run_id,version=pdr_ai_v2_vantage_weekly_review_active.version+1";
 const requireRow = (rows: Record<string, unknown>[]) => {
     if (!rows[0]) throw new WeeklyReviewConflict("review_not_found", 404);
     return rows[0];
@@ -960,6 +997,88 @@ export function createWeeklyReviewRepository(
                 throw new WeeklyReviewConflict("active_review_changed");
         }
     };
+    /** Fail an overdue reservation. Attempts that never settled are metered at an
+     * estimate, so a run whose process died still counts its spend. False if not overdue. */
+    const expireOverdueRun = async (
+        query: WeeklyReviewQuery,
+        actor: WeeklyReviewActor,
+        id: string
+    ): Promise<boolean> => {
+        const changed = await query(
+            `UPDATE pdr_ai_v2_vantage_weekly_review_runs r SET status='failed',failure_code='dispatch_uncertain_expired',failure_record=$3::jsonb,ciphertext=NULL,key_version=NULL
+             WHERE r.id=$1::uuid AND r.company_id=$2::bigint AND r.owner_id=$4 AND ${overdueReservation("r")}
+             RETURNING id`,
+            [
+                id,
+                actor.companyId,
+                JSON.stringify(weeklyReviewFailureRecord("dispatch_uncertain_expired")),
+                actor.userId,
+            ]
+        );
+        if (!changed.length) return false;
+        // The attempts stay unsettled (a late settlement still journals its outcome and the
+        // spend stays unresolved in accounting); the mark keeps that settlement from
+        // metering a second time.
+        const unsettled = await query(
+            "UPDATE pdr_ai_v2_vantage_weekly_review_provider_attempts SET estimate_metered_at=clock_timestamp() WHERE run_id=$1::uuid AND company_id=$2::bigint AND owner_id=$3 AND settled_at IS NULL AND estimate_metered_at IS NULL RETURNING id,message_bytes,reserved_maximum_usd",
+            [id, actor.companyId, actor.userId]
+        );
+        for (const attempt of unsettled) {
+            const inputTokens = estimatedInputTokens(attempt.message_bytes);
+            const maximumUsd =
+                attempt.reserved_maximum_usd == null ? null : Number(attempt.reserved_maximum_usd);
+            // The model is not journaled, so the estimate is the request size, with the
+            // reserved maximum as its stated cost where the attempt was priced.
+            if (query.recordAiUsage && (inputTokens > 0 || (maximumUsd ?? 0) > 0))
+                await query.recordAiUsage(BigInt(actor.companyId), actor.userId, {
+                    owner: "deployment",
+                    route: "weekly-review-unsettled-estimate",
+                    modelId: "",
+                    inputTokens: Math.max(inputTokens, 1),
+                    outputTokens: 0,
+                    ...(maximumUsd !== null ? { costUsd: maximumUsd } : {}),
+                });
+        }
+        const accounting = await attemptAccounting(query, actor, id);
+        const failure = weeklyReviewFailureRecord("dispatch_uncertain_expired", {
+            counts: {
+                providerAttempts: safeReviewCount(accounting.totals?.attempts),
+                providerFailures: safeReviewCount(accounting.totals?.failures),
+            },
+            provider: accounting.provider,
+            modelAttempts: accounting.modelAttempts,
+            citationRepair: accounting.citationRepairReserved ? "attempted" : undefined,
+            formatRepair: accounting.formatRepairReserved ? "attempted" : undefined,
+            schemaIssues: accounting.schemaIssues,
+            compactionRepair: accounting.compactionRepair,
+            generationShape: accounting.generationShape,
+            deterministicFit: accounting.deterministicFit,
+            recovery: accounting.recovery,
+            unresolvedSpend: accounting.unresolvedSpend,
+        });
+        await query(
+            "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET failure_record=$2::jsonb WHERE id=$1::uuid AND status='failed'",
+            [id, JSON.stringify(failure)]
+        );
+        await clearTerminalTrace(query, id);
+        return true;
+    };
+    /** One live run per (company, owner, week). Call holding the week lock. Overdue
+     * reservations are expired on the way; a live one is a conflict naming that run. */
+    const claimWeek = async (query: WeeklyReviewQuery, actor: WeeklyReviewActor, week: string) => {
+        const reserved = await query(
+            `SELECT r.id::text AS id, (${overdueReservation("r")}) AS overdue
+             FROM pdr_ai_v2_vantage_weekly_review_runs r
+             WHERE r.company_id=$1::bigint AND r.owner_id=$2 AND r.week_start=$3::date AND r.status='reserved'
+             ORDER BY r.created_at,r.id`,
+            [actor.companyId, actor.userId, week]
+        );
+        for (const run of reserved) {
+            const id = String(run.id);
+            if (run.overdue === true && (await expireOverdueRun(query, actor, id))) continue;
+            throw new WeeklyReviewConflict("review_in_progress", 409, id);
+        }
+    };
     return {
         findByKey(actor: WeeklyReviewActor, week: string, key: string) {
             return transact(async query => {
@@ -975,14 +1094,29 @@ export function createWeeklyReviewRepository(
         },
         reserveTopic(actor: WeeklyReviewActor, key: string, id: string, manifest: TopicManifest) {
             return reservationTransaction(actor, key, async query => {
-                const rows = await query(
+                await lockWeek(query, actor, manifest.week);
+                const [prior] = await query(
+                    "SELECT id,week_start,status FROM pdr_ai_v2_vantage_weekly_review_runs WHERE company_id=$1::bigint AND owner_id=$2 AND idempotency_key=$3",
+                    [actor.companyId, actor.userId, key]
+                );
+                if (prior) {
+                    if (scalarText(prior.week_start).slice(0, 10) !== manifest.week)
+                        throw new WeeklyReviewConflict("idempotency_conflict");
+                    return { id: String(prior.id), status: String(prior.status), created: false };
+                }
+                // A second key for the same week (another tab, or Generate pressed again after
+                // the stream dropped) must not pay for a second exploration, generation and Judge.
+                await claimWeek(query, actor, manifest.week);
+                const active = await activePointer(query, actor, manifest.week);
+                if (active.runId !== manifest.expectedActiveId)
+                    throw new WeeklyReviewConflict("active_review_changed");
+                await query(
                     `
                     INSERT INTO pdr_ai_v2_vantage_weekly_review_runs
                         (id,company_id,owner_id,week_start,idempotency_key,input_hash,status,dependencies,
-                         retrieval_mode,pinned_cutoff,pinned_as_of,authority_epoch)
+                         retrieval_mode,pinned_cutoff,pinned_as_of,authority_epoch,expected_active_version)
                     VALUES ($1::uuid,$2::bigint,$3,$4::date,$5,$6,'reserved',$7::jsonb,
-                            'topic_first',$8::timestamptz,$9::timestamptz,$10)
-                    ON CONFLICT(company_id,owner_id,idempotency_key) DO NOTHING RETURNING id,status
+                            'topic_first',$8::timestamptz,$9::timestamptz,$10,$11::bigint)
                 `,
                     [
                         id,
@@ -995,34 +1129,24 @@ export function createWeeklyReviewRepository(
                         manifest.cutoff,
                         manifest.asOf,
                         manifest.epoch,
+                        active.version,
                     ]
                 );
-                if (rows.length) {
-                    await query(
-                        `
-                        INSERT INTO pdr_ai_v2_vantage_weekly_review_run_manifests
-                            (run_id,company_id,owner_id,manifest_hash,manifest)
-                        VALUES ($1::uuid,$2::bigint,$3,$4,$5::jsonb)
-                    `,
-                        [
-                            id,
-                            actor.companyId,
-                            actor.userId,
-                            topicManifestHash(manifest),
-                            JSON.stringify(manifest),
-                        ]
-                    );
-                    return { id, status: "reserved", created: true };
-                }
-                const row = requireRow(
-                    await query(
-                        "SELECT id,week_start,status FROM pdr_ai_v2_vantage_weekly_review_runs WHERE company_id=$1::bigint AND owner_id=$2 AND idempotency_key=$3",
-                        [actor.companyId, actor.userId, key]
-                    )
+                await query(
+                    `
+                    INSERT INTO pdr_ai_v2_vantage_weekly_review_run_manifests
+                        (run_id,company_id,owner_id,manifest_hash,manifest)
+                    VALUES ($1::uuid,$2::bigint,$3,$4,$5::jsonb)
+                `,
+                    [
+                        id,
+                        actor.companyId,
+                        actor.userId,
+                        topicManifestHash(manifest),
+                        JSON.stringify(manifest),
+                    ]
                 );
-                if (scalarText(row.week_start).slice(0, 10) !== manifest.week)
-                    throw new WeeklyReviewConflict("idempotency_conflict");
-                return { id: String(row.id), status: String(row.status), created: false };
+                return { id, status: "reserved", created: true };
             });
         },
         beginDigestPreparation(actor: WeeklyReviewActor, id: string, deadlineAt?: number) {
@@ -1296,50 +1420,81 @@ export function createWeeklyReviewRepository(
                 await authority(query, actor, [], "recovery");
                 if (row.status !== "reserved")
                     return { id, status: String(row.status), expired: false };
-                const changed = await query(
-                    `UPDATE pdr_ai_v2_vantage_weekly_review_runs SET status='failed',failure_code='dispatch_uncertain_expired',failure_record=$3::jsonb,ciphertext=NULL,key_version=NULL
-                     WHERE id=$1::uuid AND status='reserved' AND retrieval_mode='topic_first'
-                       AND coalesce(last_dispatch_at,created_at)<=now()-($2::int*interval '1 second')
-                       AND CASE WHEN exploration_dispatched THEN
-                           coalesce(exploration_deadline_at+($4::int*interval '1 millisecond'),'-infinity'::timestamptz)<=clock_timestamp()
-                         ELSE NOT EXISTS (
-                           SELECT 1 FROM pdr_ai_v2_vantage_weekly_review_run_manifests m
-                           WHERE m.run_id=$1::uuid AND (m.trace->'stages'->>'digestDeadlineAt')::timestamptz>clock_timestamp()
-                         ) END
-                     RETURNING id`,
-                    [
-                        id,
-                        TOPIC_FIRST_LIMITS.expirySeconds,
-                        JSON.stringify(weeklyReviewFailureRecord("dispatch_uncertain_expired")),
-                        REVIEW_RUN_LIMIT_MS - TOPIC_FIRST_LIMITS.explorationMs,
-                    ]
-                );
-                if (!changed.length)
+                if (!(await expireOverdueRun(query, actor, id)))
                     throw new WeeklyReviewConflict("review_reservation_not_expired");
-                const accounting = await attemptAccounting(query, actor, id);
-                const failure = weeklyReviewFailureRecord("dispatch_uncertain_expired", {
-                    counts: {
-                        providerAttempts: safeReviewCount(accounting.totals?.attempts),
-                        providerFailures: safeReviewCount(accounting.totals?.failures),
-                    },
-                    provider: accounting.provider,
-                    modelAttempts: accounting.modelAttempts,
-                    citationRepair: accounting.citationRepairReserved ? "attempted" : undefined,
-                    formatRepair: accounting.formatRepairReserved ? "attempted" : undefined,
-                    schemaIssues: accounting.schemaIssues,
-                    compactionRepair: accounting.compactionRepair,
-                    generationShape: accounting.generationShape,
-                    deterministicFit: accounting.deterministicFit,
-                    recovery: accounting.recovery,
-                    unresolvedSpend: accounting.unresolvedSpend,
-                });
-                await query(
-                    "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET failure_record=$2::jsonb WHERE id=$1::uuid AND status='failed'",
-                    [id, JSON.stringify(failure)]
-                );
-                await clearTerminalTrace(query, id);
                 return { id, status: "failed", expired: true };
             });
+        },
+        /** The worker's sweep: expire every overdue reservation, whoever owns it. A web
+         * process that died mid-run never comes back to fail its own reservation. */
+        async expireOverdueReservations(limit = 200) {
+            const due = await transact(
+                query =>
+                    query(
+                        `SELECT r.id::text AS id, r.company_id::text AS company_id, r.owner_id
+                         FROM pdr_ai_v2_vantage_weekly_review_runs r
+                         WHERE ${overdueReservation("r")}
+                         ORDER BY coalesce(r.last_dispatch_at,r.created_at),r.id LIMIT $1`,
+                        [limit]
+                    ),
+                "READ ONLY"
+            );
+            let expired = 0;
+            for (const run of due) {
+                const actor = { companyId: String(run.company_id), userId: String(run.owner_id) };
+                try {
+                    const done = await runTransaction(actor, String(run.id), async query => {
+                        await rowFor(query, actor, String(run.id), true);
+                        return expireOverdueRun(query, actor, String(run.id));
+                    });
+                    if (done) expired++;
+                } catch (error) {
+                    // One run's lock contention must not stop the sweep; the next tick retries it.
+                    if (!(error instanceof WeeklyReviewConflict)) throw error;
+                }
+            }
+            return { due: due.length, expired };
+        },
+        /** The live (not overdue) reservation for a week, if any. */
+        liveRun(actor: WeeklyReviewActor, week: string) {
+            return transact(async query => {
+                const [row] = await query(
+                    `SELECT r.id::text AS id FROM pdr_ai_v2_vantage_weekly_review_runs r
+                     WHERE r.company_id=$1::bigint AND r.owner_id=$2 AND r.week_start=$3::date
+                       AND r.status='reserved' AND NOT (${overdueReservation("r")})
+                     ORDER BY r.created_at,r.id LIMIT 1`,
+                    [actor.companyId, actor.userId, week]
+                );
+                return row ? String(row.id) : null;
+            }, "READ ONLY");
+        },
+        /** Content-free state for a caller waiting on a run another request is driving.
+         * An overdue reservation is expired here, so a waiter never outlives a dead run. */
+        async runState(actor: WeeklyReviewActor, id: string) {
+            const read = () =>
+                transact(async query => {
+                    const row = requireRow(
+                        await query(
+                            `SELECT r.status,r.failure_code,r.failure_record,(${overdueReservation("r")}) AS overdue
+                             FROM pdr_ai_v2_vantage_weekly_review_runs r
+                             WHERE r.id=$1::uuid AND r.company_id=$2::bigint AND r.owner_id=$3`,
+                            [id, actor.companyId, actor.userId]
+                        )
+                    );
+                    return row;
+                }, "READ ONLY");
+            let row = await read();
+            if (row.status === "reserved" && row.overdue === true) {
+                await runTransaction(actor, id, async query => {
+                    await rowFor(query, actor, id, true);
+                    await expireOverdueRun(query, actor, id);
+                });
+                row = await read();
+            }
+            return {
+                status: String(row.status),
+                failure: failureOf(row),
+            };
         },
         restore(
             actor: WeeklyReviewActor,
@@ -1352,9 +1507,7 @@ export function createWeeklyReviewRepository(
                     throw new WeeklyReviewConflict("review_not_accepted");
                 await authority(query, actor, dependenciesOf(row), "decision");
                 const digest = hash({ id, expectedActiveId: input.expectedActiveId });
-                await query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-                    actor.companyId + ":" + actor.userId + ":" + scalarText(row.week_start),
-                ]);
+                await lockWeek(query, actor, row.week_start);
                 const replay = await query(
                     "SELECT id,payload_hash,run_id FROM pdr_ai_v2_vantage_weekly_review_activation_events WHERE company_id=$1::bigint AND owner_id=$2 AND idempotency_key=$3",
                     [actor.companyId, actor.userId, input.key]
@@ -1385,10 +1538,7 @@ export function createWeeklyReviewRepository(
                         id,
                     ]
                 );
-                await query(
-                    "INSERT INTO pdr_ai_v2_vantage_weekly_review_active(company_id,owner_id,week_start,run_id) VALUES($1::bigint,$2,$3::date,$4::uuid) ON CONFLICT(company_id,owner_id,week_start) DO UPDATE SET run_id=EXCLUDED.run_id",
-                    [actor.companyId, actor.userId, row.week_start, id]
-                );
+                await query(SET_ACTIVE, [actor.companyId, actor.userId, row.week_start, id]);
                 return { id: eventId, runId: id, replayed: false };
             });
         },
@@ -1411,6 +1561,12 @@ export function createWeeklyReviewRepository(
         ) {
             return reservationTransaction(actor, key, async query => {
                 await authority(query, actor, dependencies, "prepare");
+                await lockWeek(query, actor, week);
+                const [prior] = await query(
+                    "SELECT 1 FROM pdr_ai_v2_vantage_weekly_review_runs WHERE company_id=$1::bigint AND owner_id=$2 AND idempotency_key=$3",
+                    [actor.companyId, actor.userId, key]
+                );
+                if (!prior) await claimWeek(query, actor, week);
                 const rows = await query(
                     "INSERT INTO pdr_ai_v2_vantage_weekly_review_runs(id,company_id,owner_id,week_start,idempotency_key,input_hash,status,dependencies) VALUES($1::uuid,$2::bigint,$3,$4::date,$5,$6,'reserved',$7::jsonb) ON CONFLICT(company_id,owner_id,idempotency_key) DO NOTHING RETURNING *",
                     [
@@ -1865,7 +2021,7 @@ export function createWeeklyReviewRepository(
                 const row = await rowFor(query, actor, id, true);
                 const attempt = requireRow(
                     await query(
-                        "SELECT outcome,settled_at,reserved_maximum_usd FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE id=$1::uuid AND run_id=$2::uuid AND company_id=$3::bigint AND owner_id=$4 FOR UPDATE",
+                        "SELECT outcome,settled_at,reserved_maximum_usd,estimate_metered_at FROM pdr_ai_v2_vantage_weekly_review_provider_attempts WHERE id=$1::uuid AND run_id=$2::uuid AND company_id=$3::bigint AND owner_id=$4 FOR UPDATE",
                         [attemptId, id, actor.companyId, actor.userId]
                     )
                 );
@@ -1935,7 +2091,8 @@ export function createWeeklyReviewRepository(
                         }),
                     ]
                 );
-                if (usageIdentity)
+                // Expiry already metered this attempt at an estimate.
+                if (usageIdentity && attempt.estimate_metered_at == null)
                     await recordWeeklyReviewAttemptUsage(query, actor, safe.usage, usageIdentity);
                 if (row.status === "failed") {
                     const previous = failureOf(row)!;
@@ -2028,14 +2185,15 @@ export function createWeeklyReviewRepository(
                 )
                     throw new WeeklyReviewConflict("review_deadline_exceeded", 503);
                 await authority(query, actor, dependenciesOf(row), "activation");
-                await query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-                    actor.companyId + ":" + actor.userId + ":" + scalarText(row.week_start),
-                ]);
-                const active = await query(
-                    "SELECT run_id FROM pdr_ai_v2_vantage_weekly_review_active WHERE company_id=$1::bigint AND owner_id=$2 AND week_start=$3::date",
-                    [actor.companyId, actor.userId, row.week_start]
-                );
-                if ((active[0]?.run_id ?? null) !== input.expectedActiveId)
+                await lockWeek(query, actor, row.week_start);
+                // Compare the pointer's version as well as its value: a restore to another
+                // report and back leaves the same run id but is still a change since reservation.
+                const active = await activePointer(query, actor, row.week_start);
+                if (
+                    active.runId !== input.expectedActiveId ||
+                    (row.expected_active_version != null &&
+                        scalarText(row.expected_active_version) !== active.version)
+                )
                     throw new WeeklyReviewConflict("active_review_changed");
                 if (!row.generation_dispatched || !row.judge_dispatched)
                     throw new WeeklyReviewConflict("unjudged_candidate");
@@ -2395,10 +2553,7 @@ export function createWeeklyReviewRepository(
                     "UPDATE pdr_ai_v2_vantage_weekly_review_runs SET status='accepted',ciphertext=$2,key_version=$3,accepted_at=now() WHERE id=$1::uuid",
                     [id, sealed.ciphertext, sealed.keyVersion]
                 );
-                await query(
-                    "INSERT INTO pdr_ai_v2_vantage_weekly_review_active(company_id,owner_id,week_start,run_id) VALUES($1::bigint,$2,$3::date,$4::uuid) ON CONFLICT(company_id,owner_id,week_start) DO UPDATE SET run_id=EXCLUDED.run_id",
-                    [actor.companyId, actor.userId, row.week_start, id]
-                );
+                await query(SET_ACTIVE, [actor.companyId, actor.userId, row.week_start, id]);
                 await query(
                     "INSERT INTO pdr_ai_v2_vantage_weekly_review_activation_events(id,company_id,owner_id,week_start,actor_id,idempotency_key,payload_hash,kind,previous_run_id,run_id) VALUES($1::uuid,$2::bigint,$3,$4::date,$5,$6,$7,'accepted',$8::uuid,$9::uuid)",
                     [

@@ -589,6 +589,27 @@
       "when": 1796992994193,
       "tag": "20261211124314_accelerator_tracker_id_company_unique_constraint",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797110154170,
+      "tag": "20261212211554_scheduler_phase_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797110601156,
+      "tag": "20261212212321_prospects_run_durability",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797111646196,
+      "tag": "20261212214046_vantage_review_reservation_fences",
+      "breakpoints": true
     }
   ]
 }

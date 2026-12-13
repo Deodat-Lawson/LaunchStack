@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { extractJson } from "@launchstack/llm";
 import { TaskInput, type VantageTask } from "./contracts";
 import type { ReadWeeklyReview } from "../weekly-review-repository";
 export type DecomposeModel = (prompt: string) => Promise<string>;
@@ -62,6 +63,42 @@ export function validateTaskProposals(
     if (!tasks.length && !discarded.length) discarded.push({ reason: "task_proposal_empty" });
     return { tasks, discarded };
 }
+/** The reply's JSON value: fences and prose around it are tolerated; an array wins. */
+function replyJson(reply: string): { ok: true; value: unknown } | { ok: false } {
+    const start = reply.indexOf("[");
+    const end = reply.lastIndexOf("]");
+    if (start >= 0 && end > start) {
+        try {
+            return { ok: true, value: JSON.parse(reply.slice(start, end + 1)) };
+        } catch {
+            // Fall through to the shared lenient parser (an object wrapper, say).
+        }
+    }
+    try {
+        return { ok: true, value: extractJson(reply) };
+    } catch {
+        return { ok: false };
+    }
+}
+
+/**
+ * Read the model's task list leniently: a Markdown fence, a sentence around the
+ * JSON, or an object wrapper such as {"tasks":[...]} all carry the same proposals.
+ * Anything else reads as no proposals, which the caller repairs once.
+ */
+export function parseTaskProposals(reply: string): unknown[] {
+    const parsed = replyJson(reply);
+    if (!parsed.ok) return [];
+    const value = parsed.value;
+    if (Array.isArray(value)) return value;
+    if (!value || typeof value !== "object") return [];
+    if ("topicId" in value) return [value];
+    const lists = Object.values(value).filter(Array.isArray);
+    return lists.length === 1 ? lists[0]! : [];
+}
+
+export const decompositionReplyUsable = (reply: string) => replyJson(reply).ok;
+
 export async function decomposeReview(
     review: ReadWeeklyReview,
     owner: string,
@@ -80,24 +117,15 @@ export async function decomposeReview(
         report: review.report,
         evidence: review.evidence,
     });
-    let raw: unknown;
     const response = await model(prompt);
-    try {
-        raw = JSON.parse(response);
-    } catch {
-        raw = [];
-    }
-    let result = validateTaskProposals(raw, review, owner, personas);
+    let result = validateTaskProposals(parseTaskProposals(response), review, owner, personas);
     if (result.discarded.length || !result.tasks.length) {
         const repair = await model(
             prompt + "\nRepair invalid tasks once: " + JSON.stringify(result.discarded)
         );
-        try {
-            raw = JSON.parse(repair);
-            result = validateTaskProposals(raw, review, owner, personas);
-        } catch {
-            result.discarded.push({ reason: "task_repair_invalid" });
-        }
+        if (decompositionReplyUsable(repair))
+            result = validateTaskProposals(parseTaskProposals(repair), review, owner, personas);
+        else result.discarded.push({ reason: "task_repair_invalid" });
     }
     return result;
 }

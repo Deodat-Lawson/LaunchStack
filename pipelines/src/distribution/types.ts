@@ -110,7 +110,32 @@ export const RUN_STATUSES = [
     "reporting",
     "completed",
     "failed",
+    /** Stopped by a person; nothing after the stop changes its status. */
+    "stopped",
 ] as const;
+
+/** Statuses a run never leaves. */
+export const FINISHED_RUN_STATUSES = ["completed", "failed", "stopped"] as const;
+
+/**
+ * Why a run ended before its shortlist was done. "out_of_credits": metering
+ * is enforced and the workspace's balance could not pay for the next company.
+ */
+export const RUN_END_REASONS = ["out_of_credits"] as const;
+export type RunEndReason = (typeof RUN_END_REASONS)[number];
+
+/**
+ * What the host writes on a run that ended without the pipeline saying why.
+ * Kept in English on the row (API readers); the run sheet shows each in the
+ * reader's language by matching these (`toRunDto`).
+ */
+export const RUN_ERRORS = {
+    neverStarted: "Never started: no worker picked this run up.",
+    stoppedResponding: "Stopped responding before it finished.",
+    notQueued: "Could not be started: the background worker did not accept it.",
+    tooLong: "Took too long and was ended.",
+    couldNotStart: "Could not be started.",
+} as const;
 export const RunStatusSchema = z.enum(RUN_STATUSES);
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
@@ -133,6 +158,17 @@ export type Territory = z.infer<typeof TerritorySchema>;
 export const MAX_CUSTOMER_DOMAINS = 25;
 /** Seeds one run searches lookalikes for (each is a description plus a company search). */
 export const MAX_LOOKALIKE_SEEDS = 5;
+/** Research younger than this is reused by a run that does not ask for fresh research. */
+export const REUSE_RESEARCH_DAYS = 7;
+/** One company's research gives up after this; the run goes on without it. */
+export const RESEARCH_TIMEOUT_MS = 3 * 60 * 1000;
+/** How often a run executing in the web process beats its row (`touchRun`). */
+export const INLINE_HEARTBEAT_MS = 30 * 1000;
+/**
+ * An inline run whose row has been silent this long died with its process (a
+ * deploy, a restart): six missed heartbeats. `failStaleRuns` ends it.
+ */
+export const STALE_INLINE_MS = 3 * 60 * 1000;
 
 /**
  * What a segment is for. `partners`: businesses that would buy, stock or
@@ -173,6 +209,17 @@ export const ProgramPatchSchema = ProgramInputSchema.partial().extend({
 });
 export type ProgramPatch = z.infer<typeof ProgramPatchSchema>;
 
+/** Questions asked before a run, at most; and the longest question or answer. */
+export const MAX_CLARIFICATIONS = 2;
+export const CLARIFICATION_TEXT_MAX = 300;
+
+/** A question asked before a run, and the answer it was run with. */
+export const ClarificationSchema = z.object({
+    question: z.string().trim().min(1).max(CLARIFICATION_TEXT_MAX),
+    answer: z.string().trim().min(1).max(CLARIFICATION_TEXT_MAX),
+});
+export type Clarification = z.infer<typeof ClarificationSchema>;
+
 export interface ProgramRecord {
     id: string;
     companyId: bigint;
@@ -190,6 +237,79 @@ export interface ProgramRecord {
     status: "active" | "archived";
     createdAt: Date;
     updatedAt: Date | null;
+}
+
+/**
+ * The program a run works from (`programForRun`): the segment as frozen for
+ * the run, with the answers given before it. Absent answers: none were asked.
+ */
+export type RunProgram = ProgramRecord & { clarifications?: Clarification[] };
+
+/** What a segment said when a run started: the run works from this copy. */
+export const PROGRAM_SNAPSHOT_FIELDS = [
+    "name",
+    "offering",
+    "categories",
+    "hsCodes",
+    "targetTerritories",
+    "partnerKinds",
+    "constraints",
+    "knownPartnerDomains",
+    "customerDomains",
+    "intent",
+] as const;
+export type ProgramSnapshot = Pick<ProgramRecord, (typeof PROGRAM_SNAPSHOT_FIELDS)[number]>;
+
+/**
+ * A run's input, frozen when it is created: the segment as it was and the
+ * answers to any questions asked first. Editing the segment afterwards does
+ * not change a run that has started, and a rerun can repeat it exactly.
+ */
+export interface RunInput {
+    program: ProgramSnapshot;
+    clarifications: Clarification[];
+}
+
+export function snapshotProgram(program: ProgramRecord): ProgramSnapshot {
+    return structuredClone({
+        name: program.name,
+        offering: program.offering,
+        categories: program.categories,
+        hsCodes: program.hsCodes,
+        targetTerritories: program.targetTerritories,
+        partnerKinds: program.partnerKinds,
+        constraints: program.constraints,
+        knownPartnerDomains: program.knownPartnerDomains,
+        customerDomains: program.customerDomains,
+        intent: program.intent,
+    });
+}
+
+/**
+ * What research depends on in a run's program, as a short key: who is
+ * wanted, where, and the answers given. Research done for another key (the
+ * segment was edited, or answered differently) is not reused.
+ */
+export function researchInputKey(program: RunProgram): string {
+    const meaning = JSON.stringify([
+        program.intent,
+        program.offering.trim().toLowerCase(),
+        [...program.categories].map(c => c.trim().toLowerCase()).sort(),
+        program.targetTerritories.map(t => `${t.country}|${t.region ?? ""}`).sort(),
+        program.constraints?.trim().toLowerCase() ?? "",
+        [...program.hsCodes].sort(),
+        (program.clarifications ?? []).map(
+            c => `${c.question.trim().toLowerCase()}=${c.answer.trim().toLowerCase()}`
+        ),
+    ]);
+    // FNV-1a, 64-bit: stable and dependency-free; for the handful of inputs
+    // one segment sees, a collision is vanishingly unlikely.
+    let hash = 0xcbf29ce484222325n;
+    for (const byte of new TextEncoder().encode(meaning)) {
+        hash ^= BigInt(byte);
+        hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+    }
+    return hash.toString(16).padStart(16, "0");
 }
 
 // ─── Run ─────────────────────────────────────────────────────────────────────
@@ -213,6 +333,20 @@ export const RunOptionsSchema = z.object({
      * profiler instead of a model: no API key of any kind.
      */
     mode: z.enum(["live", "fixture", "keyless"]).default("live"),
+    /**
+     * Research every company again. Off: a company researched for this
+     * segment in the last `REUSE_RESEARCH_DAYS` days reuses that research
+     * (no site reads, no model, no credits) and is only checked and scored
+     * again against this run's input.
+     */
+    freshResearch: z.boolean().optional(),
+    /**
+     * "inline": the run executes in the web process after the response (keyless
+     * runs by default) and beats its row every `INLINE_HEARTBEAT_MS`, so one
+     * that dies with its process is ended within minutes, not the hour a
+     * worker run is given. Absent: the worker runs it.
+     */
+    executor: z.enum(["inline", "worker"]).optional(),
 });
 export type RunOptions = z.infer<typeof RunOptionsSchema>;
 
@@ -277,8 +411,9 @@ export interface FitCheckSummary {
     /** Verdicts known before the first round: earlier runs' and people's decisions. */
     startedFrom: number;
     /**
-     * The check broke off on an error before the shortlist was full: the
-     * places it left open went to the next companies down the ranking, unchecked.
+     * The check broke off before the shortlist was full, on an error or on an
+     * answer that left companies without a verdict: the places it left open
+     * went to the next companies down the ranking, unchecked.
      */
     incomplete?: boolean;
 }
@@ -295,12 +430,24 @@ export interface RunSummary {
     screened: number;
     flagged: number;
     published: number;
+    /**
+     * Profiled companies the fit check after research gave no verdict on (or
+     * failed for): they stay on the list unconfirmed, flagged on their cards.
+     * Absent when there were none.
+     */
+    fitUncheckedAfterResearch?: number;
     degraded: boolean;
     warnings: string[];
     tokens: { input: number; output: number; total: number };
     wallMs?: number;
     /** Absent on runs without a fit check, and on runs from before it was counted. */
     fitCheck?: FitCheckSummary;
+    /**
+     * Shortlisted companies whose research failed (a provider error, a timeout,
+     * a step that kept failing): recorded as that company's result, so the
+     * run still finishes. Absent on runs from before it was counted.
+     */
+    unresearched?: number;
 }
 
 export interface RunRecord {
@@ -318,6 +465,23 @@ export interface RunRecord {
     createdAt: Date;
     startedAt: Date | null;
     completedAt: Date | null;
+    /** Null for runs created before inputs were frozen: those read the live segment. */
+    input: RunInput | null;
+    /** Why the run ended before its shortlist was done; null when it did not. */
+    endReason: RunEndReason | null;
+}
+
+/** One company a run researched, as that run scored it. */
+export interface RunResultRecord {
+    runId: string;
+    relationshipId: string;
+    orgId: string;
+    orgName: string;
+    domain: string | null;
+    fitScore: number | null;
+    ruledOut: string | null;
+    rationale: string | null;
+    createdAt: Date;
 }
 
 /** Inngest payload — bigint serialised as string. */
@@ -464,6 +628,10 @@ export interface FitBreakdown {
 }
 
 export interface RelationshipRecord {
+    /** When research last actually ran for this company in this segment; null if never. */
+    researchedAt?: Date | null;
+    /** The `researchInputKey` that research was done for. */
+    researchedFor?: string | null;
     id: string;
     companyId: bigint;
     programId: string;

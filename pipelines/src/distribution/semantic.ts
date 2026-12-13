@@ -19,7 +19,7 @@
  * categoryCoverage) and the run says so.
  */
 import type { SellerProfile } from "./plan";
-import type { PartnerKind, ProgramIntent, ProgramRecord } from "./types";
+import type { Clarification, PartnerKind, ProgramIntent, ProgramRecord } from "./types";
 import { categoryCoverage, textTerms } from "./score";
 
 export type EmbedTexts = (texts: string[]) => Promise<number[][]>;
@@ -60,6 +60,13 @@ export type SellerContext = Pick<SellerProfile, "identity"> &
 
 const SELLER_IN_BRIEF = 500;
 
+/** Answers given before a run, as one line a brief or prompt can carry. */
+export function clarifiedLine(program: { clarifications?: Clarification[] }): string {
+    const answers = program.clarifications ?? [];
+    if (answers.length === 0) return "";
+    return `Clarified: ${answers.map(c => `${c.question.trim()} ${c.answer.trim()}`).join("; ")}.`;
+}
+
 /**
  * Who the segment wants, in one paragraph, from the segment and the company's
  * own profile: the text companies are matched against.
@@ -67,6 +74,7 @@ const SELLER_IN_BRIEF = 500;
 export function buyerBrief(
     program: Pick<ProgramRecord, "offering" | "categories" | "constraints"> & {
         intent?: ProgramIntent;
+        clarifications?: Clarification[];
     },
     partnerKinds: readonly PartnerKind[],
     seller?: SellerContext | null
@@ -80,6 +88,7 @@ export function buyerBrief(
                 ? `Industries or kinds: ${program.categories.join(", ")}.`
                 : "",
             program.constraints ? `Not wanted: ${program.constraints}` : "",
+            clarifiedLine(program),
         ]
             .filter(Boolean)
             .join(" ");
@@ -90,6 +99,7 @@ export function buyerBrief(
             : "",
         partnerKinds.length > 0 ? `As: ${partnerKinds.join(", ")}.` : "",
         program.constraints ? `Constraints: ${program.constraints}` : "",
+        clarifiedLine(program),
         seller?.identity.trim()
             ? `Seller: ${seller.identity.trim().slice(0, SELLER_IN_BRIEF)}`
             : "",

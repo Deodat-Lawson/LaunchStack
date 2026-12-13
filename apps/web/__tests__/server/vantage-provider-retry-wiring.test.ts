@@ -15,7 +15,14 @@ import { resolveConfiguredChatModel } from "~/lib/models";
 import { getEngine } from "~/server/engine";
 import { resolveDocumentDigestProvider } from "~/server/vantage/document-digest-provider";
 import { WeeklyReviewConflict } from "~/server/vantage/weekly-review-types";
-import type { ChatProviderRetryPolicy, ResolveChatModelOptions } from "@launchstack/llm";
+import {
+    runWithChatModelsScope,
+    type ChatProviderRetryPolicy,
+    type ResolveChatModelOptions,
+} from "@launchstack/llm";
+import { getAppChatModelsConfig } from "~/server/chat-models";
+import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
+import { env as appEnv } from "~/env";
 
 jest.mock("~/server/engine", () => ({ getEngine: jest.fn() }));
 jest.mock("~/server/beta-apps", () => ({
@@ -35,8 +42,9 @@ jest.mock("~/server/vantage/weekly-review-generation-effort", () => ({
     weeklyReviewGenerationReasoningControl: () => undefined,
 }));
 jest.mock("~/server/workspace-models/scope", () => ({
-    withWorkspaceChatModels: async (_company: unknown, _scope: unknown, work: () => unknown) =>
-        work(),
+    withWorkspaceChatModels: jest.fn(
+        async (_company: unknown, _scope: unknown, work: () => unknown) => work()
+    ),
 }));
 jest.mock("~/server/vantage/weekly-review-authority", () => ({
     createWeeklyReviewAuthority: jest.fn(),
@@ -141,6 +149,7 @@ function fixture(
     jest.mocked(createWeeklyReviewAuthority).mockReturnValue(authority as never);
     const repository = {
         findByKey: jest.fn(async () => null),
+        liveRun: jest.fn(async () => null),
         reserveTopic: jest.fn(async () => ({ created: true, id: "run" })),
         beginDigestPreparation: jest.fn(),
         recordDigestPreparation: jest.fn(),
@@ -642,6 +651,39 @@ it("journals one physical repair on the Generation deployment and keeps the resu
         f.restore();
     }
 });
+it.each([false, true])(
+    "refuses a Judge sharing the Generation model before reserving unless allowed (%s)",
+    async allowed => {
+        const f = fixture();
+        process.env.VANTAGE_ALLOW_SHARED_JUDGE_DEPLOYMENT = String(allowed);
+        const deployment = getAppChatModelsConfig(appEnv.server);
+        const models = new Map(deployment.models);
+        models.delete("judge");
+        // The workspace's own models have no separate judge entry.
+        jest.mocked(withWorkspaceChatModels).mockImplementationOnce(
+            async (_company, scope, work) => {
+                expect(scope).toMatchObject({ feature: "vantage", userId: "owner" });
+                return runWithChatModelsScope(
+                    { source: "workspace", config: { ...deployment, models } },
+                    work
+                );
+            }
+        );
+        try {
+            if (allowed) {
+                await f.run();
+                expect(f.repository.reserveTopic).toHaveBeenCalled();
+            } else {
+                await expect(f.run()).rejects.toThrow("independent_judge_required");
+                expect(f.authority.collectWeeklyReviewContext).not.toHaveBeenCalled();
+                expect(f.repository.reserveTopic).not.toHaveBeenCalled();
+                expect(runWeeklyReviewV21).not.toHaveBeenCalled();
+            }
+        } finally {
+            f.restore();
+        }
+    }
+);
 it.each([false, true])("captures the shared Judge switch %s before dispatch", async enabled => {
     const f = fixture();
     process.env.VANTAGE_ALLOW_SHARED_JUDGE_DEPLOYMENT = String(enabled);

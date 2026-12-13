@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { drainDispatches } from "../src/dispatch";
 import { createJob, getJob } from "../src/jobs";
-import { reconcileRuns } from "../src/reconcile";
+import { queuedExpiriesOf, reconcileRuns } from "../src/reconcile";
 import { claimChildTask, claimRun, getRun, recordChildOutcome, saveChildPlan } from "../src/runs";
 import { recordingPublisher } from "../src/testing";
 import { runSchedulerTick } from "../src/tick";
@@ -67,6 +67,36 @@ describe.skipIf(!TEST_DATABASE_URL)("reconciler (integration)", () => {
         const [run] = await runsOfJob(ctx, job.id);
         return { jobId: job.id, runId: run!.id };
     }
+
+    it("expires a workflow's runs at its own shorter queued expiry, and only that workflow's", async () => {
+        const { runId } = await queuedRun();
+        const shorter = [{ subapp: "scheduler", workflow: "smoke", ms: 20 * MINUTE }];
+        ctx.clock.advance(15 * MINUTE);
+        await reconcileRuns(ctx.deps, undefined, shorter);
+        expect((await getRun(ctx.deps, ctx.companyId, runId))!.status).toBe("queued");
+        ctx.clock.advance(10 * MINUTE);
+        // Another workflow's shorter expiry does not touch this run.
+        await reconcileRuns(ctx.deps, undefined, [{ ...shorter[0]!, workflow: "other" }]);
+        expect((await getRun(ctx.deps, ctx.companyId, runId))!.status).toBe("queued");
+        await reconcileRuns(ctx.deps, undefined, shorter);
+        expect(await getRun(ctx.deps, ctx.companyId, runId)).toMatchObject({
+            status: "failed",
+            errorCode: "never_started",
+        });
+    });
+
+    it("takes the shorter expiries from the workflows that declare one", () => {
+        expect(
+            queuedExpiriesOf(
+                [
+                    { subapp: "a", name: "short", queuedExpiryMs: 10 * MINUTE },
+                    { subapp: "a", name: "long", queuedExpiryMs: 120 * MINUTE },
+                    { subapp: "a", name: "none" },
+                ],
+                60 * MINUTE
+            )
+        ).toEqual([{ subapp: "a", workflow: "short", ms: 10 * MINUTE }]);
+    });
 
     it("sends a run again under a new event id when nothing picked it up", async () => {
         const { runId } = await queuedRun();

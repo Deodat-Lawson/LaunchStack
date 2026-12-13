@@ -42,6 +42,7 @@ const messages = {
     review_stream_invalid: "interrupted",
     review_unavailable: "unavailable",
     review_temporarily_unavailable: "temporarilyUnavailable",
+    independent_judge_required: "judgeNotIndependent",
     review_not_found: "notFound",
     review_not_accepted: "notFound",
     topic_not_found: "staleReview",
@@ -49,6 +50,7 @@ const messages = {
     idempotency_conflict: "alreadyRequested",
     dispatch_uncertain: "uncertain",
     review_dispatch_uncertain: "uncertain",
+    review_in_progress: "inProgress",
     dispatch_uncertain_expired: "uncertain",
 } as const;
 

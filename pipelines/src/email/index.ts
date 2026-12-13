@@ -34,6 +34,7 @@ export {
     listRecipients,
     upsertRecipients,
     listSendAttempts,
+    emailsInOtherCampaigns,
 } from "./db";
 
 /* member.md — recipients, validation, company field mapping, seed templates. */

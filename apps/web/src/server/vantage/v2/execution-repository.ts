@@ -11,7 +11,12 @@ import {
 import { assertVantageV2Authority } from "./authority";
 import { isTransientTaskAuthorityFailure, TASK_AUTHORITY_UNAVAILABLE } from "./authority-failure";
 import { vantageV2Enabled } from "./enabled";
-import { TaskResultSchema, type TaskExecutionClaim, type VantageTaskResult } from "./execute";
+import {
+    TASK_PROVIDER_UNAVAILABLE,
+    TaskResultSchema,
+    type TaskExecutionClaim,
+    type VantageTaskResult,
+} from "./execute";
 import { loadSettings } from "./settings";
 
 const SourcesSchema = z
@@ -83,8 +88,23 @@ export const VANTAGE_TASK_SWEEP_LIMITS = Object.freeze({
     initialBackoffMs: 60_000,
     maximumBackoffMs: 16 * 60_000,
     deniedBackoffMs: 5 * 60_000,
+    /** A fresh task's own wake (approval or heartbeat) gets this long before the sweep steps in. */
+    firstWakeGraceMs: 5 * 60_000,
 });
 export const VANTAGE_TASK_AUTOMATIC_RETRY = "task_retrying_automatically";
+export const VANTAGE_TASK_RETRY_EXHAUSTED = "task_retry_exhausted";
+
+/**
+ * Due for an automatic wake: queued, or running on an expired lease. A task that
+ * has never been woken automatically waits out the first-wake grace, so the
+ * sweep does not spend budget racing the approval's own wake. $1 is the grace.
+ */
+const dueForSweep = (t: string) => `(
+    (${t}status='queued' AND ${t}next_dispatch_at<=clock_timestamp()-(CASE
+        WHEN ${t}automatic_dispatches=0 AND ${t}reason IS NULL
+        THEN $1::int ELSE 0 END*interval '1 millisecond'))
+    OR (${t}status='running' AND ${t}lease_until<=clock_timestamp()
+        AND ${t}next_dispatch_at<=clock_timestamp()))`;
 
 export function automaticTaskDispatchBackoff(dispatches: number) {
     return Math.min(
@@ -163,12 +183,42 @@ export function createTaskExecutionRepository(
                      JOIN pdr_ai_v2_vantage_v2_plans p ON p.id=t.plan_id
                      WHERE t.assignee_type='persona'
                        AND p.approved_version=p.version AND p.approved_hash=p.hash
-                       AND t.automatic_dispatches<$1
+                       AND t.automatic_dispatches<$2
+                       AND ${dueForSweep("t.")}
+                     ORDER BY t.next_dispatch_at,t.id LIMIT $3`,
+                    [
+                        VANTAGE_TASK_SWEEP_LIMITS.firstWakeGraceMs,
+                        VANTAGE_TASK_SWEEP_LIMITS.automaticDispatches,
+                        VANTAGE_TASK_SWEEP_LIMITS.batch,
+                    ]
+                );
+                return rows.map(row => String(row.id));
+            });
+        },
+        /**
+         * Fail tasks whose automatic budget is spent and whose last automatic wake
+         * never produced an outcome: still queued after its backoff (the wake was
+         * lost), or running on an expired lease (the worker died). Without this they
+         * stay non-terminal forever, since neither the sweep nor the heartbeat
+         * picks them up again. A queued task with no reason is heartbeat-ready and
+         * is left alone.
+         */
+        async exhaustAutomaticDispatches(): Promise<string[]> {
+            if (!vantageV2Enabled()) return [];
+            return database.transaction(async query => {
+                const rows = await query(
+                    `UPDATE pdr_ai_v2_vantage_v2_tasks t
+                     SET status='failed',reason=$2,claim_token=NULL,lease_until=NULL,
+                         result_ciphertext=NULL,version=t.version+1
+                     FROM pdr_ai_v2_vantage_v2_plans p
+                     WHERE p.id=t.plan_id AND t.assignee_type='persona'
+                       AND p.approved_version=p.version AND p.approved_hash=p.hash
+                       AND t.automatic_dispatches>=$1
                        AND t.next_dispatch_at<=clock_timestamp()
-                       AND (t.status='queued' OR
+                       AND ((t.status='queued' AND t.reason IS NOT NULL) OR
                            (t.status='running' AND t.lease_until<=clock_timestamp()))
-                     ORDER BY t.next_dispatch_at,t.id LIMIT $2`,
-                    [VANTAGE_TASK_SWEEP_LIMITS.automaticDispatches, VANTAGE_TASK_SWEEP_LIMITS.batch]
+                     RETURNING t.id`,
+                    [VANTAGE_TASK_SWEEP_LIMITS.automaticDispatches, VANTAGE_TASK_RETRY_EXHAUSTED]
                 );
                 return rows.map(row => String(row.id));
             });
@@ -190,16 +240,15 @@ export function createTaskExecutionRepository(
                     );
                     const changed = await query(
                         `UPDATE pdr_ai_v2_vantage_v2_tasks
-                         SET status='queued',reason=$2,claim_token=NULL,attempt_id=NULL,
+                         SET status='queued',reason=$3,claim_token=NULL,attempt_id=NULL,
                              lease_until=NULL,result_ciphertext=NULL,version=version+1,
                              automatic_dispatches=automatic_dispatches+1,
-                             next_dispatch_at=clock_timestamp()+($3::int*interval '1 millisecond')
-                         WHERE id=$1::uuid AND automatic_dispatches<$4
-                           AND next_dispatch_at<=clock_timestamp()
-                           AND (status='queued' OR
-                               (status='running' AND lease_until<=clock_timestamp()))
+                             next_dispatch_at=clock_timestamp()+($4::int*interval '1 millisecond')
+                         WHERE id=$2::uuid AND automatic_dispatches<$5
+                           AND ${dueForSweep("")}
                          RETURNING id`,
                         [
+                            VANTAGE_TASK_SWEEP_LIMITS.firstWakeGraceMs,
                             taskId,
                             VANTAGE_TASK_AUTOMATIC_RETRY,
                             backoffMs,
@@ -430,6 +479,30 @@ export function createTaskExecutionRepository(
                             claim.attemptId,
                             VANTAGE_TASK_SWEEP_LIMITS.automaticDispatches,
                             reason,
+                        ]
+                    )
+                );
+                return;
+            }
+            if (reason === TASK_PROVIDER_UNAVAILABLE) {
+                // Transient provider failure: queue for the sweep, which spends one
+                // automatic dispatch per re-wake. A non-null reason keeps the
+                // heartbeat off it so the budget is the only path back. At the cap it
+                // is final.
+                await database.transaction(query =>
+                    query(
+                        `UPDATE pdr_ai_v2_vantage_v2_tasks
+                         SET status=CASE WHEN automatic_dispatches<$4 THEN 'queued' ELSE 'failed' END,
+                             reason=$5,claim_token=NULL,lease_until=NULL,version=version+1,
+                             next_dispatch_at=clock_timestamp()+($6::int*interval '1 millisecond')
+                         WHERE id=$1::uuid AND claim_token=$2::uuid AND attempt_id=$3::uuid`,
+                        [
+                            claim.taskId,
+                            claim.claimToken,
+                            claim.attemptId,
+                            VANTAGE_TASK_SWEEP_LIMITS.automaticDispatches,
+                            reason,
+                            VANTAGE_TASK_SWEEP_LIMITS.initialBackoffMs,
                         ]
                     )
                 );

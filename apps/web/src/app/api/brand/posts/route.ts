@@ -118,7 +118,9 @@ export async function GET(request: NextRequest) {
                   )
             : undefined;
         const records = await listBrandPosts({ companyId: auth.ctx.companyId, from, to, statuses });
-        if (await hasDueBrandPosts(auth.ctx.companyId, now)) {
+        // Only someone who may publish sets publishing off; a viewer's page
+        // load does not post as the company.
+        if (auth.ctx.canPublish && (await hasDueBrandPosts(auth.ctx.companyId, now))) {
             const companyId = auth.ctx.companyId;
             after(async () => {
                 try {

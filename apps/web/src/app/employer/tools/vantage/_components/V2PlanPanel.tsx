@@ -44,6 +44,7 @@ const SAFE_REASONS = [
     "task_journal_refused",
     "task_journal_unavailable",
     "task_retrying_automatically",
+    "task_retry_exhausted",
 ] as const;
 
 function textSignature(text: string) {
@@ -192,6 +193,11 @@ export function V2PlanPanel({
                 } catch (refreshCause) {
                     if (!requireRegeneration(refreshCause)) setError(t("refreshFailed"));
                 }
+            } else if (
+                cause instanceof VantageApiError &&
+                cause.message === "plan_decomposition_empty"
+            ) {
+                setError(t("noTasksProposed"));
             } else if (cause instanceof VantageApiError && cause.status === 503 && plan) {
                 setRefreshRequired(true);
                 setError(t("temporarilyUnavailable"));

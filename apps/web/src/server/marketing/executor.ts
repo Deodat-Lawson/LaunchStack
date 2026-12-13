@@ -22,8 +22,12 @@ import { runMarketingPipeline } from "@launchstack/pipelines/marketing";
 import {
     appendMarketingRunEvents,
     claimMarketingRun,
+    failAbandonedMarketingRun,
+    failUnclaimedMarketingRun,
     finishMarketingRun,
+    getMarketingRun,
     heartbeatMarketingRun,
+    listAbandonedMarketingRuns,
     requeueMarketingRun,
     saveMarketingRunCheckpoint,
     type MarketingRunEvent,
@@ -167,15 +171,28 @@ export async function driveMarketingRun(
     }
 }
 
-/** Hand a new run to the executor. */
+/**
+ * Hand a new run to the executor. On the worker, a start event that cannot be
+ * sent fails the run before the error goes back to the caller: the person is
+ * told it did not start, and no queued row is left that nothing will run.
+ */
 export async function dispatchMarketingRun(
     run: Pick<MarketingRunRecord, "id" | "companyId">
 ): Promise<void> {
     if (readMarketingExecutor() === "worker") {
-        await inngest.send({
-            name: "marketing/run.requested",
-            data: { runId: run.id, companyId: run.companyId.toString() },
-        });
+        try {
+            await inngest.send({
+                name: "marketing/run.requested",
+                data: { runId: run.id, companyId: run.companyId.toString() },
+            });
+        } catch (error) {
+            // If this write fails too, the reconciler re-sends the run later.
+            await failUnclaimedMarketingRun(run.id, runFailureEnglish("runFailed")).catch(
+                (failError: unknown) =>
+                    console.error("[marketing-run] could not fail an unsent run:", failError)
+            );
+            throw error;
+        }
         return;
     }
     after(async () => {
@@ -215,4 +232,92 @@ export function resumeIfStalled(
         }
     });
     return true;
+}
+
+/**
+ * When another executor's hold on a run lapses, for a worker attempt that was
+ * "skipped": an ISO time to try again at, or null when there is nothing to
+ * wait for (the run finished, or is gone). Most often the holder is this same
+ * Inngest function's previous attempt, whose worker died mid-pipeline; its
+ * claim reads as live until the heartbeat is STALE_MS old.
+ */
+export async function marketingRunRetryAt(
+    runId: string,
+    companyId: bigint,
+    now = new Date()
+): Promise<string | null> {
+    const run = await getMarketingRun(runId, companyId);
+    if (!run) return null;
+    if (run.status === "queued") return now.toISOString();
+    if (run.status !== "running") return null;
+    const lapses = (run.heartbeatAt?.getTime() ?? 0) + STALE_MS + 5_000;
+    return new Date(Math.max(lapses, now.getTime())).toISOString();
+}
+
+/**
+ * A worker run with no sign of life for this long is taken up by the
+ * reconciler. Longer than STALE_MS plus Inngest's retry backoff, so the
+ * function's own retries get there first.
+ */
+export const RECONCILE_AFTER_MS = 10 * 60_000;
+
+export interface ReconcileDeps {
+    now: () => Date;
+    send: (event: {
+        id: string;
+        name: "marketing/run.requested";
+        data: { runId: string; companyId: string };
+    }) => Promise<unknown>;
+}
+
+const defaultReconcileDeps: ReconcileDeps = {
+    now: () => new Date(),
+    send: event => inngest.send(event),
+};
+
+/**
+ * The worker's backstop for runs nothing will finish: an executor that died
+ * after every Inngest retry was spent or skipped, or a start event that was
+ * never delivered. A run with attempts left is sent to the executor again
+ * (it resumes from its checkpoints); one out of attempts is failed, so the
+ * screen stops waiting. A no-op unless the post writer runs on the worker:
+ * inline runs are resumed by the screen's poll.
+ */
+export async function reconcileMarketingRuns(
+    deps: ReconcileDeps = defaultReconcileDeps,
+    env: Record<string, string | undefined> = process.env
+): Promise<{ resent: number; failed: number }> {
+    if (readMarketingExecutor(env) !== "worker") return { resent: 0, failed: 0 };
+    const now = deps.now();
+    const staleBefore = new Date(now.getTime() - RECONCILE_AFTER_MS);
+    let resent = 0;
+    let failed = 0;
+    for (const run of await listAbandonedMarketingRuns(staleBefore)) {
+        if (run.attempts >= MAX_ATTEMPTS) {
+            if (
+                await failAbandonedMarketingRun(
+                    run.id,
+                    staleBefore,
+                    runFailureEnglish("runFailed"),
+                    now
+                )
+            ) {
+                failed++;
+            }
+            continue;
+        }
+        try {
+            // One re-send per attempt count: Inngest drops a repeated event id,
+            // and the claim that follows bumps the count for the next one.
+            await deps.send({
+                id: `marketing-run-reconcile-${run.id}-${run.attempts}`,
+                name: "marketing/run.requested",
+                data: { runId: run.id, companyId: run.companyId.toString() },
+            });
+            resent++;
+        } catch (error) {
+            console.warn(`[marketing-run] reconciler could not re-send ${run.id}:`, error);
+        }
+    }
+    return { resent, failed };
 }

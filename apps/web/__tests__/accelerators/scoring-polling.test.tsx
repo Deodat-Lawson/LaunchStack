@@ -44,6 +44,7 @@ it("keeps Score busy when the tab wakes during a poll and unlocks it once the ru
         programs: [],
         profileReady: true,
         canEdit: true,
+        activeRun: null,
         details: {},
     });
     jest.spyOn(acceleratorsApi, "match").mockResolvedValue({ run: running });

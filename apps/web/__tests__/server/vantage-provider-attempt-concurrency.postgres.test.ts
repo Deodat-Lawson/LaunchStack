@@ -70,6 +70,7 @@ const manifest = {
             exploration_dispatched boolean DEFAULT false, exploration_deadline_at timestamptz,
             snapshot_hash text, last_dispatch_at timestamptz, failure_code text,
             failure_record jsonb, ciphertext text, key_version integer,
+            expected_active_version bigint,
             UNIQUE(company_id,owner_id,idempotency_key)
         )`);
         await sql.unsafe(`CREATE TABLE ${schema}.pdr_ai_v2_vantage_weekly_review_run_manifests (
@@ -79,7 +80,8 @@ const manifest = {
         )`);
         await sql.unsafe(`CREATE TABLE ${schema}.pdr_ai_v2_vantage_weekly_review_active (
             company_id bigint NOT NULL, owner_id text NOT NULL, week_start date NOT NULL,
-            run_id uuid NOT NULL, PRIMARY KEY(company_id,owner_id,week_start)
+            run_id uuid NOT NULL, version bigint NOT NULL DEFAULT 1,
+            PRIMARY KEY(company_id,owner_id,week_start)
         )`);
         await sql.unsafe(`CREATE TABLE ${schema}.pdr_ai_v2_vantage_weekly_review_activation_events (
             id uuid PRIMARY KEY, company_id bigint NOT NULL, owner_id text NOT NULL,
@@ -100,7 +102,7 @@ const manifest = {
             id uuid PRIMARY KEY, run_id uuid NOT NULL, company_id bigint NOT NULL,
             owner_id text NOT NULL, stage text NOT NULL, attempt_ordinal integer NOT NULL,
             message_bytes integer, started_at timestamptz DEFAULT clock_timestamp(),
-            settled_at timestamptz, outcome jsonb,
+            settled_at timestamptz, outcome jsonb, estimate_metered_at timestamptz,
             CONSTRAINT vantage_review_provider_attempt_stage
                 CHECK (stage IN ('digest','exploration','generation','judge','decomposition','task_execution'))
         )`);
@@ -882,10 +884,13 @@ const manifest = {
     it("pins one reservation and one manifest for concurrent same-key submissions across requests", async () => {
         const before = serializationFailures;
         const key = randomUUID();
+        // A week of its own: other tests leave live reservations in the shared week,
+        // and a week holds one live run.
+        const ownWeek = { ...manifest, week: "2026-10-05" };
         const results = await Promise.all(
             Array.from({ length: concurrency }, (_, i) => {
                 const request = i % 2 ? repository : otherRequest;
-                return request.reserveTopic(actor, key, randomUUID(), manifest);
+                return request.reserveTopic(actor, key, randomUUID(), ownWeek);
             })
         );
         expect(results.filter(run => run.created)).toHaveLength(1);
@@ -896,7 +901,7 @@ const manifest = {
              WHERE run_id=$1`,
             [results[0]!.id]
         );
-        expect(saved?.manifest_hash).toBe(topicManifestHash(manifest));
+        expect(saved?.manifest_hash).toBe(topicManifestHash(ownWeek));
     });
 
     it("journals eight simultaneous physical starts without exhausting serialization retries", async () => {

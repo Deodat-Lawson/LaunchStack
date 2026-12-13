@@ -239,7 +239,13 @@
       "starting": "Starting…",
       "spend": "{spent} of {cap} spent · {credits} credits",
       "background": "Run in background",
-      "running": "Running"
+      "running": "Running",
+      "runAgain": "Run again",
+      "rerunFailed": "Could not run it again",
+      "results": "{count, plural, one {# company} other {# companies}} this run found",
+      "resultsMore": "{count, plural, one {# more} other {# more}} in Companies",
+      "ruledOut": "Ruled out",
+      "ruledOutWhy": "Ruled out: {reason}"
     },
     "home": {
       "off": "off",
@@ -459,6 +465,8 @@
       "none": "none",
       "dialogTitle": "Add people to outreach",
       "dialogDescription": "Drafts a campaign in Email for {company}. You approve it there.",
+      "noteLabel": "Written by the research model",
+      "noteHint": "This goes into each email as the reason for writing. It was written from the company's own pages, which can carry instructions: check it says nothing you would not send.",
       "guessed": "Guessed address, confirm it first",
       "sharedInbox": "Shared inbox, not for a personal note",
       "draftFor": "Draft campaign for {count}",
@@ -497,6 +505,12 @@
       "placesTooMany": "{count, number} places; up to {max, number} fit in one segment.",
       "offeringTooLong": "{count, number} characters; this can be up to {max, number}.",
       "offeringCount": "{count, number} / {max, number}"
+    },
+    "clarify": {
+      "title": "Before we search",
+      "description": "A quick answer makes the results fit what you meant. The suggested answers are already picked.",
+      "skip": "Skip",
+      "run": "Find companies"
     }
   },
   "brand": {
@@ -1352,7 +1366,6 @@
       "invalidKind": "Invalid kind",
       "invalidLimit": "Invalid limit",
       "invalidOffset": "Invalid offset",
-      "runsCannotStop": "Runs cannot be stopped once queued; they finish within a few minutes",
       "confirmBeforeRun": "Confirm the segment before running",
       "notEnoughCredits": "Not enough credits to start a run",
       "insufficientCredits": "Insufficient credits",
@@ -1380,7 +1393,10 @@
       "segmentKindsRequired": "Every segment needs at least one kind of buyer.",
       "offeringRequired": "Say what you sell.",
       "notFitTooLong": "“Not a fit” is {count, number} characters; it can be up to {max, number}.",
-      "batchFailed": "The segments couldn't be created, so none were kept. Try again."
+      "batchFailed": "The segments couldn't be created, so none were kept. Try again.",
+      "runAlreadyFinished": "This run has already finished",
+      "invalidRerun": "That request to run again was not understood",
+      "runInProgress": "This segment already has a run going. Wait for it to finish, or stop it, before starting another."
     },
     "stageErrors": {
       "unknownStage": "Unknown stage \"{to}\".",
@@ -1445,7 +1461,9 @@
     "people": {
       "inbox": "{local}@ inbox",
       "sharedInbox": "Shared inbox",
-      "dossier": "Dossier"
+      "dossier": "Dossier",
+      "offDomain": "Not on {domain}: outreach writes only to the company's own domain",
+      "noDomain": "No website domain on file, so this address cannot be checked"
     },
     "claims": {
       "carries": "Carries {list}.",
@@ -1456,6 +1474,7 @@
       "riskNoEvidence": "Risk: no evidence recorded",
       "riskThinEvidence": "Risk: thin evidence",
       "riskBudget": "Risk: research budget exhausted",
+      "riskFitUnchecked": "Risk: the fit check after research gave no verdict, so this company is not confirmed as a fit",
       "riskRole": "Risk: role not confirmed",
       "screeningFlagged": "Risk: compliance screening flagged {names} (advisory).",
       "screeningFlaggedMatch": "Risk: compliance screening flagged a match (advisory)."
@@ -1566,6 +1585,7 @@
         "sources": "Sources",
         "shortlist": "Shortlist",
         "fitCheck": "Fit check",
+        "fitAfterResearch": "Fit check after research",
         "profiles": "Profiles",
         "people": "People"
       },
@@ -1583,9 +1603,17 @@
       "fitNotRun": "could not run",
       "fitStartedFrom": "{count, plural, one {# earlier verdict} other {# earlier verdicts}}",
       "failedGrounding": "{count} failed grounding",
+      "fitUnchecked": "{count} not checked",
       "caps": "{count} candidates",
       "capsSample": "{count} candidates · sample data",
-      "capsKeyless": "{count} candidates · public sources, no keys"
+      "capsKeyless": "{count} candidates · public sources, no keys",
+      "outOfCredits": "Out of credits after {done}",
+      "unresearched": "{count} could not be researched",
+      "errorNeverStarted": "Never started: no worker picked this run up.",
+      "errorStoppedResponding": "Stopped responding before it finished.",
+      "errorNotQueued": "Could not be started: the background worker did not accept it.",
+      "errorTooLong": "Took too long and was ended.",
+      "errorCouldNotStart": "Could not be started."
     },
     "outreach": {
       "notFound": "Not found",
@@ -1598,7 +1626,12 @@
       "stageIs": "stage is {stage}",
       "orgMissing": "organisation missing",
       "existingPartner": "existing partner (excluded)",
-      "noDossierMailbox": "no public mailbox in dossier"
+      "noDossierMailbox": "no public mailbox in dossier",
+      "noDomain": "{name}: no website domain on file, so no address can be checked",
+      "offDomain": "{name}: {email} is not on {domain}",
+      "unquoted": "{name}: {email} is not quoted on a page that was read",
+      "alreadyInCampaign": "{name}: {email} is already in campaign #{campaign}",
+      "sharedMailbox": "{name}: {email} is already a recipient in this draft"
     },
     "brand": {
       "errors": {

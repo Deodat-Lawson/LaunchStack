@@ -14,6 +14,7 @@
  * reader's language.
  */
 import type { PartnerListItem } from "@launchstack/pipelines/distribution/db";
+import { isOnOrgDomain } from "@launchstack/pipelines/distribution/outreach-mailbox";
 import {
     ALLOWED_TRANSITIONS,
     IN_MOTION_STAGES,
@@ -23,6 +24,7 @@ import {
 import {
     MAX_CUSTOMER_DOMAINS,
     RELATIONSHIP_STAGES,
+    RUN_ERRORS,
     RUN_STATUSES,
     SOURCE_IDS,
     TERMINAL_STAGES,
@@ -34,6 +36,7 @@ import {
     type RelationshipStage,
     type RunRecord,
     type RunSummary,
+    type RunResultRecord,
     type SourceCount,
 } from "@launchstack/pipelines/distribution/types";
 import { normalizeDomain } from "@launchstack/tools/org-resolver";
@@ -52,6 +55,7 @@ import type {
     FoundVia,
     PersonRow,
     RunDto,
+    RunResultDto,
     RunStep,
     SalesStage,
     SegmentDto,
@@ -334,6 +338,8 @@ const RISK_COPY: Record<string, Copy> = {
     "thin evidence": copy("growth.server.claims.riskThinEvidence"),
     "research budget exhausted": copy("growth.server.claims.riskBudget"),
     "role not confirmed": copy("growth.server.claims.riskRole"),
+    // FIT_NOT_CHECKED_FLAG in the pipeline's run.ts.
+    "fit not checked after research": copy("growth.server.claims.riskFitUnchecked"),
 };
 
 function riskCopy(flag: string): Copy {
@@ -462,6 +468,15 @@ export function contactPeople(
         .map(({ c, i }) => {
             const email = c.value.trim();
             const local = email.split("@")[0]!;
+            // Outreach writes only to the company's own domain (a page can
+            // tell the research model to record someone else's mailbox), so
+            // an address elsewhere is shown, flagged, and not selectable.
+            const offDomain = !blockedReason && !isOnOrgDomain(email, org.domain);
+            const offDomainCopy = offDomain
+                ? org.domain
+                    ? copy("growth.server.people.offDomain", { domain: org.domain })
+                    : copy("growth.server.people.noDomain")
+                : null;
             const generic = GENERIC_LOCAL.test(local);
             const inbox = local.toLowerCase();
             const name = generic ? `${inbox}@ inbox` : local.replace(/[._-]+/g, " ");
@@ -477,11 +492,15 @@ export function contactPeople(
                 emailStatus: generic ? "generic" : "found",
                 source: "Dossier",
                 sourceUrl: null,
-                blockedReason,
+                blockedReason: offDomain
+                    ? org.domain
+                        ? `Not on ${org.domain}`
+                        : "No website domain on file"
+                    : blockedReason,
                 nameCopy: generic ? copy("growth.server.people.inbox", { local: inbox }) : null,
                 titleCopy: generic ? copy("growth.server.people.sharedInbox") : null,
                 sourceCopy: copy("growth.server.people.dossier"),
-                blockedReasonCopy: blockedReason ? blockedReasonCopy : null,
+                blockedReasonCopy: offDomainCopy ?? (blockedReason ? blockedReasonCopy : null),
             } satisfies PersonRow;
         });
 }
@@ -616,6 +635,7 @@ export function toCompanyDetail(
             ? `${item.org.name} — dossier`
             : null,
         profiledAt: iso(item.org.lastEnrichedAt),
+        outreachNote: item.relationship.dossier?.summary ?? null,
     };
 }
 
@@ -1161,6 +1181,17 @@ export interface RunProgress {
     shortlisted: number;
 }
 
+export function toRunResultDto(result: RunResultRecord): RunResultDto {
+    return {
+        companyId: result.relationshipId,
+        name: result.orgName,
+        domain: result.domain,
+        fit: result.fitScore,
+        ruledOut: result.ruledOut,
+        why: result.rationale,
+    };
+}
+
 export function toRunDto(run: RunRecord, progress: RunProgress | null = null): RunDto {
     const summary = run.summary;
     const sourceChildren: RunStep[] = (
@@ -1301,13 +1332,32 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
         {
             id: "profiles",
             label: "Profiles",
+            // Profiled companies the fit check after research gave no verdict
+            // on: on the list, but not confirmed as a fit.
+            ...(summary?.fitUncheckedAfterResearch
+                ? {
+                      children: [
+                          {
+                              id: "fit-after-research",
+                              label: "Fit check after research",
+                              detail: `${summary.fitUncheckedAfterResearch} not checked`,
+                              status: "failed" as const,
+                              right: null,
+                              labelCopy: stepLabel("fitAfterResearch"),
+                              detailCopy: copy("growth.server.runs.fitUnchecked", {
+                                  count: n(summary.fitUncheckedAfterResearch),
+                              }),
+                          },
+                      ],
+                  }
+                : {}),
             detail: summary
                 ? `${summary.enriched} of ${summary.shortlisted}`
                 : progress
                   ? `${progress.profiled} of ${progress.shortlisted}`
                   : `0 of ${profileTotal}`,
             status: statusOf(run, "enriching", "completed"),
-            right: summary?.gateRejections ? `${summary.gateRejections} failed grounding` : null,
+            right: profilesNote(run, summary)?.text ?? null,
             labelCopy: stepLabel("profiles"),
             detailCopy: copy(
                 "growth.server.runs.profilesOf",
@@ -1317,9 +1367,7 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
                       ? { done: n(progress.profiled), total: n(progress.shortlisted) }
                       : { done: "0", total: n(profileTotal) }
             ),
-            rightCopy: summary?.gateRejections
-                ? copy("growth.server.runs.failedGrounding", { count: n(summary.gateRejections) })
-                : null,
+            rightCopy: profilesNote(run, summary)?.copy ?? null,
         },
         {
             id: "people",
@@ -1345,9 +1393,11 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
                 ? "completed"
                 : run.status === "failed"
                   ? "failed"
-                  : run.status === "queued"
-                    ? "queued"
-                    : "running",
+                  : run.status === "stopped"
+                    ? "stopped"
+                    : run.status === "queued"
+                      ? "queued"
+                      : "running",
         startedAt: startedAt.toISOString(),
         completedAt: iso(run.completedAt),
         steps,
@@ -1372,7 +1422,59 @@ export function toRunDto(run: RunRecord, progress: RunProgress | null = null): R
               }
             : null,
         errorMessage: run.errorMessage,
+        errorCopy: runErrorCopy(run.errorMessage),
     };
+}
+
+/**
+ * The note beside "Profiles": why the run stopped short (out of credits),
+ * else the companies that could not be researched, else those whose research
+ * failed grounding. One note: the row is one line.
+ */
+function profilesNote(
+    run: RunRecord,
+    summary: RunSummary | null
+): { text: string; copy: Copy } | null {
+    if (run.endReason === "out_of_credits") {
+        const done = String(summary?.enriched ?? 0);
+        return {
+            text: `Out of credits after ${done}`,
+            copy: copy("growth.server.runs.outOfCredits", { done }),
+        };
+    }
+    if (summary?.unresearched) {
+        const count = String(summary.unresearched);
+        return {
+            text: `${count} could not be researched`,
+            copy: copy("growth.server.runs.unresearched", { count }),
+        };
+    }
+    if (summary?.gateRejections) {
+        const count = String(summary.gateRejections);
+        return {
+            text: `${count} failed grounding`,
+            copy: copy("growth.server.runs.failedGrounding", { count }),
+        };
+    }
+    return null;
+}
+
+/** The reader's-language version of an error the host wrote on the row (`RUN_ERRORS`). */
+function runErrorCopy(message: string | null): Copy | undefined {
+    switch (message) {
+        case RUN_ERRORS.neverStarted:
+            return copy("growth.server.runs.errorNeverStarted");
+        case RUN_ERRORS.stoppedResponding:
+            return copy("growth.server.runs.errorStoppedResponding");
+        case RUN_ERRORS.notQueued:
+            return copy("growth.server.runs.errorNotQueued");
+        case RUN_ERRORS.tooLong:
+            return copy("growth.server.runs.errorTooLong");
+        case RUN_ERRORS.couldNotStart:
+            return copy("growth.server.runs.errorCouldNotStart");
+        default:
+            return undefined;
+    }
 }
 
 export function latestCompleted(runs: RunRecord[]): RunRecord | null {

@@ -240,6 +240,8 @@ describe("runs", () => {
         createdAt: new Date("2026-09-17T09:00:00Z"),
         startedAt: new Date("2026-09-17T09:00:00Z"),
         completedAt: null,
+        input: null,
+        endReason: null,
         ...over,
     });
 
@@ -522,6 +524,35 @@ describe("runs", () => {
         const never = row(0, 0);
         expect([never.detail, never.status]).toEqual(["could not run", "failed"]);
         expect(never.detailCopy).toEqual({ key: "growth.server.runs.fitNotRun" });
+    });
+
+    it("says under Profiles how many companies research's fit check gave no verdict on", () => {
+        const profiles = (fitUncheckedAfterResearch?: number) =>
+            toRunDto(
+                run({
+                    status: "completed",
+                    summary: {
+                        ...summary,
+                        ...(fitUncheckedAfterResearch ? { fitUncheckedAfterResearch } : {}),
+                    },
+                })
+            ).steps.find(s => s.id === "profiles")!;
+
+        // Every company checked, and every run from before it was counted: no row.
+        expect(profiles().children).toBeUndefined();
+
+        const [row] = profiles(2).children!;
+        expect([row!.id, row!.label, row!.detail, row!.status]).toEqual([
+            "fit-after-research",
+            "Fit check after research",
+            "2 not checked",
+            "failed",
+        ]);
+        expect(row!.labelCopy).toEqual({ key: "growth.server.runs.steps.fitAfterResearch" });
+        expect(row!.detailCopy).toEqual({
+            key: "growth.server.runs.fitUnchecked",
+            values: { count: "2" },
+        });
     });
 
     it("lists every source, lookalikes included, before a run has a summary", () => {

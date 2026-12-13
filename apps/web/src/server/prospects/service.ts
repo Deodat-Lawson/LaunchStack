@@ -23,6 +23,7 @@ import {
     listExclusions,
     listPartners,
     listPrograms,
+    failStaleRuns,
     listRuns,
     transitionStage,
     updateProgram,
@@ -33,7 +34,10 @@ import {
     ALLOWED_TRANSITIONS,
     StageTransitionError,
 } from "@launchstack/pipelines/distribution/stages";
-import { MAX_CUSTOMER_DOMAINS } from "@launchstack/pipelines/distribution/types";
+import {
+    FINISHED_RUN_STATUSES,
+    MAX_CUSTOMER_DOMAINS,
+} from "@launchstack/pipelines/distribution/types";
 import { distributionPrograms } from "@launchstack/pipelines/schema";
 import type {
     ProgramInput,
@@ -78,6 +82,10 @@ import { companyMetadata } from "~/server/db/schema";
 import { copy, isCopy, type Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
 import { segmentLimitProblems } from "~/lib/prospects/segment-limits";
+import {
+    pickOutreachMailbox,
+    withoutAlreadyContacted,
+} from "~/server/prospects/outreach-recipients";
 
 import {
     FIT_THRESHOLD,
@@ -909,13 +917,13 @@ export async function listPeople(
 
 // ── Outreach ──────────────────────────────────────────────────────────────
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /**
  * One campaign in the email vertical for the selected companies; recipients
- * are the public mailboxes in each dossier. Nothing is sent from here: the
- * email vertical's approval gate owns dispatch. Same four exclusions as the
- * Distribution outreach route.
+ * are the public mailboxes in each dossier that are on the company's own
+ * domain and quoted on a page that was read, and that no other campaign has
+ * sent to or still holds (`pickOutreachMailbox`, `withoutAlreadyContacted`).
+ * Nothing is sent from here: the email vertical's approval gate owns
+ * dispatch. Same exclusions as the Distribution outreach route.
  */
 export async function draftOutreach(
     ctx: ProspectsCtx,
@@ -932,6 +940,12 @@ export async function draftOutreach(
 
     const recipients: Recipient[] = [];
     const included: string[] = [];
+    const picks: Array<{
+        relationshipId: string;
+        email: string;
+        name: string;
+        recipient: Recipient;
+    }> = [];
     const skipped: OutreachResult["skipped"] = [];
     const skip = (personId: string, reasonCopy: Copy) =>
         skipped.push({ personId, reason: englishCopy(reasonCopy), reasonCopy });
@@ -969,30 +983,32 @@ export async function draftOutreach(
             skip(relationshipId, copy("growth.server.outreach.excluded", { name: org.name }));
             continue;
         }
-        const emails = (relationship.dossier?.contactChannels ?? [])
-            .map(c => c.value.trim())
-            .filter(v => EMAIL.test(v))
-            .filter(
-                v =>
-                    !org.domain ||
-                    v.toLowerCase().endsWith(`@${org.domain}`) ||
-                    /^(info|sales|hello|contact|office|purchasing|einkauf|import)@/i.test(v)
-            );
-        if (emails.length === 0) {
-            skip(relationshipId, copy("growth.server.outreach.noMailbox", { name: org.name }));
+        const mailbox = await pickOutreachMailbox(ctx.companyId, relationship, org);
+        if (!mailbox.ok) {
+            skip(relationshipId, mailbox.reasonCopy);
             continue;
         }
-        recipients.push({
-            email: emails[0]!,
-            name: null,
-            company: org.name,
-            contextNotes: relationship.dossier?.summary ?? null,
-            vars: {
-                partner_kind: relationship.kind,
-                territory: relationship.territory?.country ?? "",
+        picks.push({
+            relationshipId,
+            email: mailbox.email,
+            name: org.name,
+            recipient: {
+                email: mailbox.email,
+                name: null,
+                company: org.name,
+                contextNotes: relationship.dossier?.summary ?? null,
+                vars: {
+                    partner_kind: relationship.kind,
+                    territory: relationship.territory?.country ?? "",
+                },
             },
         });
-        included.push(relationshipId);
+    }
+    const free = await withoutAlreadyContacted(ctx.companyId, picks);
+    for (const { pick, reasonCopy } of free.dropped) skip(pick.relationshipId, reasonCopy);
+    for (const pick of free.keep) {
+        recipients.push(pick.recipient);
+        included.push(pick.relationshipId);
     }
     if (!program || recipients.length === 0)
         throw new ProspectsError(copy("growth.server.errors.noneContactable"), 409, {
@@ -1033,7 +1049,15 @@ export async function draftOutreach(
 export async function runProgress(ctx: ProspectsCtx, run: RunRecord): Promise<RunProgress | null> {
     // Despite its name, the run row's list holds the shortlist's relationship ids.
     const shortlist = new Set(run.candidateOrgIds ?? []);
-    if (run.summary || run.status === "failed" || shortlist.size === 0) return null;
+    // A finished run (completed, failed, stopped) has nothing in progress: a
+    // stopped worker run has no summary, and must not cost a partners query
+    // on every poll.
+    if (
+        run.summary ||
+        (FINISHED_RUN_STATUSES as readonly string[]).includes(run.status) ||
+        shortlist.size === 0
+    )
+        return null;
     const since = (run.startedAt ?? run.createdAt).getTime();
     const items = await listPartners(ctx.companyId, { programId: run.programId, limit: 500 });
     const profiled = items.filter(
@@ -1045,7 +1069,30 @@ export async function runProgress(ctx: ProspectsCtx, run: RunRecord): Promise<Ru
     return { profiled, shortlisted: shortlist.size };
 }
 
+const STALE_CHECK_EVERY_MS = 60_000;
+const STALE_CHECK_WORKSPACES_MAX = 1_000;
+const staleCheckedAt = new Map<string, number>();
+
+/**
+ * `failStaleRuns`, at most once a minute per workspace: listing is polled
+ * every 2s. Per server instance, so best-effort where there are several;
+ * the check is idempotent, so a repeat only costs one cheap query.
+ */
+export async function endStaleRunsNowAndThen(companyId: bigint): Promise<void> {
+    const key = companyId.toString();
+    const now = Date.now();
+    if (now - (staleCheckedAt.get(key) ?? 0) < STALE_CHECK_EVERY_MS) return;
+    staleCheckedAt.delete(key);
+    staleCheckedAt.set(key, now);
+    if (staleCheckedAt.size > STALE_CHECK_WORKSPACES_MAX)
+        staleCheckedAt.delete(staleCheckedAt.keys().next().value!);
+    await failStaleRuns(companyId);
+}
+
 export async function listRunDtos(ctx: ProspectsCtx, programId: string): Promise<RunDto[]> {
+    // Listing is when a dead run is noticed; the runs list is polled too, so
+    // at most once a minute per workspace (per server).
+    await endStaleRunsNowAndThen(ctx.companyId);
     const runs = await listRuns(ctx.companyId, { programId, limit: 50 });
     return Promise.all(runs.map(async run => toRunDto(run, await runProgress(ctx, run))));
 }

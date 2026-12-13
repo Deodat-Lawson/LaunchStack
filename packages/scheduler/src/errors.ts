@@ -73,3 +73,40 @@ export class WorkflowError extends Error {
         if (options.cause !== undefined) (this as { cause?: unknown }).cause = options.cause;
     }
 }
+
+/**
+ * The codes a run or a child ends with when its model is to blame, kept
+ * apart so a reader can tell "the provider could not be reached" from "the
+ * provider answered, and the answer could not be used".
+ */
+export const PROVIDER_UNAVAILABLE = "provider_unavailable";
+export const OUTPUT_INVALID = "output_invalid";
+
+/**
+ * Thrown by a workflow's own code when the model provider could not be
+ * reached or kept failing (a timeout, a 5xx, a rate limit). It is worth
+ * another attempt by default: the step is tried again while it has attempts
+ * left, and the last one ends with `provider_unavailable`. Pass
+ * `retryable: false` to end at once.
+ */
+export class ProviderUnavailableError extends WorkflowError {
+    constructor(message: string, options: { retryable?: boolean; cause?: unknown } = {}) {
+        super(PROVIDER_UNAVAILABLE, message, {
+            retryable: options.retryable ?? true,
+            cause: options.cause,
+        });
+        this.name = "ProviderUnavailableError";
+    }
+}
+
+/**
+ * Thrown by a workflow's own code when the model answered but what it
+ * returned cannot be used (malformed, off-schema, refused). Final: asking the
+ * same thing again is a new bill for the same answer.
+ */
+export class OutputInvalidError extends WorkflowError {
+    constructor(message: string, options: { cause?: unknown } = {}) {
+        super(OUTPUT_INVALID, message, { retryable: false, cause: options.cause });
+        this.name = "OutputInvalidError";
+    }
+}

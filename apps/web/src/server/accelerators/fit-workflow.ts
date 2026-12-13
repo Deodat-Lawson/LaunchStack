@@ -3,10 +3,14 @@
  * click, run by the worker. Every phase is code; the model is called only by the
  * grading inside each child.
  *
- *   plan        checks the member and the profile, then splits the chosen Programs
+ *   plan        checks the member and the profile, embeds the profile once when
+ *               several batches would need it, then splits the chosen Programs
  *               into batches of SCORING_BATCH_SIZE, one child task each.
- *   runChild    grades one batch and saves that batch's results.
+ *   runChild    grades one batch and saves each Program's result as it arrives.
  *   synthesize  counts what was scored and closes the run.
+ *
+ * Each batch saves with its run's start as `checkedAt`; the upsert keeps a row a
+ * newer run saved, so a slow, older batch never overwrites newer grades.
  *
  * Every phase re-resolves the job's creator: a member who lost access (or the
  * permission to edit) stops the run. Children that have not started grading fail
@@ -16,8 +20,11 @@
  *
  * Model usage is recorded the scheduler's way for every run: under the job's
  * creator, as feature `proposals` (`usageFeature`, see server/scheduler/usage.ts).
- * Scoring is deliberately not gated by the creator's AI allowance (the scheduler
- * enforces it only in `plan`, which calls no model) nor charged credits.
+ * Scoring is gated by the creator's AI allowance (review finding A4): the Score
+ * route refuses a person at their allowance with a 429, and `spendsModel` makes
+ * the scheduler resolve a model in `plan`, where the allowance is enforced, so a
+ * refused run ends there instead of spending in its children, which run
+ * unenforced. It is not charged credits.
  */
 import { z } from "zod";
 
@@ -35,10 +42,18 @@ import {
 import { createProposalPorts } from "~/server/proposals/ports";
 
 import { AcceleratorAccessError, companySharedScope, resolveAcceleratorMember } from "./access";
+import { warmProfileVector } from "./portfolio-evidence";
 import { scoreProgramBatch, scoringBatches, validateProgramIds, type BatchScore } from "./run";
 
 export const FIT_SCORE_SUBAPP = "accelerators";
 export const FIT_SCORE_WORKFLOW = "fit-score";
+
+/**
+ * Someone clicked Score and is watching: a run no worker claims by then ends as
+ * never started (after one re-dispatch at the scheduler's 10 minutes), freeing
+ * the company's Score instead of holding it for the scheduler's day-long expiry.
+ */
+export const FIT_SCORE_QUEUED_EXPIRY_MS = 20 * 60_000;
 
 /** Batches per run; MAX_PROGRAMS_PER_RUN / SCORING_BATCH_SIZE is 10. */
 const MAX_BATCHES = 12;
@@ -49,16 +64,17 @@ export const FitScoreInputSchema = z
     })
     .strict();
 
+/**
+ * One child's stored outcome. Children recorded before `scores`, `unavailable`
+ * and `removed` existed read with them empty.
+ */
 export const BatchScoreSchema = z
     .object({
-        // Stored outcomes from before run progress was added contain only the IDs.
-        scored: z.union([
-            z.array(
-                z.object({ programId: z.string(), score: z.number().min(0).max(100).nullable() })
-            ),
-            z.array(z.string()),
-        ]),
+        scored: z.array(z.string()),
+        scores: z.record(z.string(), z.number().min(0).max(100).nullable()).default({}),
         notAssessed: z.array(z.string()),
+        unavailable: z.array(z.string()).default([]),
+        removed: z.array(z.string()).default([]),
     })
     .strict();
 
@@ -97,6 +113,11 @@ export const fitScoreWorkflow = defineWorkflow({
     version: "1",
     description: "Grades the chosen accelerator Programs against the company-shared profile.",
     usageFeature: "proposals",
+    // Every phase is code, but each child calls the grading model: the plan step
+    // asks for a model on their behalf, so a person at their AI allowance is
+    // refused before any batch spends.
+    spendsModel: true,
+    queuedExpiryMs: FIT_SCORE_QUEUED_EXPIRY_MS,
     inputSchema: FitScoreInputSchema,
     maxChildren: MAX_BATCHES,
     plan: context =>
@@ -120,6 +141,8 @@ export const fitScoreWorkflow = defineWorkflow({
                 new Set(catalogue.map(({ program }) => program.id))
             );
             const batches = scoringBatches(ids);
+            // Once here, rather than once in each batch running beside the others.
+            if (batches.length > 1) await warmProfileVector(context.companyId, profile, ids);
             return {
                 kind: "delegate",
                 tasks: batches.map((batch, index) => ({
@@ -150,12 +173,21 @@ export const fitScoreWorkflow = defineWorkflow({
             const { programIds } = FitScoreInputSchema.parse(context.input);
             let scored = 0;
             let notAssessed = 0;
+            let unavailable = 0;
             for (const outcome of outcomes) {
                 if (outcome.status !== "succeeded") continue;
                 const batch = BatchScoreSchema.safeParse(outcome.result);
                 if (!batch.success) continue;
                 scored += batch.data.scored.length;
                 notAssessed += batch.data.notAssessed.length;
+                unavailable += batch.data.unavailable.length;
+            }
+            // The model never answered: an outage, not answers that could not be used.
+            if (scored === 0 && notAssessed === 0 && unavailable > 0) {
+                throw new WorkflowError(
+                    "provider_unavailable",
+                    "The grading model could not be reached; previous results were kept"
+                );
             }
             if (scored === 0) {
                 throw new WorkflowError(

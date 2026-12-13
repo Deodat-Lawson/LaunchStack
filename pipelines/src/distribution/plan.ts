@@ -7,8 +7,9 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { invokeStructured, resolveChatModel } from "@launchstack/llm";
 
+import { clarifiedLine } from "./semantic";
 import { loadPlaybook } from "./skills";
-import type { DiscoveryPlan, PartnerKind, ProgramRecord, Territory } from "./types";
+import type { DiscoveryPlan, PartnerKind, RunProgram, Territory } from "./types";
 import { DiscoveryPlanSchema } from "./types";
 
 export const PLAN_PROMPT_VERSION = "distribution-plan/2026-09-03.1";
@@ -22,7 +23,8 @@ export interface SellerProfile {
 }
 
 export interface PlanInput {
-    program: ProgramRecord;
+    /** The run's program: the frozen segment and any answers given first. */
+    program: RunProgram;
     profile: SellerProfile;
     territories: Territory[];
     partnerKinds: PartnerKind[];
@@ -42,6 +44,7 @@ export function buildCompaniesPlanPrompt(input: PlanInput): string {
         `Industries or kinds: ${program.categories.join(", ") || "(none given)"}`,
         `Places: ${territories.map(territoryLabel).join("; ")}`,
         `Not wanted: ${program.constraints ?? "(none given)"}`,
+        ...(clarifiedLine(program) ? [clarifiedLine(program)] : []),
         `Partner kind to put on every query: ${partnerKinds[0] ?? "distributor"}`,
         "",
         `SOURCES AVAILABLE IN THIS RUN: ${sources.web ? "web search (kind: web)" : "none"}`,
@@ -75,6 +78,7 @@ export function buildPlanPrompt(input: PlanInput): string {
         `Territories: ${territories.map(territoryLabel).join("; ")}`,
         `Partner kinds wanted: ${partnerKinds.join(", ")}`,
         `Constraints: ${program.constraints ?? "(none given)"}`,
+        ...(clarifiedLine(program) ? [clarifiedLine(program)] : []),
         "",
         `SOURCES AVAILABLE IN THIS RUN: ${available || "none"}`,
         "",

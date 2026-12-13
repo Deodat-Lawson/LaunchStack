@@ -34,6 +34,7 @@ import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
+import { useToastClearance } from "~/components/ui/sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
 import { useContextTarget } from "~/components/context-menu";
 import { copyText, readClipboardText } from "~/lib/context-menu";
@@ -1685,6 +1686,9 @@ export function Composer({
         ref.current
             ? ref.current.value.slice(ref.current.selectionStart, ref.current.selectionEnd)
             : "";
+    // A phone toast rises from the bottom; it should not land on the input.
+    const rootRef = useRef<HTMLDivElement>(null);
+    useToastClearance(rootRef);
     const composerTarget = useContextTarget({
         kind: "composer",
         label: t("menuLabel"),
@@ -1846,6 +1850,7 @@ export function Composer({
     return (
         <div
             {...composerTarget}
+            ref={rootRef}
             data-testid="chat-composer"
             className={cn(
                 "bg-panel border-line mx-auto w-full max-w-[760px] rounded-2xl border p-3 shadow-sm transition-colors",

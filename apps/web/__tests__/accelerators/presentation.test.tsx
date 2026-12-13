@@ -200,24 +200,23 @@ function renderRunStatus(locale: "en" | "zh-CN" = "en") {
     );
 }
 
-it("shows the Programs being scored first, then queued ones and finished results", () => {
+it("keeps progress visible and opens searchable program results on demand", () => {
     mockUseAccelerators.mockReturnValue({
         activeRun: scoringRun({}),
         pollError: null,
         resumePolling: jest.fn(),
     });
     renderRunStatus();
-    expect(screen.getByText("Scoring 23 Programs")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "9");
-    expect(screen.getAllByText("2 of 23 Programs done")).not.toHaveLength(0);
+    expect(screen.getByRole("progressbar")).toHaveAccessibleName("2 of 23 Programs done");
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     const current = screen.getByRole("link", { name: "Current Accelerator 0" });
     expect(current).toHaveAttribute(
         "href",
         expect.stringContaining("feature=accelerators&at=%2Fprograms%2Fp-current-0")
     );
     expect(current.closest("li")).toHaveTextContent("Scoring now");
-    expect(screen.queryByRole("link", { name: "Queued Accelerator 0" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "+18 more Programs" }));
     expect(
         screen.getByRole("link", { name: "Queued Accelerator 0" }).closest("li")
     ).toHaveTextContent("Queued");
@@ -226,6 +225,10 @@ it("shows the Programs being scored first, then queued ones and finished results
         screen.getByRole("link", { name: "Failed Accelerator" }).closest("li")
     ).toHaveTextContent("Failed");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "QUEUED accelerator 10" } });
+    expect(screen.getByRole("link")).toHaveAccessibleName("Queued Accelerator 10");
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
 
 it("explains a run stopped by lost access in the reader's Chinese locale", () => {
@@ -247,12 +250,15 @@ it("reports what a run with failed batches still scored", () => {
     mockUseAccelerators.mockReturnValue({
         activeRun: scoringRun({
             status: "partial",
+            programs: 4,
             programProgress: [
                 { programId: "p-scored", name: "Scored Accelerator", state: "scored", score: 72 },
                 { programId: "p-failed", name: "Failed Accelerator", state: "failed", score: null },
+                { programId: "p-other", name: "Other Accelerator", state: "failed", score: null },
+                { programId: "p-missing", name: "No Evidence", state: "not_assessed", score: null },
             ],
-            progress: { done: 2, total: 2 },
-            summary: { scored: 19, notAssessed: 1, unscored: 3 },
+            progress: { done: 4, total: 4 },
+            summary: { scored: 1, notAssessed: 1, unscored: 2 },
             completedAt: "2026-11-02T00:00:01Z",
         }),
         pollError: null,
@@ -262,11 +268,40 @@ it("reports what a run with failed batches still scored", () => {
     expect(screen.getByText("Completed with gaps")).toBeInTheDocument();
     expect(
         screen.getByText(
-            /Scored 19 Programs\. .*1 Program could not be assessed.*3 Programs were not scored/
+            /Scored 1 Program\. .*1 Program could not be assessed.*2 Programs were not scored/
         )
     ).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "3 gaps" }));
+    expect(screen.getByRole("link", { name: "No Evidence" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Failed Accelerator" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Scored Accelerator" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(screen.getByRole("link", { name: "Scored Accelerator" })).toBeInTheDocument();
+});
+
+it("counts saved scores, not stopped programs, when a run is cancelled", () => {
+    mockUseAccelerators.mockReturnValue({
+        activeRun: scoringRun({
+            status: "cancelled",
+            errorCode: "cancelled",
+            programs: 2,
+            progress: { done: 2, total: 2 },
+            programProgress: [
+                { programId: "saved", name: "Saved Program", state: "scored", score: 72 },
+                { programId: "stopped", name: "Stopped Program", state: "failed", score: null },
+            ],
+        }),
+    });
+    renderRunStatus();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("1 / 2 scored")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("img", { name: "72 / 100 fit" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Stopped Program" }).closest("li")).toHaveTextContent(
+        "Not scored"
+    );
 });
 
 describe("dismissing a settled run", () => {

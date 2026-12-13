@@ -245,9 +245,21 @@ export async function simulateAccelerators(
         return startRun(ids, body.rescore === true, now);
     }
 
-    if (head === "runs" && id && method === "GET") {
-        const run = world.runs.get(id);
-        return run ? json({ run: run.view }) : err(404, "Run not found", "run_not_found");
+    if (head === "runs" && id && (method === "GET" || (method === "POST" && third === "cancel"))) {
+        const run = world.runs.get(id)?.view;
+        if (!run) return err(404, "Run not found", "run_not_found");
+        if (method === "POST" && run.status === "running") {
+            run.status = "cancelled";
+            run.errorCode = "cancelled";
+            run.completedAt = iso(now);
+            for (const program of run.programProgress) {
+                if (program.state === "scoring" || program.state === "queued") {
+                    program.state = "failed";
+                }
+            }
+            run.progress.done = run.progress.total;
+        }
+        return json({ run });
     }
 
     if (head === "tracker") {

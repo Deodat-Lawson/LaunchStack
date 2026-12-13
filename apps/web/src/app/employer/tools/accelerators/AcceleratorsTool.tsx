@@ -73,7 +73,9 @@ function AcceleratorsFrame() {
                         className="text-brand inline-flex items-center gap-2 px-2 text-xs"
                     >
                         <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-                        {t("run.programs", { count: activeRun?.programs ?? 0 })}
+                        <span className="@max-sm:sr-only">
+                            {t("run.programs", { count: activeRun?.programs ?? 0 })}
+                        </span>
                     </span>
                 ) : undefined
             }
@@ -126,7 +128,9 @@ function AcceleratorsFrame() {
                         <TrackerProvider>
                             <SelectionProvider>
                                 {!home.canEdit && <Notice>{t("common.readOnly")}</Notice>}
-                                <RunStatus />
+                                <RunStatus
+                                    key={`${activeRun?.id}:${activeRun?.status === "cancelled"}`}
+                                />
                                 {screen.kind === "programs" ? (
                                     <ProgramsScreen />
                                 ) : screen.kind === "program" ? (

@@ -119,8 +119,11 @@ export function SourceScopeEditor({
     const source = sources.find(source => `${source.purpose}:${source.id}` === selected);
     return (
         <Collapsible className="border-line space-y-3 rounded border p-4">
+            {/* The trigger wraps rather than running out of a phone-width card. */}
             <CollapsibleTrigger asChild>
-                <Button variant="ghost">{t("advancedScope")}</Button>
+                <Button variant="ghost" className="h-auto min-h-9 whitespace-normal text-left">
+                    {t("advancedScope")}
+                </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="space-y-3">
                 <Label htmlFor="scope-source">{t("sourceToInspect")}</Label>

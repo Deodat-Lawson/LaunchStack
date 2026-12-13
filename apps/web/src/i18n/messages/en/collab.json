@@ -106,6 +106,7 @@
     "rosterCount": "{active} on the roster{retired, plural, =0 {} other { · # retired}}",
     "importFile": "Import a definition file",
     "search": "Find an agent",
+    "allAgents": "All agents",
     "retiredHeading": "Retired",
     "emptyTitleManager": "Pick an agent, or write one",
     "emptyTitle": "Pick an agent",

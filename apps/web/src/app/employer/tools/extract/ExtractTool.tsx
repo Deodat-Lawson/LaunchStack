@@ -76,7 +76,11 @@ function ExtractFrame() {
                         className="hover:bg-panel-2 focus-visible:ring-brand/50 inline-flex items-center rounded-md px-2 py-1 outline-none focus-visible:ring-2"
                         aria-label={t("liveAria", { title: liveTable.title })}
                     >
-                        <StatusPill table={liveTable} />
+                        {/* A phone's bar keeps the dot; the screen's name keeps the room. */}
+                        <StatusPill
+                            table={liveTable}
+                            labelClassName="[@container(max-width:519px)]:hidden"
+                        />
                     </ToolLink>
                 ) : undefined
             }

@@ -17,23 +17,14 @@ export default function KnowledgeGraphPage() {
     const t = useTranslations("tools.registry.knowledgeGraph");
     return (
         <ToolsStudioShell>
-            <header
-                style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    gap: 12,
-                    padding: "14px 18px",
-                    borderBottom: "1px solid var(--line)",
-                    background: "var(--panel)",
-                    flexShrink: 0,
-                }}
-            >
-                <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+            {/* The description wraps under the name on a phone. */}
+            <header className="border-line bg-panel flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-[18px] py-3.5">
+                <span className="text-ink whitespace-nowrap text-[13px] font-semibold">
                     {t("name")}
                 </span>
-                <span style={{ fontSize: 11, color: "var(--ink-3)" }}>{t("description")}</span>
+                <span className="text-ink-3 text-[11px]">{t("description")}</span>
             </header>
-            <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+            <div className="relative min-h-0 flex-1">
                 <GraphView />
             </div>
         </ToolsStudioShell>

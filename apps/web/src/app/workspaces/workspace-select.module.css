@@ -363,8 +363,10 @@
 /* SECTION HEADER */
 .sectionHead {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
+    gap: 4px 16px;
     margin: 28px 4px 12px;
 }
 .sectionTitle {
@@ -429,9 +431,6 @@
     }
     .wsSolo {
         grid-template-columns: 44px minmax(0, 1fr) auto;
-    }
-    .pile {
-        display: none;
     }
 }
 .ws:last-child {
@@ -595,6 +594,24 @@
     background: var(--panel-2);
     color: var(--ink-2);
     border-color: var(--line-2);
+}
+/* A phone's row is mark, name and role. The member pile goes (the meta line
+   already counts the members), and the address takes a line of its own, so
+   the dot after it would start the next one. After .pile and .url, which it
+   overrides. */
+@media (max-width: 700px) {
+    .pile {
+        display: none;
+    }
+    .wsMeta {
+        row-gap: 2px;
+    }
+    .url {
+        flex-basis: 100%;
+    }
+    .url + .sep {
+        display: none;
+    }
 }
 
 /* A ROW'S NOTE — why a membership can't open, or what went wrong with a row */

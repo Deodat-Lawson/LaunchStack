@@ -26,9 +26,12 @@ import { isLive, progressOf } from "../_lib/cells";
 export function StatusPill({
     table,
     className,
+    labelClassName,
 }: {
     table: Pick<ExtractionTableSummary, "status" | "counts">;
     className?: string;
+    /** For the words alone, e.g. to leave just the dot in a phone's bar. */
+    labelClassName?: string;
 }) {
     const t = useTranslations("extract.words");
     const live = isLive(table.status);
@@ -59,11 +62,13 @@ export function StatusPill({
                     table.status === "cancelled" && "bg-ink-4"
                 )}
             />
-            {table.status === "running"
-                ? t("readingProgress", { finished, total })
-                : someFailed
-                  ? t("doneWithFailed", { failed: table.counts.failed })
-                  : t(`status.${table.status}`)}
+            <span className={labelClassName}>
+                {table.status === "running"
+                    ? t("readingProgress", { finished, total })
+                    : someFailed
+                      ? t("doneWithFailed", { failed: table.counts.failed })
+                      : t(`status.${table.status}`)}
+            </span>
         </span>
     );
 }

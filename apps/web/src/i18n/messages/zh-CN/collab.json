@@ -106,6 +106,7 @@
     "rosterCount": "名册中有 {active} 个智能体{retired, plural, =0 {} other {，# 个已停用}}",
     "importFile": "导入定义文件",
     "search": "查找智能体",
+    "allAgents": "全部智能体",
     "retiredHeading": "已停用",
     "emptyTitleManager": "选择一个智能体，或新写一个",
     "emptyTitle": "选择一个智能体",

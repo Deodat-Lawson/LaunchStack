@@ -10,6 +10,10 @@
  * chat uses, so what you test is what you get. The definition-file tab is the
  * same agent as text, for review, export and import.
  *
+ * In a pane narrower than 640px — a phone, or a slim split — the roster and
+ * the agent take turns: the roster fills the pane, picking an agent opens it
+ * full width, and "All agents" goes back.
+ *
  * Everyone reads, tries and exports. Anyone who edits documents may change
  * what an agent says; adding, importing, duplicating, retiring and restoring
  * are the roster managers' (`lib/agents/roster-access.ts`). Buttons the API
@@ -19,6 +23,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
+    ArrowLeft,
     Bot,
     Copy,
     Download,
@@ -96,6 +101,12 @@ export function AgentsPane({ onUseInChat, onStartMeeting, selectRequest }: Agent
     const { can } = usePermissions();
     const access = agentRosterAccess(can);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    /**
+     * Whether a narrow pane shows the agent rather than the roster. Only a
+     * deliberate pick opens it, so a phone lands on the list, not on whichever
+     * agent the wide layout pre-selects.
+     */
+    const [detailOpen, setDetailOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [editing, setEditing] = useState<{
         persona: AgentPersonaRecord | null;
@@ -127,8 +138,16 @@ export function AgentsPane({ onUseInChat, onStartMeeting, selectRequest }: Agent
     useEffect(() => {
         if (!selectRequest) return;
         const match = personas.find(p => p.id === selectRequest.key);
-        if (match) setSelectedId(match.dbId);
+        if (match) {
+            setSelectedId(match.dbId);
+            setDetailOpen(true);
+        }
     }, [selectRequest, personas]);
+
+    const openAgent = (dbId: string) => {
+        setSelectedId(dbId);
+        setDetailOpen(true);
+    };
 
     const filtered = useMemo(() => {
         const needle = query.trim().toLowerCase();
@@ -229,7 +248,7 @@ export function AgentsPane({ onUseInChat, onStartMeeting, selectRequest }: Agent
             })
         );
         await refresh();
-        if (body.persona) setSelectedId(body.persona.dbId);
+        if (body.persona) openAgent(body.persona.dbId);
     };
 
     const replaceFromFile = async (text: string, fileName: string) => {
@@ -253,12 +272,23 @@ export function AgentsPane({ onUseInChat, onStartMeeting, selectRequest }: Agent
             })
         );
         await refresh();
-        if (replaced.persona) setSelectedId(replaced.persona.dbId);
+        if (replaced.persona) openAgent(replaced.persona.dbId);
     };
 
+    const narrowDetail = detailOpen && selected !== null;
+    // With no agents there is nothing to pick, so a narrow pane shows the
+    // roster's header (its New agent button) above the empty state.
+    const rosterEmpty = !loading && personas.length === 0;
+
     return (
-        <div className="bg-surface flex h-full min-h-0">
-            <aside className="border-line bg-panel flex w-[280px] shrink-0 flex-col border-r">
+        <div className="bg-surface @max-md:flex-col flex h-full min-h-0">
+            <aside
+                className={cn(
+                    "border-line bg-panel @max-md:w-full @max-md:border-r-0 flex w-[280px] shrink-0 flex-col border-r",
+                    narrowDetail && "@max-md:hidden",
+                    rosterEmpty ? "@max-md:border-b" : "@max-md:min-h-0 @max-md:flex-1"
+                )}
+            >
                 <div className="border-line flex items-center gap-2 border-b px-4 py-3">
                     <div className="min-w-0 flex-1">
                         <div className="mono text-ink-3 text-[10px] font-bold uppercase tracking-[0.1em]">
@@ -326,7 +356,7 @@ export function AgentsPane({ onUseInChat, onStartMeeting, selectRequest }: Agent
                             key={persona.dbId}
                             persona={persona}
                             active={persona.dbId === selectedId}
-                            onClick={() => setSelectedId(persona.dbId)}
+                            onClick={() => openAgent(persona.dbId)}
                         />
                     ))}
                     {filtered.retired.length > 0 && (
@@ -339,7 +369,7 @@ export function AgentsPane({ onUseInChat, onStartMeeting, selectRequest }: Agent
                                     key={persona.dbId}
                                     persona={persona}
                                     active={persona.dbId === selectedId}
-                                    onClick={() => setSelectedId(persona.dbId)}
+                                    onClick={() => openAgent(persona.dbId)}
                                     muted
                                 />
                             ))}
@@ -348,7 +378,25 @@ export function AgentsPane({ onUseInChat, onStartMeeting, selectRequest }: Agent
                 </div>
             </aside>
 
-            <main className="flex min-w-0 flex-1 flex-col">
+            <main
+                className={cn(
+                    "flex min-h-0 min-w-0 flex-1 flex-col",
+                    !narrowDetail && !rosterEmpty && "@max-md:hidden"
+                )}
+            >
+                {selected && (
+                    <div className="border-line bg-panel @max-md:flex hidden border-b px-2 py-1.5">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-ink-2 gap-1.5"
+                            onClick={() => setDetailOpen(false)}
+                        >
+                            <ArrowLeft className="size-4" />
+                            {t("allAgents")}
+                        </Button>
+                    </div>
+                )}
                 {notice && (
                     <div className="bg-brand-soft text-brand-ink border-line flex items-center gap-3 border-b px-5 py-2 text-[12.5px]">
                         <span className="flex-1">{notice}</span>
@@ -419,7 +467,7 @@ export function AgentsPane({ onUseInChat, onStartMeeting, selectRequest }: Agent
                     setEditing(null);
                     setNotice(t("savedNotice", { name: persona.displayName }));
                     await refresh();
-                    setSelectedId(persona.dbId);
+                    openAgent(persona.dbId);
                 }}
             />
             <ConfirmDialog
@@ -541,10 +589,10 @@ function AgentDetail({
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <header className="border-line bg-panel border-b px-6 pb-4 pt-5">
+            <header className="border-line bg-panel @max-md:px-4 @max-md:pt-4 border-b px-6 pb-4 pt-5">
                 <div className="flex flex-wrap items-start gap-4">
                     <AgentAvatar agent={persona} size={56} />
-                    <div className="min-w-[260px] flex-1">
+                    <div className="@max-md:min-w-[180px] min-w-[260px] flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2">
                             <h1 className="display text-ink m-0 text-[24px] leading-tight">
                                 {persona.displayName}
@@ -695,7 +743,7 @@ function AgentDetail({
             </header>
 
             <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-                <div className="border-line bg-panel border-b px-6 py-2">
+                <div className="border-line bg-panel @max-md:px-4 border-b px-6 py-2">
                     <TabsList>
                         <TabsTrigger value="try">
                             <Play className="size-3.5" /> {t("tabTry")}
@@ -711,7 +759,7 @@ function AgentDetail({
                 </TabsContent>
                 <TabsContent
                     value="instructions"
-                    className="min-h-0 flex-1 overflow-y-auto px-6 py-5"
+                    className="@max-md:px-4 min-h-0 flex-1 overflow-y-auto px-6 py-5"
                 >
                     <div className="text-ink-3 mb-2 text-[11.5px] uppercase tracking-[0.08em]">
                         {t("standingInstructions")}
@@ -748,7 +796,10 @@ function AgentDetail({
                         </div>
                     )}
                 </TabsContent>
-                <TabsContent value="file" className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+                <TabsContent
+                    value="file"
+                    className="@max-md:px-4 min-h-0 flex-1 overflow-y-auto px-6 py-5"
+                >
                     <DefinitionFile
                         definition={definition}
                         personaDbId={persona.dbId}
@@ -913,7 +964,7 @@ function Playground({ persona }: { persona: AgentPersonaRecord }) {
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            <div ref={scroller} className="@max-md:px-4 min-h-0 flex-1 overflow-y-auto px-6 py-5">
                 <div className="mx-auto max-w-[760px]">
                     {turns.length === 0 ? (
                         <div className="text-ink-3 flex flex-col gap-3 pt-6">
@@ -981,7 +1032,7 @@ function Playground({ persona }: { persona: AgentPersonaRecord }) {
                     )}
                 </div>
             </div>
-            <div className="border-line bg-panel border-t px-6 py-3">
+            <div className="border-line bg-panel @max-md:px-4 border-t px-6 py-3">
                 <div className="border-line bg-panel-2 mx-auto flex max-w-[760px] items-end gap-2 rounded-xl border px-3 py-2">
                     <Textarea
                         value={draft}

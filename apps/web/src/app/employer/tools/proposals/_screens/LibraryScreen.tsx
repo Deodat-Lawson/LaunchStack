@@ -168,7 +168,8 @@ function ItemRow({
     ].filter(Boolean);
     return (
         <div className="border-line-2 border-t first:border-t-0">
-            <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5">
+            {/* On a phone Edit and Delete take a line under the question. */}
+            <div className="@max-sm:grid-cols-[20px_minmax(0,1fr)] @max-sm:gap-y-1 grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5">
                 <button
                     type="button"
                     onClick={() => setOpen(o => !o)}
@@ -188,7 +189,7 @@ function ItemRow({
                     </span>
                     <span className="text-ink-3 block truncate text-xs">{meta.join(" · ")}</span>
                 </span>
-                <span className="flex items-center gap-1">
+                <span className="@max-sm:col-start-2 flex items-center gap-1">
                     <Button size="sm" variant="ghost" onClick={onEdit}>
                         {tc("actions.edit")}
                     </Button>

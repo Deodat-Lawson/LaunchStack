@@ -1746,38 +1746,19 @@ export function AskPanel({
                         <span className="hidden sm:inline">{t("originalChat")}</span>
                     </Button>
                 )}
-                <button
+                {/* Icon only in a narrow pane, so the title keeps the room. */}
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="hover:border-brand hover:text-brand text-ink-2 h-[30px] gap-1.5 px-2.5 text-xs"
                     onClick={onNewChat}
                     title={t("newChat")}
+                    aria-label={t("newChat")}
                     disabled={isEmpty}
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "5px 10px",
-                        borderRadius: 7,
-                        border: "1px solid var(--line)",
-                        background: "var(--panel)",
-                        fontSize: 12,
-                        fontWeight: 500,
-                        color: isEmpty ? "var(--ink-4)" : "var(--ink-2)",
-                        cursor: isEmpty ? "not-allowed" : "pointer",
-                        opacity: isEmpty ? 0.6 : 1,
-                    }}
-                    onMouseEnter={e => {
-                        if (!isEmpty) {
-                            e.currentTarget.style.borderColor = "var(--accent)";
-                            e.currentTarget.style.color = "var(--accent)";
-                        }
-                    }}
-                    onMouseLeave={e => {
-                        e.currentTarget.style.borderColor = "var(--line)";
-                        e.currentTarget.style.color = "var(--ink-2)";
-                    }}
                 >
                     <IconPlus size={12} />
-                    {t("newChat")}
-                </button>
+                    <span className="@max-sm:hidden">{t("newChat")}</span>
+                </Button>
             </div>
 
             {/* At the limit the notice above the composer already says it. */}

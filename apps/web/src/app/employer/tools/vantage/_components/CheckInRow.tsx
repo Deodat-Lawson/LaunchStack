@@ -77,7 +77,9 @@ export function CheckInRow({
 
     const isOpen = commitment.status === "open";
     return (
-        <div className="border-line-2 flex min-h-11 items-center gap-3 border-t px-4 py-2 first:border-t-0">
+        // Full width even as a flex item (a suggestion card's actions), so a
+        // long title truncates instead of pushing the status off the card.
+        <div className="border-line-2 flex min-h-11 w-full min-w-0 items-center gap-3 border-t px-4 py-2 first:border-t-0">
             <div className="min-w-0 flex-1">
                 <div className="text-ink truncate text-[13px] font-medium">{commitment.title}</div>
                 <div className="text-ink-3 flex flex-wrap items-center gap-x-2 text-[11.5px]">

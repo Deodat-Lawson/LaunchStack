@@ -78,7 +78,8 @@ function FunderItem({
     const amount = amountWords(tWords, f.amountMin, f.amountMax);
     return (
         <div className="border-line-2 border-t first:border-t-0">
-            <div className="@max-lg:grid-cols-[20px_minmax(0,1fr)_110px_auto] @max-md:grid-cols-[20px_minmax(0,1fr)_auto] grid grid-cols-[20px_minmax(0,1fr)_120px_110px_auto] items-center gap-3 px-3 py-2.5">
+            {/* On a phone the actions take a line under the name, which keeps its width. */}
+            <div className="@max-lg:grid-cols-[20px_minmax(0,1fr)_110px_auto] @max-md:grid-cols-[20px_minmax(0,1fr)_auto] @max-sm:grid-cols-[20px_minmax(0,1fr)] @max-sm:gap-y-1.5 grid grid-cols-[20px_minmax(0,1fr)_120px_110px_auto] items-center gap-3 px-3 py-2.5">
                 <button
                     type="button"
                     onClick={() => setOpen(o => !o)}
@@ -112,7 +113,7 @@ function FunderItem({
                 <span className="@max-md:hidden">
                     <FitMeter value={f.fit} threshold={70} />
                 </span>
-                <span className="flex items-center gap-1.5">
+                <span className="@max-sm:col-start-2 flex flex-wrap items-center gap-1.5">
                     {f.status === "applied" && f.applicationId ? (
                         <Button size="sm" variant="outline" asChild>
                             <ToolLink href={href(`/write/${f.applicationId}`)}>
@@ -297,7 +298,7 @@ function AddFunderDialog({
                             placeholder="https://"
                         />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="grid gap-1.5">
                             <Label htmlFor="funder-closes" className="text-xs">
                                 {t("closes")}

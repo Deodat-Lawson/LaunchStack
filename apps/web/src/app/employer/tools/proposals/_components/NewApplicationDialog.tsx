@@ -139,7 +139,7 @@ export function NewApplicationDialog({
                             autoFocus
                         />
                     </div>
-                    <div className="grid grid-cols-[minmax(0,1fr)_150px] gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_150px]">
                         <div className="grid gap-1.5">
                             <Label htmlFor="app-funder" className="text-xs">
                                 {tp("funder")}

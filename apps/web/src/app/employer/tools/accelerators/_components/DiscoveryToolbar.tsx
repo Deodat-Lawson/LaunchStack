@@ -358,8 +358,9 @@ export function DiscoveryToolbar({
 
     return (
         <div className="min-w-0 space-y-2">
-            <div className="flex items-center gap-2">
-                <div className="relative min-w-0 flex-1">
+            {/* A phone gives the search its own line; Filters and the sort follow. */}
+            <div className="flex flex-wrap items-center gap-2">
+                <div className="@max-sm:basis-full relative min-w-0 flex-1">
                     <Search className="text-ink-3 pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
                     <Input
                         type="search"

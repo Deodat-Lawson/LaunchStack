@@ -23,9 +23,12 @@ import {
 export function StatusPill({
     run,
     className,
+    labelClassName,
 }: {
     run: Pick<ScenarioSummary, "status" | "stage" | "round" | "rounds" | "agents">;
     className?: string;
+    /** For the words alone, e.g. to leave just the dot in a phone's bar. */
+    labelClassName?: string;
 }) {
     const t = useTranslations("scenarios.words");
     const live = isLive(run.status);
@@ -48,7 +51,7 @@ export function StatusPill({
                     run.status === "cancelled" && "bg-ink-4"
                 )}
             />
-            {progressLabel(t, run)}
+            <span className={labelClassName}>{progressLabel(t, run)}</span>
         </span>
     );
 }

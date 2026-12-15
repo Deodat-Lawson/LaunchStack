@@ -1,26 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { hashValue } from "./hash";
-import {
-    CatalogueProgramSchema,
-    FormFieldSchema,
-    type CatalogueProgram,
-    type FormField,
-} from "./types";
+import { CatalogueProgramSchema, type CatalogueProgram } from "./types";
 
-const field: FormField = {
-    key: "answer",
-    position: 0,
-    question: "Describe the company",
-    guidance: null,
-    fieldType: "long_text",
-    required: true,
-    options: [],
-    charLimit: null,
-    wordLimit: null,
-    limitConfirmed: false,
-    limitSource: null,
-};
 const program: CatalogueProgram = {
     schemaVersion: 2,
     id: "validation-test",
@@ -29,64 +10,97 @@ const program: CatalogueProgram = {
     websiteUrl: "https://example.test/",
     applyUrl: "https://example.test/apply",
     description: { text: "A test description", sourceIds: ["official"], interpretation: false },
-    targetApplicants: { text: "Test applicants", sourceIds: ["official"], interpretation: false },
+    targetApplicants: {
+        text: "Solo founders exploring ideas, including teams without a product",
+        sourceIds: ["official"],
+        interpretation: true,
+    },
+    location: { text: "London", sourceIds: ["official"], interpretation: false },
     sources: [
         {
             id: "official",
             url: "https://example.test/apply",
             title: "Official test source",
-            quote: "Describe the company",
+            quote: "We welcome solo founders with an idea.",
             checkedAt: "2026-10-25T00:00:00Z",
         },
     ],
     cycles: [
         {
-            id: "rolling",
-            label: "Rolling",
+            id: "next",
+            label: "Next intake",
             deadlineAt: null,
             deadlineTimezone: null,
-            rolling: true,
+            rolling: false,
             sourceIds: ["official"],
-            form: {
-                id: "test-form",
-                status: "checked",
-                sourceUrl: "https://example.test/apply",
-                checkedAt: "2026-10-25T00:00:00Z",
-                supported: true,
-                limitations: [],
-                fields: [field],
-            },
         },
     ],
 };
 
-describe("Catalogue and Form validation", () => {
-    it("keeps unknown limits and dates unknown in existing Form metadata", () => {
-        expect(CatalogueProgramSchema.parse(program)).toEqual(program);
-        expect(program.cycles[0]!.deadlineAt).toBeNull();
-        expect(program.cycles[0]!.form!.fields[0]!.charLimit).toBeNull();
-        expect(program.cycles[0]!.form!.fields[0]!.wordLimit).toBeNull();
-    });
+function copyProgram(): CatalogueProgram {
+    return structuredClone(program);
+}
 
-    it("validates discovery cycles without Form metadata and preserves sourced cycle details", () => {
-        const discovery = structuredClone(program);
-        delete discovery.cycles[0]!.form;
-        discovery.cycles[0]!.dateOnly = "2026-11-02";
-        const parsed = CatalogueProgramSchema.parse(discovery);
-        expect(parsed).toEqual(discovery);
+describe("public Program Catalogue contract", () => {
+    it("preserves unknown timing and unrestricted sourced applicant narratives", () => {
+        const parsed = CatalogueProgramSchema.parse(program);
         expect(parsed.cycles[0]).toEqual({
-            id: "rolling",
-            label: "Rolling",
+            id: "next",
+            label: "Next intake",
             deadlineAt: null,
             deadlineTimezone: null,
-            dateOnly: "2026-11-02",
-            rolling: true,
+            rolling: false,
             sourceIds: ["official"],
         });
-        expect(hashValue(parsed)).toBe(hashValue(discovery));
+        expect(parsed.targetApplicants).toEqual(program.targetApplicants);
     });
 
-    it("rejects missing logos, external logo requests, and untraceable logo sources", () => {
+    it("preserves a date-only deadline without fabricating a time", () => {
+        const dated = copyProgram();
+        dated.cycles[0]!.dateOnly = "2028-02-29";
+        const cycle = CatalogueProgramSchema.parse(dated).cycles[0]!;
+        expect(cycle.dateOnly).toBe("2028-02-29");
+        expect(cycle.deadlineAt).toBeNull();
+        expect(cycle.deadlineTimezone).toBeNull();
+        dated.cycles[0]!.dateOnly = "2027-02-29";
+        expect(CatalogueProgramSchema.safeParse(dated).success).toBe(false);
+    });
+
+    it("requires evidence for a date-only deadline", () => {
+        const unsourced = copyProgram();
+        unsourced.cycles[0]!.dateOnly = "2028-02-29";
+        unsourced.cycles[0]!.sourceIds = [];
+        expect(CatalogueProgramSchema.safeParse(unsourced)).toMatchObject({
+            success: false,
+            error: {
+                issues: expect.arrayContaining([
+                    expect.objectContaining({ path: ["cycles", 0, "sourceIds"] }),
+                ]),
+            },
+        });
+    });
+
+    it.each(["logo", "description", "targetApplicants", "location", "cycle"] as const)(
+        "rejects dangling %s source references",
+        field => {
+            const invalid = copyProgram();
+            if (field === "logo") invalid.logo.sourceId = "missing";
+            else if (field === "cycle") invalid.cycles[0]!.sourceIds = ["missing"];
+            else if (field === "location") invalid.location!.sourceIds = ["missing"];
+            else invalid[field].sourceIds = ["missing"];
+            expect(CatalogueProgramSchema.safeParse(invalid).success).toBe(false);
+        }
+    );
+
+    it.each(["source", "cycle", "reference"] as const)("rejects duplicate %s identities", field => {
+        const invalid = copyProgram();
+        if (field === "source") invalid.sources.push({ ...invalid.sources[0]! });
+        else if (field === "cycle") invalid.cycles.push({ ...invalid.cycles[0]! });
+        else invalid.description.sourceIds.push("official");
+        expect(CatalogueProgramSchema.safeParse(invalid).success).toBe(false);
+    });
+
+    it("requires a source-backed local logo instead of an external image request", () => {
         expect(CatalogueProgramSchema.safeParse({ ...program, logo: undefined }).success).toBe(
             false
         );
@@ -96,70 +110,54 @@ describe("Catalogue and Form validation", () => {
                 logo: { ...program.logo, path: "https://tracker.example/logo.png" },
             }).success
         ).toBe(false);
+    });
+
+    it("accepts an unknown location but not a non-HTTP application link", () => {
+        const unlocated = copyProgram();
+        delete unlocated.location;
+        expect(CatalogueProgramSchema.parse(unlocated).location).toBeUndefined();
+        unlocated.applyUrl = "javascript:alert(1)";
+        expect(CatalogueProgramSchema.safeParse(unlocated).success).toBe(false);
+    });
+
+    it.each(["no source", "no timezone", "invalid timezone", "conflicting date"] as const)(
+        "rejects an exact deadline with %s",
+        fault => {
+            const invalid = copyProgram();
+            const cycle = invalid.cycles[0]!;
+            cycle.deadlineAt = "2026-11-30T17:00:00Z";
+            cycle.deadlineTimezone = "Europe/London";
+            if (fault === "no source") cycle.sourceIds = [];
+            else if (fault === "no timezone") cycle.deadlineTimezone = null;
+            else if (fault === "invalid timezone") cycle.deadlineTimezone = "Not/A_Timezone";
+            else cycle.dateOnly = "2026-11-30";
+            expect(CatalogueProgramSchema.safeParse(invalid).success).toBe(false);
+        }
+    );
+
+    it("accepts an evidenced exact deadline with its timezone", () => {
+        const exact = copyProgram();
+        exact.cycles[0]!.deadlineAt = "2026-11-30T17:00:00+00:00";
+        exact.cycles[0]!.deadlineTimezone = "Europe/London";
+        expect(CatalogueProgramSchema.parse(exact).cycles[0]).toMatchObject({
+            deadlineAt: "2026-11-30T17:00:00+00:00",
+            deadlineTimezone: "Europe/London",
+        });
+    });
+
+    it("rejects deprecated Form metadata rather than storing it in the Catalogue", () => {
         expect(
             CatalogueProgramSchema.safeParse({
                 ...program,
-                logo: { ...program.logo, sourceId: "missing" },
+                cycles: [{ ...program.cycles[0], form: { fields: [] } }],
             }).success
         ).toBe(false);
     });
 
-    it("keeps location optional but requires traceable sources when supplied", () => {
-        expect(CatalogueProgramSchema.parse(program).location).toBeUndefined();
-        const located = {
-            ...program,
-            location: {
-                text: "London, United Kingdom",
-                sourceIds: ["official"],
-                interpretation: false,
-            },
-        };
-        expect(CatalogueProgramSchema.parse(located).location).toEqual(located.location);
+    it("rejects private company-profile payloads at the public record boundary", () => {
         expect(
-            CatalogueProgramSchema.safeParse({
-                ...located,
-                location: { ...located.location, sourceIds: ["missing"] },
-            }).success
+            CatalogueProgramSchema.safeParse({ ...program, companyProfile: { companyId: 1 } })
+                .success
         ).toBe(false);
-    });
-
-    it("rejects duplicate Field identities and positions, options, unsourced limits, and dangling sources", () => {
-        const duplicate = structuredClone(program);
-        duplicate.cycles[0]!.form!.fields.push({ ...field, key: "another" });
-        expect(CatalogueProgramSchema.safeParse(duplicate).success).toBe(false);
-        duplicate.cycles[0]!.form!.fields[1] = { ...field, position: 1 };
-        expect(CatalogueProgramSchema.safeParse(duplicate).success).toBe(false);
-        expect(FormFieldSchema.safeParse({ ...field, charLimit: 100 }).success).toBe(false);
-        expect(
-            FormFieldSchema.safeParse({
-                ...field,
-                fieldType: "select",
-                options: [
-                    { value: "a", label: "A" },
-                    { value: "a", label: "Again" },
-                ],
-            }).success
-        ).toBe(false);
-        const dangling = structuredClone(program);
-        dangling.description.sourceIds = ["missing"];
-        expect(CatalogueProgramSchema.safeParse(dangling).success).toBe(false);
-    });
-
-    it("does not fabricate an instant for a date-only deadline", () => {
-        const dated = structuredClone(program);
-        dated.cycles[0]!.dateOnly = "2026-11-02";
-        expect(CatalogueProgramSchema.parse(dated).cycles[0]!.deadlineAt).toBeNull();
-        dated.cycles[0]!.dateOnly = "2026-02-30";
-        expect(CatalogueProgramSchema.safeParse(dated).success).toBe(false);
-    });
-});
-
-describe("canonical JSON hashing", () => {
-    it("ignores object key insertion order but preserves ordered arrays and changed values", () => {
-        expect(hashValue({ b: { z: 1, a: 2 }, a: [1, 2] })).toBe(
-            hashValue({ a: [1, 2], b: { a: 2, z: 1 } })
-        );
-        expect(hashValue({ a: [1, 2] })).not.toBe(hashValue({ a: [2, 1] }));
-        expect(hashValue(program)).toMatch(/^[a-f0-9]{64}$/);
     });
 });

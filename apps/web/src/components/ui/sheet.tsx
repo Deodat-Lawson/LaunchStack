@@ -5,6 +5,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { isToastTarget } from "~/components/ui/sonner";
 import { cn } from "~/lib/utils";
 
 /**
@@ -107,6 +108,8 @@ function SheetContent({
                     if (container && !container.contains(event.target as Node)) {
                         event.preventDefault();
                     }
+                    // A toast's Undo is pressed over the sheet, not outside it.
+                    if (isToastTarget(event.target)) event.preventDefault();
                     onInteractOutside?.(event);
                 }}
                 onEscapeKeyDown={event => {

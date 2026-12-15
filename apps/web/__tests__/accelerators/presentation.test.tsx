@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 import {
@@ -13,15 +13,19 @@ import {
     type ProgramView,
 } from "@launchstack/pipelines/accelerators";
 
+import { ToolNavProvider } from "~/components/tool-app/nav";
 import { DealTab } from "~/app/employer/tools/accelerators/_components/ProgramDetailsSections";
 import type { ProgramDetails } from "~/app/employer/tools/accelerators/_lib/details";
 import programFixture from "../../../../fixtures/accelerators/programs/abovea-startup-accelerator.json";
 import { FitPanel } from "~/app/employer/tools/accelerators/_components/FitPanel";
 import { FitStatus, Narrative } from "~/app/employer/tools/accelerators/_components/ProgramFacts";
-import { RunStatus } from "~/app/employer/tools/accelerators/_components/RunStatus";
+import {
+    RUN_AUTO_DISMISS_MS,
+    RunStatus,
+} from "~/app/employer/tools/accelerators/_components/RunStatus";
+import { ACCELERATORS_ROOTS } from "~/app/employer/tools/accelerators/_lib/screens";
 import { ScoreProgramButton } from "~/app/employer/tools/accelerators/_components/ScoreProgramButton";
 import { renderWithLocale } from "~/i18n/testing/render";
-import { runCopy } from "~/server/proposals/copy";
 
 const mockUseAccelerators = jest.fn();
 jest.mock("~/app/employer/tools/accelerators/_lib/context", () => ({
@@ -155,27 +159,194 @@ it.each([false, true])(
     }
 );
 
-it("presents a persisted credit refusal in the reader's Chinese locale", () => {
-    const error = "Insufficient credits";
+function scoringRun(overrides: object) {
+    const programProgress = [
+        { programId: "p-scored", name: "Scored Accelerator", state: "scored", score: 72 },
+        { programId: "p-failed", name: "Failed Accelerator", state: "failed", score: null },
+        ...Array.from({ length: 10 }, (_, index) => ({
+            programId: `p-current-${index}`,
+            name: `Current Accelerator ${index}`,
+            state: "scoring",
+            score: null,
+        })),
+        ...Array.from({ length: 11 }, (_, index) => ({
+            programId: `p-queued-${index}`,
+            name: `Queued Accelerator ${index}`,
+            state: "queued",
+            score: null,
+        })),
+    ];
+    return {
+        id: "41",
+        status: "running",
+        programs: 23,
+        programProgress,
+        progress: { done: 2, total: 23 },
+        summary: null,
+        errorCode: null,
+        createdAt: "2026-11-02T00:00:00Z",
+        startedAt: "2026-11-02T00:00:00Z",
+        completedAt: null,
+        ...overrides,
+    };
+}
+
+function renderRunStatus(locale: "en" | "zh-CN" = "en") {
+    return renderWithLocale(
+        <ToolNavProvider toolId="accelerators" roots={ACCELERATORS_ROOTS}>
+            <RunStatus />
+        </ToolNavProvider>,
+        locale
+    );
+}
+
+it("keeps progress visible and opens searchable program results on demand", () => {
     mockUseAccelerators.mockReturnValue({
-        activeRun: {
-            id: "failed-matching",
-            kind: "programs",
-            status: "failed",
-            steps: [],
-            summary: null,
-            error,
-            ...runCopy({ headline: null, error }),
-            creditsUsed: 0,
-            createdAt: "2026-11-02T00:00:00Z",
-            startedAt: "2026-11-02T00:00:00Z",
-            completedAt: "2026-11-02T00:00:01Z",
-        },
+        activeRun: scoringRun({}),
         pollError: null,
         resumePolling: jest.fn(),
     });
-    renderWithLocale(<RunStatus />, "zh-CN");
+    renderRunStatus();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "9");
+    expect(screen.getByRole("progressbar")).toHaveAccessibleName("2 of 23 Programs done");
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    const current = screen.getByRole("link", { name: "Current Accelerator 0" });
+    expect(current).toHaveAttribute(
+        "href",
+        expect.stringContaining("feature=accelerators&at=%2Fprograms%2Fp-current-0")
+    );
+    expect(current.closest("li")).toHaveTextContent("Scoring now");
+    expect(
+        screen.getByRole("link", { name: "Queued Accelerator 0" }).closest("li")
+    ).toHaveTextContent("Queued");
+    expect(screen.getByRole("img", { name: "72 / 100 fit" })).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", { name: "Failed Accelerator" }).closest("li")
+    ).toHaveTextContent("Failed");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "QUEUED accelerator 10" } });
+    expect(screen.getByRole("link")).toHaveAccessibleName("Queued Accelerator 10");
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("explains a run stopped by lost access in the reader's Chinese locale", () => {
+    mockUseAccelerators.mockReturnValue({
+        activeRun: scoringRun({
+            status: "failed",
+            errorCode: "access_revoked",
+            completedAt: "2026-11-02T00:00:01Z",
+        }),
+        pollError: null,
+        resumePolling: jest.fn(),
+    });
+    renderRunStatus("zh-CN");
     expect(screen.getByRole("alert")).toHaveTextContent(/\p{Script=Han}/u);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/access_revoked/);
+});
+
+it("reports what a run with failed batches still scored", () => {
+    mockUseAccelerators.mockReturnValue({
+        activeRun: scoringRun({
+            status: "partial",
+            programs: 4,
+            programProgress: [
+                { programId: "p-scored", name: "Scored Accelerator", state: "scored", score: 72 },
+                { programId: "p-failed", name: "Failed Accelerator", state: "failed", score: null },
+                { programId: "p-other", name: "Other Accelerator", state: "failed", score: null },
+                { programId: "p-missing", name: "No Evidence", state: "not_assessed", score: null },
+            ],
+            progress: { done: 4, total: 4 },
+            summary: { scored: 1, notAssessed: 1, unscored: 2 },
+            completedAt: "2026-11-02T00:00:01Z",
+        }),
+        pollError: null,
+        resumePolling: jest.fn(),
+    });
+    renderRunStatus();
+    expect(screen.getByText("Completed with gaps")).toBeInTheDocument();
+    expect(
+        screen.getByText(
+            /Scored 1 Program\. .*1 Program could not be assessed.*2 Programs were not scored/
+        )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "3 gaps" }));
+    expect(screen.getByRole("link", { name: "No Evidence" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Failed Accelerator" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Scored Accelerator" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("link", { name: "Scored Accelerator" })).toBeInTheDocument();
+});
+
+it("counts saved scores, not stopped programs, when a run is cancelled", () => {
+    mockUseAccelerators.mockReturnValue({
+        activeRun: scoringRun({
+            status: "cancelled",
+            errorCode: "cancelled",
+            programs: 2,
+            progress: { done: 2, total: 2 },
+            programProgress: [
+                { programId: "saved", name: "Saved Program", state: "scored", score: 72 },
+                { programId: "stopped", name: "Stopped Program", state: "failed", score: null },
+            ],
+        }),
+    });
+    renderRunStatus();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("1 / 2 scored")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("img", { name: "72 / 100 fit" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Stopped Program" }).closest("li")).toHaveTextContent(
+        "Not scored"
+    );
+});
+
+describe("dismissing a settled run", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    function renderRun(status: string) {
+        const dismissRun = jest.fn();
+        mockUseAccelerators.mockReturnValue({
+            activeRun: scoringRun({
+                status,
+                progress: { done: 23, total: 23 },
+                completedAt: status === "running" ? null : "2026-11-02T00:00:01Z",
+            }),
+            pollError: null,
+            resumePolling: jest.fn(),
+            dismissRun,
+        });
+        renderRunStatus();
+        return dismissRun;
+    }
+
+    it("clears a clean completion on its own, but not while the pointer is on it", () => {
+        const dismissRun = renderRun("completed");
+        const panel = screen.getByText("Completed").closest("section")!;
+        fireEvent.pointerEnter(panel);
+        act(() => jest.advanceTimersByTime(RUN_AUTO_DISMISS_MS * 2));
+        expect(dismissRun).not.toHaveBeenCalled();
+        fireEvent.pointerLeave(panel);
+        act(() => jest.advanceTimersByTime(RUN_AUTO_DISMISS_MS));
+        expect(dismissRun).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a run with gaps until it is dismissed", () => {
+        const dismissRun = renderRun("partial");
+        act(() => jest.advanceTimersByTime(RUN_AUTO_DISMISS_MS * 2));
+        expect(dismissRun).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+        expect(dismissRun).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers no dismiss while the run is still going", () => {
+        renderRun("running");
+        expect(screen.queryByRole("button", { name: "Dismiss" })).not.toBeInTheDocument();
+    });
 });
 
 it("renders unpublished deal facts as Not published, without invented terms or per-fact links", () => {
@@ -213,17 +384,16 @@ it("keeps unchecked facts distinct from unpublished facts", () => {
 
 describe("scoring one Program from its page", () => {
     const home = (overrides: object = {}) => ({
-        costs: { matchPerProgram: 167 },
         canEdit: true,
         profileReady: true,
         ...overrides,
     });
 
-    it("scores an unassessed Program without re-scoring, at the per-Program rate", () => {
+    it("scores an unassessed Program without re-scoring", () => {
         const match = jest.fn().mockResolvedValue(undefined);
         mockUseAccelerators.mockReturnValue({ home: home(), runBusy: false, match });
         render(<ScoreProgramButton view={view(null, false)} />);
-        fireEvent.click(screen.getByRole("button", { name: /Score this Program · 167 credits/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Score this Program" }));
         expect(match).toHaveBeenCalledWith([program.id], false);
     });
 

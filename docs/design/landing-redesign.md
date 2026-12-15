@@ -13,7 +13,7 @@ There are no fabricated testimonials, customer claims, or unverified usage metri
 - [Anthropic frontend-design skill](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md): deliberate visual direction, subject-specific content, critique before implementation, one strong focal point.
 - [Vercel web-design-guidelines skill](https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md) and [Web Interface Guidelines](https://vercel.com/design/guidelines): semantic controls, focus states, keyboard navigation, reduced motion, responsive layout, image dimensions.
 - [Impeccable animation playbook](https://github.com/pbakaus/impeccable/blob/main/.agents/skills/impeccable/reference/animate.md): researched for interaction principles; no binary or additional runtime installed. Motion explains user-triggered state changes instead of running decorative loops.
-- [Motion accessibility guidance](https://motion.dev/docs/react-use-reduced-motion): respect user motion preferences. The existing MotionConfig respects reduced motion; the workspace interactions use immediate, predictable state changes.
+- [Motion accessibility guidance](https://motion.dev/docs/react-use-reduced-motion): respect user motion preferences. The stylesheets honor `prefers-reduced-motion` (the Motion library itself is no longer a dependency: nothing animated with it); the workspace interactions use immediate, predictable state changes.
 
 ## Interaction design
 
@@ -40,7 +40,7 @@ Fetched September 18, 2026. Simple Icons assets are CC0; individual marks remain
 
 ## Running the page
 
-From this worktree, install with `pnpm install --filter @launchstack/landing... --frozen-lockfile`, then run `pnpm --filter @launchstack/landing dev`. The default development port is 3001. For production: `pnpm --filter @launchstack/landing build`, then `pnpm --filter @launchstack/landing start`.
+From this worktree, install with `pnpm install --filter @launchstack/landing... --frozen-lockfile`, then run `pnpm --filter @launchstack/landing dev`. The default development port is 3001. For a production build: `pnpm --filter @launchstack/landing build` writes a static export to `apps/landing/out`, and `pnpm --filter @launchstack/landing start` serves it on port 3001 with a small static file server. The production image serves the same files with Caddy (`apps/landing/Dockerfile`, `apps/landing/Caddyfile`).
 
 ## Deployment guide
 
@@ -48,9 +48,9 @@ The deployment screen was rebuilt against the current product checkout, revision
 
 The guide now documents the web/worker split, both database migration sets, independent embedding credentials and indices, read-only model routes in Settings → Models, embedding controls in Settings → Processing, S3/PostgreSQL file backends, Docling and cloud OCR, conversion/editing/PDF services, and current OAuth connection gates. Obsolete required Blob/UploadThing/Inngest assumptions were removed. Old section URLs resolve to the appropriate replacement content.
 
-Navigation uses real URLs and server-rendered section selection, so refreshes, direct links, and browser back/forward work. Search indexes setting names and explanatory content. Copy controls report success only after clipboard writes resolve and provide an error fallback. Mobile navigation uses a native modal dialog with Escape, focus restoration, and scroll locking.
+Navigation uses real URLs: every section is a static page of its own (`/deployment` for the first, `/deployment/<id>` for the rest), so refreshes, direct links, and browser back/forward work. Old `/deployment?section=<id>` links are forwarded to the section's page in the browser. Search indexes setting names and explanatory content. Copy controls report success only after clipboard writes resolve and provide an error fallback. Mobile navigation uses a native modal dialog with Escape, focus restoration, and scroll locking.
 
-Every section links to the relevant source files at the reviewed revision. External technical references include [Next.js environment variables](https://nextjs.org/docs/app/guides/environment-variables), [Docker Compose merge semantics](https://docs.docker.com/reference/compose-file/merge/), and [Inngest serving](https://www.inngest.com/docs/learn/serving-inngest-functions). The guide calls out that public Next.js origins require a build and that the current production overlay's runtime environment alone does not rewrite the landing bundle.
+Every section links to the relevant source files at the reviewed revision. External technical references include [Next.js environment variables](https://nextjs.org/docs/app/guides/environment-variables), [Docker Compose merge semantics](https://docs.docker.com/reference/compose-file/merge/), and [Inngest serving](https://www.inngest.com/docs/learn/serving-inngest-functions). The guide calls out that public Next.js origins are fixed when the site is built: it is a static export, so changing one means rebuilding the landing image.
 
 ## Scope
 
@@ -58,10 +58,10 @@ This work changes the landing homepage, deployment guide, their social previews,
 
 ## Verification
 
-- Production build and TypeScript validation pass. Homepage route: approximately 20.5 kB, 126 kB first-load JavaScript. Deployment route: approximately 18 kB, 124 kB first load. The home page is statically prerendered; deployment sections are server-rendered from query parameters.
+- Production build and TypeScript validation pass. Homepage route: approximately 20.5 kB, 126 kB first-load JavaScript. Deployment routes: approximately 128 kB first load. Every route is prerendered and exported as static files (`output: "export"`); each deployment section is its own page.
 - Landing ESLint passes with no findings.
-- Six behavior/configuration tests pass, including required-context handling, unsupported prompts, legacy URLs, environment-variable search, actual shared CSS-token names, and source-backed checks against the product checkout. Run `DEPLOYMENT_SOURCE_ROOT=/path/to/current/product pnpm --filter @launchstack/landing test:unit`. Without that variable, the product-source audit is explicitly skipped.
-- Ten production smoke tests pass, covering real SVG assets, CTA origins, metadata, FAQ consistency, navigation, all 13 guide sections, old guide URLs, fragment targets, and both 1200 × 630 PNG social previews. Run `pnpm --filter @launchstack/landing test:smoke`; `LANDING_TEST_URL` overrides the default preview port 3011.
+- Ten behavior/configuration tests pass, including required-context handling, unsupported prompts, section page URLs, legacy URLs and the script that forwards them, environment-variable search, actual shared CSS-token names, and source-backed checks against the product checkout. Run `DEPLOYMENT_SOURCE_ROOT=/path/to/current/product pnpm --filter @launchstack/landing test:unit`. Without that variable, the product-source audit is explicitly skipped.
+- Twenty production smoke tests pass against the served export, covering real SVG assets, CTA origins, metadata, FAQ consistency, navigation, all 13 guide section pages, old guide URLs, fragment targets, the sitemap, trailing-slash redirects, the 404 page, cache headers, and the 1200 × 630 PNG social previews, and that the export holds no server bundle and no Vercel analytics reference. Serve the build with `pnpm --filter @launchstack/landing start --port 3011`, then run `pnpm --filter @launchstack/landing test:smoke`; `LANDING_TEST_URL` overrides the default preview port 3011.
 - Browser checks cover source search/selection, history, starter population, missing-source restoration, custom prompt feedback, citations, editable Notebook/reset, Studio navigation, theme switching, guide search/copy, direct links, back/forward, and mobile menu/Escape/focus behavior.
 - Desktop (1440px), tablet (768px), and phone (375px and 320px) layouts reviewed. Light and dark themes use the app's semantic tokens; brand geometry is unchanged. The 320px guide header gets a compact layout to keep all controls visible.
 - The button font reset now uses low specificity, so component sizes and weights apply without font `!important` overrides. No new font family or selector was introduced in this pass.

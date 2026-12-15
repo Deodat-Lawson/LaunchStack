@@ -147,21 +147,7 @@
       "deadlineAt": "2026-11-01T23:59:00-08:00",
       "deadlineTimezone": "America/Los_Angeles",
       "rolling": true,
-      "sourceIds": ["sr-faq-deadline", "sr-apply-window", "sr-faq-selection"],
-      "form": {
-        "id": "speedrun-sr008-application",
-        "status": "checked",
-        "sourceUrl": "https://speedrun.a16z.com/apply/form",
-        "checkedAt": "2026-10-26T23:19:30.000Z",
-        "supported": false,
-        "limitations": [
-          "An anonymous GET of https://speedrun.a16z.com/apply/form on 2026-10-26 returned the application markup without an account. The apply landing page also asks for an email and says that clicking Get Started agrees to the Terms of Use. That button was not clicked, no account was created, and nothing was submitted. The timestamp is this markup review, not a completed portal submission.",
-          "The markup includes a repeated founder structure: a CEO block plus an Add co-founder control, with guidance to add co-founders below the full-time founder count. This editor cannot represent that repeated structure, so the Form was not flattened into an approximate field list. Fields are empty and Start Application stays blocked.",
-          "Many choice controls publish an empty value attribute, so their visible labels were not converted into options. A collapsed optional Pitch Deck (PDF) is a manual file requirement and was not treated as an upload. Observed maxlength attributes included 50, 100, 800, and 1000, but they are not stored as Field limits because no Fields were imported.",
-          "The FAQ states November 1, 2026 at 11:59 PM PT. The stored deadline is 2026-11-01T23:59:00-08:00 in America/Los_Angeles; the page does not publish seconds. November 1, 2026 is after the 2026 US daylight-saving rollback, so the offset used is Pacific Standard Time. The apply page names November 1, 2026 without a clock time and gives April 16, 2027 as the residency end, while the FAQ gives April 18, 2027. The end-date conflict is left unresolved. rolling is true because the FAQ says review is rolling and both pages still consider a later application for the next residency; the timestamp is the SR008 window, not a claim that applications stop forever."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["sr-faq-deadline", "sr-apply-window", "sr-faq-selection"]
     },
     {
       "id": "sr009",
@@ -169,18 +155,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["sr-faq-overview"],
-      "form": {
-        "id": "speedrun-sr009-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://speedrun.a16z.com/faq",
-        "checkedAt": "2026-10-26T23:19:30.000Z",
-        "supported": false,
-        "limitations": [
-          "The FAQ says SR009 starts in late July 2027 and gives Demo Day as October 5, 2027. It does not publish an application deadline, a clock, or a timezone for SR009. No deadline was stored. The SR008 application form was not reused as the SR009 form."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["sr-faq-overview"]
     }
   ]
 }

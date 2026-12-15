@@ -24,17 +24,18 @@ import {
     getWorkspaceDocument,
     isCounted,
     listCountedSources,
-    listWorkspaceDocuments,
+    listDocumentSources,
+    listSourceStates,
     loadVersionChunks,
     BUILD_STUCK_MS,
     claimSources,
     countActiveClaims,
     finishBuild,
-    listSourceRows,
     saveProfileLocked,
     startBuild,
     startBuildIfIdle,
     upsertSourceRow,
+    type Executor,
     type ProfileDocument,
 } from "./db";
 import { extractSourceFacts, runWithConcurrency, type GenerateStructuredFn } from "./extractor";
@@ -84,6 +85,24 @@ async function identityOf(
     };
 }
 
+/**
+ * Start `work` now and take its result later: a build reads who the
+ * organisation is while it marks itself building. A failure is thrown where
+ * the result is taken — inside the build's try, so the build is finished as
+ * failed — and never surfaces as an unhandled rejection before that.
+ */
+function early<T>(work: Promise<T>): () => Promise<T> {
+    const outcome = work.then(
+        value => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error })
+    );
+    return async () => {
+        const settled = await outcome;
+        if (!settled.ok) throw settled.error;
+        return settled.value;
+    };
+}
+
 /** True when the row already reflects this document as it is now. */
 export function isSourceFresh(
     row: CompanyProfileSourceRow | null,
@@ -105,12 +124,34 @@ export function isSourceFresh(
  * row, or null when the document is not in this workspace. Never throws for
  * a model failure: the row records it as failed and the rest of a build
  * carries on.
+ *
+ * A fresh source costs one query — its row and its chunk count — and none
+ * of its text.
  */
 export async function readSource(
     companyId: bigint,
     documentId: number,
     ports: ProfileBuildPorts,
     options: { force?: boolean; identity?: CompanyIdentityHint } = {}
+): Promise<CompanyProfileSourceRow | null> {
+    if (!options.force) {
+        const [state] = await listSourceStates(companyId, documentId);
+        if (!state) return null;
+        if (isSourceFresh(state.row, state, state.chunkCount)) return state.row;
+    }
+    return readSourceText(companyId, documentId, ports, options);
+}
+
+/**
+ * {@link readSource} past the cheap check, for a source that looked stale or
+ * is forced: loads the document and its text, checks freshness again on what
+ * it loaded (another reader may have just read it), and reads it.
+ */
+async function readSourceText(
+    companyId: bigint,
+    documentId: number,
+    ports: ProfileBuildPorts,
+    options: { force?: boolean; identity?: CompanyIdentityHint }
 ): Promise<CompanyProfileSourceRow | null> {
     const doc = await getWorkspaceDocument(companyId, documentId);
     if (!doc) return null;
@@ -235,13 +276,18 @@ const toAssembleSources = (rows: CountedSource[]) =>
 /**
  * Assemble the profile from every counted source and save it.
  *
- * Two passes. Outside the lock, a draft decides whether the summary must be
- * rewritten — a model call, so never under the lock. Under the lock, the
- * profile is assembled again from the source rows and the edits as they are
- * NOW: a build that ran alongside, a reset, a delete or an override made in
- * the meantime is reflected, so the last save is always current. When the
- * facts moved on after the summary was written, the summary is kept but
- * marked out of date (its facts hash), and the next assembly rewrites it.
+ * Under the lock, the profile is assembled from the source rows and the
+ * edits as they are NOW: a build that ran alongside, a reset, a delete or an
+ * override made in the meantime is reflected, so the last save is always
+ * current. Usually the facts the summary was written from are unchanged, and
+ * that one pass keeps the summary and saves.
+ *
+ * When the summary must be rewritten — a model call, so never under the lock
+ * — that pass lets go without saving and two passes follow: outside the
+ * lock, a draft and the summary written from it; under the lock, the
+ * assembly again. When the facts moved on after the summary was written,
+ * the summary is kept but marked out of date (its facts hash), and the next
+ * assembly rewrites it.
  */
 export async function assembleProfile(
     companyId: bigint,
@@ -249,6 +295,44 @@ export async function assembleProfile(
     audit: { changedBy: string; documentId?: number | null; identity?: CompanyIdentityHint }
 ): Promise<CompanyMetadataJSON> {
     const now = (ports.now ?? (() => new Date()))();
+    const saveAudit = { changedBy: audit.changedBy, documentId: audit.documentId ?? null };
+    const assembleLocked = async (locked: CompanyMetadataJSON | null, tx: Executor) => {
+        const fresh = assembleMetadata(
+            String(companyId),
+            toAssembleSources(await listCountedSources(companyId, tx)),
+            locked,
+            now
+        );
+        fresh.provenance.extraction_model =
+            ports.modelId ?? locked?.provenance.extraction_model ?? "";
+        return { fresh, hash: factsHash(fresh) };
+    };
+    const withSummary = (
+        fresh: CompanyMetadataJSON,
+        locked: CompanyMetadataJSON | null,
+        summary: ReturnType<typeof writtenPart>,
+        hash: string
+    ) => {
+        fresh.profile = { ...fresh.profile, ...summary };
+        // Edits to the summary itself outrank what was written.
+        const final = applyManualOverrides(fresh, locked);
+        final.provenance.facts_hash = hash;
+        return { metadata: final, diff: diffMetadata(locked, final) };
+    };
+
+    const kept = await saveProfileLocked(
+        companyId,
+        async (locked, tx) => {
+            const { fresh, hash } = await assembleLocked(locked, tx);
+            const summaryFits =
+                locked?.provenance.facts_hash === hash &&
+                locked.schema_version === fresh.schema_version;
+            return summaryFits ? withSummary(fresh, locked, writtenPart(locked), hash) : null;
+        },
+        saveAudit
+    );
+    if (kept) return kept.metadata;
+
     const [sources, current] = await Promise.all([
         listCountedSources(companyId),
         getProfileRow(companyId),
@@ -271,28 +355,21 @@ export async function assembleProfile(
     const saved = await saveProfileLocked(
         companyId,
         async (locked, tx) => {
-            const fresh = assembleMetadata(
-                String(companyId),
-                toAssembleSources(await listCountedSources(companyId, tx)),
-                locked,
-                now
-            );
-            fresh.provenance.extraction_model =
-                ports.modelId ?? locked?.provenance.extraction_model ?? "";
-            const hash = factsHash(fresh);
+            const { fresh, hash } = await assembleLocked(locked, tx);
             // Another build may already have written the summary for exactly these facts.
             const lockedFits =
                 hash !== draftHash &&
                 locked?.provenance.facts_hash === hash &&
                 locked.schema_version === fresh.schema_version;
             const summary = lockedFits ? writtenPart(locked) : written;
-            fresh.profile = { ...fresh.profile, ...summary };
-            // Edits to the summary itself outrank what was written.
-            const final = applyManualOverrides(fresh, locked);
-            final.provenance.facts_hash = hash === draftHash || lockedFits ? hash : draftHash;
-            return { metadata: final, diff: diffMetadata(locked, final) };
+            return withSummary(
+                fresh,
+                locked,
+                summary,
+                hash === draftHash || lockedFits ? hash : draftHash
+            );
         },
-        { changedBy: audit.changedBy, documentId: audit.documentId ?? null }
+        saveAudit
     );
     return saved!.metadata;
 }
@@ -321,14 +398,10 @@ export async function staleDocumentIds(
     options: { unclaimed?: boolean; now?: Date } = {}
 ): Promise<number[]> {
     const now = options.now ?? new Date();
-    const [docs, rows] = await Promise.all([
-        listWorkspaceDocuments(companyId),
-        listSourceRows(companyId),
-    ]);
-    const byDocument = new Map(rows.map(r => [Number(r.documentId), r]));
+    const docs = await listDocumentSources(companyId);
     return docs
         .filter(doc => {
-            const row = byDocument.get(doc.id);
+            const row = doc.source;
             const stale =
                 !row ||
                 row.readerVersion !== READER_VERSION ||
@@ -364,8 +437,9 @@ export async function catchUpAndAssemble(
     const identity = audit.identity ?? (await identityOf(companyId, ports));
     const candidates = await staleDocumentIds(companyId, { unclaimed: true });
     const mine = await claimSources(companyId, candidates.slice(0, CATCH_UP_PER_EVENT));
+    // A claimed source is pending, so never fresh: straight to its text.
     await runWithConcurrency(
-        mine.map(id => () => readSource(companyId, id, ports, { identity })),
+        mine.map(id => () => readSourceText(companyId, id, ports, { identity })),
         REBUILD_CONCURRENCY
     );
     const [left, reading] = await Promise.all([
@@ -392,9 +466,10 @@ export async function refreshForDocument(
     // and the profile not yet changed, and stop waiting. Inside a build that
     // is already running (a Rebuild, a request's after-response work), that
     // build owns the status.
+    const known = early(identityOf(companyId, ports));
     const token = await startBuildIfIdle(companyId);
     try {
-        const identity = await identityOf(companyId, ports);
+        const identity = await known();
         await readSource(companyId, documentId, ports, { identity });
         const metadata = await catchUpAndAssemble(companyId, ports, {
             changedBy: "system",
@@ -428,14 +503,19 @@ export async function rebuildProfile(
     ports: ProfileBuildPorts,
     options: { changedBy: string; force?: boolean }
 ): Promise<RebuildResult> {
+    const known = early(identityOf(companyId, ports));
     const token = await startBuild(companyId);
     try {
-        const identity = await identityOf(companyId, ports);
-        const docs = await listWorkspaceDocuments(companyId);
-        const rows = await runWithConcurrency(
-            docs.map(
-                doc => () =>
-                    readSource(companyId, doc.id, ports, { force: options.force, identity })
+        const identity = await known();
+        // Every source's row and chunk count in one query; only what changed is loaded and read.
+        const states = await listSourceStates(companyId);
+        const stale = options.force
+            ? states
+            : states.filter(s => !isSourceFresh(s.row, s, s.chunkCount));
+        const read = await runWithConcurrency(
+            stale.map(
+                s => () =>
+                    readSourceText(companyId, s.id, ports, { force: options.force, identity })
             ),
             REBUILD_CONCURRENCY
         );
@@ -446,8 +526,9 @@ export async function rebuildProfile(
         await finishBuild(companyId, token, "idle");
         return {
             metadata,
-            sources: docs.length,
-            failed: rows.filter(r => r?.status === "failed").length,
+            sources: states.length,
+            // A fresh source is done, never failed.
+            failed: read.filter(r => r?.status === "failed").length,
         };
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

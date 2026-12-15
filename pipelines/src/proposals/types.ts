@@ -42,7 +42,7 @@ export const OpportunityStatusSchema = z.enum(OPPORTUNITY_STATUSES);
 export type OpportunityStatus = z.infer<typeof OpportunityStatusSchema>;
 
 /** The profile is built by the company profile (Settings › Company), not by a proposals run. */
-export const RUN_KINDS = ["funders", "extract", "draft", "rewrite", "review", "programs"] as const;
+export const RUN_KINDS = ["funders", "extract", "draft", "rewrite", "review"] as const;
 export const RunKindSchema = z.enum(RUN_KINDS);
 export type RunKind = z.infer<typeof RunKindSchema>;
 
@@ -316,8 +316,6 @@ export const RunInputSchema = z.object({
     rewrite: z
         .object({ preset: RewritePresetSchema, instruction: z.string().max(600).optional() })
         .optional(),
-    /** Accelerator scoring (`programs` runs): the Programs the user chose to score. */
-    programs: z.object({ programIds: z.array(z.string().min(1).max(64)) }).optional(),
 });
 export type RunInput = z.infer<typeof RunInputSchema>;
 

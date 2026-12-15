@@ -24,7 +24,11 @@ const ELIGIBILITY = {
 export function FitSummary({ fit }: { fit: ProgramFit }) {
     const t = useTranslations("accelerators.fitSummary");
     const td = useTranslations("accelerators.dimensions");
-    const { status, note } = fit.eligibility;
+    const { status } = fit.eligibility;
+    // A demoted verdict's note is the model's unconfirmed claim, not a reason.
+    const note = fit.eligibility.demotedFrom
+        ? td("eligibility.unconfirmedIneligible")
+        : fit.eligibility.note;
     const { icon: Icon, tone } = ELIGIBILITY[status];
     const { strongest, weakest } = fitHighlights(fit);
     return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -36,6 +36,7 @@ import { useGrowthFormat } from "../../_lib/format";
 import { useProspects } from "../_lib/context";
 import { useErrorText } from "~/lib/tools/errorText";
 import { neighbours } from "../_lib/listOrder";
+import { simulateHref } from "../_lib/simulate";
 import { useResource } from "~/lib/tools/useResource";
 import { ClaimText, evidenceAnchorId } from "../_components/Citation";
 import { EmailStatus, canOutreach } from "../_components/EmailStatus";
@@ -92,10 +93,12 @@ export function CompanyScreen({ id }: { id: string }) {
     const ts = useTranslations("growth.server");
     const word = useCopyText();
     const errorText = useErrorText();
-    const { href } = useProspects();
+    const { href, segmentId } = useProspects();
     const router = useToolRouter();
     const active = useToolActive();
-    const res = useResource(`company:${id}`, () => prospectsApi.company(id));
+    const res = useResource(`company:${id}`, () => prospectsApi.company(id), {
+        keepAcrossMounts: true,
+    });
     const c = res.data?.company ?? null;
     const [outreachOpen, setOutreachOpen] = useState(false);
     const [nextStep, setNextStep] = useState("");
@@ -258,6 +261,19 @@ export function CompanyScreen({ id }: { id: string }) {
                         />
                         <Button variant="outline" size="sm" onClick={() => void toggleExcluded()}>
                             {c.excluded ? t("common.includeAgain") : t("common.exclude")}
+                        </Button>
+                        <Button variant="outline" size="sm" asChild>
+                            <ToolLink
+                                href={simulateHref({
+                                    segmentId,
+                                    companyIds: [id],
+                                    subject: t("company.simulateSubject", { name: c.name }),
+                                })}
+                                title={t("company.simulateHint")}
+                            >
+                                <Sparkles className="size-3.5" aria-hidden />
+                                {t("company.simulate")}
+                            </ToolLink>
                         </Button>
                         <Button
                             size="sm"
@@ -688,6 +704,16 @@ function OutreachDialog({
                         {t("company.dialogDescription", { company: company.name })}
                     </DialogDescription>
                 </DialogHeader>
+                {company.outreachNote && (
+                    <div className="border-warn bg-warn-soft rounded-md border px-3 py-2 text-[13px]">
+                        <p className="text-warn-ink flex items-center gap-1.5 text-xs font-medium">
+                            <Sparkles className="size-3.5" aria-hidden />
+                            {t("company.noteLabel")}
+                        </p>
+                        <p className="text-ink mt-1">{company.outreachNote}</p>
+                        <p className="text-ink-3 mt-1 text-xs">{t("company.noteHint")}</p>
+                    </div>
+                )}
                 <ul className="border-line divide-line-2 divide-y rounded-md border">
                     {company.people.map(p => {
                         const ok = canOutreach(p.emailStatus) && !p.blockedReason;

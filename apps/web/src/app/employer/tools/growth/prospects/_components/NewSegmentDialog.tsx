@@ -1,30 +1,34 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { useToolRouter } from "~/components/tool-app/nav";
 import { Button } from "~/components/ui/button";
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from "~/components/ui/dialog";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import { Textarea } from "~/components/ui/textarea";
-
-import { prospectsApi } from "../api";
+import type { SegmentDraftHandoff } from "~/lib/tool-app/handoff";
 import { useErrorText } from "~/lib/tools/errorText";
+import { cn } from "~/lib/utils";
+
+import { prospectsApi, type NewSegmentInput } from "../api";
 import { useProspects } from "../_lib/context";
+import { newSegmentsHref } from "../_lib/newSegments";
+import { PasteBox } from "./PasteBox";
+import { SegmentForm } from "./SegmentForm";
 
 /**
- * The manual way to start a segment: name it, say what you sell, and where.
- * The derived path (from your company profile and documents) arrives with
- * the pipeline reframe; until then this is what Find companies searches for.
+ * More segments, from the switcher. It opens on the paste box: whatever
+ * already says who buys (a Chat answer, a page of a plan) is read into
+ * segments on the New segments review. "Fill in the fields yourself" is the
+ * three questions Home asks for a first segment, drafted from the company
+ * profile, for one segment typed by hand.
  */
 export function NewSegmentDialog({
     open,
@@ -34,42 +38,30 @@ export function NewSegmentDialog({
     onOpenChange: (open: boolean) => void;
 }) {
     const t = useTranslations("growth.prospects.newSegment");
-    const tc = useTranslations("common");
+    const tp = useTranslations("growth.prospects.newSegments");
     const errorText = useErrorText();
+    const router = useToolRouter();
     const { reloadSegments, setSegmentId } = useProspects();
-    const [name, setName] = useState("");
-    const [offering, setOffering] = useState("");
-    const [industries, setIndustries] = useState("");
-    const [countries, setCountries] = useState("");
     const [busy, setBusy] = useState(false);
+    const [mode, setMode] = useState<"paste" | "form">("paste");
+    // What was in the box (and where it came from) when the reader chose the fields.
+    const [kept, setKept] = useState<SegmentDraftHandoff | null>(null);
 
-    const reset = () => {
-        setName("");
-        setOffering("");
-        setIndustries("");
-        setCountries("");
-    };
+    // Every opening starts on an empty paste box. Reset on closing: the box
+    // isn't rendered while closed, so it mounts empty when the dialog opens.
+    useEffect(() => {
+        if (open) return;
+        setMode("paste");
+        setKept(null);
+    }, [open]);
 
-    const submit = async () => {
+    const submit = async (input: NewSegmentInput) => {
         setBusy(true);
         try {
-            const { segment } = await prospectsApi.createSegment({
-                name: name.trim(),
-                offering: offering.trim(),
-                // Either comma: people typing Chinese reach for the full-width one.
-                industries: industries
-                    .split(/[,，、]/)
-                    .map(s => s.trim())
-                    .filter(Boolean),
-                countries: countries
-                    .split(/[,，、\s]+/)
-                    .map(s => s.trim().toUpperCase())
-                    .filter(s => s.length === 2),
-            });
+            const { segment } = await prospectsApi.createSegment(input);
             await reloadSegments();
             setSegmentId(segment.id);
             toast.success(t("created", { name: segment.name }));
-            reset();
             onOpenChange(false);
         } catch (e) {
             toast.error(errorText(e, t("createFailed")));
@@ -78,84 +70,51 @@ export function NewSegmentDialog({
         }
     };
 
-    const valid =
-        name.trim().length > 0 &&
-        offering.trim().length > 0 &&
-        countries.split(/[,，、\s]+/).some(s => s.trim().length === 2);
+    const paste = mode === "paste";
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className={cn(paste ? "sm:max-w-xl" : "sm:max-w-md")}>
                 <DialogHeader>
-                    <DialogTitle>{t("title")}</DialogTitle>
-                    <DialogDescription>{t("description")}</DialogDescription>
+                    <DialogTitle>{paste ? tp("title") : t("title")}</DialogTitle>
+                    <DialogDescription>
+                        {paste ? tp("pasteSub") : t("description")}
+                    </DialogDescription>
                 </DialogHeader>
-                <form
-                    className="grid gap-3"
-                    onSubmit={e => {
-                        e.preventDefault();
-                        if (valid && !busy) void submit();
-                    }}
-                >
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="seg-name" className="text-xs">
-                            {tc("fields.name")}
-                        </Label>
-                        <Input
-                            id="seg-name"
-                            value={name}
-                            onChange={e => setName(e.target.value)}
-                            placeholder={t("namePlaceholder")}
+                {open &&
+                    (paste ? (
+                        <PasteBox
                             autoFocus
+                            onRead={handoff => {
+                                router.push(newSegmentsHref(handoff));
+                                onOpenChange(false);
+                            }}
+                            initial={kept}
+                            onFillYourself={next => {
+                                setKept(next);
+                                setMode("form");
+                            }}
                         />
-                    </div>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="seg-offering" className="text-xs">
-                            {t("offering")}
-                        </Label>
-                        <Textarea
-                            id="seg-offering"
-                            rows={2}
-                            value={offering}
-                            onChange={e => setOffering(e.target.value)}
-                            placeholder={t("offeringPlaceholder")}
-                        />
-                    </div>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="seg-industries" className="text-xs">
-                            {t.rich("industries", {
-                                hint: chunks => <span className="text-ink-3">{chunks}</span>,
-                            })}
-                        </Label>
-                        <Input
-                            id="seg-industries"
-                            value={industries}
-                            onChange={e => setIndustries(e.target.value)}
-                            placeholder={t("industriesPlaceholder")}
-                        />
-                    </div>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="seg-countries" className="text-xs">
-                            {t.rich("countries", {
-                                hint: chunks => <span className="text-ink-3">{chunks}</span>,
-                            })}
-                        </Label>
-                        <Input
-                            id="seg-countries"
-                            value={countries}
-                            onChange={e => setCountries(e.target.value)}
-                            placeholder={t("countriesPlaceholder")}
-                        />
-                    </div>
-                    <DialogFooter className="mt-2">
-                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                            {tc("actions.cancel")}
-                        </Button>
-                        <Button type="submit" disabled={!valid || busy}>
-                            {t("create")}
-                        </Button>
-                    </DialogFooter>
-                </form>
+                    ) : (
+                        <div className="grid gap-3">
+                            <SegmentForm
+                                idPrefix="seg"
+                                submitLabel={t("create")}
+                                busy={busy}
+                                onSubmit={input => void submit(input)}
+                                autoFocus
+                            />
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                className="text-brand-ink h-auto justify-self-start px-0 text-[13px] font-normal"
+                                onClick={() => setMode("paste")}
+                            >
+                                {tp("pasteInstead")}
+                            </Button>
+                        </div>
+                    ))}
             </DialogContent>
         </Dialog>
     );

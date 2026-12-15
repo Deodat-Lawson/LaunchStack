@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { MouseEvent } from "react";
+import { memo, type MouseEvent } from "react";
 
 import { ToolLink } from "~/components/tool-app/ToolLink";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -26,9 +26,12 @@ export function isPlainClick(event: MouseEvent): boolean {
 /**
  * One line per Program: who it is, the facts it is decided on, then the saved fit
  * as a ring. A click opens the quick look; the row is still a link, so ⌘-click
- * opens the Program's page. The tick box adds it to a comparison.
+ * opens the Program's page. The tick box adds it to a comparison. While Programs
+ * are picked to score, a checkbox leads the row instead, outside the link, so
+ * ticking it never opens anything. Callbacks take the Program's id and should be
+ * stable, so the memo holds.
  */
-export function ProgramRow({
+export const ProgramRow = memo(function ProgramRow({
     view,
     details,
     tracked,
@@ -37,7 +40,13 @@ export function ProgramRow({
     href,
     active = false,
     onLook,
-    compare,
+    onCompare,
+    compared = false,
+    compareFull = false,
+    comparing = false,
+    onSelect,
+    checked = false,
+    selectDisabled = false,
 }: {
     view: ProgramView;
     details: ProgramDetails | undefined;
@@ -47,15 +56,19 @@ export function ProgramRow({
     href: string;
     /** Shown in the quick look now. */
     active?: boolean;
-    onLook?: () => void;
-    compare?: {
-        checked: boolean;
-        /** Four are already picked. */
-        full: boolean;
-        /** Any is picked, so every row shows its box. */
-        picking: boolean;
-        onChange: (checked: boolean) => void;
-    };
+    onLook?: (programId: string) => void;
+    /** Comparison: given, the row offers a tick box. */
+    onCompare?: (programId: string, checked: boolean) => void;
+    compared?: boolean;
+    /** Four are already picked. */
+    compareFull?: boolean;
+    /** Any is picked, so every row shows its box. */
+    comparing?: boolean;
+    /** Picking Programs to score: given, the row leads with a checkbox instead. */
+    onSelect?: (programId: string, checked: boolean) => void;
+    checked?: boolean;
+    /** Unchecked and the selection is full. */
+    selectDisabled?: boolean;
 }) {
     const t = useTranslations("accelerators");
     const program = view.program;
@@ -83,31 +96,42 @@ export function ProgramRow({
             className={cn(
                 "hover:bg-panel-2 group/row relative flex min-w-0 items-center rounded-lg transition-colors",
                 active && "bg-brand-soft hover:bg-brand-soft",
-                compare?.checked && !active && "bg-panel-2"
+                (compared || checked) && !active && "bg-panel-2"
             )}
         >
-            {compare && (
-                <span
-                    className={cn(
-                        "flex w-7 shrink-0 justify-center self-stretch pl-1 transition-opacity",
-                        compare.checked || compare.picking
-                            ? "opacity-100"
-                            : "opacity-0 focus-within:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:hidden"
-                    )}
-                >
+            {onSelect ? (
+                <label className="hover:bg-panel-2 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md has-[:disabled]:cursor-not-allowed">
                     <Checkbox
-                        checked={compare.checked}
-                        disabled={!compare.checked && compare.full}
-                        onCheckedChange={value => compare.onChange(value === true)}
-                        aria-label={t("compare.add", { name: program.name })}
-                        title={
-                            !compare.checked && compare.full
-                                ? t("compare.full", { limit: COMPARE_LIMIT })
-                                : undefined
-                        }
-                        className="self-center"
+                        checked={checked}
+                        disabled={selectDisabled}
+                        onCheckedChange={next => onSelect(program.id, next === true)}
+                        aria-label={t("selection.selectProgram", { name: program.name })}
                     />
-                </span>
+                </label>
+            ) : (
+                onCompare && (
+                    <span
+                        className={cn(
+                            "flex w-7 shrink-0 justify-center self-stretch pl-1 transition-opacity",
+                            compared || comparing
+                                ? "opacity-100"
+                                : "opacity-0 focus-within:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:hidden"
+                        )}
+                    >
+                        <Checkbox
+                            checked={compared}
+                            disabled={!compared && compareFull}
+                            onCheckedChange={value => onCompare(program.id, value === true)}
+                            aria-label={t("compare.add", { name: program.name })}
+                            title={
+                                !compared && compareFull
+                                    ? t("compare.full", { limit: COMPARE_LIMIT })
+                                    : undefined
+                            }
+                            className="self-center"
+                        />
+                    </span>
+                )
             )}
             <ToolLink
                 href={href}
@@ -115,11 +139,11 @@ export function ProgramRow({
                 onClick={event => {
                     if (!onLook || !isPlainClick(event)) return;
                     event.preventDefault();
-                    onLook();
+                    onLook(program.id);
                 }}
                 className={cn(
                     "focus-visible:ring-brand/50 group flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 outline-none focus-visible:ring-2",
-                    compare && "pl-1"
+                    (onCompare ?? onSelect) && "pl-1"
                 )}
             >
                 <ProgramLogo program={program} size="sm" />
@@ -157,4 +181,4 @@ export function ProgramRow({
             </ToolLink>
         </div>
     );
-}
+});

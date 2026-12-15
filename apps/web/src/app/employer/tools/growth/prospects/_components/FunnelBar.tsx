@@ -13,6 +13,9 @@ import { FUNNEL_STAGES, stageTone } from "../_lib/stages";
  * One row whose segment widths are the counts, so it needs no legend and no
  * axis. Accent for stages in motion, ok for won, neutral for lead. Empty
  * stages keep a sliver so the sequence stays readable.
+ *
+ * Under each segment sits its stage name. A narrow pane has no room for
+ * seven names in a row, so there they wrap as a legend instead.
  */
 export function FunnelBar({
     counts,
@@ -41,15 +44,12 @@ export function FunnelBar({
             >
                 {FUNNEL_STAGES.map((stage, i) => {
                     const count = byStage.get(stage) ?? 0;
-                    const tone = stageTone(stage);
                     const grow = total === 0 ? 1 : Math.max(count, total * 0.035);
                     const inner = (
                         <span
                             className={cn(
                                 "flex h-full items-center justify-center text-xs font-medium tabular-nums transition-colors",
-                                tone === "active" && "bg-brand-soft text-brand-ink",
-                                tone === "won" && "bg-success-soft text-success-ink",
-                                (tone === "quiet" || tone === "info") && "bg-panel-2 text-ink",
+                                toneFill(stage),
                                 hrefFor && "hover:brightness-95"
                             )}
                         >
@@ -77,7 +77,7 @@ export function FunnelBar({
                     );
                 })}
             </div>
-            <div className="text-ink-3 mt-1.5 flex text-[11.5px]">
+            <div className="text-ink-3 @max-lg:hidden mt-1.5 flex text-[11.5px]">
                 {FUNNEL_STAGES.map(stage => {
                     const count = byStage.get(stage) ?? 0;
                     const grow = total === 0 ? 1 : Math.max(count, total * 0.035);
@@ -92,6 +92,30 @@ export function FunnelBar({
                     );
                 })}
             </div>
+            <ol className="text-ink-3 @max-lg:flex mt-2 hidden flex-wrap gap-x-3.5 gap-y-1 text-xs">
+                {FUNNEL_STAGES.map(stage => (
+                    <li key={stage} className="flex items-center gap-1.5">
+                        <span
+                            className={cn(
+                                "border-line size-2.5 rounded-[3px] border",
+                                toneFill(stage)
+                            )}
+                            aria-hidden
+                        />
+                        {ts(stage)}
+                        <span className="text-ink tabular-nums">{byStage.get(stage) ?? 0}</span>
+                    </li>
+                ))}
+            </ol>
         </div>
+    );
+}
+
+function toneFill(stage: SalesStage) {
+    const tone = stageTone(stage);
+    return cn(
+        tone === "active" && "bg-brand-soft text-brand-ink",
+        tone === "won" && "bg-success-soft text-success-ink",
+        (tone === "quiet" || tone === "info") && "bg-panel-2 text-ink"
     );
 }

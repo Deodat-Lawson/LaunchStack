@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
 import { localeOfRequest } from "~/i18n/server";
 import { translatorFor } from "~/i18n/translate";
-import { and, eq } from "drizzle-orm";
-import { db } from "~/server/db";
-import { document } from "@launchstack/store/schema";
+import { withDocumentRead } from "~/server/workspace/document-read";
 import { isPrivateBlobUrl } from "~/server/storage/vercel-blob";
 import { fetchFile, isS3Storage } from "~/lib/storage";
 import { requireWorkspaceContext } from "~/lib/require-workspace-context";
-import { scopedDocumentWhere } from "~/lib/authz/scope";
 import { storedFileHeaders } from "~/server/security/stored-file-headers";
 import { forwardRangeInit, relayedRangeResponse } from "~/server/storage/byte-range";
 import { mediaMimeFromName } from "~/lib/media-document";
@@ -53,22 +50,14 @@ export async function GET(request: Request, { params }: RouteParams) {
 
         const { id } = await params;
         const docId = parseInt(id, 10);
-        if (isNaN(docId)) {
+        if (!Number.isSafeInteger(docId) || docId <= 0) {
             return NextResponse.json(
                 { error: translatorFor(locale, "errors.api")("invalidDocumentId") },
                 { status: 400 }
             );
         }
 
-        const [doc] = await db
-            .select({ url: document.url, title: document.title })
-            .from(document)
-            .where(
-                and(
-                    eq(document.id, docId),
-                    scopedDocumentWhere(ctx.data.companyId, await ctx.data.documentScope())
-                )
-            );
+        const doc = await withDocumentRead(ctx.data, docId, async (_tx, current) => current);
 
         // Out of scope reads exactly like missing — the distinction would leak
         // which ids exist in folders the caller cannot see.

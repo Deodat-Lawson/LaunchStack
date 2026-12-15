@@ -44,7 +44,7 @@ export function ProgramsIntro() {
         {
             icon: Sparkles,
             title: t("steps.score.title"),
-            body: t("steps.score.body", { credits: home.costs.matchPerProgram }),
+            body: t("steps.score.body"),
         },
         { icon: ListChecks, title: t("steps.track.title"), body: t("steps.track.body") },
     ];

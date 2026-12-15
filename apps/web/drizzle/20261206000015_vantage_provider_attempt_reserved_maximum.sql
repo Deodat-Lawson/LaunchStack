@@ -1,0 +1,2 @@
+ALTER TABLE "pdr_ai_v2_vantage_weekly_review_provider_attempts" ADD COLUMN "reserved_maximum_usd" numeric(18, 8);--> statement-breakpoint
+ALTER TABLE "pdr_ai_v2_vantage_weekly_review_provider_attempts" ADD CONSTRAINT "vantage_review_provider_attempt_reserved_maximum" CHECK ("pdr_ai_v2_vantage_weekly_review_provider_attempts"."reserved_maximum_usd" IS NULL OR ("pdr_ai_v2_vantage_weekly_review_provider_attempts"."reserved_maximum_usd">=0 AND "pdr_ai_v2_vantage_weekly_review_provider_attempts"."reserved_maximum_usd"<>'NaN'::numeric));

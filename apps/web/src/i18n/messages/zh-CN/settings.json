@@ -9,7 +9,11 @@
     "readOnly": "只读",
     "readOnlyTitle": "你可以查看此部分，但你的角色无权更改。",
     "withheld": "你的角色无权访问“{label}”。如有需要，请联系管理员。",
-    "withheldWithRole": "你的角色（{role}）无权访问“{label}”。如有需要，请联系管理员。"
+    "withheldWithRole": "你的角色（{role}）无权访问“{label}”。如有需要，请联系管理员。",
+    "workspacePointer": {
+      "label": "工作区设置",
+      "blurb": "名称、成员、公司档案、智能体和集成"
+    }
   },
   "groups": {
     "you": {
@@ -19,36 +23,31 @@
     "workspace": {
       "label": "工作区",
       "blurb": "适用于工作区所有人的策略。"
-    },
-    "data": {
-      "label": "工作区数据",
-      "blurb": "涉及费用和不可撤销的操作。"
     }
   },
   "sections": {
     "account": {
       "label": "账户",
       "blurb": "个人资料、头像、密码、会话",
-      "title": "你是谁，以及你在哪里登录",
-      "description": "你的个人资料和头像、你在此工作区中的显示方式、登录信息，以及当前保持登录会话的每个浏览器。"
+      "title": "你是谁，以及你在哪里登录"
     },
     "appearance": {
       "label": "外观",
       "blurb": "语言、主题、密度、动画、回答",
       "title": "应用的外观，以及它如何回答你",
-      "description": "只有五项设置，而不是十一项：四项关于界面显示，一项关于助手的回答方式。思维导图中的配色属于导图本身，而不属于主题。"
+      "description": "思维导图的配色属于导图本身，主题不会改变它们。"
     },
     "shortcuts": {
       "label": "快捷键",
       "blurb": "所有命令及其按键",
       "title": "键盘能做什么",
-      "description": "所有命令、对应的按键，以及修改它们的地方。仅对你生效；打开思维导图时，思维导图编辑器使用自己的一套快捷键。"
+      "description": "仅对你生效，其他成员保留各自的设置。"
     },
     "people": {
       "label": "成员与权限",
       "blurb": "成员、角色、文件夹",
       "title": "工作区里有谁，以及他们能看到什么",
-      "description": "成员及其角色、邀请和加入链接、用户组、自定义角色，以及审计日志。谁能打开某个文件夹在文件夹本身上设置，其余一切由角色决定。"
+      "description": "谁能打开某个文件夹在文件夹本身上设置，其余一切由角色决定。"
     },
     "company": {
       "label": "公司档案",
@@ -57,63 +56,61 @@
       "description": "从你公司撰写或关于你公司的来源中提取，每条事实都附有证明它的片段。智能体引用它作为公司背景，“提案”也据此起草。关于其他公司的来源会被搁置，你可以推翻这一判断。"
     },
     "byok": {
-      "label": "自带密钥",
-      "blurb": "你的 API 密钥和嵌入密钥",
-      "title": "自带密钥",
-      "description": "工作区的 AI 使用你自己的提供商账户，嵌入使用你自己的密钥。两者都是可选的：留空的部分会使用服务器的密钥。"
+      "label": "API 密钥",
+      "blurb": "工作区 AI 使用你自己的 API 密钥",
+      "title": "API 密钥"
     },
     "models": {
-      "label": "模型与路由",
-      "blurb": "哪个模型回答什么",
+      "label": "模型",
+      "blurb": "哪个模型回答什么，以及大家在“提问”中可以选哪些模型",
       "title": "每类请求由哪个模型处理",
       "description": "服务器的默认模型和路由，在其配置文件中设置，这里只读显示。自带 API 密钥的工作区会改用自己的密钥运行。"
     },
     "agents": {
       "label": "智能体与自主程度",
       "blurb": "智能体名单及其权限",
-      "title": "谁参加会议，以及他们可以独立做多少事",
-      "description": "每个智能体都是会议中的一个席位：有名字、角色、常设指令和自主程度。智能体可以在本应用中运行，也可以在你连接的其他机器上运行。"
+      "title": "谁参加会议，以及他们可以独立做多少事"
     },
     "integrations": {
       "label": "集成",
       "blurb": "连接、Slack、远程节点",
-      "title": "此工作区连接了哪些服务",
-      "description": "工作区与 Drive、Slack 和 GitHub 的连接；会议的 Slack 同步；以及远程智能体机器接入的中枢。全部可选，且彼此独立。"
+      "title": "此工作区连接了哪些服务"
     },
     "usage": {
-      "label": "用量与费用",
-      "blurb": "模型 token、费用、余额",
+      "label": "支出与上限",
+      "blurb": "余额、价格、每人 AI 上限",
       "title": "工作区的支出情况",
-      "description": "工作区的每一次 AI 模型调用及其费用，以及 token 余额和哪些功能在消耗它。这些数字是为本页的两项设置提供参考。"
+      "description": "每次 AI 调用按功能、模型和成员的用量见“概览”。"
     },
     "archive": {
       "label": "归档与保留",
       "blurb": "回收站、停用的智能体、清除",
-      "title": "哪些内容已被收起，以及何时永久删除",
-      "description": "已删除的思维导图和产物、停用的智能体和已归档的频道，可以恢复或永久删除。保留期决定回收站会自动清空哪些内容。"
+      "title": "哪些内容已被收起，以及何时永久删除"
     },
     "privacy": {
       "label": "数据与隐私",
       "blurb": "哪些数据会离开部署",
-      "title": "哪些数据会离开此部署，哪些会留下",
-      "description": "哪些外部服务能看到文档正文，哪些只能看到元数据，保留了什么、保留多久。在把敏感内容交给本应用之前，请先阅读这部分。"
+      "title": "哪些数据会离开此部署，哪些会留下"
     },
     "labs": {
       "label": "实验室",
       "blurb": "未完成，需手动开启",
-      "title": "尚未完成的功能",
-      "description": "每一项都如实说明了它目前能做什么。默认关闭；开启任意一项都会影响整个工作区。"
+      "title": "尚未完成的功能"
+    },
+    "general": {
+      "label": "常规",
+      "blurb": "名称、网址、描述、颜色",
+      "title": "工作区叫什么，以及别人如何认出它",
+      "description": "工作区里的每个人都能看到这些信息，由管理员修改。"
     }
   },
   "registry": {
     "appearance": {
       "theme": {
         "label": "主题",
-        "description": "浅色、深色，或跟随系统设置。",
         "options": {
           "system": {
-            "label": "跟随系统",
-            "description": "跟随操作系统的设置。"
+            "label": "跟随系统"
           },
           "light": {
             "label": "浅色"
@@ -125,7 +122,7 @@
       },
       "density": {
         "label": "密度",
-        "description": "决定屏幕上能放下多少内容。紧凑模式会收紧列表中的间距和字号。",
+        "description": "紧凑模式会收紧列表中的间距和字号。",
         "options": {
           "comfortable": {
             "label": "舒适"
@@ -137,11 +134,9 @@
       },
       "reducedMotion": {
         "label": "动画效果",
-        "description": "应用中的动画和过渡效果。",
         "options": {
           "system": {
-            "label": "跟随系统",
-            "description": "遵循操作系统的“减弱动态效果”设置。"
+            "label": "跟随系统"
           },
           "reduce": {
             "label": "减弱",
@@ -168,13 +163,12 @@
     "privacy": {
       "productAnalytics": {
         "label": "产品分析",
-        "description": "你的浏览器产生的页面浏览是否计入托管版产品的使用分析。不在托管服务上时，无论如何都不会发送任何数据。"
+        "description": "你的浏览器产生的页面浏览是否计入托管版产品的使用分析。"
       }
     },
     "workspace": {
       "auditRetentionDays": {
         "label": "审计事件保留时长",
-        "description": "审计日志保留多长时间。",
         "consequence": "更早的事件会被删除。如需永久留存，请先导出 CSV。",
         "options": {
           "forever": {
@@ -195,6 +189,13 @@
         }
       }
     },
+    "sharing": {
+      "publicLinks": {
+        "label": "公开链接",
+        "description": "允许管理某个文件的人生成一个无需登录即可打开的链接，用来发给工作区以外的人或 AI 智能体。",
+        "consequence": "关闭后，所有公开链接会立即无法打开。重新开启后，原先有效的链接会恢复可用。"
+      }
+    },
     "agents": {
       "defaultAutonomy": {
         "label": "智能体的默认自主程度",
@@ -212,6 +213,12 @@
         "label": "余额不足提醒",
         "description": "余额低于此值时，本页和余额标签会发出提醒。",
         "unit": "token"
+      },
+      "memberMonthlyTokenLimit": {
+        "label": "每人 AI 上限",
+        "description": "每个人每月在此工作区可使用的 AI，除非你在下方为某人单独设置上限。以对话 token 当量计：标准对话模型的一个 token 计为 1，其他模型按相对它的价格计，嵌入和网页搜索按费用折算。每月 1 日（UTC）重置。0 表示不设上限。",
+        "consequence": "立即生效。已超过新上限的人在重置之前无法开始新的 AI 任务。",
+        "unit": "token / 月"
       }
     },
     "retention": {
@@ -236,9 +243,14 @@
       }
     },
     "labs": {
+      "betaApps": {
+        "label": "测试版应用",
+        "description": "显示仍在开发中的应用：品牌（位于增长中）和 Vantage。关闭时，工作区里的所有人都看不到它们，它们的数据保持原样。增长中的潜在客户始终开启。",
+        "consequence": "关闭后，所有人会立即看不到品牌和 Vantage。已在品牌中排期的帖子仍会照常发布。"
+      },
       "predictiveGaps": {
         "label": "预测性缺口分析",
-        "description": "列出你的文档中缺失的附件、附表和合规缺口。分析功能已经就绪，但展示它的界面尚未完成，因此开启后只会在命令面板中显示入口。"
+        "description": "在命令面板中添加“预测性缺口分析”入口。目前选择它不会打开任何内容。"
       }
     }
   },
@@ -278,7 +290,8 @@
   },
   "account": {
     "providers": {
-      "credential": "邮箱和密码"
+      "credential": "邮箱和密码",
+      "oidc": "单点登录"
     },
     "agent": {
       "unknown": "未知浏览器",
@@ -297,7 +310,6 @@
     "othersEnded": "其他所有会话均已结束",
     "signIn": {
       "title": "登录方式",
-      "description": "你的登录方式，以及与你的账户关联的其他账户。",
       "loadFailed": "无法加载你的登录方式。请刷新页面重试。",
       "linked": "关联于 {when}",
       "couldNotUnlink": "无法取消关联。",
@@ -307,7 +319,7 @@
     },
     "sessions": {
       "title": "会话",
-      "description": "当前为你保持登录会话的所有浏览器。结束某个会话后，该浏览器会在下一次请求时退出登录。",
+      "description": "结束某个会话后，该浏览器会在下一次请求时退出登录。",
       "thisBrowser": "当前浏览器",
       "meta": "最近活动：{active} · 过期：{expires}",
       "metaWithIp": "{ip} · 最近活动：{active} · 过期：{expires}",
@@ -333,21 +345,45 @@
       "signOutOthers": "让其他所有浏览器退出登录",
       "changing": "正在修改…",
       "changeSubmit": "修改密码"
+    },
+    "aiAllowance": {
+      "title": "你本月的 AI 额度",
+      "description": "自本月 1 日（UTC）起，你在此工作区使用的 AI，以对话 token 当量计：标准对话模型的一个 token 计为 1，其他模型按相对它的价格计，嵌入和网页搜索按费用折算。",
+      "loadFailed": "无法加载你的 AI 额度。",
+      "loadFailedStatus": "无法加载你的 AI 额度（{status}）。",
+      "usedOf": "已用 {used} / {limit} 个 token",
+      "percentUsed": "已用 {percent}%",
+      "progressLabel": "你的 AI 额度已用 {percent}%",
+      "resets": "将于 {date} 重置。",
+      "noLimit": "不设上限",
+      "noLimitBody": "你在此工作区没有使用上限。本月你已使用 {used} 个 token。",
+      "sourceDefault": "这是工作区为所有人设置的上限。工作区管理员可以在“模型与用量 › 支出”中修改。",
+      "sourceMember": "这是工作区管理员为你单独设置的上限。工作区管理员可以在“模型与用量 › 支出”中修改。",
+      "sourceServer": "这是服务器的上限，合计你所有的工作区。服务器的管理者可以修改它。",
+      "usedHere": "其中 {used} 个用于此工作区。",
+      "alsoServer": "服务器还限制你每月最多使用 {limit} 个 token（合计你所有的工作区，已用 {used}）。",
+      "alsoWorkspace": "此工作区还限制你每月最多使用 {limit} 个 token（已用 {used}）。",
+      "reached": "你已达到此上限。在重置或提高上限之前，新的 AI 请求会被拒绝。"
+    },
+    "signInAgain": {
+      "button": "重新登录",
+      "unlink": "为了你的账户安全，取消关联登录方式需要最近登录过。请重新登录后再取消关联。",
+      "password": "为了你的账户安全，设置密码需要最近登录过。请重新登录后再设置。"
     }
   },
   "answerStyle": {
-    "personalNote": "未自行选择的人会使用工作区默认风格“{label}”。<link>在“智能体与自主程度”中更改</link>。",
+    "personalNote": "未自行选择的人会使用工作区默认风格“{label}”。<link>在“工作区 › 智能体”中更改</link>。",
     "workspaceDefault": "工作区默认风格为“{label}”。",
-    "ownChoice": "你自己选择的“{label}”仍适用于你的对话。<link>在“外观”中更改</link>。"
+    "ownChoice": "你自己选择的“{label}”仍适用于你的对话。<link>在“设置 › 外观”中更改</link>。"
   },
   "appearance": {
     "display": {
       "title": "显示",
-      "description": "更改后立即应用于此浏览器，并在你登录的所有地方保持一致。"
+      "description": "在你登录的所有地方保持一致。"
     },
     "answers": {
       "title": "回答",
-      "description": "未选择智能体时，Launchstack 在对话中回答你的方式。仅对你生效，其他人的回答不受影响。"
+      "description": "仅对你生效，其他人的回答不受影响。"
     }
   },
   "archive": {
@@ -373,7 +409,7 @@
     "purged": "加载此页面时，保留期设置移除了 {count, plural, other {# 个}}超过 {days} 天的项目。",
     "retention": {
       "title": "保留期",
-      "description": "回收站会自动清空的内容。停用的智能体和已归档的频道永远不会被自动移除。"
+      "description": "停用的智能体和已归档的频道永远不会被自动移除。"
     },
     "putAway": {
       "title": "已收起",
@@ -382,7 +418,7 @@
     "search": "搜索归档",
     "selected": "已选择 {count} 项",
     "deleteForGood": "永久删除",
-    "needsDelete": "永久删除需要 documents.delete 权限。",
+    "needsDelete": "永久删除需要拥有“删除文档和版本”权限的角色。",
     "notDeletable": "智能体和频道无法永久删除。",
     "loading": "正在加载归档…",
     "noMatch": "没有匹配的内容。",
@@ -408,12 +444,12 @@
     },
     "access": {
       "read": "搜索和阅读",
-      "readWrite": "搜索、阅读并保存对话"
+      "readWrite": "搜索、阅读、保存对话并添加文档"
     },
     "copy": "复制{label}",
     "copyFailed": "无法复制。请选中文本后手动复制。",
     "badge": {
-      "write": "读取和保存",
+      "write": "读取、保存和添加",
       "read": "只读"
     },
     "tabs": {
@@ -432,7 +468,7 @@
       "step1": "在 Claude（claude.ai 或桌面应用）中，打开 <menu>Customize › Connectors › Add custom connector</menu>，然后粘贴服务器 URL。",
       "step2": "选择 <menu>Sign in now</menu>，OAuth 客户端选择 <menu>Use Claude''s published identity</menu>（<menu>Register automatically</menu> 也可以）。",
       "note1": "免费套餐可以添加一个自定义连接器。在 Team 和 Enterprise 套餐中，需由所有者先在 <menu>Organization settings › Connectors › Add › Custom</menu> 中添加；然后每位成员从 Customize › Connectors 进行连接。",
-      "note2": "对于脚本或共享配置，请选择 No sign-in，并改为添加请求头 <code>{header}</code>。对于部分组织，Claude 仍将该选项标记为 Beta。"
+      "note2": "对于脚本或共享配置，请选择 No sign-in，并改为添加请求头 <code>{header}</code>。"
     },
     "chatgpt": {
       "step1": "在 ChatGPT 中，打开 <menu>Settings › Apps & Connectors › Advanced settings</menu>，然后开启 <menu>Developer mode</menu>。",
@@ -440,8 +476,8 @@
       "note": "哪些套餐可以使用开发者模式，以及是否需要工作区管理员开启并发布连接器，均由 OpenAI 决定且会变化；请查看 OpenAI 关于开发者模式的帮助页面，了解你的套餐情况。"
     },
     "gemini": {
-      "step1Admin": "在“设置 › 集成”的“助手的 OAuth 客户端”中创建一个 OAuth 客户端。它会给你客户端 ID 和密钥，以及需要粘贴的 URL 和权限范围。",
-      "step1Member": "由 LaunchStack 管理员在“设置 › 集成”中创建 OAuth 客户端。它会提供客户端 ID 和密钥，以及需要粘贴的 URL 和权限范围。",
+      "step1Admin": "在“工作区 › 集成”的“助手的 OAuth 客户端”中创建一个 OAuth 客户端。它会给你客户端 ID 和密钥，以及需要粘贴的 URL 和权限范围。",
+      "step1Member": "由 LaunchStack 管理员在“工作区 › 集成”中创建 OAuth 客户端。它会提供客户端 ID 和密钥，以及需要粘贴的 URL 和权限范围。",
       "step2": "Google Cloud 管理员打开 <menu>Gemini Enterprise › Data stores › Create data store › Custom MCP Server</menu>，选择 OAuth 2.0，粘贴服务器 URL、授权 URL、令牌 URL、客户端 ID、客户端密钥和权限范围，并勾选 <menu>Enable PKCE Support</menu>。没有 PKCE，LaunchStack 会拒绝登录。",
       "step3": "之后，每个人从 Gemini 登录 LaunchStack 并选择此工作区。",
       "note": "Google 默认阻止自定义 MCP 数据存储：组织政策管理员需要覆盖该政策，并允许 LaunchStack 的域名作为出站目标。创建数据存储的人需要拥有 Discovery Engine Editor 角色。"
@@ -471,8 +507,8 @@
       "whatItCan": "可执行的操作",
       "whatKeyCan": "密钥可执行的操作",
       "readDetail": "搜索工作区，并打开你能查看的文档。",
-      "writeDetail": "还可以将助手的对话作为文档保存到工作区。",
-      "noSave": "保存对话需要添加文档的权限，而你的角色不包含该权限。",
+      "writeDetail": "还可以保存助手的对话，并向你可编辑的文件夹添加文档。",
+      "noSave": "保存对话和添加文档都需要添加文档的权限，而你的角色不包含该权限。",
       "submit": "创建密钥"
     },
     "creating": "正在创建…",
@@ -482,14 +518,14 @@
     "disconnectedAssistant": "已断开 {name}",
     "section": {
       "title": "助手（MCP）",
-      "description": "让 Claude、ChatGPT 和 Gemini 搜索此工作区并将对话保存进来。每个连接都以你的身份运行，仅限此工作区，且只能看到你能看到的内容。"
+      "description": "让 Claude、ChatGPT 和 Gemini 搜索此工作区、将对话保存进来，并向你可编辑的文件夹添加文档。每个连接都以你的身份运行，仅限此工作区，且只能看到你能看到的内容。"
     },
     "serverUrl": "服务器 URL",
     "pasteIt": "将它粘贴到助手中。助手会带你来这里登录，并询问要使用哪个工作区。",
     "connectTitle": "连接助手",
     "connected": {
       "title": "已连接的助手",
-      "description": "你已登录到此工作区的助手。撤销后，它会在下一次请求时被切断；它已保存的内容会保留。",
+      "description": "撤销后，它会在下一次请求时被切断；它已保存或添加的内容会保留。",
       "none": "还没有连接任何助手。",
       "connectedAt": "连接于 {when}",
       "connected": "已连接",
@@ -510,11 +546,30 @@
       "disconnect": "断开 {name}？",
       "thisAssistant": "此助手",
       "keyBody": "所有使用此密钥的程序都会在下一次请求时停止工作。此操作无法撤销。",
-      "connectionBody": "它会在下一次请求时失去对此工作区的访问权限。它已保存的对话会保留。你可以随时重新连接。",
+      "connectionBody": "它会在下一次请求时失去对此工作区的访问权限。它已保存的对话和添加的文档会保留。你可以随时重新连接。",
       "revokeKeyLabel": "撤销密钥"
     }
   },
   "integrations": {
+    "microsoft365": {
+      "description": "在“添加来源”中从 OneDrive 和 SharePoint 选择的文件和文件夹会保持同步，同步的内容列在这里。LaunchStack 只读取，不会更改 Microsoft 365 中的任何内容。",
+      "actions": "Microsoft 365 操作",
+      "connectMenu": "连接 Microsoft 365…",
+      "setupLabel": "Microsoft 365 文件",
+      "setup": "设置 <code>MICROSOFT_OAUTH_CLIENT_ID</code> 和 <code>MICROSOFT_OAUTH_CLIENT_SECRET</code>（一个具有 <code>Files.Read.All</code> 和 <code>Sites.Read.All</code> 权限的 Entra 应用注册），再加上 <code>EMBEDDING_SECRETS_KEY</code>，即可启用此功能。",
+      "adminOnly": "Microsoft 365 连接由管理此工作区连接的人负责。",
+      "account": "工作区账户",
+      "connectedAs": "已以 <code>{email}</code> 身份连接。",
+      "revokedAs": "<code>{email}</code> 的访问权限已被撤销或已过期。重新连接即可继续同步。",
+      "unknown": "未知",
+      "notConnected": "此工作区尚未连接 Microsoft 账户。",
+      "reconnect": "重新连接",
+      "connect": "连接 Microsoft 365",
+      "confirmTitle": "要断开此工作区与 Microsoft 365 的连接吗？",
+      "confirmBody": "同步会停止，已选择内容的列表会被移除，已导入的文档会保留。LaunchStack 会删除它保存的访问凭据。Microsoft 不允许应用自行撤回这项权限，因此它会一直列在该 Microsoft 账户中，直到有人在那里将其移除。",
+      "disconnected": "已断开 Microsoft 365。LaunchStack 已删除它保存的访问凭据。这项权限会一直列在该 Microsoft 账户中，直到在那里被移除。",
+      "disconnectFailed": "无法断开 Microsoft 365"
+    },
     "checking": "正在检查配置…",
     "reconnectMenu": "重新连接…",
     "disconnectMenu": "断开连接…",
@@ -522,7 +577,7 @@
     "removing": "正在移除…",
     "listSeparator": "、",
     "drive": {
-      "description": "在“添加来源”中从 Google Drive 选择的文件和文件夹会保持同步，同步的内容列在这里。关联功能还可以让你使用专业工具编辑 PDF 和 Word 文档：Word 文件用 Google 文档，PDF 用任意 Drive 应用或 Drive 桌面版。编辑完成后会作为文档版本同步回来。",
+      "description": "在“添加来源”中从 Google Drive 选择的文件和文件夹会保持同步。关联的 Word 文件可在 Google 文档中编辑，PDF 可在任意 Drive 应用或 Drive 桌面版中编辑；编辑完成后会作为文档版本同步回来。",
       "actions": "Google Drive 操作",
       "connectMenu": "连接 Google Drive…",
       "linking": "Drive 关联",
@@ -550,13 +605,13 @@
     "disconnectFailedToast": "无法断开 {label}",
     "connections": {
       "title": "工作区连接",
-      "description": "此工作区已连接的账户。连接操作在文档工作区的“添加来源 → 连接”中进行；令牌以加密方式存储，且不会离开服务器。",
+      "description": "在“添加来源 → 连接”中连接账户。",
       "checking": "正在检查连接…",
       "noneAvailable": "尚未连接任何账户。此服务器可用：{list}。",
       "noClients": "未配置任何提供商的 OAuth 客户端。请设置 <code>.env.example</code> 中（Workspace connections 部分）所述的 client-id / client-secret，并设置 <code>EMBEDDING_SECRETS_KEY</code>。",
       "actionsFor": "{label} 的操作",
       "connected": "已连接",
-      "personal": "你的邮箱，仅你可见",
+      "personal": "你的连接，仅你可见",
       "connectedBy": "由 {who} 连接",
       "confirmTitle": "要断开此工作区与 {label} 的连接吗？",
       "confirmBody": "该连接将被移除，其访问权限也会被撤销。如需重新连接，请使用“添加来源 → 连接”。"
@@ -572,14 +627,13 @@
     },
     "setup": {
       "title": "Slack 应用设置",
-      "description": "需要在 Slack 端配置的两件事，每个工作区只需配置一次。",
       "step1": "将 <strong>Event Subscriptions</strong> 指向 <code>{url}</code>。",
       "step2": "订阅 <code>message.channels</code>；私有频道还需订阅 <code>message.groups</code>。",
       "step3": "将机器人邀请到频道，然后在发起会议时粘贴该频道的 ID。"
     },
     "controls": {
       "title": "频道内控制命令",
-      "description": "可以在 Slack 中输入哪些命令来控制进行中的会议。使用 ! 而不是 / 作为前缀，因此无需额外配置 Slack 应用。"
+      "description": "可以在 Slack 中输入哪些命令来控制进行中的会议。"
     },
     "hub": {
       "title": "会议中枢",
@@ -599,32 +653,7 @@
       "error": "无法连接 OpenRouter。请重试，或改用 API 密钥。"
     },
     "endpointFailedStatus": "无法读取你的模型设置（{status}）。",
-    "endpointFailed": "无法读取你的模型设置。",
-    "embedding": {
-      "title": "嵌入密钥",
-      "description": "可选。用于语义搜索向量的 OpenAI 兼容密钥，只会发送到它对应的端点。如果不设置，嵌入会使用服务器的密钥。",
-      "loadFailed": "加载嵌入密钥时出错。",
-      "saveFailed": "无法保存嵌入密钥。",
-      "saved": "嵌入密钥已保存。",
-      "removeFailed": "无法移除嵌入密钥。",
-      "removed": "已移除。嵌入将重新使用服务器的密钥。",
-      "loading": "正在加载嵌入密钥…",
-      "keyEnding": "末尾为 <mono>{last4}</mono> 的密钥",
-      "usingServerKey": "正在使用服务器的密钥。",
-      "yourKey": "你的密钥",
-      "notSet": "未设置",
-      "indexOtherProvider": "此工作区的索引使用 {provider} 上的 <mono>{model}</mono> 生成嵌入，它不使用 OpenAI 兼容密钥。",
-      "indexModel": "此工作区的索引使用 <mono>{model}</mono>（{dimension} 维）生成嵌入，因此端点必须提供该模型。",
-      "noEndpoint": "已保存的密钥没有端点 URL，在设置之前使用它生成嵌入会失败。请同时输入端点 URL 和密钥，然后保存。",
-      "keyLabel": "嵌入 API 密钥",
-      "keepHint": "留空则保留已保存的密钥。",
-      "serverHint": "留空则使用服务器的密钥。",
-      "keepPlaceholder": "留空则保留末尾为 {last4} 的密钥",
-      "endpointLabel": "嵌入端点 URL",
-      "endpointHint": "此密钥对应的 OpenAI 兼容嵌入端点。密钥只会发送到这里；更改地址需要重新输入密钥。",
-      "confirmTitle": "移除嵌入密钥？",
-      "confirmDescription": "已保存的密钥及其端点将被删除，嵌入会重新使用服务器的密钥。已索引的文档仍可搜索。"
-    }
+    "endpointFailed": "无法读取你的模型设置。"
   },
   "labs": {
     "title": "实验功能",
@@ -643,16 +672,16 @@
     "reading": "正在读取…",
     "server": {
       "title": "服务器默认",
-      "description": "未自带模型的工作区所使用的服务器模型。一个 AI 端点服务所有路由；其地址和凭据保留在服务器上。",
-      "usesOwn": "此工作区使用在“自带密钥”中设置的自有模型运行，因此不会使用下面的服务器默认模型。",
-      "ownNoModel": "此工作区自己的 API 密钥尚未选择模型，因此仍在使用服务器默认模型。请在“自带密钥”中选择一个。",
+      "description": "未自带模型的工作区所使用的服务器模型。",
+      "usesOwn": "此工作区使用在“API 密钥”中设置的自有模型运行，因此不会使用下面的服务器默认模型。",
+      "ownNoModel": "此工作区自己的 API 密钥尚未选择模型，因此仍在使用服务器默认模型。请在“API 密钥”中选择一个。",
       "fixFile": "{error} 请修正 <code>CHAT_MODELS_CONFIG</code> 指定的文件，然后重新读取。",
       "readingConfig": "正在读取配置…",
       "fileNote": "模型在服务器的对话模型文件中设置，该文件由 <code>CHAT_MODELS_CONFIG</code> 指定。如需更换模型，请编辑该文件并重启；这里不会写入该文件。"
     },
     "routes": {
       "title": "路由",
-      "description": "路由是应用所请求的一种能力。没有明确指定模型的路由，会在 default 能够处理时继承 default。",
+      "description": "没有明确指定模型的路由，会在 default 能够处理时继承 default。",
       "route": "路由",
       "model": "模型",
       "assignment": "分配方式",
@@ -662,7 +691,6 @@
     },
     "declared": {
       "title": "已声明的模型",
-      "description": "每个已配置模型所声明的能力。预设是经过验证的目录条目；覆盖则是运维人员自己的声明，按原样采信。",
       "behaviourFrom": "行为来源",
       "preset": "经过验证的预设",
       "override": "配置文件（运维人员覆盖）",
@@ -674,6 +702,36 @@
       "limits": "上限",
       "context": "上下文 {count}",
       "output": "输出 {count}"
+    },
+    "webSearch": {
+      "title": "网页搜索",
+      "description": "所有功能搜索网页时使用的引擎：提问、竞品分析、资助方搜索、文档研究、趋势搜索和潜在客户。",
+      "on": "已开启",
+      "pickedSetting": "由 <code>SEARCH_PROVIDER</code> 指定。",
+      "pickedAuto": "第一个已配置的引擎；设置 <code>SEARCH_PROVIDER</code> 即可自行指定。",
+      "pickedRetired": "<code>SEARCH_PROVIDER={requested}</code> 已不再是可选值，因此使用第一个已配置的引擎。将 <code>SEARCH_PROVIDER</code> 设为下方的某个引擎即可指定。",
+      "setting": "配置项",
+      "webNews": "网页和新闻",
+      "webNewsEverywhere": "所有功能的网页和新闻搜索。",
+      "companies": "公司",
+      "companiesIndexed": "潜在客户中的公司搜索和相似公司查找。",
+      "companiesByWebSearch": "潜在客户通过普通网页搜索查找公司；查找相似公司需要 {engines}。",
+      "missingCredentials": "<code>SEARCH_PROVIDER={requested}</code> 需要 <code>{credential}</code>。设置之前，网页搜索保持关闭。",
+      "unknownProvider": "<code>SEARCH_PROVIDER={requested}</code> 不是搜索引擎，因此网页搜索已关闭。请将其设为以下值之一：<code>{values}</code>。",
+      "notConfigured": "网页搜索已关闭：尚未配置任何引擎。要开启它，请在服务器上将 <code>SEARCH_PROVIDER</code> 设为下方的某个引擎，并设置该引擎所需的配置项，然后重启。",
+      "engines": {
+        "title": "引擎",
+        "description": "在服务器环境中将 SEARCH_PROVIDER 设为其中一个值，并设置该引擎的配置项。未设置时，按此顺序使用第一个已配置的引擎。",
+        "engine": "引擎",
+        "needs": "所需配置",
+        "status": "本服务器",
+        "webNews": "网页和新闻搜索",
+        "webNewsCompanies": "网页、新闻和公司搜索，支持查找相似公司",
+        "inUse": "使用中",
+        "configured": "已配置",
+        "chosenMissing": "已指定，未配置",
+        "notSet": "未设置"
+      }
     }
   },
   "oauthClients": {
@@ -763,6 +821,7 @@
       "resent": "{actor} 重新向 {target} 发送了邀请",
       "invitationRevoked": "{actor} 撤销了发给 {target} 的邀请",
       "invitationAccepted": "{actor} 接受邀请加入了工作区",
+      "invitationDeclined": "{actor} 拒绝了加入工作区的邀请",
       "joinLinkCreated": "{actor} 创建了一个加入链接",
       "joinLinkCreatedFor": "{actor} 创建了一个角色为 {role} 的加入链接",
       "joinLinkRequiresApproval": "{actor} 将一个加入链接设为需要审批",
@@ -800,6 +859,9 @@
       "grantChanged": "{actor} 将 {who} 对{kind, select, folder {文件夹} other {文档}} {target} 的权限改为{level}",
       "grantRemoved": "{actor} 移除了 {who} 对{kind, select, folder {文件夹} other {文档}} {target} 的访问权限",
       "documentDeleted": "{actor} 删除了文档 {target}",
+      "publicLinkCreated": "{actor} 为文档 {target} 生成了公开链接",
+      "publicLinkUpdated": "{actor} 更改了文档 {target} 的公开链接",
+      "publicLinkRevoked": "{actor} 关闭了文档 {target} 的公开链接",
       "connectorConnected": "{actor} 连接了 {provider}",
       "connectorDisconnected": "{actor} 断开了 {provider}",
       "settingReset": "{actor} 将“{label}”重置为继承",
@@ -827,7 +889,8 @@
         },
         "invitation": {
           "resent": "邀请 · 已重新发送",
-          "revoked": "邀请 · 已撤销"
+          "revoked": "邀请 · 已撤销",
+          "declined": "邀请 · 已拒绝"
         },
         "joinLink": {
           "created": "加入链接 · 已创建",
@@ -861,7 +924,10 @@
           "grantAdded": "文档 · 已添加授权",
           "grantChanged": "文档 · 授权变更",
           "grantRemoved": "文档 · 已移除授权",
-          "deleted": "文档 · 已删除"
+          "deleted": "文档 · 已删除",
+          "publicLinkCreated": "文档 · 生成公开链接",
+          "publicLinkUpdated": "文档 · 更改公开链接",
+          "publicLinkRevoked": "文档 · 关闭公开链接"
         },
         "connector": {
           "connected": "连接器 · 已连接",
@@ -874,6 +940,20 @@
           "restored": "归档 · 已恢复",
           "deleted": "归档 · 已删除"
         }
+      },
+      "workspaceRenamed": "{actor} 将工作区重命名为“{name}”",
+      "workspaceRenamedAndChanged": "{actor} 将工作区重命名为“{name}”，并修改了它的{fields}",
+      "workspaceChanged": "{actor} 修改了工作区的{fields}",
+      "workspaceFields": {
+        "name": "名称",
+        "slug": "网址",
+        "description": "描述",
+        "industry": "行业",
+        "teamSize": "团队规模",
+        "swatch": "颜色",
+        "auditRetentionDays": "审计日志保留期",
+        "separator": "、",
+        "list": "{rest}和{last}"
       }
     },
     "auditTab": {
@@ -883,7 +963,6 @@
         "title": "你的角色无权查看审计日志",
         "body": "如有需要，请向管理员申请“查看审计日志”权限。"
       },
-      "description": "谁更改了什么，按时间倒序排列：角色、成员资格、邀请、用户组和文件夹访问权限。可以按操作或日期筛选，或导出当前视图。",
       "exportCsv": "导出 CSV",
       "action": "操作",
       "allActions": "全部操作",
@@ -960,7 +1039,7 @@
         "saveFailed": "用户组未能保存。",
         "newTitle": "新建用户组",
         "renameTitle": "重命名用户组",
-        "newDescription": "填写名称，并可选填一句说明哪些人属于该组。创建后再添加成员。",
+        "newDescription": "创建后再添加成员。",
         "renameDescription": "共享给此用户组的文件夹在新名称下保留访问权限。",
         "namePlaceholder": "财务",
         "description": "描述<optional>（可选）</optional>",
@@ -978,8 +1057,7 @@
         "body": "请联系管理员邀请成员，或为你的角色授予“发送邀请”权限。"
       },
       "intro": {
-        "title": "邀请",
-        "description": "分享一个邀请链接让成员加入，或通过邮箱邀请某人。两种方式都会分配你选择的角色。邀请会过期；链接可以重置或关闭。"
+        "title": "邀请"
       },
       "loading": "正在加载邀请…",
       "form": {
@@ -1033,6 +1111,7 @@
         "pending": "待接受",
         "accepted": "已接受",
         "revoked": "已撤销",
+        "declined": "已拒绝",
         "expired": "已过期"
       },
       "more": {
@@ -1147,7 +1226,7 @@
       },
       "intro": {
         "title": "成员",
-        "description": "工作区中的所有人，以及决定其权限的角色。你可以批准通过链接加入的人、更改角色，或在不移除任何人的情况下停用其访问权限。"
+        "description": "你可以批准通过链接加入的人、更改角色，或在不移除任何人的情况下停用其访问权限。"
       },
       "counts": {
         "label": "成员统计",
@@ -1192,8 +1271,7 @@
       "deleted": "已删除 {name}。",
       "deleteFailed": "角色未能删除。",
       "intro": {
-        "title": "角色",
-        "description": "角色是一组有名称的权限。内置角色能满足大多数工作区的需要；当某项工作需要不同的权限组合时（例如可以阅读和上传、但不能删除的审阅者），可以添加自定义角色。"
+        "title": "角色"
       },
       "newRole": "新建角色",
       "loading": "正在加载角色…",
@@ -1234,7 +1312,7 @@
         "newTitle": "新建角色",
         "editTitle": "编辑 {name}",
         "roleFallback": "角色",
-        "description": "勾选拥有此角色的人可以做的事。你只能分配自己拥有的权限；仅限所有者的权限保留给所有者。",
+        "description": "你只能分配自己拥有的权限；仅限所有者的权限保留给所有者。",
         "namePlaceholder": "法务审阅者",
         "descriptionLabel": "描述<optional>（可选）</optional>",
         "descriptionPlaceholder": "可以阅读和评论，但不能删除",
@@ -1258,8 +1336,7 @@
       }
     },
     "settingsCard": {
-      "title": "工作区设置",
-      "description": "适用于此工作区所有人的策略。"
+      "title": "工作区设置"
     },
     "ui": {
       "statusActive": "正常",
@@ -1282,7 +1359,6 @@
     "loadFailed": "无法加载。",
     "outside": {
       "title": "外部服务",
-      "description": "根据此部署的配置计算得出。生成此列表时不会读取任何凭据。",
       "checking": "正在检查配置…",
       "deploymentAnalyticsOn": "这是一个<strong>{mode, select, cloud {托管} other {自托管}}</strong>部署。页面浏览会计入托管版产品的使用分析，除非你在下方选择退出。",
       "deploymentAnalyticsOff": "这是一个<strong>{mode, select, cloud {托管} other {自托管}}</strong>部署。不会向外回传任何数据：此实例上没有产品分析脚本。",
@@ -1298,7 +1374,7 @@
       },
       "embedding": {
         "label": "嵌入",
-        "note": "每个已索引文档的每个分块都会被发送去生成嵌入。拥有自己密钥或 Ollama 端点的公司可以按工作区覆盖此设置。"
+        "note": "每个已索引文档的每个分块都会被发送去生成嵌入。之前保存过自己的嵌入密钥或端点的工作区会继续使用它。"
       },
       "rerank": {
         "label": "重排序",
@@ -1309,8 +1385,24 @@
         "note": "仅在文档开启实体提取时运行。"
       },
       "ocr": {
-        "provider": "扫描页面会通过文档转换器发送给 {provider} 提供商。",
-        "native": "仅使用原生 PDF 提取，任何内容都不会离开服务器。"
+        "none": "未配置 OCR 服务：PDF 从自身的文本层读取，图片用 Tesseract 读取，都在本服务器上完成。任何内容都不会离开服务器，扫描页面会是空白。",
+        "scope": {
+          "all": "每个 PDF 和图片都会用 OCR 读取。",
+          "scans": "图片和扫描版 PDF 用 OCR 读取；自带文本层的 PDF 在本服务器上直接读取其文本层。",
+          "picked": "图片，以及有人为其指定了服务的 PDF，会用 OCR 读取；其他 PDF 在本服务器上读取自身的文本层。"
+        },
+        "engines": {
+          "azure": "Azure Document Intelligence",
+          "docling": "本部署上的 Docling",
+          "landingAi": "Landing AI",
+          "datalab": "Datalab"
+        },
+        "chain": "{lead} 读取每一页。",
+        "chainWithFallback": "{lead} 读取每一页；失败时依次由 {rest} 接手。",
+        "listJoin": "、",
+        "lastResort": "PDF 自身的文本层是最后的手段；所有服务都读不了的扫描件会重试，而不是以空白内容编入索引。",
+        "retryOnly": "所有服务都读不了的扫描件会重试，而不是以空白内容编入索引。",
+        "note": "{scope}{chain}{end}"
       },
       "transcription": {
         "label": "转录",
@@ -1329,6 +1421,9 @@
       "notion": {
         "note": "只读取在 Notion 授权页面中选择的页面，不会向 Notion 写入任何内容。"
       },
+      "microsoft365": {
+        "note": "只读取在“添加来源”中选择的 OneDrive 和 SharePoint 文件和文件夹，不会向 Microsoft 365 写入任何内容。"
+      },
       "secEdgar": {
         "label": "投资人搜索",
         "note": "仅发送在“查找投资人”中输入的关键词和州名，从不包含文档正文。"
@@ -1336,23 +1431,22 @@
     },
     "kept": {
       "title": "保留的数据",
-      "description": "保留期在各自的位置设置，这里是汇总。",
       "audit": {
         "label": "审计日志",
         "keptForever": "永久保留",
         "days": "{days} 天",
-        "detail": "在“成员与权限”中设置。<link>去更改</link>。"
+        "detail": "在“工作区 › 成员与权限”中设置。<link>去更改</link>。"
       },
       "trash": {
         "label": "回收站",
         "keptUntilDeleted": "保留到手动删除",
         "emptiedAfter": "{days} 天后清空",
-        "detail": "已删除的思维导图和产物。在“归档与保留”中设置。<link>去更改</link>。"
+        "detail": "已删除的思维导图和产物。在“工作区 › 归档”中设置。<link>去更改</link>。"
       },
       "credentials": {
-        "label": "嵌入服务凭据",
+        "label": "已存储的凭据",
         "okLabel": "静态加密",
-        "detail": "每个工作区的密钥都使用 EMBEDDING_SECRETS_KEY 加密，且只显示最后四位字符。"
+        "detail": "工作区保存的 API 密钥、连接器令牌和应用专用密码都经过加密，且从不完整显示。"
       }
     },
     "choices": {
@@ -1377,7 +1471,6 @@
     "resetFailed": "无法重置。",
     "section": {
       "title": "个人资料",
-      "loadingDescription": "你在同事面前的形象。",
       "description": "在你所属的每个工作区中通用。某个工作区可以显示不同的照片、名称或职位，详见下方。"
     },
     "changePhoto": "更换照片",
@@ -1492,26 +1585,6 @@
       "purchased": "购买"
     },
     "models": {
-      "title": "AI 模型用量",
-      "description": "此工作区各项功能对 AI 模型的每一次调用，按模型服务商自己的报告计数。与下方余额分开统计，余额只由部分功能扣除。",
-      "ownEndpoint": "其中 {calls} 次调用发往此工作区自带的模型端点，由其服务商自行计费。",
-      "tokens": "最近 {days} 天的模型 token",
-      "split": "输入 {input} · 输出 {output} · {calls} 次调用",
-      "cost": "模型费用",
-      "costPriced": "按每个模型设定的价格计算。",
-      "costFallback": "未设定价格的模型按每百万 {price} 计算。",
-      "costPartial": "{calls} 次调用中有 {priced} 次有模型价格，其余未计入。",
-      "costNone": "这些模型没有设定价格。在下方设置单价即可估算。",
-      "efficiency": "缓存与推理",
-      "cached": "来自缓存的输入",
-      "reasoning": "推理 token",
-      "nothing": "此时间段内没有模型调用。",
-      "feature": "功能",
-      "route": "模型路由",
-      "calls": "调用次数",
-      "input": "输入",
-      "output": "输出",
-      "costColumn": "费用",
       "features": {
         "ask": "提问",
         "mcp": "助手（MCP）",
@@ -1523,13 +1596,16 @@
         "distribution": "分发调研",
         "proposals": "提案",
         "scenarios": "情景模拟",
+        "extraction": "提取",
+        "mindmap": "思维导图",
         "trends": "趋势搜索",
         "predictiveAnalysis": "预测分析",
         "repoExplainer": "代码库解读",
         "meetings": "会议",
         "vantage": "Vantage",
         "companyProfile": "公司档案",
-        "ingestion": "文档处理"
+        "ingestion": "文档处理",
+        "scheduledJobs": "定时任务"
       },
       "routes": {
         "default": "标准",
@@ -1541,9 +1617,10 @@
     },
     "burn": {
       "title": "每日消耗",
-      "description": "按消耗来源统计从余额中扣除的 token。将鼠标悬停在某一天上可查看明细；下表包含相同的数据。",
+      "description": "按消耗来源统计从余额中扣除的 token。嵌入按对话 token 当量计。",
       "lastDays": "最近 {days} 天",
-      "nothing": "此时间段内没有消耗余额。"
+      "nothing": "此时间段内没有消耗余额。",
+      "window": "时间范围"
     },
     "byService": {
       "title": "按服务",
@@ -1554,8 +1631,7 @@
       "empty": "此时间段内没有记录。"
     },
     "pricing": {
-      "title": "价格与提醒",
-      "description": "以上数字是为这两项设置提供参考。"
+      "title": "价格与提醒"
     },
     "recent": {
       "title": "最近的账本记录",
@@ -1564,6 +1640,61 @@
       "what": "内容",
       "amount": "数量",
       "balanceAfter": "变动后余额"
+    },
+    "members": {
+      "title": "每人 AI 上限",
+      "serverCap": "这台服务器限制每人每月最多使用 {limit} 个 token（合计其所有工作区，仅限服务器自己的模型）。该上限由服务器的管理者设置，无法在这里修改。",
+      "serverCapNotHere": "这台服务器限制每人每月在其自有模型上最多使用 {limit} 个 token。此上限不适用于这里：此工作区使用自己的模型。",
+      "loadFailed": "无法加载每人 AI 上限。",
+      "loadFailedStatus": "无法加载每人 AI 上限（{status}）。",
+      "empty": "暂无可显示的成员。",
+      "person": "成员",
+      "used": "本月已用",
+      "limit": "每月上限",
+      "progress": "占上限",
+      "actions": "操作",
+      "you": "（你）",
+      "noLimit": "不设上限",
+      "exactTokens": "{value} 个 token",
+      "progressLabel": "{name}：已用上限的 {percent}%",
+      "source": {
+        "default": "工作区默认",
+        "member": "单独设置",
+        "server": "服务器上限 · 所有工作区合计已用 {used}"
+      },
+      "editLimit": "修改上限",
+      "editLimitFor": "修改 {name} 的 AI 上限",
+      "period": "自 {start} 起计算。上限将于 {date} 重置。",
+      "unattributed": "未归属到个人：本月 {tokens} 个 token，来自后台任务以及按人计量之前的用量。",
+      "dialog": {
+        "title": "{name} 的 AI 上限",
+        "description": "此人每月在此工作区可使用的 AI 用量。每月 1 日（UTC）重置。",
+        "choiceLabel": "上限",
+        "default": "工作区默认（{limit} 个 token）",
+        "defaultNone": "工作区默认（不设上限）",
+        "none": "不设上限",
+        "custom": "自定义",
+        "customLabel": "每月 token 数",
+        "customInvalid": "请输入不小于 1 的整数 token 数。",
+        "serverStillApplies": "服务器每月 {limit} 个 token 的上限仍然适用。",
+        "saved": "已保存 {name} 的 AI 上限。",
+        "saveFailed": "无法保存上限。",
+        "saveFailedStatus": "无法保存上限（{status}）。"
+      }
+    },
+    "kinds": {
+      "title": "按类型",
+      "chat": "对话",
+      "embedding": "嵌入",
+      "search": "网页搜索",
+      "chatDetail": "输入 {input} · 输出 {output} · {calls, number} 次调用",
+      "embeddingDetail": "已嵌入 {tokens} 个 token",
+      "searchDetail": "{searches, number} 次搜索",
+      "searchPagesDetail": "{searches, number} 次搜索 · 读取 {pages, number} 个网页",
+      "none": "此时间段内没有",
+      "rates": "按费用折算。本时间段内，每一百万个嵌入 token 平均计为 {embedding}，每次网页搜索计为 {search}。目前一个标准对话 token 按每百万 {price} 计价。",
+      "item": "{label} {value}",
+      "splitLabel": "构成"
     }
   },
   "workspaceModel": {
@@ -1594,7 +1725,7 @@
         "note": "使用 Anthropic 的 OpenAI 兼容 API。这里不能使用 Claude Pro 或 Max 套餐，需要 API 密钥。"
       },
       "openrouter": {
-        "note": "一个账户即可使用数百个模型，费用从你的 OpenRouter 额度中扣除。"
+        "note": "费用从你的 OpenRouter 额度中扣除。"
       },
       "custom": {
         "label": "其他 OpenAI 兼容服务",
@@ -1617,7 +1748,7 @@
     "disconnectFailed": "无法断开连接。",
     "section": {
       "title": "API 密钥",
-      "description": "可选。使用你自己的提供商账户运行此工作区的 AI：对话、起草、会议和后台任务都会使用它，费用由你的提供商直接向你收取，而不是消耗 LaunchStack 额度。如果不设置，工作区会使用服务器的默认模型运行。"
+      "description": "使用你自己的提供商账户运行此工作区的 AI：对话、起草、会议和后台任务都会使用它，费用由你的提供商直接向你收取，而不是消耗 LaunchStack 额度。如果不设置，工作区会使用服务器的默认模型运行。"
     },
     "checking": "正在检查你是否有自己的模型…",
     "connectOpenRouter": "连接 OpenRouter",
@@ -1648,7 +1779,8 @@
       "offNoReason": "关闭：主模型不支持推理",
       "lastChangedBy": "最近由 {who} 于 {when}修改",
       "lastChanged": "最近修改于 {when}",
-      "chooseFirst": "请先选择模型。"
+      "chooseFirst": "请先选择模型。",
+      "price": "每百万 token：输入 {input}，输出 {output}"
     },
     "testingShort": "正在测试…",
     "test": "测试",
@@ -1656,7 +1788,9 @@
     "problems": {
       "badId": "这看起来不像模型 ID。请完全按照提供商列出的样子复制，不要包含空格。",
       "needsReasoning": "只有推理模型才能处理此类工作。请勾选“逐步推理”，或留空。",
-      "needsVision": "只有能读取图片的模型才能处理此类工作。请勾选“可读取图片”，或留空。"
+      "needsVision": "只有能读取图片的模型才能处理此类工作。请勾选“可读取图片”，或留空。",
+      "pricePair": "请同时填写输入和输出价格，或两者都留空。",
+      "priceRange": "价格必须是 0 到 {max, number} 之间的数字，单位为美元/百万 token。"
     },
     "blockers": {
       "address": "地址",
@@ -1689,7 +1823,7 @@
       "listedNone": "服务器没有列出任何模型。请直接输入 ID。",
       "listed": "已列出 {count} 个模型。输入时可从中选择，也可以输入任意 ID。",
       "listFailedSuffix": "{message} 你仍然可以输入模型 ID。",
-      "listOptional": "可选：列出你的账户可以使用的模型。有些服务器不会列出模型；你随时可以直接输入 ID。",
+      "listOptional": "你也随时可以直接输入模型 ID。",
       "moreModels": "为部分工作使用不同的模型",
       "moreHint": "留空则该类工作使用主模型。",
       "testConnection": "测试连接",
@@ -1700,12 +1834,18 @@
       "readsImages": "可读取图片",
       "reasons": "逐步推理（推理模型）",
       "followsSchema": "遵循 JSON schema",
-      "structuredHint": "结构化输出（response_format: json_schema）。大多数 OpenAI、Gemini 和 OpenRouter 模型默认开启；通过 Anthropic 兼容 API 使用的 Claude 默认关闭。关闭时，LaunchStack 会改为在提示词中要求输出 JSON。"
+      "structuredHint": "结构化输出（response_format: json_schema）。大多数 OpenAI、Gemini 和 OpenRouter 模型默认开启；通过 Anthropic 兼容 API 使用的 Claude 默认关闭。关闭时，LaunchStack 会改为在提示词中要求输出 JSON。",
+      "price": "每百万 token 价格",
+      "priceInput": "输入",
+      "priceOutput": "输出",
+      "priceUnit": "$",
+      "priceHint": "你的服务商收取的费用，以美元计。用于显示费用，并在用量和上限中按价格折算这个模型的 token。留空则每个 token 按 1 计。"
     }
   },
   "server": {
     "errors": {
       "unknownSetting": "未知的设置“{key}”",
+      "betaAppsOff": "这个应用仍在开发中，而本工作区已关闭测试版应用。管理工作区的人可以在“工作区 › 实验室”中开启。",
       "folderScopeNeedsPath": "文件夹范围需要提供文件夹路径",
       "scopeNotAllowed": "“{key}”不能在{scope, select, workspace {工作区} folder {文件夹} member {成员} other {“{scope}”}}范围设置",
       "settingNeedsPermission": "更改“{label}”需要 {permission} 权限",
@@ -1752,7 +1892,11 @@
       "keyRevokeFailed": "无法撤销密钥。",
       "accessKeyLimit": "你在一个工作区中最多只能持有 {max} 个访问密钥。",
       "oauthClientLimit": "一个工作区最多只能有 {max} 个 OAuth 客户端。",
-      "chatModelsUnreadable": "无法读取对话模型配置，详情请查看服务器日志。"
+      "chatModelsUnreadable": "无法读取对话模型配置，详情请查看服务器日志。",
+      "listSessionsFailed": "无法加载你的会话。",
+      "endCurrentSession": "要结束当前浏览器的会话，请退出登录。",
+      "sessionNotFound": "该会话已经结束。",
+      "endSessionFailed": "无法结束该会话。"
     },
     "models": {
       "enterAddress": "请输入你的模型端点地址。",
@@ -1772,12 +1916,19 @@
       "notModelId": "“{id}”看起来不像模型 ID。请按服务商列出的原样复制。",
       "visionModel": "处理图片的模型必须能够读取图片。",
       "reasoningModel": "用于推理的模型必须具备推理能力。",
+      "pricePair": "请为“{id}”同时填写输入和输出价格，或两者都留空。",
+      "priceRange": "“{id}”的价格必须在 0 到 {max} 美元/百万 token 之间。",
       "invalidSetup": "这不是有效的模型设置。",
       "saveFailed": "无法保存模型设置。",
       "chooseModel": "请选择要测试的模型。",
       "testFailed": "无法运行测试。",
       "enterEndpointFirst": "请先输入端点地址。",
-      "listFailed": "无法列出模型。"
+      "listFailed": "无法列出模型。",
+      "offeredTooMany": "在“提问”中最多提供 {max} 个模型。",
+      "offeredNoName": "请为“{id}”起一个大家能看到的名称。",
+      "offeredNameTooLong": "“{id}”的名称请控制在 {max} 个字符以内。",
+      "offeredSameName": "有两个模型都叫“{label}”。请为每个模型起不同的名称。",
+      "offeredNeedsModel": "请先在“API 密钥”中选择主模型，再在“提问”中提供模型。"
     },
     "photo": {
       "empty": "这个文件是空的。",
@@ -1799,8 +1950,69 @@
       "proposalsRewrite": "提案：改写",
       "proposalsReview": "提案：审阅",
       "scenarioInterview": "情景“{title}”：访谈",
-      "scenarioUnit": "情景“{title}”（{unit, select, brief {简报} cast {角色设定} report {报告} other {{unit}}}）",
+      "scenarioUnit": "情景“{title}”（{unit, select, brief {简报} cast {角色设定} report {报告} ontology {证据类型} graph {证据图谱} other {{unit}}}）",
       "scenarioRound": "情景“{title}”（第 {round} 轮）"
+    },
+    "workspaceDetails": {
+      "notFound": "此工作区已不存在。",
+      "urlTaken": "另一个工作区已在使用该网址，请换一个。"
+    }
+  },
+  "workspaceTab": {
+    "title": "工作区",
+    "about": "API 密钥、模型和支出在“模型与用量”标签页中。你自己的账户、主题和快捷键在“设置”中。",
+    "groups": {
+      "basics": "基本信息",
+      "setup": "配置",
+      "data": "数据"
+    },
+    "screens": {
+      "general": "常规",
+      "people": "成员与权限",
+      "company": "公司档案",
+      "agents": "智能体",
+      "integrations": "集成",
+      "archive": "归档",
+      "labs": "实验室"
+    }
+  },
+  "general": {
+    "readOnly": "更改这些信息需要具备管理工作区设置权限的角色。",
+    "loadFailedStatus": "无法加载工作区详情（{status}）。",
+    "offline": "无法连接服务器。请检查网络连接后重试。",
+    "saveFailedStatus": "无法保存（{status}）。",
+    "saveOffline": "无法连接服务器，未保存任何内容。",
+    "saved": "工作区详情已保存",
+    "name": {
+      "label": "名称",
+      "description": "显示在侧边栏、工作区选择器和邀请中。",
+      "missing": "请为工作区命名。"
+    },
+    "slug": {
+      "label": "网址",
+      "description": "在工作区之间切换时显示的网址。它在此服务器上必须唯一；没有其他内容链接到它。",
+      "checking": "正在检查…",
+      "invalid": "至少两个字符：小写字母、数字和短横线。",
+      "available": "可用",
+      "taken": "已被占用——换一个网址试试。"
+    },
+    "description": {
+      "label": "描述",
+      "description": "用一句话说明公司做什么，有助于助手理解。",
+      "placeholder": "我们把分散的信息整理成知识图谱，供 AI 工作流使用。"
+    },
+    "industry": {
+      "label": "行业",
+      "placeholder": "例如：物流软件"
+    },
+    "teamSize": {
+      "label": "团队规模",
+      "count": "{count, plural, =1 {只有一个人} other {大约 # 人}}"
+    },
+    "colour": {
+      "label": "颜色",
+      "description": "工作区在侧边栏和工作区选择器中的标志颜色。",
+      "swatch": "颜色 {n}"
     }
   }
 }

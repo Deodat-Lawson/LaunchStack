@@ -20,6 +20,7 @@ import {
     CONFIG_REVISION,
     GUIDES,
     filterGuides,
+    guideHref,
     resolveGuide,
     type GuideBlock,
     type GuideLink,
@@ -181,7 +182,7 @@ export function DeploymentGuide({ guideId }: { guideId: string }) {
                                 {items.map(item => (
                                     <Link
                                         key={item.id}
-                                        href={`/deployment?section=${item.id}`}
+                                        href={guideHref(item.id)}
                                         aria-current={item.id === guide.id ? "page" : undefined}
                                         onClick={() => {
                                             if (mobile) closeMenu();
@@ -338,7 +339,7 @@ export function DeploymentGuide({ guideId }: { guideId: string }) {
                         </footer>
                         <nav className={s.pageNavigation} aria-label="Adjacent guide sections">
                             {previous ? (
-                                <Link href={`/deployment?section=${previous.id}`}>
+                                <Link href={guideHref(previous.id)}>
                                     <ArrowLeft size={16} aria-hidden="true" />
                                     <span>
                                         <small>Previous</small>
@@ -349,7 +350,7 @@ export function DeploymentGuide({ guideId }: { guideId: string }) {
                                 <span />
                             )}
                             {next && (
-                                <Link href={`/deployment?section=${next.id}`}>
+                                <Link href={guideHref(next.id)}>
                                     <span>
                                         <small>Next</small>
                                         {next.title}

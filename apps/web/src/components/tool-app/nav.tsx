@@ -65,6 +65,19 @@ interface Entry extends ToolLocation {
     key: number;
 }
 
+/** How `ToolNavValue.navigate` moves. */
+export interface ToolNavigateOptions {
+    /** Replace the current history entry instead of adding one (a filter, a sort). */
+    replace?: boolean;
+    /**
+     * With `replace`: the new location is the same visit, so it keeps this
+     * visit's `entryKey` and the frame leaves the scroll where it is ("Show
+     * more" growing a list in place). Without it a replace is a new visit and
+     * the frame scrolls to the top. Ignored without `replace`.
+     */
+    keepVisit?: boolean;
+}
+
 export interface ToolNavValue {
     toolId: string;
     /** App-relative path of the current screen, e.g. "/prospects/companies". */
@@ -72,7 +85,7 @@ export interface ToolNavValue {
     /** "" or "?…". */
     search: string;
     searchParams: URLSearchParams;
-    /** Identifies this visit; changes on every navigation, including back. */
+    /** Identifies this visit; changes on every navigation, including back, but a `keepVisit` one. */
     entryKey: number;
     active: boolean;
     canBack: boolean;
@@ -80,9 +93,9 @@ export interface ToolNavValue {
     /**
      * Go to an app-relative href ("/write/12", "?view=new"), another tool's
      * old URL (opens that tool's tab), or any other site href (handed to the
-     * workspace).
+     * workspace). `options` applies inside this tab only.
      */
-    navigate: (to: string, options?: { replace?: boolean }) => void;
+    navigate: (to: string, options?: ToolNavigateOptions) => void;
     back: () => void;
     forward: () => void;
     /** The real URL for `to`: what an `<a href>` shows, a new browser tab opens, and "Copy link" copies. */
@@ -147,17 +160,17 @@ export function ToolNavProvider({
     const moved = useRef(Boolean(host?.request));
     const handledNonce = useRef(host?.request?.nonce ?? null);
 
-    const go = useCallback((location: ToolLocation, replace: boolean) => {
+    const go = useCallback((location: ToolLocation, replace: boolean, keepVisit = false) => {
         moved.current = true;
         setHistory(prev => {
             const here = prev.entries[prev.index]!;
             if (here.path === location.path && here.search === location.search) return prev;
-            const entry: Entry = { ...location, key: nextEntryKey++ };
             if (replace) {
                 const entries = prev.entries.slice();
-                entries[prev.index] = entry;
+                entries[prev.index] = { ...location, key: keepVisit ? here.key : nextEntryKey++ };
                 return { entries, index: prev.index };
             }
+            const entry: Entry = { ...location, key: nextEntryKey++ };
             const entries = [...prev.entries.slice(0, prev.index + 1), entry].slice(-MAX_ENTRIES);
             return { entries, index: entries.length - 1 };
         });
@@ -166,19 +179,20 @@ export function ToolNavProvider({
     const isInternal = useCallback((to: string) => isToolPath(to, roots), [roots]);
 
     const navigate = useCallback(
-        (to: string, options?: { replace?: boolean }) => {
+        (to: string, options?: ToolNavigateOptions) => {
             const replace = options?.replace ?? false;
+            const keepVisit = replace && (options?.keepVisit ?? false);
             if (to.startsWith("?")) {
-                go({ path: current.path, search: to === "?" ? "" : to }, replace);
+                go({ path: current.path, search: to === "?" ? "" : to }, replace, keepVisit);
                 return;
             }
             if (isToolPath(to, roots)) {
-                go(resolve(to), replace);
+                go(resolve(to), replace, keepVisit);
                 return;
             }
             const target = toolTargetFromHref(to);
             if (target?.toolId === toolId) {
-                go(resolve(target.at), replace);
+                go(resolve(target.at), replace, keepVisit);
                 return;
             }
             if (target) {
@@ -400,6 +414,7 @@ const TOOL_REGISTRY_KEYS = {
     accelerators: "accelerators",
     vantage: "vantage",
     scenarios: "scenarios",
+    extract: "extract",
     "knowledge-graph": "knowledgeGraph",
     "repo-explainer": "repoExplainer",
 } as const;

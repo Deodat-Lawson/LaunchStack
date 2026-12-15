@@ -12,8 +12,10 @@ import { requireWorkspacePermission } from "~/lib/require-workspace-context";
 import { scopedDocumentWhere } from "~/lib/authz/scope";
 import { mediaMimeFromName } from "~/lib/media-document";
 import { accessSubject } from "~/server/workspace/item-access";
+import { documentIdsWithPublicLinks } from "~/server/workspace/public-links";
 import { describeDocumentAccess } from "~/server/workspace/source-access";
 import { loadSourceProcessing } from "~/server/workspace/source-processing";
+import { loadExternalLinkResolver } from "~/server/workspace/source-external-links";
 
 /** Extract file id from /api/files/{id} URL so we can look up mimeType from file_uploads */
 const FILE_API_ID_REGEX = /\/api\/files\/(\d+)/;
@@ -141,13 +143,15 @@ export async function POST(request: Request) {
             mimeByFileId = Object.fromEntries(rows.map(r => [r.id, r.mimeType]));
         }
 
-        // Who else can see each one, what the caller may do with it, and who
-        // added it — for the rail's Workspace / Shared / Private sections
-        // (ADR-014). Read once for the whole list.
+        // Who else can see each one, what the caller may do with it, who
+        // added it, and — for a file shared with them on its own — who shared
+        // it: the rail's Workspace / Shared / Private sections and the faces
+        // on each row (ADR-014). Read once for the whole list.
         const described = await describeDocumentAccess(
             companyId,
             await accessSubject(ctx.data),
-            docs.map(doc => ({ id: Number(doc.id), category: doc.category }))
+            docs.map(doc => ({ id: Number(doc.id), category: doc.category })),
+            ctx.data.authUserId
         );
 
         // Where each source that is not ready yet stands in the pipeline —
@@ -159,10 +163,22 @@ export async function POST(request: Request) {
             if (processed === true) return null;
             return versioned ? doc.currentVersionOcrJobId : doc.ocrJobId;
         };
-        const processing = await loadSourceProcessing(
-            companyId,
-            docs.map(pendingJobId).filter((id): id is string => id !== null)
-        );
+        const [processing, externalLinks, publicLinks] = await Promise.all([
+            loadSourceProcessing(
+                companyId,
+                docs.map(pendingJobId).filter((id): id is string => id !== null)
+            ),
+            // Where each one opens outside LaunchStack: its origin, or the
+            // stored file at the address the preview loads.
+            loadExternalLinkResolver(companyId, ctx.data.userPk),
+            // Which ones anyone can open without signing in — the rail's
+            // globe (ADR-016). One query for the list; none while the
+            // workspace has public links off.
+            documentIdsWithPublicLinks(
+                companyId,
+                docs.map(doc => Number(doc.id))
+            ),
+        ]);
 
         // Convert BigInt fields to numbers for JSON serialization; attach mimeType for viewer
         const serializedDocs = docs.map(doc => {
@@ -175,7 +191,16 @@ export async function POST(request: Request) {
                 inferMimeFromName(doc.url);
             const needsProxy =
                 isPrivateBlobUrl(doc.url) || (isS3Storage() && doc.url.startsWith("http"));
-            const url = needsProxy ? `/api/documents/${Number(doc.id)}/content` : doc.url;
+            // The proxy answers with whatever version is current, and the
+            // browser keeps it for an hour. Naming the version in the address
+            // makes a new one (an edit, a Drive sync, an upload) a new URL:
+            // the cache cannot hand back the old file, and an open preview
+            // sees its address change and loads again.
+            const url = needsProxy
+                ? `/api/documents/${Number(doc.id)}/content${
+                      doc.currentVersionId !== null ? `?v=${Number(doc.currentVersionId)}` : ""
+                  }`
+                : doc.url;
 
             return {
                 ...doc,
@@ -188,9 +213,15 @@ export async function POST(request: Request) {
                 currentVersionId:
                     doc.currentVersionId !== null ? Number(doc.currentVersionId) : null,
                 restricted: doc.restricted === true,
+                publicLink: publicLinks.has(Number(doc.id)),
                 access: described.access.get(Number(doc.id)) ?? null,
                 addedBy: described.addedBy.get(Number(doc.id)) ?? null,
                 processing: processing.get(pendingJobId(doc) ?? "") ?? null,
+                externalLink: externalLinks.linkFor({
+                    id: Number(doc.id),
+                    ocrMetadata: doc.ocrMetadata,
+                    fileUrl: url,
+                }),
                 ...(mimeType && { mimeType }),
             };
         });

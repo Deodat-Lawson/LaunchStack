@@ -15,19 +15,28 @@ interface ReadingPosition {
     offset?: number;
 }
 
-/** Bottom-follow is an explicit reading state, rather than a side effect of every delta. */
+/**
+ * Bottom-follow is an explicit reading state, rather than a side effect of every delta.
+ *
+ * An empty chat has nothing to follow: it is a heading and starter questions,
+ * read from the top. Pinning it to the bottom scrolled the heading away on a
+ * phone, where the starters run past the fold, so it opens at the top and its
+ * scrolling is left to the reader until the first message.
+ */
 export function useChatTimeline(thread: ThreadMessage[], draftKey: string, active: boolean) {
     const scrollRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const positions = useRef(new Map<string, ReadingPosition>());
     const currentKey = useRef(draftKey);
     const reading = useRef<ReadingPosition>({ top: 0, follow: true });
+    const empty = useRef(thread.length === 0);
     const [following, setFollowing] = useState(true);
     const [currentIndex, setCurrentIndex] = useState(-1);
 
     const capture = useCallback(() => {
         const scroll = scrollRef.current;
-        if (!scroll) return;
+        // Scrolling an empty chat is not a place in a thread to come back to.
+        if (!scroll || empty.current) return;
         const top = scroll.getBoundingClientRect().top;
         const messages = Array.from(scroll.querySelectorAll<HTMLElement>("[data-chat-message]"));
         const anchor = messages.find(node => node.getBoundingClientRect().bottom > top + 8);
@@ -44,7 +53,7 @@ export function useChatTimeline(thread: ThreadMessage[], draftKey: string, activ
 
     const restore = useCallback(() => {
         const scroll = scrollRef.current;
-        if (!scroll) return;
+        if (!scroll || empty.current) return;
         const position = reading.current;
         if (position.follow) scroll.scrollTop = scroll.scrollHeight;
         else {
@@ -59,11 +68,18 @@ export function useChatTimeline(thread: ThreadMessage[], draftKey: string, activ
     }, []);
 
     useLayoutEffect(() => {
-        if (currentKey.current !== draftKey) {
+        const wasEmpty = empty.current;
+        empty.current = thread.length === 0;
+        const switched = currentKey.current !== draftKey;
+        if (switched) {
             positions.current.set(currentKey.current, reading.current);
             currentKey.current = draftKey;
             reading.current = positions.current.get(draftKey) ?? { top: 0, follow: true };
             setFollowing(reading.current.follow);
+        }
+        if (empty.current) {
+            if ((switched || !wasEmpty) && scrollRef.current) scrollRef.current.scrollTop = 0;
+            return;
         }
         restore();
         if (reading.current.follow) setCurrentIndex(thread.length - 1);

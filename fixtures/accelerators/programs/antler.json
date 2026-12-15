@@ -55,21 +55,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["antler-cohort-dates", "antler-public-form"],
-      "form": {
-        "id": "antler-public-pitch-2026-10-26",
-        "status": "checked",
-        "sourceUrl": "https://www.antler.co/pitch",
-        "checkedAt": "2026-10-26T23:19:30.000Z",
-        "supported": false,
-        "limitations": [
-          "Anonymous GET of https://www.antler.co/apply redirected to https://www.antler.co/pitch. The page contains two forms: Webflow Apply Form and Pitch Elevate Form. No account was created, the privacy-policy submit control was not used, and nothing was submitted. The timestamp is this markup review.",
-          "City choices are conditional on region, and the stage control switches between the residency apply flow and the Elevate pitch flow. The Elevate flow includes an optional pitch-deck file. This editor cannot represent that conditional structure or a file upload, so the forms were not flattened. Fields are empty and Start Application stays blocked.",
-          "City radios on the apply form publish the value attribute Radio rather than a distinct city value, so city labels were not stored as options. Several text inputs publish maxlength 256, and the Elevate company description publishes maxlength 5000. Those attributes are not stored as Field limits because no Fields were imported.",
-          "The cohort page says its dates are start dates, not deadlines, and only some locations are rolling. rolling is false because that is not a single global rolling claim. deadlineAt stays null. No investment amount or equity term from these pages is recorded. Individual location residency pages were not used as global terms."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["antler-cohort-dates", "antler-public-form"]
     }
   ]
 }

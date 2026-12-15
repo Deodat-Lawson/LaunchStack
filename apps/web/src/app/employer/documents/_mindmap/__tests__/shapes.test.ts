@@ -3,6 +3,7 @@ import {
     SHAPE_BY_ID,
     SHAPE_CATEGORIES,
     isContainer,
+    labelIsCaption,
     searchShapes,
     shapeDef,
     shapeGeometry,
@@ -145,6 +146,26 @@ describe("lookups", () => {
     });
 });
 
+describe("captions", () => {
+    it("knows the shapes whose label sits outside them: an actor, an interface, a frame", () => {
+        // Pinned as a list on purpose. Nothing that fits a box to its label
+        // may size one of these by it, so a new shape with a label outside
+        // its box should be noticed here, not found as a figure that grows.
+        const captioned = SHAPES.filter(
+            s => s.holdsText !== false && labelIsCaption(s.id, s.defaultSize.w, s.defaultSize.h)
+        ).map(s => s.id);
+        expect(captioned.sort()).toEqual(["frame", "uml-actor", "uml-interface"]);
+    });
+
+    it("says so at any size, and never of a label a box holds", () => {
+        expect(labelIsCaption("uml-actor", 30, 50)).toBe(true);
+        expect(labelIsCaption("uml-actor", 400, 650)).toBe(true);
+        for (const held of ["process", "decision", "sticky", "uml-class", "swimlane-h"]) {
+            expect(labelIsCaption(held, 160, 80)).toBe(false);
+        }
+    });
+});
+
 describe("search", () => {
     it("returns every offered shape for an empty query", () => {
         expect(searchShapes("  ")).toHaveLength(SHAPES.filter(s => !s.paletteHidden).length);
@@ -191,5 +212,17 @@ describe("the offered palette", () => {
         for (const dupe of hidden) {
             expect(shapeDef(dupe.id).id).toBe(dupe.id);
         }
+    });
+
+    it("does not offer a group, which cannot be placed; a search for one offers the frame", () => {
+        // A group is made from a selection (⌘G). The store removes an empty
+        // one as it is written, so the library's Group tile placed nothing.
+        expect(offered.map(s => s.id)).not.toContain("group");
+        const found = searchShapes("group").map(s => s.id);
+        expect(found).toContain("frame");
+        expect(found).not.toContain("group");
+        // Still in the registry: ⌘G makes one, and saved diagrams draw theirs.
+        expect(shapeDef("group").container).toBe(true);
+        expect(isContainer("group")).toBe(true);
     });
 });

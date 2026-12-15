@@ -69,6 +69,18 @@ function formatTrendsSummary(research: MarketingResearchResult[]): string {
         .join("\n");
 }
 
+/**
+ * Where a run keeps the stages it has finished, so a retry (the worker's, or
+ * a stalled inline run picked up again) skips them instead of redoing ten
+ * model calls. Only a stage's real success is saved — never a degradable
+ * stage's fallback, which deserves another try. Values must survive a JSON
+ * round trip (they are stored in a jsonb column).
+ */
+export interface StageCheckpoint {
+    get(step: PipelineStepId): unknown;
+    put(step: PipelineStepId, value: unknown): Promise<void>;
+}
+
 function stepLabel(step: PipelineStepId): string {
     return PIPELINE_STEPS.find(s => s.id === step)?.label ?? step;
 }
@@ -88,8 +100,9 @@ export async function runMarketingPipeline(args: {
     debug?: boolean;
     onProgress?: OnPipelineProgress;
     signal?: AbortSignal;
+    checkpoint?: StageCheckpoint;
 }): Promise<MarketingPipelineResult> {
-    const { onProgress, signal } = args;
+    const { onProgress, signal, checkpoint } = args;
     const pipelineStart = Date.now();
 
     /** Shared runner options; every stage adds its own definition on top. */
@@ -99,8 +112,19 @@ export async function runMarketingPipeline(args: {
             "label" | "onProgress" | "signal" | "logPrefix"
         >
     ): Promise<S | F> {
+        const saved = checkpoint?.get(options.id);
+        const run: typeof options.run =
+            saved !== undefined
+                ? // Finished on an earlier attempt: report it again from the saved value.
+                  async () => saved as S
+                : async tools => {
+                      const value = await options.run(tools);
+                      await checkpoint?.put(options.id, value);
+                      return value;
+                  };
         return runStage<S, F, PipelineStepId>({
             ...options,
+            run,
             label: stepLabel(options.id),
             onProgress,
             signal,
@@ -239,7 +263,7 @@ export async function runMarketingPipeline(args: {
                     data: {
                         topics: normalized.slice(0, 4).map(r => ({ title: r.title, url: r.url })),
                     },
-                    narration: `Researching what's trending on ${normalizedInput.platform}... Found ${normalized.length} relevant topic${normalized.length !== 1 ? "s" : ""}: ${topicTitles || "none"}. These will frame the narrative hooks.`,
+                    narration: `Researching what's trending on ${getPlatformProfile(normalizedInput.platform).promptName}... Found ${normalized.length} relevant topic${normalized.length !== 1 ? "s" : ""}: ${topicTitles || "none"}. These will frame the narrative hooks.`,
                 };
             },
         }),
@@ -436,7 +460,7 @@ export async function runMarketingPipeline(args: {
                           }
                         : {}),
                 },
-                narration: `Writing ${generated.length} content variant${generated.length !== 1 ? "s" : ""} in parallel, one per strategy angle — each tailored to ${normalizedInput.platform} conventions. Results: ${generated.map(v => `${v.variantId} (${v.message.length} chars, ${v.mediaType})`).join("; ")}.${rankedNote}`,
+                narration: `Writing ${generated.length} content variant${generated.length !== 1 ? "s" : ""} in parallel, one per strategy angle — each tailored to ${getPlatformProfile(normalizedInput.platform).promptName} conventions. Results: ${generated.map(v => `${v.variantId} (${v.message.length} chars, ${v.mediaType})`).join("; ")}.${rankedNote}`,
             };
         },
     });
@@ -451,12 +475,13 @@ export async function runMarketingPipeline(args: {
         strategies.find(s => "variantId" in bestVariant && s.variantId === bestVariant.variantId) ??
         strategies[0];
 
-    // 5) Look up knowledge-base sources for the best variant's claims
+    // 5) Check the best variant's claims against the company's documents and
+    // its own profile (claim-evidence reads the profile itself)
     const checked = await stage<ClaimEvidenceResult>({
         id: "verifying-claims",
         policy: "degradable",
         fallback: {
-            value: { claims: [], totalClaimsFound: 0 },
+            value: { claims: [], totalClaimsFound: 0, unavailable: true },
             detail: "Claim source lookup unavailable",
             narration:
                 "Claim source lookup unavailable — could not cross-reference claims with the knowledge base. Manual review recommended.",
@@ -464,26 +489,33 @@ export async function runMarketingPipeline(args: {
         },
         run: () => checkClaimSources({ companyId: args.companyId, message: bestVariant.message }),
         report: result => {
-            const sourced = result.claims.filter(c => c.match !== null).length;
+            const supported = result.claims.filter(c => c.support === "supported");
+            const byProfile = supported.filter(c => c.match?.source === "company-profile").length;
+            const review = result.claims.length - supported.length;
             const truncationNote =
                 result.totalClaimsFound > result.claims.length
                     ? ` (checked ${result.claims.length} of ${result.totalClaimsFound} found)`
                     : "";
+            const profileNote = byProfile > 0 ? ` (${byProfile} by the company profile)` : "";
             return {
-                detail: `${result.claims.length} claim${result.claims.length !== 1 ? "s" : ""}, ${sourced} sourced${truncationNote}`,
+                detail: `${result.claims.length} claim${result.claims.length !== 1 ? "s" : ""}, ${supported.length} supported by your documents or company profile${truncationNote}`,
                 data: {
                     claims: result.claims.map(c => ({
                         claim: c.claim.slice(0, 100),
+                        support: c.support,
+                        source: c.match ? (c.match.source ?? "document") : null,
                         sourceDoc: c.match?.sourceDoc ?? null,
-                        relevance:
-                            c.match?.relevance != null ? Math.round(c.match.relevance * 100) : null,
                     })),
                 },
-                narration: `Cross-referencing claims against the knowledge base... ${sourced}/${result.claims.length} claim${result.claims.length !== 1 ? "s" : ""} have a matching source. ${sourced === result.claims.length ? "Every claim has a source." : "Some claims lack a matching source — review recommended."}`,
+                narration:
+                    review === 0
+                        ? `Checking each claim against the company's documents and profile... all ${result.claims.length} are stated in one${profileNote}.`
+                        : `Checking each claim against the company's documents and profile... ${supported.length}/${result.claims.length} are stated in one${profileNote}; ${review} need${review === 1 ? "s" : ""} a person to check before posting.`,
             };
         },
     });
     const claimSources = checked.claims;
+    const claimCheckUnavailable = checked.unavailable === true;
 
     // 6) Save to performance history (fire & forget)
     void saveGeneratedContent({
@@ -530,5 +562,6 @@ export async function runMarketingPipeline(args: {
             companyContext: companyContextBase,
         },
         claimSources,
+        ...(claimCheckUnavailable ? { claimCheckUnavailable } : {}),
     };
 }

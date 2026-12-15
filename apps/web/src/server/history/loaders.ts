@@ -21,7 +21,11 @@
  * page for it — they just do not pretend to be links.
  */
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { listVisibleLegacyAgendas } from "~/server/vantage/legacy-agenda-list";
+import type { VantageCtx } from "~/app/api/vantage/_http";
+
+import { RUN_KINDS } from "@launchstack/pipelines/proposals/types";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 
 import type { Locale } from "~/i18n/locales";
 import { translatorFor } from "~/i18n/translate";
@@ -42,8 +46,9 @@ import {
 } from "~/server/db/schema";
 
 export interface HistoryLoaderContext {
+    can?: VantageCtx["can"];
     companyId: bigint;
-    /** Auth subject id. Only the chat loader narrows by it; runs are workspace-wide. */
+    /** Auth subject id for personal history and creator-restricted loaders. */
     userId: string;
     /** Per-loader row cap, before the merge trims to the request's limit. */
     limit: number;
@@ -58,6 +63,11 @@ function historyWords(locale: Locale | undefined) {
 
 export interface HistoryLoader {
     kind: HistoryEntry["kind"];
+    /**
+     * The rows belong to a beta app (Vantage), so they are left out while
+     * the workspace's beta switch is off, like the app (`~/server/beta-apps`).
+     */
+    beta?: boolean;
     load(ctx: HistoryLoaderContext): Promise<HistoryEntry[]>;
     /**
      * Remove one row, scoped to the workspace. Returns false when nothing
@@ -235,6 +245,8 @@ const repoExplainerLoader: HistoryLoader = {
 
 const distributionLoader: HistoryLoader = {
     kind: "distribution",
+    // Prospects' older runs; the link lands in Growth › Prospects, which
+    // every workspace has.
     async load({ companyId, limit, locale }) {
         const t = historyWords(locale);
         const rows = await db
@@ -367,45 +379,51 @@ const weeklyReviewLoader: HistoryLoader = {
 
 const vantageLoader: HistoryLoader = {
     kind: "vantage",
-    async load({ companyId, limit, locale }) {
+    beta: true,
+    async load({ companyId, userId, can, limit, locale }) {
+        if (!can?.("documents.read")) return [];
         const t = historyWords(locale);
-        const rows = await db
-            .select({
-                id: vantageAgendas.id,
-                status: vantageAgendas.status,
-                weekStart: vantageAgendas.weekStart,
-                summary: vantageAgendas.summary,
-                createdAt: vantageAgendas.createdAt,
-                generatedAt: vantageAgendas.generatedAt,
-                heldAt: vantageAgendas.heldAt,
-                updatedAt: vantageAgendas.updatedAt,
-            })
-            .from(vantageAgendas)
-            .where(eq(vantageAgendas.companyId, companyId))
-            .orderBy(desc(vantageAgendas.weekStart))
-            .limit(limit);
-
-        return rows.map(row => ({
+        const visible = await listVisibleLegacyAgendas(
+            { companyId, userId, can },
+            limit,
+            (beforeWeek, pageSize) =>
+                db
+                    .select({
+                        id: vantageAgendas.id,
+                        status: vantageAgendas.status,
+                        weekStart: vantageAgendas.weekStart,
+                        summary: vantageAgendas.summary,
+                        createdAt: vantageAgendas.createdAt,
+                        generatedAt: vantageAgendas.generatedAt,
+                        heldAt: vantageAgendas.heldAt,
+                        updatedAt: vantageAgendas.updatedAt,
+                    })
+                    .from(vantageAgendas)
+                    .where(
+                        and(
+                            eq(vantageAgendas.companyId, companyId),
+                            eq(vantageAgendas.createdByUserId, userId),
+                            beforeWeek === undefined
+                                ? undefined
+                                : lt(vantageAgendas.weekStart, beforeWeek)
+                        )
+                    )
+                    .orderBy(desc(vantageAgendas.weekStart))
+                    .limit(pageSize)
+        );
+        return visible.map(row => ({
             id: `vantage:${row.id}`,
             kind: "vantage" as const,
             refId: row.id,
             title: t("agendaWeekOf", { date: row.weekStart }),
             subtitle: oneLine(row.summary) ?? t("vantage"),
-            // A draft is a prepared agenda someone can open and edit; every
-            // status here is finished work rather than a run in flight.
+            // Historical agendas are retained work rather than runs in flight.
             status: normalizeStatus(row.status, {
                 done: ["draft", "ready", "held", "closed"],
             }),
             at: activityAt(row.heldAt, row.generatedAt, row.updatedAt, row.createdAt),
-            href: `/employer/tools/vantage/agenda?week=${encodeURIComponent(row.weekStart)}`,
+            // No supported historical UI opener; direct API reads reauthorize.
         }));
-    },
-    async remove({ companyId }, refId) {
-        const deleted = await db
-            .delete(vantageAgendas)
-            .where(and(eq(vantageAgendas.id, refId), eq(vantageAgendas.companyId, companyId)))
-            .returning({ id: vantageAgendas.id });
-        return deleted.length > 0;
     },
 };
 
@@ -446,10 +464,7 @@ const proposalsLoader: HistoryLoader = {
             .from(proposalRuns)
             .leftJoin(proposalApplications, eq(proposalRuns.applicationId, proposalApplications.id))
             .where(
-                and(
-                    eq(proposalRuns.companyId, companyId),
-                    inArray(proposalRuns.kind, ["funders", "extract", "draft", "rewrite", "review"])
-                )
+                and(eq(proposalRuns.companyId, companyId), inArray(proposalRuns.kind, RUN_KINDS))
             )
             .orderBy(desc(proposalRuns.createdAt))
             .limit(limit);
@@ -478,7 +493,7 @@ const proposalsLoader: HistoryLoader = {
                 and(
                     eq(proposalRuns.id, refId),
                     eq(proposalRuns.companyId, companyId),
-                    inArray(proposalRuns.kind, ["funders", "extract", "draft", "rewrite", "review"])
+                    inArray(proposalRuns.kind, RUN_KINDS)
                 )
             )
             .returning({ id: proposalRuns.id });

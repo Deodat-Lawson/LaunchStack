@@ -12,6 +12,8 @@ import { type PointerEvent, useEffect, useMemo, useRef, useState, type WheelEven
 import { Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { cn } from "~/lib/utils";
+
 export interface GraphNode {
     id: number;
     name: string;
@@ -232,37 +234,14 @@ export function GraphView({ documentId }: GraphViewProps) {
                 background: "var(--bg)",
             }}
         >
-            {/* Toolbar */}
-            <div
-                style={{
-                    position: "absolute",
-                    top: 14,
-                    left: 14,
-                    zIndex: 2,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "6px 10px",
-                    background: "var(--panel)",
-                    border: "1px solid var(--line)",
-                    borderRadius: 10,
-                    boxShadow: "0 4px 14px var(--scrim-shadow)",
-                    minWidth: 280,
-                }}
-            >
-                <Search size={12} style={{ color: "var(--ink-3)" }} />
+            {/* Toolbar: the full width of a phone, a fixed card from a tablet up. */}
+            <div className="border-line bg-panel absolute left-3.5 right-3.5 top-3.5 z-[2] flex items-center gap-2 rounded-[10px] border px-2.5 py-1.5 shadow-[0_4px_14px_var(--scrim-shadow)] sm:right-auto sm:min-w-[280px]">
+                <Search size={12} className="text-ink-3 shrink-0" />
                 <input
                     value={query}
                     onChange={e => setQuery(e.target.value)}
                     placeholder={t("searchPlaceholder")}
-                    style={{
-                        flex: 1,
-                        border: "none",
-                        outline: "none",
-                        background: "transparent",
-                        fontSize: 12,
-                        color: "var(--ink)",
-                    }}
+                    className="text-ink placeholder:text-ink-3 min-w-0 flex-1 border-none bg-transparent text-xs outline-none"
                 />
                 {data && (
                     <span
@@ -515,10 +494,11 @@ export function GraphView({ documentId }: GraphViewProps) {
 
             {/* Legend */}
             {data && data.nodes.length > 0 && (
+                // Under the full-width search on a phone, beside it from a tablet up.
                 <div
+                    className="top-[62px] sm:top-3.5"
                     style={{
                         position: "absolute",
-                        top: 14,
                         right: 14,
                         background: "var(--panel)",
                         border: "1px solid var(--line)",
@@ -685,29 +665,12 @@ function CenterNote({
     tone?: "neutral" | "danger";
 }) {
     return (
-        <div
-            style={{
-                position: "absolute",
-                inset: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                pointerEvents: "none",
-                zIndex: 1,
-            }}
-        >
+        <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center px-4">
             <div
-                style={{
-                    padding: "14px 20px",
-                    borderRadius: 12,
-                    background: "var(--panel)",
-                    border: "1px solid var(--line)",
-                    color: tone === "danger" ? "var(--danger)" : "var(--ink-2)",
-                    fontSize: 13,
-                    maxWidth: 420,
-                    textAlign: "center",
-                    boxShadow: "0 6px 24px var(--scrim-shadow)",
-                }}
+                className={cn(
+                    "border-line bg-panel max-w-[420px] rounded-xl border px-5 py-3.5 text-center text-[13px] shadow-[0_6px_24px_var(--scrim-shadow)]",
+                    tone === "danger" ? "text-danger" : "text-ink-2"
+                )}
             >
                 {children}
             </div>

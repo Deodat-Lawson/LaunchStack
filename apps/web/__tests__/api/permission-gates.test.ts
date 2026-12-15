@@ -10,6 +10,7 @@
 
 import type * as MockRequireWorkspaceContext from "../helpers/mock-require-workspace-context";
 import type * as Zod from "zod";
+import type * as UsageParams from "~/server/usage/params";
 
 import type { Permission } from "~/lib/authz/permissions";
 import type { WorkspaceContextResult } from "~/lib/require-workspace-context";
@@ -106,16 +107,23 @@ jest.mock("~/lib/rate-limiter", () => ({
     RateLimitPresets: { permissive: {}, standard: {}, strict: {} },
 }));
 jest.mock("~/server/engine", () => ({ getEngine: jest.fn() }));
+jest.mock("~/server/ocr-availability", () => ({
+    ocrOverview: jest.fn().mockResolvedValue({
+        availableProviders: { azure: false, datalab: false, landingAI: false, docling: false },
+        order: [],
+    }),
+}));
 jest.mock("~/server/inngest/client", () => ({ inngest: { send: jest.fn() } }));
 jest.mock("~/lib/authz/audit", () => ({ recordAuditEvent: jest.fn() }));
 jest.mock("~/lib/storage", () => ({
     uploadFile: jest.fn(),
     fetchFile: jest.fn(),
-    deleteFileByUrl: jest.fn(),
     isS3Storage: () => false,
     isLocalStorage: () => false,
     resolveStorageBackend: () => "database",
 }));
+jest.mock("~/server/storage/delete-objects", () => ({ deleteStoredObjects: jest.fn() }));
+jest.mock("~/server/storage/stored-url", () => ({ refFromStoredUrl: jest.fn() }));
 jest.mock("~/server/storage/vercel-blob", () => ({
     isPrivateBlobUrl: () => false,
     putFile: jest.fn(),
@@ -211,6 +219,19 @@ jest.mock("~/server/collab/personas", () => ({
 jest.mock("~/server/collab/runtime", () => ({ getHub: jest.fn(), listKnownNodes: jest.fn() }));
 jest.mock("~/server/collab/slack", () => ({ getSlackStatus: jest.fn() }));
 jest.mock("~/server/settings/store", () => ({ readWorkspaceSetting: jest.fn() }));
+// The Usage tab's services are past the gate; `/me` reaches its stub.
+jest.mock("~/server/usage", () => {
+    const params = jest.requireActual<typeof UsageParams>("~/server/usage/params");
+    return {
+        readUsageQuery: params.readUsageQuery,
+        DOCUMENTS_PAGE: params.DOCUMENTS_PAGE,
+        usageSummary: jest.fn(),
+        usagePeople: jest.fn(),
+        usageActivity: jest.fn(),
+        usageDocuments: jest.fn(),
+        usageMe: jest.fn().mockResolvedValue({ mine: true }),
+    };
+});
 
 // ---------------------------------------------------------------------------
 // Handlers
@@ -233,6 +254,7 @@ import { PATCH as patchDocument } from "~/app/api/documents/[id]/route";
 import { POST as revertVersion } from "~/app/api/documents/[id]/versions/[versionId]/revert/route";
 import { POST as createVersion } from "~/app/api/documents/[id]/versions/route";
 import { POST as retryProcessing } from "~/app/api/documents/[id]/retry/route";
+import { POST as reembedSource } from "~/app/api/documents/[id]/reembed/route";
 import { POST as uploadDocument } from "~/app/api/uploadDocument/route";
 import { POST as uploadWebsite } from "~/app/api/upload/website/route";
 import { POST as uploadVideoUrl } from "~/app/api/upload/video-url/route";
@@ -249,6 +271,25 @@ import {
     POST as addGmailItems,
 } from "~/app/api/connectors/gmail/items/route";
 import { POST as syncGmail } from "~/app/api/connectors/gmail/sync/route";
+import { GET as outlookFolders } from "~/app/api/connectors/outlook/folders/route";
+import {
+    DELETE as removeOutlookItems,
+    POST as addOutlookItems,
+} from "~/app/api/connectors/outlook/items/route";
+import { POST as syncOutlook } from "~/app/api/connectors/outlook/sync/route";
+import { GET as startProviderOAuth } from "~/app/api/connectors/[provider]/oauth/start/route";
+import { GET as providerOAuthCallback } from "~/app/api/connectors/[provider]/oauth/callback/route";
+import { GET as providerStatus } from "~/app/api/connectors/[provider]/status/route";
+import { POST as syncProvider } from "~/app/api/connectors/[provider]/sync/route";
+import { GET as browseMicrosoft365 } from "~/app/api/connectors/microsoft-files/browse/route";
+import { DELETE as restoreMicrosoft365Deleted } from "~/app/api/connectors/microsoft-files/deleted/route";
+import {
+    DELETE as removeMicrosoft365Items,
+    GET as listMicrosoft365Items,
+    POST as addMicrosoft365Items,
+} from "~/app/api/connectors/microsoft-files/items/route";
+import { GET as microsoft365Status } from "~/app/api/connectors/microsoft-files/status/route";
+import { POST as syncMicrosoft365 } from "~/app/api/connectors/microsoft-files/sync/route";
 import { POST as openInDrive } from "~/app/api/documents/[id]/google-docs/open/route";
 import {
     GET as previewAgentKnowledge,
@@ -258,7 +299,6 @@ import {
     GET as previewAgentSessions,
     POST as syncAgentSessions,
 } from "~/app/api/connectors/agent-sessions/route";
-import { GET as analysisDashboard } from "~/app/api/company/analysis-dashboard/route";
 import { GET as documentStats } from "~/app/api/company/documents/[documentId]/stats/route";
 import { POST as approveCampaign } from "~/app/api/email-campaigns/[campaignId]/approve/route";
 import { POST as sendCampaign } from "~/app/api/email-campaigns/[campaignId]/send/route";
@@ -271,6 +311,13 @@ import {
     PATCH as editAgent,
 } from "~/app/api/collab/agents/[personaId]/route";
 import { POST as resetAgent } from "~/app/api/collab/agents/[personaId]/reset/route";
+import { GET as memberAllowances } from "~/app/api/settings/usage/members/route";
+import { PUT as setMemberLimit } from "~/app/api/settings/usage/members/[userId]/route";
+import { GET as usageSummary } from "~/app/api/usage/summary/route";
+import { GET as usagePeople } from "~/app/api/usage/people/route";
+import { GET as usageActivity } from "~/app/api/usage/activity/route";
+import { GET as usageDocuments } from "~/app/api/usage/documents/route";
+import { GET as usageMe } from "~/app/api/usage/me/route";
 
 // ---------------------------------------------------------------------------
 // Table
@@ -319,6 +366,16 @@ const GATES: readonly Gate[] = [
             renameCategory(json("/api/Categories/1", "PATCH", { name: "Y" }), params({ id: "1" })),
     },
     // settings.manage
+    {
+        route: "PUT /api/settings/usage/members/[userId] (one person's AI limit)",
+        permission: "settings.manage",
+        deniedRole: "member",
+        call: () =>
+            setMemberLimit(
+                json("/api/settings/usage/members/u-1", "PUT", { mode: "none" }),
+                params({ userId: "u-1" })
+            ),
+    },
     {
         route: "POST /api/updateUploadPreference",
         permission: "settings.manage",
@@ -487,6 +544,14 @@ const GATES: readonly Gate[] = [
         call: () =>
             retryProcessing(json("/api/documents/1/retry", "POST", {}), params({ id: "1" })),
     },
+    // Re-embedding re-runs processing too, as a new version of the same file.
+    {
+        route: "POST /api/documents/[id]/reembed",
+        permission: "documents.upload",
+        deniedRole: "viewer",
+        call: () =>
+            reembedSource(json("/api/documents/1/reembed", "POST", {}), params({ id: "1" })),
+    },
     {
         route: "POST /api/uploadDocument",
         permission: "documents.upload",
@@ -588,12 +653,156 @@ const GATES: readonly Gate[] = [
         deniedRole: "viewer",
         call: () => syncGmail(json("/api/connectors/gmail/sync", "POST", {})),
     },
+    // documents.upload — Outlook is the member's own mailbox too.
+    {
+        route: "GET /api/connectors/outlook/folders",
+        permission: "documents.upload",
+        deniedRole: "viewer",
+        call: () => outlookFolders(new Request("http://localhost/api/connectors/outlook/folders")),
+    },
+    {
+        route: "POST /api/connectors/outlook/items",
+        permission: "documents.upload",
+        deniedRole: "viewer",
+        call: () =>
+            addOutlookItems(
+                json("/api/connectors/outlook/items", "POST", {
+                    items: [{ kind: "folder", value: "AAMkInbox", name: "Inbox" }],
+                })
+            ),
+    },
+    {
+        route: "DELETE /api/connectors/outlook/items",
+        permission: "documents.upload",
+        deniedRole: "viewer",
+        call: () =>
+            removeOutlookItems(json("/api/connectors/outlook/items", "DELETE", { ids: ["1"] })),
+    },
+    {
+        route: "POST /api/connectors/outlook/sync",
+        permission: "documents.upload",
+        deniedRole: "viewer",
+        call: () => syncOutlook(json("/api/connectors/outlook/sync", "POST", {})),
+    },
+    // documents.upload — a Notion connection is the member's own (per-user),
+    // so connecting and syncing ask for upload access. Reading your own
+    // status does not (someone who lost upload access can still disconnect);
+    // see notion-status-route.test.ts.
+    {
+        route: "GET /api/connectors/notion/oauth/start",
+        permission: "documents.upload",
+        deniedRole: "viewer",
+        call: () =>
+            startProviderOAuth(
+                new Request("http://localhost/api/connectors/notion/oauth/start"),
+                params({ provider: "notion" })
+            ),
+    },
+    {
+        route: "POST /api/connectors/notion/sync",
+        permission: "documents.upload",
+        deniedRole: "viewer",
+        call: () =>
+            syncProvider(
+                json("/api/connectors/notion/sync", "POST", {}),
+                params({ provider: "notion" })
+            ),
+    },
     // connectors.manage
+    {
+        route: "GET /api/connectors/slack/oauth/start (a workspace connection)",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () =>
+            startProviderOAuth(
+                new Request("http://localhost/api/connectors/slack/oauth/start"),
+                params({ provider: "slack" })
+            ),
+    },
+    {
+        route: "GET /api/connectors/google-drive/status",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () =>
+            providerStatus(
+                new Request("http://localhost/api/connectors/google-drive/status"),
+                params({ provider: "google-drive" })
+            ),
+    },
     {
         route: "DELETE /api/connectors/google",
         permission: "connectors.manage",
         deniedRole: "member",
         call: () => disconnectGoogle(),
+    },
+    // connectors.manage — the Microsoft 365 connection (OneDrive and
+    // SharePoint) is the workspace's, like Drive's: every route on it is gated.
+    {
+        route: "GET /api/connectors/microsoft-files/status",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () =>
+            microsoft365Status(
+                new Request("http://localhost/api/connectors/microsoft-files/status")
+            ),
+    },
+    {
+        route: "GET /api/connectors/microsoft-files/items",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () =>
+            listMicrosoft365Items(
+                new Request("http://localhost/api/connectors/microsoft-files/items")
+            ),
+    },
+    {
+        route: "POST /api/connectors/microsoft-files/items",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () =>
+            addMicrosoft365Items(
+                json("/api/connectors/microsoft-files/items", "POST", {
+                    items: [{ driveId: "b!drive", itemId: "01ITEM" }],
+                })
+            ),
+    },
+    {
+        route: "DELETE /api/connectors/microsoft-files/items",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () =>
+            removeMicrosoft365Items(
+                json("/api/connectors/microsoft-files/items", "DELETE", {
+                    items: [{ driveId: "b!drive", itemId: "01ITEM" }],
+                })
+            ),
+    },
+    {
+        route: "GET /api/connectors/microsoft-files/browse",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () =>
+            browseMicrosoft365(
+                new Request("http://localhost/api/connectors/microsoft-files/browse?sites=clients")
+            ),
+    },
+    {
+        route: "POST /api/connectors/microsoft-files/sync",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () => syncMicrosoft365(json("/api/connectors/microsoft-files/sync", "POST", {})),
+    },
+    {
+        route: "DELETE /api/connectors/microsoft-files/deleted",
+        permission: "connectors.manage",
+        deniedRole: "member",
+        call: () =>
+            restoreMicrosoft365Deleted(
+                json("/api/connectors/microsoft-files/deleted", "DELETE", {
+                    connectionId: "1",
+                    all: true,
+                })
+            ),
     },
     {
         route: "GET /api/connectors/google/oauth/start",
@@ -637,11 +846,34 @@ const GATES: readonly Gate[] = [
     },
     // analytics.view
     {
-        route: "GET /api/company/analysis-dashboard",
+        route: "GET /api/settings/usage/members (who used how much AI)",
         permission: "analytics.view",
         deniedRole: "member",
-        call: () =>
-            analysisDashboard(new Request("http://localhost/api/company/analysis-dashboard")),
+        call: () => memberAllowances(new Request("http://localhost/api/settings/usage/members")),
+    },
+    {
+        route: "GET /api/usage/summary (the workspace's usage)",
+        permission: "analytics.view",
+        deniedRole: "member",
+        call: () => usageSummary(new Request("http://localhost/api/usage/summary?days=7")),
+    },
+    {
+        route: "GET /api/usage/people (who used how much)",
+        permission: "analytics.view",
+        deniedRole: "member",
+        call: () => usagePeople(new Request("http://localhost/api/usage/people")),
+    },
+    {
+        route: "GET /api/usage/activity (AI use by person)",
+        permission: "analytics.view",
+        deniedRole: "member",
+        call: () => usageActivity(new Request("http://localhost/api/usage/activity")),
+    },
+    {
+        route: "GET /api/usage/documents (what was opened)",
+        permission: "analytics.view",
+        deniedRole: "member",
+        call: () => usageDocuments(new Request("http://localhost/api/usage/documents")),
     },
     {
         route: "GET /api/company/documents/[documentId]/stats",
@@ -731,6 +963,20 @@ describe("permission gates", () => {
         }
     });
 
+    it("GET /api/connectors/notion/oauth/callback sends a viewer back with an error flag", async () => {
+        signInAs("viewer");
+
+        const response = await providerOAuthCallback(
+            new Request("http://localhost/api/connectors/notion/oauth/callback?code=c&state=s"),
+            params({ provider: "notion" })
+        );
+
+        expect(response.status).toBe(307);
+        const location = response.headers.get("location") ?? "";
+        expect(location).toContain("connector=notion");
+        expect(location).toContain("result=error");
+    });
+
     it("GET /api/connectors/google/oauth/callback sends a member back with an error flag", async () => {
         signInAs("member");
 
@@ -780,6 +1026,16 @@ describe("permission gates", () => {
             if (saved.app === undefined) delete process.env.APP_PUBLIC_URL;
             else process.env.APP_PUBLIC_URL = saved.app;
         }
+    });
+
+    // A member's own usage is theirs to read: the one Usage route without the gate.
+    it.each(["member", "viewer"])("GET /api/usage/me answers a %s", async role => {
+        signInAs(role);
+
+        const response = await usageMe(new Request("http://localhost/api/usage/me"));
+
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toEqual({ mine: true });
     });
 
     it("lets an admin through the same gate (the harness is not refusing everyone)", async () => {

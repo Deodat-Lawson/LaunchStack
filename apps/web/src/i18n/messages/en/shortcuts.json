@@ -20,14 +20,6 @@
       "label": "Filter the sidebar",
       "description": "Put the cursor in the sidebar's filter, on Sources or History."
     },
-    "featureDraft": {
-      "label": "Open Draft",
-      "description": "Generate a new document with AI."
-    },
-    "featureRewrite": {
-      "label": "Open Rewrite",
-      "description": "Improve existing content."
-    },
     "featureWorkflows": {
       "label": "Open Workflows",
       "description": "Automate recurring tasks across your sources."
@@ -63,6 +55,10 @@
     "paneClose": {
       "label": "Close this app",
       "description": "Close the tab the focused pane is showing."
+    },
+    "feedbackReport": {
+      "label": "Report a bug",
+      "description": "Open the feedback dialog, with this page and its recent errors attached."
     }
   }
 }

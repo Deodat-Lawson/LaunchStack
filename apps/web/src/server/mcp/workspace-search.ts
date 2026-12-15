@@ -75,27 +75,6 @@ async function companyEmbeddings(
     }
 }
 
-/** The query as the lexical leg splits it: lowercased words, edge punctuation trimmed. */
-function queryTerms(query: string): string[] {
-    return query
-        .toLowerCase()
-        .split(/\s+/)
-        .map(term => term.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
-        .filter(term => term.length >= 2);
-}
-
-/**
- * The lexical leg always returns its full quota, padding with passages that
- * score zero; those share no word with the query. A search result list should
- * not, so they are dropped. Vector hits are kept as ranked: closeness in
- * meaning is the point of that leg.
- */
-function isLexicalPadding(chunk: SearchResult, terms: readonly string[]): boolean {
-    if (terms.length === 0 || chunkSource(chunk) !== "bm25") return false;
-    const content = (chunk.pageContent ?? "").toLowerCase();
-    return !terms.some(term => content.includes(term));
-}
-
 function numericDocumentId(chunk: SearchResult): number | null {
     const raw = chunk.metadata?.documentId ?? chunk.documentId;
     if (raw === undefined || raw === null || raw === "") return null;
@@ -143,17 +122,24 @@ export interface WorkspacePassage {
 /**
  * The passages of readable documents that best match a query, best first:
  * the ensemble over the person's readable ids (optionally one folder), gated
- * by their scope, with notes, company facts and the lexical leg's zero-score
- * padding dropped. `topK` is how many passages to ask the ensemble for.
+ * by their scope, with notes and company facts dropped. The lexical leg only
+ * returns passages that share a word with the query, so its hits are kept as
+ * ranked, like the vector leg's. `topK` is how many passages to ask the
+ * ensemble for.
  */
 export async function findWorkspacePassages(
     ctx: WorkspaceContext,
     input: { query: string; topK: number; folder?: string },
     deps: WorkspaceSearchDeps = {}
 ): Promise<WorkspacePassage[]> {
-    const scope = await ctx.documentScope();
     const companyId = Number(ctx.companyId);
+    // The embedder lookup needs only the company, so it runs alongside the
+    // scope and readable-id reads instead of after them. Settled below; when
+    // nothing is readable its result (or failure) is simply not used.
+    const embedder = (deps.embeddingsFor ?? companyEmbeddings)(companyId);
+    embedder.catch(() => undefined);
 
+    const scope = await ctx.documentScope();
     const readable = await db
         .select({ id: document.id, title: document.title, category: document.category })
         .from(document)
@@ -166,7 +152,7 @@ export async function findWorkspacePassages(
     if (readable.length === 0) return [];
     const byId = new Map(readable.map(row => [Number(row.id), row]));
 
-    const { indexKey, embeddings } = await (deps.embeddingsFor ?? companyEmbeddings)(companyId);
+    const { indexKey, embeddings } = await embedder;
     const found = await multiDocEnsembleSearch(
         input.query,
         {
@@ -185,12 +171,10 @@ export async function findWorkspacePassages(
         searchScope: "mcp",
     });
 
-    const terms = queryTerms(input.query);
     const passages: WorkspacePassage[] = [];
     for (const chunk of gated) {
         const source = chunkSource(chunk);
         if (source !== undefined && NON_DOCUMENT_SOURCES.has(source)) continue;
-        if (isLexicalPadding(chunk, terms)) continue;
         const id = numericDocumentId(chunk);
         const row = id === null ? undefined : byId.get(id);
         if (id === null || !row) continue;

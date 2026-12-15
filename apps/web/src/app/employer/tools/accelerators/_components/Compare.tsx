@@ -45,7 +45,7 @@ export function CompareTray({
         <div
             role="region"
             aria-label={t("tray")}
-            className="border-line bg-panel sticky bottom-3 z-10 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border p-2 shadow-lg"
+            className="border-line bg-panel mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border p-2 shadow-lg"
         >
             <ul className="flex min-w-0 flex-wrap items-center gap-1.5">
                 {views.map(view => (

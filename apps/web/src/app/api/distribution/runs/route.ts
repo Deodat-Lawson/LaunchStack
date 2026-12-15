@@ -8,24 +8,34 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { RunOptionsSchema } from "@launchstack/pipelines/distribution/types";
-import { createRun, getProgram, getRun, listRuns } from "@launchstack/pipelines/distribution/db";
+import { failRun } from "@launchstack/pipelines/distribution";
+import { RUN_ERRORS, RunOptionsSchema } from "@launchstack/pipelines/distribution/types";
+import {
+    RunInProgressError,
+    createRunIfIdle,
+    failStaleRuns,
+    getProgram,
+    getRun,
+    listRuns,
+} from "@launchstack/pipelines/distribution/db";
 import { hasTokens } from "~/lib/credits";
 import { withRateLimit } from "~/lib/rate-limit-middleware";
-import { requestTranslator } from "~/i18n/server";
+import { localeOfRequest, requestTranslator } from "~/i18n/server";
 import { requireWorkspaceContext } from "~/lib/require-workspace-context";
 import { isMeteringEnforced } from "~/server/deployment";
 import { error, json, readJsonBody } from "~/server/distribution/http";
 import { distributionRouteError } from "~/server/distribution/stage-errors";
 import { runFixtureDistribution } from "~/server/distribution/fixture-run";
 import { inngest } from "~/server/inngest/client";
+import { refuseAtAiAllowance } from "~/server/ai-usage/refusal";
 
 const api = (request: Request) => requestTranslator(request, "errors.api");
 const growth = (request: Request) => requestTranslator(request, "growth.server.errors");
 
 const CreateRunSchema = z.object({
     programId: z.string().min(1),
-    options: RunOptionsSchema.partial().optional(),
+    // Where a run executes is the server's to say, not the caller's.
+    options: RunOptionsSchema.omit({ executor: true }).partial().optional(),
 });
 
 /** Credits the run needs before it starts: planning plus the first candidate. */
@@ -46,6 +56,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
     const ctx = await requireWorkspaceContext();
     if (!ctx.success) return ctx.response;
+    const refused = await refuseAtAiAllowance(
+        ctx.data.companyId,
+        ctx.data.authUserId,
+        localeOfRequest(request)
+    );
+    if (refused) return refused;
 
     return withRateLimit(
         request,
@@ -82,12 +98,23 @@ export async function POST(request: NextRequest) {
                 }
 
                 const options = RunOptionsSchema.parse(parsed.data.options ?? {});
-                const run = await createRun({
-                    companyId: ctx.data.companyId,
-                    programId: program.id,
-                    userId: ctx.data.authUserId,
-                    options,
-                });
+                // One run at a time per program; one that died does not count.
+                await failStaleRuns(ctx.data.companyId);
+                let run;
+                try {
+                    run = await createRunIfIdle({
+                        companyId: ctx.data.companyId,
+                        programId: program.id,
+                        userId: ctx.data.authUserId,
+                        options,
+                    });
+                } catch (createError) {
+                    if (!(createError instanceof RunInProgressError)) throw createError;
+                    return error(growth(request)("runInProgress"), 409, {
+                        code: "run_in_progress",
+                        runId: createError.runId,
+                    });
+                }
 
                 // Fixture mode: deterministic stand-ins for every provider, executed
                 // inline so the caller gets a finished run back. No keys, no credits.
@@ -107,16 +134,27 @@ export async function POST(request: NextRequest) {
                     return json({ run: finished ?? run }, 201);
                 }
 
-                await inngest.send({
-                    name: "distribution/run.requested",
-                    data: {
-                        runId: run.id,
-                        programId: program.id,
-                        companyId: ctx.data.companyId.toString(),
-                        userId: ctx.data.authUserId,
-                        requestUrl: request.url,
-                    },
-                });
+                try {
+                    await inngest.send({
+                        name: "distribution/run.requested",
+                        data: {
+                            runId: run.id,
+                            programId: program.id,
+                            companyId: ctx.data.companyId.toString(),
+                            userId: ctx.data.authUserId,
+                            requestUrl: request.url,
+                        },
+                    });
+                } catch (sendError) {
+                    // Nothing will execute this row: end it rather than leave it queued.
+                    await failRun(
+                        { runId: run.id, companyId: ctx.data.companyId },
+                        RUN_ERRORS.notQueued
+                    ).catch(failError =>
+                        console.error("[distribution] could not fail the run:", failError)
+                    );
+                    throw sendError;
+                }
                 return json({ run }, 202);
             } catch (err) {
                 return distributionRouteError("POST runs", err, request);

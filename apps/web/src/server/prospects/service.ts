@@ -4,6 +4,10 @@
  * database lives here. Tenancy is by the `companyId` on the context, never a
  * value from the request body.
  */
+import { randomUUID } from "node:crypto";
+
+import { eq } from "drizzle-orm";
+
 import { prepareEmailCampaign, type Recipient } from "@launchstack/pipelines/email";
 import {
     addEvent,
@@ -19,6 +23,7 @@ import {
     listExclusions,
     listPartners,
     listPrograms,
+    failStaleRuns,
     listRuns,
     transitionStage,
     updateProgram,
@@ -29,6 +34,11 @@ import {
     ALLOWED_TRANSITIONS,
     StageTransitionError,
 } from "@launchstack/pipelines/distribution/stages";
+import {
+    FINISHED_RUN_STATUSES,
+    MAX_CUSTOMER_DOMAINS,
+} from "@launchstack/pipelines/distribution/types";
+import { distributionPrograms } from "@launchstack/pipelines/schema";
 import type {
     ProgramInput,
     ProgramPatch,
@@ -37,11 +47,16 @@ import type {
     RunRecord,
     Territory,
 } from "@launchstack/pipelines/distribution/types";
+import { geocodePlace } from "@launchstack/pipelines/distribution/geocode";
+import { parsePlace, parsePlaces, placeLabel } from "@launchstack/pipelines/distribution/locate";
+import { getCompanyIdentity, readFact } from "@launchstack/tools/company-context";
 import { resolveComplianceProvider } from "@launchstack/tools/compliance-screen";
 import { isPlaceSearchConfigured } from "@launchstack/tools/place-search";
 import { isTradeDataConfigured } from "@launchstack/tools/trade-data";
+import { describeSearchSetup } from "@launchstack/tools/web-research";
 
 import type {
+    CheckedPlace,
     CompaniesSort,
     CompaniesView,
     CompanyDetail,
@@ -55,24 +70,32 @@ import type {
     PersonRow,
     RunDto,
     SalesStage,
+    SegmentBatchInput,
     SegmentDto,
+    SegmentSuggestion,
     SegmentSummary,
     SourceRow,
     TodoItem,
 } from "~/app/employer/tools/growth/prospects/api";
-import { env } from "~/env";
+import { db } from "~/server/db";
+import { companyMetadata } from "~/server/db/schema";
 import { copy, isCopy, type Copy } from "~/i18n/copy";
 import { englishCopy } from "~/i18n/translate";
+import { segmentLimitProblems } from "~/lib/prospects/segment-limits";
+import {
+    pickOutreachMailbox,
+    withoutAlreadyContacted,
+} from "~/server/prospects/outreach-recipients";
 
 import {
     FIT_THRESHOLD,
-    SALES_OF,
     contactPeople,
     excludedBlock,
     inMotion,
     latestCompleted,
-    relationshipTarget,
+    parseCustomerDomains,
     searchMatches,
+    searchSourceAvailability,
     sortRows,
     sourceRows,
     toCompanyDetail,
@@ -120,16 +143,19 @@ const companyNotFound = () => new ProspectsError(copy("growth.server.errors.comp
 
 export function availability(): SourceAvailability {
     return {
-        web: Boolean(env.server.EXA_API_KEY) || Boolean(env.server.SERPER_API_KEY),
+        ...searchSourceAvailability(describeSearchSetup()),
         place: isPlaceSearchConfigured(),
         trade: isTradeDataConfigured(),
         screening: resolveComplianceProvider() !== null,
     };
 }
 
-/** Keyless sources (OpenStreetMap, YC) and sample data are always on; keyed ones when configured. */
+/** Keyless sources (OpenStreetMap) and sample data are always on; keyed ones when configured. */
 function sourcesOn(avail: SourceAvailability): number {
-    return [avail.web, avail.place, avail.trade, avail.screening].filter(Boolean).length + 3;
+    return (
+        [avail.web, avail.lookalike, avail.place, avail.trade, avail.screening].filter(Boolean)
+            .length + 2
+    );
 }
 
 // ── Loading ───────────────────────────────────────────────────────────────
@@ -195,17 +221,28 @@ export async function createSegment(
     ctx: ProspectsCtx,
     input: NewSegmentInput
 ): Promise<SegmentDto> {
+    const home = (await companyHeadquarters(ctx.companyId))?.country ?? null;
+    const territories: Territory[] = [
+        ...(input.countries ?? []).map((c): Territory => ({ country: c.toUpperCase() })),
+        ...(await resolvePlaces(input.places ?? [], home)),
+    ].filter(
+        (t, i, all) => all.findIndex(o => o.country === t.country && o.region === t.region) === i
+    );
+    if (territories.length === 0)
+        throw new ProspectsError(copy("growth.server.errors.sayWhere"), 400);
     const programInput: ProgramInput = {
         name: input.name,
         offering: input.offering,
         categories: input.industries,
         hsCodes: [],
-        targetTerritories: input.countries.map(c => ({ country: c.toUpperCase() })),
+        targetTerritories: territories.slice(0, 20),
         // Until the pipeline reframe, discovery still searches by partner kind;
         // these three are the buyer-shaped ones.
         partnerKinds: ["distributor", "retailer", "wholesaler"],
         constraints: null,
         knownPartnerDomains: [],
+        customerDomains: [],
+        intent: input.intent ?? "partners",
     };
     const program = await createProgram({
         companyId: ctx.companyId,
@@ -215,10 +252,265 @@ export async function createSegment(
     return toSegment(program, [], sourcesOn(availability()));
 }
 
+/** Until the pipeline reframe, discovery still searches by partner kind; these are the buyer-shaped ones. */
+const BUYER_PARTNER_KINDS: ProgramInput["partnerKinds"] = ["distributor", "retailer", "wholesaler"];
+
+/**
+ * Several segments at once, from a draft the member reviewed (New segments):
+ * each keeps the name it was given and its own kinds of buyer, and all share
+ * what you sell, "Not a fit" and the places. The places were looked up once
+ * by `checkPlaces` before this, so nothing is geocoded here — not the places
+ * and not the headquarters `createSegment` reads for bare city names. All the
+ * segments are written in one transaction, or none are. They start active,
+ * as `createSegment`'s do, so Find companies can run on them at once.
+ *
+ * The route has checked the limits; this trusts them.
+ */
+export async function createSegments(
+    ctx: ProspectsCtx,
+    input: SegmentBatchInput
+): Promise<SegmentDto[]> {
+    const territories = input.territories
+        .map((t): Territory => {
+            const region = t.region?.trim();
+            return region
+                ? { country: t.country.toUpperCase(), region }
+                : { country: t.country.toUpperCase() };
+        })
+        .filter(
+            (t, i, all) =>
+                all.findIndex(o => o.country === t.country && o.region === t.region) === i
+        );
+    // "Not a fit" is stored where the segment's own field puts it (patchSegment's disqualifiers).
+    const notFit = input.notFit?.trim();
+    const constraints = notFit?.length ? notFit : null;
+    const rows = input.segments.map(segment => ({
+        id: randomUUID(),
+        companyId: ctx.companyId,
+        createdByUserId: ctx.userId,
+        name: segment.name.trim(),
+        offering: input.offering.trim(),
+        categories: segment.kinds,
+        hsCodes: [],
+        targetTerritories: territories,
+        partnerKinds: BUYER_PARTNER_KINDS,
+        constraints,
+        knownPartnerDomains: [],
+        customerDomains: [],
+        intent: "partners" as const,
+        status: "active" as const,
+    }));
+    try {
+        await db.transaction(async tx => {
+            await tx.insert(distributionPrograms).values(rows);
+        });
+    } catch (err) {
+        console.error("[prospects] creating segments failed; none were kept:", err);
+        throw new ProspectsError(copy("growth.server.errors.batchFailed"), 500);
+    }
+    // Read back through the pipeline's own mapping, in the order they were asked for.
+    const created = new Map(
+        (await listPrograms(ctx.companyId)).map(program => [program.id, program])
+    );
+    const on = sourcesOn(availability());
+    return rows.flatMap(row => {
+        const program = created.get(row.id);
+        return program ? [toSegment(program, [], on)] : [];
+    });
+}
+
+/** The headquarters as the company profile states it; null when it says nothing. */
+async function headquartersFact(companyId: bigint): Promise<string | null> {
+    const [row] = await db
+        .select({ metadata: companyMetadata.metadata })
+        .from(companyMetadata)
+        .where(eq(companyMetadata.companyId, companyId))
+        .limit(1);
+    const hq = row ? readFact(row.metadata.company?.headquarters) : undefined;
+    return typeof hq === "string" && hq.trim() ? hq.trim() : null;
+}
+
+/** Where the company itself is, from its profile's headquarters fact; null when unknown. */
+async function companyHeadquarters(companyId: bigint): Promise<Territory | null> {
+    const hq = await headquartersFact(companyId);
+    if (!hq) return null;
+    return (await geocodePlace(hq)) ?? parsePlace(hq);
+}
+
+/** The company's own country, read offline from its headquarters fact: no geocoder call. */
+async function companyHomeCountry(companyId: bigint): Promise<string | null> {
+    const hq = await headquartersFact(companyId);
+    return hq ? (parsePlace(hq)?.country ?? null) : null;
+}
+
+/** Nominatim's usage policy: at most one request a second. */
+const GEOCODE_PAUSE_MS = 1_100;
+
+/**
+ * Places as the member typed them, one per line or ";" ("Baltimore, MD",
+ * "Wilmington, DE", "Netherlands"), resolved by OpenStreetMap's geocoder;
+ * an entry it cannot resolve (or a geocoder that cannot be reached) is read
+ * offline instead.
+ */
+async function resolvePlaces(
+    entries: readonly string[],
+    home: string | null
+): Promise<Territory[]> {
+    const out: Territory[] = [];
+    const places = entries
+        .flatMap(e => e.split(/[;\n]+/))
+        .map(e => e.trim())
+        .filter(Boolean);
+    for (const [i, place] of places.entries()) {
+        if (i > 0) await new Promise(resolve => setTimeout(resolve, GEOCODE_PAUSE_MS));
+        const found =
+            (await geocodePlace(place, { homeCountry: home })) ?? parsePlaces(place, home)[0];
+        if (found) out.push(found);
+    }
+    return out;
+}
+
+/** Words too common in place names to show two places are the same one. */
+const PLACE_FILLER = new Set([
+    "the",
+    "of",
+    "and",
+    "de",
+    "del",
+    "la",
+    "le",
+    "el",
+    "du",
+    "da",
+    "di",
+    "do",
+    "van",
+    "von",
+    "der",
+    "den",
+    "city",
+]);
+
+/** The words of a place, case and accents folded: "São Paulo" → sao, paulo. */
+function placeWords(value: string): Set<string> {
+    return new Set(
+        value
+            .normalize("NFKD")
+            .replace(/\p{M}/gu, "")
+            .toLowerCase()
+            .split(/[^\p{L}\p{N}]+/u)
+            .filter(word => word.length > 1 && !PLACE_FILLER.has(word))
+    );
+}
+
+/**
+ * Whether what the geocoder found is recognisably the place typed: its label
+ * shares a word with it ("Baltimore, MD" → "Baltimore, United States"), or
+ * the text is a country by code or short name ("UK", "USA") and the find is
+ * that country. "fda" found as "Tchien, Liberia" is neither.
+ */
+export function recognisablySame(typed: string, found: Territory, label: string): boolean {
+    const words = placeWords(typed);
+    for (const word of placeWords(label)) if (words.has(word)) return true;
+    const read = parsePlace(typed);
+    return read !== null && !read.region && read.country === found.country;
+}
+
+const ENGLISH_COUNTRY_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+
+/**
+ * A checked place as the member reads it: "Baltimore, United States". The
+ * offline table names the usual markets; any other country by its English
+ * name ("LR" → Liberia) rather than its code.
+ */
+function checkedPlaceLabel(territory: Territory): string {
+    const label = placeLabel(territory);
+    if (!label.endsWith(territory.country)) return label;
+    let country = territory.country;
+    try {
+        country = ENGLISH_COUNTRY_NAMES.of(territory.country) ?? country;
+    } catch {
+        // Not a code Intl knows: keep the code.
+    }
+    return territory.region ? `${territory.region}, ${country}` : country;
+}
+
+/**
+ * Each place looked up once, before any segment is made from them, so the
+ * member sees what each was found as and settles the doubtful ones first.
+ * Same geocoder and same pause between calls as `createSegment`; a bare city
+ * is tried in the company's own country first, which is read from its
+ * headquarters offline (no extra lookup). When the geocoder finds nothing (or
+ * cannot be reached) only a plain country ("Germany", "NL") is read offline;
+ * anything else is "notFound" rather than guessed. The same place typed twice
+ * is looked up once. Answers in the order asked.
+ */
+export async function checkPlaces(
+    ctx: ProspectsCtx,
+    places: readonly string[]
+): Promise<CheckedPlace[]> {
+    const home = await companyHomeCountry(ctx.companyId);
+    const key = (place: string) => place.trim().toLowerCase();
+    const found = new Map<string, Territory | null>();
+    for (const place of places) {
+        if (found.has(key(place))) continue;
+        if (found.size > 0) await new Promise(resolve => setTimeout(resolve, GEOCODE_PAUSE_MS));
+        const geocoded = await geocodePlace(place.trim(), { homeCountry: home });
+        const offline = geocoded ? null : parsePlace(place.trim());
+        found.set(key(place), geocoded ?? (offline && !offline.region ? offline : null));
+    }
+    return places.map((input): CheckedPlace => {
+        const territory = found.get(key(input)) ?? null;
+        if (!territory) return { input, status: "notFound", label: null, territory: null };
+        const label = checkedPlaceLabel(territory);
+        return {
+            input,
+            status: recognisablySame(input, territory, label) ? "ok" : "weak",
+            label,
+            territory,
+        };
+    });
+}
+
+/** The company profile's description, the last resort for "what you sell"; null when it has none. */
+export async function profileOffering(ctx: ProspectsCtx): Promise<string | null> {
+    const { data: identity } = await getCompanyIdentity({ companyId: Number(ctx.companyId) });
+    return identity.description.trim() || null;
+}
+
+/**
+ * A first segment drafted from the company's profile: what it sells (its
+ * description) and where it is (its headquarters). Who buys is left to the
+ * member — the seller's own industry says nothing about its customers'.
+ */
+export async function suggestSegment(ctx: ProspectsCtx): Promise<SegmentSuggestion> {
+    const [{ data: identity }, hq] = await Promise.all([
+        getCompanyIdentity({ companyId: Number(ctx.companyId) }),
+        companyHeadquarters(ctx.companyId),
+    ]);
+    const offering = identity.description.trim();
+    return {
+        offering,
+        place: hq ? placeLabel(hq) : null,
+        basis: { profile: offering.length > 0, headquarters: hq !== null },
+    };
+}
+
 function parseTerritory(value: string): Territory | null {
     const [country, region] = value.split(":").map(s => s.trim());
     if (!country || country.length !== 2) return null;
     return region ? { country: country.toUpperCase(), region } : { country: country.toUpperCase() };
+}
+
+/** Refuses an edit over the limits a new segment has, naming the answer and the limit. */
+function tooLongForSegment(answers: Parameters<typeof segmentLimitProblems>[0]): void {
+    const [problem] = segmentLimitProblems(answers);
+    if (!problem) return;
+    throw new ProspectsError(
+        copy(`growth.server.errors.${problem.key}`, { count: problem.count, max: problem.max }),
+        400,
+        { field: problem.field }
+    );
 }
 
 export async function patchSegment(
@@ -237,10 +529,14 @@ export async function patchSegment(
         const text = Array.isArray(value) ? value.join(", ") : value;
         switch (key) {
             case "offering":
-                if (text.trim()) patch.offering = text.trim();
+                if (text.trim()) {
+                    tooLongForSegment({ offering: text.trim() });
+                    patch.offering = text.trim();
+                }
                 break;
             case "industries":
-                patch.categories = list.slice(0, 20);
+                tooLongForSegment({ industries: list });
+                patch.categories = list;
                 break;
             case "geographies": {
                 const territories = list
@@ -254,6 +550,24 @@ export async function patchSegment(
             case "disqualifiers":
                 patch.constraints = text.trim() || null;
                 break;
+            case "seedDomains": {
+                const parsed = parseCustomerDomains(list);
+                const bad = parsed.invalid[0];
+                if (bad !== undefined)
+                    throw new ProspectsError(
+                        copy("growth.server.errors.customerDomainInvalid", { value: bad }),
+                        400
+                    );
+                if (parsed.tooMany)
+                    throw new ProspectsError(
+                        copy("growth.server.errors.customerDomainsTooMany", {
+                            max: MAX_CUSTOMER_DOMAINS,
+                        }),
+                        400
+                    );
+                patch.customerDomains = parsed.domains;
+                break;
+            }
             default:
                 break;
         }
@@ -293,7 +607,7 @@ export async function getHome(ctx: ProspectsCtx, programId: string): Promise<Hom
     endOfToday.setHours(23, 59, 59, 999);
     const due = data.items.filter(
         i =>
-            inMotion(SALES_OF[i.relationship.stage]) &&
+            inMotion(i.relationship.stage) &&
             i.relationship.nextActionAt !== null &&
             i.relationship.nextActionAt <= endOfToday
     );
@@ -340,8 +654,9 @@ export async function getHome(ctx: ProspectsCtx, programId: string): Promise<Hom
         stage,
         count: live.filter(r => r.stage === stage).length,
     }));
-    const median =
-        dashboard.medianDaysInStage.contacted ?? dashboard.medianDaysInStage.in_conversation;
+    // Finished Contacted stints from the stage history: how long it takes a
+    // contacted company to agree to a meeting (or leave the funnel).
+    const median = dashboard.medianDaysInStage.contacted;
 
     return {
         segment: toSegmentSummary(data.program, data.rows, sourcesOn(availability())),
@@ -431,7 +746,7 @@ export async function setExcluded(
             else domains.delete(org.domain);
             await updateProgram(program.id, ctx.companyId, { knownPartnerDomains: [...domains] });
         }
-        const target = excluded ? "declined" : "candidate";
+        const target = excluded ? "lost" : "lead";
         if (
             relationship.stage !== target &&
             ALLOWED_TRANSITIONS[relationship.stage].includes(target)
@@ -492,23 +807,11 @@ export async function patchDeal(
     const nextAction =
         patch.nextStep === undefined ? undefined : patch.nextStep === "" ? null : patch.nextStep;
 
-    if (patch.stage && patch.stage !== SALES_OF[relationship.stage]) {
-        const target = relationshipTarget(relationship.stage, patch.stage);
-        if (!target)
-            throw new ProspectsError(
-                copy("growth.server.errors.cannotMoveTo", { stage: patch.stage }),
-                409,
-                {
-                    reason:
-                        patch.stage === "proposal"
-                            ? copy("growth.server.moves.notAStage")
-                            : copy("growth.server.moves.notAvailableHere"),
-                }
-            );
+    if (patch.stage && patch.stage !== relationship.stage) {
         relationship = await transitionStage({
             companyId: ctx.companyId,
             relationshipId,
-            to: target,
+            to: patch.stage,
             actorUserId: ctx.userId,
             ownerUserId,
             nextAction,
@@ -568,7 +871,9 @@ export async function listDeals(ctx: ProspectsCtx, programId: string): Promise<D
         if (row.excluded) continue;
         // Only the won check needs the agreement; skip the query elsewhere.
         const hasAgreement =
-            item.relationship.stage === "negotiating"
+            item.relationship.stage === "negotiating" ||
+            item.relationship.stage === "proposal" ||
+            item.relationship.stage === "nurture"
                 ? (await listAgreements(ctx.companyId, item.relationship.id)).length > 0
                 : false;
         out.push({
@@ -612,13 +917,13 @@ export async function listPeople(
 
 // ── Outreach ──────────────────────────────────────────────────────────────
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /**
  * One campaign in the email vertical for the selected companies; recipients
- * are the public mailboxes in each dossier. Nothing is sent from here: the
- * email vertical's approval gate owns dispatch. Same four exclusions as the
- * Distribution outreach route.
+ * are the public mailboxes in each dossier that are on the company's own
+ * domain and quoted on a page that was read, and that no other campaign has
+ * sent to or still holds (`pickOutreachMailbox`, `withoutAlreadyContacted`).
+ * Nothing is sent from here: the email vertical's approval gate owns
+ * dispatch. Same exclusions as the Distribution outreach route.
  */
 export async function draftOutreach(
     ctx: ProspectsCtx,
@@ -635,6 +940,12 @@ export async function draftOutreach(
 
     const recipients: Recipient[] = [];
     const included: string[] = [];
+    const picks: Array<{
+        relationshipId: string;
+        email: string;
+        name: string;
+        recipient: Recipient;
+    }> = [];
     const skipped: OutreachResult["skipped"] = [];
     const skip = (personId: string, reasonCopy: Copy) =>
         skipped.push({ personId, reason: englishCopy(reasonCopy), reasonCopy });
@@ -656,10 +967,10 @@ export async function draftOutreach(
             skip(relationshipId, copy("growth.server.outreach.otherSegment"));
             continue;
         }
-        if (["contracted", "active", "declined"].includes(relationship.stage)) {
+        if (relationship.stage === "won" || relationship.stage === "lost") {
             skip(
                 relationshipId,
-                copy("growth.server.outreach.dealIs", { stage: SALES_OF[relationship.stage] })
+                copy("growth.server.outreach.dealIs", { stage: relationship.stage })
             );
             continue;
         }
@@ -672,30 +983,32 @@ export async function draftOutreach(
             skip(relationshipId, copy("growth.server.outreach.excluded", { name: org.name }));
             continue;
         }
-        const emails = (relationship.dossier?.contactChannels ?? [])
-            .map(c => c.value.trim())
-            .filter(v => EMAIL.test(v))
-            .filter(
-                v =>
-                    !org.domain ||
-                    v.toLowerCase().endsWith(`@${org.domain}`) ||
-                    /^(info|sales|hello|contact|office|purchasing|einkauf|import)@/i.test(v)
-            );
-        if (emails.length === 0) {
-            skip(relationshipId, copy("growth.server.outreach.noMailbox", { name: org.name }));
+        const mailbox = await pickOutreachMailbox(ctx.companyId, relationship, org);
+        if (!mailbox.ok) {
+            skip(relationshipId, mailbox.reasonCopy);
             continue;
         }
-        recipients.push({
-            email: emails[0]!,
-            name: null,
-            company: org.name,
-            contextNotes: relationship.dossier?.summary ?? null,
-            vars: {
-                partner_kind: relationship.kind,
-                territory: relationship.territory?.country ?? "",
+        picks.push({
+            relationshipId,
+            email: mailbox.email,
+            name: org.name,
+            recipient: {
+                email: mailbox.email,
+                name: null,
+                company: org.name,
+                contextNotes: relationship.dossier?.summary ?? null,
+                vars: {
+                    partner_kind: relationship.kind,
+                    territory: relationship.territory?.country ?? "",
+                },
             },
         });
-        included.push(relationshipId);
+    }
+    const free = await withoutAlreadyContacted(ctx.companyId, picks);
+    for (const { pick, reasonCopy } of free.dropped) skip(pick.relationshipId, reasonCopy);
+    for (const pick of free.keep) {
+        recipients.push(pick.recipient);
+        included.push(pick.relationshipId);
     }
     if (!program || recipients.length === 0)
         throw new ProspectsError(copy("growth.server.errors.noneContactable"), 409, {
@@ -736,7 +1049,15 @@ export async function draftOutreach(
 export async function runProgress(ctx: ProspectsCtx, run: RunRecord): Promise<RunProgress | null> {
     // Despite its name, the run row's list holds the shortlist's relationship ids.
     const shortlist = new Set(run.candidateOrgIds ?? []);
-    if (run.summary || run.status === "failed" || shortlist.size === 0) return null;
+    // A finished run (completed, failed, stopped) has nothing in progress: a
+    // stopped worker run has no summary, and must not cost a partners query
+    // on every poll.
+    if (
+        run.summary ||
+        (FINISHED_RUN_STATUSES as readonly string[]).includes(run.status) ||
+        shortlist.size === 0
+    )
+        return null;
     const since = (run.startedAt ?? run.createdAt).getTime();
     const items = await listPartners(ctx.companyId, { programId: run.programId, limit: 500 });
     const profiled = items.filter(
@@ -748,7 +1069,30 @@ export async function runProgress(ctx: ProspectsCtx, run: RunRecord): Promise<Ru
     return { profiled, shortlisted: shortlist.size };
 }
 
+const STALE_CHECK_EVERY_MS = 60_000;
+const STALE_CHECK_WORKSPACES_MAX = 1_000;
+const staleCheckedAt = new Map<string, number>();
+
+/**
+ * `failStaleRuns`, at most once a minute per workspace: listing is polled
+ * every 2s. Per server instance, so best-effort where there are several;
+ * the check is idempotent, so a repeat only costs one cheap query.
+ */
+export async function endStaleRunsNowAndThen(companyId: bigint): Promise<void> {
+    const key = companyId.toString();
+    const now = Date.now();
+    if (now - (staleCheckedAt.get(key) ?? 0) < STALE_CHECK_EVERY_MS) return;
+    staleCheckedAt.delete(key);
+    staleCheckedAt.set(key, now);
+    if (staleCheckedAt.size > STALE_CHECK_WORKSPACES_MAX)
+        staleCheckedAt.delete(staleCheckedAt.keys().next().value!);
+    await failStaleRuns(companyId);
+}
+
 export async function listRunDtos(ctx: ProspectsCtx, programId: string): Promise<RunDto[]> {
+    // Listing is when a dead run is noticed; the runs list is polled too, so
+    // at most once a minute per workspace (per server).
+    await endStaleRunsNowAndThen(ctx.companyId);
     const runs = await listRuns(ctx.companyId, { programId, limit: 50 });
     return Promise.all(runs.map(async run => toRunDto(run, await runProgress(ctx, run))));
 }

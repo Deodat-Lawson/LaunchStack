@@ -5,6 +5,7 @@
  * exclusions, a run that progresses in real time and adds companies when it
  * completes — so the screens behave as they will against the real backend.
  */
+import { checkPlacesFor, draftFor, recentAnswers } from "./draft-sim";
 import type {
     CompaniesView,
     CompanyDetail,
@@ -24,6 +25,8 @@ import type {
     StepStatus,
     TodoItem,
 } from "~/app/employer/tools/growth/prospects/api";
+import { translatorFor } from "~/i18n/translate";
+import { fitSegmentName, segmentLimitProblems } from "~/lib/prospects/segment-limits";
 
 import {
     COMPANIES,
@@ -695,10 +698,86 @@ async function readBody(init?: RequestInit): Promise<Record<string, unknown>> {
     }
 }
 
+function newWorldSegment(input: {
+    name: string;
+    offering: string;
+    industries: string[];
+    places: string[];
+    notFit?: string;
+    confirmed?: boolean;
+}): WorldSegment {
+    const { name, offering, industries, places: countries } = input;
+    return {
+        id: `seg-${store.seq++}`,
+        name,
+        subtitle: input.confirmed ? countries.join(", ") : "Draft · not confirmed",
+        headline: `${name} in ${countries.join(", ")}`,
+        status: input.confirmed ? "confirmed" : "draft",
+        derivedAt: nowIso(),
+        confirmedAt: input.confirmed ? nowIso() : null,
+        basis: { documents: 0, hasProfile: true },
+        fields: [
+            {
+                key: "archetype",
+                label: "Buyer type",
+                value: offering,
+                sources: ["from you"],
+                editable: true,
+            },
+            {
+                key: "industries",
+                label: "Industries",
+                value: industries,
+                sources: ["from you"],
+                editable: true,
+            },
+            { key: "size", label: "Size", value: "Any", sources: [], editable: true },
+            {
+                key: "geographies",
+                label: "Where",
+                value: countries,
+                sources: ["from you"],
+                editable: true,
+            },
+            {
+                key: "seedDomains",
+                label: "Customers like these",
+                value: [],
+                sources: [],
+                editable: true,
+            },
+            {
+                key: "signals",
+                label: "Signals that matter",
+                value: [],
+                sources: [],
+                editable: true,
+            },
+            {
+                key: "disqualifiers",
+                label: "Not a fit",
+                value: input.notFit ? [input.notFit] : [],
+                sources: [],
+                editable: true,
+            },
+            {
+                key: "exclusions",
+                label: "Already customers",
+                value: "None",
+                sources: [],
+                editable: false,
+            },
+        ],
+    };
+}
+
 /** Answers `/api/prospects/*`; returns null for anything else. */
 export async function simulate(url: string, init?: RequestInit): Promise<Response | null> {
     const u = new URL(url, "http://prospects.local");
     if (u.pathname.startsWith("/api/brand")) return simulateBrand(u, init, clock());
+    if (u.pathname === "/api/workspace/sessions/recent-answers") {
+        return json({ answers: recentAnswers(Date.now()) });
+    }
     if (!u.pathname.startsWith("/api/prospects")) return null;
     const method = (init?.method ?? "GET").toUpperCase();
     const parts = u.pathname
@@ -708,80 +787,102 @@ export async function simulate(url: string, init?: RequestInit): Promise<Respons
     const segmentId = u.searchParams.get("segmentId") ?? HOME_SEGMENT;
     settleRuns();
 
+    // /places/check
+    if (parts[0] === "places" && parts[1] === "check" && method === "POST") {
+        const body = await readBody(init);
+        const places = Array.isArray(body.places)
+            ? (body.places as unknown[]).filter((p): p is string => typeof p === "string")
+            : [];
+        await new Promise(resolve => setTimeout(resolve, 600));
+        return json({ places: checkPlacesFor(places) });
+    }
+
     // /segments
     if (parts[0] === "segments") {
         if (parts.length === 1 && method === "POST") {
+            // Refuses what the route refuses, in its words.
+            const say = translatorFor("en", "growth.server.errors");
             const body = await readBody(init);
-            const name = typeof body.name === "string" ? body.name.trim() : "";
+            const list = (value: unknown) =>
+                Array.isArray(value)
+                    ? (value as unknown[])
+                          .filter((v): v is string => typeof v === "string")
+                          .map(v => v.trim())
+                          .filter(Boolean)
+                    : [];
+            const name = fitSegmentName(typeof body.name === "string" ? body.name : "");
             const offering = typeof body.offering === "string" ? body.offering.trim() : "";
-            const industries = Array.isArray(body.industries) ? (body.industries as string[]) : [];
-            const countries = Array.isArray(body.countries) ? (body.countries as string[]) : [];
-            if (!name || !offering || countries.length === 0)
-                return err(400, "Name, what you sell and at least one country are required");
-            const seg: WorldSegment = {
-                id: `seg-${store.seq++}`,
-                name,
-                subtitle: "Draft · not confirmed",
-                headline: `${name} in ${countries.join(", ")}`,
-                status: "draft",
-                derivedAt: nowIso(),
-                confirmedAt: null,
-                basis: { documents: 0, hasProfile: true },
-                fields: [
-                    {
-                        key: "archetype",
-                        label: "Buyer type",
-                        value: offering,
-                        sources: ["from you"],
-                        editable: true,
-                    },
-                    {
-                        key: "industries",
-                        label: "Industries",
-                        value: industries,
-                        sources: ["from you"],
-                        editable: true,
-                    },
-                    { key: "size", label: "Size", value: "Any", sources: [], editable: true },
-                    {
-                        key: "geographies",
-                        label: "Where",
-                        value: countries,
-                        sources: ["from you"],
-                        editable: true,
-                    },
-                    {
-                        key: "seedDomains",
-                        label: "Looks like",
-                        value: [],
-                        sources: [],
-                        editable: true,
-                    },
-                    {
-                        key: "signals",
-                        label: "Signals that matter",
-                        value: [],
-                        sources: [],
-                        editable: true,
-                    },
-                    {
-                        key: "disqualifiers",
-                        label: "Not a fit",
-                        value: [],
-                        sources: [],
-                        editable: true,
-                    },
-                    {
-                        key: "exclusions",
-                        label: "Already customers",
-                        value: "None",
-                        sources: [],
-                        editable: false,
-                    },
-                ],
-            };
+            const industries = list(body.industries);
+            const countries = [...list(body.countries), ...list(body.places)];
+            if (!name || !offering) return err(400, say("newSegmentRequired"));
+            const [problem] = segmentLimitProblems({
+                offering,
+                industries,
+                places: list(body.places),
+            });
+            if (problem)
+                return err(400, say(problem.key, { count: problem.count, max: problem.max }), {
+                    field: problem.field,
+                });
+            if (countries.length === 0) return err(400, say("sayWhere"), { field: "places" });
+            const seg = newWorldSegment({ name, offering, industries, places: countries });
             store.segments.push(seg);
             return json({ segment: toSegment(seg) }, 201);
+        }
+        if (parts[1] === "draft" && method === "POST") {
+            const body = await readBody(init);
+            const text = typeof body.text === "string" ? body.text.trim() : "";
+            if (!text) {
+                return err(400, translatorFor("en", "growth.server.errors")("draftTextRequired"), {
+                    field: "text",
+                });
+            }
+            // Long enough to see the skeleton, short enough not to wait on.
+            await new Promise(resolve => setTimeout(resolve, 900));
+            return json({ draft: draftFor(text) });
+        }
+        if (parts[1] === "batch" && method === "POST") {
+            const body = await readBody(init);
+            const offering = typeof body.offering === "string" ? body.offering.trim() : "";
+            const notFit = typeof body.notFit === "string" ? body.notFit.trim() : "";
+            const territories = Array.isArray(body.territories)
+                ? (body.territories as Array<{ country?: unknown; region?: unknown }>)
+                : [];
+            const places = territories.map(t =>
+                typeof t.region === "string" && t.region
+                    ? `${t.region}, ${String(t.country)}`
+                    : String(t.country)
+            );
+            const wanted = Array.isArray(body.segments)
+                ? (body.segments as Array<{ name?: unknown; kinds?: unknown }>)
+                : [];
+            if (!offering || places.length === 0 || wanted.length === 0) {
+                return err(400, translatorFor("en", "growth.server.errors")("newSegmentRequired"));
+            }
+            const made = wanted.map(w => {
+                const seg = newWorldSegment({
+                    name: fitSegmentName(typeof w.name === "string" ? w.name : ""),
+                    offering,
+                    industries: Array.isArray(w.kinds) ? (w.kinds as string[]) : [],
+                    places,
+                    notFit: notFit || undefined,
+                    // Production segments start active; the harness's draft
+                    // status would make every Find companies here refuse.
+                    confirmed: true,
+                });
+                store.segments.push(seg);
+                return seg;
+            });
+            return json({ segments: made.map(toSegment) }, 201);
+        }
+        if (parts[1] === "suggestion" && method === "GET") {
+            return json({
+                suggestion: {
+                    offering: "PickBot: picking robots that work alongside warehouse staff.",
+                    place: "Rotterdam, Netherlands",
+                    basis: { profile: true, headquarters: true },
+                },
+            });
         }
         if (parts.length === 1) return json({ segments: store.segments.map(toSegmentSummary) });
         const seg = store.segments.find(s => s.id === parts[1]);

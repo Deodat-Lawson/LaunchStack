@@ -1,0 +1,1 @@
+ALTER TABLE "pdr_ai_v2_document_version_digests" ADD COLUMN "input_title_hash" text DEFAULT '' NOT NULL;

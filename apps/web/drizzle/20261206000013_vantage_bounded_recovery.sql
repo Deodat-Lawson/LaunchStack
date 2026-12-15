@@ -1,0 +1,16 @@
+DROP INDEX "vantage_review_format_repair_once";--> statement-breakpoint
+ALTER TABLE "pdr_ai_v2_vantage_weekly_review_provider_attempts" ADD COLUMN "recovery_slot" integer;--> statement-breakpoint
+ALTER TABLE "pdr_ai_v2_vantage_weekly_review_provider_attempts" ADD COLUMN "recovery_step" jsonb;--> statement-breakpoint
+CREATE UNIQUE INDEX "vantage_review_recovery_attempt_once" ON "pdr_ai_v2_vantage_weekly_review_provider_attempts" USING btree ("run_id","stage","recovery_slot","attempt_ordinal") WHERE "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_slot" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "vantage_review_format_repair_once" ON "pdr_ai_v2_vantage_weekly_review_provider_attempts" USING btree ("run_id") WHERE "pdr_ai_v2_vantage_weekly_review_provider_attempts"."stage"='format_repair' AND "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_slot" IS NULL;--> statement-breakpoint
+ALTER TABLE "pdr_ai_v2_vantage_weekly_review_provider_attempts" ADD CONSTRAINT "vantage_review_recovery_slot" CHECK (("pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_slot" IS NULL AND "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step" IS NULL) OR
+                ("pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_slot" IS NOT NULL AND "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_slot" BETWEEN 1 AND 4 AND "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step" IS NOT NULL AND
+                 "pdr_ai_v2_vantage_weekly_review_provider_attempts"."stage" IN ('generation','format_repair','judge') AND
+                 "pdr_ai_v2_vantage_weekly_review_provider_attempts"."attempt_ordinal" BETWEEN 1 AND CASE WHEN "pdr_ai_v2_vantage_weekly_review_provider_attempts"."stage"='judge' THEN 2 ELSE 1 END AND
+                 coalesce(jsonb_typeof("pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step")='object' AND
+                    "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step"->>'stage'="pdr_ai_v2_vantage_weekly_review_provider_attempts"."stage" AND
+                    "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step"->'generation' IN ('1'::jsonb,'2'::jsonb) AND
+                    "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step"->'revision' IN ('0'::jsonb,'1'::jsonb) AND
+                    "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_slot"=((("pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step"->>'generation')::int-1)*2+("pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step"->>'revision')::int+1) AND
+                    CASE WHEN "pdr_ai_v2_vantage_weekly_review_provider_attempts"."stage"='judge' THEN "pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step"->'judgeAttempt'=to_jsonb("pdr_ai_v2_vantage_weekly_review_provider_attempts"."attempt_ordinal")
+                         ELSE NOT ("pdr_ai_v2_vantage_weekly_review_provider_attempts"."recovery_step" ? 'judgeAttempt') END, false)));

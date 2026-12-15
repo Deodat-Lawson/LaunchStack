@@ -47,19 +47,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["flagship"],
-      "form": {
-        "id": "500-flagship-batch-36-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://500.co/founders/flagship",
-        "checkedAt": "2026-10-27T00:25:00.000Z",
-        "supported": false,
-        "limitations": [
-          "The application questions were not opened. No account was created, no terms were accepted, and nothing was submitted. Fields stay empty and Start Application stays blocked.",
-          "The page says applications close October 11th for Batch 36 and does not give a year, a clock, or a timezone. Visible text beside Apply now also shows November 30, 2026 - April 9, 2027 without saying whether that range is the deadline or the program dates. deadlineAt and dateOnly stay empty. The lorem ipsum under \"What do you get?\" is placeholder and is not stored as a term."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["flagship"]
     }
   ],
   "schemaVersion": 2

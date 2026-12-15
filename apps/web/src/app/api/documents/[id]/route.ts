@@ -33,6 +33,7 @@ import { canEditFolder } from "~/server/services/folder-access";
 import { recordActivity } from "~/server/workspace/activity";
 import { canEditDocument } from "~/server/workspace/item-access";
 import { applyDocumentMoveDefaults } from "~/server/workspace/ownership";
+import { wakeDocumentDigest } from "~/server/vantage/document-digest-queue";
 
 // `title` and `category` columns are both varchar(256) — match schema.
 const PatchDocumentSchema = z.object({
@@ -180,6 +181,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
                     updated.currentVersionId !== null ? Number(updated.currentVersionId) : null,
             };
 
+            if (moving || renaming)
+                await wakeDocumentDigest(
+                    String(ctx.data.companyId),
+                    String(parsed.documentId)
+                ).catch(() => {
+                    // The bounded scheduled scan also discovers stale metadata.
+                });
             return NextResponse.json({
                 success: true,
                 document: serialized,

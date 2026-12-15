@@ -11,9 +11,14 @@ import {
     accessViewOf,
     classifyDocuments,
     classifyFolders,
+    documentAccessViews,
+    documentShareNameNeeds,
+    folderAccessViews,
+    folderShareNameNeeds,
     lineageFrom,
     type DocumentAccessFacts,
     type FolderAccessFacts,
+    type ShareNames,
 } from "~/server/workspace/source-access";
 
 function subject(role: string, userPk = "7", groups: string[] = []): AccessSubject {
@@ -200,5 +205,197 @@ describe("classifyDocuments — loose files and filed ones", () => {
             canManage: false,
         });
         expect(bob.get(10)?.visible).toBe(false);
+    });
+});
+
+describe("the faces on a row, and who shared it", () => {
+    const g = (type: string, id: string, level = "view", grantedBy = "auth-ada"): GrantFact => ({
+        principalType: type,
+        principalId: id,
+        level,
+        grantedBy,
+    });
+
+    /**
+     * Team      restricted: Ada (manage) + Zoe, Bob, Cy, the Design group, Admins
+     * Team/Sub  inherits Team
+     * Open      workspace-wide, with a grant to Bob
+     * Launch    private to Ada
+     */
+    const folders: FolderAccessFacts = {
+        idByPath: new Map([
+            ["Team", 1],
+            ["Team/Sub", 2],
+            ["Open", 3],
+            ["Launch", 4],
+        ]),
+        restrictedIds: new Set([1, 4]),
+        grantsByFolder: new Map([
+            [
+                1,
+                [
+                    g("user", "7", "manage"),
+                    g("role", "admin"),
+                    g("group", "g-design", "edit"),
+                    g("user", "12"),
+                    g("user", "9", "edit"),
+                    g("user", "10"),
+                ],
+            ],
+            [3, [g("user", "9", "manage")]],
+            [4, [g("user", "7", "manage")]],
+        ]),
+    };
+    const names: ShareNames = {
+        principals: new Map([
+            ["user:7", "Ada"],
+            ["auth:user:7", "auth-ada"],
+            ["user:9", "Bob"],
+            ["auth:user:9", "auth-bob"],
+            ["user:10", "Cy"],
+            ["auth:user:10", "auth-cy"],
+            ["user:12", "Zoe"],
+            ["auth:user:12", "auth-zoe"],
+            ["group:g-design", "Design"],
+            ["role:admin", "Admin"],
+        ]),
+        sharers: new Map([
+            ["auth-ada", "Ada"],
+            ["auth-bob", "Bob"],
+        ]),
+    };
+    const ada = subject("member", "7");
+    const bob = subject("member", "9");
+
+    it("shows a folder's own people, the caller left out, people before groups before roles", () => {
+        const items = classifyFolders(folders.idByPath.keys(), folders, ada);
+        const views = folderAccessViews(items, folders, ada, names);
+        const team = views.get("Team")!;
+        expect(team.people?.map(p => p.name)).toEqual(["Bob", "Cy", "Zoe"]);
+        expect(team.peopleCount).toBe(5);
+        expect(team.people?.[0]).toEqual({
+            principalType: "user",
+            principalId: "9",
+            name: "Bob",
+            authUserId: "auth-bob",
+            level: "edit",
+        });
+        // An inheriting folder, a workspace-wide one, and one only Ada has: no faces.
+        for (const path of ["Team/Sub", "Open", "Launch"]) {
+            expect(views.get(path)).not.toHaveProperty("people");
+            expect(views.get(path)).not.toHaveProperty("peopleCount");
+        }
+    });
+
+    it("orders groups before roles once the people run out", () => {
+        const two: FolderAccessFacts = {
+            ...folders,
+            grantsByFolder: new Map([
+                [1, [g("user", "7", "manage"), g("role", "admin"), g("group", "g-design")]],
+            ]),
+        };
+        const views = folderAccessViews(classifyFolders(["Team"], two, ada), two, ada, names);
+        expect(views.get("Team")?.people?.map(p => p.name)).toEqual(["Design", "Admin"]);
+        expect(views.get("Team")?.peopleCount).toBe(2);
+    });
+
+    it("asks for the names it shows and no others", () => {
+        const items = classifyFolders(folders.idByPath.keys(), folders, ada);
+        const needs = folderShareNameNeeds(items, folders, ada);
+        expect(needs.grants.map(x => `${x.principalType}:${x.principalId}`).sort()).toEqual([
+            "group:g-design",
+            "role:admin",
+            "user:10",
+            "user:12",
+            "user:9",
+        ]);
+        expect(needs.sharers.size).toBe(0);
+    });
+
+    const docs: DocumentAccessFacts = {
+        restrictedIds: new Set([21]),
+        grantsByDocument: new Map([
+            // In Launch: Ada added Bob and Cy to this one file.
+            [20, [g("user", "7", "manage"), g("user", "9"), g("user", "10")]],
+            // Restricted, loose: Ada shared it with Bob.
+            [21, [g("user", "7", "manage"), g("user", "9")]],
+            // In Open: a grant to Cy only raises his level.
+            [22, [g("user", "10", "edit")]],
+            // In Launch, nobody added: private to Ada.
+            [23, [g("user", "7", "manage")]],
+            // Bob's own file in Team, which he shared himself with Cy.
+            [24, [g("user", "9", "manage", "auth-bob"), g("user", "10", "view", "auth-bob")]],
+            // Zoe uploaded this one to Team and shared it with nobody.
+            [25, [g("user", "12", "manage", "auth-zoe")]],
+        ]),
+    };
+    const rows = [
+        { id: 20, category: "Launch" },
+        { id: 21, category: "Unfiled" },
+        { id: 22, category: "Open" },
+        { id: 23, category: "Launch" },
+        { id: 24, category: "Team" },
+        { id: 25, category: "Team" },
+    ];
+
+    it("gives the owner of a shared file the faces of the people added to it", () => {
+        const items = classifyDocuments(rows, docs, folders, ada);
+        const views = documentAccessViews(items, docs, ada, "auth-ada", names);
+        expect(views.get(20)).toMatchObject({
+            audience: "shared",
+            principalCount: 3,
+            peopleCount: 2,
+            reachIn: false,
+            sharedBy: null,
+        });
+        expect(views.get(20)?.people?.map(p => p.name)).toEqual(["Bob", "Cy"]);
+        expect(views.get(21)?.people?.map(p => p.name)).toEqual(["Bob"]);
+        // Ada shared it herself: no "from".
+        expect(views.get(21)?.sharedBy).toBeNull();
+        // Workspace-wide, and private to Ada: no faces.
+        expect(views.get(22)).not.toHaveProperty("people");
+        expect(views.get(23)).not.toHaveProperty("people");
+        expect(views.get(23)).toMatchObject({ audience: "private", sharedBy: null });
+    });
+
+    it("tells a recipient who shared a file with them, never naming themselves", () => {
+        const items = classifyDocuments(rows, docs, folders, bob);
+        const views = documentAccessViews(items, docs, bob, "auth-bob", names);
+        // Reached into Ada's private folder.
+        expect(views.get(20)).toMatchObject({
+            reachIn: true,
+            sharedBy: { authUserId: "auth-ada", name: "Ada" },
+            peopleCount: 1,
+        });
+        // Ada is the "from"; her own manage grant is not a face.
+        expect(views.get(20)?.people?.map(p => p.name)).toEqual(["Cy"]);
+        expect(views.get(21)).toMatchObject({
+            reachIn: false,
+            sharedBy: { authUserId: "auth-ada", name: "Ada" },
+        });
+        // The file Bob shared himself names no sharer.
+        expect(views.get(24)).toMatchObject({ sharedBy: null, reachIn: false });
+
+        const needs = documentShareNameNeeds(items, docs, bob, "auth-bob");
+        expect([...needs.sharers]).toEqual(["auth-ada"]);
+    });
+
+    it("never shows an uploader's own grant as a face, so files in a shared folder stay bare", () => {
+        const items = classifyDocuments(rows, docs, folders, ada);
+        const views = documentAccessViews(items, docs, ada, "auth-ada", names);
+        // Zoe's upload: only her own grant, so nothing of its own to show.
+        expect(views.get(25)).not.toHaveProperty("people");
+        // Bob's upload he shared with Cy: Cy, not Bob.
+        expect(views.get(24)?.people?.map(p => p.name)).toEqual(["Cy"]);
+        expect(views.get(24)?.peopleCount).toBe(1);
+    });
+
+    it("leaves a sharer out when their name can't be found", () => {
+        const items = classifyDocuments(rows, docs, folders, bob);
+        const views = documentAccessViews(items, docs, bob, "auth-bob", {
+            ...names,
+            sharers: new Map(),
+        });
+        expect(views.get(20)?.sharedBy).toBeNull();
     });
 });

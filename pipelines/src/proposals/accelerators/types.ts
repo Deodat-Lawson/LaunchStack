@@ -1,22 +1,6 @@
 import { z } from "zod";
 
-import type { RunStatus, RunStep, RunSummary } from "../types";
 import type { FitAssessmentV1, FitFreshness, ProgramFit } from "./fit";
-
-export const FIELD_TYPES = [
-    "long_text",
-    "short_text",
-    "url",
-    "email",
-    "number",
-    "date",
-    "select",
-    "multi_select",
-    "file",
-    "video",
-] as const;
-export const FieldTypeSchema = z.enum(FIELD_TYPES);
-export type FieldType = z.infer<typeof FieldTypeSchema>;
 
 export const IdSchema = z.string().trim().min(1).max(64);
 const HttpUrlSchema = z
@@ -45,55 +29,6 @@ const TimezoneSchema = z
         }
     }, "Use a valid IANA timezone");
 
-export const FormFieldSchema = z
-    .object({
-        key: IdSchema,
-        position: z.number().int().nonnegative().max(2_147_483_647),
-        question: z.string().trim().min(1),
-        guidance: z.string().nullable(),
-        fieldType: FieldTypeSchema,
-        required: z.boolean(),
-        options: z.array(z.object({ value: z.string().min(1), label: z.string().min(1) }).strict()),
-        charLimit: z.number().int().positive().safe().nullable(),
-        wordLimit: z.number().int().positive().max(2_147_483_647).nullable(),
-        limitConfirmed: z.boolean(),
-        limitSource: z
-            .object({ url: HttpUrlSchema, quote: z.string().trim().min(1) })
-            .strict()
-            .nullable(),
-    })
-    .strict()
-    .superRefine((field, ctx) => {
-        const choices = field.fieldType === "select" || field.fieldType === "multi_select";
-        if (choices !== field.options.length > 0) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["options"],
-                message: choices
-                    ? "Choice Fields require their actual options"
-                    : "Only choice Fields have options",
-            });
-        }
-        if (new Set(field.options.map(option => option.value)).size !== field.options.length) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["options"],
-                message: "Option values must be unique",
-            });
-        }
-        if (
-            (field.charLimit !== null || field.wordLimit !== null) &&
-            (!field.limitConfirmed || !field.limitSource)
-        ) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["limitSource"],
-                message: "A numeric limit requires confirmed source evidence",
-            });
-        }
-    });
-export type FormField = z.infer<typeof FormFieldSchema>;
-
 export const ProgramSourceSchema = z
     .object({
         id: IdSchema,
@@ -114,44 +49,6 @@ export const SourcedNarrativeSchema = z
     .strict();
 export type SourcedNarrative = z.infer<typeof SourcedNarrativeSchema>;
 
-export const ProgramFormSchema = z
-    .object({
-        id: IdSchema,
-        status: z.enum(["checked", "unconfirmed", "unavailable"]),
-        sourceUrl: HttpUrlSchema,
-        checkedAt: IsoDateTimeSchema.nullable(),
-        supported: z.boolean(),
-        limitations: z.array(z.string().trim().min(1)),
-        fields: z.array(FormFieldSchema),
-    })
-    .strict()
-    .superRefine((form, ctx) => {
-        if (form.status === "checked" && form.checkedAt === null) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["checkedAt"],
-                message: "A checked Form needs its review timestamp",
-            });
-        }
-        if ((!form.supported || form.status === "unavailable") && form.limitations.length === 0) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["limitations"],
-                message: "Explain why this Form cannot be started",
-            });
-        }
-        for (const key of ["key", "position"] as const) {
-            if (new Set(form.fields.map(field => field[key])).size !== form.fields.length) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ["fields"],
-                    message: `Field ${key}s must be unique`,
-                });
-            }
-        }
-    });
-export type ProgramForm = z.infer<typeof ProgramFormSchema>;
-
 export const ProgramCycleSchema = z
     .object({
         id: IdSchema,
@@ -161,7 +58,6 @@ export const ProgramCycleSchema = z
         dateOnly: DateOnlySchema.optional(),
         rolling: z.boolean(),
         sourceIds: z.array(IdSchema),
-        form: ProgramFormSchema.optional(),
     })
     .strict()
     .superRefine((cycle, ctx) => {
@@ -284,17 +180,41 @@ export interface HomeResponse {
     programs: ProgramView[];
     profileReady: boolean;
     canEdit: boolean;
-    /** Credits per Program scored; a run's estimate and debit are count × this rate. */
-    costs: { matchPerProgram: number };
 }
+
+/** How a scoring run reads on screen; the scheduler's own statuses are mapped onto these. */
+export type RunViewStatus = "queued" | "running" | "completed" | "partial" | "failed" | "cancelled";
+
+/** What a finished scoring run reports, counted in Programs. */
+export interface RunViewSummary {
+    /** Saved with a fresh result. */
+    scored: number;
+    /** The model could not assess them validly; their previous results were kept. */
+    notAssessed: number;
+    /** In a batch that failed or never ran; their previous results were kept. */
+    unscored: number;
+}
+
+export interface RunProgramProgress {
+    programId: string;
+    name: string;
+    state: "queued" | "scoring" | "scored" | "not_assessed" | "failed";
+    /** Overall score saved by this run, or null when there is no numerical score. */
+    score: number | null;
+}
+
 export interface RunView {
     id: string;
-    kind: "programs";
-    status: RunStatus;
-    steps: RunStep[];
-    summary: RunSummary | null;
-    error: string | null;
-    creditsUsed: number;
+    status: RunViewStatus;
+    /** Programs the run was asked to score. */
+    programs: number;
+    /** Progress of each Program, in the run's input order. */
+    programProgress: RunProgramProgress[];
+    /** Programs with an outcome (including failures), and all chosen Programs. */
+    progress: { done: number; total: number };
+    summary: RunViewSummary | null;
+    /** Why the run did not finish cleanly, as the scheduler recorded it (`access_revoked`, …). */
+    errorCode: string | null;
     createdAt: string;
     startedAt: string | null;
     completedAt: string | null;

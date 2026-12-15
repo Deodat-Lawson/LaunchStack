@@ -14,25 +14,37 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { useToolRouter } from "~/components/tool-app/nav";
+import { useToolRouter, useToolSearchParams } from "~/components/tool-app/nav";
 import { PageHeader, SectionHeading } from "~/components/tools/PageHeader";
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Slider } from "~/components/ui/slider";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import { SCENARIO_LIMITS, type ScenarioEstimate } from "~/lib/scenarios/types";
+import {
+    SCENARIO_LIMITS,
+    type CreateScenarioInput,
+    type ScenarioEstimate,
+} from "~/lib/scenarios/types";
 import { useToolFormat } from "~/lib/tools/format";
 import { useResource } from "~/lib/tools/useResource";
 import { cn } from "~/lib/utils";
 import { useErrorText } from "~/lib/tools/errorText";
 
-import { ScenariosApiError, scenariosApi } from "../api";
+import { ScenariosApiError, newIdempotencyKey, scenariosApi } from "../api";
 import { FilePickerDialog } from "../_components/FilePickerDialog";
+import { MiniRoom } from "../_components/MiniRoom";
 import { SituationComposer, type PickedFile } from "../_components/SituationComposer";
 import { useScenarios } from "../_lib/context";
 import { SIZE_PRESETS, UPLOAD_ACCEPT, presetFor } from "../_lib/files";
@@ -132,6 +144,28 @@ export function NewScreen() {
     const [pickerOpen, setPickerOpen] = useState(false);
     const [searchFiles, setSearchFiles] = useState(true);
     const [prospects, setProspects] = useState(false);
+    // From Growth › Prospects: one segment's companies, or ones picked there.
+    const [prospectSegment, setProspectSegment] = useState<string>("all");
+    const [prospectIds, setProspectIds] = useState<string[]>([]);
+    const params = useToolSearchParams();
+    const prefilled = useRef(false);
+    useEffect(() => {
+        if (prefilled.current) return;
+        prefilled.current = true;
+        const fromSubject = params.get("subject");
+        const fromSegment = params.get("segment");
+        const fromIds = (params.get("prospects") ?? "")
+            .split(",")
+            .map(id => id.trim())
+            .filter(Boolean)
+            .slice(0, L.prospectsMax);
+        if (fromSubject) setSubject(current => current || fromSubject.slice(0, L.subjectMax));
+        if (fromSegment || fromIds.length > 0) {
+            setProspects(true);
+            if (fromSegment) setProspectSegment(fromSegment);
+            setProspectIds(fromIds);
+        }
+    }, [params]);
     const [brandComments, setBrandComments] = useState(false);
     const [companyProfile, setCompanyProfile] = useState(true);
     const [notes, setNotes] = useState("");
@@ -142,6 +176,7 @@ export function NewScreen() {
     const [problem, setProblem] = useState<{ message: string; credits: boolean } | null>(null);
     const estimate = useEstimate(agents, rounds, t("estimateError"));
     const fileInput = useRef<HTMLInputElement>(null);
+    const attempt = useRef<{ payload: string; key: string } | null>(null);
 
     const offered = options.data;
     const reloadOptions = options.reload;
@@ -184,7 +219,11 @@ export function NewScreen() {
         );
     };
 
-    const switches: SourceSwitch[] = [
+    // Comments on your posts come from Brand, still being built: no switch
+    // for them while the workspace has its beta apps off. Prospects is for
+    // every workspace.
+    const brandSources = offered?.betaApps !== false;
+    const allSwitches: SourceSwitch[] = [
         {
             id: "profile",
             icon: Building2,
@@ -236,6 +275,7 @@ export function NewScreen() {
             disabled: offered ? offered.brandComments === 0 : true,
         },
     ];
+    const switches = brandSources ? allSwitches : allSwitches.filter(s => s.id !== "comments");
 
     const hasNotes = notes.trim().length > 0;
     const builtFrom = [
@@ -261,26 +301,40 @@ export function NewScreen() {
               : tooLong
                 ? t("hold.tooLong")
                 : null;
+    const pickedSegment = (offered?.prospectSegments ?? []).find(s => s.id === prospectSegment);
+    const prospectSegmentLabel = pickedSegment
+        ? t("prospectsFrom.segment", { name: pickedSegment.name, count: pickedSegment.companies })
+        : t("prospectsFrom.all");
     const canRun = holdReason === null && !blocked && !submitting;
 
     const submit = async () => {
         setSubmitting(true);
         setProblem(null);
+        const input: CreateScenarioInput = {
+            contractVersion: 2,
+            title: title.trim() || undefined,
+            subject: subject.trim(),
+            sources: {
+                documentIds: docs,
+                searchFiles,
+                prospects: prospects && (offered?.prospects ?? 0) > 0,
+                prospectSegmentId: prospectSegment === "all" ? null : prospectSegment,
+                prospectIds,
+                brandComments: brandSources && brandComments && (offered?.brandComments ?? 0) > 0,
+                companyProfile: profileOn,
+                notes: notes.trim(),
+            },
+            agents,
+            rounds,
+        };
+        // A retry of the same form (a dropped connection, a double click) reuses
+        // its key, so the server returns the run it already accepted.
+        const payload = JSON.stringify(input);
+        if (attempt.current?.payload !== payload) {
+            attempt.current = { payload, key: newIdempotencyKey() };
+        }
         try {
-            const { run } = await scenariosApi.create({
-                title: title.trim() || undefined,
-                subject: subject.trim(),
-                sources: {
-                    documentIds: docs,
-                    searchFiles,
-                    prospects: prospects && (offered?.prospects ?? 0) > 0,
-                    brandComments: brandComments && (offered?.brandComments ?? 0) > 0,
-                    companyProfile: profileOn,
-                    notes: notes.trim(),
-                },
-                agents,
-                rounds,
-            });
+            const { run } = await scenariosApi.create(input, attempt.current.key);
             expectLive();
             router.push(runPath(run.id));
         } catch (e) {
@@ -300,7 +354,7 @@ export function NewScreen() {
 
     return (
         <div className="mx-auto flex max-w-[1100px] flex-col gap-6">
-            <PageHeader size="md" title={t("title")} accent={t("accent")} sub={t("sub")} />
+            <PageHeader size="md" title={t("title")} />
             <input
                 ref={fileInput}
                 type="file"
@@ -314,7 +368,7 @@ export function NewScreen() {
                     e.target.value = "";
                 }}
             />
-            <div className="@max-lg:grid-cols-1 grid grid-cols-[minmax(0,1fr)_320px] items-start gap-8">
+            <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-10 @max-lg:grid-cols-1">
                 <div className="flex min-w-0 flex-col gap-8">
                     <section className="flex flex-col gap-4" aria-label={t("situationLabel")}>
                         <SituationComposer
@@ -331,7 +385,7 @@ export function NewScreen() {
                             onRemove={id => toggleDoc(id, false)}
                             onDismissUpload={uploader.dismiss}
                         />
-                        <div className="@max-sm:flex-col @max-sm:items-stretch @max-sm:gap-1.5 flex items-center gap-3">
+                        <div className="flex items-center gap-3 @max-sm:flex-col @max-sm:items-stretch @max-sm:gap-1.5">
                             <Label
                                 htmlFor="scenario-title"
                                 className="text-ink-3 w-[110px] shrink-0 text-xs font-normal"
@@ -350,60 +404,127 @@ export function NewScreen() {
                     </section>
 
                     <section className="flex flex-col gap-3">
-                        <SectionHeading
-                            title={t("builtFromTitle")}
-                            aside={t("builtFromAside")}
-                            className="mb-0"
-                        />
-                        <div className="@max-md:grid-cols-1 grid grid-cols-2 gap-2">
-                            {switches.map(s => (
-                                <SourceCard key={s.id} source={s} />
-                            ))}
+                        <div>
+                            <h2 className="text-ink text-[16px] font-semibold tracking-[-0.01em]">
+                                {t("builtFromTitle")}
+                            </h2>
+                            <p className="text-ink-3 mt-0.5 text-[13px]">{t("builtFromAside")}</p>
                         </div>
-                        <Collapsible
-                            open={notesOpen || hasNotes}
-                            onOpenChange={setNotesOpen}
-                            className="border-line bg-panel rounded-lg border"
-                        >
-                            <CollapsibleTrigger
-                                disabled={hasNotes}
-                                className="hover:bg-panel-2 focus-visible:ring-brand/50 flex w-full items-center gap-3 rounded-lg p-3 text-left outline-none focus-visible:ring-2 disabled:cursor-default disabled:hover:bg-transparent"
-                            >
-                                <SourceIcon icon={ClipboardPaste} on={hasNotes} />
-                                <span className="min-w-0 flex-1">
-                                    <span className="text-ink block text-[13px] font-medium">
-                                        {t("notesLabel")}
-                                    </span>
-                                    <span className="text-ink-3 block text-xs">
-                                        {t("notesHint")}
-                                    </span>
-                                </span>
-                                {!hasNotes && (
-                                    <ChevronDown
-                                        aria-hidden
-                                        className={cn(
-                                            "text-ink-3 size-4 shrink-0 transition-transform",
-                                            notesOpen && "rotate-180"
-                                        )}
-                                    />
+                        {prospects && (offered?.prospects ?? 0) > 0 && (
+                            <div className="border-line bg-panel flex flex-wrap items-center gap-2.5 rounded-lg border px-3 py-2.5">
+                                <Users className="text-ink-3 size-4" aria-hidden />
+                                {prospectIds.length > 0 ? (
+                                    <>
+                                        <span className="text-ink-2 text-[13px]">
+                                            {t("prospectsFrom.picked", {
+                                                count: prospectIds.length,
+                                            })}
+                                        </span>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="ml-auto h-7 text-xs"
+                                            onClick={() => setProspectIds([])}
+                                        >
+                                            {t("prospectsFrom.clear")}
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Label
+                                            htmlFor="scenario-prospect-segment"
+                                            className="text-ink-2 text-[13px] font-normal"
+                                        >
+                                            {t("prospectsFrom.label")}
+                                        </Label>
+                                        <Select
+                                            value={prospectSegment}
+                                            onValueChange={setProspectSegment}
+                                        >
+                                            {/* A segment's name can be long ("tech companies based in LA ·
+                                                Santa Monica, CA (26 companies)"): the box cuts it off with
+                                                an ellipsis and its title shows it whole; the list wraps. */}
+                                            <SelectTrigger
+                                                id="scenario-prospect-segment"
+                                                title={prospectSegmentLabel}
+                                                className="ml-auto h-8 w-[260px] max-w-full min-w-0 text-xs [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:truncate"
+                                            >
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent className="max-w-[min(26rem,calc(100vw-2rem))]">
+                                                <SelectItem value="all">
+                                                    {t("prospectsFrom.all")}
+                                                </SelectItem>
+                                                {(offered?.prospectSegments ?? []).map(s => (
+                                                    <SelectItem
+                                                        key={s.id}
+                                                        value={s.id}
+                                                        className="whitespace-normal"
+                                                    >
+                                                        {t("prospectsFrom.segment", {
+                                                            name: s.name,
+                                                            count: s.companies,
+                                                        })}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </>
                                 )}
-                            </CollapsibleTrigger>
-                            <CollapsibleContent className="px-3 pb-3">
-                                <Textarea
-                                    id="scenario-notes"
-                                    aria-label={t("notesAria")}
-                                    value={notes}
-                                    onChange={e => setNotes(e.target.value)}
-                                    rows={5}
-                                    placeholder={t("notesPlaceholder")}
-                                    className="bg-surface md:text-[13px]"
-                                    aria-invalid={notes.length > L.notesMax || undefined}
-                                />
-                                <div className="mt-1 flex justify-end">
-                                    <Counter value={notes.length} max={L.notesMax} />
-                                </div>
-                            </CollapsibleContent>
-                        </Collapsible>
+                            </div>
+                        )}
+                        <ul className="border-line divide-line-2 bg-panel divide-y overflow-hidden rounded-xl border">
+                            {switches.map(s => (
+                                <li key={s.id}>
+                                    <SourceRow source={s} />
+                                </li>
+                            ))}
+                            <li>
+                                <Collapsible
+                                    open={notesOpen || hasNotes}
+                                    onOpenChange={setNotesOpen}
+                                >
+                                    <CollapsibleTrigger
+                                        disabled={hasNotes}
+                                        className="hover:bg-panel-2 focus-visible:ring-brand/50 flex w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-default disabled:hover:bg-transparent"
+                                    >
+                                        <SourceIcon icon={ClipboardPaste} on={hasNotes} />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="text-ink block text-[13.5px] font-medium">
+                                                {t("notesLabel")}
+                                            </span>
+                                            <span className="text-ink-3 block text-xs leading-snug">
+                                                {t("notesHint")}
+                                            </span>
+                                        </span>
+                                        {!hasNotes && (
+                                            <ChevronDown
+                                                aria-hidden
+                                                className={cn(
+                                                    "text-ink-3 size-4 shrink-0 transition-transform",
+                                                    notesOpen && "rotate-180"
+                                                )}
+                                            />
+                                        )}
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent className="px-4 pb-3.5">
+                                        <Textarea
+                                            id="scenario-notes"
+                                            aria-label={t("notesAria")}
+                                            value={notes}
+                                            onChange={e => setNotes(e.target.value)}
+                                            rows={5}
+                                            placeholder={t("notesPlaceholder")}
+                                            className="bg-surface md:text-[13px]"
+                                            aria-invalid={notes.length > L.notesMax || undefined}
+                                        />
+                                        <div className="mt-1 flex justify-end">
+                                            <Counter value={notes.length} max={L.notesMax} />
+                                        </div>
+                                    </CollapsibleContent>
+                                </Collapsible>
+                            </li>
+                        </ul>
                     </section>
 
                     <section className="flex flex-col gap-4">
@@ -419,7 +540,7 @@ export function NewScreen() {
                                 setRounds(p.rounds);
                             }}
                             aria-label={t("presetsLabel")}
-                            className="@max-sm:grid-cols-1 grid grid-cols-3 gap-2"
+                            className="grid grid-cols-3 gap-2 @max-sm:grid-cols-1"
                         >
                             {SIZE_PRESETS.map(p => (
                                 <ToggleGroupItem
@@ -436,7 +557,7 @@ export function NewScreen() {
                                 </ToggleGroupItem>
                             ))}
                         </ToggleGroup>
-                        <div className="@max-md:grid-cols-1 grid grid-cols-2 gap-x-8 gap-y-5">
+                        <div className="grid grid-cols-2 gap-x-8 gap-y-5 @max-md:grid-cols-1">
                             <SizeSlider
                                 id="people"
                                 label={t("people")}
@@ -459,14 +580,16 @@ export function NewScreen() {
                     </section>
                 </div>
 
-                <aside className="@max-lg:static sticky top-0 flex flex-col gap-3">
-                    <div className="border-line bg-panel overflow-hidden rounded-xl border">
-                        <div className="px-4 pb-3 pt-4">
-                            <span className="text-ink-3 text-xs">{t("summary.title")}</span>
+                <aside className="sticky top-0 flex flex-col gap-3 @max-lg:static">
+                    <div className="border-line bg-panel overflow-hidden rounded-2xl border">
+                        <div className="px-5 pt-4 pb-2">
+                            <h2 className="text-ink text-[15px] font-semibold">
+                                {t("room.title")}
+                            </h2>
                             <p
                                 className={cn(
-                                    "mt-1 line-clamp-4 text-[13px] leading-relaxed",
-                                    subject.trim() ? "text-ink" : "text-ink-3"
+                                    "mt-1 line-clamp-3 text-[13px] leading-relaxed",
+                                    subject.trim() ? "text-ink-2" : "text-ink-3"
                                 )}
                             >
                                 {subject.trim()
@@ -474,7 +597,17 @@ export function NewScreen() {
                                     : t("summary.empty")}
                             </p>
                         </div>
-                        <dl className="border-line-2 grid gap-2 border-t px-4 py-3 text-xs">
+                        <div className="px-6 pt-2 pb-1">
+                            <MiniRoom
+                                seats={agents}
+                                tone="brand"
+                                label={t("room.seats", { count: agents })}
+                            />
+                        </div>
+                        <p className="text-ink-3 px-5 pb-3 text-center text-xs leading-relaxed">
+                            {t("room.caption", { count: agents, rounds })}
+                        </p>
+                        <dl className="border-line-2 grid gap-2 border-t px-5 py-3 text-xs">
                             <SummaryRow
                                 term={t("files")}
                                 value={
@@ -488,7 +621,7 @@ export function NewScreen() {
                                                   : null,
                                           ]
                                               .filter(Boolean)
-                                              .join(" · ")
+                                              .join(", ")
                                 }
                                 muted={picked.length === 0 && !uploader.busy}
                             />
@@ -501,7 +634,6 @@ export function NewScreen() {
                                 }
                                 muted={builtFrom.length === 0}
                             />
-                            <SummaryRow term={t("size")} value={size} />
                         </dl>
                         <EstimateBox
                             estimate={current ?? estimate.data}
@@ -602,8 +734,10 @@ function SourceIcon({ icon: Icon, on }: { icon: LucideIcon; on: boolean }) {
         <span
             aria-hidden
             className={cn(
-                "inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors",
-                on ? "bg-brand text-brand-fg" : "bg-panel-2 text-ink-2"
+                "inline-flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors",
+                on
+                    ? "bg-brand-soft text-brand-ink border-transparent"
+                    : "bg-panel-2 text-ink-3 border-line border-dashed"
             )}
         >
             <Icon className="size-4" />
@@ -611,33 +745,23 @@ function SourceIcon({ icon: Icon, on }: { icon: LucideIcon; on: boolean }) {
     );
 }
 
-/** One source the people can be built from, as a card the whole of which flips its switch. */
-function SourceCard({ source: s }: { source: SourceSwitch }) {
+/** One source the people can be built from, as a row the whole of which flips its switch. */
+function SourceRow({ source: s }: { source: SourceSwitch }) {
     const id = `scenario-${s.id}`;
     return (
         <label
             htmlFor={id}
             className={cn(
-                "flex items-start gap-3 rounded-lg border p-3 transition-colors",
-                s.disabled
-                    ? "border-line bg-panel cursor-not-allowed opacity-60"
-                    : s.checked
-                      ? "border-brand/50 bg-brand-soft/50 cursor-pointer"
-                      : "border-line bg-panel hover:bg-panel-2 cursor-pointer"
+                "flex items-center gap-3 px-4 py-3 transition-colors",
+                s.disabled ? "cursor-not-allowed opacity-60" : "hover:bg-panel-2 cursor-pointer"
             )}
         >
             <SourceIcon icon={s.icon} on={s.checked} />
             <span className="min-w-0 flex-1">
-                <span className="text-ink block text-[13px] font-medium">{s.label}</span>
+                <span className="text-ink block text-[13.5px] font-medium">{s.label}</span>
                 <span className="text-ink-3 mt-0.5 block text-xs leading-snug">{s.hint}</span>
             </span>
-            <Switch
-                id={id}
-                checked={s.checked}
-                disabled={s.disabled}
-                onCheckedChange={s.set}
-                className="mt-0.5"
-            />
+            <Switch id={id} checked={s.checked} disabled={s.disabled} onCheckedChange={s.set} />
         </label>
     );
 }
@@ -709,7 +833,7 @@ function EstimateBox({
             <span className="text-ink-3 text-xs">{t("estimate")}</span>
             {estimate ? (
                 <div className={cn("transition-opacity", settling && "opacity-60")}>
-                    <div className="text-ink text-lg font-semibold tabular-nums leading-tight">
+                    <div className="text-ink text-lg leading-tight font-semibold tabular-nums">
                         {t.rich("estimateCredits", {
                             credits: estimate.credits,
                             unit: chunks => (

@@ -1,6 +1,6 @@
 /**
  * Send each chosen model one short message through the real chat transport,
- * before anything is saved. Gated on `settings.manage`.
+ * before anything is saved. Gated on `models.manage`.
  */
 
 import { NextResponse } from "next/server";
@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { ChatConfigurationError } from "@launchstack/llm";
 
 import { requireWorkspacePermission } from "~/lib/require-workspace-context";
+import { settledSelection } from "~/server/workspace-models/config";
 import { WorkspaceEndpointUrlError } from "~/server/workspace-models/endpoint-url";
 import { testEndpoint } from "~/server/workspace-models/probe";
 import {
@@ -24,7 +25,7 @@ export const runtime = "nodejs";
 export const maxDuration = 120;
 
 export async function POST(request: Request) {
-    const ctx = await requireWorkspacePermission("settings.manage");
+    const ctx = await requireWorkspacePermission("models.manage");
     if (!ctx.success) return ctx.response;
     const locale = localeOfRequest(request);
     const t = translatorFor(locale, "settings.server.models");
@@ -36,7 +37,9 @@ export async function POST(request: Request) {
 
     try {
         const candidate = await resolveCandidate(ctx.data.companyId, parsed.data);
-        const results = await testEndpoint(candidate, parsed.data.models, locale);
+        // A test prices nothing: a price it couldn't use is left off, and
+        // checked when the setup is saved.
+        const results = await testEndpoint(candidate, settledSelection(parsed.data.models), locale);
         return NextResponse.json({
             ok: results.every(result => result.ok),
             results: results.map(result =>

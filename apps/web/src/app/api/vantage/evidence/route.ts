@@ -9,12 +9,22 @@ import {
     listEvidence,
 } from "@launchstack/pipelines/vantage";
 
-import { error, firstIssue, handleVantageError, json, readBody, vantageContext } from "../_http";
+import {
+    error,
+    firstIssue,
+    handleVantageError,
+    json,
+    readBody,
+    vantageContext,
+    say,
+} from "../_http";
 import { EvidenceSchema } from "../_schemas";
 
 export async function GET(request: NextRequest) {
     const auth = await vantageContext();
     if (!auth.ok) return auth.response;
+    if (!auth.ctx.can("documents.read"))
+        return error(say(request, "legacyMutationForbidden"), 403, { code: "forbidden" });
     try {
         const q = request.nextUrl.searchParams;
         const kindParam = q.get("kind");
@@ -27,6 +37,7 @@ export async function GET(request: NextRequest) {
             companyId: auth.ctx.companyId,
             kind,
             since: since && isIsoDate(since) ? since : undefined,
+            viewer: { userId: auth.ctx.userId, canEdit: auth.ctx.can("documents.edit") },
         });
         return json({ evidence: items });
     } catch (err) {
@@ -37,9 +48,15 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
     const auth = await vantageContext();
     if (!auth.ok) return auth.response;
+    if (!auth.ctx.can("documents.edit"))
+        return error(say(request, "legacyMutationForbidden"), 403, { code: "forbidden" });
     try {
         const parsed = EvidenceSchema.safeParse(await readBody(request));
         if (!parsed.success) return error(firstIssue(parsed.error.issues, request), 400);
+        if (parsed.data.kind === "document")
+            return error(say(request, "legacyMutationForbidden"), 403, {
+                code: "legacy_report_forbidden",
+            });
         const item = await createEvidence({
             companyId: auth.ctx.companyId,
             userId: auth.ctx.userId,
@@ -48,7 +65,7 @@ export async function POST(request: NextRequest) {
                 sourceUrl: parsed.data.sourceUrl === "" ? null : (parsed.data.sourceUrl ?? null),
             },
         });
-        return json({ evidence: item }, 201);
+        return json({ evidence: { ...item, canEdit: true } }, 201);
     } catch (err) {
         return handleVantageError("POST evidence", err, request);
     }

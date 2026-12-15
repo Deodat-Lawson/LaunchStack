@@ -193,6 +193,144 @@ describe("documentAccessFrom", () => {
     });
 });
 
+describe("documentAccessFrom — a file shared on its own", () => {
+    // Dev Owner (1) keeps "Launch" private and adds Dev Admin (2) and Dev
+    // Member (3) to one file in it, "Launch Architecture.png".
+    const launch = lineage({ path: "Launch", restricted: true, grants: [user("1")] });
+    const shared = {
+        restricted: false,
+        grants: [
+            { ...user("2", "view"), grantedBy: "auth-owner" },
+            { ...user("3", "view"), grantedBy: "auth-owner" },
+        ],
+    };
+    const owner = subject("owner", "1");
+    const admin = subject("admin", "2");
+
+    it("tells the owner the file is shared with the folder's people and the file's", () => {
+        const access = documentAccessFrom(shared, folderAccessFrom(launch, owner), owner);
+        expect(access).toMatchObject({
+            visible: true,
+            level: "manage",
+            audience: "shared",
+            principalCount: 3,
+            ownAudience: false,
+            reachIn: false,
+            grantedBy: null,
+        });
+        expect([...access.principals].sort()).toEqual(["user:1", "user:2", "user:3"]);
+    });
+
+    it("keeps a file with nobody added to it as private as its folder", () => {
+        const plain = { restricted: false, grants: [] };
+        expect(documentAccessFrom(plain, folderAccessFrom(launch, owner), owner)).toMatchObject({
+            audience: "private",
+            principalCount: 1,
+            principals: ["user:1"],
+        });
+    });
+
+    it("shows a recipient the file on its own, and who shared it", () => {
+        const folder = folderAccessFrom(launch, admin);
+        expect(folder.visible).toBe(false);
+        expect(documentAccessFrom(shared, folder, admin)).toMatchObject({
+            visible: true,
+            level: "view",
+            audience: "shared",
+            principalCount: 3,
+            reachIn: true,
+            grantedBy: "auth-owner",
+        });
+    });
+
+    it("names the sharer of the highest grant that reaches the recipient", () => {
+        const viaGroup = {
+            restricted: false,
+            grants: [
+                { ...user("2", "view"), grantedBy: "auth-owner" },
+                {
+                    principalType: "group",
+                    principalId: "g1",
+                    level: "edit",
+                    grantedBy: "auth-lead",
+                },
+            ],
+        };
+        const inGroup = subject("admin", "2", ["g1"]);
+        expect(
+            documentAccessFrom(viaGroup, folderAccessFrom(launch, inGroup), inGroup)
+        ).toMatchObject({ level: "edit", reachIn: true, grantedBy: "auth-lead" });
+    });
+
+    it("keeps a file in a workspace-wide folder workspace-wide; a grant only raises a level", () => {
+        const open = lineage({ path: "Sales" });
+        const viewer = subject("viewer", "2");
+        const access = documentAccessFrom(shared, folderAccessFrom(open, viewer), viewer);
+        expect(access).toMatchObject({
+            visible: true,
+            level: "view",
+            audience: "workspace",
+            principalCount: 0,
+            principals: [],
+            reachIn: false,
+            grantedBy: null,
+        });
+        const raised = documentAccessFrom(
+            { restricted: false, grants: [{ ...user("2", "edit"), grantedBy: "auth-owner" }] },
+            folderAccessFrom(open, viewer),
+            viewer
+        );
+        expect(raised).toMatchObject({ level: "edit", audience: "workspace", reachIn: false });
+    });
+
+    it("lets a restricted file in a folder you can open rest on its own grants, without a reach-in", () => {
+        const open = lineage({ path: "Sales" });
+        const member = subject("member", "3");
+        const restricted = {
+            restricted: true,
+            grants: [
+                { ...user("1"), grantedBy: "auth-owner" },
+                { ...user("3", "view"), grantedBy: "auth-owner" },
+            ],
+        };
+        expect(
+            documentAccessFrom(restricted, folderAccessFrom(open, member), member)
+        ).toMatchObject({
+            visible: true,
+            level: "view",
+            audience: "shared",
+            ownAudience: true,
+            principalCount: 2,
+            reachIn: false,
+            grantedBy: "auth-owner",
+        });
+        // The same file inside a folder closed to the member is a reach-in.
+        expect(
+            documentAccessFrom(restricted, folderAccessFrom(launch, member), member)
+        ).toMatchObject({ visible: true, reachIn: true, grantedBy: "auth-owner" });
+        // Someone it was not shared with sees nothing, and no sharer.
+        const other = subject("member", "9");
+        expect(documentAccessFrom(restricted, folderAccessFrom(open, other), other)).toMatchObject({
+            visible: false,
+            reachIn: false,
+            grantedBy: null,
+        });
+    });
+
+    it("never calls a folder a reach-in, and lists its governing principals", () => {
+        const board = lineage(
+            { path: "Board/Q4" },
+            { path: "Board", restricted: true, grants: [user("1"), user("2", "view")] }
+        );
+        expect(folderAccessFrom(board, admin)).toMatchObject({
+            reachIn: false,
+            grantedBy: null,
+            principals: ["user:1", "user:2"],
+        });
+        expect(folderAccessFrom(lineage({ path: "Sales" }), admin).principals).toEqual([]);
+    });
+});
+
 describe("audienceOf", () => {
     it("is private only when the caller is the one principal", () => {
         const me = subject("member", "7");

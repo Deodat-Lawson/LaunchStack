@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { parseWorkerEnv, resolveChatModelsConfig } from "../src/env";
@@ -12,6 +14,51 @@ describe("parseWorkerEnv", () => {
         // expansions) — a premature reclaim double-runs work.
         expect(env.OUTBOX_STALE_CLAIM_MS).toBe(60 * 60_000);
         expect(env.LOG_LEVEL).toBe("info");
+    });
+
+    it("runs the scheduler loop unless it is switched off", () => {
+        const defaults = parseWorkerEnv({} as NodeJS.ProcessEnv);
+        expect(defaults.SCHEDULER_ENABLED).toBe(true);
+        expect(defaults.SCHEDULER_TICK_MS).toBe(5000);
+        expect(defaults.SCHEDULER_RECONCILE_INTERVAL_MS).toBe(60_000);
+
+        for (const off of ["false", "0", "off", "no", "FALSE", " Off "]) {
+            expect(
+                parseWorkerEnv({ SCHEDULER_ENABLED: off } as NodeJS.ProcessEnv).SCHEDULER_ENABLED
+            ).toBe(false);
+        }
+        for (const on of ["true", "1", "yes", "on", "", " TRUE "]) {
+            expect(
+                parseWorkerEnv({ SCHEDULER_ENABLED: on } as NodeJS.ProcessEnv).SCHEDULER_ENABLED
+            ).toBe(true);
+        }
+        // Neither a yes nor a no is refused at startup. A mistyped "false"
+        // must not leave the loops running, and a mistyped "true" must not
+        // stop every schedule, so the worker says so instead of guessing.
+        for (const unclear of ["flase", "disabled", "2", "nope"]) {
+            expect(() =>
+                parseWorkerEnv({ SCHEDULER_ENABLED: unclear } as NodeJS.ProcessEnv)
+            ).toThrow(/SCHEDULER_ENABLED: must be true\/1\/on\/yes or false\/0\/off\/no/);
+        }
+    });
+
+    it("keeps the scheduler's intervals within sane bounds", () => {
+        expect(
+            parseWorkerEnv({ SCHEDULER_TICK_MS: "1000" } as NodeJS.ProcessEnv).SCHEDULER_TICK_MS
+        ).toBe(1000);
+        expect(() => parseWorkerEnv({ SCHEDULER_TICK_MS: "10" } as NodeJS.ProcessEnv)).toThrow(
+            /SCHEDULER_TICK_MS/
+        );
+        // No longer than the shortest interval a job may have.
+        expect(
+            parseWorkerEnv({ SCHEDULER_TICK_MS: "60000" } as NodeJS.ProcessEnv).SCHEDULER_TICK_MS
+        ).toBe(60_000);
+        expect(() => parseWorkerEnv({ SCHEDULER_TICK_MS: "60001" } as NodeJS.ProcessEnv)).toThrow(
+            /SCHEDULER_TICK_MS/
+        );
+        expect(() =>
+            parseWorkerEnv({ SCHEDULER_RECONCILE_INTERVAL_MS: "100" } as NodeJS.ProcessEnv)
+        ).toThrow(/SCHEDULER_RECONCILE_INTERVAL_MS/);
     });
 
     it("coerces numeric strings", () => {
@@ -33,6 +80,20 @@ describe("parseWorkerEnv", () => {
         ).toThrow(/WORKER_PORT[\s\S]*OUTBOX_BATCH_SIZE[\s\S]*LOG_LEVEL/);
     });
 
+    it("takes every log level the web app takes, since a checkout gives both the same .env", () => {
+        // The worker's logger has four levels: the two it lacks map to the nearest.
+        const level = (value: string) =>
+            parseWorkerEnv({ LOG_LEVEL: value } as NodeJS.ProcessEnv).LOG_LEVEL;
+        expect(["fatal", "error", "warn", "info", "debug", "trace"].map(level)).toEqual([
+            "error",
+            "error",
+            "warn",
+            "info",
+            "debug",
+            "debug",
+        ]);
+    });
+
     it("enforces the stale-claim floor (reclaiming live claims is destructive)", () => {
         expect(() =>
             parseWorkerEnv({ OUTBOX_STALE_CLAIM_MS: "1000" } as NodeJS.ProcessEnv)
@@ -41,9 +102,9 @@ describe("parseWorkerEnv", () => {
 });
 
 describe("resolveChatModelsConfig", () => {
-    const workerDir = "/app/apps/worker";
-    const cwd = "/app/apps/worker";
-    const shared = "/app/apps/web/config/chat-models.yaml";
+    const workerDir = resolve("/app/apps/worker");
+    const cwd = workerDir;
+    const shared = resolve("/app/apps/web/config/chat-models.yaml");
 
     it("defaults to the shared web config when unset and the file exists", () => {
         const result = resolveChatModelsConfig({
@@ -82,14 +143,14 @@ describe("resolveChatModelsConfig", () => {
             configured: "config/chat-models.yaml",
             workerDir,
             cwd,
-            exists: p => p === "/app/apps/worker/config/chat-models.yaml",
+            exists: p => p === resolve(workerDir, "config/chat-models.yaml"),
         });
         expect(result).toBeUndefined();
     });
 
     it("never rewrites an absolute path, even a broken one", () => {
         const result = resolveChatModelsConfig({
-            configured: "/etc/launchstack/chat-models.yaml",
+            configured: resolve("/etc/launchstack/chat-models.yaml"),
             workerDir,
             cwd,
             exists: () => false,

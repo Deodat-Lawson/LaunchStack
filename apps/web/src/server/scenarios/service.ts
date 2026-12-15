@@ -39,7 +39,7 @@ import {
     updateRunMeta,
 } from "@launchstack/pipelines/scenarios/db";
 import { isCounted } from "@launchstack/pipelines/company-metadata";
-import { partnerRelationships } from "@launchstack/pipelines/schema";
+import { distributionPrograms, partnerRelationships } from "@launchstack/pipelines/schema";
 import {
     buildAnalystRequest,
     buildInterviewRequest,
@@ -58,6 +58,7 @@ import type { Messages } from "~/i18n/messages";
 import { englishCopy } from "~/i18n/translate";
 import { scopedDocumentWhere } from "~/lib/authz/scope";
 import { debitTokens, getBalance } from "~/lib/credits";
+import { assertWithinAiAllowance } from "~/server/ai-usage/refusal";
 import type { WorkspaceContext } from "~/lib/require-workspace-context";
 import {
     SCENARIO_LIMITS,
@@ -75,6 +76,7 @@ import {
     type TrackRecord,
 } from "~/lib/scenarios/types";
 import { db } from "~/server/db";
+import { betaAppsOn } from "~/server/beta-apps";
 import { brandComments, companyMetadata, companyProfileSources } from "~/server/db/schema";
 import { isMeteringEnforced } from "~/server/deployment";
 import { workspaceLooks } from "~/server/profile/store";
@@ -84,7 +86,30 @@ import { originalMediaDocument } from "~/server/workspace-sources";
 import { brandIdentity, visibleDocumentIds } from "./evidence";
 import { listLinkedPostTests } from "./track-record";
 import { dispatchRun, readScenariosExecutor, resumeIfStalled } from "./executor";
-import { leftWorkspaceName, recordSummary, toDetail, toPostTest, toSummary } from "./views";
+import { cancelV2, resumeV2IfStalled } from "./v2/executor";
+import { assertV2Readable, unreadableV2Runs, v2DetailContext, v2Progress } from "./v2/service";
+import {
+    leftWorkspaceName,
+    recordSummary,
+    toDetail,
+    toPostTest,
+    toSummary,
+    type V2Progress,
+} from "./views";
+
+/** A v2 run's stage comes from its units, not the v1 step counter. */
+async function progressOf(run: ScenarioRunRecord): Promise<V2Progress | undefined> {
+    if (run.contractVersion !== 2) return undefined;
+    const progress = await v2Progress([
+        {
+            id: run.id,
+            generation: run.generation,
+            status: run.status,
+            worldRound: run.world?.round ?? 0,
+        },
+    ]);
+    return progress.get(run.id);
+}
 
 /**
  * An expected failure with its status and machine `code`. The sentence is a
@@ -125,7 +150,7 @@ const notCreator = () => fail("notCreator", 403, "forbidden");
 
 type Ctx = Pick<WorkspaceContext, "authUserId" | "companyId" | "can" | "documentScope">;
 
-async function namesFor(
+export async function namesFor(
     companyId: bigint,
     ids: Iterable<string>,
     locale: Locale = "en"
@@ -145,6 +170,18 @@ async function readableRun(ctx: Ctx, id: number): Promise<ScenarioRunRecord> {
     return run;
 }
 
+/**
+ * The run if the viewer may read what it says. A v2 run is derived from every
+ * source it read, so its reader must still be able to open all of them —
+ * the creator included (design §3.1). Managing a run (cancel, delete) only
+ * needs `ownRun`: losing a file never traps a run that is spending credits.
+ */
+async function readableContent(ctx: Ctx, id: number): Promise<ScenarioRunRecord> {
+    const run = await readableRun(ctx, id);
+    if (run.contractVersion === 2) await assertV2Readable(ctx, run);
+    return run;
+}
+
 async function ownRun(ctx: Ctx, id: number): Promise<ScenarioRunRecord> {
     const run = await readableRun(ctx, id);
     if (run.createdByUserId !== ctx.authUserId) throw notCreator();
@@ -159,7 +196,7 @@ function requireRead(ctx: Ctx): void {
 
 // ─── Estimate and create ─────────────────────────────────────────────────────
 
-function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+export function clampInt(value: unknown, min: number, max: number, fallback: number): number {
     const n = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : fallback;
     return Math.max(min, Math.min(max, n));
 }
@@ -211,7 +248,12 @@ export async function estimateScenario(
     };
 }
 
+/**
+ * The gate before any scenario model work: the person's AI allowance (a 429
+ * from the shared route handler), then, where it is enforced, the balance.
+ */
 async function requireCredits(ctx: Ctx, credits: number): Promise<void> {
+    await assertWithinAiAllowance(ctx.companyId, ctx.authUserId);
     if (!isMeteringEnforced()) return;
     const balance = await getBalance(ctx.companyId);
     if (balance < credits) {
@@ -234,10 +276,54 @@ function cleanSources(raw: Partial<ScenarioSourcesInput> | undefined): ScenarioS
         ],
         searchFiles: raw?.searchFiles === true,
         prospects: raw?.prospects === true,
+        prospectSegmentId:
+            typeof raw?.prospectSegmentId === "string" && raw.prospectSegmentId.length <= 256
+                ? raw.prospectSegmentId
+                : null,
+        prospectIds: Array.isArray(raw?.prospectIds)
+            ? [
+                  ...new Set(
+                      (raw.prospectIds as unknown[]).filter(
+                          (id): id is string => typeof id === "string" && id.length <= 256
+                      )
+                  ),
+              ].slice(0, SCENARIO_LIMITS.prospectsMax)
+            : [],
         brandComments: raw?.brandComments === true,
         companyProfile: raw?.companyProfile === true,
         notes: typeof raw?.notes === "string" ? raw.notes.trim() : "",
     };
+}
+
+/**
+ * The sources a run may read: well-formed, within limits, without Brand's
+ * post comments while beta apps are off, and only files the creator can open
+ * (dropped here and again when evidence is gathered).
+ */
+export async function cleanScenarioSources(
+    ctx: Pick<Ctx, "companyId" | "documentScope">,
+    raw: Partial<ScenarioSourcesInput> | undefined
+): Promise<ScenarioSourcesInput> {
+    const sources = cleanSources(raw);
+    // Comments on your posts are Brand's, still being built: not read while
+    // the workspace has its beta apps off, whatever the form sent. Prospects
+    // is for every workspace.
+    if (sources.brandComments && !(await betaAppsOn(ctx.companyId))) {
+        sources.brandComments = false;
+    }
+    if (sources.documentIds.length > SCENARIO_LIMITS.documentsMax) {
+        throw fail("tooManyFiles", 400, "invalid", { max: String(SCENARIO_LIMITS.documentsMax) });
+    }
+    if (sources.notes.length > SCENARIO_LIMITS.notesMax) {
+        throw fail("notesTooLong", 400, "invalid", { max: String(SCENARIO_LIMITS.notesMax) });
+    }
+    const visible = await visibleDocumentIds(
+        ctx.companyId,
+        await ctx.documentScope(),
+        sources.documentIds
+    );
+    sources.documentIds = sources.documentIds.filter(id => visible.has(id));
+    return sources;
 }
 
 export async function createScenario(
@@ -251,20 +337,7 @@ export async function createScenario(
     if (subject.length > SCENARIO_LIMITS.subjectMax) {
         throw fail("situationTooLong", 400, "invalid", { max: String(SCENARIO_LIMITS.subjectMax) });
     }
-    const sources = cleanSources(input.sources);
-    if (sources.documentIds.length > SCENARIO_LIMITS.documentsMax) {
-        throw fail("tooManyFiles", 400, "invalid", { max: String(SCENARIO_LIMITS.documentsMax) });
-    }
-    if (sources.notes.length > SCENARIO_LIMITS.notesMax) {
-        throw fail("notesTooLong", 400, "invalid", { max: String(SCENARIO_LIMITS.notesMax) });
-    }
-    // Files the creator can't open are dropped here and again when evidence is gathered.
-    const visible = await visibleDocumentIds(
-        ctx.companyId,
-        await ctx.documentScope(),
-        sources.documentIds
-    );
-    sources.documentIds = sources.documentIds.filter(id => visible.has(id));
+    const sources = await cleanScenarioSources(ctx, input.sources);
 
     const agents = clampInt(
         input.agents,
@@ -317,12 +390,27 @@ export async function listScenarios(ctx: Ctx, locale: Locale = "en"): Promise<Sc
         viewerUserId: ctx.authUserId,
         kind: "scenario",
     });
-    const names = await namesFor(
-        ctx.companyId,
-        rows.map(r => r.createdByUserId),
-        locale
+    const [names, progress, unreadable] = await Promise.all([
+        namesFor(
+            ctx.companyId,
+            rows.map(r => r.createdByUserId),
+            locale
+        ),
+        v2Progress(rows.filter(r => r.contractVersion === 2)),
+        // Only a finished report has a headline to hide.
+        unreadableV2Runs(
+            ctx,
+            rows.filter(r => r.contractVersion === 2 && r.headline)
+        ),
+    ]);
+    return rows.map(r =>
+        toSummary(
+            unreadable.has(r.id) ? { ...r, headline: null } : r,
+            ctx.authUserId,
+            names,
+            progress.get(r.id)
+        )
     );
-    return rows.map(r => toSummary(r, ctx.authUserId, names));
 }
 
 /**
@@ -349,7 +437,8 @@ function fileStatus(row: {
 
 export async function scenarioSourceOptions(ctx: Ctx): Promise<ScenarioSourceOptions> {
     const scope = await ctx.documentScope();
-    const [docs, [prospects], [comments], [profile]] = await Promise.all([
+    const [betaApps, docs, [prospects], [comments], [profile], segments] = await Promise.all([
+        betaAppsOn(ctx.companyId),
         db
             .select({
                 id: document.id,
@@ -401,6 +490,25 @@ export async function scenarioSourceOptions(ctx: Ctx): Promise<ScenarioSourceOpt
                     isNotNull(companyMetadata.metadata)
                 )
             ),
+        db
+            .select({
+                id: distributionPrograms.id,
+                name: distributionPrograms.name,
+                companies: count(partnerRelationships.id),
+            })
+            .from(distributionPrograms)
+            .innerJoin(
+                partnerRelationships,
+                eq(partnerRelationships.programId, distributionPrograms.id)
+            )
+            .where(
+                and(
+                    eq(distributionPrograms.companyId, ctx.companyId),
+                    eq(distributionPrograms.status, "active")
+                )
+            )
+            .groupBy(distributionPrograms.id, distributionPrograms.name)
+            .orderBy(desc(count(partnerRelationships.id))),
     ]);
     return {
         documents: docs.map(d => ({
@@ -413,9 +521,15 @@ export async function scenarioSourceOptions(ctx: Ctx): Promise<ScenarioSourceOpt
             aboutCompany: isCounted(d),
         })),
         prospects: prospects?.n ?? 0,
-        brandComments: comments?.n ?? 0,
+        prospectSegments: segments.map(s => ({
+            id: s.id,
+            name: s.name,
+            companies: Number(s.companies),
+        })),
+        brandComments: betaApps ? (comments?.n ?? 0) : 0,
         companyProfile: (profile?.n ?? 0) > 0,
         canUpload: ctx.can("documents.upload"),
+        betaApps,
     };
 }
 
@@ -438,16 +552,20 @@ export async function getScenarioDetail(
     id: number,
     locale: Locale = "en"
 ): Promise<ScenarioDetail> {
-    const run = await readableRun(ctx, id);
-    resumeIfStalled(run);
+    const run = await readableContent(ctx, id);
+    if (run.contractVersion === 2) resumeV2IfStalled(run);
+    else resumeIfStalled(run);
     const isCreator = run.createdByUserId === ctx.authUserId;
     const cited = (run.evidence ?? []).flatMap(e => e.documentIds);
     const visibleDocIds = isCreator
         ? new Set<number>()
         : await visibleDocumentIds(ctx.companyId, await ctx.documentScope(), cited);
-    const [injections, names] = await Promise.all([
+    const [injections, names, v2] = await Promise.all([
         listInjections(run.id),
         namesFor(ctx.companyId, [run.createdByUserId], locale),
+        run.contractVersion === 2
+            ? v2DetailContext(run, isCreator, visibleDocIds, locale)
+            : Promise.resolve(undefined),
     ]);
     return toDetail(run, {
         viewerUserId: ctx.authUserId,
@@ -455,6 +573,7 @@ export async function getScenarioDetail(
         visibleDocIds,
         injections: injections.map(toInjection),
         locale,
+        v2,
     });
 }
 
@@ -475,7 +594,8 @@ export async function updateScenario(
     return recordSummary(
         run,
         ctx.authUserId,
-        await namesFor(ctx.companyId, [run.createdByUserId], locale)
+        await namesFor(ctx.companyId, [run.createdByUserId], locale),
+        await progressOf(run)
     );
 }
 
@@ -490,7 +610,9 @@ export async function cancelScenario(
     locale: Locale = "en"
 ): Promise<ScenarioSummary> {
     const run = await ownRun(ctx, id);
-    if (run.status === "queued" || run.status === "running") {
+    if (run.contractVersion === 2 && (run.status === "queued" || run.status === "running")) {
+        await cancelV2(run, new Date());
+    } else if (run.status === "queued" || run.status === "running") {
         const now = new Date();
         await requestCancel(ctx.companyId, id, now);
         // No live in-process executor: nothing will look at the flag, so stop it here.
@@ -503,7 +625,8 @@ export async function cancelScenario(
     return recordSummary(
         fresh,
         ctx.authUserId,
-        await namesFor(ctx.companyId, [fresh.createdByUserId], locale)
+        await namesFor(ctx.companyId, [fresh.createdByUserId], locale),
+        await progressOf(fresh)
     );
 }
 
@@ -516,7 +639,8 @@ export async function addScenarioEvent(
     if (run.status !== "running" && run.status !== "queued") {
         throw fail("eventsClosed", 409, "not_running");
     }
-    if (run.step >= 2 + run.roundCount || run.eventsClosedAt) {
+    // v2 runs have many more units; their final round closes the window itself.
+    if ((run.contractVersion !== 2 && run.step >= 2 + run.roundCount) || run.eventsClosedAt) {
         throw fail("lastRoundFinished", 409, "not_running");
     }
     const text = typeof textRaw === "string" ? textRaw.trim() : "";
@@ -556,7 +680,7 @@ function toInterview(row: {
 }
 
 export async function listScenarioInterviews(ctx: Ctx, id: number): Promise<ScenarioInterview[]> {
-    await readableRun(ctx, id);
+    await readableContent(ctx, id);
     return (await listInterviews(id, ctx.authUserId)).map(toInterview);
 }
 
@@ -567,7 +691,7 @@ export async function askScenario(
     questionRaw: unknown
 ): Promise<ScenarioInterview> {
     requireRead(ctx);
-    const run = await readableRun(ctx, id);
+    const run = await readableContent(ctx, id);
     const world = run.world;
     if (!world || world.round < 1) {
         throw fail("interviewsNotOpen", 409, "not_ready");
@@ -591,7 +715,8 @@ export async function askScenario(
             ? buildAnalystRequest(world, run.report?.summary ?? "", question, history)
             : buildInterviewRequest(world, agentId, question, history);
     await requireCredits(ctx, 4_000);
-    const reply = await withWorkspaceChatModels(ctx.companyId, "scenarios", () =>
+    const aiUse = { feature: "scenarios", userId: ctx.authUserId } as const;
+    const reply = await withWorkspaceChatModels(ctx.companyId, aiUse, () =>
         createLlmSimulationModel().complete(request)
     );
     const credits = llmChatTokens(reply.usage?.inputTokens ?? 0, reply.usage?.outputTokens ?? 0);

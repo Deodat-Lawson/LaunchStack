@@ -1,12 +1,17 @@
 import { z } from "zod";
 
-import { REFERENCE_POSTS } from "@launchstack/tools/platform-profiles";
+import {
+    DraftOnlyPlatformEnum,
+    platformNormsReference,
+    REFERENCE_POSTS,
+} from "@launchstack/tools/platform-profiles";
 
 import { buildCompanyKnowledgeContext } from "@launchstack/pipelines/marketing";
 import { scorePost, type ReferencePlatform } from "@launchstack/pipelines/marketing/benchmark";
-import { requireWorkspaceContext } from "~/lib/require-workspace-context";
+import { requireBetaAppContext } from "~/server/beta-apps";
+import { refuseAtAiAllowance } from "~/server/ai-usage/refusal";
 import { withWorkspaceChatModels } from "~/server/workspace-models/scope";
-import { requestTranslator } from "~/i18n/server";
+import { localeOfRequest, requestTranslator } from "~/i18n/server";
 import { fail, handleRouteError, ok, readJson } from "~/server/api/responses";
 
 export const runtime = "nodejs";
@@ -52,10 +57,17 @@ function composeEvalContext(
 
 export async function POST(request: Request) {
     try {
-        const ctx = await requireWorkspaceContext();
+        const ctx = await requireBetaAppContext();
         if (!ctx.success) return ctx.response;
 
-        return await withWorkspaceChatModels(ctx.data.companyId, "marketing", async () => {
+        const aiUse = { feature: "marketing", userId: ctx.data.authUserId } as const;
+        const refused = await refuseAtAiAllowance(
+            ctx.data.companyId,
+            aiUse.userId,
+            localeOfRequest(request)
+        );
+        if (refused) return refused;
+        return await withWorkspaceChatModels(ctx.data.companyId, aiUse, async () => {
             const parsed = EvaluateBodySchema.safeParse(await readJson(request));
             if (!parsed.success) {
                 return fail(requestTranslator(request, "errors.api")("invalidInput"), 400, {
@@ -73,9 +85,13 @@ export async function POST(request: Request) {
                 );
             }
 
-            // The judge is typed for x/linkedin/reddit; bluesky falls back to the x
-            // rubric with an empty reference.
-            const judgePlatform: ReferencePlatform =
+            // The judge has curated references for x/linkedin/reddit; bluesky
+            // falls back to the x rubric with an empty reference. A draft-only
+            // network (Instagram, Hacker News, …) is judged as itself, against
+            // its profile's norms: an X rubric would mark a video script down
+            // for not being a 280-character post.
+            const draftOnly = DraftOnlyPlatformEnum.safeParse(platform);
+            const curatedPlatform: ReferencePlatform =
                 platform === "linkedin" || platform === "reddit" ? platform : "x";
 
             const companyId = Number(ctx.data.companyId);
@@ -107,11 +123,13 @@ export async function POST(request: Request) {
             });
 
             const scored = await scorePost({
-                platform: judgePlatform,
+                platform: draftOnly.success ? draftOnly.data : curatedPlatform,
                 companyContext,
                 post: message,
                 // Read the reference md for the SAME platform the post was generated for.
-                referenceMarkdown: REFERENCE_POSTS[platform as ReferencePlatform] ?? "",
+                referenceMarkdown: draftOnly.success
+                    ? platformNormsReference(draftOnly.data)
+                    : (REFERENCE_POSTS[platform as ReferencePlatform] ?? ""),
             });
 
             return ok(scored);

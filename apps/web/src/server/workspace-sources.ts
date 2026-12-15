@@ -27,7 +27,10 @@ import { descendantPattern } from "~/server/folders";
 /** What each connector's imports are called, keyed by its connector id. */
 export const SOURCE_ORIGINS = {
     "google-drive": "Google Drive",
+    // OneDrive and SharePoint files (one connector, two places).
+    "microsoft-365": "Microsoft 365",
     gmail: "Gmail",
+    outlook: "Outlook",
     notion: "Notion",
     // Imported Obsidian vaults (a browser upload, not a connection).
     obsidian: "Obsidian",
@@ -56,7 +59,8 @@ export function isSourceOriginFilter(value: unknown): value is SourceOriginFilte
 }
 
 /** The connector that imported a document, or null for one added here. */
-function originColumn() {
+/** The connector a document was imported through, or null for one added here. */
+export function originColumn() {
     return sql<string | null>`${document.ocrMetadata} ->> 'connector'`;
 }
 

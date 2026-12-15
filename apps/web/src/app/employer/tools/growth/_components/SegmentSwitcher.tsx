@@ -76,25 +76,30 @@ export function SegmentSwitcher({ compact = false }: { compact?: boolean }) {
             </PopoverTrigger>
             <PopoverContent align={compact ? "end" : "start"} className="w-[248px] p-1.5">
                 <div className="text-ink-3 px-2 pb-1 pt-1 text-[11.5px]">{t("heading")}</div>
-                {segments.map(s => (
-                    <Button
-                        key={s.id}
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setSegmentId(s.id)}
-                        className="hover:bg-panel-2 hover:text-ink dark:hover:bg-panel-2 h-auto w-full justify-start gap-2 px-2 py-1.5 text-left font-normal has-[>svg]:px-2"
-                    >
-                        <span className="min-w-0 flex-1">
-                            <span className="text-ink block truncate text-[13px] font-medium">
-                                {s.name}
+                {/* A long list scrolls; New segment stays in view below it. */}
+                <div className="max-h-80 overflow-y-auto">
+                    {segments.map(s => (
+                        <Button
+                            key={s.id}
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setSegmentId(s.id)}
+                            className="hover:bg-panel-2 hover:text-ink dark:hover:bg-panel-2 h-auto w-full justify-start gap-2 px-2 py-1.5 text-left font-normal has-[>svg]:px-2"
+                        >
+                            <span className="min-w-0 flex-1">
+                                <span className="text-ink block truncate text-[13px] font-medium">
+                                    {s.name}
+                                </span>
+                                <span className="text-ink-3 block truncate text-[11.5px]">
+                                    {s.status === "draft"
+                                        ? t("draftConfirm")
+                                        : segmentText(s).subtitle}
+                                </span>
                             </span>
-                            <span className="text-ink-3 block truncate text-[11.5px]">
-                                {s.status === "draft" ? t("draftConfirm") : segmentText(s).subtitle}
-                            </span>
-                        </span>
-                        {s.id === segmentId && <Check className="text-brand size-3.5" />}
-                    </Button>
-                ))}
+                            {s.id === segmentId && <Check className="text-brand size-3.5" />}
+                        </Button>
+                    ))}
+                </div>
                 <div className="border-line mt-1 border-t pt-1">
                     <Button
                         type="button"

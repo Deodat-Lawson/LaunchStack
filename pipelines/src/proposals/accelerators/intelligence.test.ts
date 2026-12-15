@@ -79,7 +79,13 @@ describe("Program intelligence contract", () => {
         expect(speedrun!.batches.residencyEnd.state).toBe("conflicting");
         expect(speedrun!.batches.residencyEnd.value).toBeNull();
         expect(speedrun!.batches.cycles.map(cycle => cycle.id)).toEqual(["sr008", "sr009"]);
-        expect(speedrun!.batches.cycles[1]!.announcedDeadline.value).toBeNull();
+        // No SR009 deadline is published; the FAQ's rolling review is the only timing fact.
+        expect(speedrun!.batches.cycles[1]!.announcedDeadline.value).toEqual({
+            at: null,
+            dateOnly: null,
+            timezone: null,
+            rolling: true,
+        });
         expect(speedrun!.batches.nextDeadline.value).toBe("2026-11-01T23:59:00-08:00");
         expect(speedrun!.portfolio.state).toBe("unavailable");
         expect(speedrun!.selectivity.value).toBeNull();
@@ -188,6 +194,33 @@ describe("Program intelligence contract", () => {
         expect(current.deal.formatted.value).toBe(speedrun!.deal.formatted.value);
         expect(current.batches.residencyEnd.state).toBe("conflicting");
         expect(current.batches.residencyEnd.value).toBeNull();
+    });
+
+    it("keeps a slot stale while another of its citations is still stale", () => {
+        const dossier = structuredClone(speedrun!);
+        const other = dossier.evidence.find(item => item.id !== "sr-faq-terms")!.id;
+        dossier.deal.formatted.evidenceIds = ["sr-faq-terms", other];
+        const refresh = (from: typeof dossier, evidenceId: string, outcome: "current" | "stale") =>
+            applySourceRefresh(from, {
+                evidenceId,
+                outcome,
+                checkedAt: "2026-11-09T12:00:00Z",
+                detail: `${evidenceId} is ${outcome}.`,
+            });
+        const bothStale = refresh(
+            refresh(ProgramIntelligenceSchema.parse(dossier), "sr-faq-terms", "stale"),
+            other,
+            "stale"
+        );
+        expect(bothStale.deal.formatted.state).toBe("stale");
+
+        const oneCurrent = refresh(bothStale, "sr-faq-terms", "current");
+        expect(oneCurrent.deal.formatted.state).toBe("stale");
+        expect(oneCurrent.deal.formatted.detail).not.toBeNull();
+
+        const bothCurrent = refresh(oneCurrent, other, "current");
+        expect(bothCurrent.deal.formatted.state).toBe("available");
+        expect(bothCurrent.deal.formatted.detail).toBeNull();
     });
 
     it("keeps an unavailable slot unavailable when its only evidence goes stale", () => {

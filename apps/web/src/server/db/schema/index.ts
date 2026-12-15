@@ -25,7 +25,16 @@ export * from "./settings";
 export * from "./brand";
 export * from "./mcp";
 export * from "./workspace-models";
+export * from "./feedback";
+export * from "./storage";
+export * from "./scheduler";
 
 // Feature-vertical tables live in packages/features (a package cannot import
 // from an app). Same side of the boundary, same product migration set.
 export * from "@launchstack/pipelines/schema";
+
+export * from "./vantage-weekly-review";
+export * from "./vantage-personal-topics";
+
+export * from "./vantage-v2";
+export * from "./vantage-digest-work";

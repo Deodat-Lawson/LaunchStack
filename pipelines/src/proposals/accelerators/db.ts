@@ -1,18 +1,34 @@
-import { and, asc, cosineDistance, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import {
+    and,
+    asc,
+    cosineDistance,
+    eq,
+    exists,
+    inArray,
+    isNotNull,
+    lte,
+    ne,
+    notInArray,
+    or,
+    sql,
+} from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb } from "@launchstack/store/client";
 
-import type { ProposalDebitExecutor } from "../ports";
-import { FitAssessmentV1Schema, type FitAssessmentV1 } from "./fit";
+import { proposalApplications } from "../schema";
+import { FitAssessmentV1Schema, type FitAssessmentV1, type FitInputVersions } from "./fit";
 import { hashValue } from "./hash";
 import { ProgramIntelligenceSchema, type ProgramIntelligence } from "./intelligence";
+import { sanitizeCatalogueProgram } from "./sanitize";
 import {
     acceleratorApplicationResponses,
     acceleratorCompanyMatches,
     acceleratorPortfolioCompanies,
     acceleratorProgramIntelligence,
+    acceleratorProfileEmbeddings,
     acceleratorPrograms,
+    acceleratorTrackerOpportunities,
 } from "./schema";
 import type { ApplicationResponse, PastCompany } from "./similar-companies";
 import {
@@ -50,9 +66,19 @@ export async function getCatalogueProgram(
 
 /** Validate the entire batch before opening the one import transaction. No company API calls this. */
 export async function importCatalogue(
-    records: CatalogueProgram[]
-): Promise<{ inserted: number; updated: number; unchanged: number }> {
-    const parsed = z.array(CatalogueProgramSchema).parse(records);
+    records: CatalogueProgram[],
+    options?: { prune?: boolean }
+): Promise<{
+    inserted: number;
+    updated: number;
+    unchanged: number;
+    pruned?: string[];
+    keptReferenced?: string[];
+}> {
+    // Scraped text is stored plain and bounded; the result is validated again.
+    const parsed = z
+        .array(CatalogueProgramSchema)
+        .parse(z.array(CatalogueProgramSchema).parse(records).map(sanitizeCatalogueProgram));
     if (new Set(parsed.map(program => program.id)).size !== parsed.length) {
         throw new AcceleratorError(
             "A catalogue import cannot repeat a Program ID",
@@ -101,8 +127,232 @@ export async function importCatalogue(
                 .where(eq(acceleratorPrograms.id, value.id));
             counts.updated++;
         }
-        return counts;
+        if (!options?.prune) return counts;
+
+        // Lock first so a new foreign-key reference cannot appear after we check for references.
+        const candidates = await tx
+            .select({ id: acceleratorPrograms.id })
+            .from(acceleratorPrograms)
+            .where(
+                notInArray(
+                    acceleratorPrograms.id,
+                    values.map(value => value.id)
+                )
+            )
+            .orderBy(asc(acceleratorPrograms.id))
+            .for("update");
+        if (candidates.length === 0) return { ...counts, pruned: [], keptReferenced: [] };
+
+        const references = await tx
+            .select({ id: acceleratorPrograms.id })
+            .from(acceleratorPrograms)
+            .where(
+                and(
+                    inArray(
+                        acceleratorPrograms.id,
+                        candidates.map(({ id }) => id)
+                    ),
+                    or(
+                        exists(
+                            tx
+                                .select({ id: acceleratorTrackerOpportunities.id })
+                                .from(acceleratorTrackerOpportunities)
+                                .where(
+                                    eq(
+                                        acceleratorTrackerOpportunities.programId,
+                                        acceleratorPrograms.id
+                                    )
+                                )
+                        ),
+                        exists(
+                            tx
+                                .select({ id: proposalApplications.id })
+                                .from(proposalApplications)
+                                .where(eq(proposalApplications.programId, acceleratorPrograms.id))
+                        )
+                    )
+                )
+            );
+        const referencedIds = new Set(references.map(({ id }) => id));
+        const pruned: string[] = [];
+        const keptReferenced: string[] = [];
+        for (const { id } of candidates) {
+            if (referencedIds.has(id)) keptReferenced.push(id);
+            else pruned.push(id);
+        }
+        if (pruned.length > values.length) {
+            throw new AcceleratorError(
+                `Refusing to prune ${pruned.length} Programs when only ${values.length} were supplied. Import the full catalogue with --prune.`,
+                400,
+                "partial_catalogue"
+            );
+        }
+        if (pruned.length > 0) {
+            await tx.delete(acceleratorPrograms).where(inArray(acceleratorPrograms.id, pruned));
+        }
+        return { ...counts, pruned, keptReferenced };
     });
+}
+
+export interface TableVersion {
+    count: number;
+    /** Latest write time as Postgres text, so microseconds survive. */
+    changedAt: string | null;
+    /** Hash of every id and content hash, so a change that leaves timestamps alone still shows. */
+    fingerprint: string | null;
+}
+
+export interface CatalogueVersion {
+    programs: TableVersion;
+    intelligence: TableVersion;
+    /** Past companies: fit hashes include each Program's embedded portfolio (`fitInputHash`). */
+    portfolio: TableVersion;
+}
+
+/** A cheap "has anything changed?" check. It reads short columns only, never the JSON. */
+export async function catalogueVersion(): Promise<CatalogueVersion> {
+    const db = getDb();
+    const [programs] = await db
+        .select({
+            count: sql<number>`count(*)::int`,
+            changedAt: sql<
+                string | null
+            >`max(coalesce(${acceleratorPrograms.updatedAt}, ${acceleratorPrograms.createdAt}))::text`,
+            fingerprint: sql<
+                string | null
+            >`md5(string_agg(${acceleratorPrograms.id} || ':' || ${acceleratorPrograms.contentHash}, ',' order by ${acceleratorPrograms.id}))`,
+        })
+        .from(acceleratorPrograms);
+    const [intelligence] = await db
+        .select({
+            count: sql<number>`count(*)::int`,
+            changedAt: sql<
+                string | null
+            >`max(coalesce(${acceleratorProgramIntelligence.updatedAt}, ${acceleratorProgramIntelligence.createdAt}))::text`,
+            fingerprint: sql<
+                string | null
+            >`md5(string_agg(${acceleratorProgramIntelligence.programId} || ':' || ${acceleratorProgramIntelligence.contentHash}, ',' order by ${acceleratorProgramIntelligence.programId}))`,
+        })
+        .from(acceleratorProgramIntelligence);
+    // Thousands of rows per Supported Program, read on every list request: a sum of per-row
+    // hashes avoids building one long string, and still moves when any row's content or
+    // embedding changes. Embedding writes set `updated_at` as well.
+    const [portfolio] = await db
+        .select({
+            count: sql<number>`count(*)::int`,
+            changedAt: sql<
+                string | null
+            >`max(coalesce(${acceleratorPortfolioCompanies.updatedAt}, ${acceleratorPortfolioCompanies.collectedAt}))::text`,
+            fingerprint: sql<
+                string | null
+            >`sum(hashtextextended(${acceleratorPortfolioCompanies.id} || ':' || ${acceleratorPortfolioCompanies.contentHash} || ':' || coalesce(${acceleratorPortfolioCompanies.embeddingHash}, ''), 0))::text`,
+        })
+        .from(acceleratorPortfolioCompanies);
+    const empty: TableVersion = { count: 0, changedAt: null, fingerprint: null };
+    return {
+        programs: programs ?? empty,
+        intelligence: intelligence ?? empty,
+        portfolio: portfolio ?? empty,
+    };
+}
+
+export async function listCatalogueByIds(
+    ids: readonly string[]
+): Promise<{ program: CatalogueProgram; contentHash: string }[]> {
+    if (ids.length === 0) return [];
+    return getDb()
+        .select({
+            program: acceleratorPrograms.program,
+            contentHash: acceleratorPrograms.contentHash,
+        })
+        .from(acceleratorPrograms)
+        .where(inArray(acceleratorPrograms.id, [...ids]))
+        .orderBy(asc(acceleratorPrograms.id));
+}
+
+/** Run polling needs only names, not the full public catalogue documents. */
+export async function listCatalogueNamesByIds(
+    ids: readonly string[]
+): Promise<{ id: string; name: string }[]> {
+    if (ids.length === 0) return [];
+    return getDb()
+        .select({
+            id: acceleratorPrograms.id,
+            name: sql<string>`${acceleratorPrograms.program}->>'name'`,
+        })
+        .from(acceleratorPrograms)
+        .where(inArray(acceleratorPrograms.id, [...ids]));
+}
+
+export async function listProgramIntelligenceByIds(
+    ids: readonly string[]
+): Promise<{ dossier: ProgramIntelligence; contentHash: string }[]> {
+    if (ids.length === 0) return [];
+    return getDb()
+        .select({
+            dossier: acceleratorProgramIntelligence.dossier,
+            contentHash: acceleratorProgramIntelligence.contentHash,
+        })
+        .from(acceleratorProgramIntelligence)
+        .where(inArray(acceleratorProgramIntelligence.programId, [...ids]))
+        .orderBy(asc(acceleratorProgramIntelligence.programId));
+}
+
+/**
+ * Per Program, a fingerprint of the past companies its portfolio dimension compares:
+ * the embedded ones (see `findSimilarPortfolioCompanies`), by id, content and embedded
+ * text. A Program with none is absent. All Programs when `ids` is omitted.
+ */
+export async function listPortfolioFingerprints(
+    ids?: readonly string[]
+): Promise<Map<string, string>> {
+    if (ids?.length === 0) return new Map();
+    const rows = await getDb()
+        .select({
+            programId: acceleratorPortfolioCompanies.programId,
+            fingerprint: sql<string>`md5(string_agg(${acceleratorPortfolioCompanies.id} || ':' || ${acceleratorPortfolioCompanies.contentHash} || ':' || coalesce(${acceleratorPortfolioCompanies.embeddingHash}, ''), ',' order by ${acceleratorPortfolioCompanies.id}))`,
+        })
+        .from(acceleratorPortfolioCompanies)
+        .where(
+            and(
+                isNotNull(acceleratorPortfolioCompanies.embedding),
+                ids ? inArray(acceleratorPortfolioCompanies.programId, [...ids]) : undefined
+            )
+        )
+        .groupBy(acceleratorPortfolioCompanies.programId);
+    return new Map(rows.map(row => [row.programId, row.fingerprint]));
+}
+
+/**
+ * Per Program, the dossier and portfolio versions `fitInputHash` combines with its
+ * catalogue `contentHash`. Short columns only, never the JSON. A Program with neither is
+ * absent. All Programs when `ids` is omitted.
+ */
+export async function listFitInputVersions(
+    ids?: readonly string[]
+): Promise<Map<string, FitInputVersions>> {
+    if (ids?.length === 0) return new Map();
+    const [dossiers, portfolios] = await Promise.all([
+        getDb()
+            .select({
+                programId: acceleratorProgramIntelligence.programId,
+                contentHash: acceleratorProgramIntelligence.contentHash,
+            })
+            .from(acceleratorProgramIntelligence)
+            .where(ids ? inArray(acceleratorProgramIntelligence.programId, [...ids]) : undefined),
+        listPortfolioFingerprints(ids),
+    ]);
+    const versions = new Map<string, FitInputVersions>();
+    for (const { programId, contentHash } of dossiers) {
+        versions.set(programId, { dossierHash: contentHash, portfolioHash: null });
+    }
+    for (const [programId, fingerprint] of portfolios) {
+        versions.set(programId, {
+            dossierHash: versions.get(programId)?.dossierHash ?? null,
+            portfolioHash: fingerprint,
+        });
+    }
+    return versions;
 }
 
 /** Public program facts only. This does not read or write company fit or tracking. */
@@ -184,31 +434,55 @@ function readAssessment(value: unknown): FitAssessmentV1 | null {
     return parsed.success ? parsed.data : null;
 }
 
+function toStoredFit(row: typeof acceleratorCompanyMatches.$inferSelect): StoredFit {
+    return {
+        assessment: readAssessment(row.assessment),
+        profileHash: row.profileHash,
+        programHash: row.programHash,
+        rubricVersion: row.rubricVersion,
+        checkedAt: row.checkedAt.toISOString(),
+    };
+}
+
 export async function listCompanyMatches(companyId: bigint): Promise<Record<string, StoredFit>> {
     const rows = await getDb()
         .select()
         .from(acceleratorCompanyMatches)
         .where(eq(acceleratorCompanyMatches.companyId, companyId));
-    return Object.fromEntries(
-        rows.map(row => [
-            row.programId,
-            {
-                assessment: readAssessment(row.assessment),
-                profileHash: row.profileHash,
-                programHash: row.programHash,
-                rubricVersion: row.rubricVersion,
-                checkedAt: row.checkedAt.toISOString(),
-            },
-        ])
-    );
+    return Object.fromEntries(rows.map(row => [row.programId, toStoredFit(row)]));
 }
 
+/** One company's saved fit for one Program, or null when it has none. */
+export async function getCompanyMatch(
+    companyId: bigint,
+    programId: string
+): Promise<StoredFit | null> {
+    const [row] = await getDb()
+        .select()
+        .from(acceleratorCompanyMatches)
+        .where(
+            and(
+                eq(acceleratorCompanyMatches.companyId, companyId),
+                eq(acceleratorCompanyMatches.programId, programId)
+            )
+        )
+        .limit(1);
+    return row ? toStoredFit(row) : null;
+}
+
+/**
+ * Upserts one result per company and Program. `checkedAt` is when the scoring
+ * run started: a row is replaced only by a run that started at the same time or
+ * later, so a batch from a run that timed out cannot overwrite a newer run's
+ * result when it finishes late. Returns the Program IDs actually written; one
+ * whose stored result came from a newer run is left out.
+ */
 export async function saveCompanyMatches(
     companyId: bigint,
     profileHash: string,
     results: { programId: string; programHash: string; assessment: FitAssessmentV1 }[],
-    executor?: ProposalDebitExecutor
-): Promise<void> {
+    checkedAt: Date = new Date()
+): Promise<string[]> {
     const parsed = z
         .array(
             z
@@ -227,10 +501,11 @@ export async function saveCompanyMatches(
             "invalid_matches"
         );
     }
-    const save = async (db: ProposalDebitExecutor): Promise<void> => {
-        const checkedAt = new Date();
+    return getDb().transaction(async db => {
+        const written: string[] = [];
         for (const result of [...parsed].sort((a, b) => a.programId.localeCompare(b.programId))) {
-            await db
+            // A row the fence keeps returns nothing.
+            const rows = await db
                 .insert(acceleratorCompanyMatches)
                 .values({
                     companyId,
@@ -251,11 +526,13 @@ export async function saveCompanyMatches(
                         rubricVersion: result.assessment.rubricVersion,
                         checkedAt,
                     },
-                });
+                    setWhere: lte(acceleratorCompanyMatches.checkedAt, checkedAt),
+                })
+                .returning({ programId: acceleratorCompanyMatches.programId });
+            written.push(...rows.map(row => row.programId));
         }
-    };
-    if (executor) await save(executor);
-    else await getDb().transaction(save);
+        return written;
+    });
 }
 
 export interface ImportCounts {
@@ -468,6 +745,22 @@ export async function isSupportedAccelerator(programId: string): Promise<boolean
     return row !== undefined;
 }
 
+/** Whether any of these Programs has embedded past companies to compare with. */
+export async function hasSupportedAccelerator(programIds: readonly string[]): Promise<boolean> {
+    if (!programIds.length) return false;
+    const [row] = await getDb()
+        .select({ id: acceleratorPortfolioCompanies.id })
+        .from(acceleratorPortfolioCompanies)
+        .where(
+            and(
+                inArray(acceleratorPortfolioCompanies.programId, [...programIds]),
+                isNotNull(acceleratorPortfolioCompanies.embedding)
+            )
+        )
+        .limit(1);
+    return row !== undefined;
+}
+
 /** Nearest past companies by cosine similarity. */
 export async function findSimilarPortfolioCompanies(
     programId: string,
@@ -489,6 +782,54 @@ export async function findSimilarPortfolioCompanies(
         )
         .orderBy(distance)
         .limit(options.limit);
+}
+
+/** The stored embedding of this exact profile text under this model, if there is one. */
+export async function getProfileEmbedding(
+    companyId: bigint,
+    profileHash: string,
+    model: string
+): Promise<number[] | null> {
+    const [row] = await getDb()
+        .select({ embedding: acceleratorProfileEmbeddings.embedding })
+        .from(acceleratorProfileEmbeddings)
+        .where(
+            and(
+                eq(acceleratorProfileEmbeddings.companyId, companyId),
+                eq(acceleratorProfileEmbeddings.profileHash, profileHash),
+                eq(acceleratorProfileEmbeddings.model, model)
+            )
+        )
+        .limit(1);
+    return row?.embedding ?? null;
+}
+
+/**
+ * Keep the embedding of the company's current profile text under this model, and drop
+ * the ones of earlier texts: only the current profile is ever compared. Saving the same
+ * profile twice (two runs racing) keeps the first.
+ */
+export async function saveProfileEmbedding(
+    companyId: bigint,
+    profileHash: string,
+    model: string,
+    embedding: number[]
+): Promise<void> {
+    await getDb().transaction(async tx => {
+        await tx
+            .insert(acceleratorProfileEmbeddings)
+            .values({ companyId, profileHash, model, embedding })
+            .onConflictDoNothing();
+        await tx
+            .delete(acceleratorProfileEmbeddings)
+            .where(
+                and(
+                    eq(acceleratorProfileEmbeddings.companyId, companyId),
+                    eq(acceleratorProfileEmbeddings.model, model),
+                    ne(acceleratorProfileEmbeddings.profileHash, profileHash)
+                )
+            );
+    });
 }
 
 export async function listApplicationResponses(programId: string): Promise<ApplicationResponse[]> {

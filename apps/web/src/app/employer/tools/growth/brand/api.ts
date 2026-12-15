@@ -180,6 +180,13 @@ export interface ComposeInput {
      * posts for the track record, or answers that it was stale.
      */
     postTestId?: number;
+    /**
+     * A campaign post whose claims neither the documents nor the company
+     * profile back: the member saw
+     * them and posts anyway. Without it the server answers 409
+     * `unsupported_claims` with the claims.
+     */
+    acknowledgeUnsupportedClaims?: boolean;
 }
 
 export interface PostPatch {

@@ -1,7 +1,6 @@
 import "@launchstack/design-tokens/tokens.css";
 import "~/styles/tailwind.css";
 import { THEME_BOOT_SCRIPT } from "@launchstack/design-tokens/theme";
-import { Analytics } from "@vercel/analytics/next";
 import { ThemeProvider } from "next-themes";
 import { type Metadata } from "next";
 
@@ -87,7 +86,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <ThemeProvider attribute="data-theme" defaultTheme="dark" enableSystem>
                     <ThemeChoiceSync />
                     {children}
-                    <Analytics />
                 </ThemeProvider>
             </body>
         </html>

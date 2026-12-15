@@ -25,7 +25,6 @@ import { company } from "@launchstack/store/schema";
 import { pgTable } from "@launchstack/store/schema/helpers";
 
 import { acceleratorPrograms } from "./accelerators/schema";
-import type { FormField } from "./accelerators/types";
 
 import type {
     DraftMeta,
@@ -181,7 +180,8 @@ export const proposalSections = pgTable(
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).$onUpdate(() => new Date()),
-        formField: jsonb("form_field").$type<FormField>(),
+        /** A historical Accelerator Form field. Nothing writes it since Form filling was dropped. */
+        formField: jsonb("form_field").$type<Record<string, unknown>>(),
         revision: integer("revision").notNull().default(0),
     },
     table => [

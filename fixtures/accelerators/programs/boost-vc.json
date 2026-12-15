@@ -47,19 +47,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["fellowship"],
-      "form": {
-        "id": "boost-vc-fellowship-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://www.boost.vc/fellowship",
-        "checkedAt": "2026-10-27T00:25:00.000Z",
-        "supported": false,
-        "limitations": [
-          "The application questions were not opened. No account was created, no terms were accepted, and nothing was submitted. Fields stay empty and Start Application stays blocked.",
-          "The fellowship page says the winter fellowship is due Dec 1st and does not give a year, a clock, or a timezone. deadlineAt and dateOnly stay empty. The homepage's $500k pre-seed checks and the fellowship page's $50k line are both quoted and are not treated as one instrument."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["fellowship"]
     }
   ],
   "schemaVersion": 2

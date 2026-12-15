@@ -1,14 +1,20 @@
-import { graphIndex, nodeById } from "./doc";
+import { graphIndex, nodeById, worksAsFlow } from "./doc";
 import {
+    counterpartTheme,
     type DocTheme,
+    FRAME_PAPER,
+    isFramePaper,
     neutralsFor,
     readableInkOn,
+    relight,
     stickyColors,
     stickyInk,
     swatchFor,
     swatchIdOf,
     THEME_BY_ID,
     themeFor,
+    themeMode,
+    type ThemeMode,
 } from "./palette";
 import type {
     DiagramEdge,
@@ -136,9 +142,7 @@ export function topicPaint(
             edge: { stroke: sw.stroke, strokeWidth: 3 },
         };
     }
-    // A topic with nothing above it — dropped with the Topic tool, say — is
-    // drawn as a main branch: it is the start of one, not a second centre.
-    const level = Math.max(depth, 1);
+    const level = drawnLevel(shape, depth);
     const edgeWidth = level === 1 ? 3 : level === 2 ? 2 : 1.5;
     if (shape === "mind-leaf") {
         return {
@@ -159,6 +163,16 @@ export function topicPaint(
         ink: theme.ink,
         edge: { stroke: sw.stroke, strokeWidth: edgeWidth },
     };
+}
+
+/**
+ * The rung of the ladder a topic is drawn on, for its colours and its type
+ * alike. A centre is a centre wherever it sits. Any other topic with nothing
+ * above it — double-clicked onto the canvas, dropped with the Topic tool — is
+ * drawn as a main branch: it is the start of one, not a second centre.
+ */
+export function drawnLevel(shape: DiagramNode["shape"], depth: number): number {
+    return shape === "mind-root" ? depth : Math.max(depth, 1);
 }
 
 /**
@@ -288,15 +302,19 @@ export function paintTopics(
         const coloured = paintTopicNode(nd, theme, place, hue);
         // A topic that moved level takes that level's type as well: an
         // outdented detail is a main branch now, so it gets 15px bold too.
-        // Only a topic with a place in a tree, or a centre: one floating free
-        // (double-clicked onto the canvas) keeps the size it was made with
-        // rather than the centre's, which depth 0 would otherwise give it.
-        const placed = nd.shape === "mind-root" || (place?.depth ?? 0) >= 1;
+        // The type comes from the same rung as the colours (`drawnLevel`), so
+        // a box never wears one level's look and another's lettering: a topic
+        // floating free is tinted like a main branch, so it is set in a main
+        // branch's 15px bold — not 14px regular beside its bold twins, and
+        // not the centre's 18px that depth 0 alone would give it.
         const painted =
-            opts.retype && placed && nd.shape !== "mind-leaf"
+            opts.retype && nd.shape !== "mind-leaf"
                 ? {
                       ...coloured,
-                      textStyle: { ...coloured.textStyle, ...topicType(place?.depth ?? 0) },
+                      textStyle: {
+                          ...coloured.textStyle,
+                          ...topicType(drawnLevel(nd.shape, place?.depth ?? 0)),
+                      },
                   }
                 : coloured;
         next = {
@@ -313,10 +331,12 @@ export function paintTopics(
 }
 
 /**
- * Recolour one topic and its subtree in a chosen swatch, keeping each
- * topic's weight for its depth. Picking a colour for a main branch therefore
- * recolours the whole branch — its details and its connectors — instead of
- * leaving one odd box in the middle of an otherwise consistent limb.
+ * Recolour exactly the topics picked, in a chosen swatch, keeping each one's
+ * weight for its depth. Nothing else changes: not the topics under it, not
+ * the connectors. This used to repaint the whole branch below a picked topic
+ * — its details and their lines — and people who changed one box saw a whole
+ * path change colour (2026-11-21). New topics added under a recoloured one
+ * still follow the branch they join (`hueFor`).
  */
 export function recolourTopics(
     page: DiagramPage,
@@ -326,16 +346,7 @@ export function recolourTopics(
 ): DiagramPage {
     const theme = themeFor(paletteId, undefined);
     const places = topicPlaces(page);
-    // A centre is recoloured alone. Its "subtree" is the whole map, and
-    // pouring one hue over every branch would erase what colour means here.
-    const centres = ids.filter(id => places.get(id)?.depth === 0);
-    const painting = new Set([
-        ...centres,
-        ...withDescendants(
-            page,
-            ids.filter(id => !centres.includes(id))
-        ),
-    ]);
+    const painting = new Set(ids);
     const nodes = page.nodes.map(nd => {
         if (!painting.has(nd.id)) return nd;
         if (nd.shape === "mind-root") {
@@ -350,14 +361,7 @@ export function recolourTopics(
         }
         return paintTopicNode(nd, theme, places.get(nd.id), swatchId);
     });
-    const edges = page.edges.map(e => {
-        const to = e.to.nodeId;
-        if (!to || !painting.has(to) || nodeById(page, to)?.shape === "mind-root") return e;
-        if (!isTopic(nodeById(page, e.from.nodeId ?? ""))) return e;
-        const paint = topicPaint(theme, "mind-branch", places.get(to)?.depth ?? 1, swatchId);
-        return { ...e, style: { ...e.style, ...paint.edge } };
-    });
-    return { ...page, nodes, edges };
+    return { ...page, nodes };
 }
 
 // ---------------------------------------------------------------------------
@@ -385,6 +389,17 @@ export function applyThemeToPage(page: DiagramPage, themeId: string): DiagramPag
         // A group is a bracket around other shapes and an image is its own
         // picture; neither has a surface to paint.
         if (nd.shape === "group" || nd.shape === "image") return nd;
+
+        // A frame left as plain paper stays plain paper in the new lighting —
+        // a phase or a lane around steps, not a coloured block (a SWOT
+        // quadrant's colour is deliberate, and keeps the cycle below).
+        if (nd.shape === "frame" && isFramePaper(nd.style.fill)) {
+            return {
+                ...nd,
+                style: { ...nd.style, ...FRAME_PAPER[mode] },
+                textStyle: { ...nd.textStyle, color: n.inkSoft },
+            };
+        }
 
         // A topic is coloured by its *branch*: a main branch and all its
         // details share a hue, so colour groups what belongs together and a
@@ -443,15 +458,106 @@ export function applyThemeToPage(page: DiagramPage, themeId: string): DiagramPag
 }
 
 /**
+ * A flowchart or a board in a theme: the theme's paper and lighting, and
+ * every colour keeping what it means — a step stays a step's blue, a
+ * decision amber, a box someone painted pink stays pink, a lane stays paper —
+ * in the theme's lighting (`relight`). Whether a box has an outline is not a
+ * colour and does not change. A colour that is no palette colour (one typed
+ * in) stays as it is; a line or a caption with none falls back to the
+ * lighting's hairline and ink, as on any board.
+ *
+ * Repainting a flowchart in the theme's branch colours (`applyThemeToPage`)
+ * undid colour-by-kind: picking Ocean turned a Start pill teal and a decision
+ * violet, and switching to the dark twin did the same (2026-11-23).
+ */
+export function relightPage(page: DiagramPage, themeId: string): DiagramPage {
+    const theme = THEME_BY_ID[themeId];
+    if (!theme) return page;
+    const mode = theme.mode;
+    const n = neutralsFor(mode);
+    const lit = (color: string): string | null => relight(color, mode);
+    const nodes = page.nodes.map((nd): DiagramNode => {
+        // A group is a bracket round other shapes and an image its own picture.
+        if (nd.shape === "group" || nd.shape === "image") return nd;
+        if (nd.shape === "sticky") {
+            return {
+                ...nd,
+                style: { ...nd.style, fill: lit(nd.style.fill) ?? nd.style.fill },
+                textStyle: { ...nd.textStyle, color: stickyInk(mode) },
+            };
+        }
+        const unfilled = nd.style.fill === "none";
+        const stroke =
+            nd.style.stroke === "none"
+                ? "none"
+                : (lit(nd.style.stroke) ?? (unfilled ? n.hairline : nd.style.stroke));
+        return {
+            ...nd,
+            style: {
+                ...nd.style,
+                fill: unfilled ? "none" : (lit(nd.style.fill) ?? nd.style.fill),
+                stroke,
+            },
+            textStyle: {
+                ...nd.textStyle,
+                color: lit(nd.textStyle.color) ?? (unfilled ? n.ink : nd.textStyle.color),
+            },
+        };
+    });
+    const edges = page.edges.map(
+        (e): DiagramEdge => ({
+            ...e,
+            style: { ...e.style, stroke: lit(e.style.stroke) ?? e.style.stroke },
+            textStyle: { ...e.textStyle, color: lit(e.textStyle.color) ?? n.inkSoft },
+        })
+    );
+    return { ...page, nodes, edges, background: { ...page.background, color: theme.background } };
+}
+
+/**
  * Repaint the whole document. Every page, not just the active one — a theme is
  * a property of the document, and leaving page 2 on the old palette is not a
  * choice anyone makes on purpose; it stays invisible until they switch pages.
+ * A document worked as a flowchart or a board is relit rather than repainted
+ * (`relightPage`): its colours mean kinds, not branches.
  */
 export function applyThemeToDoc(doc: MindmapDoc, themeId: string): MindmapDoc {
     if (!THEME_BY_ID[themeId]) return doc;
+    const flow = worksAsFlow(doc.settings.kind);
     return {
         ...doc,
-        pages: doc.pages.map(page => applyThemeToPage(page, themeId)),
+        pages: doc.pages.map(page =>
+            flow ? relightPage(page, themeId) : applyThemeToPage(page, themeId)
+        ),
         settings: { ...doc.settings, paletteId: themeId },
     };
+}
+
+/**
+ * The same board, lit for whoever is reading it.
+ *
+ * Board paper is document data, not a viewer preference — picking Midnight is
+ * meant to make a board dark for everyone who opens the file. That stays true:
+ * nothing here writes to the document. But the ten themes are five identities
+ * in two lightings, paired exactly so a board can be shown the other way up,
+ * and a white page dropped into a dark app is the one case where honouring the
+ * stored lighting serves nobody.
+ *
+ * So a *read-only* preview renders the counterpart when the two disagree:
+ * same identity, same hues, lit to match the app. The editor deliberately does
+ * not do this — there, the colours on screen are the colours about to be saved,
+ * and showing one thing while storing another is how a document quietly
+ * becomes a different document. The Theme picker's "switch to match the app"
+ * hint stays the way an author changes it for real.
+ */
+export function litForReader(doc: MindmapDoc, appMode: ThemeMode): MindmapDoc {
+    const paletteId = doc.settings.paletteId;
+    if (!paletteId || themeMode(paletteId) === appMode) return doc;
+
+    const counterpart = THEME_BY_ID[counterpartTheme(paletteId)];
+    // No twin (a custom or unpaired theme) means there is nothing faithful to
+    // switch to, so the board is shown as its author left it.
+    if (!counterpart || counterpart.mode !== appMode) return doc;
+
+    return applyThemeToDoc(doc, counterpart.id);
 }

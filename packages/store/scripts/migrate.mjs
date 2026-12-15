@@ -36,7 +36,9 @@ import postgres from "postgres";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-dotenv.config({ path: join(HERE, "..", "..", "..", ".env") });
+if (!process.argv.includes("--no-env-file")) {
+  dotenv.config({ path: join(HERE, "..", "..", "..", ".env") });
+}
 
 /**
  * Which migration set to apply. The engine set and the product set are applied

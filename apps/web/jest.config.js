@@ -1,8 +1,7 @@
 // ESM-only packages jest must run through babel: the unified/remark/rehype
 // graph that react-markdown pulls in, plus better-auth and its dependency
-// graph. Entries are regex fragments; scoped packages use a `[A-Za-z0-9_+.-]*` tail so
-// one spelling matches both the hoisted dir (@scope/name) and pnpm's
-// flattened store dir (@scope+name@version).
+// graph. Scoped entries match both the hoisted scope directory and pnpm's
+// flattened package names.
 const esmDeps = [
     "react-markdown",
     "remark-[A-Za-z0-9_-]+",
@@ -40,6 +39,8 @@ const esmDeps = [
     "trim-lines",
     "longest-streak",
     "zwitch",
+    "p-limit",
+    "yocto-queue",
     "estree-util[A-Za-z0-9_-]*",
     "hastscript",
     "web-namespaces",
@@ -64,6 +65,7 @@ const esmDeps = [
 /** @type {import('jest').Config} */
 export const config = {
     testEnvironment: "node",
+    testRunner: "<rootDir>/jest.runner.mjs",
     setupFiles: ["<rootDir>/jest.setup.ts"],
     // The standalone build contains another package.json, not another source workspace.
     modulePathIgnorePatterns: ["<rootDir>/.next/"],
@@ -74,8 +76,8 @@ export const config = {
     // the real files live under node_modules/.pnpm/<pkg>@<version>/… — a file
     // is skipped when EITHER pattern matches, so both carry the same list.
     transformIgnorePatterns: [
-        `node_modules/(?!\\.pnpm|(?:${esmDeps.join("|")})/)`,
-        `node_modules/\\.pnpm/(?!(?:${esmDeps.join("|")})[@_])`,
+        `node_modules[/\\\\](?!\\.pnpm|(?:${esmDeps.join("|")})[/\\\\])`,
+        `node_modules[/\\\\]\\.pnpm[/\\\\](?!(?:${esmDeps.join("|")})(?:@|_[a-f0-9]{32}[/\\\\]))`,
     ],
     // Keep ~/* pointed at apps/web src. The @launchstack/* mappings resolve the
     // workspace subpaths (e.g. @launchstack/core/ocr/trigger → the TS source)
@@ -153,6 +155,11 @@ export const config = {
             "<rootDir>/../../packages/orchestration/src/pipeline-events.ts",
         "^@launchstack/orchestration/(.*)$": "<rootDir>/../../packages/orchestration/src/$1",
         "^@launchstack/collab$": "<rootDir>/../../packages/collab/src/index.ts",
+        "^@launchstack/scheduler$": "<rootDir>/../../packages/scheduler/src/index.ts",
+        "^@launchstack/scheduler/schema$": "<rootDir>/../../packages/scheduler/src/schema.ts",
+        "^@launchstack/scheduler/schedule$":
+            "<rootDir>/../../packages/scheduler/src/schedule/index.ts",
+        "^@launchstack/scheduler/testing$": "<rootDir>/../../packages/scheduler/src/testing.ts",
         "^@launchstack/simulation$": "<rootDir>/../../packages/simulation/src/index.ts",
         "^@launchstack/editing$": "<rootDir>/../../packages/editing/src/index.ts",
         "^@launchstack/editing/wire$": "<rootDir>/../../packages/editing/src/wire.ts",
@@ -162,6 +169,9 @@ export const config = {
         "^@launchstack/tools$": "<rootDir>/../../packages/tools/src/index.ts",
         "^@launchstack/tools/(.*)$": "<rootDir>/../../packages/tools/src/$1",
         "^@launchstack/pipelines$": "<rootDir>/../../pipelines/src/index.ts",
+        // Subpaths whose files are named or placed differently (see pipelines/package.json exports).
+        "^@launchstack/pipelines/scenarios/v2/db$":
+            "<rootDir>/../../pipelines/src/scenarios/v2/store.ts",
         "^@launchstack/pipelines/accelerators$":
             "<rootDir>/../../pipelines/src/proposals/accelerators/index.ts",
         "^@launchstack/pipelines/accelerators/(.*)$":

@@ -9,7 +9,6 @@ import {
     Rows3,
     Search,
 } from "lucide-react";
-import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -31,7 +30,7 @@ import { cn } from "~/lib/utils";
 
 import type { ProgramView, TrackerOpportunity, TrackerPriority, TrackerStatus } from "../api";
 import { DeadlineTimeline, type TimelineItem } from "../_components/DeadlineTimeline";
-import { Notice } from "../_components/ProgramFacts";
+import { Notice, ProgramLogo } from "../_components/ProgramFacts";
 import { StagePill, TaskProgress } from "../_components/Stage";
 import { DueText, TrackerBoard } from "../_components/TrackerBoard";
 import { OpportunityEditor } from "../_components/TrackerControls";
@@ -192,8 +191,7 @@ export function TrackerScreen() {
     };
     const programName = (item: TrackerOpportunity) =>
         programs.get(item.programId)?.program.name ?? item.programId;
-    const logoOf = (item: TrackerOpportunity) =>
-        programs.get(item.programId)?.program.logo.path ?? null;
+    const programOf = (item: TrackerOpportunity) => programs.get(item.programId)?.program ?? null;
     const timeline: TimelineItem[] = all.filter(undecided).flatMap(item => {
         // The application deadline counts only until you apply; tasks count until decided.
         const deadline = isToApply(item) ? deadlineOf(item) : null;
@@ -206,7 +204,7 @@ export function TrackerScreen() {
                           date: deadline,
                           title: t("deadlineItem"),
                           programName: programName(item),
-                          logo: logoOf(item),
+                          program: programOf(item),
                           opportunityId: item.id,
                       },
                   ]
@@ -219,7 +217,7 @@ export function TrackerScreen() {
                     date: task.dueOn!,
                     title: task.title,
                     programName: programName(item),
-                    logo: logoOf(item),
+                    program: programOf(item),
                     opportunityId: item.id,
                 })),
         ];
@@ -438,13 +436,7 @@ export function TrackerScreen() {
                             <SheetHeader className="border-line border-b">
                                 <div className="flex items-center gap-3">
                                     {openView && (
-                                        <Image
-                                            src={openView.program.logo.path}
-                                            alt=""
-                                            width={36}
-                                            height={36}
-                                            className="size-9 rounded-lg bg-[var(--paper-panel)] object-contain p-1"
-                                        />
+                                        <ProgramLogo program={openView.program} size="sm" />
                                     )}
                                     <div className="min-w-0">
                                         <SheetTitle className="truncate">
@@ -557,15 +549,9 @@ function ApplicationRow({
                 className={`${ROW_GRID} hover:bg-panel-2 focus-visible:ring-brand/50 w-full py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset`}
             >
                 {view ? (
-                    <Image
-                        src={view.program.logo.path}
-                        alt=""
-                        width={32}
-                        height={32}
-                        className="size-8 rounded-md bg-[var(--paper-panel)] object-contain p-0.5"
-                    />
+                    <ProgramLogo program={view.program} size="sm" />
                 ) : (
-                    <span className="size-8" />
+                    <span className="size-9" />
                 )}
                 <span className="min-w-0">
                     <span className="text-ink block truncate text-sm font-medium">

@@ -13,11 +13,11 @@ import type { MindmapDoc } from "../_mindmap/model/types";
 import { MindmapEditor } from "../_mindmap/ui/MindmapEditor";
 
 /**
- * The editor, mounted in the workspace's main area.
+ * The editor, mounted in the map's own tab in place of its preview.
  *
  * Fetches the row, builds the document, and hands it to `MindmapEditor` with
  * a back callback the workspace owns — so "back" means "the preview I came
- * from", never a page of its own. The document is fetched client-side so the
+ * from", in the same tab, never a page of its own. The document is fetched client-side so the
  * editor mounts once with a real store.
  */
 
@@ -35,12 +35,13 @@ export function MindmapEditorHost({
     active = true,
     onBack,
     onChanged,
+    onSaved,
     onAskAboutNode,
 }: {
     mindmapId: number;
     /**
-     * False while the editor is mounted but off screen — another Studio tab
-     * is showing, or a source preview covers it. The editor keeps its store
+     * False while the editor is mounted but off screen — another tab is
+     * showing, or the map's own preview covers it. The editor keeps its store
      * and its undo history but stops answering window keys and pastes.
      */
     active?: boolean;
@@ -54,6 +55,8 @@ export function MindmapEditorHost({
      * list once rather than on every keystroke.
      */
     onChanged?: () => void;
+    /** A save landed — see MindmapEditor. */
+    onSaved?: () => void;
 }) {
     const { user } = useUser();
     const t = useTranslations("workspace");
@@ -138,6 +141,7 @@ export function MindmapEditorHost({
             author={author}
             active={active}
             onBack={onBack}
+            onSaved={onSaved}
             onAskAboutNode={onAskAboutNode}
         />
     );

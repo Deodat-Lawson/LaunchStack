@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId } from "react";
 
@@ -8,9 +7,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 
+import type { CatalogueProgram } from "../api";
 import type { CalendarEntry } from "../_lib/calendar";
 import { daysBetween } from "../_lib/vision-filters";
 import { CalendarMenu } from "./CalendarMenu";
+import { ProgramLogo } from "./ProgramFacts";
 
 /** Thirteen weeks: about three months ahead. */
 export const TIMELINE_DAYS = 91;
@@ -23,7 +24,8 @@ export interface TimelineItem {
     date: string;
     title: string;
     programName: string;
-    logo: string | null;
+    /** A deadline's Program, for its logo; none for a task. */
+    program: CatalogueProgram | null;
     opportunityId: string;
 }
 
@@ -210,18 +212,13 @@ function MarkerIcon({ item, size = "md" }: { item: TimelineItem; size?: "sm" | "
                 className="bg-brand ring-panel size-2.5 shrink-0 rounded-full ring-2"
             />
         );
-    if (!item.logo)
+    if (!item.program)
         return <span aria-hidden className="bg-warn size-2.5 shrink-0 rotate-45 rounded-sm" />;
     return (
-        <Image
-            src={item.logo}
-            alt=""
-            width={24}
-            height={24}
-            className={cn(
-                "ring-warn shrink-0 rounded-md bg-[var(--paper-panel)] object-contain p-0.5 ring-2",
-                size === "md" ? "size-6" : "size-5"
-            )}
+        <ProgramLogo
+            program={item.program}
+            size="xs"
+            className={cn("ring-warn rounded-md ring-2", size === "sm" && "size-5")}
         />
     );
 }

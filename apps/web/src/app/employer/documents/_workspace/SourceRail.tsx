@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import {
     Folder,
     FolderOpen,
+    Globe,
     Lock,
     Plus,
     ChevronLeft as IconChevronLeft,
@@ -29,7 +30,7 @@ import {
 import { ShortcutHint, type ShortcutHints, withShortcut } from "./ShortcutHint";
 
 import { LaunchstackMark } from "~/app/_components/LaunchstackLogo";
-import { LandingLogoLink } from "~/components/LandingLogoLink";
+import { LogoLink } from "~/components/LogoLink";
 import {
     UNFILED_FOLDER,
     buildFolderTree,
@@ -56,6 +57,7 @@ import {
     buildSourceMenuItems,
     canChangeSource,
 } from "./sourceContextMenu";
+import { useOpenOutside } from "./externalLink";
 import {
     RAIL_SECTION_ORDER,
     audienceLabel,
@@ -66,10 +68,15 @@ import {
 } from "./railSections";
 import {
     SOURCE_META,
+    type ItemAccessView,
     type SourceAudience,
     type WorkspaceFolder,
     type WorkspaceSource,
 } from "./types";
+import { useFolderCollapse } from "./useFolderCollapse";
+import { RowPeople } from "./access/RowPeople";
+import { RowShareButton, type RowShareHandler, type RowShareTarget } from "./access/ShareBox";
+import { preloadPrincipalDirectory } from "./access/principalDirectory";
 
 /** What is being dragged over the rail: a source into a folder, or a folder into a folder. */
 type RailDrag = { kind: "source"; id: string } | { kind: "folder"; path: string };
@@ -103,6 +110,24 @@ function AudienceGlyph({ glyph, className }: { glyph: Glyph; className?: string 
             className={cn("text-ink-3 inline-flex shrink-0 items-center", className)}
         >
             <Icon className="size-2.5" aria-hidden />
+        </span>
+    );
+}
+
+/**
+ * The file opens for anyone with its public link (ADR-016): a globe beside
+ * the audience glyph, worded for screen readers and on hover.
+ */
+function PublicLinkGlyph({ label }: { label: string }) {
+    return (
+        <span
+            role="img"
+            aria-label={label}
+            title={label}
+            data-public-link
+            className="text-ink-3 inline-flex shrink-0 items-center"
+        >
+            <Globe className="size-2.5" aria-hidden />
         </span>
     );
 }
@@ -200,6 +225,51 @@ interface SourceRowProps {
     addedLine?: string | null;
     /** Run a failed source's processing again; absent where the caller may not. */
     onRetry?: (source: WorkspaceSource) => Promise<void>;
+    /** Share from the row: absent where the caller can't add people to it. */
+    share?: RowShareProps;
+    /** Whom it is shared with, as faces; absent when it has none of its own. */
+    people?: RowPeopleProps | null;
+    /** "from Dev Owner": it was shared with the caller on its own. */
+    sharedFrom?: string | null;
+}
+
+/** What a row needs to open its Share box. */
+interface RowShareProps {
+    target: RowShareTarget;
+    access: ItemAccessView | undefined;
+    onShare: RowShareHandler;
+    /** "More settings": the Share dialog. */
+    onMore: () => void;
+    workspaceName: string | null | undefined;
+    selfAuthId: string | null | undefined;
+}
+
+interface RowPeopleProps {
+    people: NonNullable<ItemAccessView["people"]>;
+    count: number;
+    /** Change who has it: the Share dialog. */
+    onClick?: () => void;
+}
+
+/**
+ * The row's menu, with "Share…" opening the row's own box where it has one
+ * (the dialog stays behind the box's "More settings").
+ */
+function withShareBox(
+    items: ActionMenuItem[],
+    shareId: string,
+    openBox: (() => void) | null
+): ActionMenuItem[] {
+    if (!openBox) return items;
+    return items.map(item =>
+        item.type === "item" && item.id === shareId && !item.disabled
+            ? {
+                  ...item,
+                  // After the menu has closed and handed focus back.
+                  onSelect: () => window.setTimeout(openBox, 0),
+              }
+            : item
+    );
 }
 
 function SourceRow({
@@ -212,22 +282,30 @@ function SourceRow({
     glyph,
     addedLine,
     onRetry,
+    share,
+    people,
+    sharedFrom,
 }: SourceRowProps) {
     const t = useTranslations("sources.sourceRail");
     const meta = SOURCE_META[source.type] ?? SOURCE_META.doc;
     const Icon = meta.Icon;
     const [hover, setHover] = useState(false);
     const [menuFocus, setMenuFocus] = useState(false);
+    const [boxOpen, setBoxOpen] = useState(false);
     const menu = useActionMenu();
     const menuLabel = t("actionsFor", { title: source.title });
+    const rowMenu = menuItems
+        ? (s: WorkspaceSource) =>
+              withShareBox(menuItems(s), "access", share ? () => setBoxOpen(true) : null)
+        : undefined;
     const ctxTarget = useContextTarget(
-        menuItems
+        rowMenu
             ? {
                   kind: "source",
                   id: source.id,
                   label: menuLabel,
                   data: source,
-                  items: () => menuItems(source),
+                  items: () => rowMenu(source),
               }
             : null
     );
@@ -242,7 +320,11 @@ function SourceRow({
         <div
             data-testid={`source-row-${source.id}`}
             {...ctxTarget}
-            onMouseEnter={() => setHover(true)}
+            onMouseEnter={() => {
+                setHover(true);
+                // The people list is on its way before the share icon is clicked.
+                if (share) void preloadPrincipalDirectory();
+            }}
             onMouseLeave={() => setHover(false)}
             style={{
                 display: "flex",
@@ -291,8 +373,26 @@ function SourceRow({
                         >
                             {source.title}
                         </span>
-                        {glyph && <AudienceGlyph glyph={glyph} />}
+                        {people ? (
+                            <RowPeople
+                                people={people.people}
+                                count={people.count}
+                                onClick={people.onClick}
+                                testId={`source-row-people-${source.id}`}
+                            />
+                        ) : (
+                            glyph && <AudienceGlyph glyph={glyph} />
+                        )}
+                        {source.publicLink && <PublicLinkGlyph label={t("publicLinkOn")} />}
                     </div>
+                    {sharedFrom && (
+                        <div
+                            className="text-ink-3 mt-px truncate text-[11px]"
+                            data-testid={`source-row-from-${source.id}`}
+                        >
+                            {t("sharedFrom", { name: sharedFrom })}
+                        </div>
+                    )}
                     {(visibleTags.length > 0 || failed || (source.gaps?.length ?? 0) > 0) && (
                         <div className="text-ink-3 mt-px flex items-center gap-1 overflow-hidden whitespace-nowrap text-[11px]">
                             {failed && <SourceFailureStatus source={source} onRetry={onRetry} />}
@@ -319,7 +419,21 @@ function SourceRow({
                     {processing && !failed && <SourceProgressStatus source={source} />}
                 </div>
             </div>
-            {menuItems && (
+            {share && (
+                <RowShareButton
+                    open={boxOpen}
+                    onOpenChange={setBoxOpen}
+                    visible={showActions}
+                    target={share.target}
+                    access={share.access}
+                    workspaceName={share.workspaceName}
+                    selfAuthId={share.selfAuthId}
+                    onShare={share.onShare}
+                    onMoreSettings={share.onMore}
+                    testId={`source-row-share-${source.id}`}
+                />
+            )}
+            {rowMenu && (
                 <button
                     type="button"
                     data-testid={`source-row-menu-${source.id}`}
@@ -333,7 +447,7 @@ function SourceRow({
                         menu.open({
                             x: rect.right,
                             y: rect.bottom,
-                            items: menuItems(source),
+                            items: rowMenu(source),
                             ariaLabel: menuLabel,
                             kind: "source",
                         });
@@ -393,6 +507,10 @@ interface FolderHeaderProps {
     draggable: boolean;
     onDragStart?: () => void;
     onDragEnd?: () => void;
+    /** Share from the row: absent where the caller can't add people to it. */
+    share?: RowShareProps;
+    /** Whom it is shared with, as faces; absent when it has none of its own. */
+    people?: RowPeopleProps | null;
 }
 
 function FolderHeader({
@@ -407,17 +525,23 @@ function FolderHeader({
     draggable,
     onDragStart,
     onDragEnd,
+    share,
+    people,
 }: FolderHeaderProps) {
     const t = useTranslations("sources.sourceRail");
     const [hover, setHover] = useState(false);
     const [menuFocus, setMenuFocus] = useState(false);
+    const [boxOpen, setBoxOpen] = useState(false);
     const menu = useActionMenu();
     const isUnfiled = node.path === UNFILED_FOLDER;
     const folderName = isUnfiled ? t("unfiled") : displayFolderPath(node.path);
     const menuLabel = t("actionsForFolder", { path: folderName });
+    const rowMenu = menuItems
+        ? () => withShareBox(menuItems(), "share-folder", share ? () => setBoxOpen(true) : null)
+        : undefined;
     const ctxTarget = useContextTarget(
-        menuItems
-            ? { kind: "folder", id: node.path, label: menuLabel, data: node, items: menuItems }
+        rowMenu
+            ? { kind: "folder", id: node.path, label: menuLabel, data: node, items: rowMenu }
             : null
     );
     const selectableIds = collectItemIds(node, true);
@@ -442,7 +566,10 @@ function FolderHeader({
                 onDragStart?.();
             }}
             onDragEnd={onDragEnd}
-            onMouseEnter={() => setHover(true)}
+            onMouseEnter={() => {
+                setHover(true);
+                if (share) void preloadPrincipalDirectory();
+            }}
             onMouseLeave={() => setHover(false)}
             style={{
                 display: "flex",
@@ -503,8 +630,31 @@ function FolderHeader({
                 >
                     {isUnfiled ? folderName : node.name}
                 </span>
-                {glyph && <AudienceGlyph glyph={glyph} />}
-                {menuItems && (
+                {people ? (
+                    <RowPeople
+                        people={people.people}
+                        count={people.count}
+                        onClick={people.onClick}
+                        testId={`folder-row-people-${node.path}`}
+                    />
+                ) : (
+                    glyph && <AudienceGlyph glyph={glyph} />
+                )}
+                {share && (
+                    <RowShareButton
+                        open={boxOpen}
+                        onOpenChange={setBoxOpen}
+                        visible={hover || menuFocus}
+                        target={share.target}
+                        access={share.access}
+                        workspaceName={share.workspaceName}
+                        selfAuthId={share.selfAuthId}
+                        onShare={share.onShare}
+                        onMoreSettings={share.onMore}
+                        testId={`folder-row-share-${node.path}`}
+                    />
+                )}
+                {rowMenu && (
                     <button
                         type="button"
                         data-testid={`folder-menu-${node.path}`}
@@ -518,7 +668,7 @@ function FolderHeader({
                             menu.open({
                                 x: rect.right,
                                 y: rect.bottom,
-                                items: menuItems(),
+                                items: rowMenu(),
                                 ariaLabel: menuLabel,
                                 kind: "folder",
                             });
@@ -584,12 +734,24 @@ export interface SourceRailProps {
     onRenameSource?: (source: WorkspaceSource) => void;
     /** "Share…" — the Share dialog for one file. */
     onRestrictAccess?: (source: WorkspaceSource) => void;
+    /**
+     * Share from the row: the Share box on a file or folder the caller
+     * manages adds people without the dialog. Absent, rows offer the dialog
+     * only.
+     */
+    onSharePeople?: RowShareHandler;
     onDeleteSource?: (source: WorkspaceSource) => void;
     /**
      * Run a failed source's processing again. Offered on the failed row where
      * the caller can edit the file — the same gate as uploading a new version.
      */
     onRetrySource?: (source: WorkspaceSource) => Promise<void>;
+    /**
+     * Read a file again and embed it with the workspace's current model —
+     * the source menu's Re-embed. Same gate as Retry; the menu disables it
+     * on a file the caller can only view.
+     */
+    onReembedSource?: (source: WorkspaceSource) => void;
     /** Delete several at once — the multi-selection menu's Delete. */
     onDeleteSources?: (sources: WorkspaceSource[]) => void;
     /** Open the Add dialog with this folder pre-selected. */
@@ -642,6 +804,8 @@ export interface SourceRailProps {
     workspaceName?: string | null;
     /** The signed-in person's auth id: their own files read "Added by you". */
     selfAuthId?: string | null;
+    /** Member + workspace key for remembering which folders are collapsed on this device. */
+    storageScope?: string | null;
     /**
      * The library is still loading: draw no sections yet, so the rail never
      * flashes "Files you add start here" over a library that has files.
@@ -688,6 +852,14 @@ interface BranchContext {
     canEditFolder: (path: string) => boolean;
     /** May the source being dragged be filed here: the caller edits both it and the folder. */
     canDropSource: (sourceId: string, path: string) => boolean;
+    /** The row's Share box, where the caller may add people to it. */
+    sourceShare: (source: WorkspaceSource) => RowShareProps | undefined;
+    folderShare: (path: string) => RowShareProps | undefined;
+    /** The faces on a row the item itself is shared from. */
+    sourcePeople: (source: WorkspaceSource) => RowPeopleProps | null;
+    folderPeople: (path: string) => RowPeopleProps | null;
+    /** "Dev Owner" — who shared it with the caller on its own. */
+    sharedFrom: (source: WorkspaceSource) => string | null;
 }
 
 /** Every folder path in a subtree, the root included. */
@@ -738,6 +910,9 @@ function SourceRows({
                         glyph={ctx.sourceGlyph(s, topLevel)}
                         addedLine={ctx.addedLine(s)}
                         onRetry={ctx.retryFor(s)}
+                        share={ctx.sourceShare(s)}
+                        people={ctx.sourcePeople(s)}
+                        sharedFrom={ctx.sharedFrom(s)}
                     />
                 </div>
             ))}
@@ -802,6 +977,8 @@ function FolderBranch({
                 menuItems={() => ctx.folderMenuItems(node)}
                 dragOver={isDragOver}
                 draggable={ctx.canDragFolders && !isUnfiled && ctx.canManageFolder(node.path)}
+                share={isUnfiled ? undefined : ctx.folderShare(node.path)}
+                people={isUnfiled ? null : ctx.folderPeople(node.path)}
                 onDragStart={() => ctx.setDrag({ kind: "folder", path: node.path })}
                 onDragEnd={() => {
                     ctx.setDrag(null);
@@ -911,8 +1088,10 @@ export function SourceRail({
     onMoveToFolder,
     onRenameSource,
     onRestrictAccess,
+    onSharePeople,
     onDeleteSource,
     onRetrySource,
+    onReembedSource,
     onDeleteSources,
     onAddToFolder,
     activeFolder,
@@ -932,17 +1111,19 @@ export function SourceRail({
     onRevealed,
     workspaceName,
     selfAuthId,
+    storageScope,
     loading = false,
 }: SourceRailProps) {
     const t = useTranslations("sources.sourceRail");
     const tr = useTranslations("sources.railCommands");
     const tm = useTranslations("sources.contextMenu");
+    const openOutside = useOpenOutside();
     const ta = useTranslations("sources.audience");
     const [tab, setTab] = useState<RailTab>("sources");
     const tabReady = useRef(false);
     const [search, setSearch] = useState("");
     const [searchFocus, setSearchFocus] = useState(false);
-    const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+    const [collapsed, setCollapsed] = useFolderCollapse(storageScope);
     const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
     const [drag, setDrag] = useState<RailDrag | null>(null);
     /** Sources picked up with "Cut", waiting for "Paste" on a folder. */
@@ -1061,11 +1242,12 @@ export function SourceRail({
     // they uploaded.
     const adderIds = useMemo(
         () =>
-            sources.flatMap(s =>
-                s.addedBy?.authUserId && s.addedBy.authUserId !== selfAuthId
+            sources.flatMap(s => [
+                ...(s.addedBy?.authUserId && s.addedBy.authUserId !== selfAuthId
                     ? [s.addedBy.authUserId]
-                    : []
-            ),
+                    : []),
+                ...(s.access?.sharedBy?.authUserId ? [s.access.sharedBy.authUserId] : []),
+            ]),
         [sources, selfAuthId]
     );
     const people = usePeople(adderIds);
@@ -1133,6 +1315,7 @@ export function SourceRail({
                         );
                     }
                 },
+                onOpenOutside: openOutside,
                 onShowInKnowledge: onOpenKnowledge ? () => onOpenKnowledge() : undefined,
                 onRename: onRenameSource,
                 onMoveToFolder,
@@ -1146,11 +1329,13 @@ export function SourceRail({
                     );
                 },
                 onRestrictAccess,
+                onReembed: onReembedSource,
                 onDelete: onDeleteSource,
             });
         },
         [
             tm,
+            openOutside,
             sources,
             folders,
             selected,
@@ -1161,6 +1346,7 @@ export function SourceRail({
             onRenameSource,
             onMoveToFolder,
             onRestrictAccess,
+            onReembedSource,
             onDeleteSource,
             onDeleteSources,
         ]
@@ -1225,6 +1411,7 @@ export function SourceRail({
                     onDeleteFolder && manages ? () => onDeleteFolder(folderFor(path)) : undefined,
                 onShare:
                     onShareFolder && !isUnfiled ? () => onShareFolder(folderFor(path)) : undefined,
+                shareFirst: manages,
                 onSelectAll: add => {
                     setSelected(prev => {
                         if (add) {
@@ -1252,6 +1439,7 @@ export function SourceRail({
             canManageFolder,
             canEditFolder,
             collapsed,
+            setCollapsed,
             cut.length,
             pasteCut,
             onAddToFolder,
@@ -1395,7 +1583,67 @@ export function SourceRail({
             ? onRetrySource
             : undefined;
 
+    // Share from the row (B): on a file the caller manages that has a
+    // document behind it (a map shares through the dialog), and on a folder
+    // they manage. Everything else keeps "Share…" → the dialog.
+    const sourceShare = (source: WorkspaceSource): RowShareProps | undefined => {
+        if (!onSharePeople || source.type === "mindmap" || !source.documentId) return undefined;
+        if (source.pending || source.access?.canManage !== true) return undefined;
+        return {
+            target: { kind: "document", id: source.documentId, name: source.title },
+            access: source.access,
+            onShare: onSharePeople,
+            onMore: () => onRestrictAccess?.(source),
+            workspaceName,
+            selfAuthId,
+        };
+    };
+    const folderShare = (path: string): RowShareProps | undefined => {
+        const folder = folderFor(path);
+        if (!onSharePeople || folder.access?.canManage !== true) return undefined;
+        return {
+            target: { kind: "folder", path, name: displayFolderPath(path) },
+            access: folder.access,
+            onShare: onSharePeople,
+            onMore: () => onShareFolder?.(folder),
+            workspaceName,
+            selfAuthId,
+        };
+    };
+    const peopleFrom = (
+        access: ItemAccessView | undefined,
+        onClick: (() => void) | undefined
+    ): RowPeopleProps | null => {
+        const people = access?.people;
+        if (!access || access.audience === "workspace" || !people?.length) return null;
+        return { people, count: access.peopleCount ?? people.length, onClick };
+    };
+    const sourcePeople = (source: WorkspaceSource): RowPeopleProps | null =>
+        // Shared with you on its own: the row says who from, not who else.
+        source.access?.reachIn
+            ? null
+            : peopleFrom(
+                  source.access,
+                  onRestrictAccess && source.type !== "mindmap"
+                      ? () => onRestrictAccess(source)
+                      : undefined
+              );
+    const folderPeople = (path: string): RowPeopleProps | null => {
+        const folder = folderFor(path);
+        return peopleFrom(folder.access, onShareFolder ? () => onShareFolder(folder) : undefined);
+    };
+    const sharedFrom = (source: WorkspaceSource): string | null => {
+        const by = source.access?.sharedBy;
+        if (!by || by.authUserId === selfAuthId) return null;
+        return people[by.authUserId]?.displayName ?? by.name;
+    };
+
     const branchCtx: BranchContext = {
+        sourceShare,
+        folderShare,
+        sourcePeople,
+        folderPeople,
+        sharedFrom,
         selected,
         collapsed,
         toggleCollapsed,
@@ -1432,13 +1680,15 @@ export function SourceRail({
                     the empty space between them part of the link. The name
                     yields before that control is pushed past the sidebar's
                     edge. */}
-                <LandingLogoLink className="mr-auto flex min-w-0 items-center gap-[9px]">
+                <LogoLink signedIn className="mr-auto flex min-w-0 items-center gap-[9px]">
                     <LaunchstackMark size={22} title={logoLabel} />
                     <span className="min-w-0 truncate text-[13px] font-bold tracking-[-0.01em]">
                         {logoLabel}
                     </span>
-                </LandingLogoLink>
-                {inbox && <InboxBell onOpenTarget={inboxOpen} />}
+                </LogoLink>
+                {inbox && (
+                    <InboxBell onOpenTarget={inboxOpen} onOpenFeedback={inbox.onOpenFeedback} />
+                )}
                 {onClose && (
                     <button
                         onClick={onClose}

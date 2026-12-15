@@ -61,19 +61,7 @@
       "deadlineTimezone": null,
       "dateOnly": "2026-11-18",
       "rolling": false,
-      "sourceIds": ["london-schedule"],
-      "form": {
-        "id": "techstars-london-march-2027-unconfirmed",
-        "status": "unconfirmed",
-        "sourceUrl": "https://apply.techstars.com/",
-        "checkedAt": null,
-        "supported": false,
-        "limitations": [
-          "The official Program page links to apply.techstars.com. The automated public read exposed cookie/privacy controls, not a complete current London application Form. No applicant account was created and no consent, application, or external agreement was submitted.",
-          "The current questions, order, required flags, options, limits, and conditional or repeated structure have not been checked. Fields remain empty and Start Application stays blocked until a permitted, complete current Form review or blank official export is available."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["london-schedule"]
     }
   ]
 }

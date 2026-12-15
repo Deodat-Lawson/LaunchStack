@@ -1,7 +1,6 @@
 "use client";
 
 import { MoreHorizontal } from "lucide-react";
-import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -21,6 +20,7 @@ import { cn } from "~/lib/utils";
 import type { ProgramView, TrackerOpportunity, TrackerStatus } from "../api";
 import { useTracker } from "../_lib/tracker";
 import { daysBetween, isToApply } from "../_lib/vision-filters";
+import { ProgramLogo } from "./ProgramFacts";
 import { StagePill, TaskProgress, statusDot } from "./Stage";
 
 export const BOARD_COLUMNS = [
@@ -273,13 +273,7 @@ function BoardCard({
                 {/* Logo on its own row beside the ⋯ menu, so the name gets the card's full width. */}
                 <span className="flex h-6 items-center">
                     {view ? (
-                        <Image
-                            src={view.program.logo.path}
-                            alt=""
-                            width={24}
-                            height={24}
-                            className="size-6 shrink-0 rounded bg-[var(--paper-panel)] object-contain p-0.5"
-                        />
+                        <ProgramLogo program={view.program} size="xs" />
                     ) : (
                         <span className="size-6 rounded bg-[var(--paper-panel)]" />
                     )}

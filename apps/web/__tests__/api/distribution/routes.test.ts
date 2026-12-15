@@ -15,11 +15,17 @@ jest.mock("~/server/workspace-models/scope", () => ({
     withWorkspaceChatModels: (_companyId: unknown, _feature: unknown, fn: () => unknown) => fn(),
 }));
 
+// The workspace's beta switch (Vantage, Growth's Brand): on here unless a test turns it off.
+let mockBetaApps = true;
+jest.mock("~/server/settings/store", () => ({
+    readWorkspaceSetting: async () => mockBetaApps,
+}));
 jest.mock("~/lib/require-workspace-context", () => ({
     requireWorkspaceContext: () => mockRequireWorkspaceContext(),
 }));
 
 const mockDb = {
+    listEvidenceByIds: jest.fn(),
     createProgram: jest.fn(),
     listPrograms: jest.fn(),
     getProgram: jest.fn(),
@@ -46,6 +52,7 @@ const mockDb = {
 // the const, so a direct reference would hit the temporal dead zone.
 jest.mock("@launchstack/pipelines/distribution/db", () => {
     const names = [
+        "listEvidenceByIds",
         "createProgram",
         "listPrograms",
         "getProgram",
@@ -68,17 +75,25 @@ jest.mock("@launchstack/pipelines/distribution/db", () => {
         "createAgreement",
         "updateAgreement",
     ];
-    return Object.fromEntries(
-        names.map(name => [
-            name,
-            (...args: unknown[]) => (mockDb as Record<string, jest.Mock>)[name]!(...args),
-        ])
-    );
+    return {
+        ...Object.fromEntries(
+            names.map(name => [
+                name,
+                (...args: unknown[]) => (mockDb as Record<string, jest.Mock>)[name]!(...args),
+            ])
+        ),
+        // Starting a run: one at a time per program, after ending runs that died.
+        createRunIfIdle: (...args: unknown[]) => mockDb.createRun(...args),
+        failStaleRuns: async () => 0,
+        RunInProgressError: class RunInProgressError extends Error {},
+    };
 });
 
 const mockPrepareEmailCampaign = jest.fn();
+const mockEmailsInOtherCampaigns = jest.fn();
 jest.mock("@launchstack/pipelines/email", () => ({
     prepareEmailCampaign: (...args: unknown[]) => mockPrepareEmailCampaign(...args),
+    emailsInOtherCampaigns: (...args: unknown[]) => mockEmailsInOtherCampaigns(...args),
 }));
 
 const mockRunFixture = jest.fn();
@@ -142,8 +157,23 @@ const program = {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockBetaApps = true;
     mockRequireWorkspaceContext.mockResolvedValue(ctx);
     mockIsMeteringEnforced.mockReturnValue(false);
+});
+
+describe("Prospects' older backend is for every workspace", () => {
+    it("starts a run while the workspace has beta apps off", async () => {
+        mockBetaApps = false;
+        mockDb.getProgram.mockResolvedValue(program);
+        mockDb.createRun.mockResolvedValue({ id: "run-1", status: "queued", companyId: 42n });
+        const res = await POST_RUNS(req("/api/distribution/runs", "POST", { programId: "prog-1" }));
+        expect(res.status).toBe(202);
+        expect(mockDb.getProgram).toHaveBeenCalled();
+        expect(mockInngestSend).toHaveBeenCalledWith(
+            expect.objectContaining({ name: "distribution/run.requested" })
+        );
+    });
 });
 
 describe("programs", () => {
@@ -289,18 +319,18 @@ describe("relationship transitions", () => {
     it("maps an illegal stage move to 409 with the code", async () => {
         mockDb.getRelationship.mockResolvedValue({
             id: "rel-1",
-            stage: "candidate",
+            stage: "lead",
             ownerUserId: null,
             nextAction: null,
             nextActionAt: null,
         });
-        const err = Object.assign(new Error('Cannot move from "candidate" to "qualified".'), {
+        const err = Object.assign(new Error('Cannot move from "lead" to "meeting".'), {
             code: "transition_not_allowed",
             status: 409,
         });
         mockDb.transitionStage.mockRejectedValue(err);
         const res = await PATCH_RELATIONSHIP(
-            req("/api/distribution/relationships/rel-1", "PATCH", { stage: "qualified" }),
+            req("/api/distribution/relationships/rel-1", "PATCH", { stage: "meeting" }),
             { params: Promise.resolve({ id: "rel-1" }) }
         );
         expect(res.status).toBe(409);
@@ -327,7 +357,7 @@ describe("in the reader's language", () => {
     it("says a refused stage move in Chinese, and keeps the code", async () => {
         mockDb.getRelationship.mockResolvedValue({
             id: "rel-1",
-            stage: "candidate",
+            stage: "lead",
             ownerUserId: null,
             nextAction: null,
             nextActionAt: null,
@@ -335,8 +365,8 @@ describe("in the reader's language", () => {
         let refused: unknown;
         try {
             assertTransition({
-                from: "candidate",
-                to: "qualified",
+                from: "lead",
+                to: "meeting",
                 context: { ownerUserId: null, nextAction: null, hasAgreement: false },
             });
         } catch (e) {
@@ -344,21 +374,21 @@ describe("in the reader's language", () => {
         }
         mockDb.transitionStage.mockRejectedValue(refused);
         const res = await PATCH_RELATIONSHIP(
-            zh("/api/distribution/relationships/rel-1", "PATCH", { stage: "qualified" }),
+            zh("/api/distribution/relationships/rel-1", "PATCH", { stage: "meeting" }),
             { params: Promise.resolve({ id: "rel-1" }) }
         );
         expect(res.status).toBe(409);
         expect(await res.json()).toEqual({
-            error: "无法从“candidate”移至“qualified”。允许的阶段：researched、contacted、declined、dormant。",
+            error: "无法从“lead”移至“meeting”。允许的阶段：qualified、contacted、lost、nurture。",
             code: "transition_not_allowed",
         });
 
         const english = await PATCH_RELATIONSHIP(
-            req("/api/distribution/relationships/rel-1", "PATCH", { stage: "qualified" }),
+            req("/api/distribution/relationships/rel-1", "PATCH", { stage: "meeting" }),
             { params: Promise.resolve({ id: "rel-1" }) }
         );
         expect((await english.json()).error).toBe(
-            'Cannot move from "candidate" to "qualified". Allowed: researched, contacted, declined, dormant.'
+            'Cannot move from "lead" to "meeting". Allowed: qualified, contacted, lost, nurture.'
         );
     });
 
@@ -375,7 +405,7 @@ describe("in the reader's language", () => {
 });
 
 describe("outreach — the worst-failure check", () => {
-    const relationship = (id: string, orgId: string, stage = "researched") => ({
+    const relationship = (id: string, orgId: string, stage = "lead") => ({
         id,
         programId: "prog-1",
         orgId,
@@ -384,11 +414,18 @@ describe("outreach — the worst-failure check", () => {
         territory: { country: "DE" },
         dossier: {
             summary: "s",
-            contactChannels: [
-                { channel: "email", value: `import@${orgId}.example`, evidenceIds: [1] },
-            ],
+            contactChannels: [{ channel: "email", value: `import@${orgId}`, evidenceIds: [1] }],
         },
     });
+    beforeEach(() => {
+        // The address is quoted on the organisation's own page (G9), and no
+        // other campaign holds it yet (G14).
+        mockDb.listEvidenceByIds.mockImplementation(async () => [
+            { id: 1, orgId: currentOrg, quote: `Write to import@${currentOrg}` },
+        ]);
+        mockEmailsInOtherCampaigns.mockResolvedValue(new Map());
+    });
+    let currentOrg = "";
 
     it("never hands an excluded (existing) partner to the email vertical, and drafts for the rest", async () => {
         mockDb.getProgram.mockResolvedValue(program);
@@ -399,15 +436,14 @@ describe("outreach — the worst-failure check", () => {
         mockDb.getRelationship.mockImplementation(async (id: string) => {
             if (id === "rel-existing") return relationship(id, "existing-importer.de");
             if (id === "rel-engaged") return relationship(id, "engaged.example");
-            if (id === "rel-active") return relationship(id, "active.example", "active");
+            if (id === "rel-active") return relationship(id, "active.example", "won");
             if (id === "rel-fresh") return relationship(id, "fresh.example");
             return null;
         });
-        mockDb.getOrg.mockImplementation(async (orgId: string) => ({
-            id: orgId,
-            name: orgId,
-            domain: orgId,
-        }));
+        mockDb.getOrg.mockImplementation(async (orgId: string) => {
+            currentOrg = orgId;
+            return { id: orgId, name: orgId, domain: orgId };
+        });
         mockPrepareEmailCampaign.mockResolvedValue({
             campaign: { id: 77, status: "pending_approval" },
         });
@@ -442,7 +478,7 @@ describe("outreach — the worst-failure check", () => {
         const call = mockPrepareEmailCampaign.mock.calls[0]![0] as {
             recipients: Array<{ email: string }>;
         };
-        expect(call.recipients.map(r => r.email)).toEqual(["import@fresh.example.example"]);
+        expect(call.recipients.map(r => r.email)).toEqual(["import@fresh.example"]);
         expect(call.recipients.some(r => r.email.includes("existing-importer"))).toBe(false);
     });
 

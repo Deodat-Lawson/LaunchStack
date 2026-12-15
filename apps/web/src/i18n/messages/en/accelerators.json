@@ -105,7 +105,7 @@
     }
   },
   "scoring": {
-    "button": "Score {count, plural, one {# Program} other {# Programs}} · {credits} credits",
+    "button": "Score {count, plural, one {# Program} other {# Programs}}",
     "scoring": "Scoring Programs…",
     "title": "Choose what to score",
     "hint": "Compares the chosen Programs with the current company profile. Other Programs keep their saved results. A fit score is not a probability of acceptance.",
@@ -113,40 +113,71 @@
     "scopeTopCount": "Number of top Programs to score",
     "ofVisible": "of {count, number} shown",
     "scopeFiltered": "All {count, plural, one {# filtered Program} other {# filtered Programs}}",
-    "estimate": "{count, plural, one {# Program} other {# Programs}} × {rate} credits = {credits} credits",
-    "estimateHint": "Credits are debited only for Programs that get scored. A failed run costs nothing.",
+    "count": "{count, plural, one {# Program} other {# Programs}} will be scored.",
+    "backgroundHint": "Scoring runs in the background, a batch of Programs at a time; you can leave this page. Programs that cannot be scored keep their previous results.",
     "capped": "One run scores at most {max, number} Programs.",
     "nothingSelected": "No Programs match the current filters.",
     "start": "Start scoring {count, plural, one {# Program} other {# Programs}}",
     "rescore": "Re-score current results",
-    "rescoreHint": "When off, chosen Programs whose saved result is still current are skipped and not charged.",
+    "rescoreHint": "When off, chosen Programs whose saved result is still current are skipped.",
     "skippedCurrent": "{count, plural, one {# chosen Program is} other {# chosen Programs are}} already scored and current and will be skipped.",
     "allCurrent": "All {count, plural, one {# chosen Program is} other {# chosen Programs are}} already scored and current. Turn on re-scoring to score {count, plural, one {it} other {them}} again.",
     "allCurrentShort": "All {count, number} scored and current",
     "running": "A scoring run is already in progress.",
     "summary": "Scored {scored, plural, one {# Program} other {# Programs}}.",
     "notAssessed": "{count, plural, one {# Program} other {# Programs}} could not be assessed; {count, plural, one {its} other {their}} previous results were kept.",
+    "unscored": "{count, plural, one {# Program was} other {# Programs were}} not scored because {count, plural, one {its batch} other {their batches}} failed; previous results were kept.",
     "portfolioMatches": "Closest past companies",
     "similarity": "{percent} similar",
-    "scoreOne": "Score this Program · {credits} credits",
-    "updateOne": "Update score · {credits} credits",
-    "rescoreOne": "Score again · {credits} credits",
+    "scoreOne": "Score this Program",
+    "updateOne": "Update score",
+    "rescoreOne": "Score again",
     "scoringOne": "Scoring this Program…"
   },
   "run": {
-    "programs": "Scoring Programs",
+    "programs": "Scoring {count, plural, one {# Program} other {# Programs}}",
     "queued": "Queued",
-    "running": "Running",
+    "running": "Scoring",
     "completed": "Completed",
+    "partial": "Completed with gaps",
     "failed": "Failed",
-    "generate": "Comparing Programs with company evidence",
-    "save": "Saving fit results",
-    "credits": "{credits} credits used",
+    "cancelled": "Cancelled",
+    "saved": "{count, number} / {total, number} scored",
+    "notScored": "Not scored",
+    "progress": "{done, number} of {total, plural, one {# Program} other {# Programs}} done",
+    "scoring": "Scoring now",
+    "not_assessed": "Could not be assessed",
+    "scoreUnavailable": "Score unavailable",
+    "count": "{done, number} / {total, number} done",
+    "details": "Details",
+    "hide": "Hide",
+    "gapCount": "{count, plural, one {# gap} other {# gaps}}",
+    "search": "Search programs",
+    "filter": "Filter by scoring status",
+    "scored": "Scored",
+    "gaps": "Gaps",
+    "failure": {
+      "accessRevoked": "Scoring stopped: the person who started it can no longer edit company documents. Results saved before then were kept.",
+      "profileRequired": "Scoring stopped: build the company profile before scoring Programs.",
+      "invalidPrograms": "Scoring stopped: a chosen Program is no longer in the catalogue. Choose again and retry.",
+      "nothingScored": "No chosen Program could be scored. Previous results were kept.",
+      "providerUnavailable": "The grading model could not be reached, so no Program was scored. Previous results were kept; try again later.",
+      "cancelled": "Scoring was cancelled. Results saved before then were kept.",
+      "generic": "Scoring failed. Results saved before then were kept; try again.",
+      "neverStarted": "Scoring never started: no worker picked it up in time. Nothing was charged; try again, and if it happens again ask an admin to check the background worker.",
+      "timedOut": "Scoring ran out of time. Results saved before then were kept; try again with fewer Programs.",
+      "modelUnavailable": "Scoring could not use an AI model: you may have reached your AI allowance, or the workspace's model is unavailable. Results saved before then were kept.",
+      "outputInvalid": "Scoring stopped: the AI model's answer could not be used. Results saved before then were kept; try again.",
+      "workerUnreachable": "Scoring stopped: the background worker stayed unavailable. Results saved before then were kept; try again, and if it happens again ask an admin to check the worker.",
+      "attemptsExhausted": "Scoring stopped after several failed attempts. Results saved before then were kept; try again later."
+    },
     "pollFailed": "Could not refresh scoring progress. The run may still be in progress.",
     "resume": "Refresh run status",
-    "waiting": "Waiting",
-    "done": "Done",
-    "skipped": "Skipped"
+    "dismiss": "Dismiss",
+    "cancel": "Cancel run",
+    "cancelling": "Cancelling…",
+    "cancelFailed": "Could not cancel the run. Refresh and try again.",
+    "queuedHint": "Waiting for a worker to start this run. If it has not started within 20 minutes it ends on its own and you can score again."
   },
   "similar": {
     "realData": "Real YC data",
@@ -186,7 +217,8 @@
     "eligibility": {
       "eligible": "No known eligibility problems",
       "unknown": "Eligibility not confirmed",
-      "ineligible": "Not eligible"
+      "ineligible": "Not eligible",
+      "unconfirmedIneligible": "The assessment called this Program ineligible without citing a published requirement the company fails, so eligibility is treated as unknown."
     },
     "names": {
       "sector": "Sector and technology",
@@ -284,8 +316,39 @@
     "aiMatchHint": "These use the saved fit from Score Programs.",
     "priorityChip": "{priority} priority",
     "removeFilter": "Remove filter: {filter}",
-    "knownFor": "Known for {count, number} of {total, number}",
-    "filters": "Filters"
+    "filters": "Filters",
+    "filtersTitle": "Filters",
+    "filtersDescription": "Narrow the list of Programs.",
+    "groups": {
+      "program": "Program",
+      "more": "More filters",
+      "tracking": "Your tracker",
+      "fit": "Saved fit"
+    },
+    "showResults": "{count, plural, =0 {No Programs} one {Show # Program} other {Show # Programs}}",
+    "clearAll": "Clear all"
+  },
+  "selection": {
+    "select": "Select",
+    "done": "Done",
+    "selectPage": "Select all on this page",
+    "selectProgram": "Select {name}",
+    "barLabel": "Selected Programs",
+    "hint": "Tick Programs on any page. Your picks stay as you page and filter.",
+    "count": "{count, plural, one {# Program} other {# Programs}} selected",
+    "clear": "Clear",
+    "rescore": "Re-score {count, plural, one {# Program} other {# Programs}}"
+  },
+  "pagination": {
+    "label": "Program pages",
+    "previous": "Previous",
+    "next": "Next",
+    "previousLabel": "Go to the previous page",
+    "nextLabel": "Go to the next page",
+    "pageLabel": "Page {page, number}",
+    "morePages": "More pages",
+    "showMore": "Show {count, number} more",
+    "range": "{from, number}–{to, number} of {total, number}"
   },
   "tracker": {
     "panelTitle": "Your application",
@@ -394,14 +457,16 @@
     }
   },
   "errors": {
-    "runInProgress": "A company run is already starting or running. Wait for it to finish before scoring Programs.",
+    "runInProgress": "A scoring run is already starting or running. Wait for it to finish before scoring Programs.",
     "noAccess": "Accelerators is available to active company members who can read company documents.",
     "profileRequired": "Build the company profile before scoring Programs.",
     "notFound": "This Program or scoring run was not found.",
     "conflict": "The saved data changed. Refresh and try again.",
     "invalid": "The scoring request is not valid.",
-    "credits": "There are not enough credits to score these Programs.",
-    "internal": "Could not complete the request."
+    "internal": "Could not complete the request.",
+    "allCurrent": "Every chosen Program already has a current result. Turn on re-scoring to score them again.",
+    "catalogueEmpty": "There are no Programs to score yet.",
+    "invalidPrograms": "A chosen Program is no longer in the catalogue, or too many were chosen. Choose again and retry."
   },
   "intro": {
     "show": "About Accelerators",
@@ -421,7 +486,7 @@
       },
       "score": {
         "title": "Score what's left",
-        "body": "Press Score to grade each program against your profile in seven areas. {credits, plural, one {# credit} other {# credits}} a program, only when you ask."
+        "body": "Press Score to grade each program against your profile in seven areas. Scoring runs in the background, and only when you ask."
       },
       "track": {
         "title": "Track the ones worth it",

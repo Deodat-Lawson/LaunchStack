@@ -9,8 +9,6 @@ import type {
 } from "@launchstack/pipelines/accelerators";
 import type { HomeResponse, ProgramView, RunView } from "@launchstack/pipelines/accelerators/types";
 
-import type { Copy } from "~/i18n/copy";
-
 import type { ProgramDetailsMap } from "./_lib/details";
 
 export type {
@@ -18,6 +16,7 @@ export type {
     HomeResponse,
     ProgramCycle,
     ProgramView,
+    RunProgramProgress,
     SourcedNarrative,
 } from "@launchstack/pipelines/accelerators/types";
 export type {
@@ -33,9 +32,15 @@ export type {
     UpdateTrackerOpportunity,
 } from "@launchstack/pipelines/accelerators";
 
-export type AcceleratorRunView = RunView & { errorCopy?: Copy };
-/** Public, sourced dossier facts alongside company-specific fit results. */
-export type AcceleratorsHome = HomeResponse & { details: ProgramDetailsMap };
+export type AcceleratorRunView = RunView;
+/**
+ * Public, sourced dossier facts alongside company-specific fit results, and the
+ * company's scoring run that has not ended (whoever started it, from wherever).
+ */
+export type AcceleratorsHome = HomeResponse & {
+    details: ProgramDetailsMap;
+    activeRun: AcceleratorRunView | null;
+};
 export class AcceleratorsApiError extends Error {
     constructor(
         message: string,
@@ -91,8 +96,15 @@ export const acceleratorsApi = {
             method: "POST",
             body: JSON.stringify({ programIds, rescore }),
         }),
-    run: (id: string) =>
-        call<{ run: AcceleratorRunView }>(`/api/accelerators/runs/${encodeURIComponent(id)}`),
+    cancelRun: (id: string) =>
+        call<{ run: AcceleratorRunView }>(
+            `/api/accelerators/runs/${encodeURIComponent(id)}/cancel`,
+            { method: "POST" }
+        ),
+    run: (id: string, signal?: AbortSignal) =>
+        call<{ run: AcceleratorRunView }>(`/api/accelerators/runs/${encodeURIComponent(id)}`, {
+            signal,
+        }),
     similar: (id: string) =>
         call<{ similar: SimilarCompaniesView }>(
             `/api/accelerators/programs/${encodeURIComponent(id)}/similar`

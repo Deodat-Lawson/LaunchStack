@@ -16,6 +16,10 @@ import { SCENARIO_LIMITS } from "~/lib/scenarios/types";
 import { makeWorkspaceContext } from "../helpers/workspace-context";
 
 const mockRequireWorkspaceContext = jest.fn<Promise<WorkspaceContextResult>, []>();
+// The AI-allowance gate reads the meter; these tests don't model limits.
+jest.mock("~/server/ai-usage/refusal", () => ({
+    assertWithinAiAllowance: jest.fn(async () => undefined),
+}));
 jest.mock("~/lib/require-workspace-context", () =>
     jest
         .requireActual<
@@ -69,6 +73,11 @@ jest.mock("~/server/profile/store", () => ({
 jest.mock("~/lib/credits", () => ({ getBalance: jest.fn(), debitTokens: jest.fn() }));
 jest.mock("~/server/deployment", () => ({ isMeteringEnforced: jest.fn(() => false) }));
 jest.mock("~/server/db", () => ({ db: {} }));
+// Prospects and post comments are Growth's, a beta app.
+const mockBetaAppsOn = jest.fn();
+jest.mock("~/server/beta-apps", () => ({
+    betaAppsOn: (...args: unknown[]) => mockBetaAppsOn(...args),
+}));
 jest.mock("~/server/workspace-models/scope", () => ({
     withWorkspaceChatModels: jest.fn((_companyId: unknown, _feature: unknown, fn: () => unknown) =>
         fn()
@@ -208,6 +217,14 @@ function run(overrides: Partial<ScenarioRunRecord> = {}): ScenarioRunRecord {
         startedAt: null,
         finishedAt: null,
         eventsClosedAt: null,
+        contractVersion: 1,
+        requestSpecId: null,
+        worldSpecId: null,
+        generation: 1,
+        leaseOwner: null,
+        leaseEpoch: 0,
+        contextMode: null,
+        flags: null,
         ...overrides,
     };
 }
@@ -374,6 +391,30 @@ describe("starting a run", () => {
         expect(mockExecutor.dispatchRun).toHaveBeenCalled();
     });
 
+    it.each([
+        [true, true],
+        [false, false],
+    ])(
+        "reads prospects either way and post comments only while beta apps are on (on: %s)",
+        async (on, kept) => {
+            mockBetaAppsOn.mockResolvedValue(on);
+            mockEvidence.visibleDocumentIds.mockResolvedValue(new Set());
+            await createScenario(as("creator"), {
+                subject: "We raise prices.",
+                sources: {
+                    documentIds: [],
+                    searchFiles: false,
+                    prospects: true,
+                    brandComments: true,
+                    companyProfile: false,
+                    notes: "",
+                },
+            });
+            const input = mockDb.createScenarioRun.mock.calls[0]![0];
+            expect(input.sources).toMatchObject({ prospects: true, brandComments: kept });
+        }
+    );
+
     it("refuses with 402 when metering is enforced and the balance is short", async () => {
         mockMetering.isMeteringEnforced.mockReturnValue(true);
         mockCredits.getBalance.mockResolvedValue(10);
@@ -454,7 +495,11 @@ describe("interviews", () => {
         const { withWorkspaceChatModels } = jest.requireMock<{
             withWorkspaceChatModels: jest.Mock;
         }>("~/server/workspace-models/scope");
-        expect(withWorkspaceChatModels).toHaveBeenCalledWith(5n, "scenarios", expect.any(Function));
+        expect(withWorkspaceChatModels).toHaveBeenCalledWith(
+            5n,
+            { feature: "scenarios", userId: "creator" },
+            expect.any(Function)
+        );
     });
 });
 

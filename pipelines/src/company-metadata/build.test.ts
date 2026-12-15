@@ -31,6 +31,12 @@ const store = vi.hoisted(() => ({
     rows: new Map<number, Record<string, unknown>>(),
     profile: null as null | { metadata: unknown; buildStatus: string; builtAt: Date | null },
     history: [] as unknown[],
+    /** Every chunk text load, as "document:version". */
+    chunkLoads: [] as string[],
+    /** True while a save holds the profile row lock. */
+    locked: false,
+    /** When set, marking a build fails with it. */
+    markFails: null as Error | null,
 }));
 
 vi.mock("@launchstack/tools/company-context", () => ({ getCompanyIdentity: vi.fn() }));
@@ -38,12 +44,35 @@ vi.mock("@launchstack/tools/company-context", () => ({ getCompanyIdentity: vi.fn
 vi.mock("./db", () => {
     const counted = (row: { override?: string | null; role?: string | null }) =>
         row.override ? row.override === "about_us" : row.role === "about_us";
+    const docs = () => [...store.docs.values()] as Doc[];
     return {
         isCounted: counted,
-        listWorkspaceDocuments: async () => [...store.docs.values()],
+        listDocumentSources: async () =>
+            docs().map(d => ({
+                id: d.id,
+                title: d.title,
+                folder: d.folder,
+                currentVersionId: d.currentVersionId,
+                source: store.rows.get(d.id) ?? null,
+            })),
+        listSourceStates: async (_c: bigint, documentId?: number) =>
+            docs()
+                .filter(d => documentId === undefined || d.id === documentId)
+                .sort((a, b) => a.id - b.id)
+                .map(d => ({
+                    id: d.id,
+                    currentVersionId: d.currentVersionId,
+                    row: store.rows.get(d.id) ?? null,
+                    chunkCount:
+                        d.currentVersionId === null
+                            ? 0
+                            : (store.chunks.get(`${d.id}:${d.currentVersionId}`) ?? []).length,
+                })),
         getWorkspaceDocument: async (_c: bigint, id: number) => store.docs.get(id) ?? null,
-        loadVersionChunks: async (id: number, version: number) =>
-            store.chunks.get(`${id}:${version}`) ?? [],
+        loadVersionChunks: async (id: number, version: number) => {
+            store.chunkLoads.push(`${id}:${version}`);
+            return store.chunks.get(`${id}:${version}`) ?? [];
+        },
         getSourceRow: async (_c: bigint, id: number) => store.rows.get(id) ?? null,
         upsertSourceRow: async (companyId: bigint, id: number, values: Record<string, unknown>) => {
             const row = {
@@ -95,9 +124,8 @@ vi.mock("./db", () => {
                     r.readAt instanceof Date &&
                     Date.now() - r.readAt.getTime() < 15 * 60 * 1000
             ).length,
-        listSourceRows: async () =>
-            [...store.rows.values()].filter(r => store.docs.has(Number(r.documentId))),
         startBuild: async () => {
+            if (store.markFails) throw store.markFails;
             const at = new Date();
             store.profile = {
                 metadata: store.profile?.metadata ?? null,
@@ -107,6 +135,7 @@ vi.mock("./db", () => {
             return at;
         },
         startBuildIfIdle: async () => {
+            if (store.markFails) throw store.markFails;
             if (store.profile?.buildStatus === "building") return null;
             store.profile = {
                 metadata: store.profile?.metadata ?? null,
@@ -132,7 +161,10 @@ vi.mock("./db", () => {
                 tx: unknown
             ) => Promise<{ metadata: unknown; diff: MetadataDiff } | null>
         ) => {
-            const result = await finish(store.profile?.metadata ?? null, "tx");
+            store.locked = true;
+            const result = await finish(store.profile?.metadata ?? null, "tx").finally(() => {
+                store.locked = false;
+            });
             if (!result) return null;
             store.profile = {
                 buildStatus: store.profile?.buildStatus ?? "idle",
@@ -240,11 +272,15 @@ function factsFor(prompt: string) {
     return { facts };
 }
 
-const calls: Array<{ schemaName: string; prompt: string }> = [];
+const calls: Array<{ schemaName: string; prompt: string; underLock?: boolean }> = [];
 /** Milliseconds the next summary call waits — to make one build finish after another. */
 const slowSummaries: number[] = [];
 const generate = vi.fn(async (input: { prompt: string; schemaName?: string }) => {
-    calls.push({ schemaName: input.schemaName ?? "", prompt: input.prompt });
+    calls.push({
+        schemaName: input.schemaName ?? "",
+        prompt: input.prompt,
+        underLock: store.locked,
+    });
     if (input.schemaName === "company_profile_summary") {
         const wait = slowSummaries.shift();
         if (wait) await new Promise(r => setTimeout(r, wait));
@@ -293,6 +329,9 @@ beforeEach(() => {
     store.rows.clear();
     store.profile = null;
     store.history.length = 0;
+    store.chunkLoads.length = 0;
+    store.locked = false;
+    store.markFails = null;
     calls.length = 0;
     slowSummaries.length = 0;
     store.docs.set(1, doc(1, "Acme deck.pdf", 11));
@@ -603,5 +642,151 @@ describe("a file still being ingested", () => {
         } as Doc);
         await refreshForDocument(C, 5, ports);
         expect(row(5)).toMatchObject({ status: "done", role: "no_content" });
+    });
+});
+
+const REWRITTEN_DECK =
+    "Rewritten deck. Acme Robotics builds warehouse robots. We moved our headquarters to Austin, TX. Our robots now serve regional grocers in Texas and Oklahoma.";
+
+describe("only a source that changed is loaded and read", () => {
+    const rebuilt = async (options: { force?: boolean } = {}) => {
+        store.chunkLoads.length = 0;
+        return rebuildProfile(C, ports, { changedBy: "u1", ...options });
+    };
+
+    it("a Rebuild with nothing changed loads no text and calls no model", async () => {
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        const before = calls.length;
+        const rows = [1, 2, 3].map(id => structuredClone(row(id)));
+        const result = await rebuilt();
+        expect(store.chunkLoads).toEqual([]);
+        expect(calls.length).toBe(before);
+        expect(result).toMatchObject({ sources: 3, failed: 0 });
+        expect([1, 2, 3].map(row)).toEqual(rows);
+        expect(store.profile?.buildStatus).toBe("idle");
+    });
+
+    it("a refresh for a source already read loads no text, and readSource hands back its row", async () => {
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        store.chunkLoads.length = 0;
+        const before = calls.length;
+        await refreshForDocument(C, 1, ports);
+        expect(await readSource(C, 1, ports)).toEqual(row(1));
+        expect(store.chunkLoads).toEqual([]);
+        expect(calls.length).toBe(before);
+        expect(await readSource(C, 99, ports)).toBeNull();
+    });
+
+    it("a Rebuild reads a source whose version changed — and only that one", async () => {
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        store.docs.set(1, doc(1, "Acme deck.pdf", 12));
+        store.chunks.set("1:12", [chunk(102, REWRITTEN_DECK, "Acme deck.pdf")]);
+        await rebuilt();
+        expect(store.chunkLoads).toEqual(["1:12"]);
+        expect(row(1)).toMatchObject({ versionId: 12n, status: "done" });
+        expect(metadata().company.headquarters?.value).toBe("Austin, TX");
+    });
+
+    it("a Rebuild reads a source again when its version has more chunks than were read", async () => {
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        store.chunks.set("2:21", [
+            ...store.chunks.get("2:21")!,
+            chunk(202, `${PAPER} Appendix: further results.`, "2312.06648v3.pdf"),
+        ]);
+        await rebuilt();
+        expect(store.chunkLoads).toEqual(["2:21"]);
+        expect(row(2).passages?.total).toBe(2);
+    });
+
+    it("a Rebuild retries a source whose read failed, and counts it while it fails", async () => {
+        generate.mockImplementationOnce(async input => {
+            calls.push({ schemaName: input.schemaName ?? "", prompt: input.prompt });
+            throw new Error("provider down");
+        });
+        const first = await rebuildProfile(C, ports, { changedBy: "u1" });
+        expect(first.failed).toBe(1);
+        const failed = [1, 2, 3].find(id => row(id).status === "failed")!;
+        const second = await rebuilt();
+        expect(second.failed).toBe(0);
+        expect(store.chunkLoads).toEqual([
+            `${failed}:${(store.docs.get(failed) as Doc).currentVersionId}`,
+        ]);
+        expect(row(failed).status).toBe("done");
+    });
+
+    it("a source a person counts is read for facts by the next Rebuild", async () => {
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        await recordOverride(C, 2, "about_us", "u1");
+        await rebuilt();
+        expect(store.chunkLoads).toEqual(["2:21"]);
+        expect(extractionPrompts().some(p => p.includes("Dense X Retrieval"))).toBe(true);
+        expect(row(2).facts).not.toBeNull();
+    });
+
+    it("a forced Rebuild loads and reads every source", async () => {
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        const roles = calls.filter(c => c.schemaName === "source_role").length;
+        await rebuilt({ force: true });
+        expect([...store.chunkLoads].sort()).toEqual(["1:11", "2:21", "3:31"]);
+        expect(calls.filter(c => c.schemaName === "source_role").length).toBeGreaterThan(roles);
+    });
+});
+
+describe("the summary and the row lock", () => {
+    const summaries = () => calls.filter(c => c.schemaName === "company_profile_summary");
+
+    it("is written outside the lock, rewritten only when the facts change, and kept otherwise", async () => {
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        expect(summaries()).toHaveLength(1);
+        const hash = metadata().provenance.facts_hash;
+
+        await refreshForDocument(C, 1, ports); // nothing changed: the summary is kept
+        expect(summaries()).toHaveLength(1);
+        expect(metadata().provenance.facts_hash).toBe(hash);
+        expect(metadata().profile?.summary?.value).toBe("Acme Robotics builds warehouse robots.");
+
+        store.docs.set(1, doc(1, "Acme deck.pdf", 12));
+        store.chunks.set("1:12", [chunk(102, REWRITTEN_DECK, "Acme deck.pdf")]);
+        await refreshForDocument(C, 1, ports); // the facts changed: rewritten
+        expect(summaries()).toHaveLength(2);
+        expect(metadata().provenance.facts_hash).not.toBe(hash);
+        expect(calls.some(c => c.underLock)).toBe(false);
+        expect(store.profile?.buildStatus).toBe("idle");
+    });
+
+    it("keeps a person's edit to the summary when nothing else changed", async () => {
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        const edited = structuredClone(metadata());
+        applyFactEdit(edited, { path: "profile.summary", value: "We build robots." });
+        store.profile = { ...store.profile!, metadata: edited };
+        await rebuildProfile(C, ports, { changedBy: "u1" });
+        expect(metadata().profile?.summary).toMatchObject({
+            value: "We build robots.",
+            priority: "manual_override",
+        });
+        expect(summaries()).toHaveLength(1);
+    });
+});
+
+describe("a build that cannot start or cannot read who the organisation is", () => {
+    it("a Rebuild whose identity read fails is marked failed and reads nothing", async () => {
+        const broken = { ...ports, identity: () => Promise.reject(new Error("database gone")) };
+        await expect(rebuildProfile(C, broken, { changedBy: "u1" })).rejects.toThrow(
+            "database gone"
+        );
+        expect(store.profile?.buildStatus).toBe("failed");
+        expect(store.chunkLoads).toEqual([]);
+        expect(store.rows.size).toBe(0);
+    });
+
+    it("a refresh that cannot mark the build reports that, not the identity read failing too", async () => {
+        store.markFails = new Error("status write failed");
+        const broken = { ...ports, identity: () => Promise.reject(new Error("database gone")) };
+        await expect(refreshForDocument(C, 1, broken)).rejects.toThrow("status write failed");
+        await expect(rebuildProfile(C, broken, { changedBy: "u1" })).rejects.toThrow(
+            "status write failed"
+        );
+        expect(store.rows.size).toBe(0);
+        expect(store.profile).toBeNull();
     });
 });

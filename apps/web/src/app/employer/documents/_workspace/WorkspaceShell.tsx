@@ -15,9 +15,12 @@ import { PanelLeftOpen } from "lucide-react";
 import { useAuth, useUser } from "~/lib/auth-client";
 import { firstFilled } from "~/lib/profile/resolve";
 import { useMyProfile } from "~/lib/profile/use-my-profile";
+import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
 import { useRegisterActions } from "~/components/context-menu";
+import { useFeedback } from "~/components/feedback/FeedbackProvider";
+import { feedbackReportHref } from "~/lib/feedback/contract";
 import {
     APP_TARGET_KIND,
     SELECTION_TARGET_KIND,
@@ -57,6 +60,9 @@ import { useChatRuntime } from "./useChatRuntime";
 import { backupChatEdit, removeChatEditBackup } from "./chatEditBackup";
 import { ChatQueue } from "./ChatQueue";
 import { ShareDialog, type ShareTarget } from "./access/ShareDialog";
+import { useDirectoryWorkspace } from "./access/principalDirectory";
+import { useShareStateWorkspace } from "./access/shareStateCache";
+import { useRowShare } from "./access/useRowShare";
 import { moveOutcomeMessage } from "./railSections";
 import type { TeamTarget } from "./team/types";
 import { useAgents } from "./collab/useMeetings";
@@ -96,6 +102,7 @@ import {
 } from "./paneLayout";
 import * as sourceApi from "./sourceApi";
 import { sourceApiErrorMessage } from "./sourceApi";
+import { useStudioAccess } from "./studioAccess";
 import {
     SOURCE_META,
     demotedFeatureHref,
@@ -108,8 +115,25 @@ import {
     useStudioText,
     type WorkspaceTranslator,
 } from "./types";
-import { TOOL_ALIASES, toolTargetFromHref } from "~/lib/tool-app/locations";
+import { TOOL_ALIASES, movedToolScreen, toolTargetFromHref } from "~/lib/tool-app/locations";
+import { putHandoff } from "~/lib/tool-app/handoff";
+import {
+    SEGMENT_DRAFT_TOOL_ID,
+    canMakeSegmentsFrom,
+    segmentDraftFromThread,
+    segmentDraftLocation,
+} from "./segmentDraft";
+import { WORKSPACE_TOOL_ID, settingsDestination, workspaceHref } from "~/lib/settings/surfaces";
 import { useWorkspaceData } from "./useWorkspaceData";
+import { hasUnsavedEdits } from "./unsavedEdits";
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { refreshProcessingQueue, useProcessingQueue } from "./processing/queueStore";
+import {
+    hasUnfinishedLocalTasks,
+    onLocalTaskHandedOff,
+    useLocalTasks,
+} from "./processing/uploadTasks";
+import { queueBadge } from "./processing/viewModel";
 import type {
     PassageSelection,
     CitationHighlight,
@@ -137,14 +161,12 @@ const LEGACY_VIEW_REDIRECTS: Record<string, string> = {
     "with-ai-qa": "/employer/documents",
     "with-ai-qa-history": "/employer/documents",
     "predictive-analysis": "/employer/documents?feature=audit",
-    generator: "/employer/documents?feature=draft",
-    rewrite: "/employer/documents?feature=rewrite",
     upload: "/employer/documents?add=1",
     dashboard: "/employer/home",
-    analytics: "/employer/documents?feature=analytics",
-    employees: "/employer/settings#people",
+    analytics: "/employer/documents?feature=usage",
+    employees: workspaceHref("people"),
     settings: "/employer/settings",
-    metadata: "/employer/documents?feature=metadata",
+    metadata: workspaceHref("company"),
     "marketing-pipeline": "/employer/documents?feature=growth&at=%2Fbrand%2Fcampaigns",
     "repo-explainer": "/employer/tools/repo-explainer",
     distribution: "/employer/documents?feature=growth&at=%2Fprospects",
@@ -167,22 +189,35 @@ const LAUNCHER_APPS = ["chat", "knowledge", "meetings"] as const;
  * nobody is looking at. Once shown, a tool stays mounted like any tab.
  */
 const MOUNT_ON_FIRST_SHOW = new Set([
+    "workspace",
+    "usage",
     "growth",
     "proposals",
     "vantage",
     "scenarios",
+    "extract",
     "investors",
-    "draft",
-    "rewrite",
 ]);
 
 /**
- * Tabs a saved layout may bring back. The mindmap editor is left behind: it
- * edits one map, and which map is not part of the layout.
+ * Tabs a saved layout may bring back. Whether a map's tab was in its editor
+ * is not part of the layout: it comes back as the preview.
  */
 function isRestorableTab(id: string): boolean {
-    if (id === "mindmap") return false;
     return id.startsWith(SOURCE_TAB_PREFIX) || Boolean(resolveStudioFeature(id));
+}
+
+/**
+ * Change the workspace's own params (`?source=`, `&edit=1`) without a
+ * navigation. `router.push` would ask the server for the page again — through
+ * the auth middleware — and nothing on screen moves until it answers, so Edit
+ * and Back sat dead for as long as that took. The App Router picks up native
+ * history calls: `useSearchParams` follows, and the back button restores the
+ * entry without a request.
+ */
+function setWorkspaceUrl(href: string, mode: "push" | "replace"): void {
+    if (mode === "push") window.history.pushState(null, "", href);
+    else window.history.replaceState(null, "", href);
 }
 
 /**
@@ -197,10 +232,21 @@ const RETIRED_FEATURE_HREFS: Record<string, string> = {
 };
 
 /**
- * Points the Settings hub at a section. The hub follows the hash, mounted or
- * not. Setting the hash it already has fires no `hashchange`, so announce it
- * instead: picking a section again, after moving to another inside the hub,
- * would otherwise leave the hub where it was.
+ * Apps folded into another app: an old `?feature=` link, a shortcut or a
+ * palette row for one opens the app it became. The Processing queue is the
+ * "In progress" section at the top of Knowledge (November 2026).
+ */
+const MERGED_FEATURE_IDS: Record<string, string> = {
+    processing: "knowledge",
+};
+
+/**
+ * Points the Settings hub at one of its sections. The hub follows the hash,
+ * mounted or not. Setting the hash it already has fires no `hashchange`, so
+ * announce it instead: picking a section again, after moving to another
+ * inside the hub, would otherwise leave the hub where it was. (A hash that
+ * belongs to the Workspace tab never comes through here; see
+ * `openSettingsPlace`.)
  */
 function showSettingsSection(section: string) {
     if (!section) return;
@@ -221,6 +267,7 @@ export function WorkspaceShell() {
     const router = useRouter();
     const t = useTranslations("workspace");
     const tc = useTranslations("common");
+    const tEditor = useTranslations("viewers.fileEditor");
     const studio = useStudioText();
     const tSourceTypes = useTranslations("sources.sourceTypes");
     const tAudience = useTranslations("sources.audience");
@@ -237,6 +284,8 @@ export function WorkspaceShell() {
     const { isLoaded, isSignedIn, userId, signOut } = useAuth();
     const { user } = useUser();
     const { data: myProfile } = useMyProfile();
+    useDirectoryWorkspace(myProfile?.workspace?.id);
+    useShareStateWorkspace(myProfile?.workspace?.id);
 
     // Legacy `?view=X` URLs redirect to their new destinations. Any other params
     // (docId, versionId, prompt, etc.) are carried across so deep links survive.
@@ -273,10 +322,14 @@ export function WorkspaceShell() {
         permissionsLoaded,
         permissionsError,
         refresh,
+        patchAccess,
+        refreshMindmapsIn,
         // The URL names a source; until the list has loaded, an id that is not
         // in it yet is "not loaded", not "gone".
         loading: sourcesLoading,
     } = useWorkspaceData(userId ?? null);
+    // `can` and, for an app still being built, the workspace's beta switch.
+    const { canOpen, betaLoaded, betaFailed, closedByBeta } = useStudioAccess();
 
     const [selected, setSelected] = useState<string[]>([]);
     const [thread, setThread] = useState<ThreadMessage[]>([]);
@@ -323,13 +376,19 @@ export function WorkspaceShell() {
      * `?source=<id>` is a way in, not where an open source lives: a deep link,
      * a citation from another app, a shared present link. It opens the source
      * as a tab and leaves the URL. The exception is `&edit=1`, which names the
-     * mindmap the Mindmap tab is editing for as long as it is open — pushed,
+     * mindmap whose tab is showing its editor for as long as it does — pushed,
      * so the back button leaves the editor.
      */
     const sourceParam = searchParams.get("source");
     const editParam = searchParams.get("edit") === "1";
     /** `&present=1` opens a mindmap's tab straight into the presenter. */
     const presentParam = searchParams.get("present") === "1";
+    /**
+     * `&find=<passage>&page=<n>` opens the source at a quoted passage, the way
+     * a chat citation does: how a tool (an Extract cell) points at its evidence.
+     */
+    const findParam = searchParams.get("find");
+    const findPageParam = searchParams.get("page");
     /** The mindmap `?source=…&edit=1` names, once the list has resolved it. */
     const [editingSource, setEditingSource] = useState<WorkspaceSource | null>(null);
     const editing = editParam && editingSource !== null;
@@ -347,13 +406,14 @@ export function WorkspaceShell() {
     });
     /**
      * What a source tab opens on, when it was opened for a reason: the cited
-     * passage to find and highlight, or a mindmap's presenter. One at a time —
-     * the latest citation wins.
+     * passage to find and highlight, a mindmap's presenter, or a new file's
+     * editor. One at a time — the latest citation wins.
      */
     const [sourceTabFocus, setSourceTabFocus] = useState<{
         sourceId: string;
         highlight?: CitationHighlight;
         present?: boolean;
+        edit?: boolean;
     } | null>(null);
 
     const sourceUrl = useCallback(
@@ -362,6 +422,8 @@ export function WorkspaceShell() {
             params.delete("source");
             params.delete("edit");
             params.delete("present");
+            params.delete("find");
+            params.delete("page");
             if (id) params.set("source", id);
             if (id && edit) params.set("edit", "1");
             const query = params.toString();
@@ -369,7 +431,7 @@ export function WorkspaceShell() {
         },
         [searchParams]
     );
-    const closeSource = useCallback(() => router.push(sourceUrl(null)), [router, sourceUrl]);
+    const closeSource = useCallback(() => setWorkspaceUrl(sourceUrl(null), "push"), [sourceUrl]);
     const citationNonce = useRef(0);
     const [renameSource, setRenameSource] = useState<WorkspaceSource | null>(null);
     /** What the delete dialog is about: one source from its row, or a multi-selection. */
@@ -381,6 +443,18 @@ export function WorkspaceShell() {
     const [accessTarget, setAccessTarget] = useState<ShareTarget | null>(null);
     /** Bumped when a Share dialog saves, so open views read who can see what again. */
     const [accessVersion, setAccessVersion] = useState(0);
+    /**
+     * Share from the row: the row changes in place; for a folder, its open
+     * views and the maps filed in it read who can see them again.
+     */
+    const shareFromRow = useRowShare({
+        patchAccess,
+        onChanged: target => {
+            if (target.kind !== "folder") return;
+            setAccessVersion(v => v + 1);
+            void refreshMindmapsIn(target.path);
+        },
+    });
     const [studioOpen, setStudioOpen] = useState(false);
     /**
      * Which apps are open, in which pane, and which one each pane shows — and
@@ -432,31 +506,40 @@ export function WorkspaceShell() {
         [layout, closeTabIn]
     );
     /**
-     * The map the Mindmap tab is editing. Held here rather than read off
-     * `?source=&edit=1` because the URL moves on while the tab stays open —
-     * previewing another source must not unmount a live editor.
+     * The map whose tab holds its editor: Edit turns the map's own tab into
+     * the editor rather than opening another. Held here rather than read off
+     * `?source=&edit=1` because the URL moves on while the editor stays
+     * mounted — previewing another source must not unmount a live editor,
+     * and the back button parks it behind the preview (below).
      */
     const [editedMindmapId, setEditedMindmapId] = useState<string | null>(null);
     const editedMindmap = sources.find(source => source.id === editedMindmapId);
-    /** `?source=…&edit=1` opens the map in the Mindmap tab and shows that tab. */
-    useEffect(() => {
-        if (!editing || editingSource?.id !== sourceParam) return;
-        setEditedMindmapId(sourceParam);
-        setActiveFeatureId("mindmap");
-    }, [editing, sourceParam, editingSource?.id, setActiveFeatureId]);
     /**
-     * The editor owns the keyboard only while its column is the focused one.
-     * Visible is not enough: with the map in one column and the chat in
-     * another, both are on screen, and the editor would otherwise eat Delete,
-     * the arrow keys and its single-letter tools while someone types next to
-     * it.
+     * The edited map's tab shows the editor while the URL names it with
+     * `&edit=1`; otherwise the editor is parked, mounted but hidden behind
+     * the map's preview, with its undo history.
      */
-    const mindmapGroupFocused = groupOf(layout, "mindmap")?.id === layout.activeGroupId;
-    const mindmapTabActive =
-        activeFeatureId === "mindmap" && mindmapGroupFocused && Boolean(editedMindmap?.mindmapId);
+    const editorInFront =
+        editing && editingSource?.id === editedMindmapId && Boolean(editedMindmap?.mindmapId);
+    const editorTabId = editedMindmapId ? tabIdOfSource(editedMindmapId) : null;
+    /**
+     * Saves the editor made while parked. Its preview is on screen then, and
+     * reads the row again on each one; in front, nothing shows the row.
+     */
+    const [parkedSaves, setParkedSaves] = useState(0);
+    const editorInFrontRef = useRef(editorInFront);
+    editorInFrontRef.current = editorInFront;
+    /**
+     * The editor owns the keyboard only while its column is the focused one
+     * and its tab is the one shown there. Visible is not enough: with the map
+     * in one column and the chat in another, both are on screen, and the
+     * editor would otherwise eat Delete, the arrow keys and its single-letter
+     * tools while someone types next to it.
+     */
+    const editorHasFocus = editorInFront && activeFeatureId === editorTabId;
     useEffect(() => {
-        editingRef.current = mindmapTabActive;
-    }, [mindmapTabActive]);
+        editingRef.current = editorHasFocus;
+    }, [editorHasFocus]);
 
     /**
      * Open a source the one way sources open: as a tab in the focused pane,
@@ -464,7 +547,10 @@ export function WorkspaceShell() {
      * Already open somewhere, it comes forward there instead of opening twice.
      */
     const openSourceTab = useCallback(
-        (id: string, focus?: { highlight?: CitationHighlight; present?: boolean }) => {
+        (
+            id: string,
+            focus?: { highlight?: CitationHighlight; present?: boolean; edit?: boolean }
+        ) => {
             setSourceTabFocus(prev =>
                 focus ? { sourceId: id, ...focus } : prev?.sourceId === id ? null : prev
             );
@@ -475,16 +561,24 @@ export function WorkspaceShell() {
     /** A source, or with `edit` a mindmap in its editor (which the URL still names). */
     const openSource = useCallback(
         (id: string, edit = false) => {
-            if (edit) router.push(sourceUrl(id, true));
+            if (edit) setWorkspaceUrl(sourceUrl(id, true), "push");
             else openSourceTab(id);
         },
-        [router, sourceUrl, openSourceTab]
+        [sourceUrl, openSourceTab]
     );
+    /** `?source=…&edit=1` opens the map's tab, in its editor. */
+    useEffect(() => {
+        if (!editing || !sourceParam || editingSource?.id !== sourceParam) return;
+        setEditedMindmapId(sourceParam);
+        openSourceTab(sourceParam);
+    }, [editing, sourceParam, editingSource?.id, openSourceTab]);
 
     /**
      * The browser's back button out of the editor's address shows the map's
-     * tab, with the editor kept in its own behind it. Closing the editor, or
-     * its Back button, lets go of the map first — those are not this.
+     * preview in its tab, with the editor parked behind it: a stray back
+     * swipe must not throw the undo history away, and Edit brings it back as
+     * it was. Closing the tab, or the editor's Back button, lets go of the
+     * map first — those are not this.
      */
     const editingIdRef = useRef<string | null>(null);
     useEffect(() => {
@@ -508,7 +602,7 @@ export function WorkspaceShell() {
             if (sourcesLoading) return;
             // The list is loaded and the id is not in it — trashed, or a bad link.
             setEditingSource(null);
-            router.replace(sourceUrl(null));
+            setWorkspaceUrl(sourceUrl(null), "replace");
             return;
         }
         // A draft the caller can only view opens in the viewer instead.
@@ -517,15 +611,30 @@ export function WorkspaceShell() {
             return;
         }
         setEditingSource(null);
-        openSourceTab(found.id, presentParam ? { present: true } : undefined);
-        router.replace(sourceUrl(null));
+        if (presentParam) {
+            openSourceTab(found.id, { present: true });
+        } else if (findParam) {
+            const page = Number.parseInt(findPageParam ?? "", 10);
+            citationNonce.current += 1;
+            openSourceTab(found.id, {
+                highlight: {
+                    text: findParam,
+                    page: Number.isInteger(page) && page > 0 ? page : null,
+                    nonce: citationNonce.current,
+                },
+            });
+        } else {
+            openSourceTab(found.id);
+        }
+        setWorkspaceUrl(sourceUrl(null), "replace");
     }, [
         sourceParam,
         editParam,
         presentParam,
+        findParam,
+        findPageParam,
         sources,
         sourcesLoading,
-        router,
         sourceUrl,
         openSourceTab,
     ]);
@@ -1044,10 +1153,7 @@ export function WorkspaceShell() {
             hydratedSession.current = null;
             setSessionParam(null);
             setActiveFeatureId("chat");
-            if (await saving)
-                toast.success(t("shell.forkSaved"), {
-                    description: t("shell.forkSavedDescription"),
-                });
+            if (await saving) toast.success(t("shell.forkSaved"));
         },
         [setSessionParam, setActiveFeatureId, forkRuntime, thread, t]
     );
@@ -1346,6 +1452,19 @@ export function WorkspaceShell() {
         [refresh, t, tSourceApi]
     );
 
+    const handleReembedSource = useCallback(
+        async (source: WorkspaceSource) => {
+            try {
+                await sourceApi.reembedSource(source);
+                toast.success(t("shell.reembedding"), { description: source.title });
+            } catch (err) {
+                toast.error(sourceApiErrorMessage(err, tSourceApi, t("shell.reembedFailed")));
+            }
+            await refresh();
+        },
+        [refresh, t, tSourceApi]
+    );
+
     const handleMoveToFolder = useCallback(
         async (sourceId: string, folderName: string) => {
             const src = sources.find(s => s.id === sourceId);
@@ -1373,6 +1492,7 @@ export function WorkspaceShell() {
             kind: "folder",
             path: folder.name,
             name: displayFolderPath(folder.name),
+            canManage: folder.access?.canManage,
         });
     }, []);
 
@@ -1382,7 +1502,12 @@ export function WorkspaceShell() {
                 toast.info(t("common.indexingReason"));
                 return;
             }
-            setAccessTarget({ kind: "document", id: source.documentId, name: source.title });
+            setAccessTarget({
+                kind: "document",
+                id: source.documentId,
+                name: source.title,
+                canManage: source.access?.canManage,
+            });
         },
         [t]
     );
@@ -1430,8 +1555,12 @@ export function WorkspaceShell() {
 
     /** The sidebar's inbox bell; the rail itself shows where the item lives. */
     const inboxRail = useMemo(
-        () => ({ onOpenTarget: (target: TeamTarget) => void openTeamTarget(target) }),
-        [openTeamTarget]
+        () => ({
+            onOpenTarget: (target: TeamTarget) => void openTeamTarget(target),
+            // Through the URL, like any tool link: the `?feature=` effect opens the tab there.
+            onOpenFeedback: (reportId: number) => router.push(feedbackReportHref(reportId, "mine")),
+        }),
+        [openTeamTarget, router]
     );
 
     /**
@@ -1623,6 +1752,32 @@ export function WorkspaceShell() {
     const openFeature = useCallback(() => setStudioOpen(true), []);
 
     /**
+     * Where a `/employer/settings#<hash>` link goes inside the workspace:
+     * Settings on one of its own sections, the Workspace tab on the screen a
+     * workspace section moved to (with the row or People tab the hash named
+     * as its `focus`), or Models & usage (Spending for `#usage…`, API keys
+     * for `#byok`, Models for `#models`). Never a page leave.
+     */
+    const openSettingsPlace = useCallback(
+        (hash: string) => {
+            const destination = settingsDestination(hash);
+            if (destination?.kind === "workspace") {
+                requestToolLocation(WORKSPACE_TOOL_ID, destination.at);
+                expandFeatureRef.current(WORKSPACE_TOOL_ID);
+                return;
+            }
+            if (destination?.kind === "app") {
+                if (destination.at) requestToolLocation(destination.featureId, destination.at);
+                expandFeatureRef.current(destination.featureId);
+                return;
+            }
+            showSettingsSection(destination?.kind === "settings" ? destination.hash : hash);
+            expandFeatureRef.current("settings");
+        },
+        [requestToolLocation]
+    );
+
+    /**
      * Every way of picking an app ends here: the picker, the Studio menu, the
      * command palette, a keyboard shortcut and `?feature=`. The app opens in
      * a tab — every Studio app does, tools with screens of their own
@@ -1631,7 +1786,8 @@ export function WorkspaceShell() {
      * entirely follow that destination.
      */
     const expandFeature = useCallback(
-        (requestedId: string, groupId?: string) => {
+        (asked: string, groupId?: string) => {
+            const requestedId = MERGED_FEATURE_IDS[asked] ?? asked;
             const alias = TOOL_ALIASES[requestedId];
             if (alias) requestToolLocation(alias.toolId, alias.at);
             const featureId = alias?.toolId ?? requestedId;
@@ -1642,19 +1798,37 @@ export function WorkspaceShell() {
                 if (!href) return;
                 const section = settingsSectionOf(href);
                 if (section !== undefined) {
-                    // "Agents & nodes", "Workspace" and the like are sections
-                    // of Settings, which is a tab here. Following the link
+                    // A link into Settings opens a tab here — Settings, or the
+                    // Workspace tab for what moved there. Following the link
                     // would leave the workspace and close every open tab.
-                    showSettingsSection(section);
-                    expandFeatureRef.current("settings");
+                    openSettingsPlace(section);
                     return;
                 }
                 setStudioOpen(false);
                 router.push(href);
                 return;
             }
-            // Fails closed: `can` answers false until permissions load.
-            if (!can(feature.requires)) {
+            // Fails closed: `can` answers false until permissions load, and
+            // the beta switch reads as off until the settings do.
+            if (!canOpen(feature)) {
+                // A beta app the workspace has switched off: say so, and where
+                // the switch is, rather than open nothing without a word.
+                if (closedByBeta(feature)) {
+                    if (betaLoaded && !betaFailed) {
+                        toast.info(
+                            t("shell.betaAppOff", { app: studioFeatureLabel(studio, feature) }),
+                            {
+                                id: `beta-off:${feature.id}`,
+                                description: t("shell.betaAppOffNote"),
+                                action: {
+                                    label: t("shell.betaAppOffAction"),
+                                    onClick: () => openSettingsPlace("labs"),
+                                },
+                            }
+                        );
+                    }
+                    return;
+                }
                 // Once they have, an app that explains its gate says why
                 // nothing opened — a Guest following a Team link lands on
                 // the chat otherwise, with no word. One toast per app. Not
@@ -1673,17 +1847,60 @@ export function WorkspaceShell() {
             setStudioOpen(false);
         },
         [
-            can,
+            canOpen,
+            closedByBeta,
+            betaLoaded,
+            betaFailed,
             permissionsLoaded,
             permissionsError,
             router,
             setActiveFeatureId,
             requestToolLocation,
+            openSettingsPlace,
             t,
             studio,
         ]
     );
     expandFeatureRef.current = expandFeature;
+
+    /**
+     * Something was added (an upload, a folder, a link, a Drive or Gmail
+     * import): show Knowledge, whose "In progress" section follows it from
+     * its first byte to "ready". Asks the queue at once so the file is there
+     * when the tab is.
+     */
+    const openKnowledge = useCallback(() => {
+        expandFeature("knowledge");
+        void refreshProcessingQueue();
+    }, [expandFeature]);
+
+    // An upload the dialog handed off reached the server: the library gains
+    // its row now, and the queue picks up its job.
+    useEffect(
+        () =>
+            onLocalTaskHandedOff(() => {
+                void refresh();
+                void refreshProcessingQueue();
+            }),
+        [refresh]
+    );
+
+    // Adding something opens Knowledge: fetch its code while the dialog is
+    // up, so the tab draws the moment the dialog hands over.
+    useEffect(() => {
+        if (addOpen) void import("./KnowledgePane");
+    }, [addOpen]);
+
+    // Leaving the page drops a file whose bytes are still going up.
+    useEffect(() => {
+        const warn = (event: BeforeUnloadEvent) => {
+            if (!hasUnfinishedLocalTasks()) return;
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, []);
 
     /** A tool's tab, at a place inside it: "/prospects/companies/12". */
     const openTool = useCallback(
@@ -1702,14 +1919,31 @@ export function WorkspaceShell() {
     const openFeatureBeside = useCallback(
         (featureId: string) => {
             const feature = resolveStudioFeature(featureId);
-            if (compactViewport || !feature || !can(feature.requires)) {
+            if (compactViewport || !canOpen(feature)) {
                 expandFeature(featureId);
                 return;
             }
             setStudioOpen(false);
             openBeside(featureId);
         },
-        [compactViewport, can, expandFeature, openBeside]
+        [compactViewport, canOpen, expandFeature, openBeside]
+    );
+
+    /**
+     * "Make segments" on a Chat answer: Growth opens beside the chat on its
+     * New segments screen with the answer handed over in memory (never in
+     * the URL, which carries only the key). Offered only when Growth opens.
+     */
+    const canMakeSegments = canOpen(resolveStudioFeature(SEGMENT_DRAFT_TOOL_ID));
+    const makeSegmentsFrom = useCallback(
+        (index: number) => {
+            const draft = segmentDraftFromThread(thread, index);
+            if (!draft) return;
+            const key = putHandoff(draft);
+            requestToolLocation(SEGMENT_DRAFT_TOOL_ID, segmentDraftLocation(key));
+            openFeatureBeside(SEGMENT_DRAFT_TOOL_ID);
+        },
+        [thread, requestToolLocation, openFeatureBeside]
     );
     paneVerbsRef.current = {
         split: () => splitPane("right"),
@@ -1718,8 +1952,10 @@ export function WorkspaceShell() {
         close: () => {
             const group = groupOf(layout, activeFeatureId);
             if (!group) return;
-            releaseTabs([activeFeatureId]);
-            closeTabIn(group.id, activeFeatureId);
+            guardClose([activeFeatureId], () => {
+                releaseTabs([activeFeatureId]);
+                closeTabIn(group.id, activeFeatureId);
+            });
         },
         focusAdjacent: focusAdjacentGroup,
     };
@@ -1730,17 +1966,15 @@ export function WorkspaceShell() {
      * if the permission does.
      */
     /**
-     * Where the chat panel's own chrome sends people. Settings is a Studio app
-     * now, so following the link would leave the workspace and close every
-     * open tab to reach something that is one tab away. The hash is how the
-     * settings panel picks its section, mounted or not.
+     * Where the chat panel's own chrome sends people. Settings and Workspace
+     * are Studio apps now, so following the link would leave the workspace
+     * and close every open tab to reach something that is one tab away.
      */
     const navigateStudio = useCallback(
         (href: string) => {
             const section = settingsSectionOf(href);
             if (section !== undefined) {
-                showSettingsSection(section);
-                expandFeature("settings");
+                openSettingsPlace(section);
                 return;
             }
             // A tool's screen — its old `/employer/tools/…` URL included —
@@ -1752,7 +1986,17 @@ export function WorkspaceShell() {
             }
             router.push(href);
         },
-        [expandFeature, openTool, router]
+        [openSettingsPlace, openTool, router]
+    );
+
+    // The Knowledge tab says how many files are still on their way in beside
+    // its name — polled only while that tab is open somewhere.
+    const knowledgeOpen = layout.groups.some(group => group.tabIds.includes("knowledge"));
+    const processingQueue = useProcessingQueue(knowledgeOpen);
+    const localTasks = useLocalTasks();
+    const knowledgeBadge = useMemo(
+        () => (knowledgeOpen ? queueBadge(processingQueue.data?.items ?? [], localTasks) : null),
+        [knowledgeOpen, processingQueue.data, localTasks]
     );
 
     /**
@@ -1776,11 +2020,18 @@ export function WorkspaceShell() {
                 };
             }
             const feature = resolveStudioFeature(id);
-            return feature && can(feature.requires)
-                ? localizedStudioFeature(studio, feature)
-                : undefined;
+            if (!feature || !canOpen(feature)) return undefined;
+            const localized = localizedStudioFeature(studio, feature);
+            if (id === "knowledge" && knowledgeBadge) {
+                return {
+                    ...localized,
+                    count: knowledgeBadge.count,
+                    countTone: knowledgeBadge.tone,
+                };
+            }
+            return localized;
         },
-        [sources, can, studio, tSourceTypes]
+        [sources, canOpen, studio, tSourceTypes, knowledgeBadge]
     );
 
     /**
@@ -1810,29 +2061,30 @@ export function WorkspaceShell() {
             // The editor reports what changed by unmounting, and a tab does
             // not unmount; refresh as it leaves instead, or the rail keeps
             // the pre-edit title.
-            if (activeFeatureId === "mindmap" && id !== "mindmap") void refresh();
+            if (editorHasFocus && id !== editorTabId) void refresh();
             if (id.startsWith(SOURCE_TAB_PREFIX)) {
                 setActiveFeatureId(id);
                 return;
             }
             expandFeature(id);
         },
-        [activeFeatureId, refresh, setActiveFeatureId, expandFeature]
+        [editorHasFocus, editorTabId, refresh, setActiveFeatureId, expandFeature]
     );
 
     /**
-     * The mindmap tab owns more than a pane: an edited map, and `&edit=1` in
-     * the URL. Every way of closing it has to let go of both — its own close,
-     * "close the others", "close everything to the right", and the keyboard.
+     * The tab of a map being edited owns more than a pane: the editor, and
+     * `&edit=1` in the URL while it is in front. Every way of closing it has
+     * to let go of both — its own close, "close the others", "close
+     * everything to the right", and the keyboard.
      */
     const releaseTabs = useCallback(
         (closing: string[]) => {
-            if (!closing.includes("mindmap")) return;
+            if (!editorTabId || !closing.includes(editorTabId)) return;
             setEditedMindmapId(null);
-            if (editing) closeSource();
+            if (editorInFront) closeSource();
             void refresh();
         },
-        [editing, closeSource, refresh]
+        [editorTabId, editorInFront, closeSource, refresh]
     );
 
     /** Which ids a verb is about to take out of a column. */
@@ -1846,6 +2098,28 @@ export function WorkspaceShell() {
                 : group.tabIds.slice(at + 1);
         },
         [layout]
+    );
+
+    /**
+     * A tab whose file editor holds unsaved edits asks before it closes —
+     * the editor's own Done does, and its tab's ×, "close the others",
+     * "close to the right", closing a column and the keyboard must too.
+     */
+    const [pendingClose, setPendingClose] = useState<{
+        titles: string[];
+        proceed: () => void;
+    } | null>(null);
+    const guardClose = useCallback(
+        (closing: readonly string[], proceed: () => void) => {
+            const titles = closing.flatMap(id => {
+                if (!id.startsWith(SOURCE_TAB_PREFIX)) return [];
+                const source = sources.find(item => item.id === sourceIdOfTab(id));
+                return source && hasUnsavedEdits(source.documentId) ? [source.title] : [];
+            });
+            if (titles.length === 0) proceed();
+            else setPendingClose({ titles, proceed });
+        },
+        [sources]
     );
 
     /** Put a source in a column of its own, beside whatever is open. */
@@ -1883,14 +2157,31 @@ export function WorkspaceShell() {
             router.replace(RETIRED_FEATURE_HREFS[featureParam]);
             return;
         }
-        if (featureParam) {
-            const feature = resolveStudioFeature(featureParam);
+        if (featureParam === "settings" && !atParam) {
+            // `?feature=settings#models` and the old OpenRouter return leg
+            // (`?feature=settings&openrouter=…`) name what is Models & usage
+            // now (`#byok` is its API keys, `settingsDestination`); the hash
+            // goes with the cleanup below, so read it first. `openrouter`
+            // survives the cleanup for API keys to read when it mounts.
+            const hash = window.location.hash;
+            openSettingsPlace(searchParams.has("openrouter") && !hash ? "byok" : hash);
+        } else if (featureParam) {
+            // A screen that moved to another tool (`?feature=workspace&at=/byok`
+            // is Models & usage › API keys now) opens there, not in its old tab.
+            const moved = atParam ? movedToolScreen(featureParam, atParam) : null;
+            const toolId = moved?.toolId ?? featureParam;
+            const at = moved?.at ?? atParam;
+            const feature = resolveStudioFeature(toolId);
             // A gated app must not be dropped just because permissions have
             // not landed. Wait for them — the effect re-runs — but only for
             // the feature param, so a connector return still toasts on time.
             if (feature?.requires && !permissionsLoaded) return;
-            if (feature && atParam) requestToolLocation(featureParam, atParam);
-            expandFeature(featureParam);
+            // The same for a beta app and the workspace's beta switch: a link
+            // to Growth must not be refused before the settings have said
+            // whether beta apps are on.
+            if (feature?.beta && !betaLoaded) return;
+            if (feature && at) requestToolLocation(toolId, at);
+            expandFeature(toolId);
         }
         if (addParam) {
             if (tabParam) setAddTab(tabParam);
@@ -1906,18 +2197,22 @@ export function WorkspaceShell() {
             // Folder when the callback says folder access was being granted.
             const tabByProvider: Record<string, string> = {
                 "google-drive": tabParam === "folder" ? "folder" : "files",
+                "microsoft-365": "microsoft-365",
                 slack: "slack",
                 github: "github",
                 gmail: "gmail",
+                outlook: "outlook",
                 notion: "notion",
             };
             // LinkedIn returns into Growth › Brand › Accounts (`feature=growth`
             // above), so it has no Add-source tab to reopen.
             const label: Record<string, string> = {
                 "google-drive": "Google Drive",
+                "microsoft-365": "Microsoft 365",
                 slack: "Slack",
                 github: "GitHub",
                 gmail: "Gmail",
+                outlook: "Outlook",
                 notion: "Notion",
                 linkedin: "LinkedIn",
                 bluesky: "Bluesky",
@@ -1936,6 +2231,8 @@ export function WorkspaceShell() {
                 toast.warning(tRef.current("shell.connectorPartial", { name }));
             } else if (connectorResultParam === "denied") {
                 toast.info(tRef.current("shell.connectorCancelled", { name }));
+            } else if (connectorResultParam === "claimed") {
+                toast.error(tRef.current("shell.connectorClaimed", { name }));
             } else {
                 toast.error(tRef.current("shell.connectorFailed", { name }));
             }
@@ -1962,7 +2259,9 @@ export function WorkspaceShell() {
         atParam,
         legacyRedirect,
         permissionsLoaded,
+        betaLoaded,
         expandFeature,
+        openSettingsPlace,
         requestToolLocation,
         startContinuation,
         seedComposer,
@@ -2093,6 +2392,18 @@ export function WorkspaceShell() {
             run: target => saveAnswerAsNote((target.data as { msg: ThreadMessage }).msg.text),
         },
         {
+            id: "chat.message.make-segments",
+            label: t("shell.actions.makeSegments"),
+            icon: "target",
+            // After "Save as note": ties keep registration order.
+            order: 12,
+            appliesTo: target =>
+                target.kind === "chat-message" &&
+                canMakeSegments &&
+                canMakeSegmentsFrom((target.data as { msg: ThreadMessage }).msg),
+            run: target => makeSegmentsFrom((target.data as { index: number }).index),
+        },
+        {
             id: "chat.message.save-source",
             label: t("shell.actions.saveSource"),
             icon: "plus",
@@ -2209,6 +2520,9 @@ export function WorkspaceShell() {
     const shortcutOverrides = useSettingValue<ShortcutBindings>("shortcuts.bindings");
     const bindings = useMemo(() => resolveBindings(shortcutOverrides), [shortcutOverrides]);
     const bindingsRef = useRef(bindings);
+    const feedback = useFeedback();
+    const feedbackRef = useRef(feedback);
+    feedbackRef.current = feedback;
     bindingsRef.current = bindings;
     /** The member's keys, formatted for the controls that show them. */
     const shortcutHints = useMemo<ShortcutHints>(() => {
@@ -2291,6 +2605,9 @@ export function WorkspaceShell() {
                     break;
                 case "pane.close":
                     paneVerbsRef.current.close();
+                    break;
+                case "feedback.report":
+                    feedbackRef.current.open({ kind: "bug" });
                     break;
                 default:
                     if (command.id.startsWith("feature.")) {
@@ -2449,10 +2766,16 @@ export function WorkspaceShell() {
                             }
                             onShareFolder={openFolderAccess}
                             onRestrictAccess={openDocumentAccess}
+                            onSharePeople={shareFromRow}
                             onRenameSource={source => setRenameSource(source)}
                             onDeleteSource={source => requestDelete([source])}
                             onDeleteSources={requestDelete}
                             onRetrySource={canRetrySources ? handleRetrySource : undefined}
+                            onReembedSource={
+                                canRetrySources
+                                    ? source => void handleReembedSource(source)
+                                    : undefined
+                            }
                             onAddToFolder={path => {
                                 setAddFolder(path);
                                 openAdd();
@@ -2474,6 +2797,7 @@ export function WorkspaceShell() {
                             onRevealed={consumeRailReveal}
                             workspaceName={workspaceName}
                             selfAuthId={userId ?? null}
+                            storageScope={layoutScope}
                             history={historyRail}
                             loading={sourcesLoading}
                         />
@@ -2525,10 +2849,14 @@ export function WorkspaceShell() {
                         }
                         onShareFolder={openFolderAccess}
                         onRestrictAccess={openDocumentAccess}
+                        onSharePeople={shareFromRow}
                         onRenameSource={source => setRenameSource(source)}
                         onDeleteSource={source => requestDelete([source])}
                         onDeleteSources={requestDelete}
                         onRetrySource={canRetrySources ? handleRetrySource : undefined}
+                        onReembedSource={
+                            canRetrySources ? source => void handleReembedSource(source) : undefined
+                        }
                         onAddToFolder={path => {
                             setAddFolder(path);
                             openAdd();
@@ -2550,6 +2878,7 @@ export function WorkspaceShell() {
                         onRevealed={consumeRailReveal}
                         workspaceName={workspaceName}
                         selfAuthId={userId ?? null}
+                        storageScope={layoutScope}
                         history={historyRail}
                         loading={sourcesLoading}
                     />
@@ -2575,25 +2904,36 @@ export function WorkspaceShell() {
                 studioKeys={shortcutHints.studio}
                 tabFor={tabFor}
                 onSelect={selectTab}
-                onClose={(groupId, id) => {
-                    releaseTabs([id]);
-                    closeTabIn(groupId, id);
-                }}
+                onClose={(groupId, id) =>
+                    guardClose([id], () => {
+                        releaseTabs([id]);
+                        closeTabIn(groupId, id);
+                    })
+                }
                 onCloseOthers={(groupId, id) => {
-                    releaseTabs(tabsRemovedBy(groupId, id, "others"));
-                    closeOthers(groupId, id);
+                    const closing = tabsRemovedBy(groupId, id, "others");
+                    guardClose(closing, () => {
+                        releaseTabs(closing);
+                        closeOthers(groupId, id);
+                    });
                 }}
                 onCloseToRight={(groupId, id) => {
-                    releaseTabs(tabsRemovedBy(groupId, id, "right"));
-                    closeToRight(groupId, id);
+                    const closing = tabsRemovedBy(groupId, id, "right");
+                    guardClose(closing, () => {
+                        releaseTabs(closing);
+                        closeToRight(groupId, id);
+                    });
                 }}
                 onSplit={splitTab}
                 onSplitRoot={splitAtRoot}
                 paneKeys={shortcutHints}
                 onSplitPane={(groupId, side) => splitPane(side, groupId)}
                 onCloseGroup={groupId => {
-                    releaseTabs(layout.groups.find(group => group.id === groupId)?.tabIds ?? []);
-                    closeGroup(groupId);
+                    const closing = layout.groups.find(group => group.id === groupId)?.tabIds ?? [];
+                    guardClose(closing, () => {
+                        releaseTabs(closing);
+                        closeGroup(groupId);
+                    });
                 }}
                 onToggleZoom={toggleZoom}
                 onResize={resizeSplit}
@@ -2631,7 +2971,7 @@ export function WorkspaceShell() {
                         }
                         apps={LAUNCHER_APPS.flatMap(id => {
                             const feature = resolveStudioFeature(id);
-                            return feature && can(feature.requires) ? [feature] : [];
+                            return feature && canOpen(feature) ? [feature] : [];
                         })}
                         onPick={id => expandFeature(id, groupId)}
                         onMore={() => {
@@ -2644,12 +2984,26 @@ export function WorkspaceShell() {
                     const paneGroup = groupOf(layout, paneId);
                     const paneFocused =
                         paneGroup?.id === layout.activeGroupId && paneGroup.activeId === paneId;
+                    // An app this person may no longer open (a beta app the
+                    // workspace switched off, a role that changed) leaves the
+                    // strip with `tabFor`; unmount its pane too, so it stops
+                    // loading and polling out of sight. The tab id stays in
+                    // the layout and comes back with the access.
+                    if (!paneId.startsWith(SOURCE_TAB_PREFIX)) {
+                        const app = resolveStudioFeature(paneId);
+                        if (app && !canOpen(app)) return null;
+                    }
                     if (paneGroup?.activeId === paneId) shownTools.current.add(paneId);
                     if (MOUNT_ON_FIRST_SHOW.has(paneId) && !shownTools.current.has(paneId)) {
                         return null;
                     }
+                    const tabSourceId = sourceIdOfTab(paneId);
+                    /** This tab's map, when it is the one being edited. */
+                    const mapEditor =
+                        editedMindmap && editedMindmap.id === tabSourceId ? editedMindmap : null;
                     return paneId === "chat" ? (
                         <AskPanel
+                            userProfile={me}
                             leadingChromeInsetPx={0}
                             sources={sources}
                             selected={selected}
@@ -2740,6 +3094,7 @@ export function WorkspaceShell() {
                                 const message = thread[index];
                                 if (message) void saveAnswerAsNote(message.text);
                             }}
+                            onMakeSegments={canMakeSegments ? makeSegmentsFrom : undefined}
                             onImplementPlan={text => {
                                 startNewChat();
                                 void chatRuntime.submit({
@@ -2775,61 +3130,89 @@ export function WorkspaceShell() {
                             onChangeAgent={setComposerAgentKey}
                         />
                     ) : paneId.startsWith(SOURCE_TAB_PREFIX) ? (
-                        <EmbeddedSourcePane
-                            sourceId={sourceIdOfTab(paneId)}
-                            sources={sources}
-                            onClose={() => closeTab(paneId)}
-                            onRename={handleRenameSource}
-                            onDelete={source => void handleDeleteSource(source)}
-                            onRestrictAccess={openDocumentAccess}
-                            onAskAbout={handleAskAbout}
-                            onAskAboutPassage={askAboutPassage}
-                            onVersionChanged={() => void refresh()}
-                            onEdit={source => openSource(source.id, true)}
-                            onPublished={() => void refresh()}
-                            highlight={
-                                sourceTabFocus?.sourceId === sourceIdOfTab(paneId)
-                                    ? (sourceTabFocus.highlight ?? null)
-                                    : null
-                            }
-                            present={
-                                sourceTabFocus?.sourceId === sourceIdOfTab(paneId) &&
-                                sourceTabFocus.present === true
-                            }
-                            onExitPresent={() =>
-                                setSourceTabFocus(prev =>
-                                    prev?.sourceId === sourceIdOfTab(paneId) ? null : prev
-                                )
-                            }
-                        />
-                    ) : paneId === "mindmap" && editedMindmap?.mindmapId ? (
-                        // The editor stays mounted behind other tabs — that is
-                        // the point of tabs — so it is told when its column is
-                        // not the focused one rather than being torn down.
-                        <div className="h-full min-h-0">
-                            <MindmapEditorHost
-                                key={editedMindmap.mindmapId}
-                                mindmapId={editedMindmap.mindmapId}
-                                active={paneFocused}
-                                onBack={() => {
-                                    setEditedMindmapId(null);
-                                    // Leave the editor's address; the URL
-                                    // effect then shows the map in its tab.
-                                    router.push(sourceUrl(editedMindmap.id));
-                                }}
-                                onChanged={() => void refresh()}
-                                onAskAboutNode={text => {
-                                    // Pin the map, leave the editor, and start
-                                    // the question from the topic's text.
-                                    // The editor is already a tab of its own,
-                                    // so pin only — a preview beside it would
-                                    // show the same map twice.
-                                    pinSource(editedMindmap);
-                                    const passage = passageFromSource(editedMindmap, { text }, t);
-                                    if (passage) seedComposer("", "append", [passage]);
-                                }}
-                            />
-                        </div>
+                        <>
+                            {mapEditor?.mindmapId ? (
+                                // Edit turns the map's own tab into its editor.
+                                // Parked behind the preview by the back button,
+                                // it stays mounted, hidden, so Edit brings it
+                                // back with its undo history; like any tab, it
+                                // is told when it is not the one in focus.
+                                <div className={cn("h-full min-h-0", !editorInFront && "hidden")}>
+                                    <MindmapEditorHost
+                                        key={mapEditor.mindmapId}
+                                        mindmapId={mapEditor.mindmapId}
+                                        active={paneFocused && editorInFront}
+                                        onBack={() => {
+                                            // The tab shows the preview again,
+                                            // read afresh: Back saved first.
+                                            setEditedMindmapId(null);
+                                            closeSource();
+                                        }}
+                                        onChanged={() => void refresh()}
+                                        onSaved={() => {
+                                            if (!editorInFrontRef.current) {
+                                                setParkedSaves(count => count + 1);
+                                            }
+                                        }}
+                                        onAskAboutNode={text => {
+                                            // Pin the map and start the
+                                            // question from the topic's text.
+                                            // The map's tab is already open,
+                                            // so pin only.
+                                            pinSource(mapEditor);
+                                            const passage = passageFromSource(
+                                                mapEditor,
+                                                { text },
+                                                t
+                                            );
+                                            if (passage) seedComposer("", "append", [passage]);
+                                        }}
+                                    />
+                                </div>
+                            ) : null}
+                            {!(mapEditor && editorInFront) && (
+                                <EmbeddedSourcePane
+                                    sourceId={tabSourceId}
+                                    sources={sources}
+                                    onClose={() => closeTab(paneId)}
+                                    onRename={handleRenameSource}
+                                    onDelete={source => void handleDeleteSource(source)}
+                                    onRestrictAccess={openDocumentAccess}
+                                    onAskAbout={handleAskAbout}
+                                    onAskAboutPassage={askAboutPassage}
+                                    onVersionChanged={() => void refresh()}
+                                    onReembed={canRetrySources ? handleReembedSource : undefined}
+                                    onEdit={source => openSource(source.id, true)}
+                                    mindmapReload={mapEditor ? parkedSaves : 0}
+                                    onPublished={() => void refresh()}
+                                    highlight={
+                                        sourceTabFocus?.sourceId === tabSourceId
+                                            ? (sourceTabFocus.highlight ?? null)
+                                            : null
+                                    }
+                                    present={
+                                        sourceTabFocus?.sourceId === tabSourceId &&
+                                        sourceTabFocus.present === true
+                                    }
+                                    onExitPresent={() =>
+                                        setSourceTabFocus(prev =>
+                                            prev?.sourceId === tabSourceId ? null : prev
+                                        )
+                                    }
+                                    editRequested={
+                                        sourceTabFocus?.sourceId === tabSourceId &&
+                                        sourceTabFocus.edit === true
+                                    }
+                                    onEditRequestHandled={() =>
+                                        setSourceTabFocus(prev =>
+                                            prev?.sourceId === tabSourceId && prev.edit
+                                                ? null
+                                                : prev
+                                        )
+                                    }
+                                />
+                            )}
+                        </>
                     ) : (
                         <ExpandedFeatureView
                             featureId={paneId}
@@ -2847,11 +3230,28 @@ export function WorkspaceShell() {
                                         setSelected(ids);
                                         setActiveFeatureId("chat");
                                     },
+                                    // Extract's form, with these documents
+                                    // already chosen (it reads "d12" as 12).
+                                    onExtractFields: ids =>
+                                        openTool("extract", `/new?docs=${ids.join(",")}`),
                                     onRenameSource: source => setRenameSource(source),
                                     onDeleteSource: source => requestDelete([source]),
                                     onDeleteSources: requestDelete,
                                     onRestrictAccess: openDocumentAccess,
                                     onMoveToFolder: (id, name) => void handleMoveToFolder(id, name),
+                                    queue: {
+                                        viewerId: userId ?? null,
+                                        storageScope: layoutScope ?? undefined,
+                                        onOpenDocument: documentId => {
+                                            const id = `d${documentId}`;
+                                            if (sources.some(source => source.id === id)) {
+                                                openSource(id);
+                                            } else {
+                                                void refresh().then(() => openSource(id));
+                                            }
+                                        },
+                                        onSettled: () => void refresh(),
+                                    },
                                 },
                                 mindmap: { onCreate: () => openAdd("mindmap") },
                                 agents: {
@@ -2948,6 +3348,7 @@ export function WorkspaceShell() {
                 onUploaded={() => {
                     void refresh();
                 }}
+                onQueued={openKnowledge}
                 sessions={{
                     onImported: refresh,
                     onOpenDocument: id => openSource(`d${id}`),
@@ -2959,6 +3360,13 @@ export function WorkspaceShell() {
                     // The list must know the map before the URL names it, or
                     // the sync effect reads the id as stale and drops it.
                     void refresh().then(() => openSource(`m${id}`, true));
+                }}
+                onFileCreated={id => {
+                    setAddOpen(false);
+                    setAddTab(undefined);
+                    // As for a map: the list learns the file first, so its tab
+                    // has a source to show — already in the editor.
+                    void refresh().then(() => openSourceTab(`d${id}`, { edit: true }));
                 }}
             />
 
@@ -2994,10 +3402,9 @@ export function WorkspaceShell() {
                 }}
                 onPickSetting={key => {
                     setPalOpen(false);
-                    // The hub reads the hash on mount and on change; the row
-                    // scrolls itself into view.
-                    showSettingsSection(key);
-                    setTimeout(() => expandFeature("settings"), 100);
+                    // Settings or the Workspace tab, on the row's section;
+                    // the row scrolls itself into view.
+                    setTimeout(() => openSettingsPlace(key), 100);
                 }}
             />
 
@@ -3010,6 +3417,24 @@ export function WorkspaceShell() {
                         : handleCreateFolder(path)
                 }
                 onClose={() => setFolderDialog(null)}
+            />
+            <ConfirmDialog
+                open={pendingClose !== null}
+                onOpenChange={open => {
+                    if (!open) setPendingClose(null);
+                }}
+                title={tEditor("closeTabTitle")}
+                description={
+                    pendingClose && pendingClose.titles.length === 1
+                        ? tEditor("closeTabBody", { title: pendingClose.titles[0]! })
+                        : tEditor("closeTabsBody", { count: pendingClose?.titles.length ?? 0 })
+                }
+                confirmLabel={tEditor("closeTabConfirm")}
+                onConfirm={() => {
+                    const proceed = pendingClose?.proceed;
+                    setPendingClose(null);
+                    proceed?.();
+                }}
             />
 
             <DeleteFolderDialog
@@ -3045,10 +3470,22 @@ export function WorkspaceShell() {
             <ShareDialog
                 target={accessTarget}
                 onClose={() => setAccessTarget(null)}
-                onSaved={() => {
+                onSaved={rows => {
                     setAccessVersion(v => v + 1);
-                    void refresh();
-                    void refreshHistory();
+                    // The answer carries the rows the save touched: patch
+                    // them in place. A chat's sharing lives in History; a
+                    // map's row reads its access from the maps list, so a
+                    // save on a map's published copy reloads instead, and a
+                    // folder's save reads the maps filed in it again.
+                    const target = accessTarget;
+                    const onMap =
+                        target?.kind === "document" &&
+                        sources.some(s => s.type === "mindmap" && s.documentId === target.id);
+                    if (target?.kind === "chat") void refreshHistory();
+                    else if (rows && !onMap) {
+                        patchAccess(rows);
+                        if (target?.kind === "folder") void refreshMindmapsIn(target.path);
+                    } else void refresh();
                 }}
                 selfAuthId={userId ?? null}
             />
@@ -3102,11 +3539,15 @@ function EmbeddedSourcePane({
     onAskAbout: (source: WorkspaceSource) => void;
     onAskAboutPassage: (source: WorkspaceSource, selection: PassageSelection) => void;
     onVersionChanged: () => void;
+    onReembed?: (source: WorkspaceSource) => Promise<void>;
     onEdit: (source: WorkspaceSource) => void;
+    mindmapReload: number;
     onPublished: () => void;
     highlight: CitationHighlight | null;
     present: boolean;
     onExitPresent: () => void;
+    editRequested: boolean;
+    onEditRequestHandled: () => void;
 }) {
     const t = useTranslations("workspace.shell");
     const tc = useTranslations("common");

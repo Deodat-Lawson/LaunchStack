@@ -27,6 +27,7 @@ export function PricingClient() {
                 <div className={styles.heroCtas}>
                     <Link
                         href="/deployment"
+                        prefetch={false}
                         className={`${styles.btn} ${styles.btnAccent} ${styles.btnLg}`}
                     >
                         Deployment guide
@@ -143,6 +144,7 @@ function PriceCard({
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: "auto" }}>
                 <Link
                     href={href}
+                    prefetch={href === "/deployment" ? false : undefined}
                     className={`${styles.btn} ${variant === "accent" ? styles.btnAccent : styles.btnOutline}`}
                     style={{ width: "100%", justifyContent: "center" }}
                 >

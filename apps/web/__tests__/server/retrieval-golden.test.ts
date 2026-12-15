@@ -17,16 +17,17 @@ import { eq } from "drizzle-orm";
 jest.mock("~/server/engine", () => {
     const databaseUrl = process.env.DATABASE_URL;
     const coreDb = jest.requireActual<typeof CoreDb>("@launchstack/store/client");
-    const engineDb = databaseUrl
+    const engineHandle = databaseUrl
         ? coreDb.createDb({
               url: databaseUrl,
               maxConnections: 10,
-          }).db
+          })
         : undefined;
+    const engineDb = engineHandle?.db;
     if (engineDb) coreDb.configureDatabase(engineDb);
 
     return {
-        getEngine: jest.fn(() => ({ db: engineDb })),
+        getEngine: jest.fn(() => ({ db: engineDb, close: () => engineHandle?.close() })),
     };
 });
 
@@ -43,6 +44,7 @@ import { documentEnsembleSearch } from "@launchstack/retrieval/algorithms/ensemb
 import { createDocumentVectorRetriever } from "@launchstack/retrieval/algorithms/vector";
 import { resolveEmbeddingIndex } from "@launchstack/llm/embeddings";
 import { db } from "~/server/db/index";
+import { getEngine } from "~/server/engine";
 
 const integrationDescribe = process.env.DATABASE_URL ? describe : describe.skip;
 
@@ -223,4 +225,9 @@ integrationDescribe("Golden ensemble retrieval (database)", () => {
         );
         expect(results.length).toBeGreaterThan(0);
     });
+});
+
+// Each test module owns the pool created by its Engine fixture.
+afterAll(async () => {
+    await getEngine().close();
 });

@@ -7,10 +7,13 @@
 #   - app + worker run the GHCR images published by .github/workflows/docker.yml
 #     (only `migrate` still builds locally — its target is the light deps stage).
 #   - No self-hosted Whisper and no Docling: transcription resolves to the
-#     cloud provider (packages/llm registry default) and OCR routes to the
-#     provider named by OCR_DEFAULT_PROVIDER (AZURE in the lean setup). Both
-#     containers move behind opt-in profiles, and the document converter is
-#     told there is no Docling (DOCLING_SERVE_URL empty) unless you opt in.
+#     cloud provider (packages/llm registry default) and Azure Document
+#     Intelligence reads every PDF and image (provider-first, the default);
+#     with no docling-serve running, a failed Azure read falls back to the
+#     PDF's text layer, except that a scan keeps the error and is retried
+#     (Docling as the fallback needs --profile ocr). Both containers move
+#     behind opt-in profiles, and the document converter is told there is no
+#     Docling (DOCLING_SERVE_URL empty) unless you opt in.
 #   - Inngest is self-hosted: the `inngest` service runs `inngest start` (the
 #     production server, not the dev server) with its history in an `inngest`
 #     database on the shared Postgres and its queue in `inngest-redis`. app and
@@ -93,11 +96,12 @@ services:
     ports: !reset []
     environment:
       # The base stack points this at docling-serve, which the lean stack does
-      # not run (it is behind `--profile ocr`). Left set, the converter routes
-      # complex PDFs to Docling and fails every Office file it is asked to
-      # convert. Empty means "no Docling": complex PDFs go to the OCR provider
-      # and the worker converts Office files itself (mammoth/SheetJS). With
-      # `--profile ocr`, set DOCLING_SERVE_URL=http://docling-serve:5001.
+      # not run (it is behind `--profile ocr`). Left set, every Office file the
+      # converter is asked to convert fails against it (OCR routing already
+      # skips a docling-serve that does not answer its health check). Empty
+      # means "no Docling": scans go to the OCR provider and the worker
+      # converts Office files itself (mammoth/SheetJS). With `--profile ocr`,
+      # set DOCLING_SERVE_URL=http://docling-serve:5001.
       DOCLING_SERVE_URL: ${DOCLING_SERVE_URL:-}
 
   # Added to the base stack by ADR-009; same rule as the others.
@@ -183,8 +187,10 @@ services:
     command:
       - inngest
       - start
-      # Syncs the worker's functions at boot, then re-checks every 60s so a
-      # worker redeploy (new or changed functions) is picked up on its own.
+      # Syncs the worker's functions at boot and re-checks every 60s. The
+      # re-check does not reliably pick up new functions after a worker
+      # redeploy: re-sync by hand (docs/runbooks/azure-lean-deploy.md,
+      # "Deploying updates").
       - --sdk-url=http://worker:8020/api/inngest
       - --poll-interval=60
       # The shared Postgres also serves the app (max_connections 100); keep
@@ -229,22 +235,47 @@ services:
   # apps/web's `/` is the product's front door and redirects to /signin by
   # design; this serves the public site on its own hostname so a self-hosted
   # deployment does not have to send people to launchstack.app.
+  #
+  # A static export behind its own small Caddy (apps/landing/Caddyfile, port
+  # 3001): no Node process. The edge `caddy` below proxies home.${DOMAIN} to it.
   landing:
     build:
       context: .
       dockerfile: apps/landing/Dockerfile
       target: runner
-      # Build-time, because Next inlines NEXT_PUBLIC_* into the bundle; the
-      # `environment` copies below only reach server-side code.
+      # The two origins are written into the exported files at build time and
+      # nothing reads them afterwards: to change one, rebuild
+      # (`up -d --build landing`).
       args:
         NEXT_PUBLIC_SITE_URL: https://home.${DOMAIN}
         NEXT_PUBLIC_APP_URL: https://${DOMAIN}
     container_name: pdr_ai_v2-landing
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_SITE_URL: https://home.${DOMAIN}
-      NEXT_PUBLIC_APP_URL: https://${DOMAIN}
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ""
+      # Caddy sizes its compression pools by the CPUs it sees. Two is more
+      # than this site needs, and it keeps the memory limit below honest on a
+      # larger host: with 10 CPUs visible, a 64 MB limit was OOM-killed at 100
+      # concurrent requests.
+      GOMAXPROCS: "2"
+    # About 13 MB idle (plus up to 40 MB of the Caddy binary's page cache in
+    # `docker stats`). Compressing on the fly holds memory for every request
+    # in flight: under this limit 300 at once peaked near 107 MB, and 1,000
+    # at once got it OOM-killed in one run of two (under 64 MB, in every
+    # run). Docker restarts it.
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3001/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    # It writes an access log line per request, and Docker's default json-file
+    # driver never rotates.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   caddy:
     image: caddy:2

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { copyText } from "~/lib/context-menu";
+import { cn } from "~/lib/utils";
 import { escapeCurrencyDollars } from "~/lib/markdown-math";
 import { ChatMediaGallery, type ChatMediaItem } from "./ChatMediaGallery";
 import "katex/dist/katex.min.css";
@@ -131,6 +132,53 @@ function safeHtml() {
                 child.properties = props;
                 return [child];
             });
+        };
+        walk(tree);
+    };
+}
+
+type WebCitationSource = { title: string; url: string };
+
+/** Resolve tool-issued citation numbers using this answer's sources, never model-written URLs. */
+function linkWebCitations({ sources = [] }: { sources?: readonly WebCitationSource[] }) {
+    // Preserve array positions: rejecting a URL must not renumber later citations.
+    const safeSources = sources.map(source =>
+        /^https?:\/\//i.test(source.url) && safeChatUri(source.url) ? source : undefined
+    );
+    return (tree: Root) => {
+        if (!sources.length) return;
+        const walk = (parent: Root | Element) => {
+            for (let i = 0; i < parent.children.length; i++) {
+                const child = parent.children[i];
+                if (child?.type === "element") {
+                    // Citation examples and existing links keep their original meaning.
+                    if (!["a", "code", "pre"].includes(child.tagName)) walk(child);
+                } else if (child?.type === "text") {
+                    const parts: ElementContent[] = [];
+                    let offset = 0;
+                    for (const match of child.value.matchAll(/\[Source ([1-9]\d*)\]/g)) {
+                        const source = safeSources[Number(match[1]) - 1];
+                        if (!source) continue;
+                        if (match.index > offset)
+                            parts.push({
+                                type: "text",
+                                value: child.value.slice(offset, match.index),
+                            });
+                        parts.push({
+                            type: "element",
+                            tagName: "a",
+                            properties: { href: source.url, title: source.title },
+                            children: [{ type: "text", value: match[0] }],
+                        });
+                        offset = match.index + match[0].length;
+                    }
+                    if (!parts.length) continue;
+                    if (offset < child.value.length)
+                        parts.push({ type: "text", value: child.value.slice(offset) });
+                    parent.children.splice(i, 1, ...parts);
+                    i += parts.length - 1;
+                }
+            }
         };
         walk(tree);
     };
@@ -435,18 +483,43 @@ function removeAlertMarker(children: React.ReactNode): React.ReactNode {
     });
 }
 
-export function ChatMarkdown({ text }: { text: string }) {
+export function ChatMarkdown({
+    text,
+    className,
+    streaming = false,
+    webSources,
+}: {
+    text: string;
+    /** Overrides the default reading size, e.g. for the smaller reasoning text. */
+    className?: string;
+    /** Draws the typing caret after the last block while an answer is still arriving. */
+    streaming?: boolean;
+    /** Tool-returned pages in this answer's [Source N] order, including for saved chats. */
+    webSources?: readonly WebCitationSource[];
+}) {
     const t = useTranslations("chat.markdown");
     const root = useRef<HTMLDivElement>(null);
     const [gallery, setGallery] = useState<{ items: ChatMediaItem[]; index: number } | null>(null);
     const markdown = useMemo(() => escapeCurrencyDollars(text), [text]);
     const plugins = useMemo<
         NonNullable<React.ComponentProps<typeof ReactMarkdown>["rehypePlugins"]>
-    >(() => [rehypeRaw, safeHtml, [rehypeKatex, { trust: false, strict: "ignore" }]], []);
+    >(
+        () => [
+            rehypeRaw,
+            safeHtml,
+            [linkWebCitations, { sources: webSources }],
+            [rehypeKatex, { trust: false, strict: "ignore" }],
+        ],
+        [webSources]
+    );
     return (
         <div
             ref={root}
-            className="chat-markdown min-w-0 break-words text-sm leading-[1.65] [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--line)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-3)] [&_h1]:my-4 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:my-3 [&_h3]:font-semibold [&_img]:max-h-96 [&_img]:max-w-full [&_img]:rounded-lg [&_li]:my-1 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_table[data-expanded=false]_td]:max-w-[240px] [&_table[data-expanded=false]_td]:overflow-hidden [&_table[data-expanded=false]_td]:text-ellipsis [&_table[data-expanded=false]_td]:whitespace-nowrap [&_td]:border [&_td]:border-[var(--line)] [&_td]:p-2 [&_th]:border [&_th]:border-[var(--line)] [&_th]:bg-[var(--panel-2)] [&_th]:p-2 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
+            data-streaming={streaming ? "true" : undefined}
+            className={cn(
+                "chat-markdown min-w-0 break-words text-sm leading-[1.65] [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--line)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-3)] [&_h1]:my-4 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:my-3 [&_h3]:font-semibold [&_img]:max-h-96 [&_img]:max-w-full [&_img]:rounded-lg [&_li]:my-1 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_table[data-expanded=false]_td]:max-w-[240px] [&_table[data-expanded=false]_td]:overflow-hidden [&_table[data-expanded=false]_td]:text-ellipsis [&_table[data-expanded=false]_td]:whitespace-nowrap [&_td]:border [&_td]:border-[var(--line)] [&_td]:p-2 [&_th]:border [&_th]:border-[var(--line)] [&_th]:bg-[var(--panel-2)] [&_th]:p-2 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5",
+                className
+            )}
         >
             <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkMath]}

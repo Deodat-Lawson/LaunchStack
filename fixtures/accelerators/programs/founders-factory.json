@@ -47,19 +47,7 @@
       "deadlineAt": null,
       "deadlineTimezone": null,
       "rolling": false,
-      "sourceIds": ["accelerator"],
-      "form": {
-        "id": "founders-factory-accelerator-unconfirmed",
-        "status": "unavailable",
-        "sourceUrl": "https://foundersfactory.com/accelerator/",
-        "checkedAt": "2026-10-27T00:25:00.000Z",
-        "supported": false,
-        "limitations": [
-          "The application questions were not opened. No account was created, no terms were accepted, and nothing was submitted. Fields stay empty and Start Application stays blocked.",
-          "Named partner programs linked from the site were not opened. No cheque size or deadline was published in the accelerator text that was kept."
-        ],
-        "fields": []
-      }
+      "sourceIds": ["accelerator"]
     }
   ],
   "schemaVersion": 2

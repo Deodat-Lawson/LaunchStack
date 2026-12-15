@@ -22,7 +22,9 @@ tools  engine                ← shared capabilities · createEngine(): the one-
 google-drive                 ← beside the spine: Drive v3 + OAuth token client
 ```
 
-Beside the spine: **collab** (agent meetings, node builtins only),
+Beside the spine: **scheduler** (scheduled jobs and agent runs: one run per
+slot, a dispatch outbox to Inngest, child tasks; imports runtime, store and llm),
+**collab** (agent meetings, node builtins only),
 **simulation** (round-based social simulation in the OASIS design, zero dependencies),
 **editing** (tracked-changes Word editing), **document-conversion-engine** (the Gotenberg
 PDF-rendering client — Office/HTML/Markdown → PDF), **google-drive** (Drive v3

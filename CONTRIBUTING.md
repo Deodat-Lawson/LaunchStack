@@ -16,6 +16,7 @@ packages/evidence                    pure company-state logic (anchors, superses
 packages/store                       Postgres client, engine schema, credentials, credits — publishable
 packages/llm                         model calls, structured output, guardrails, embeddings — publishable
 packages/orchestration               outbox, worker tick, source lifecycle, stage ports — publishable
+packages/scheduler                   scheduled jobs and agent runs: tick, dispatch outbox, run state machine — publishable
 packages/conversion                  document conversion, OCR, transcription, archives — publishable
 packages/indexing                    chunking, embeddings, entity extraction, graph sync — publishable
 packages/retrieval                   hybrid retrieval, reranking, citations — publishable
@@ -29,7 +30,7 @@ packages/schema-generator            generated JSON Schema from wire contracts �
 packages/design-tokens               shared CSS design tokens (private, not published)
 pipelines/                           @launchstack/pipelines — 13 vertical compositions — publishable
 apps/web                             Next.js app: UI, auth, command acceptance, synchronous reads
-apps/worker                          the durable workflow coordinator (outbox consumer + Inngest host)
+apps/worker                          the durable workflow coordinator (outbox consumer + Inngest host + scheduler loop)
 apps/landing                         public marketing site (no engine)
 services/                            Compute services (document-converter, transcription, adeu-ai-docs-editing)
 ```
@@ -38,8 +39,8 @@ The **layer boundaries are enforced by ESLint** (see [`eslint.config.js`](eslint
 with per-package import allowlists and the one-way boundary `packages/* ← pipelines ← apps`:
 
 - `runtime`/`evidence` have no dependencies; they must not import frameworks or read `process.env`.
-- `store` may import `runtime`; `llm` and `orchestration` may import `runtime`/`store`. `conversion`, `indexing`, and `retrieval` have their own dependency allowlists. Bricks must not import `@launchstack/pipelines`.
-- Configuration is injected into the engine through `CoreConfig`/ports and `configure*` hooks. ESLint bans `process.env` in `runtime`, `evidence`, `store`, `llm`, `orchestration`, `conversion`, `indexing`, `retrieval`, `engine`, `collab`, `document-conversion-engine`, and `google-drive`. Transcription clients in `conversion` are exempt; `editing`, `tools`, `schema-generator`, and `pipelines` are outside this ban.
+- `store` may import `runtime`; `llm` and `orchestration` may import `runtime`/`store`; `scheduler` may import `runtime`/`store`/`llm`. `conversion`, `indexing`, and `retrieval` have their own dependency allowlists. Bricks must not import `@launchstack/pipelines`.
+- Configuration is injected into the engine through `CoreConfig`/ports and `configure*` hooks. ESLint bans `process.env` in `runtime`, `evidence`, `store`, `llm`, `orchestration`, `scheduler`, `conversion`, `indexing`, `retrieval`, `engine`, `collab`, `document-conversion-engine`, and `google-drive`. Transcription clients in `conversion` are exempt; `editing`, `tools`, `schema-generator`, and `pipelines` are outside this ban.
 - `@launchstack/engine` assembles the bricks with `createEngine()`. The release workflow checks built publishable exports with `scripts/ci/check-package-exports.mjs`.
 - `@launchstack/pipelines` must not import from the host app (`~/*`) or pull in Next/React or Clerk. Pipelines can read `process.env`.
 - Violations fail lint (blocking in CI — ADR-006).
@@ -74,8 +75,8 @@ Inngest-hosted background verticals.
 ### Full local stack (Postgres + SeaweedFS + worker + compute services)
 
 ```bash
-make up            # lite stack (~400MB RAM, native OCR only)
-make up-ocr        # full stack with Docling for Office docs
+make up            # lite stack (~400MB RAM; OCR via Azure if its key is set, else the PDF text layer)
+make up-ocr        # full stack with Docling for Office docs and as the OCR fallback
 make up-fast       # build Next on host first, then compose (fastest for testing prod image)
 make down          # tear down
 make down-clean    # tear down + wipe volumes

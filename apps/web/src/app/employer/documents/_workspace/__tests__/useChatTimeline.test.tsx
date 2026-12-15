@@ -116,3 +116,56 @@ it("anchors visible content while a disclosure above it changes height", () => {
         global.ResizeObserver = oldObserver;
     }
 });
+
+it("opens an empty chat at its heading and follows from the first message", () => {
+    const oldObserver = global.ResizeObserver;
+    const observers: { flush: () => void }[] = [];
+    class MockObserver {
+        constructor(private readonly callback: ResizeObserverCallback) {
+            observers.push(this);
+        }
+        observe(_target: Element) {
+            /* manual trigger */
+        }
+        unobserve(_target: Element) {
+            /* manual trigger */
+        }
+        disconnect() {
+            /* manual trigger */
+        }
+        flush() {
+            this.callback([], this as unknown as ResizeObserver);
+        }
+    }
+    global.ResizeObserver = MockObserver as unknown as typeof ResizeObserver;
+    try {
+        // Taller than the pane, as the starters are on a phone.
+        const { rerender } = render(<Harness thread={[]} height={1000} />);
+        const scroll = screen.getByTestId("scroll");
+        expect(scroll.scrollTop).toBe(0);
+
+        // The reader scrolls to the starters; the starters loading does not move them.
+        act(() => {
+            scroll.scrollTop = 300;
+            fireEvent.scroll(scroll);
+        });
+        act(() => observers[0]!.flush());
+        expect(scroll.scrollTop).toBe(300);
+
+        // The first message is followed, wherever the empty state was scrolled.
+        rerender(<Harness thread={[THREAD[0]!]} height={1000} />);
+        expect(scroll.scrollTop).toBe(1000);
+        expect(screen.getByText("Following")).toBeInTheDocument();
+    } finally {
+        global.ResizeObserver = oldObserver;
+    }
+});
+
+it("returns to the top when a conversation gives way to a new, empty chat", () => {
+    const { rerender } = render(<Harness />);
+    const scroll = screen.getByTestId("scroll");
+    fireEvent.click(screen.getByText("Latest"));
+    expect(scroll.scrollTop).toBe(1000);
+    rerender(<Harness draftKey="new-chat" thread={[]} />);
+    expect(scroll.scrollTop).toBe(0);
+});

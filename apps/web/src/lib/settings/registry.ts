@@ -42,8 +42,11 @@ export interface SettingDefinition<T = unknown> {
     workspaceSection?: SettingsSectionId;
     /** Row label. Short. */
     label: string;
-    /** What it does, one sentence. */
-    description: string;
+    /**
+     * What it does, one sentence, when the label and the control don't say it
+     * already. Left out, the row draws no description line.
+     */
+    description?: string;
     /** What changing it costs — shown above the control, not in a toast afterwards. */
     consequence?: string;
     /** What people call it. Matched by search alongside the label and description. */
@@ -64,6 +67,21 @@ export interface SettingDefinition<T = unknown> {
     /** Lives in a legacy column, joined in by the server's bindings rather than `settings_values`. */
     bound?: boolean;
 }
+
+/**
+ * The workspace's switch for apps that are still being built (Workspace ›
+ * Labs). Off, the Studio entries marked `beta` are hidden and their APIs
+ * refuse (`~/server/beta-apps`).
+ */
+export const BETA_APPS_SETTING = "labs.betaApps";
+
+/**
+ * The workspace's switch for public links (Workspace › People and access,
+ * ADR-016). Off, every public link stops opening and none can be made; on
+ * again, the links that were live open again. Read by
+ * `~/server/workspace/public-links`.
+ */
+export const PUBLIC_LINKS_SETTING = "sharing.publicLinks";
 
 const RETENTION_DAYS_OPTIONS = [
     { value: null, key: "forever", label: "Keep forever" },
@@ -109,7 +127,6 @@ export const SETTINGS: readonly SettingDefinition[] = [
         key: "appearance.theme",
         section: "appearance",
         label: "Theme",
-        description: "Light, dark, or whatever your system is using.",
         aliases: ["dark mode", "light mode", "colour", "color", "night"],
         scopes: ["member"],
         permission: null,
@@ -120,7 +137,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
         control: {
             kind: "radio",
             options: [
-                { value: "system", label: "System", description: "Follows your OS setting." },
+                { value: "system", label: "System" },
                 { value: "light", label: "Light" },
                 { value: "dark", label: "Dark" },
             ],
@@ -130,7 +147,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
         key: "appearance.density",
         section: "appearance",
         label: "Density",
-        description: "How much fits on screen. Compact tightens spacing and type in lists.",
+        description: "Compact tightens spacing and type in lists.",
         aliases: ["compact", "spacing", "font size", "text size", "zoom"],
         scopes: ["member"],
         permission: null,
@@ -148,7 +165,6 @@ export const SETTINGS: readonly SettingDefinition[] = [
         key: "appearance.reducedMotion",
         section: "appearance",
         label: "Motion",
-        description: "Animations and transitions across the app.",
         aliases: ["animation", "reduce motion", "transitions", "accessibility"],
         scopes: ["member"],
         permission: null,
@@ -157,11 +173,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
         control: {
             kind: "select",
             options: [
-                {
-                    value: "system",
-                    label: "Follow system",
-                    description: "Honours your OS reduce-motion setting.",
-                },
+                { value: "system", label: "Follow system" },
                 { value: "reduce", label: "Reduce", description: "Turns animations off." },
                 { value: "allow", label: "Allow" },
             ],
@@ -243,7 +255,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
         section: "privacy",
         label: "Product analytics",
         description:
-            "Whether page views from your browser count toward the hosted product's usage analytics. Off the hosted service nothing is sent regardless.",
+            "Whether page views from your browser count toward the hosted product's usage analytics.",
         aliases: ["telemetry", "tracking", "vercel analytics", "opt out"],
         scopes: ["member"],
         permission: null,
@@ -259,7 +271,6 @@ export const SETTINGS: readonly SettingDefinition[] = [
         key: "workspace.auditRetentionDays",
         section: "people",
         label: "Keep audit events for",
-        description: "How long the audit log is kept.",
         consequence: "Older events are deleted. Export a CSV first if you need a permanent copy.",
         aliases: ["audit retention", "audit log", "retention", "history"],
         scopes: ["workspace"],
@@ -268,6 +279,28 @@ export const SETTINGS: readonly SettingDefinition[] = [
         default: null,
         control: { kind: "select", options: RETENTION_DAYS_OPTIONS },
         bound: true,
+    },
+    {
+        key: PUBLIC_LINKS_SETTING,
+        section: "people",
+        label: "Public links",
+        description:
+            "Lets people who manage a file make a link anyone can open without signing in, to send to someone outside the workspace or to an AI agent.",
+        consequence:
+            "Turning it off stops every public link from opening at once. Turning it back on makes the links that were live open again.",
+        aliases: [
+            "public link",
+            "share link",
+            "anyone with the link",
+            "external sharing",
+            "publish",
+            "公开链接",
+        ],
+        scopes: ["workspace"],
+        permission: "settings.manage",
+        schema: z.boolean(),
+        default: true,
+        control: { kind: "switch" },
     },
     {
         key: "agents.defaultAutonomy",
@@ -321,6 +354,24 @@ export const SETTINGS: readonly SettingDefinition[] = [
         control: { kind: "number", min: 0, step: 10_000, unit: "tokens" },
     },
     {
+        // Read by ~/server/ai-usage/quota. Drawn by hand in the Usage
+        // section's per-person block, next to the overrides it is the default for.
+        key: "usage.memberMonthlyTokenLimit",
+        section: "usage",
+        label: "AI limit per person",
+        description:
+            "The AI each person may use in this workspace a month, unless you set their own limit below, in chat-token equivalents: a token on the standard chat model counts one, other models by their price against it, and embeddings and web searches by what they cost. Resets on the 1st (UTC). 0 means no limit.",
+        consequence:
+            "Applies at once. Someone already past the new limit can't start AI work until it resets.",
+        aliases: ["quota", "limit", "allowance", "per user", "per member", "cap", "budget"],
+        scopes: ["workspace"],
+        permission: "settings.manage",
+        schema: z.number().int().min(0).max(1_000_000_000_000),
+        default: 0,
+        control: { kind: "number", min: 0, step: 100_000, unit: "tokens a month" },
+        custom: true,
+    },
+    {
         key: "retention.trashDays",
         section: "archive",
         label: "Empty the trash after",
@@ -335,11 +386,31 @@ export const SETTINGS: readonly SettingDefinition[] = [
         control: { kind: "select", options: TRASH_DAYS_OPTIONS },
     },
     {
+        // Read by `useStudioAccess` (which apps a person sees) and by
+        // `~/server/beta-apps` (whether the apps' APIs answer). The apps are
+        // the Studio entries marked `beta` in `_workspace/types.ts` (Vantage)
+        // and the places in `~/lib/tool-app/beta-places` (Growth's Brand).
+        // Prospects, the rest of Growth, is not behind it.
+        key: BETA_APPS_SETTING,
+        section: "labs",
+        label: "Beta apps",
+        description:
+            "Shows the apps that are still being built: Brand (in Growth) and Vantage. Off, they are hidden for everyone in the workspace and their data is kept as it is. Prospects, the rest of Growth, is always on.",
+        consequence:
+            "Turning it off hides Brand and Vantage for everyone at once. Posts already scheduled in Brand still go out.",
+        aliases: ["beta", "vantage", "brand", "unfinished", "preview"],
+        scopes: ["workspace"],
+        permission: "settings.manage",
+        schema: z.boolean(),
+        default: false,
+        control: { kind: "switch" },
+    },
+    {
         key: "labs.predictiveGaps",
         section: "labs",
         label: "Predictive gaps",
-        description:
-            "Lists missing exhibits, schedules and compliance gaps across your documents. The analysis exists; the screen that shows it does not yet, so this only surfaces the entry in the palette.",
+        // The ⌘K row it shows (`DEMOTED_FEATURES` "audit") has no pane behind it.
+        description: "Adds a Predictive gaps entry to ⌘K. Picking it opens nothing yet.",
         aliases: ["audit", "gaps", "compliance", "predictive analysis", "experimental"],
         scopes: ["workspace"],
         permission: "settings.manage",
@@ -371,7 +442,7 @@ export function settingsForSection(section: SettingsSectionId): SettingDefinitio
  */
 export interface SettingSearchCopy {
     label: string;
-    description: string;
+    description?: string;
 }
 
 /**
@@ -404,10 +475,10 @@ export function searchSettings(
     for (const definition of SETTINGS) {
         const shown = copy?.(definition);
         const labels = [definition.label.toLowerCase()];
-        const descriptions = [definition.description.toLowerCase()];
+        const descriptions = definition.description ? [definition.description.toLowerCase()] : [];
         if (shown) {
             labels.push(shown.label.toLowerCase());
-            descriptions.push(shown.description.toLowerCase());
+            if (shown.description) descriptions.push(shown.description.toLowerCase());
         }
         const key = definition.key.toLowerCase();
         let score = 0;

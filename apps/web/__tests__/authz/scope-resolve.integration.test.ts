@@ -393,6 +393,69 @@ describeDb("resolveDocumentScope (integration)", () => {
         });
     });
 
+    it("reaches in through a group or role grant too, and only for those it names", async () => {
+        const { folderGrants, documentGrants, workspaceGroups, workspaceGroupMembers } =
+            await import("~/server/db/schema");
+        // The plain member joins a Board group; Board is added to Reports, which
+        // only inherits Finance's restriction.
+        const [board] = await test.db
+            .insert(workspaceGroups)
+            .values({
+                companyId: ids.companyId,
+                name: "Board",
+                slug: "board",
+                createdBy: "auth_owner",
+            })
+            .returning();
+        await test.db
+            .insert(workspaceGroupMembers)
+            .values({ groupId: BigInt(board!.id), userId: ids.member, addedBy: "auth_owner" });
+        const [reports] = await test.db
+            .insert(category)
+            .values({ name: "Finance/Reports", companyId: ids.companyId })
+            .returning();
+        await test.db.insert(folderGrants).values({
+            companyId: ids.companyId,
+            categoryId: BigInt(reports!.id),
+            principalType: "group",
+            principalId: board!.id.toString(),
+            level: "view",
+            grantedBy: "auth_owner",
+        });
+        // The Ledger has no restriction of its own; the viewer role is added to it.
+        await test.db.insert(documentGrants).values({
+            companyId: ids.companyId,
+            documentId: BigInt(ids.docFinance),
+            principalType: "role",
+            principalId: "viewer",
+            level: "view",
+            grantedBy: "auth_owner",
+        });
+
+        expect(await visibleTitles(ids.member, "member")).toEqual(["Budget", "Handbook"]);
+        // The viewer is not in Board, so Reports stays closed to them.
+        expect(await visibleTitles(ids.viewer, "viewer")).toEqual([
+            "Board deck",
+            "Handbook",
+            "Ledger",
+        ]);
+        // Nobody else gains anything from either.
+        expect(await visibleTitles(ids.financeMember, "member")).toEqual([
+            "Budget",
+            "Handbook",
+            "Ledger",
+        ]);
+        expect(await visibleTitles(ids.guest, "guest")).toEqual(["Budget", "Ledger"]);
+
+        await test.db.delete(folderGrants).where(eq(folderGrants.categoryId, BigInt(reports!.id)));
+        await test.db.delete(category).where(eq(category.id, reports!.id));
+        await test.db.delete(documentGrants).where(eq(documentGrants.principalId, "viewer"));
+        await test.db
+            .delete(workspaceGroupMembers)
+            .where(eq(workspaceGroupMembers.groupId, BigInt(board!.id)));
+        await test.db.delete(workspaceGroups).where(eq(workspaceGroups.id, board!.id));
+    });
+
     it("collapses to everything once the workspace has nothing restricted", async () => {
         const { folderSettings, documentSettings } = await import("~/server/db/schema");
         await test.db.delete(folderSettings).where(eq(folderSettings.companyId, ids.companyId));

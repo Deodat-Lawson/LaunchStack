@@ -20,13 +20,13 @@ export const STUDIO_PANE_IDS = [
     "investors",
     "vantage",
     "scenarios",
-    "draft",
-    "rewrite",
+    "extract",
+    "workspace",
     "settings",
-    "analytics",
+    "usage",
     "mindmap",
     "workflows",
-    "metadata",
+    "feedback",
 ] as const;
 
 export type StudioPaneId = (typeof STUDIO_PANE_IDS)[number];

@@ -7,18 +7,19 @@ import { eq } from "drizzle-orm";
 jest.mock("~/server/engine", () => {
     const databaseUrl = process.env.DATABASE_URL;
     const coreDb = jest.requireActual<typeof CoreDb>("@launchstack/store/client");
-    const engineDb = databaseUrl
+    const engineHandle = databaseUrl
         ? coreDb.createDb({
               url: databaseUrl,
               maxConnections: 10,
-          }).db
+          })
         : undefined;
+    const engineDb = engineHandle?.db;
     // Register the engine's getDb() slot exactly like createEngine would —
     // the moved retrievers/lifecycle read it, not the ~/server/db proxy.
     if (engineDb) coreDb.configureDatabase(engineDb);
 
     return {
-        getEngine: jest.fn(() => ({ db: engineDb })),
+        getEngine: jest.fn(() => ({ db: engineDb, close: () => engineHandle?.close() })),
     };
 });
 
@@ -34,6 +35,7 @@ import {
 } from "@launchstack/store/schema";
 import { createDocumentVectorRetriever } from "@launchstack/retrieval/algorithms/vector";
 import { db } from "~/server/db/index";
+import { getEngine } from "~/server/engine";
 
 const integrationDescribe = process.env.DATABASE_URL ? describe : describe.skip;
 
@@ -260,4 +262,9 @@ integrationDescribe("VectorRetriever current-version joins (database)", () => {
         ).invoke("which version is live?");
         expect(filteredDimensionDocuments).toHaveLength(0);
     });
+});
+
+// Each test module owns the pool created by its Engine fixture.
+afterAll(async () => {
+    await getEngine().close();
 });

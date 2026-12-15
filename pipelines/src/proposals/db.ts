@@ -5,10 +5,10 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { getDb } from "@launchstack/store/client";
-import { company, document } from "@launchstack/store/schema";
+import { document } from "@launchstack/store/schema";
 import { documentScopeSql, type DocumentScope } from "@launchstack/retrieval";
 
 import { flattenFacts, getProfileRow, profileView } from "../company-metadata";
@@ -177,23 +177,14 @@ function grantSectionCondition(companyId: bigint) {
         and ${proposalApplications.kind} = 'grant')`;
 }
 
-const GRANT_RUN_KINDS = RUN_KINDS.filter(kind => kind !== "programs");
-
 /** Runs without a parent are grant searches only when their kind is also a grant kind. */
 function grantRunCondition(companyId: bigint) {
     return and(
-        inArray(proposalRuns.kind, GRANT_RUN_KINDS),
+        inArray(proposalRuns.kind, RUN_KINDS),
         sql`(${proposalRuns.applicationId} is null or exists (select 1 from ${proposalApplications}
             where ${proposalApplications.id} = ${proposalRuns.applicationId}
             and ${proposalApplications.companyId} = ${companyId}
             and ${proposalApplications.kind} = 'grant'))`
-    );
-}
-
-function activeRunCondition(companyId: bigint) {
-    return or(
-        grantRunCondition(companyId),
-        and(eq(proposalRuns.kind, "programs"), isNull(proposalRuns.applicationId))
     );
 }
 
@@ -892,11 +883,7 @@ const expiredRunPatch = {
 };
 
 /** Expiry is absolute from startedAt; queued work and recent step writes do not affect it. */
-async function expireRuns(
-    companyId: bigint,
-    id?: string,
-    includeAccelerators = false
-): Promise<void> {
+async function expireRuns(companyId: bigint, id?: string): Promise<void> {
     await getDb()
         .update(proposalRuns)
         .set(expiredRunPatch)
@@ -906,7 +893,7 @@ async function expireRuns(
                 id !== undefined ? eq(proposalRuns.id, id) : undefined,
                 eq(proposalRuns.status, "running"),
                 expiredRunCondition,
-                includeAccelerators ? activeRunCondition(companyId) : grantRunCondition(companyId)
+                grantRunCondition(companyId)
             )
         );
 }
@@ -919,10 +906,8 @@ export async function createRun(input: {
     input: RunInput;
     steps: RunStep[];
 }): Promise<RunRecord> {
-    const accelerator = input.kind === "programs";
     if (
         !RunKindSchema.safeParse(input.kind).success ||
-        (accelerator && input.applicationId !== null) ||
         (input.input.applicationId !== undefined &&
             input.input.applicationId !== input.applicationId)
     ) {
@@ -961,50 +946,14 @@ export async function createRun(input: {
         steps: input.steps,
         creditsUsed: 0,
     };
-    if (accelerator) {
-        await expireRuns(input.companyId, undefined, true);
-        return getDb().transaction(async tx => {
-            // Serialize queue decisions, not just duplicate deliveries of one run.
-            const [workspace] = await tx
-                .select({ id: company.id })
-                .from(company)
-                .where(eq(company.id, Number(input.companyId)))
-                .for("update");
-            if (!workspace) throw new Error("Company not found");
-            const [live] = await tx
-                .select({ id: proposalRuns.id })
-                .from(proposalRuns)
-                .where(
-                    and(
-                        eq(proposalRuns.companyId, input.companyId),
-                        inArray(proposalRuns.status, ["queued", "running"]),
-                        activeRunCondition(input.companyId)
-                    )
-                )
-                .limit(1);
-            if (live) {
-                throw Object.assign(new Error("A company run is already in progress"), {
-                    status: 409,
-                    code: "run_in_progress",
-                });
-            }
-            const [created] = await tx.insert(proposalRuns).values(values).returning();
-            if (!created) throw new Error("Run vanished after insert");
-            return toRun(created);
-        });
-    }
     await getDb().insert(proposalRuns).values(values);
-    const created = await getRun(id, input.companyId, { includeAccelerators: true });
+    const created = await getRun(id, input.companyId);
     if (!created) throw new Error("Run vanished after insert");
     return created;
 }
 
-export async function getRun(
-    id: string,
-    companyId: bigint,
-    options: { includeAccelerators?: boolean } = {}
-): Promise<RunRecord | null> {
-    await expireRuns(companyId, id, options.includeAccelerators);
+export async function getRun(id: string, companyId: bigint): Promise<RunRecord | null> {
+    await expireRuns(companyId, id);
     const [row] = await getDb()
         .select()
         .from(proposalRuns)
@@ -1012,9 +961,7 @@ export async function getRun(
             and(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
-                options.includeAccelerators
-                    ? activeRunCondition(companyId)
-                    : grantRunCondition(companyId)
+                grantRunCondition(companyId)
             )
         )
         .limit(1);
@@ -1023,13 +970,13 @@ export async function getRun(
 
 export async function listRuns(
     companyId: bigint,
-    options: { applicationId?: string; limit?: number; includeAccelerators?: boolean } = {}
+    options: { applicationId?: string; limit?: number } = {}
 ): Promise<RunRecord[]> {
-    await expireRuns(companyId, undefined, options.includeAccelerators);
+    await expireRuns(companyId);
     const where = and(
         eq(proposalRuns.companyId, companyId),
         options.applicationId ? eq(proposalRuns.applicationId, options.applicationId) : undefined,
-        options.includeAccelerators ? activeRunCondition(companyId) : grantRunCondition(companyId)
+        grantRunCondition(companyId)
     );
     const rows = await getDb()
         .select()
@@ -1041,11 +988,8 @@ export async function listRuns(
 }
 
 /** The run in progress, if any: one at a time per workspace keeps the credits story simple. */
-export async function findLiveRun(
-    companyId: bigint,
-    options: { includeAccelerators?: boolean } = {}
-): Promise<RunRecord | null> {
-    await expireRuns(companyId, undefined, options.includeAccelerators);
+export async function findLiveRun(companyId: bigint): Promise<RunRecord | null> {
+    await expireRuns(companyId);
     const [row] = await getDb()
         .select()
         .from(proposalRuns)
@@ -1053,9 +997,7 @@ export async function findLiveRun(
             and(
                 eq(proposalRuns.companyId, companyId),
                 inArray(proposalRuns.status, ["queued", "running"]),
-                options.includeAccelerators
-                    ? activeRunCondition(companyId)
-                    : grantRunCondition(companyId)
+                grantRunCondition(companyId)
             )
         )
         .orderBy(desc(proposalRuns.createdAt))
@@ -1065,7 +1007,7 @@ export async function findLiveRun(
 
 /** Only the delivery that changes queued to running may execute or debit this run. */
 export async function claimRun(companyId: bigint, id: string): Promise<RunRecord | null> {
-    await expireRuns(companyId, id, true);
+    await expireRuns(companyId, id);
     const [row] = await getDb()
         .update(proposalRuns)
         .set({ status: "running", startedAt: new Date(), updatedAt: new Date() })
@@ -1074,7 +1016,7 @@ export async function claimRun(companyId: bigint, id: string): Promise<RunRecord
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
                 eq(proposalRuns.status, "queued"),
-                activeRunCondition(companyId)
+                grantRunCondition(companyId)
             )
         )
         .returning();
@@ -1082,7 +1024,7 @@ export async function claimRun(companyId: bigint, id: string): Promise<RunRecord
 }
 
 export async function isRunActive(companyId: bigint, id: string): Promise<boolean> {
-    await expireRuns(companyId, id, true);
+    await expireRuns(companyId, id);
     const [row] = await getDb()
         .select({ id: proposalRuns.id })
         .from(proposalRuns)
@@ -1092,7 +1034,7 @@ export async function isRunActive(companyId: bigint, id: string): Promise<boolea
                 eq(proposalRuns.companyId, companyId),
                 eq(proposalRuns.status, "running"),
                 freshRunCondition,
-                activeRunCondition(companyId)
+                grantRunCondition(companyId)
             )
         )
         .limit(1);
@@ -1104,7 +1046,7 @@ export async function updateRunSteps(
     id: string,
     steps: RunStep[]
 ): Promise<boolean> {
-    await expireRuns(companyId, id, true);
+    await expireRuns(companyId, id);
     const rows = await getDb()
         .update(proposalRuns)
         .set({ steps, updatedAt: new Date() })
@@ -1114,7 +1056,7 @@ export async function updateRunSteps(
                 eq(proposalRuns.companyId, companyId),
                 eq(proposalRuns.status, "running"),
                 freshRunCondition,
-                activeRunCondition(companyId)
+                grantRunCondition(companyId)
             )
         )
         .returning({ id: proposalRuns.id });
@@ -1140,7 +1082,7 @@ export async function completeRun(
                 and(
                     eq(proposalRuns.id, id),
                     eq(proposalRuns.companyId, companyId),
-                    activeRunCondition(companyId)
+                    grantRunCondition(companyId)
                 )
             )
             .for("update");
@@ -1193,7 +1135,7 @@ export async function failRun(
     steps: RunStep[] | undefined,
     expectedStatus: "queued" | "running"
 ): Promise<RunRecord | null> {
-    await expireRuns(companyId, id, true);
+    await expireRuns(companyId, id);
     const set: Partial<typeof proposalRuns.$inferInsert> = {
         status: "failed",
         error,
@@ -1209,27 +1151,21 @@ export async function failRun(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
                 eq(proposalRuns.status, expectedStatus),
-                activeRunCondition(companyId)
+                grantRunCondition(companyId)
             )
         )
         .returning();
-    return row ? toRun(row) : getRun(id, companyId, { includeAccelerators: true });
+    return row ? toRun(row) : getRun(id, companyId);
 }
 
-export async function deleteRun(
-    companyId: bigint,
-    id: string,
-    options: { includeAccelerators?: boolean } = {}
-): Promise<boolean> {
+export async function deleteRun(companyId: bigint, id: string): Promise<boolean> {
     const deleted = await getDb()
         .delete(proposalRuns)
         .where(
             and(
                 eq(proposalRuns.id, id),
                 eq(proposalRuns.companyId, companyId),
-                options.includeAccelerators
-                    ? activeRunCondition(companyId)
-                    : grantRunCondition(companyId)
+                grantRunCondition(companyId)
             )
         )
         .returning({ id: proposalRuns.id });

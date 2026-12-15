@@ -3,13 +3,24 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "~/lib/auth-client";
 import { useRouter } from "next/navigation";
-import { Bug, CircleAlert, Copy, Mail, MessageSquare, Phone, Send } from "lucide-react";
+import {
+    Bug,
+    CircleAlert,
+    Copy,
+    Lightbulb,
+    Mail,
+    MessageSquare,
+    MessageSquareText,
+    Phone,
+    Send,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import type { SupportChannels } from "~/server/support";
 import { useSourceFailureCopy, type SourceFailureReport } from "~/lib/source-failure";
 
 import LoadingPage from "~/app/_components/loading";
+import { useFeedback } from "~/components/feedback/FeedbackProvider";
 import { EmployerChrome } from "~/app/employer/_components/EmployerChrome";
 import { Button } from "~/components/ui/button";
 import { Card, PageHeader, PageShell, Section } from "~/components/layout/page-shell";
@@ -26,6 +37,7 @@ export function ContactClient({
     const t = useTranslations("onboarding.contact");
     const tc = useTranslations("common");
     const failureCopy = useSourceFailureCopy();
+    const feedback = useFeedback();
     const router = useRouter();
     const { isLoaded, userId } = useAuth();
     const [loading, setLoading] = useState(true);
@@ -87,6 +99,8 @@ export function ContactClient({
                     description={support.email ? t("descriptionMail") : t("description")}
                 />
 
+                {feedback.enabled && <InAppReporter onOpen={kind => feedback.open({ kind })} />}
+
                 {report && reportText && (
                     <FailureReportCard
                         report={report}
@@ -95,37 +109,31 @@ export function ContactClient({
                     />
                 )}
 
-                <div
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)",
-                        gap: 20,
-                    }}
-                >
+                {/* Side by side from a tablet up; a phone stacks the cards. */}
+                <div className="grid grid-cols-1 gap-x-5 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                     <Section>
                         <Card>
                             {!support.email ? (
                                 // No support address configured. Say so plainly rather than
                                 // showing a form whose submit button cannot do anything.
-                                <div
-                                    style={{
-                                        fontSize: 13.5,
-                                        color: "var(--ink-2)",
-                                        lineHeight: 1.6,
-                                    }}
-                                >
-                                    <p style={{ margin: "0 0 12px" }}>
+                                <div className="text-ink-2 text-[13.5px] leading-relaxed">
+                                    <p className="m-0 mb-3">
                                         {t.rich("noAddress", {
-                                            code: chunks => <code>{chunks}</code>,
+                                            code: chunks => (
+                                                <code className="[overflow-wrap:anywhere]">
+                                                    {chunks}
+                                                </code>
+                                            ),
                                         })}
                                     </p>
-                                    <p style={{ margin: 0 }}>
+                                    <p className="m-0">
                                         {t.rich("issueTracker", {
                                             link: chunks => (
                                                 <a
                                                     href={support.issuesUrl}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
+                                                    className="text-brand underline-offset-2 hover:underline"
                                                 >
                                                     {chunks}
                                                 </a>
@@ -134,7 +142,7 @@ export function ContactClient({
                                     </p>
                                 </div>
                             ) : (
-                                <form onSubmit={handleSubmit} style={{ display: "block" }}>
+                                <form onSubmit={handleSubmit} className="block">
                                     <Field label={t("yourName")}>
                                         <TextInput
                                             name="name"
@@ -173,19 +181,12 @@ export function ContactClient({
                                             required
                                         />
                                     </Field>
-                                    <div
-                                        style={{
-                                            display: "flex",
-                                            justifyContent: "space-between",
-                                            alignItems: "center",
-                                            gap: 12,
-                                        }}
-                                    >
-                                        <span style={{ fontSize: 12.5, color: "var(--ink-3)" }}>
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <span className="text-ink-3 min-w-0 text-[12.5px] [overflow-wrap:anywhere]">
                                             {t("opensIn", { email: support.email })}
                                         </span>
                                         <Button type="submit" disabled={!canSubmit}>
-                                            <Send style={{ width: 14, height: 14 }} />
+                                            <Send className="size-3.5" />
                                             {t("compose")}
                                         </Button>
                                     </div>
@@ -196,13 +197,7 @@ export function ContactClient({
 
                     <Section>
                         <Card>
-                            <div
-                                style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: 14,
-                                }}
-                            >
+                            <div className="flex flex-col gap-3.5">
                                 {/*
                   These used to be Launchstack's own address, Discord and SLA,
                   hardcoded — which told every self-hosted instance's users to
@@ -214,6 +209,7 @@ export function ContactClient({
                                         Icon={Mail}
                                         label={tc("fields.email")}
                                         value={support.email}
+                                        href={`mailto:${support.email}`}
                                         hint={t("rows.emailHint")}
                                     />
                                 )}
@@ -237,6 +233,7 @@ export function ContactClient({
                                     Icon={Bug}
                                     label={t("rows.software")}
                                     value={support.issuesUrl.replace(/^https?:\/\//, "")}
+                                    href={support.issuesUrl}
                                     hint={t("rows.softwareHint")}
                                 />
                             </div>
@@ -245,6 +242,38 @@ export function ContactClient({
                 </div>
             </PageShell>
         </>
+    );
+}
+
+/**
+ * While the instance takes in-app reports, they are the better way to say
+ * something is broken: stored, answered where the person will see it, with
+ * the page and a screenshot attached. Mail stays for everything else.
+ */
+function InAppReporter({ onOpen }: { onOpen: (kind: "bug" | "idea") => void }) {
+    const t = useTranslations("feedback.contact");
+    const tEntry = useTranslations("feedback.entry");
+    return (
+        <div
+            className="border-line bg-panel mb-5 flex flex-wrap items-center gap-3 rounded-[10px] border px-4 py-3.5"
+            data-testid="contact-feedback"
+        >
+            <MessageSquareText className="text-brand size-4 shrink-0" aria-hidden />
+            <div className="min-w-0 flex-1">
+                <div className="text-ink text-[13.5px] font-semibold">{t("title")}</div>
+                <p className="text-ink-3 m-0 mt-0.5 text-[12.5px]">{t("body")}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => onOpen("idea")}>
+                    <Lightbulb aria-hidden />
+                    {tEntry("requestFeature")}
+                </Button>
+                <Button size="sm" onClick={() => onOpen("bug")}>
+                    <Bug aria-hidden />
+                    {tEntry("reportBug")}
+                </Button>
+            </div>
+        </div>
     );
 }
 
@@ -276,9 +305,9 @@ function FailureReportCard({
         }
     };
     return (
-        <div className="border-line bg-panel mb-5 flex items-start gap-3 rounded-[10px] border px-4 py-3.5">
+        <div className="border-line bg-panel mb-5 flex flex-wrap items-start gap-3 rounded-[10px] border px-4 py-3.5">
             <CircleAlert className="text-danger mt-0.5 size-4 shrink-0" aria-hidden />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[min(100%,220px)] flex-1">
                 <div className="text-ink text-[13.5px] font-semibold">
                     {categoryName(report.category)}
                 </div>
@@ -305,47 +334,40 @@ function FailureReportCard({
 }
 
 interface ContactRowProps {
-    Icon: React.ComponentType<{ style?: React.CSSProperties }>;
+    Icon: React.ComponentType<{ className?: string }>;
     label: string;
     value: string;
+    /** Makes the value a link: a mailto, or the issue tracker. */
+    href?: string;
     hint: string;
 }
 
-function ContactRow({ Icon, label, value, hint }: ContactRowProps) {
+function ContactRow({ Icon, label, value, href, hint }: ContactRowProps) {
+    // A URL or an address is one long word; let it break anywhere rather
+    // than run out of a narrow card.
+    const valueClass = "text-ink mt-0.5 block text-[13px] font-semibold [overflow-wrap:anywhere]";
     return (
-        <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-            <div
-                style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 9,
-                    background: "var(--accent-soft)",
-                    color: "var(--accent)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                }}
-            >
-                <Icon style={{ width: 16, height: 16 }} />
+        <div className="flex items-start gap-3">
+            <div className="bg-brand-soft text-brand flex size-[34px] shrink-0 items-center justify-center rounded-[9px]">
+                <Icon className="size-4" />
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                    className="mono"
-                    style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        letterSpacing: "0.1em",
-                        color: "var(--ink-3)",
-                        textTransform: "uppercase",
-                    }}
-                >
+            <div className="min-w-0 flex-1">
+                <div className="mono text-ink-3 text-[10px] font-bold uppercase tracking-[0.1em]">
                     {label}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)", marginTop: 2 }}>
-                    {value}
-                </div>
-                <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 2 }}>{hint}</div>
+                {href ? (
+                    <a
+                        href={href}
+                        target={href.startsWith("mailto:") ? undefined : "_blank"}
+                        rel={href.startsWith("mailto:") ? undefined : "noopener noreferrer"}
+                        className={`${valueClass} underline-offset-2 hover:underline`}
+                    >
+                        {value}
+                    </a>
+                ) : (
+                    <div className={valueClass}>{value}</div>
+                )}
+                <div className="text-ink-3 mt-0.5 text-[11px]">{hint}</div>
             </div>
         </div>
     );

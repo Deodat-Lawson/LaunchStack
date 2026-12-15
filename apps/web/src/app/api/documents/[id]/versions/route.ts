@@ -31,6 +31,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "~/server/db";
+import { withDocumentRead } from "~/server/workspace/document-read";
 import { document, documentVersions } from "@launchstack/store/schema";
 import { parseProvider } from "@launchstack/conversion/ocr/trigger";
 import { buildInternalFileUrl } from "@launchstack/store/crypto";
@@ -207,7 +208,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
             // The default only decides how the file is authorized below. The
             // version persists the caller's own choice, as a first upload does,
-            // so with none it is routed like one (text layer or OCR_PDF_STRATEGY)
+            // so with none it is routed like one (by OCR_PDF_STRATEGY)
             // instead of being pinned to the default provider.
             const explicitProvider = parseProvider(preferredProvider);
             const effectiveProvider = explicitProvider ?? getOcrConfig().defaultProvider;
@@ -216,6 +217,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
             // will later fetch with a signed token. Prove the workspace owns it
             // before the version exists.
             let resolvedDocumentUrl = documentUrl;
+            let storedDocumentUrl = documentUrl;
             try {
                 const internalFileId = await authorizeInternalFileRef(
                     documentUrl,
@@ -223,6 +225,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
                     effectiveProvider
                 );
                 if (internalFileId !== null) {
+                    storedDocumentUrl = `/api/files/${internalFileId}`;
                     resolvedDocumentUrl = buildInternalFileUrl(
                         getOcrConfig().appPublicUrl ?? new URL(request.url).origin,
                         internalFileId
@@ -278,8 +281,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
                 userId,
                 title: doc.title,
                 category: doc.category,
-                url: resolvedDocumentUrl,
-                creationKey: `version:${parsed.documentId}:${resolvedDocumentUrl}`,
+                url: storedDocumentUrl,
+                processingUrl: resolvedDocumentUrl,
+                creationKey: `version:${parsed.documentId}:${storedDocumentUrl}`,
                 mimeType,
                 fileSize,
                 changelog,
@@ -346,24 +350,36 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         );
         if (!authResult.ok) return authResult.response;
 
-        const { doc } = authResult;
+        const snapshot = await withDocumentRead(
+            { authUserId: authResult.userId, companyId: authResult.companyId },
+            parsed.documentId,
+            async (tx, doc) => {
+                const versions = await tx
+                    .select({
+                        id: documentVersions.id,
+                        versionNumber: documentVersions.versionNumber,
+                        url: documentVersions.url,
+                        mimeType: documentVersions.mimeType,
+                        fileSize: documentVersions.fileSize,
+                        uploadedBy: documentVersions.uploadedBy,
+                        changelog: documentVersions.changelog,
+                        ocrProcessed: documentVersions.ocrProcessed,
+                        ocrProvider: documentVersions.ocrProvider,
+                        createdAt: documentVersions.createdAt,
+                    })
+                    .from(documentVersions)
+                    .where(eq(documentVersions.documentId, BigInt(parsed.documentId)))
+                    .orderBy(desc(documentVersions.versionNumber));
 
-        const versions = await db
-            .select({
-                id: documentVersions.id,
-                versionNumber: documentVersions.versionNumber,
-                url: documentVersions.url,
-                mimeType: documentVersions.mimeType,
-                fileSize: documentVersions.fileSize,
-                uploadedBy: documentVersions.uploadedBy,
-                changelog: documentVersions.changelog,
-                ocrProcessed: documentVersions.ocrProcessed,
-                ocrProvider: documentVersions.ocrProvider,
-                createdAt: documentVersions.createdAt,
-            })
-            .from(documentVersions)
-            .where(eq(documentVersions.documentId, BigInt(parsed.documentId)))
-            .orderBy(desc(documentVersions.versionNumber));
+                return { doc, versions };
+            }
+        );
+        if (!snapshot)
+            return NextResponse.json(
+                { error: translatorFor(locale, "errors.api")("documentNotFound") },
+                { status: 404 }
+            );
+        const { doc, versions } = snapshot;
 
         const currentVersionId =
             doc.currentVersionId !== null ? Number(doc.currentVersionId) : null;

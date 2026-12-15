@@ -1,0 +1,2 @@
+ALTER TABLE "pdr_ai_v2_vantage_v2_tasks" DROP CONSTRAINT "vantage_v2_task_status";--> statement-breakpoint
+ALTER TABLE "pdr_ai_v2_vantage_v2_tasks" ADD CONSTRAINT "vantage_v2_task_status" CHECK ("pdr_ai_v2_vantage_v2_tasks"."status" IN ('proposed','queued','running','submitted','completed','cancelled','failed','blocked') OR ("pdr_ai_v2_vantage_v2_tasks"."status"='todo' AND "pdr_ai_v2_vantage_v2_tasks"."assignee_type"='owner'));

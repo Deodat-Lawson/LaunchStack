@@ -59,17 +59,19 @@ export {
 } from "./build";
 export {
     getProfileRow,
+    getWorkspaceDocument,
     isCounted,
-    listSourceRows,
-    listWorkspaceDocuments,
+    listDocumentSources,
     BUILD_STUCK_MS,
     finishBuild,
     saveProfileLocked,
     setBuildStatus,
     startBuild,
     startBuildIfIdle,
+    type DocumentSource,
     type ProfileDocument,
     type ProfileRow,
+    type SourceRowSummary,
 } from "./db";
 export { READER_VERSION } from "./prompts";
 export { applyFactEdit, resetFactEdit, type EditOutcome, type FactEdit } from "./edit";

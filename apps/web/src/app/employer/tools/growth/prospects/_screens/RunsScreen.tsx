@@ -75,27 +75,14 @@ function YieldTable({ sources }: { sources: SourceYield[] }) {
                     <th className="py-1 pr-3 text-right font-medium">{t("runs.found")}</th>
                     <th className="py-1 pr-3 text-right font-medium">{t("runs.new")}</th>
                     <th className="py-1 pr-3 text-right font-medium">{t("runs.inDeal")}</th>
-                    <th className="py-1 font-medium">{tc("status")}</th>
+                    <th className="@max-md:hidden py-1 font-medium">{tc("status")}</th>
                 </tr>
             </thead>
             <tbody>
-                {sources.map(s => (
-                    <tr key={s.sourceId} className="border-line-2 border-t">
-                        <td className="py-1.5 pr-3">{word(s.labelCopy, s.label)}</td>
-                        <td className="py-1.5 pr-3 text-right tabular-nums">
-                            {s.kind === "signal"
-                                ? t("common.signals", { count: s.found })
-                                : s.found}
-                        </td>
-                        <td className="py-1.5 pr-3 text-right tabular-nums">
-                            {s.kind === "signal" ? "" : (s.newCompanies ?? "—")}
-                        </td>
-                        <td className="py-1.5 pr-3 text-right tabular-nums">
-                            {s.kind === "signal" ? "" : (s.inDeals ?? "—")}
-                        </td>
-                        <td
+                {sources.map(s => {
+                    const status = (
+                        <span
                             className={cn(
-                                "py-1.5 text-xs",
                                 s.status === "ok" && "text-ink-2",
                                 s.status === "degraded" && "text-warn-ink",
                                 s.status === "failed" && "text-danger",
@@ -107,9 +94,29 @@ function YieldTable({ sources }: { sources: SourceYield[] }) {
                                 : s.detail
                                   ? word(s.detailCopy, s.detail)
                                   : ts(s.status)}
-                        </td>
-                    </tr>
-                ))}
+                        </span>
+                    );
+                    return (
+                        <tr key={s.sourceId} className="border-line-2 border-t">
+                            <td className="py-1.5 pr-3">
+                                {word(s.labelCopy, s.label)}
+                                <span className="@max-md:block hidden text-xs">{status}</span>
+                            </td>
+                            <td className="py-1.5 pr-3 text-right tabular-nums">
+                                {s.kind === "signal"
+                                    ? t("common.signals", { count: s.found })
+                                    : s.found}
+                            </td>
+                            <td className="py-1.5 pr-3 text-right tabular-nums">
+                                {s.kind === "signal" ? "" : (s.newCompanies ?? "—")}
+                            </td>
+                            <td className="py-1.5 pr-3 text-right tabular-nums">
+                                {s.kind === "signal" ? "" : (s.inDeals ?? "—")}
+                            </td>
+                            <td className="@max-md:hidden py-1.5 text-xs">{status}</td>
+                        </tr>
+                    );
+                })}
             </tbody>
         </table>
     );
@@ -119,6 +126,7 @@ export function RunsScreen() {
     const t = useTranslations("growth.prospects");
     const tc = useTranslations("common.fields");
     const errorText = useErrorText();
+    const word = useCopyText();
     const { relativeTime, money, duration } = useGrowthFormat();
     const { segmentId, startRun, activeRun, openRunSheet, samplePreferred, setSamplePreferred } =
         useProspects();
@@ -127,6 +135,7 @@ export function RunsScreen() {
         () => prospectsApi.runs(segmentId!),
         {
             pollMs: activeRun && runIsLive(activeRun) ? 2000 : null,
+            keepAcrossMounts: true,
         }
     );
     const finished = activeRun?.status === "completed" || activeRun?.status === "stopped";
@@ -203,7 +212,7 @@ export function RunsScreen() {
                                 <TableHead className="text-ink-3 text-xs font-medium">
                                     {t("runs.started")}
                                 </TableHead>
-                                <TableHead className="text-ink-3 text-xs font-medium">
+                                <TableHead className="text-ink-3 @max-md:hidden text-xs font-medium">
                                     {tc("status")}
                                 </TableHead>
                                 <TableHead className="text-ink-3 text-right text-xs font-medium">
@@ -212,16 +221,16 @@ export function RunsScreen() {
                                 <TableHead className="text-ink-3 text-right text-xs font-medium">
                                     {t("runs.new")}
                                 </TableHead>
-                                <TableHead className="text-ink-3 text-right text-xs font-medium">
+                                <TableHead className="text-ink-3 @max-md:hidden text-right text-xs font-medium">
                                     {t("runs.profiled")}
                                 </TableHead>
-                                <TableHead className="text-ink-3 text-right text-xs font-medium">
+                                <TableHead className="text-ink-3 @max-md:hidden text-right text-xs font-medium">
                                     {t("common.people")}
                                 </TableHead>
-                                <TableHead className="text-ink-3 text-right text-xs font-medium">
+                                <TableHead className="text-ink-3 @max-md:hidden text-right text-xs font-medium">
                                     {t("runs.spend")}
                                 </TableHead>
-                                <TableHead className="text-ink-3 text-right text-xs font-medium">
+                                <TableHead className="text-ink-3 @max-md:hidden text-right text-xs font-medium">
                                     {t("runs.took")}
                                 </TableHead>
                             </TableRow>
@@ -230,6 +239,11 @@ export function RunsScreen() {
                             {runs.map(run => {
                                 const open = expanded === run.id;
                                 const live = runIsLive(run);
+                                const spend = t("runs.spendCell", {
+                                    money: money(run.spend.usd),
+                                    credits: run.spend.credits,
+                                });
+                                const took = run.summary ? duration(run.summary.durationMs) : "—";
                                 return (
                                     <Fragment key={run.id}>
                                         <TableRow
@@ -249,8 +263,11 @@ export function RunsScreen() {
                                             </TableCell>
                                             <TableCell className="text-ink">
                                                 {relativeTime(run.startedAt)}
+                                                <span className="@max-md:block mt-0.5 hidden">
+                                                    <StatusWord run={run} />
+                                                </span>
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="@max-md:hidden">
                                                 <StatusWord run={run} />
                                                 {live && (
                                                     <span className="text-ink-3 ml-2 text-xs">
@@ -264,34 +281,53 @@ export function RunsScreen() {
                                             <TableCell className="text-right tabular-nums">
                                                 {run.summary?.newCompanies ?? "—"}
                                             </TableCell>
-                                            <TableCell className="text-right tabular-nums">
+                                            <TableCell className="@max-md:hidden text-right tabular-nums">
                                                 {run.summary?.profiled ?? "—"}
                                             </TableCell>
-                                            <TableCell className="text-right tabular-nums">
+                                            <TableCell className="@max-md:hidden text-right tabular-nums">
                                                 {run.summary?.people ?? "—"}
                                             </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {t("runs.spendCell", {
-                                                    money: money(run.spend.usd),
-                                                    credits: run.spend.credits,
-                                                })}
+                                            <TableCell className="@max-md:hidden text-right tabular-nums">
+                                                {spend}
                                             </TableCell>
-                                            <TableCell className="text-ink-2 text-right tabular-nums">
-                                                {run.summary
-                                                    ? duration(run.summary.durationMs)
-                                                    : "—"}
+                                            <TableCell className="text-ink-2 @max-md:hidden text-right tabular-nums">
+                                                {took}
                                             </TableCell>
                                         </TableRow>
                                         {open && run.summary && (
                                             <TableRow className="hover:bg-transparent">
                                                 <TableCell
                                                     colSpan={9}
-                                                    className="bg-surface-2 px-6 py-3"
+                                                    className="bg-surface-2 @max-md:whitespace-normal @max-md:px-3 px-6 py-3"
                                                 >
+                                                    {/* The columns a narrow pane hides. */}
+                                                    <dl className="@max-md:grid mb-3 hidden grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
+                                                        {[
+                                                            [
+                                                                t("runs.profiled"),
+                                                                run.summary.profiled,
+                                                            ],
+                                                            [
+                                                                t("common.people"),
+                                                                run.summary.people,
+                                                            ],
+                                                            [t("runs.spend"), spend],
+                                                            [t("runs.took"), took],
+                                                        ].map(([label, value]) => (
+                                                            <div key={String(label)}>
+                                                                <dt className="text-ink-3 text-xs">
+                                                                    {label}
+                                                                </dt>
+                                                                <dd className="text-ink tabular-nums">
+                                                                    {value ?? "—"}
+                                                                </dd>
+                                                            </div>
+                                                        ))}
+                                                    </dl>
                                                     <YieldTable sources={run.summary.sources} />
                                                     {run.errorMessage && (
                                                         <p className="text-danger mt-2 text-xs">
-                                                            {run.errorMessage}
+                                                            {word(run.errorCopy, run.errorMessage)}
                                                         </p>
                                                     )}
                                                 </TableCell>

@@ -26,6 +26,7 @@ import { ACCELERATORS_ROOTS, acceleratorsScreenFor } from "./_lib/screens";
 import { ProgramScreen } from "./_screens/ProgramScreen";
 import { ProgramsScreen } from "./_screens/ProgramsScreen";
 import { TrackerScreen } from "./_screens/TrackerScreen";
+import { SelectionProvider } from "./_lib/selection";
 import { TrackerProvider } from "./_lib/tracker";
 
 export function AcceleratorsTool({ host }: { host?: ToolHost }) {
@@ -65,11 +66,9 @@ function AcceleratorsFrame() {
         },
     ];
     const screen = acceleratorsScreenFor(path);
-    // The Programs list keeps its header and filters in place while the list scrolls;
-    // a Program keeps its header, fit and application in place while its details
-    // scroll. Both lay themselves out to the tab's height (above 860px) and bring
-    // their padding.
-    const fill = screen.kind === "programs" || screen.kind === "program";
+    // Every screen scrolls as one page in the frame's scroller, so the frame's
+    // per-visit restore brings Back to the same place; a Program pins its topic
+    // bar and fit column with sticky positioning rather than a scroll box of its own.
     return (
         <ToolFrame
             title={tName("name")}
@@ -91,12 +90,7 @@ function AcceleratorsFrame() {
                       ]
                     : undefined
             }
-            fill={fill}
-            contentClassName={
-                fill
-                    ? "mx-auto flex max-w-5xl flex-col px-8 pt-6 @max-md:px-4 @max-md:pt-4 [@container(max-width:859px)]:h-auto [@container(max-width:859px)]:pb-12"
-                    : "mx-auto w-full max-w-5xl"
-            }
+            contentClassName="mx-auto w-full max-w-5xl"
             status={
                 !denied && runIsLive(activeRun) ? (
                     <span
@@ -104,7 +98,9 @@ function AcceleratorsFrame() {
                         className="text-brand inline-flex items-center gap-2 px-2 text-xs"
                     >
                         <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-                        {t("run.programs")}
+                        <span className="@max-sm:sr-only">
+                            {t("run.programs", { count: activeRun?.programs ?? 0 })}
+                        </span>
                     </span>
                 ) : undefined
             }
@@ -135,7 +131,7 @@ function AcceleratorsFrame() {
                     {t("common.loading")}
                 </p>
             ) : (
-                <div className={fill ? "flex min-h-0 flex-1 flex-col gap-6" : "space-y-6"}>
+                <div className="space-y-6">
                     {error != null && (
                         <Notice danger>
                             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -155,17 +151,21 @@ function AcceleratorsFrame() {
                     )}
                     {home && (
                         <TrackerProvider>
-                            {!home.canEdit && <Notice>{t("common.readOnly")}</Notice>}
-                            <RunStatus />
-                            {screen.kind === "programs" ? (
-                                <ProgramsScreen />
-                            ) : screen.kind === "program" ? (
-                                <ProgramScreen key={screen.id} id={screen.id} />
-                            ) : screen.kind === "tracker" ? (
-                                <TrackerScreen />
-                            ) : (
-                                <ToolNotFound home="/programs" homeLabel={t("tool.programs")} />
-                            )}
+                            <SelectionProvider>
+                                {!home.canEdit && <Notice>{t("common.readOnly")}</Notice>}
+                                <RunStatus
+                                    key={`${activeRun?.id}:${activeRun?.status === "cancelled"}`}
+                                />
+                                {screen.kind === "programs" ? (
+                                    <ProgramsScreen />
+                                ) : screen.kind === "program" ? (
+                                    <ProgramScreen key={screen.id} id={screen.id} />
+                                ) : screen.kind === "tracker" ? (
+                                    <TrackerScreen />
+                                ) : (
+                                    <ToolNotFound home="/programs" homeLabel={t("tool.programs")} />
+                                )}
+                            </SelectionProvider>
                         </TrackerProvider>
                     )}
                 </div>

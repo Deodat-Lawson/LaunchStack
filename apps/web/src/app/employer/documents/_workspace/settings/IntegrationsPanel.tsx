@@ -21,16 +21,20 @@ import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Card, Section } from "~/components/layout/page-shell";
 import { useAgents } from "../collab/useMeetings";
+import { studioAppFor, useStudioAccess } from "../studioAccess";
 import { AssistantOAuthClients } from "./AssistantOAuthClients";
 import { usePublishedActions, type SettingsSectionProps } from "./contract";
 import { DriveSyncPanel } from "./DriveSyncPanel";
+import { Microsoft365Section } from "./Microsoft365Section";
 import { Code, StatusNote, StatusRow } from "./ui";
 
 const PROVIDER_LABELS: Record<string, string> = {
     "google-drive": "Google Drive",
+    "microsoft-365": "Microsoft 365",
     slack: "Slack",
     github: "GitHub",
     gmail: "Gmail",
+    outlook: "Outlook",
     notion: "Notion",
     linkedin: "LinkedIn",
     bluesky: "Bluesky",
@@ -45,7 +49,7 @@ interface ConnectorsOverview {
         status: string;
         statusDetail: string | null;
         grantedBy: string | null;
-        /** A per-user connection (Gmail) — the caller's own, never a colleague's. */
+        /** A per-user connection (Gmail, Notion) — the caller's own, never a colleague's. */
         personal?: boolean;
         createdAt: string;
     }>;
@@ -238,6 +242,7 @@ const SLACK_COMMANDS = [
 /** Which Add-source tab reconnects a provider — the same map the workspace uses. Drive is picked from Files. */
 const RECONNECT_TAB: Record<string, string> = {
     "google-drive": "files",
+    "microsoft-365": "microsoft-365",
     slack: "slack",
     github: "github",
     notion: "notion",
@@ -259,12 +264,15 @@ export function IntegrationsPanel({ onActions }: SettingsSectionProps) {
     const { data, loading, refresh } = useAgents();
     const connectors = useConnectorsOverview();
     const refreshConnectors = connectors.refresh;
+    // LinkedIn and Bluesky are reconnected in Growth, which is hidden while
+    // the workspace's beta switch is off; the row then offers no Reconnect.
+    const { canOpenPlace } = useStudioAccess();
     const [disconnecting, setDisconnecting] = useState<string | null>(null);
     /** The connection a Disconnect from its menu has been asked for, pending the confirm dialog. */
     const [pendingDisconnect, setPendingDisconnect] = useState<{
         id: string;
         label: string;
-        personal: boolean;
+        provider: string;
     } | null>(null);
     const origin = typeof window === "undefined" ? "https://your-app" : window.location.origin;
 
@@ -284,13 +292,18 @@ export function IntegrationsPanel({ onActions }: SettingsSectionProps) {
         [refreshAll, loading, connectors.loading, t]
     );
 
-    const disconnect = async (connectionId: string, label: string, personal = false) => {
+    const disconnect = async (connectionId: string, label: string, provider: string) => {
         setDisconnecting(connectionId);
         try {
-            // A member's own Gmail row is theirs to remove; the generic route
-            // is the management-gated path for workspace connections.
+            // Gmail and Outlook have their own routes, which also record the audit event.
+            // The generic route lets an owner remove their own per-user row
+            // (Notion) and needs connectors.manage for anything else.
             const res = await fetch(
-                personal ? "/api/connectors/gmail" : `/api/connectors/connections/${connectionId}`,
+                provider === "gmail"
+                    ? "/api/connectors/gmail"
+                    : provider === "outlook"
+                      ? "/api/connectors/outlook"
+                      : `/api/connectors/connections/${connectionId}`,
                 { method: "DELETE" }
             );
             if (res.ok) {
@@ -316,6 +329,8 @@ export function IntegrationsPanel({ onActions }: SettingsSectionProps) {
         <>
             <GoogleDriveSection />
 
+            <Microsoft365Section onChanged={() => void refreshConnectors()} />
+
             <Section title={t("connections.title")} description={t("connections.description")}>
                 <Card>
                     {connectors.loading && !connectors.data ? (
@@ -333,7 +348,15 @@ export function IntegrationsPanel({ onActions }: SettingsSectionProps) {
                     ) : (
                         connectors.data?.connections.map(row => {
                             const label = PROVIDER_LABELS[row.provider] ?? row.provider;
-                            const reconnectTo = reconnectHref(row.provider);
+                            const reconnectLink = reconnectHref(row.provider);
+                            // A link into an app the person may open, and not
+                            // into a place still being built while beta apps
+                            // are off (Growth › Brand › Accounts).
+                            const reconnectTo =
+                                reconnectLink &&
+                                (!studioAppFor(reconnectLink) || canOpenPlace(reconnectLink))
+                                    ? reconnectLink
+                                    : null;
                             return (
                                 <ContextTarget
                                     key={row.id}
@@ -366,7 +389,7 @@ export function IntegrationsPanel({ onActions }: SettingsSectionProps) {
                                                     setPendingDisconnect({
                                                         id: row.id,
                                                         label,
-                                                        personal: Boolean(row.personal),
+                                                        provider: row.provider,
                                                     }),
                                             },
                                         ],
@@ -386,28 +409,19 @@ export function IntegrationsPanel({ onActions }: SettingsSectionProps) {
                                                 {row.status !== "active"
                                                     ? ` · ${row.status}${row.statusDetail ? ` — ${row.statusDetail}` : ""}`
                                                     : ""}{" "}
-                                                <button
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-6 px-2 text-xs"
                                                     onClick={() =>
-                                                        void disconnect(row.id, label, row.personal)
+                                                        void disconnect(row.id, label, row.provider)
                                                     }
                                                     disabled={disconnecting === row.id}
-                                                    style={{
-                                                        fontSize: 12,
-                                                        fontWeight: 600,
-                                                        color: "var(--ink-2)",
-                                                        padding: "2px 8px",
-                                                        borderRadius: 6,
-                                                        border: "1px solid var(--line)",
-                                                        cursor:
-                                                            disconnecting === row.id
-                                                                ? "wait"
-                                                                : "pointer",
-                                                    }}
                                                 >
                                                     {disconnecting === row.id
                                                         ? t("removing")
                                                         : tc("actions.disconnect")}
-                                                </button>
+                                                </Button>
                                             </>
                                         }
                                     />
@@ -422,12 +436,17 @@ export function IntegrationsPanel({ onActions }: SettingsSectionProps) {
                         if (!next) setPendingDisconnect(null);
                     }}
                     title={t("connections.confirmTitle", { label: pendingDisconnect?.label ?? "" })}
-                    description={t("connections.confirmBody")}
+                    description={
+                        // Microsoft offers no revocation call, so this one says what really happens.
+                        pendingDisconnect?.provider === "microsoft-365"
+                            ? t("microsoft365.confirmBody")
+                            : t("connections.confirmBody")
+                    }
                     confirmLabel={tc("actions.disconnect")}
                     onConfirm={() => {
                         const target = pendingDisconnect;
                         setPendingDisconnect(null);
-                        if (target) void disconnect(target.id, target.label, target.personal);
+                        if (target) void disconnect(target.id, target.label, target.provider);
                     }}
                 />
             </Section>
@@ -457,7 +476,7 @@ export function IntegrationsPanel({ onActions }: SettingsSectionProps) {
                 </Card>
             </Section>
 
-            <Section title={t("setup.title")} description={t("setup.description")}>
+            <Section title={t("setup.title")}>
                 <Card>
                     <ol
                         style={{

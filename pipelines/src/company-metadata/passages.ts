@@ -9,7 +9,8 @@
  * and the "(untitled)" nodes of an empty mindmap. This module cleans one
  * document's chunks before any model reads them:
  *
- *   1. Drop the stored breadcrumb and a leading repeat of the title.
+ *   1. Drop the stored breadcrumb, the escape on a plain-text line that
+ *      opens like a heading, and a leading repeat of the title.
  *   2. Cut the chunker's overlap — a span copied from the end of the
  *      previous piece to the start of the next — at every piece boundary.
  *   3. Work line by line (lists, outlines) and sentence by sentence (prose),
@@ -34,7 +35,7 @@
  * Pure: no I/O, no model calls.
  */
 
-import { stripStoredContextHeader } from "@launchstack/conversion/ocr/chunker";
+import { quotableText } from "@launchstack/conversion/ocr/chunker";
 
 // ============================================================================
 // Public shapes
@@ -254,7 +255,7 @@ interface Sentence {
 function judgeChunk(chunk: RawChunk, doc: DocState): ChunkVerdict {
     const removed = emptyCounts();
     const body = stripInlineMarkdown(
-        stripLeadingTitle(stripStoredContextHeader(chunk.content ?? ""), doc.titleKeys)
+        stripLeadingTitle(quotableText(chunk.content ?? ""), doc.titleKeys)
     );
     const repeats = cutRepeatedSpans(doc.previousBody, body);
     doc.previousBody = body;

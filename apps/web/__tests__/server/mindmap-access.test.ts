@@ -68,6 +68,9 @@ describe("draftAccessFrom", () => {
         governingPath: "Deals",
         ownAudience: true,
         principalCount: 3,
+        principals: ["user:1", "user:2", "group:3"],
+        reachIn: false,
+        grantedBy: null,
         ...over,
     });
 

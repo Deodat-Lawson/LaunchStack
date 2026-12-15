@@ -7,29 +7,29 @@ import {
 } from "@launchstack/pipelines/accelerators";
 import {
     findSimilarPortfolioCompanies,
+    hasSupportedAccelerator,
     isSupportedAccelerator,
 } from "@launchstack/pipelines/accelerators/db";
 import type { OrgProfile } from "@launchstack/pipelines/proposals";
 
-import { similarCompanyEmbeddings } from "./embeddings";
+import { profileVector } from "./embeddings";
 
 /**
  * Portfolio evidence for fit scoring (rubric fit-v2): the same nearest-past-company
- * search the Program page shows, with the profile embedded at most once per run.
+ * search the Program page shows, on the company's stored profile vector (read at most
+ * once per batch, and embedded only when the profile changed).
  */
-export function portfolioEvidenceFor(profile: OrgProfile): PortfolioEvidenceLookup {
+export function portfolioEvidenceFor(
+    companyId: bigint,
+    profile: OrgProfile
+): PortfolioEvidenceLookup {
     const profileText = profileEmbeddingText(profile);
     const companyEvidenceIds = profileEmbeddingEvidenceIds(profile);
     let vector: Promise<number[]> | null = null;
-    const embed = async (): Promise<number[]> => {
-        const [embedded] = await similarCompanyEmbeddings().embed([profileText]);
-        if (!embedded) throw new Error("The embedding endpoint returned no vector for the profile");
-        return embedded;
-    };
     return async programId => {
         if (!(await isSupportedAccelerator(programId))) return { supported: false };
         if (!profileText) return { supported: true, matches: [], companyEvidenceIds };
-        vector ??= embed();
+        vector ??= profileVector(companyId, profileText);
         const nearest = await findSimilarPortfolioCompanies(programId, await vector, {
             limit: PORTFOLIO_TOP_MATCHES,
         });
@@ -45,4 +45,28 @@ export function portfolioEvidenceFor(profile: OrgProfile): PortfolioEvidenceLook
             })),
         };
     };
+}
+
+/**
+ * Embeds the profile once, before a run's batches each look it up: they run in
+ * parallel, often on different workers, and would otherwise each pay for the same
+ * vector. Skipped when no chosen Program has past companies to compare with. Best
+ * effort: a batch that still finds no vector embeds it (and fails cleanly) itself.
+ */
+export async function warmProfileVector(
+    companyId: bigint,
+    profile: OrgProfile,
+    programIds: readonly string[]
+): Promise<void> {
+    const profileText = profileEmbeddingText(profile);
+    if (!profileText) return;
+    try {
+        if (!(await hasSupportedAccelerator(programIds))) return;
+        await profileVector(companyId, profileText);
+    } catch (error) {
+        console.warn(
+            "[accelerators] could not embed the profile before scoring; batches will try:",
+            error instanceof Error ? error.message : error
+        );
+    }
 }

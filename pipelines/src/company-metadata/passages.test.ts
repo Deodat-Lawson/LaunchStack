@@ -73,6 +73,10 @@ describe("cleanPassages — shape", () => {
         expect(text).toBe(PROSE);
     });
 
+    it("takes off the escape the chunker puts on a plain-text line that opens like a heading", () => {
+        expect(keptText(`Acme overview › Notes\n\n\\# ${PROSE}`)).toBe(PROSE);
+    });
+
     it("strips a leading repeat of the document title (PDF file name)", () => {
         const text = keptText(`2312.06648v3.pdf\n\n${PROSE}`, "2312.06648v3.pdf");
         expect(text).toBe(PROSE);

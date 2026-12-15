@@ -75,16 +75,6 @@ function toDocument(row: {
  */
 const notSavedAssistantConversation = sql`coalesce(${document.ocrMetadata}->>'connector', '') <> 'assistant-conversations'`;
 
-export async function listWorkspaceDocuments(companyId: bigint): Promise<ProfileDocument[]> {
-    const rows = await getDb()
-        .select(documentColumns)
-        .from(document)
-        .leftJoin(documentVersions, eq(documentVersions.id, document.currentVersionId))
-        .where(and(eq(document.companyId, companyId), notSavedAssistantConversation))
-        .orderBy(asc(document.id));
-    return rows.map(toDocument);
-}
-
 export async function getWorkspaceDocument(
     companyId: bigint,
     documentId: number
@@ -129,12 +119,123 @@ export async function loadVersionChunks(
 
 // ─── Source rows ─────────────────────────────────────────────────────────────
 
-export async function listSourceRows(companyId: bigint): Promise<CompanyProfileSourceRow[]> {
-    return getDb()
-        .select()
-        .from(companyProfileSources)
-        .where(eq(companyProfileSources.companyId, companyId))
-        .orderBy(asc(companyProfileSources.documentId));
+/** A source row without what was read from it (its facts and passage counts). */
+export type SourceRowSummary = Pick<
+    CompanyProfileSourceRow,
+    | "documentId"
+    | "versionId"
+    | "readerVersion"
+    | "status"
+    | "readAt"
+    | "role"
+    | "roleBy"
+    | "reason"
+    | "override"
+    | "error"
+    | "factCount"
+>;
+
+/** A workspace document as the profile lists it — no contents, no ingestion state — with its source row. */
+export interface DocumentSource
+    extends Pick<ProfileDocument, "id" | "title" | "folder" | "currentVersionId"> {
+    source: SourceRowSummary | null;
+}
+
+/**
+ * Every document the profile reads, in id order, with its source row: what
+ * the page lists and what staleness compares. Reading a document needs
+ * {@link getWorkspaceDocument}.
+ */
+export async function listDocumentSources(companyId: bigint): Promise<DocumentSource[]> {
+    const rows = await getDb()
+        .select({
+            id: document.id,
+            title: document.title,
+            folder: document.category,
+            currentVersionId: document.currentVersionId,
+            source: {
+                // First and never null on a real row: a document without one gets `source: null`.
+                documentId: companyProfileSources.documentId,
+                versionId: companyProfileSources.versionId,
+                readerVersion: companyProfileSources.readerVersion,
+                status: companyProfileSources.status,
+                readAt: companyProfileSources.readAt,
+                role: companyProfileSources.role,
+                roleBy: companyProfileSources.roleBy,
+                reason: companyProfileSources.reason,
+                override: companyProfileSources.override,
+                error: companyProfileSources.error,
+                factCount: companyProfileSources.factCount,
+            },
+        })
+        .from(document)
+        .leftJoin(
+            companyProfileSources,
+            and(
+                eq(companyProfileSources.companyId, companyId),
+                eq(companyProfileSources.documentId, document.id)
+            )
+        )
+        .where(and(eq(document.companyId, companyId), notSavedAssistantConversation))
+        .orderBy(asc(document.id));
+    return rows.map(row => ({
+        ...row,
+        id: Number(row.id),
+        currentVersionId: row.currentVersionId === null ? null : Number(row.currentVersionId),
+    }));
+}
+
+/** A workspace document, its source row, and how many chunks its current version has. */
+export interface SourceState {
+    id: number;
+    currentVersionId: number | null;
+    row: CompanyProfileSourceRow | null;
+    chunkCount: number;
+}
+
+/**
+ * Every workspace document (or only `documentId`), in id order, with what
+ * deciding whether its source must be read again needs: one query, and no
+ * chunk text — the count is what freshness compares.
+ */
+export async function listSourceStates(
+    companyId: bigint,
+    documentId?: number
+): Promise<SourceState[]> {
+    const chunks = documentContextChunks;
+    const rows = await getDb()
+        .select({
+            id: document.id,
+            currentVersionId: document.currentVersionId,
+            row: companyProfileSources,
+            // The same rows loadVersionChunks reads for the current version.
+            chunkCount:
+                sql<number>`(select count(*) from ${chunks} where ${chunks.documentId} = ${document.id} and ${chunks.versionId} = ${document.currentVersionId})`.mapWith(
+                    Number
+                ),
+        })
+        .from(document)
+        .leftJoin(
+            companyProfileSources,
+            and(
+                eq(companyProfileSources.companyId, companyId),
+                eq(companyProfileSources.documentId, document.id)
+            )
+        )
+        .where(
+            and(
+                eq(document.companyId, companyId),
+                documentId === undefined ? undefined : eq(document.id, documentId),
+                notSavedAssistantConversation
+            )
+        )
+        .orderBy(asc(document.id));
+    return rows.map(r => ({
+        id: Number(r.id),
+        currentVersionId: r.currentVersionId === null ? null : Number(r.currentVersionId),
+        row: r.row,
+        chunkCount: r.chunkCount,
+    }));
 }
 
 export async function getSourceRow(

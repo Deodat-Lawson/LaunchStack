@@ -9,7 +9,7 @@ import { Button } from "~/components/ui/button";
 import type { ToolHost } from "~/components/tool-app/nav";
 import { cn } from "~/lib/utils";
 import type { KnowledgePaneProps } from "./KnowledgePane";
-import type { SettingsSectionId } from "./SettingsHub";
+import type { PersonalSectionId } from "./SettingsHub";
 import { isStudioPaneId } from "./studioPaneIds";
 import type { TeamToolProps } from "./team/TeamTool";
 import {
@@ -63,16 +63,6 @@ export interface StudioPaneContext {
     tool?: ToolHost;
 }
 
-const DraftsTool = dynamic(
-    () => import("~/app/employer/documents/components/DraftsTool").then(m => m.DraftsTool),
-    { loading: () => <LoadingPage variant="pane" /> }
-);
-
-const RewriteTool = dynamic(
-    () => import("~/app/employer/documents/components/RewriteTool").then(m => m.RewriteTool),
-    { loading: () => <LoadingPage variant="pane" /> }
-);
-
 const InvestorsPane = dynamic(
     () => import("./investors/InvestorsPane").then(m => m.InvestorsPane),
     { loading: () => <LoadingPage variant="pane" /> }
@@ -110,14 +100,24 @@ const ScenariosTool = dynamic(
     { loading: () => <LoadingPage variant="pane" /> }
 );
 
+const ExtractTool = dynamic(
+    () => import("~/app/employer/tools/extract/ExtractTool").then(m => m.ExtractTool),
+    { loading: () => <LoadingPage variant="pane" /> }
+);
+
 const SettingsHub = dynamic(() => import("./SettingsHub").then(m => m.SettingsHub), {
     loading: () => <LoadingPage variant="pane" />,
 });
 
-const StatisticsView = dynamic(
-    () => import("~/app/employer/statistics/StatisticsView").then(m => m.StatisticsView),
-    { loading: () => <LoadingPage variant="pane" /> }
-);
+// The workspace's own settings, with its screens across the top.
+const WorkspaceTool = dynamic(() => import("./WorkspaceTool").then(m => m.WorkspaceTool), {
+    loading: () => <LoadingPage variant="pane" />,
+});
+
+// How the workspace and each person use it, with its screens across the top.
+const UsageTool = dynamic(() => import("./usage/UsageTool").then(m => m.UsageTool), {
+    loading: () => <LoadingPage variant="pane" />,
+});
 
 const AgentsPane = dynamic(() => import("./collab/AgentsPane").then(m => m.AgentsPane), {
     loading: () => <LoadingPage variant="pane" />,
@@ -127,6 +127,9 @@ const MeetingsPane = dynamic(() => import("./collab/MeetingsPane").then(m => m.M
     loading: () => <LoadingPage variant="pane" />,
 });
 
+const FeedbackTool = dynamic(() => import("./feedback/FeedbackTool").then(m => m.FeedbackTool), {
+    loading: () => <LoadingPage variant="pane" />,
+});
 const KnowledgePane = dynamic(() => import("./KnowledgePane").then(m => m.KnowledgePane), {
     loading: () => <LoadingPage variant="pane" />,
 });
@@ -143,7 +146,7 @@ function PaneShell({
 }: {
     title: string;
     body?: string;
-    children: ReactNode;
+    children?: ReactNode;
     footer: ReactNode;
 }) {
     return (
@@ -236,18 +239,9 @@ export function ChatPane(_: PaneProps) {
     );
 }
 
-/**
- * Templated Drafts in the shared tool frame: New document, My documents and
- * the Assistant are screens in its rail, and an open draft is a page under
- * My documents.
- */
-export function DraftPane({ context }: PaneProps & { context?: StudioPaneContext }) {
-    return <DraftsTool host={context?.tool} />;
-}
-
 interface ComingSoonPaneProps extends PaneProps {
     title: string;
-    body: string;
+    body?: string;
     bullets: string[];
 }
 
@@ -274,26 +268,12 @@ export function ComingSoonPane({ onClose, title, body, bullets }: ComingSoonPane
     );
 }
 
-/** Rewrite in the shared tool frame: New rewrite and My rewrites in its rail. */
-export function RewritePane({ context }: PaneProps & { context?: StudioPaneContext }) {
-    return <RewriteTool host={context?.tool} />;
-}
-
 export function CompanySettingsPane({
     initialSection,
-}: PaneProps & { initialSection?: SettingsSectionId }) {
+}: PaneProps & { initialSection?: PersonalSectionId }) {
     return (
         <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
             <SettingsHub embedded initialSection={initialSection} />
-        </div>
-    );
-}
-
-/** Analytics reads, never configures, so it lives here beside the other views. */
-export function AnalyticsPane(_: PaneProps) {
-    return (
-        <div style={{ height: "100%", overflowY: "auto" }}>
-            <StatisticsView embedded />
         </div>
     );
 }
@@ -347,7 +327,12 @@ export function KnowledgeStudioPane({
     }
     return (
         <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
-            <KnowledgePane {...context.knowledge} />
+            <KnowledgePane
+                {...context.knowledge}
+                queue={
+                    context.knowledge.queue && { ...context.knowledge.queue, host: context.tool }
+                }
+            />
         </div>
     );
 }
@@ -380,7 +365,6 @@ export function WorkflowsPane({ onClose }: PaneProps) {
     return (
         <PaneShell
             title={t("workflows.title")}
-            body={t("workflows.body")}
             footer={
                 <>
                     <SecondaryLink onClick={onClose}>{tc("actions.close")}</SecondaryLink>
@@ -390,11 +374,7 @@ export function WorkflowsPane({ onClose }: PaneProps) {
                     </Button>
                 </>
             }
-        >
-            <BulletList
-                items={[t("workflows.scheduled"), t("workflows.composable"), t("workflows.dryRun")]}
-            />
-        </PaneShell>
+        />
     );
 }
 
@@ -506,10 +486,8 @@ export function renderStudioPane(
                     onShare={context?.team?.onShare}
                 />
             );
-        case "draft":
-            return <DraftPane onClose={onClose} context={context} />;
-        case "rewrite":
-            return <RewritePane onClose={onClose} context={context} />;
+        case "feedback":
+            return <FeedbackTool host={context?.tool} />;
         case "workflows":
             return <WorkflowsPane onClose={onClose} />;
         case "investors":
@@ -530,14 +508,17 @@ export function renderStudioPane(
             return <VantageTool host={context?.tool} />;
         case "scenarios":
             return <ScenariosTool host={context?.tool} />;
-        // Company metadata is a section of Settings now. Its id survives so old
-        // deep links open the right section rather than 404ing.
-        case "metadata":
-            return <CompanySettingsPane onClose={onClose} initialSection="company" />;
-        case "analytics":
-            return <AnalyticsPane onClose={onClose} />;
+        case "extract":
+            return <ExtractTool host={context?.tool} />;
+        case "usage":
+            return <UsageTool host={context?.tool} />;
+        // Yours alone: account, appearance, shortcuts, privacy.
         case "settings":
             return <CompanySettingsPane onClose={onClose} />;
+        // Everything about the workspace. `?feature=metadata`, the company
+        // profile's old pane, is a place inside it (`TOOL_ALIASES`).
+        case "workspace":
+            return <WorkspaceTool host={context?.tool} />;
         default: {
             const unhandled: never = id;
             return <UnknownPane feature={{ id: String(unhandled), label: String(unhandled) }} />;

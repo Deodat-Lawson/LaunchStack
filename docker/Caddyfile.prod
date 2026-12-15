@@ -1,5 +1,5 @@
 # Production Caddyfile (mounted by docker-compose.prod.yml).
-# Caddy provisions and renews Let's Encrypt certificates for both hosts.
+# Caddy provisions and renews Let's Encrypt certificates for every host below.
 # Optional: add a global `email you@example.com` block to receive certificate
 # expiry notices from Let's Encrypt.
 
@@ -10,6 +10,13 @@
 	handle {
 		reverse_proxy app:3000
 	}
+}
+
+# People type www. out of habit. It only redirects: the app keeps one origin,
+# the one its auth cookies, OAuth callbacks and stored links were issued for.
+# Needs a www A record next to the apex's; Caddy gets its certificate itself.
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
 }
 
 # Object storage: SeaweedFS S3, anonymous read only (writes require the

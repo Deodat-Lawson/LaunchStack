@@ -9,6 +9,8 @@
 
 import type { GrantLevel, MembershipStatus, PrincipalType } from "~/lib/authz/permissions";
 
+import type { ShareChange, ShareRows } from "../../types";
+
 export interface Member {
     id: number;
     authUserId: string;
@@ -35,7 +37,7 @@ export interface MemberCounts {
     suspended: number;
 }
 
-export type InvitationStatus = "pending" | "accepted" | "revoked" | "expired";
+export type InvitationStatus = "pending" | "accepted" | "revoked" | "declined" | "expired";
 
 export interface Invitation {
     id: number;
@@ -167,6 +169,24 @@ export interface GrantInput {
     level: GrantLevel;
 }
 
+/** One principal to take off an item (`remove`), with no level. */
+export interface PrincipalRef {
+    principalType: PrincipalType;
+    principalId: string;
+}
+
+/**
+ * Add-only change to who has an item (the row's Share box and its Undo):
+ * `add` gives access without lowering anyone who already has more, `set`
+ * puts exact levels back on existing grants, `remove` takes access away.
+ * Nothing else about the item changes.
+ */
+export interface ShareChangeInput {
+    add?: GrantInput[];
+    set?: GrantInput[];
+    remove?: PrincipalRef[];
+}
+
 export interface FolderAccess {
     folder: { id: number; name: string };
     visibility: "workspace" | "restricted";
@@ -176,6 +196,8 @@ export interface FolderAccess {
     inheritsFrom: InheritedAudience;
     owner: OwnerRef | null;
     workspaceName: string;
+    /** On a save's answer: the rows the change touched, as the rail draws them. */
+    rows?: ShareRows;
 }
 
 export interface DocumentAccess {
@@ -187,6 +209,40 @@ export interface DocumentAccess {
     inheritsFrom: InheritedAudience & { folder: string | null };
     owner: OwnerRef | null;
     workspaceName: string;
+    /** On a save's answer: the rows the change touched, as the rail draws them. */
+    rows?: ShareRows;
+}
+
+/** How long a public link lasts, counted from now: until it is turned off (null), 7 or 30 days. */
+export type PublicLinkExpiryDays = null | 7 | 30;
+
+/** A file's live public link (ADR-016). */
+export interface PublicLink {
+    /** The page anyone with it can open, without signing in. */
+    url: string;
+    /** The same file as Markdown, for AI agents. */
+    markdownUrl: string;
+    allowDownload: boolean;
+    /** ISO time, or null for never. */
+    expiresAt: string | null;
+    createdAt: string;
+    /** Auth id of whoever made it. */
+    createdBy: string;
+}
+
+/** What the Share dialog reads about a file's public link. */
+export interface PublicLinkState {
+    /** The live link, or null (never made, turned off, or expired). */
+    link: PublicLink | null;
+    /** May the caller make, change or turn off the link. */
+    canManage: boolean;
+    /** The workspace switch (`sharing.publicLinks`). Off, no link opens and none can be made. */
+    enabled: boolean;
+}
+
+export interface PublicLinkInput {
+    allowDownload?: boolean;
+    expiresInDays?: PublicLinkExpiryDays;
 }
 
 export interface Principals {
@@ -465,6 +521,39 @@ export const peopleApi = {
                 method: "PUT",
                 body: json(body),
             }),
-        principals: (q: string) => request<Principals>(`/api/workspace/principals${query({ q })}`),
+        /** Add people to a file (or take them off again): only the change is sent. */
+        changeDocumentPeople: (documentId: number, body: ShareChangeInput) =>
+            request<ShareChange>(`/api/workspace/documents/${documentId}/access`, {
+                method: "PATCH",
+                body: json(body),
+            }),
+        /** Add people to a folder by path (or take them off again): only the change is sent. */
+        changeFolderPeople: (path: string, body: ShareChangeInput) =>
+            request<ShareChange>(`/api/workspace/folders/by-path`, {
+                method: "PATCH",
+                body: JSON.stringify({ path, ...body }),
+            }),
+        /** The file's public link, whether the caller may change it, and the workspace switch. */
+        publicLink: (documentId: number) =>
+            request<PublicLinkState>(`/api/workspace/documents/${documentId}/public-link`),
+        /** Make the file's public link (or get the live one back). */
+        createPublicLink: (documentId: number, body: PublicLinkInput = {}) =>
+            request<PublicLinkState>(`/api/workspace/documents/${documentId}/public-link`, {
+                method: "POST",
+                body: json(body),
+            }),
+        /** Change the live link's download switch or expiry (counted from now). */
+        updatePublicLink: (documentId: number, body: PublicLinkInput) =>
+            request<PublicLinkState>(`/api/workspace/documents/${documentId}/public-link`, {
+                method: "PATCH",
+                body: json(body),
+            }),
+        /** Turn the link off; its URL never opens again. */
+        revokePublicLink: (documentId: number) =>
+            request<PublicLinkState>(`/api/workspace/documents/${documentId}/public-link`, {
+                method: "DELETE",
+            }),
+        principals: (q: string, limit?: number) =>
+            request<Principals>(`/api/workspace/principals${query({ q, limit })}`),
     },
 };

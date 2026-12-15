@@ -6,8 +6,10 @@ import {
     date,
     index,
     jsonb,
+    primaryKey,
     text,
     timestamp,
+    unique,
     uniqueIndex,
     varchar,
     uuid,
@@ -85,6 +87,27 @@ export const acceleratorPortfolioCompanies = pgTable(
     table => [index("accelerator_portfolio_program_idx").on(table.programId, table.batchStartsOn)]
 );
 
+/**
+ * A company's Core profile as the embedding model sees it, kept so the profile is
+ * embedded once per change instead of once per process or scoring run.
+ * `profileHash` is the hash of the exact text embedded (`profileEmbeddingText`).
+ */
+export const acceleratorProfileEmbeddings = pgTable(
+    "accelerator_profile_embeddings",
+    {
+        companyId: bigint("company_id", { mode: "bigint" })
+            .notNull()
+            .references(() => company.id, { onDelete: "cascade" }),
+        profileHash: varchar("profile_hash", { length: 64 }).notNull(),
+        model: varchar("model", { length: 256 }).notNull(),
+        embedding: vector("embedding", { dimensions: 1536 }).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .notNull()
+            .default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [primaryKey({ columns: [table.companyId, table.profileHash, table.model] })]
+);
+
 /** Published applications of past accepted companies; local installation data only. */
 export const acceleratorApplicationResponses = pgTable(
     "accelerator_application_responses",
@@ -137,7 +160,7 @@ export const acceleratorTrackerOpportunities = pgTable(
         uniqueIndex("accelerator_tracker_company_program_only_unique")
             .on(table.companyId, table.programId)
             .where(sql`${table.cycleId} IS NULL`),
-        uniqueIndex("accelerator_tracker_id_company_unique").on(table.id, table.companyId),
+        unique("accelerator_tracker_id_company_unique").on(table.id, table.companyId),
     ]
 );
 

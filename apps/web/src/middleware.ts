@@ -9,6 +9,7 @@ import { isAddAccountMode } from "~/lib/auth/device-accounts";
 import { clientIpKey, createRateLimiter } from "~/lib/rate-limiter";
 import { localeOfRequest } from "~/i18n/server";
 import { translatorFor } from "~/i18n/translate";
+import { languageLinkCookie, parseLanguageLink } from "~/i18n/languageLinks";
 import {
     PUBLIC_LINK_PAGE_HEADERS,
     isPublicLinkPath,
@@ -180,6 +181,20 @@ const setCachedMiddlewareUser = (userId: string, value: CachedUserValue) => {
 };
 
 export default async function middleware(req: NextRequest) {
+    // A language link (/zh-CN/<page>, /en/<page>): remember the language and
+    // go to the page itself, which then routes as usual. Before the session
+    // lookup, since nothing about it depends on who is asking.
+    const languageLink = parseLanguageLink(req.nextUrl.pathname);
+    if (languageLink) {
+        const target = req.nextUrl.clone();
+        target.pathname = languageLink.pathname;
+        const response = NextResponse.redirect(target);
+        response.cookies.set(
+            languageLinkCookie(languageLink.locale, Date.now(), req.nextUrl.protocol === "https:")
+        );
+        return response;
+    }
+
     const requestStart = Date.now();
     let dbQueryMs: number | null = null;
     // Fast-path: no session cookie at all means anonymous — skip the session

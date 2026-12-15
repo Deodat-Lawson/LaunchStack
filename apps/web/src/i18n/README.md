@@ -3,10 +3,17 @@
 The app's words come from message catalogues, one per language, through
 [next-intl](https://next-intl.dev). English is the source of truth; Simplified
 Chinese (`zh-CN`) ships alongside it. The language is a preference, like the
-theme — there is no locale in the URL.
+theme — there is no locale in the app's addresses. A language link
+(`/zh-CN/<page>`, below) only sets the preference on the way in.
 
 ## How a page picks its language
 
+0. A language link: `/zh-CN`, `/zh-CN/signin`, `/en/employer/documents` — any
+   page behind a language code, in any case. The middleware writes that
+   language into the cookie below as a choice made now and redirects to the
+   page without the prefix (`languageLinks.ts`), so it is the link to hand to
+   someone who reads Chinese. Signed in, the workspace then saves it to their
+   account like any other choice. New languages get a link from `LOCALES`.
 1. The `ls-locale` cookie — this browser's latest choice, `<code>.<ms>`.
 2. Otherwise the browser's `Accept-Language` (`negotiateLocale`).
 3. Otherwise English.

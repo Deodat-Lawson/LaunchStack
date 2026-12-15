@@ -220,6 +220,11 @@ For your own domain, create two **A records** at your registrar:
 | A | `app` | `<PUBLIC_IP>` |
 | A | `files.app` | `<PUBLIC_IP>` |
 
+Add a third, `www.app` → `<PUBLIC_IP>`, too: `docker/Caddyfile.prod` answers
+`www.$DOMAIN` with a permanent redirect to `$DOMAIN`, for people who type www.
+Without the record that name simply doesn't resolve, and Caddy logs a failed
+certificate request for it now and then; nothing else is affected.
+
 Behind Cloudflare, set both to **DNS only** (grey cloud). Proxied records break
 the HTTP-01 challenge Caddy uses. Verify before continuing — certificate
 issuance will fail otherwise:

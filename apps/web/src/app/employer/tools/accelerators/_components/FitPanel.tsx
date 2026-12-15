@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, ChevronDown, CircleHelp, Info, XCircle } from "lucide-react";
+import { ChevronDown, Info } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
 
@@ -17,14 +17,10 @@ import { cn } from "~/lib/utils";
 
 import type { ProgramView } from "../api";
 import { useAccelerators } from "../_lib/context";
-import { ScoreRing } from "./ProgramFacts";
+import { fitBand } from "../_lib/discovery";
+import { FitSummary } from "./FitSummary";
+import { FIT_BAND_TEXT, ScoreRing } from "./ProgramFacts";
 import { ScoreProgramButton } from "./ScoreProgramButton";
-
-const ELIGIBILITY = {
-    eligible: { icon: CheckCircle2, tone: "text-success-ink" },
-    unknown: { icon: CircleHelp, tone: "text-ink-2" },
-    ineligible: { icon: XCircle, tone: "text-danger" },
-} as const;
 
 /** What a grade can cite: one of the Program's sources or an entry of its dossier evidence. */
 interface Citation {
@@ -42,6 +38,7 @@ interface Citation {
 export function FitPanel({ view }: { view: ProgramView }) {
     const t = useTranslations("accelerators.fit");
     const td = useTranslations("accelerators.dimensions");
+    const ts = useTranslations("accelerators.fitSummary");
     const { home } = useAccelerators();
     const headingId = useId();
     const { fit, freshness } = view;
@@ -89,7 +86,6 @@ export function FitPanel({ view }: { view: ProgramView }) {
                                     align="end"
                                     className="text-ink-2 space-y-2 text-xs leading-relaxed"
                                 >
-                                    {fit && <p>{fit.eligibility.note}</p>}
                                     {fit && (
                                         <p>
                                             {fit.overall.score === null
@@ -107,26 +103,27 @@ export function FitPanel({ view }: { view: ProgramView }) {
                             </Popover>
                         </div>
                         {score === null && <p className="text-ink-3 text-xs">{label}</p>}
-                        {fit && <Eligibility fit={fit} />}
+                        {/* No band for a Program you can't join: the summary below leads with that. */}
+                        {score !== null &&
+                            freshness.status !== "out_of_date" &&
+                            fit?.eligibility.status !== "ineligible" && (
+                                <p
+                                    className={cn(
+                                        "text-xs font-medium",
+                                        FIT_BAND_TEXT[fitBand(score)]
+                                    )}
+                                >
+                                    {ts(`bands.${fitBand(score)}`)}
+                                </p>
+                            )}
                     </div>
                 </div>
+                {fit && <FitSummary fit={fit} />}
                 {fit && <DimensionList fit={fit} citations={citations} />}
                 <Freshness view={view} />
                 <ScoreProgramButton view={view} />
             </div>
         </section>
-    );
-}
-
-function Eligibility({ fit }: { fit: ProgramFit }) {
-    const td = useTranslations("accelerators.dimensions");
-    const { status } = fit.eligibility;
-    const { icon: Icon, tone } = ELIGIBILITY[status];
-    return (
-        <p className={cn("flex items-center gap-1.5 text-xs font-medium", tone)}>
-            <Icon className="size-3.5 shrink-0" />
-            {td(`eligibility.${status}`)}
-        </p>
     );
 }
 

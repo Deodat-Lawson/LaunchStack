@@ -68,6 +68,13 @@ export interface ToolNavGroup {
     header?: ReactNode;
 }
 
+export interface ToolMenuItem {
+    id: string;
+    label: string;
+    icon: LucideIcon;
+    onSelect: () => void;
+}
+
 export interface ToolFrameProps {
     /** The tool's name, as the tab names it. */
     title: string;
@@ -77,6 +84,8 @@ export interface ToolFrameProps {
     groups?: ToolNavGroup[];
     /** One or two sentences on what the tool is for, at the top of its ⋯ menu. */
     about?: ReactNode;
+    /** The tool's own entries in its ⋯ menu, under the about text: "Show the intro". */
+    menu?: ToolMenuItem[];
     /**
      * Tool-wide status in the bar on every screen and at every width — a run
      * in progress, which you need a way back to from anywhere in the tool.
@@ -138,6 +147,7 @@ export function ToolFrame({
     mark,
     groups,
     about,
+    menu,
     status,
     overlay,
     contentClassName,
@@ -252,7 +262,7 @@ export function ToolFrame({
                                 <div className="ml-auto flex h-11 shrink-0 items-center gap-2">
                                     {status}
                                     {activeGroup?.toolbar}
-                                    <FrameMenu title={title} about={about} />
+                                    <FrameMenu title={title} about={about} menu={menu} />
                                 </div>
                                 {twoLevel && tabs}
                             </div>
@@ -271,7 +281,7 @@ export function ToolFrame({
                                         path={nav.path}
                                     />
                                     {status}
-                                    <FrameMenu title={title} about={about} />
+                                    <FrameMenu title={title} about={about} menu={menu} />
                                 </div>
                                 {activeGroup?.header && (
                                     <div className="flex flex-col gap-2">{activeGroup.header}</div>
@@ -560,7 +570,15 @@ function HistoryButton({
 }
 
 /** The tab's own "⋯": what the tool is for, a link to this screen, or this screen in a browser tab. */
-function FrameMenu({ title, about }: { title: string; about?: ReactNode }) {
+function FrameMenu({
+    title,
+    about,
+    menu,
+}: {
+    title: string;
+    about?: ReactNode;
+    menu?: ToolMenuItem[];
+}) {
     const t = useTranslations("tools.frame");
     const { linkFor, path, search } = useToolNav();
     const here = `${path}${search}`;
@@ -592,6 +610,17 @@ function FrameMenu({ title, about }: { title: string; about?: ReactNode }) {
                         <DropdownMenuLabel className="text-ink-3 text-[12px] font-normal leading-relaxed">
                             {about}
                         </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                    </>
+                )}
+                {menu && menu.length > 0 && (
+                    <>
+                        {menu.map(({ id, label, icon: Icon, onSelect }) => (
+                            <DropdownMenuItem key={id} onSelect={onSelect}>
+                                <Icon />
+                                {label}
+                            </DropdownMenuItem>
+                        ))}
                         <DropdownMenuSeparator />
                     </>
                 )}

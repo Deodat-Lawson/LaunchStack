@@ -1,6 +1,6 @@
 "use client";
 
-import { ListChecks, Loader2, Rocket, ShieldAlert } from "lucide-react";
+import { Info, ListChecks, Loader2, Rocket, ShieldAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import {
@@ -9,13 +9,19 @@ import {
     ToolNotFound,
     type ToolNavGroup,
 } from "~/components/tool-app/ToolFrame";
-import { ToolNavProvider, useToolPathname, type ToolHost } from "~/components/tool-app/nav";
+import {
+    ToolNavProvider,
+    useToolPathname,
+    useToolRouter,
+    type ToolHost,
+} from "~/components/tool-app/nav";
 import { Button } from "~/components/ui/button";
 import { useErrorText } from "~/lib/tools/errorText";
 
 import { Notice } from "./_components/ProgramFacts";
 import { RunStatus } from "./_components/RunStatus";
 import { AcceleratorsProvider, runIsLive, useAccelerators } from "./_lib/context";
+import { IntroProvider, useIntro } from "./_lib/intro";
 import { ACCELERATORS_ROOTS, acceleratorsScreenFor } from "./_lib/screens";
 import { ProgramScreen } from "./_screens/ProgramScreen";
 import { ProgramsScreen } from "./_screens/ProgramsScreen";
@@ -32,7 +38,9 @@ export function AcceleratorsTool({ host }: { host?: ToolHost }) {
                 host={host}
             >
                 <AcceleratorsProvider storageScope={host?.storageScope}>
-                    <AcceleratorsFrame />
+                    <IntroProvider storageScope={host?.storageScope}>
+                        <AcceleratorsFrame />
+                    </IntroProvider>
                 </AcceleratorsProvider>
             </ToolNavProvider>
         </div>
@@ -45,6 +53,8 @@ function AcceleratorsFrame() {
     const errorText = useErrorText();
     const path = useToolPathname();
     const { home, loading, denied, error, refresh, activeRun } = useAccelerators();
+    const intro = useIntro();
+    const router = useToolRouter();
     const groups: ToolNavGroup[] = [
         {
             id: "accelerators",
@@ -66,6 +76,21 @@ function AcceleratorsFrame() {
             mark={<ToolMark icon={Rocket} />}
             groups={groups}
             about={t("tool.about")}
+            menu={
+                home && home.programs.length > 0 && !intro.visible
+                    ? [
+                          {
+                              id: "intro",
+                              label: t("intro.show"),
+                              icon: Info,
+                              onSelect: () => {
+                                  intro.show();
+                                  router.push("/programs");
+                              },
+                          },
+                      ]
+                    : undefined
+            }
             fill={fill}
             contentClassName={
                 fill

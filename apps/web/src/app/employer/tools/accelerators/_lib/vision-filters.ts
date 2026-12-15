@@ -63,6 +63,20 @@ export const VISION_PARAM_KEYS = [
     "ineligible",
 ] as const;
 
+/** Not applied yet: the application deadline still matters. */
+export function isToApply(opportunity: Pick<TrackerOpportunity, "status">): boolean {
+    return opportunity.status === "shortlisted" || opportunity.status === "preparing";
+}
+
+/** Accepted, rejected or withdrawn: open tasks no longer need doing. */
+export function isDecided(opportunity: Pick<TrackerOpportunity, "status">): boolean {
+    return (
+        opportunity.status === "accepted" ||
+        opportunity.status === "rejected" ||
+        opportunity.status === "withdrawn"
+    );
+}
+
 /** Applied or interviewing: waiting on the accelerator's decision. A view, not a stored status. */
 export function isPending(opportunity: TrackerOpportunity): boolean {
     return opportunity.status === "applied" || opportunity.status === "interviewing";
@@ -147,6 +161,35 @@ export function nextDeadline(
             })
             .sort()[0] ?? null
     );
+}
+
+/**
+ * The deadline an application plans against: its own planned date, else the
+ * deadline its chosen cycle publishes, else the Program's next one. The Tracker
+ * and the Program page both use it, so they export the same date.
+ */
+export function applicationDeadline(
+    opportunity: Pick<
+        TrackerOpportunity,
+        "programId" | "cycleId" | "plannedDeadline" | "plannedDeadlineOn"
+    >,
+    program: ProgramView["program"] | undefined,
+    details: ProgramDetailsMap,
+    today: string
+): string | null {
+    const planned = opportunity.plannedDeadline?.slice(0, 10) ?? opportunity.plannedDeadlineOn;
+    if (planned) return planned;
+    if (!program) return null;
+    if (opportunity.cycleId) {
+        const cycle = details[opportunity.programId]?.batches.cycles.find(
+            entry => entry.id === opportunity.cycleId
+        );
+        const value = cycle?.announcedDeadline;
+        if (value && ["available", "partial", "stale"].includes(value.state))
+            return value.value?.at?.slice(0, 10) ?? value.value?.dateOnly ?? null;
+        return null;
+    }
+    return nextDeadline(program, details, today);
 }
 
 export function daysBetween(from: string, to: string): number {

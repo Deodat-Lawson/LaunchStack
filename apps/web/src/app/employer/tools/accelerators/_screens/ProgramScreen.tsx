@@ -18,6 +18,7 @@ import {
     ProgramHero,
 } from "../_components/ProgramDetailsSections";
 import { FitStatus } from "../_components/ProgramFacts";
+import { ProgramPager } from "../_components/ProgramPager";
 import { SimilarCompanies } from "../_components/SimilarCompanies";
 import { TrackerControls } from "../_components/TrackerControls";
 import { useAccelerators } from "../_lib/context";
@@ -57,12 +58,15 @@ export function ProgramScreen({ id }: { id: string }) {
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-6">
             <div className="shrink-0 space-y-4">
-                <Button asChild variant="ghost" size="sm" className="-ml-2">
-                    <ToolLink href={programsHref}>
-                        <ArrowLeft className="size-3.5" />
-                        {t("common.backPrograms")}
-                    </ToolLink>
-                </Button>
+                <div className="flex items-center justify-between gap-4">
+                    <Button asChild variant="ghost" size="sm" className="-ml-2">
+                        <ToolLink href={programsHref}>
+                            <ArrowLeft className="size-3.5" />
+                            {t("common.backPrograms")}
+                        </ToolLink>
+                    </Button>
+                    <ProgramPager id={program.id} />
+                </div>
                 <ProgramHero
                     view={view}
                     details={details}
@@ -70,6 +74,10 @@ export function ProgramScreen({ id }: { id: string }) {
                     today={today}
                     tracked={tracked}
                     mobileScore={mobileScore}
+                    onReadDeal={() => {
+                        setTab("deal");
+                        scroller.current?.scrollTo({ top: 0 });
+                    }}
                 />
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,18rem)] grid-rows-[minmax(0,1fr)] gap-10 [@container(max-width:859px)]:grid-cols-1 [@container(max-width:859px)]:grid-rows-none">

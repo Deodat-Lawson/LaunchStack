@@ -10,6 +10,7 @@ import type { ProgramView, TrackerOpportunity } from "../api";
 import { hasRollingIntake, publishedValue, type ProgramDetailsMap } from "../_lib/details";
 import { daysBetween } from "../_lib/vision-filters";
 import { ProgramLogo, ScoreRing } from "./ProgramFacts";
+import { isPlainClick } from "./ProgramRow";
 
 /** The best current fits in the list as cards: who they are, when to apply, and the score. */
 export function RecommendedPrograms({
@@ -19,6 +20,7 @@ export function RecommendedPrograms({
     trackedFor,
     deadlineFor,
     today,
+    onLook,
 }: {
     views: readonly ProgramView[];
     details: ProgramDetailsMap;
@@ -26,6 +28,8 @@ export function RecommendedPrograms({
     trackedFor: (programId: string) => TrackerOpportunity | undefined;
     deadlineFor: (view: ProgramView) => string | null;
     today: string;
+    /** A plain click opens the quick look instead of the page. */
+    onLook?: (programId: string) => void;
 }) {
     const t = useTranslations("accelerators");
     const headingId = useId();
@@ -52,6 +56,7 @@ export function RecommendedPrograms({
                             tracked={trackedFor(view.program.id)}
                             deadline={deadlineFor(view)}
                             today={today}
+                            onLook={onLook ? () => onLook(view.program.id) : undefined}
                         />
                     </li>
                 ))}
@@ -67,6 +72,7 @@ function RecommendedCard({
     tracked,
     deadline,
     today,
+    onLook,
 }: {
     view: ProgramView;
     details: ProgramDetailsMap;
@@ -74,6 +80,7 @@ function RecommendedCard({
     tracked: TrackerOpportunity | undefined;
     deadline: string | null;
     today: string;
+    onLook?: () => void;
 }) {
     const t = useTranslations("accelerators");
     const format = useFormatter();
@@ -105,6 +112,11 @@ function RecommendedCard({
         <ToolLink
             href={href}
             aria-label={[program.name, scoreLabel, ...meta].join(", ")}
+            onClick={event => {
+                if (!onLook || !isPlainClick(event)) return;
+                event.preventDefault();
+                onLook();
+            }}
             className="border-line bg-panel hover:border-brand/40 hover:bg-panel-2 focus-visible:ring-brand/50 group flex h-full min-w-0 items-center gap-3 rounded-xl border p-3 outline-none transition-colors focus-visible:ring-2"
         >
             <ProgramLogo program={program} size="sm" />

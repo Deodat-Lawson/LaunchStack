@@ -12,12 +12,12 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/component
 import { cn } from "~/lib/utils";
 
 import type { ProgramView, TrackerOpportunity } from "../api";
+import { calendarUid, type CalendarEntry } from "../_lib/calendar";
 import { useAccelerators } from "../_lib/context";
 import {
     facetValues,
     hasFacet,
     publishedValue,
-    hasRollingIntake,
     type DetailSlot,
     type DetailSource,
     type ProgramDetails,
@@ -25,13 +25,19 @@ import {
 import {
     DEFAULT_VISION_FILTERS,
     applyVisionFilters,
+    applicationDeadline,
     daysBetween,
+    isDecided,
+    isToApply,
     updateVisionParams,
     type VisionFilters,
 } from "../_lib/vision-filters";
 import { FacetLink } from "./FacetLink";
 import { LinkList, linkItem, pageLabel, type LinkListItem } from "./LinkList";
+import { CalendarMenu } from "./CalendarMenu";
 import { ProgramLogo } from "./ProgramFacts";
+import { KeyFacts, useKeyFacts } from "./ProgramFigures";
+import { StagePill } from "./Stage";
 import { RegionMap } from "./RegionMap";
 
 /** A readable page title: the scraper's "Name — application page checked by …" becomes "Application page". */
@@ -253,6 +259,7 @@ export function ProgramHero({
     today,
     tracked,
     mobileScore,
+    onReadDeal,
 }: {
     view: ProgramView;
     details: ProgramDetails | undefined;
@@ -260,46 +267,30 @@ export function ProgramHero({
     today: string;
     tracked: TrackerOpportunity | undefined;
     mobileScore: ReactNode;
+    /** Opens the Deal topic, where the full terms are. */
+    onReadDeal?: () => void;
 }) {
     const t = useTranslations("accelerators");
-    const format = useFormatter();
     const formatRate = useFormatRate();
     const program = view.program;
     const applicationUrl = publishedValue(details?.contact.applicationUrl);
     const status = publishedValue(details?.identity.operatingStatus);
     const selectivity = publishedValue(details?.selectivity);
-    const location = publishedValue(details?.identity.location);
     const stages = publishedValue(details?.audience.stages) ?? [];
     const meta = [
-        location,
         stages.length > 0 ? stages.join(" – ") : null,
         status && status !== "active" ? t(`details.operatingStatus.${status}`) : null,
-        tracked ? t(`tracker.statuses.${tracked.status}`) : null,
-    ].filter(Boolean);
-    const formatCash = useFormatCash();
-    const cash = publishedValue(details?.deal.cash)?.map(formatCash);
-    const equity = publishedValue(details?.deal.equity);
-    const keyFacts = [
-        cash?.length ? { label: t("details.cash"), value: cash.join(" · ") } : null,
-        equity?.length ? { label: t("details.fixedEquity"), value: equity.join(" · ") } : null,
-        deadline
-            ? {
-                  label: t("details.nextDeadline"),
-                  value: `${format.dateTime(new Date(`${deadline}T00:00:00Z`), {
-                      dateStyle: "medium",
-                      timeZone: "UTC",
-                  })} · ${t("details.inDays", { days: daysBetween(today, deadline) })}`,
-              }
-            : hasRollingIntake(details)
-              ? { label: t("details.nextDeadline"), value: t("details.rolling") }
-              : null,
         selectivity?.rate != null
-            ? {
-                  label: t("details.selectivity"),
-                  value: formatRate({ rate: selectivity.rate, qualifier: selectivity.qualifier }),
-              }
+            ? `${t("details.selectivity")} ${formatRate({
+                  rate: selectivity.rate,
+                  qualifier: selectivity.qualifier,
+              })}`
             : null,
-    ].filter((item): item is NonNullable<typeof item> => item !== null);
+    ].filter(Boolean);
+    const facts = useKeyFacts(details, deadline, today);
+    const dealSummary = publishedValue(details?.deal.summary);
+    const calendar = useProgramCalendar(view, details, deadline, today, tracked);
+    const deadlineEntry = calendar.find(entry => entry.uid.startsWith("deadline-"));
     return (
         <header className="space-y-4">
             <div className="flex flex-wrap items-center gap-4">
@@ -308,7 +299,10 @@ export function ProgramHero({
                     <h1 className="display text-ink break-words text-2xl tracking-tight">
                         {program.name}
                     </h1>
-                    {meta.length > 0 && <p className="text-ink-3 text-sm">{meta.join(" · ")}</p>}
+                    <p className="text-ink-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                        {meta.length > 0 && <span>{meta.join(" · ")}</span>}
+                        {tracked && <StagePill status={tracked.status} size="xs" />}
+                    </p>
                 </div>
                 <div className="shrink-0 [@container(min-width:860px)]:hidden">{mobileScore}</div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -328,17 +322,89 @@ export function ProgramHero({
                     )}
                 </div>
             </div>
-            {keyFacts.length > 0 && (
-                <dl className="flex flex-wrap gap-x-8 gap-y-2">
-                    {keyFacts.map(item => (
-                        <Fact key={item.label} label={item.label}>
-                            {item.value}
-                        </Fact>
-                    ))}
-                </dl>
-            )}
+            <div className="space-y-2">
+                <KeyFacts
+                    facts={facts}
+                    // Beside Closes only when there is a closing date; the file adds open tasks too.
+                    action={
+                        deadlineEntry ? (
+                            <CalendarMenu
+                                compact
+                                entries={calendar}
+                                google={deadlineEntry}
+                                filename={program.id}
+                                label={t("calendar.addProgram")}
+                            />
+                        ) : undefined
+                    }
+                />
+                {dealSummary && (
+                    <p className="text-ink-3 flex min-w-0 items-baseline gap-2 text-xs">
+                        <span className="truncate" title={dealSummary}>
+                            {dealSummary}
+                        </span>
+                        {onReadDeal && (
+                            <Button
+                                type="button"
+                                variant="link"
+                                onClick={onReadDeal}
+                                className="text-brand-ink h-auto shrink-0 p-0 text-xs"
+                            >
+                                {t("facts.readDeal")}
+                            </Button>
+                        )}
+                    </p>
+                )}
+            </div>
         </header>
     );
+}
+
+/**
+ * What is still ahead for this Program as calendar entries, deadline first, by the
+ * Tracker's rules and with its IDs, so exporting from both adds each date once: for
+ * a tracked application, the deadline it plans against while you have not applied
+ * and its open tasks while undecided; otherwise the closing date the header shows.
+ * Nothing in the past.
+ */
+function useProgramCalendar(
+    view: ProgramView,
+    details: ProgramDetails | undefined,
+    deadline: string | null,
+    today: string,
+    tracked: TrackerOpportunity | undefined
+): CalendarEntry[] {
+    const t = useTranslations("accelerators.calendar");
+    const { home } = useAccelerators();
+    const program = view.program;
+    const url = publishedValue(details?.contact.applicationUrl) ?? program.websiteUrl;
+    const planned = !tracked
+        ? deadline
+        : isToApply(tracked) && home
+          ? applicationDeadline(tracked, program, home.details, today)
+          : null;
+    const closes = planned && planned >= today ? planned : null;
+    const tasks = tracked && !isDecided(tracked) ? tracked.tasks : [];
+    return [
+        ...(closes
+            ? [
+                  {
+                      uid: calendarUid.deadline(program.id, tracked?.cycleId),
+                      title: t("deadlineTitle", { name: program.name }),
+                      date: closes,
+                      url,
+                  },
+              ]
+            : []),
+        ...tasks
+            .filter(task => !task.done && task.dueOn && task.dueOn >= today)
+            .map(task => ({
+                uid: calendarUid.task(task.id),
+                title: t("taskTitle", { task: task.title, name: program.name }),
+                date: task.dueOn!,
+                url,
+            })),
+    ];
 }
 
 /** Long enough that the full narrative would push the facts below the fold. */

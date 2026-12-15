@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import {
     useToolNav,
@@ -14,10 +14,13 @@ import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 import type { ProgramView } from "../api";
+import { CompareDialog, CompareTray } from "../_components/Compare";
 import { DiscoveryToolbar } from "../_components/DiscoveryToolbar";
 import { ScoreControl } from "../_components/ScoreControl";
 import { FIT_BAND_TEXT, Notice } from "../_components/ProgramFacts";
 import { ProgramRow } from "../_components/ProgramRow";
+import { ProgramsIntro } from "../_components/ProgramsIntro";
+import { QuickLook } from "../_components/QuickLook";
 import { RecommendedPrograms } from "../_components/RecommendedPrograms";
 import { useAccelerators } from "../_lib/context";
 import {
@@ -32,6 +35,8 @@ import {
     type DiscoveryFilters,
     type FitBand,
 } from "../_lib/discovery";
+import { useIntro } from "../_lib/intro";
+import { COMPARE_LIMIT, readCompare, updateCompareParams } from "../_lib/list";
 import { programPath } from "../_lib/screens";
 import { useTracker } from "../_lib/tracker";
 import {
@@ -76,11 +81,55 @@ export function ProgramsScreen() {
     );
     const { entryKey } = useToolNav();
     const scroller = useRef<HTMLDivElement | null>(null);
+    const intro = useIntro();
+    const [lookId, setLookId] = useState<string | null>(null);
+    /**
+     * What opened the quick look, and whether ↑/↓ moved it since: closing returns to
+     * the opener (a row or a Recommended card) unless you stepped through the list,
+     * then to the row last shown, so the place in the list is kept.
+     */
+    const lookReturn = useRef<{ id: string | null; opener: HTMLElement | null; stepped: boolean }>({
+        id: null,
+        opener: null,
+        stepped: false,
+    });
+    const openLook = (id: string) => {
+        lookReturn.current = {
+            id,
+            opener: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+            stepped: false,
+        };
+        setLookId(id);
+    };
+    const moveLook = (id: string) => {
+        lookReturn.current = { ...lookReturn.current, id, stepped: true };
+        setLookId(id);
+    };
+    const returnFocus = () => {
+        const { id, opener, stepped } = lookReturn.current;
+        const row =
+            stepped && id
+                ? scroller.current?.querySelector<HTMLElement>(
+                      `[data-program-row="${CSS.escape(id)}"] a[href]`
+                  )
+                : null;
+        (row ?? opener)?.focus();
+    };
+    const [comparing, setComparing] = useState(false);
     // Back from a Program returns to the row it was opened from.
     useLayoutEffect(() => {
         if (scroller.current) scroller.current.scrollTop = listScroll.get(entryKey) ?? 0;
-    }, [entryKey]);
+    }, [entryKey, intro.visible]);
+    // Stepping through the quick look keeps its row in sight behind the panel;
+    // opening it leaves the list where it is.
+    useEffect(() => {
+        if (!lookId || !lookReturn.current.stepped) return;
+        scroller.current
+            ?.querySelector(`[data-program-row="${CSS.escape(lookId)}"]`)
+            ?.scrollIntoView({ block: "nearest" });
+    }, [lookId]);
     if (!home) return null;
+    if (intro.visible) return <ProgramsIntro />;
 
     const visionContext = { details: home.details, tracker: opportunities ?? [], today };
     const visible = applyVisionFilters(catalogueVisible, vision, visionContext);
@@ -120,6 +169,23 @@ export function ProgramsScreen() {
         `${programPath(programId)}${queryString ? `?${queryString}` : ""}`;
     const deadlineFor = (view: ProgramView) => nextDeadline(view.program, home.details, today);
     const recommended = recommendedPrograms(visible, RECOMMENDED);
+    // A link can name Programs the catalogue no longer lists; they take no place.
+    const picked = readCompare(params).filter(id =>
+        home.programs.some(item => item.program.id === id)
+    );
+    const pickedViews = picked.flatMap(id => {
+        const view = home.programs.find(item => item.program.id === id);
+        return view ? [view] : [];
+    });
+    const setPicked = (ids: string[]) => navigate(updateCompareParams(params, ids));
+    const compareFor = (programId: string) => ({
+        checked: picked.includes(programId),
+        full: picked.length >= COMPARE_LIMIT,
+        picking: picked.length > 0,
+        onChange: (checked: boolean) =>
+            setPicked(checked ? [...picked, programId] : picked.filter(id => id !== programId)),
+    });
+    const look = lookId ? (home.programs.find(view => view.program.id === lookId) ?? null) : null;
 
     // The figures describe the list they filter: confirmed-ineligible Programs are left
     // out unless the list includes them, so the top score is always one you can see.
@@ -226,6 +292,7 @@ export function ProgramsScreen() {
                             trackedFor={trackedFor}
                             deadlineFor={deadlineFor}
                             today={today}
+                            onLook={openLook}
                         />
                         <section className="space-y-2">
                             {recommended.length > 0 && (
@@ -243,13 +310,49 @@ export function ProgramsScreen() {
                                         deadline={deadlineFor(item)}
                                         today={today}
                                         href={hrefFor(item.program.id)}
+                                        active={item.program.id === lookId}
+                                        onLook={() => openLook(item.program.id)}
+                                        compare={compareFor(item.program.id)}
                                     />
                                 ))}
                             </div>
                         </section>
                     </>
                 )}
+                <CompareTray
+                    views={pickedViews}
+                    onRemove={id => setPicked(picked.filter(item => item !== id))}
+                    onClear={() => setPicked([])}
+                    onOpen={() => setComparing(true)}
+                />
             </div>
+            <QuickLook
+                views={visible}
+                current={look}
+                details={look ? home.details[look.program.id] : undefined}
+                tracked={look ? trackedFor(look.program.id) : undefined}
+                deadline={look ? deadlineFor(look) : null}
+                today={today}
+                href={look ? hrefFor(look.program.id) : ""}
+                onMove={moveLook}
+                onClose={() => setLookId(null)}
+                onCloseAutoFocus={returnFocus}
+                compare={
+                    look
+                        ? compareFor(look.program.id)
+                        : { checked: false, full: false, onChange: () => undefined }
+                }
+            />
+            <CompareDialog
+                open={comparing && pickedViews.length >= 2}
+                onOpenChange={setComparing}
+                views={pickedViews}
+                details={home.details}
+                deadlineFor={deadlineFor}
+                trackedFor={trackedFor}
+                hrefFor={hrefFor}
+                today={today}
+            />
         </div>
     );
 }

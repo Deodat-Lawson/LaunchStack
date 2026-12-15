@@ -64,13 +64,18 @@ async function pollUntilRefused(user: string): Promise<number> {
 }
 
 describe("/api/folders rate limits", () => {
+    // The clock stands still: the poll budget earns a request back every three
+    // seconds, and a slow runner took longer than that to spend all 300.
+    let clock: jest.SpyInstance<number, []>;
     beforeEach(() => {
+        clock = jest.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 9, 15, 9));
         clearRateLimitStore();
         mockRequireWorkspaceContext.mockImplementation(() => ({
             success: true,
             data: makeWorkspaceContext({ role: "owner" }),
         }));
     });
+    afterEach(() => clock.mockRestore());
 
     it("a user's poll traffic does not cause a POST /api/folders 429", async () => {
         // The poll runs until it has spent its whole read budget...

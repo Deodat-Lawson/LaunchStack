@@ -482,8 +482,10 @@ export function ProgramsScreen() {
                 )}
                 <SelectionBar />
             </div>
+            {/* The whole filtered list, as the Program page's pager steps it: a Recommended
+                card can open a Program that is on another page of the list. */}
             <QuickLook
-                views={shown}
+                views={visible}
                 current={look}
                 details={look ? home.details[look.program.id] : undefined}
                 tracked={look ? trackedFor(look.program.id) : undefined}

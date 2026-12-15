@@ -82,13 +82,19 @@ export function QuickLook({
         /^AI-written (?:synthesis|interpretation)\b[^:]*:\s*/i,
         ""
     );
+    const stale = current?.freshness.status === "out_of_date";
+    // As in the list's row: an out-of-date score is labelled so, and its ring is muted.
     const fitLabel = !current
         ? ""
         : current.freshness.status === "not_assessed"
           ? t("fit.unmatched")
-          : score === null
-            ? t("fit.unknown")
-            : t("fit.score", { score });
+          : stale && !current.fit
+            ? t("fit.stale")
+            : score === null
+              ? t("fit.unknown")
+              : stale
+                ? `${t("fit.score", { score })} · ${t("fit.stale")}`
+                : t("fit.score", { score });
     return (
         <Sheet open={current !== null} onOpenChange={open => !open && onClose()}>
             <SheetContent
@@ -116,7 +122,12 @@ export function QuickLook({
                                     </SheetDescription>
                                 </div>
                                 {current.freshness.status !== "not_assessed" && (
-                                    <ScoreRing score={score} label={fitLabel} size="sm" />
+                                    <ScoreRing
+                                        score={score}
+                                        label={fitLabel}
+                                        size="sm"
+                                        muted={stale}
+                                    />
                                 )}
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
@@ -166,12 +177,29 @@ export function QuickLook({
                             )}
                             <section className="space-y-2">
                                 <h3 className="text-ink text-sm font-semibold">{t("fit.title")}</h3>
+                                {/* A result the profile, the Program or the rules have moved past says so first. */}
+                                {current.freshness.status === "out_of_date" && (
+                                    <p
+                                        role="status"
+                                        className="text-warn-ink text-xs leading-relaxed"
+                                    >
+                                        {t("fit.staleBecause", {
+                                            reasons: format.list(
+                                                current.freshness.reasons.map(reason =>
+                                                    t(`fit.staleReasons.${reason}`)
+                                                )
+                                            ),
+                                        })}
+                                    </p>
+                                )}
                                 {current.fit ? (
                                     <FitSummary fit={current.fit} />
                                 ) : (
-                                    <p className="text-ink-3 text-xs leading-relaxed">
-                                        {t("fit.unmatchedHint")}
-                                    </p>
+                                    !stale && (
+                                        <p className="text-ink-3 text-xs leading-relaxed">
+                                            {t("fit.unmatchedHint")}
+                                        </p>
+                                    )
                                 )}
                             </section>
                             {narrative && (

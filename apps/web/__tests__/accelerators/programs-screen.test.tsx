@@ -18,6 +18,7 @@ import { available } from "@launchstack/pipelines/accelerators/intelligence";
 import { join } from "node:path";
 
 import { ProgramsScreen } from "~/app/employer/tools/accelerators/_screens/ProgramsScreen";
+import { IntroProvider } from "~/app/employer/tools/accelerators/_lib/intro";
 import { SelectionProvider } from "~/app/employer/tools/accelerators/_lib/selection";
 import { TrackerProvider, latestByProgram } from "~/app/employer/tools/accelerators/_lib/tracker";
 import {
@@ -61,6 +62,9 @@ jest.mock("~/app/employer/tools/accelerators/api", () => ({
     ...jest.requireActual("~/app/employer/tools/accelerators/api"),
     acceleratorsApi: { tracker: { list: jest.fn() } },
 }));
+
+// A returning visitor: the list, not the first-visit intro, takes the screen.
+beforeEach(() => window.localStorage.setItem("accelerators.intro.v1:local", "dismissed"));
 
 // jsdom does not provide structuredClone, which the catalogue loader uses.
 globalThis.structuredClone ??= <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -234,7 +238,9 @@ it("shows the same rows, header figures, facet counts and tracked badges after a
     const ui = () => (
         <TrackerProvider>
             <SelectionProvider>
-                <ProgramsScreen />
+                <IntroProvider>
+                    <ProgramsScreen />
+                </IntroProvider>
             </SelectionProvider>
         </TrackerProvider>
     );
@@ -286,7 +292,9 @@ it("keeps hand-picked Programs through a filter change and scores exactly those"
     const ui = () => (
         <TrackerProvider>
             <SelectionProvider>
-                <ProgramsScreen />
+                <IntroProvider>
+                    <ProgramsScreen />
+                </IntroProvider>
             </SelectionProvider>
         </TrackerProvider>
     );

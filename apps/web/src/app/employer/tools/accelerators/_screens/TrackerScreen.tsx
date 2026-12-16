@@ -3,16 +3,20 @@
 import {
     ArrowUpRight,
     CalendarClock,
-    CircleCheck,
+    Columns3,
     ListChecks,
     Loader2,
+    Rows3,
     Search,
 } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
+import { useToolPathname, useToolRouter, useToolSearchParams } from "~/components/tool-app/nav";
 import { ToolLink } from "~/components/tool-app/ToolLink";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
     Sheet,
     SheetContent,
@@ -25,12 +29,17 @@ import { useErrorText } from "~/lib/tools/errorText";
 import { cn } from "~/lib/utils";
 
 import type { ProgramView, TrackerOpportunity, TrackerPriority, TrackerStatus } from "../api";
+import { DeadlineTimeline, type TimelineItem } from "../_components/DeadlineTimeline";
 import { Notice, ProgramLogo } from "../_components/ProgramFacts";
+import { StagePill, TaskProgress } from "../_components/Stage";
+import { DueText, TrackerBoard } from "../_components/TrackerBoard";
 import { OpportunityEditor } from "../_components/TrackerControls";
+import { calendarUid, type CalendarEntry } from "../_lib/calendar";
+import { publishedValue } from "../_lib/details";
 import { useAccelerators } from "../_lib/context";
 import { programPath } from "../_lib/screens";
 import { useTracker } from "../_lib/tracker";
-import { daysBetween, isPending, nextDeadline } from "../_lib/vision-filters";
+import { applicationDeadline, isPending, isToApply } from "../_lib/vision-filters";
 
 /** The pipeline a founder moves through; final outcomes share one stage. */
 const STAGES = ["all", "shortlisted", "preparing", "applied", "interviewing", "decided"] as const;
@@ -40,7 +49,7 @@ const PRIORITY_RANK: Record<TrackerPriority, number> = { high: 0, medium: 1, low
 const UP_NEXT_LIMIT = 5;
 /** One grid for the header and every row so the columns line up; collapses to two lines when narrow. */
 const ROW_GRID =
-    "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 [@container(min-width:720px)]:grid-cols-[2rem_minmax(0,1.4fr)_6rem_4.5rem_minmax(0,1fr)_5rem_4rem]";
+    "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 [@container(min-width:720px)]:grid-cols-[2rem_minmax(0,1.4fr)_7.5rem_4.5rem_minmax(0,1fr)_5.5rem_5rem]";
 
 function stageOf(status: TrackerStatus): Exclude<Stage, "all"> {
     return DECIDED.includes(status) ? "decided" : (status as Exclude<Stage, "all" | "decided">);
@@ -52,7 +61,11 @@ interface UpNextItem {
     title: string;
     opportunity: TrackerOpportunity;
     kind: "task" | "deadline";
+    /** A task's own ID, so it can be ticked off from here. */
+    taskId?: string;
 }
+
+type TrackerView = "table" | "board";
 
 /**
  * What to do next, then every tracked application by stage. Editing opens in
@@ -63,9 +76,35 @@ export function TrackerScreen() {
     const t = useTranslations("accelerators.tracker");
     const errorText = useErrorText();
     const { home } = useAccelerators();
-    const { opportunities, error, reload } = useTracker();
+    const { opportunities, error, reload, setTaskDone } = useTracker();
     const [stage, setStage] = useState<Stage>("all");
     const [openId, setOpenId] = useState<string | null>(null);
+    const [ticking, setTicking] = useState<string | null>(null);
+    const params = useToolSearchParams();
+    const router = useToolRouter();
+    const pathname = useToolPathname();
+    const view: TrackerView = params.get("view") === "board" ? "board" : "table";
+    const setView = (next: TrackerView) => {
+        const search = new URLSearchParams(params);
+        if (next === "board") search.set("view", "board");
+        else search.delete("view");
+        const query = search.toString();
+        router.replace(query ? `${pathname}?${query}` : pathname);
+    };
+    /** A ticked task leaves Up next: focus moves to the row that takes its place once it renders. */
+    const pendingFocus = useRef<number | null>(null);
+    useEffect(() => {
+        const index = pendingFocus.current;
+        if (index === null) return;
+        pendingFocus.current = null;
+        const rows = document.querySelectorAll<HTMLElement>("[data-up-next] > li");
+        const row = rows[Math.min(index, rows.length - 1)];
+        (
+            row?.querySelector<HTMLElement>("button") ??
+            document.getElementById("up-next") ??
+            document.getElementById("pipeline")
+        )?.focus();
+    }, [opportunities]);
     if (!home) return null;
     const today = new Date().toISOString().slice(0, 10);
     const programs = new Map(home.programs.map(view => [view.program.id, view]));
@@ -86,29 +125,16 @@ export function TrackerScreen() {
                 PRIORITY_RANK[left.priority] - PRIORITY_RANK[right.priority] ||
                 right.updatedAt.localeCompare(left.updatedAt)
         );
-    /** The deadline this application plans against: its own Cycle when chosen, else the Program's next one. */
-    const deadlineOf = (item: TrackerOpportunity) => {
-        const planned = item.plannedDeadline?.slice(0, 10) ?? item.plannedDeadlineOn;
-        if (planned) return planned;
-        const view = programs.get(item.programId);
-        if (!view) return null;
-        if (item.cycleId) {
-            const cycle = home.details[item.programId]?.batches.cycles.find(
-                entry => entry.id === item.cycleId
-            );
-            const value = cycle?.announcedDeadline;
-            if (value && ["available", "partial", "stale"].includes(value.state))
-                return value.value?.at?.slice(0, 10) ?? value.value?.dateOnly ?? null;
-            return null;
-        }
-        return nextDeadline(view.program, home.details, today);
-    };
+    const deadlineOf = (item: TrackerOpportunity) =>
+        applicationDeadline(item, programs.get(item.programId)?.program, home.details, today);
     const subtitleOf = (item: TrackerOpportunity) => {
         const view = programs.get(item.programId);
         const cycle = view?.program.cycles.find(entry => entry.id === item.cycleId);
         return [view?.program.name ?? item.programId, cycle?.label].filter(Boolean).join(" · ");
     };
-    const tasksDue: UpNextItem[] = all.flatMap(item =>
+    // Once an application is decided its open tasks no longer need doing.
+    const undecided = (item: TrackerOpportunity) => !DECIDED.includes(item.status);
+    const tasksDue: UpNextItem[] = all.filter(undecided).flatMap(item =>
         item.tasks.flatMap(task =>
             task.done || !task.dueOn
                 ? []
@@ -119,29 +145,107 @@ export function TrackerScreen() {
                           title: task.title,
                           opportunity: item,
                           kind: "task" as const,
+                          taskId: task.id,
                       },
                   ]
         )
     );
-    const deadlinesDue: UpNextItem[] = all
-        .filter(item => item.status === "shortlisted" || item.status === "preparing")
-        .flatMap(item => {
-            const date = deadlineOf(item);
-            return date && date >= today
-                ? [
-                      {
-                          key: `deadline-${item.id}`,
-                          date,
-                          title: t("deadlineItem"),
-                          opportunity: item,
-                          kind: "deadline" as const,
-                      },
-                  ]
-                : [];
-        });
+    const deadlinesDue: UpNextItem[] = all.filter(isToApply).flatMap(item => {
+        const date = deadlineOf(item);
+        return date && date >= today
+            ? [
+                  {
+                      key: `deadline-${item.id}`,
+                      date,
+                      title: t("deadlineItem"),
+                      opportunity: item,
+                      kind: "deadline" as const,
+                  },
+              ]
+            : [];
+    });
+    // Overdue first: the earliest date leads.
     const upNext = [...tasksDue, ...deadlinesDue]
         .sort((left, right) => left.date.localeCompare(right.date))
         .slice(0, UP_NEXT_LIMIT);
+    const tick = async (item: UpNextItem, done: boolean) => {
+        if (!item.taskId) return;
+        // Only a tick from the list moves focus; Undo comes from the toast.
+        if (done) pendingFocus.current = upNext.indexOf(item);
+        setTicking(item.taskId);
+        try {
+            await setTaskDone(item.opportunity.id, item.taskId, done);
+            if (done)
+                toast.success(t("taskDone", { title: item.title }), {
+                    action: {
+                        label: t("undo"),
+                        onClick: () => void tick(item, false),
+                    },
+                });
+        } catch (failure) {
+            pendingFocus.current = null;
+            toast.error(errorText(failure, t("saveFailed")));
+        } finally {
+            setTicking(null);
+        }
+    };
+    const programName = (item: TrackerOpportunity) =>
+        programs.get(item.programId)?.program.name ?? item.programId;
+    const programOf = (item: TrackerOpportunity) => programs.get(item.programId)?.program ?? null;
+    const timeline: TimelineItem[] = all.filter(undecided).flatMap(item => {
+        // The application deadline counts only until you apply; tasks count until decided.
+        const deadline = isToApply(item) ? deadlineOf(item) : null;
+        return [
+            ...(deadline
+                ? [
+                      {
+                          key: `deadline-${item.id}`,
+                          kind: "deadline" as const,
+                          date: deadline,
+                          title: t("deadlineItem"),
+                          programName: programName(item),
+                          program: programOf(item),
+                          opportunityId: item.id,
+                      },
+                  ]
+                : []),
+            ...item.tasks
+                .filter(task => !task.done && task.dueOn)
+                .map(task => ({
+                    key: task.id,
+                    kind: "task" as const,
+                    date: task.dueOn!,
+                    title: task.title,
+                    programName: programName(item),
+                    program: programOf(item),
+                    opportunityId: item.id,
+                })),
+        ];
+    });
+    const calendar: CalendarEntry[] = timeline
+        .filter(item => item.date >= today)
+        .map(item => {
+            const opportunity = all.find(entry => entry.id === item.opportunityId);
+            const details = opportunity ? home.details[opportunity.programId] : undefined;
+            const url =
+                publishedValue(details?.contact.applicationUrl) ??
+                (opportunity ? programs.get(opportunity.programId)?.program.websiteUrl : undefined);
+            return {
+                uid:
+                    item.kind === "deadline"
+                        ? calendarUid.deadline(
+                              opportunity?.programId ?? item.opportunityId,
+                              opportunity?.cycleId
+                          )
+                        : calendarUid.task(item.key),
+                title:
+                    item.kind === "deadline"
+                        ? t("calendarDeadline", { name: item.programName })
+                        : t("calendarTask", { task: item.title, name: item.programName }),
+                date: item.date,
+                url,
+            };
+        });
     const open = all.find(item => item.id === openId) ?? null;
     const openView = open ? programs.get(open.programId) : undefined;
 
@@ -196,12 +300,25 @@ export function TrackerScreen() {
                 </div>
             ) : (
                 <>
+                    <DeadlineTimeline
+                        items={timeline}
+                        today={today}
+                        calendar={calendar}
+                        onOpen={setOpenId}
+                    />
                     {upNext.length > 0 && (
                         <section aria-labelledby="up-next" className="space-y-2">
-                            <h2 id="up-next" className="text-ink text-sm font-semibold">
+                            <h2
+                                id="up-next"
+                                tabIndex={-1}
+                                className="text-ink text-sm font-semibold outline-none"
+                            >
                                 {t("upNext")}
                             </h2>
-                            <ul className="grid grid-cols-1 gap-2 [@container(min-width:640px)]:grid-cols-2">
+                            <ul
+                                data-up-next
+                                className="grid grid-cols-1 gap-2 [@container(min-width:640px)]:grid-cols-2"
+                            >
                                 {upNext.map(item => (
                                     <UpNextRow
                                         key={item.key}
@@ -209,6 +326,9 @@ export function TrackerScreen() {
                                         today={today}
                                         subtitle={subtitleOf(item.opportunity)}
                                         onOpen={() => setOpenId(item.opportunity.id)}
+                                        canTick={home.canEdit}
+                                        ticking={ticking === item.taskId}
+                                        onTick={() => void tick(item, true)}
                                     />
                                 ))}
                             </ul>
@@ -216,30 +336,66 @@ export function TrackerScreen() {
                     )}
 
                     <section aria-labelledby="pipeline" className="space-y-3">
-                        <h2 id="pipeline" className="sr-only">
+                        <h2 id="pipeline" tabIndex={-1} className="sr-only">
                             {t("pipeline")}
                         </h2>
-                        <ToggleGroup
-                            type="single"
-                            variant="outline"
-                            size="sm"
-                            value={stage}
-                            onValueChange={value => value && setStage(value as Stage)}
-                            aria-label={t("pipeline")}
-                            className="flex-wrap justify-start"
-                        >
-                            {STAGES.map(value => (
-                                <ToggleGroupItem
-                                    key={value}
-                                    value={value}
-                                    className="gap-1.5 px-3 text-xs"
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            {view === "table" ? (
+                                <ToggleGroup
+                                    type="single"
+                                    variant="outline"
+                                    size="sm"
+                                    value={stage}
+                                    onValueChange={value => value && setStage(value as Stage)}
+                                    aria-label={t("pipeline")}
+                                    className="flex-wrap justify-start"
                                 >
-                                    {t(`stages.${value}`)}
-                                    <span className="text-ink-3 tabular-nums">{counts[value]}</span>
+                                    {STAGES.map(value => (
+                                        <ToggleGroupItem
+                                            key={value}
+                                            value={value}
+                                            className="gap-1.5 px-3 text-xs"
+                                        >
+                                            {t(`stages.${value}`)}
+                                            <span className="text-ink-3 tabular-nums">
+                                                {counts[value]}
+                                            </span>
+                                        </ToggleGroupItem>
+                                    ))}
+                                </ToggleGroup>
+                            ) : (
+                                <p className="text-ink-3 text-xs">
+                                    {home.canEdit ? t("board.hint") : t("pipeline")}
+                                </p>
+                            )}
+                            <ToggleGroup
+                                type="single"
+                                variant="outline"
+                                size="sm"
+                                value={view}
+                                onValueChange={value => value && setView(value as TrackerView)}
+                                aria-label={t("viewLabel")}
+                            >
+                                <ToggleGroupItem value="table" className="gap-1.5 px-2.5 text-xs">
+                                    <Rows3 className="size-3.5" />
+                                    {t("views.table")}
                                 </ToggleGroupItem>
-                            ))}
-                        </ToggleGroup>
-                        {list.length === 0 ? (
+                                <ToggleGroupItem value="board" className="gap-1.5 px-2.5 text-xs">
+                                    <Columns3 className="size-3.5" />
+                                    {t("views.board")}
+                                </ToggleGroupItem>
+                            </ToggleGroup>
+                        </div>
+                        {view === "board" ? (
+                            <TrackerBoard
+                                opportunities={all}
+                                programs={programs}
+                                deadlineOf={deadlineOf}
+                                today={today}
+                                canEdit={home.canEdit}
+                                onOpen={setOpenId}
+                            />
+                        ) : list.length === 0 ? (
                             <p className="text-ink-3 py-6 text-center text-sm">{t("noMatch")}</p>
                         ) : (
                             <div className="border-line bg-panel overflow-hidden rounded-xl border">
@@ -318,52 +474,53 @@ export function TrackerScreen() {
     );
 }
 
-function DueLabel({ date, today }: { date: string; today: string }) {
-    const t = useTranslations("accelerators");
-    const format = useFormatter();
-    const days = daysBetween(today, date);
-    return (
-        <span
-            className={cn("text-xs tabular-nums", days < 0 ? "text-ink font-medium" : "text-ink-3")}
-        >
-            {days < 0
-                ? t("tracker.overdue")
-                : days <= 7
-                  ? t("details.inDays", { days })
-                  : format.dateTime(new Date(`${date}T00:00:00Z`), {
-                        month: "short",
-                        day: "numeric",
-                        timeZone: "UTC",
-                    })}
-        </span>
-    );
-}
-
 function UpNextRow({
     item,
     today,
     subtitle,
     onOpen,
+    canTick,
+    ticking,
+    onTick,
 }: {
     item: UpNextItem;
     today: string;
     subtitle: string;
     onOpen: () => void;
+    canTick: boolean;
+    ticking: boolean;
+    onTick: () => void;
 }) {
-    const Icon = item.kind === "task" ? CircleCheck : CalendarClock;
+    const t = useTranslations("accelerators.tracker");
+    const late = item.date < today;
     return (
-        <li>
+        <li
+            className={cn(
+                "bg-panel hover:bg-panel-2 flex items-center gap-3 rounded-lg border pl-3 transition-colors",
+                late ? "border-danger/30" : "border-line"
+            )}
+        >
+            {item.kind === "task" && canTick ? (
+                <Checkbox
+                    checked={false}
+                    disabled={ticking}
+                    onCheckedChange={value => value === true && onTick()}
+                    aria-label={t("markDone", { title: item.title })}
+                    className="size-4 shrink-0 rounded-full"
+                />
+            ) : (
+                <CalendarClock className="text-ink-3 size-4 shrink-0" aria-hidden />
+            )}
             <button
                 type="button"
                 onClick={onOpen}
-                className="border-line bg-panel hover:bg-panel-2 focus-visible:ring-brand/50 flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left outline-none focus-visible:ring-2"
+                className="focus-visible:ring-brand/50 flex min-w-0 flex-1 items-center gap-3 rounded-r-lg py-2.5 pr-3 text-left outline-none focus-visible:ring-2"
             >
-                <Icon className="text-ink-3 size-4 shrink-0" />
                 <span className="min-w-0 flex-1">
                     <span className="text-ink block truncate text-sm">{item.title}</span>
                     <span className="text-ink-3 block truncate text-xs">{subtitle}</span>
                 </span>
-                <DueLabel date={item.date} today={today} />
+                <DueText date={item.date} today={today} />
             </button>
         </li>
     );
@@ -384,7 +541,6 @@ function ApplicationRow({
 }) {
     const t = useTranslations("accelerators.tracker");
     const cycle = view?.program.cycles.find(item => item.id === opportunity.cycleId);
-    const done = opportunity.tasks.filter(task => task.done).length;
     return (
         <li>
             <button
@@ -405,8 +561,8 @@ function ApplicationRow({
                         {cycle?.label ?? t("noCycle")}
                     </span>
                 </span>
-                <span className="text-ink-2 justify-self-end text-xs [@container(min-width:720px)]:justify-self-start">
-                    {t(`statuses.${opportunity.status}`)}
+                <span className="justify-self-end [@container(min-width:720px)]:justify-self-start">
+                    <StagePill status={opportunity.status} size="xs" />
                 </span>
                 <span className="text-ink-3 hidden text-xs [@container(min-width:720px)]:block">
                     {t(`priorities.${opportunity.priority}`)}
@@ -418,15 +574,13 @@ function ApplicationRow({
                 </span>
                 <span className="hidden [@container(min-width:720px)]:block">
                     {deadline ? (
-                        <DueLabel date={deadline} today={today} />
+                        <DueText date={deadline} today={today} urgent={isToApply(opportunity)} />
                     ) : (
                         <span className="text-ink-3 text-xs">—</span>
                     )}
                 </span>
-                <span className="text-ink-3 hidden text-right text-xs tabular-nums [@container(min-width:720px)]:block">
-                    {opportunity.tasks.length > 0
-                        ? t("taskProgress", { done, total: opportunity.tasks.length })
-                        : "—"}
+                <span className="hidden justify-self-end [@container(min-width:720px)]:block">
+                    <TaskProgress tasks={opportunity.tasks} />
                 </span>
             </button>
         </li>

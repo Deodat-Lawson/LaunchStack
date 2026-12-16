@@ -64,7 +64,7 @@ export function SelectionBar() {
         <div
             role="region"
             aria-label={t("selection.barLabel")}
-            className="border-line bg-panel sticky bottom-4 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 shadow-lg"
+            className="border-line bg-panel flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 shadow-lg"
         >
             <div className="min-w-0 flex-1 space-y-0.5 text-sm">
                 <p role="status" className="text-ink font-medium tabular-nums">

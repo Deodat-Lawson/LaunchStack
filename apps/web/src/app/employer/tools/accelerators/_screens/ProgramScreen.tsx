@@ -19,6 +19,7 @@ import {
     ProgramHero,
 } from "../_components/ProgramDetailsSections";
 import { FitStatus } from "../_components/ProgramFacts";
+import { ProgramPager } from "../_components/ProgramPager";
 import { SimilarCompanies } from "../_components/SimilarCompanies";
 import { TrackerControls } from "../_components/TrackerControls";
 import { useAccelerators } from "../_lib/context";
@@ -102,20 +103,21 @@ export function ProgramScreen({ id }: { id: string }) {
         .filter(item => item.programId === program.id)
         .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
 
-    const openTopic = (next: string) => {
+    /** `reveal` brings the topic up under the bar even from the header (the key facts' deal link). */
+    const openTopic = (next: string, reveal = false) => {
         setTab(next);
         // Scrolled into a topic, the next one opens at its top, right under the bar.
         const start = barStartRef.current;
         const scroller = start?.closest<HTMLElement>("[data-tool-scroller]");
         if (!start || !scroller) return;
         const above = start.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-        if (above < 0) scroller.scrollTop += above;
+        if (above < 0 || reveal) scroller.scrollTop += above;
     };
 
     return (
         <Tabs
             value={tab}
-            onValueChange={openTopic}
+            onValueChange={next => openTopic(next)}
             className="gap-0"
             style={
                 {
@@ -125,12 +127,15 @@ export function ProgramScreen({ id }: { id: string }) {
             }
         >
             <div className="space-y-4">
-                <Button asChild variant="ghost" size="sm" className="-ml-2">
-                    <ToolLink href={programsHref}>
-                        <ArrowLeft className="size-3.5" />
-                        {t("common.backPrograms")}
-                    </ToolLink>
-                </Button>
+                <div className="flex items-center justify-between gap-4">
+                    <Button asChild variant="ghost" size="sm" className="-ml-2">
+                        <ToolLink href={programsHref}>
+                            <ArrowLeft className="size-3.5" />
+                            {t("common.backPrograms")}
+                        </ToolLink>
+                    </Button>
+                    <ProgramPager id={program.id} />
+                </div>
                 <div ref={titleRef}>
                     <ProgramHero
                         view={view}
@@ -139,6 +144,7 @@ export function ProgramScreen({ id }: { id: string }) {
                         today={today}
                         tracked={tracked}
                         mobileScore={<FitStatus view={view} ring />}
+                        onReadDeal={() => openTopic("deal", true)}
                     />
                 </div>
             </div>

@@ -17,13 +17,19 @@ const NO_LOGO = "/accelerators/logos/none.png";
 export function ProgramLogo({
     program,
     size,
+    className,
 }: {
     program: CatalogueProgram;
-    size: "sm" | "md" | "lg";
+    /** `xs` is for marks inside a card or on a timeline. */
+    size: "xs" | "sm" | "md" | "lg";
+    className?: string;
 }) {
-    const box = { sm: "size-9 rounded-md", md: "size-12 rounded-lg", lg: "size-16 rounded-xl" }[
-        size
-    ];
+    const box = {
+        xs: "size-6 rounded",
+        sm: "size-9 rounded-md",
+        md: "size-12 rounded-lg",
+        lg: "size-16 rounded-xl",
+    }[size];
     if (program.logo.path === NO_LOGO) {
         return (
             <span
@@ -31,14 +37,15 @@ export function ProgramLogo({
                 className={cn(
                     "bg-brand-soft text-brand-ink flex shrink-0 items-center justify-center font-semibold",
                     box,
-                    size === "sm" ? "text-sm" : size === "md" ? "text-lg" : "text-2xl"
+                    { xs: "text-xs", sm: "text-sm", md: "text-lg", lg: "text-2xl" }[size],
+                    className
                 )}
             >
                 {program.name.trim().charAt(0).toUpperCase()}
             </span>
         );
     }
-    const pixels = { sm: 36, md: 48, lg: 64 }[size];
+    const pixels = { xs: 24, sm: 36, md: 48, lg: 64 }[size];
     return (
         <Image
             src={program.logo.path}
@@ -48,7 +55,8 @@ export function ProgramLogo({
             className={cn(
                 "shrink-0 bg-[var(--paper-panel)] object-contain",
                 box,
-                size === "sm" ? "p-0.5" : "p-1"
+                size === "xs" || size === "sm" ? "p-0.5" : "p-1",
+                className
             )}
         />
     );

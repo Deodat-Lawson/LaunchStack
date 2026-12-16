@@ -264,7 +264,6 @@
     "rolling": "Rolling",
     "inDays": "{days, plural, =0 {Today} one {In # day} other {In # days}}",
     "sourcesCount": "{count, plural, one {# source} other {# sources}}",
-    "closesOn": "Closes {date}",
     "notPublishedList": "Not published: {fields}",
     "notCheckedList": "Not checked yet: {fields}",
     "upTo": "Up to {amount}",
@@ -414,7 +413,6 @@
     },
     "noMatch": "Nothing at this stage.",
     "viewProgram": "View accelerator",
-    "overdue": "Overdue",
     "noNextAction": "No next action set",
     "taskProgress": "{done}/{total} tasks",
     "columns": {
@@ -424,6 +422,38 @@
       "deadline": "Deadline",
       "tasks": "Tasks",
       "priority": "Priority"
+    },
+    "overdueBy": "{days, plural, one {# day late} other {# days late}}",
+    "taskDone": "Marked “{title}” done",
+    "undo": "Undo",
+    "markDone": "Mark “{title}” done",
+    "calendarDeadline": "{name}: applications close",
+    "calendarTask": "{task} ({name})",
+    "viewLabel": "View",
+    "views": {
+      "table": "Table",
+      "board": "Board"
+    },
+    "board": {
+      "label": "Applications by stage",
+      "moved": "{name} moved to {status}",
+      "dropAs": "Drop as {status}",
+      "empty": "Drag an application here",
+      "moveLabel": "Move {name}",
+      "moveTo": "Move to",
+      "hint": "Drag a card, or use its ⋯ menu, to change its stage."
+    },
+    "timeline": {
+      "title": "Next 3 months",
+      "export": "Add to calendar",
+      "late": "late",
+      "listLabel": "Deadlines and tasks by date",
+      "deadline": "{name}: applications close {date}",
+      "task": "{title} ({name}), due {date}",
+      "today": "Today",
+      "legendDeadline": "Application deadline",
+      "legendTask": "Task due",
+      "group": "{count, plural, other {# dates}} close together: show them"
     }
   },
   "errors": {
@@ -437,5 +467,113 @@
     "allCurrent": "Every chosen Program already has a current result. Turn on re-scoring to score them again.",
     "catalogueEmpty": "There are no Programs to score yet.",
     "invalidPrograms": "A chosen Program is no longer in the catalogue, or too many were chosen. Choose again and retry."
+  },
+  "intro": {
+    "show": "About Accelerators",
+    "title": "Find the accelerators worth applying to",
+    "lead": "{total} accelerator programs, with the facts read from each program's own website. Score them against your company profile, shortlist the best and track every application to its deadline.",
+    "profileMissing": "Scoring needs your company profile, and it isn't set up yet.",
+    "openProfile": "Set up the company profile",
+    "browse": "Browse {total} programs",
+    "tracker": "Open the tracker",
+    "profileLine": "Scores use your company profile. Nothing is scored, or charged, until you ask.",
+    "editProfile": "Edit profile",
+    "howTitle": "How it works",
+    "steps": {
+      "narrow": {
+        "title": "Narrow the list",
+        "body": "Search, or filter by sector, region, stage and deal terms. Each fact links to the page it came from."
+      },
+      "score": {
+        "title": "Score what's left",
+        "body": "Press Score to grade each program against your profile in seven areas. Scoring runs in the background, and only when you ask."
+      },
+      "track": {
+        "title": "Track the ones worth it",
+        "body": "Plan tasks against each deadline, tick them off, and see where every application stands."
+      }
+    },
+    "weighTitle": "What a score weighs",
+    "weighBody": "Seven areas, each graded from the program's pages and your profile."
+  },
+  "facts": {
+    "closes": "Closes",
+    "cash": "Cash",
+    "equity": "Equity",
+    "where": "Where",
+    "notPublished": "Not published",
+    "cashUnclear": "Unclear, see the deal",
+    "cashSeveral": "{count} amounts, see the deal",
+    "srLabel": "{label}: ",
+    "upTo": "Up to {amount}",
+    "range": "{from}–{to}",
+    "noEquity": "No equity",
+    "rolling": "Rolling",
+    "closesOn": "Closes {date}",
+    "closesIn": "{date} · {days, plural, =0 {today} one {in # day} other {in # days}}",
+    "equityShort": "{rate} equity",
+    "readDeal": "Read the deal"
+  },
+  "compare": {
+    "add": "Compare {name}",
+    "full": "You can compare up to {limit} programs",
+    "addShort": "Compare",
+    "inComparison": "In comparison",
+    "tray": "Programs to compare",
+    "remove": "Remove {name} from the comparison",
+    "count": "{count} of {limit}",
+    "pickAnother": "Pick one more",
+    "open": "Compare {count}",
+    "clear": "Clear",
+    "title": "Compare programs",
+    "description": "What each program publishes, side by side. “Not published” means its pages don't say.",
+    "bestFit": "Best fit",
+    "notTracked": "Not tracked",
+    "rows": {
+      "fit": "Your fit",
+      "eligibility": "Eligibility",
+      "strongest": "Strongest area",
+      "weakest": "Weakest area",
+      "stages": "Stages",
+      "sectors": "Sectors",
+      "application": "Your application"
+    }
+  },
+  "quickLook": {
+    "title": "Quick look",
+    "open": "Open program",
+    "tracked": "Your application",
+    "audience": "Who it's for",
+    "position": "{index} of {total}",
+    "keys": "↑ ↓ to move",
+    "previous": "Previous program",
+    "next": "Next program"
+  },
+  "fitSummary": {
+    "fits": "Fits best: {area}",
+    "holdsBack": "Holds it back: {area}",
+    "bands": {
+      "strong": "Strong fit",
+      "fair": "Fair fit",
+      "weak": "Weak fit"
+    }
+  },
+  "pager": {
+    "label": "Programs in this list",
+    "position": "{index} of {total}",
+    "previous": "Previous: {name}",
+    "next": "Next: {name}",
+    "first": "This is the first program in the list",
+    "last": "This is the last program in the list"
+  },
+  "calendar": {
+    "add": "Add to calendar",
+    "addProgram": "Add the deadline to your calendar",
+    "count": "{count, plural, one {# date} other {# dates}} to add",
+    "googleOn": "Google Calendar: {date}",
+    "ics": "Download .ics file",
+    "icsAll": "Download .ics file (all {count})",
+    "deadlineTitle": "{name}: applications close",
+    "taskTitle": "{task} ({name})"
   }
 }

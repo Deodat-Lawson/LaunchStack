@@ -264,7 +264,6 @@
     "rolling": "滚动招生",
     "inDays": "{days, plural, =0 {今天} other {# 天后}}",
     "sourcesCount": "{count, plural, other {# 个来源}}",
-    "closesOn": "{date} 截止",
     "notPublishedList": "未公布：{fields}",
     "notCheckedList": "尚未核查：{fields}",
     "upTo": "最高 {amount}",
@@ -414,7 +413,6 @@
     },
     "noMatch": "此阶段暂无申请。",
     "viewProgram": "查看加速器",
-    "overdue": "已逾期",
     "noNextAction": "未设置下一步",
     "taskProgress": "{done}/{total} 项任务",
     "columns": {
@@ -424,6 +422,38 @@
       "deadline": "截止日期",
       "tasks": "任务",
       "priority": "优先级"
+    },
+    "overdueBy": "{days, plural, other {逾期 # 天}}",
+    "taskDone": "已完成“{title}”",
+    "undo": "撤销",
+    "markDone": "将“{title}”标为完成",
+    "calendarDeadline": "{name}：申请截止",
+    "calendarTask": "{task}（{name}）",
+    "viewLabel": "视图",
+    "views": {
+      "table": "表格",
+      "board": "看板"
+    },
+    "board": {
+      "label": "按阶段查看申请",
+      "moved": "已将 {name} 移至“{status}”",
+      "dropAs": "放到“{status}”",
+      "empty": "将申请拖到这里",
+      "moveLabel": "移动 {name}",
+      "moveTo": "移至",
+      "hint": "拖动卡片，或使用卡片上的 ⋯ 菜单，即可更改阶段。"
+    },
+    "timeline": {
+      "title": "未来 3 个月",
+      "export": "添加到日历",
+      "late": "已逾期",
+      "listLabel": "按日期排列的截止日期和任务",
+      "deadline": "{name}：{date} 申请截止",
+      "task": "{title}（{name}），{date} 到期",
+      "today": "今天",
+      "legendDeadline": "申请截止",
+      "legendTask": "任务到期",
+      "group": "{count, plural, other {# 个日期}}相近，点击查看"
     }
   },
   "errors": {
@@ -437,5 +467,113 @@
     "allCurrent": "所选项目均已有最新结果。如需再次评分，请开启重新评分。",
     "catalogueEmpty": "目前还没有可评分的项目。",
     "invalidPrograms": "所选项目中有项目已不在目录中，或选择的项目过多。请重新选择后重试。"
+  },
+  "intro": {
+    "show": "关于加速器",
+    "title": "找到值得申请的加速器",
+    "lead": "共 {total} 个加速器项目，信息均取自各项目官网。将它们与公司档案对比评分，挑出最合适的项目，并在截止日期前追踪每一份申请。",
+    "profileMissing": "评分需要公司档案，但尚未建立。",
+    "openProfile": "建立公司档案",
+    "browse": "浏览 {total} 个项目",
+    "tracker": "打开申请追踪",
+    "profileLine": "评分基于你的公司档案。在你要求之前，不会评分，也不会扣除积分。",
+    "editProfile": "编辑档案",
+    "howTitle": "使用方法",
+    "steps": {
+      "narrow": {
+        "title": "缩小范围",
+        "body": "搜索，或按行业、地区、阶段和投资条款筛选。每条信息都链接到其来源页面。"
+      },
+      "score": {
+        "title": "为剩下的项目评分",
+        "body": "点击“评分”，在七个方面将每个项目与公司档案对比。评分在后台进行，仅在你要求时开始。"
+      },
+      "track": {
+        "title": "追踪值得申请的项目",
+        "body": "按截止日期安排任务，逐项完成，并随时查看每份申请的进展。"
+      }
+    },
+    "weighTitle": "评分看重什么",
+    "weighBody": "七个方面，均依据项目页面和你的公司档案评分。"
+  },
+  "facts": {
+    "closes": "截止",
+    "cash": "现金",
+    "equity": "股权",
+    "where": "地点",
+    "notPublished": "未公布",
+    "cashUnclear": "不明确，请查看投资条款",
+    "cashSeveral": "{count} 个金额，请查看投资条款",
+    "srLabel": "{label}：",
+    "upTo": "最高 {amount}",
+    "range": "{from}–{to}",
+    "noEquity": "不占股权",
+    "rolling": "滚动招生",
+    "closesOn": "{date} 截止",
+    "closesIn": "{date} · {days, plural, =0 {今天} other {# 天后}}",
+    "equityShort": "股权 {rate}",
+    "readDeal": "查看投资条款"
+  },
+  "compare": {
+    "add": "对比 {name}",
+    "full": "最多可对比 {limit} 个项目",
+    "addShort": "对比",
+    "inComparison": "已加入对比",
+    "tray": "待对比的项目",
+    "remove": "从对比中移除 {name}",
+    "count": "{count} / {limit}",
+    "pickAnother": "再选一个",
+    "open": "对比 {count} 个",
+    "clear": "清空",
+    "title": "对比项目",
+    "description": "并排查看各项目公布的信息。“未公布”表示其页面没有说明。",
+    "bestFit": "最匹配",
+    "notTracked": "未追踪",
+    "rows": {
+      "fit": "你的匹配度",
+      "eligibility": "申请资格",
+      "strongest": "最强方面",
+      "weakest": "最弱方面",
+      "stages": "阶段",
+      "sectors": "行业",
+      "application": "你的申请"
+    }
+  },
+  "quickLook": {
+    "title": "快速查看",
+    "open": "打开项目",
+    "tracked": "你的申请",
+    "audience": "适合谁",
+    "position": "第 {index} 个，共 {total} 个",
+    "keys": "↑ ↓ 切换",
+    "previous": "上一个项目",
+    "next": "下一个项目"
+  },
+  "fitSummary": {
+    "fits": "最匹配：{area}",
+    "holdsBack": "短板：{area}",
+    "bands": {
+      "strong": "高度匹配",
+      "fair": "一般匹配",
+      "weak": "匹配度低"
+    }
+  },
+  "pager": {
+    "label": "此列表中的项目",
+    "position": "第 {index} 个，共 {total} 个",
+    "previous": "上一个：{name}",
+    "next": "下一个：{name}",
+    "first": "这是列表中的第一个项目",
+    "last": "这是列表中的最后一个项目"
+  },
+  "calendar": {
+    "add": "添加到日历",
+    "addProgram": "将截止日期添加到日历",
+    "count": "{count, plural, other {# 个日期}}待添加",
+    "googleOn": "Google 日历：{date}",
+    "ics": "下载 .ics 文件",
+    "icsAll": "下载 .ics 文件（全部 {count} 个）",
+    "deadlineTitle": "{name}：申请截止",
+    "taskTitle": "{task}（{name}）"
   }
 }

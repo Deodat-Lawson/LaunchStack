@@ -2,7 +2,7 @@
 
 import { ListChecks, Loader2 } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ToolLink } from "~/components/tool-app/ToolLink";
 import { useToolNav, useToolPathname, useToolSearchParams } from "~/components/tool-app/nav";
@@ -20,10 +20,13 @@ import {
 import { cn } from "~/lib/utils";
 
 import type { ProgramView } from "../api";
+import { CompareDialog, CompareTray } from "../_components/Compare";
 import { DiscoveryToolbar } from "../_components/DiscoveryToolbar";
 import { ScoreControl } from "../_components/ScoreControl";
 import { FIT_BAND_TEXT, Notice } from "../_components/ProgramFacts";
 import { ProgramRow } from "../_components/ProgramRow";
+import { ProgramsIntro } from "../_components/ProgramsIntro";
+import { QuickLook } from "../_components/QuickLook";
 import { RecommendedPrograms } from "../_components/RecommendedPrograms";
 import { SelectionBar } from "../_components/SelectionBar";
 import { useAccelerators } from "../_lib/context";
@@ -40,6 +43,8 @@ import {
     type DiscoveryFilters,
     type FitBand,
 } from "../_lib/discovery";
+import { useIntro } from "../_lib/intro";
+import { COMPARE_LIMIT, readCompare, updateCompareParams } from "../_lib/list";
 import { FIRST_PAGE, PAGE_SIZE, pageWindow, readPaging, updatePagingParams } from "../_lib/paging";
 import { programPath } from "../_lib/screens";
 import { useTracker } from "../_lib/tracker";
@@ -166,7 +171,75 @@ export function ProgramsScreen() {
         (programId: string, on: boolean) => select([programId], on),
         [select]
     );
+    const intro = useIntro();
+    const [lookId, setLookId] = useState<string | null>(null);
+    /**
+     * What opened the quick look, and whether ↑/↓ moved it since: closing returns to
+     * the opener (a row or a Recommended card) unless you stepped through the list,
+     * then to the row last shown, so the place in the list is kept.
+     */
+    const lookReturn = useRef<{ id: string | null; opener: HTMLElement | null; stepped: boolean }>({
+        id: null,
+        opener: null,
+        stepped: false,
+    });
+    const openLook = useCallback((id: string) => {
+        lookReturn.current = {
+            id,
+            opener: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+            stepped: false,
+        };
+        setLookId(id);
+    }, []);
+    const moveLook = (id: string) => {
+        lookReturn.current = { ...lookReturn.current, id, stepped: true };
+        setLookId(id);
+    };
+    const returnFocus = () => {
+        const { id, opener, stepped } = lookReturn.current;
+        const row =
+            stepped && id
+                ? rows.current?.querySelector<HTMLElement>(
+                      `[data-program-row="${CSS.escape(id)}"] a[href]`
+                  )
+                : null;
+        (row ?? opener)?.focus();
+    };
+    // Stepping through the quick look keeps its row in sight behind the panel;
+    // opening it leaves the list where it is.
+    useEffect(() => {
+        if (!lookId || !lookReturn.current.stepped) return;
+        rows.current
+            ?.querySelector(`[data-program-row="${CSS.escape(lookId)}"]`)
+            ?.scrollIntoView({ block: "nearest" });
+    }, [lookId]);
+    const [comparing, setComparing] = useState(false);
+    // A link can name Programs the catalogue no longer lists; they take no place.
+    const picked = useMemo(
+        () =>
+            readCompare(new URLSearchParams(queryString)).filter(id =>
+                (programs ?? []).some(item => item.program.id === id)
+            ),
+        [queryString, programs]
+    );
+    // The same visit: ticking a box neither moves the page nor adds a Back step.
+    const setPicked = useCallback(
+        (ids: readonly string[]) => {
+            const search = updateCompareParams(new URLSearchParams(queryString), ids).toString();
+            navigate(search ? `${pathname}?${search}` : pathname, {
+                replace: true,
+                keepVisit: true,
+            });
+        },
+        [navigate, pathname, queryString]
+    );
+    const compareRow = useCallback(
+        (programId: string, on: boolean) =>
+            setPicked(on ? [...picked, programId] : picked.filter(id => id !== programId)),
+        [setPicked, picked]
+    );
     if (!home) return null;
+    if (intro.visible) return <ProgramsIntro />;
 
     const hrefWith = (next: URLSearchParams) => {
         const search = next.toString();
@@ -207,6 +280,13 @@ export function ProgramsScreen() {
             keepVisit: true,
         });
     };
+
+    const pickedViews = picked.flatMap(id => {
+        const view = home.programs.find(item => item.program.id === id);
+        return view ? [view] : [];
+    });
+    const compareFull = picked.length >= COMPARE_LIMIT;
+    const look = lookId ? (home.programs.find(view => view.program.id === lookId) ?? null) : null;
 
     const soonActive = vision.deadline === SOON_WINDOW;
     const shownIds = shown.map(item => item.program.id);
@@ -297,6 +377,7 @@ export function ProgramsScreen() {
                         trackedFor={trackedFor}
                         deadlineFor={deadlineFor}
                         today={today}
+                        onLook={openLook}
                     />
                     <section className="space-y-2">
                         <div className="flex min-h-9 items-center justify-between gap-3">
@@ -343,6 +424,12 @@ export function ProgramsScreen() {
                                     deadline={deadlineFor(item)}
                                     today={today}
                                     href={hrefFor(item.program.id)}
+                                    active={item.program.id === lookId}
+                                    onLook={openLook}
+                                    onCompare={selecting ? undefined : compareRow}
+                                    compared={picked.includes(item.program.id)}
+                                    compareFull={compareFull}
+                                    comparing={picked.length > 0}
                                     onSelect={selecting ? selectRow : undefined}
                                     checked={selected.has(item.program.id)}
                                     selectDisabled={full && !selected.has(item.program.id)}
@@ -382,7 +469,52 @@ export function ProgramsScreen() {
                     </div>
                 </>
             )}
-            <SelectionBar />
+            {/* Pinned to the bottom of the list, one above the other; while Programs are
+                picked to score, the comparison steps aside and keeps its picks. */}
+            <div className="sticky bottom-4 z-10 space-y-2 empty:hidden">
+                {!selecting && (
+                    <CompareTray
+                        views={pickedViews}
+                        onRemove={id => setPicked(picked.filter(item => item !== id))}
+                        onClear={() => setPicked([])}
+                        onOpen={() => setComparing(true)}
+                    />
+                )}
+                <SelectionBar />
+            </div>
+            {/* The whole filtered list, as the Program page's pager steps it: a Recommended
+                card can open a Program that is on another page of the list. */}
+            <QuickLook
+                views={visible}
+                current={look}
+                details={look ? home.details[look.program.id] : undefined}
+                tracked={look ? trackedFor(look.program.id) : undefined}
+                deadline={look ? deadlineFor(look) : null}
+                today={today}
+                href={look ? hrefFor(look.program.id) : ""}
+                onMove={moveLook}
+                onClose={() => setLookId(null)}
+                onCloseAutoFocus={returnFocus}
+                compare={
+                    look
+                        ? {
+                              checked: picked.includes(look.program.id),
+                              full: compareFull,
+                              onChange: (on: boolean) => compareRow(look.program.id, on),
+                          }
+                        : { checked: false, full: false, onChange: () => undefined }
+                }
+            />
+            <CompareDialog
+                open={comparing && pickedViews.length >= 2}
+                onOpenChange={setComparing}
+                views={pickedViews}
+                details={home.details}
+                deadlineFor={deadlineFor}
+                trackedFor={trackedFor}
+                hrefFor={hrefFor}
+                today={today}
+            />
         </div>
     );
 }

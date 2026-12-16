@@ -1,6 +1,6 @@
 {
   "name": "@launchstack/scheduler",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Scheduled jobs and agent runs (ADR-017): schedule math (one-time, interval, cron with time zones), the tick that turns a due job into exactly one run per slot with its pending dispatch in one transaction, the dispatch outbox, the run state machine with child tasks, and the workflow contract (model, prompts, skills) subapps register. The host supplies the database, the event publisher and the model scope; nothing here reads process.env.",
   "license": "Apache-2.0",
   "type": "module",

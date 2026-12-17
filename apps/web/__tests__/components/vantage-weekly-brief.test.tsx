@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { VantageTool } from "~/app/employer/tools/vantage/VantageTool";
 import { ThisWeekScreen } from "~/app/employer/tools/vantage/_screens/ThisWeekScreen";
 import { WeeklyBriefScreen } from "~/app/employer/tools/vantage/_screens/WeeklyBriefScreen";
+import { weeklyBriefPath } from "~/app/employer/tools/vantage/_lib/paths";
 import { renderWithLocale } from "~/i18n/testing/render";
 
 const week = "2026-11-23";
@@ -131,7 +132,8 @@ afterEach(() => {
 });
 
 test("full brief renders in reading order and opens exact-version numbered footnotes", async () => {
-    serve();
+    const brief = acceptedBrief();
+    serve({ ...brief, evidence: { ...brief.evidence, judgeIndependent: false } });
     renderWithLocale(<WeeklyBriefScreen week={week} reportId={reportId} />, "en");
     const article = await screen.findByRole("article");
     expect(
@@ -146,6 +148,13 @@ test("full brief renders in reading order and opens exact-version numbered footn
     ).toBeVisible();
     expect(within(article).getByText("Proceed in staging.")).toBeVisible();
     expect(within(article).getByText("Staging windows")).toBeVisible();
+    expect(within(article).getByText("2")).toBeVisible();
+    expect(article).toHaveTextContent("The launch approval covers staging only.");
+    expect(
+        within(article).getByText(
+            "Testing mode: Generation and Judge used the same deployment. Judge was not independent."
+        )
+    ).toBeVisible();
     expect(article).not.toHaveTextContent("doc:4@7");
     expect(within(article).queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Regenerate" })).not.toBeInTheDocument();
@@ -171,6 +180,37 @@ test("full brief renders in reading order and opens exact-version numbered footn
     const url = new URL(fetcher.mock.calls.at(-1)?.[0], "http://localhost");
     expect(url.pathname).toBe(reviews + "/" + reportId + "/evidence");
     expect(url.searchParams.get("ref")).toBe(source.ref);
+});
+
+test("the compact reading link opens the exact report inside the active Weekly brief tab", async () => {
+    serve();
+    renderWithLocale(
+        <VantageTool host={{ request: { at: "/?week=" + week, nonce: 1 }, active: true }} />,
+        "en"
+    );
+    const headline = await screen.findByRole("heading", { name: "Weekly launch approvals" });
+    const read = within(headline.parentElement!).getByRole("link", { name: "Read full brief" });
+    expect(new URL(read.getAttribute("href")!, "http://localhost").searchParams.get("at")).toBe(
+        weeklyBriefPath(week, reportId)
+    );
+    expect(
+        screen.queryByText("Staging can proceed under the listed conditions.")
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Staging windows")).not.toBeInTheDocument();
+
+    fireEvent.click(read);
+
+    const article = await screen.findByRole("article");
+    expect(within(article).getByRole("heading", { name: "Weekly launch approvals" })).toBeVisible();
+    expect(
+        within(article).getByText("Staging can proceed under the listed conditions.")
+    ).toBeVisible();
+    expect(within(article).getByText("Staging windows")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Weekly brief" })).toHaveAttribute(
+        "aria-current",
+        "page"
+    );
+    expect(fetcher.mock.calls.map(([url]) => url)).toContain(reviews + "/" + reportId);
 });
 
 test("a brief without dropped sections renders only retained content in Chinese", async () => {

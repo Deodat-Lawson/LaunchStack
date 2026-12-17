@@ -4,8 +4,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import "@testing-library/jest-dom";
 import { renderWithLocale } from "~/i18n/testing/render";
 import { ThisWeekScreen } from "~/app/employer/tools/vantage/_screens/ThisWeekScreen";
+import { weeklyBriefPath } from "~/app/employer/tools/vantage/_lib/paths";
 import { useWeeklyReviewData } from "~/app/employer/tools/vantage/_lib/useWeeklyReviewData";
 import { vantageApi } from "~/app/employer/tools/vantage/api";
+import { toolTabHref } from "~/lib/tool-app/locations";
 jest.mock("~/components/tool-app/nav", () => ({ useOptionalToolNav: () => null }));
 jest.mock("~/app/employer/tools/vantage/_lib/useWeeklyReviewData", () => ({
     useWeeklyReviewData: jest.fn(),
@@ -31,15 +33,41 @@ jest.mock("~/components/ui/select", () => ({
 }));
 const proposal = "Propose five customer calls before increasing paid spend";
 
-test("shared Judge testing notice is explicit only for dependent runs", () => {
-    data.review.evidence = { judgeIndependent: false, qualityEvidence: "shared-judge-test" };
-    renderWithLocale(<ThisWeekScreen />, "en");
-    expect(
-        screen.getByText(
-            "Testing mode: Generation and Judge used the same deployment. Judge was not independent."
-        )
-    ).toBeInTheDocument();
-});
+test.each([
+    { locale: "en", link: "Read full brief", summary: "Read summary" },
+    { locale: "zh-CN", link: "阅读完整简报", summary: "阅读摘要" },
+] as const)(
+    "shows only the headline and exact-report reading link in $locale",
+    ({ locale, link, summary }) => {
+        data.review.evidence = { judgeIndependent: false, qualityEvidence: "shared-judge-test" };
+        data.review.report.keyFigures = [{ label: "Pilot locations", value: "307", refs: [] }];
+        renderWithLocale(<ThisWeekScreen week="2026-11-16" />, locale);
+
+        const headline = screen.getByRole("heading", {
+            name: data.review.report.headline,
+            level: 1,
+        });
+        expect(headline).toBeVisible();
+        expect(headline).toHaveAttribute("title", data.review.report.headline);
+        expect(headline).toHaveClass("truncate");
+        const row = within(headline.parentElement!);
+        expect(row.getByRole("link", { name: link })).toHaveAttribute(
+            "href",
+            toolTabHref("vantage", weeklyBriefPath("2026-11-16", data.review.id))
+        );
+        expect(headline.closest('[data-slot="card"]')).toBeNull();
+        expect(screen.queryByText(data.review.report.brief)).not.toBeInTheDocument();
+        expect(screen.queryByText(data.review.report.summary)).not.toBeInTheDocument();
+        expect(screen.queryByText("Pilot locations")).not.toBeInTheDocument();
+        expect(screen.queryByText("307")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: summary })).not.toBeInTheDocument();
+        expect(
+            screen.queryByText(
+                /Generation and Judge used the same deployment|生成与评审使用了相同的部署/
+            )
+        ).not.toBeInTheDocument();
+    }
+);
 
 test("V2 settings, approval and degradation controls stay hidden when the server flag is off", () => {
     data.context.v2Enabled = false;
@@ -271,17 +299,9 @@ test("week arrows replace the date input and the current report regenerates", ()
     fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
     expect(data.generate).toHaveBeenCalledTimes(1);
 });
-test("summary is collapsed, caution omits zero and creation-off preserves history and disables generation", () => {
+test("caution omits zero and creation-off preserves history and disables generation", () => {
     data.review.report.topics[0].unknowns = ["Unknown"];
     const view = renderWithLocale(<ThisWeekScreen />, "en");
-    expect(screen.queryByText("The longer summary")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Read summary" }));
-    expect(screen.getByText("The longer summary")).toBeVisible();
-    expect(screen.getByText("The longer summary")).toHaveClass("line-clamp-4");
-    expect(screen.getByText("A calm weekly brief")).toHaveClass("line-clamp-3");
-    const fullBrief = screen.getByRole("link", { name: "Read full brief" });
-    const location = new URL(fullBrief.getAttribute("href")!, "http://localhost");
-    expect(location.searchParams.get("at")).toMatch(/^\/weekly-brief\?week=[^&]+&report=run-a$/);
     expect(card().getByRole("button", { name: /Why and evidence/ })).toHaveTextContent("1 unknown");
     expect(card().getByRole("button", { name: /Why and evidence/ })).not.toHaveTextContent(
         "0 conflicts"

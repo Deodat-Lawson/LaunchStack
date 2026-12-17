@@ -7,6 +7,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { renderWithLocale } from "~/i18n/testing/render";
 import { ThisWeekScreen } from "~/app/employer/tools/vantage/_screens/ThisWeekScreen";
+import { weeklyBriefPath } from "~/app/employer/tools/vantage/_lib/paths";
 
 jest.mock("~/components/ui/select", () => ({
     Select: ({ children, value, onValueChange, disabled }: any) => (
@@ -161,9 +162,19 @@ it("namespaces drafts by report and restores them when returning to history", as
     });
     history("history");
     await screen.findByRole("heading", { name: "Report history" });
+    const olderBrief = screen.getByRole("link", { name: "Read full brief" });
+    expect(
+        new URL(olderBrief.getAttribute("href")!, "http://localhost").searchParams.get("at")
+    ).toBe(weeklyBriefPath(weekA, "history"));
     expect(screen.getAllByLabelText("Your decision")[0]).toHaveValue("");
     history("A");
     await screen.findByText("Report A");
+    expect(
+        new URL(
+            screen.getByRole("link", { name: "Read full brief" }).getAttribute("href")!,
+            "http://localhost"
+        ).searchParams.get("at")
+    ).toBe(weeklyBriefPath(weekA, "A"));
     expect(screen.getAllByLabelText("Your decision")[0]).toHaveValue("A only");
 });
 

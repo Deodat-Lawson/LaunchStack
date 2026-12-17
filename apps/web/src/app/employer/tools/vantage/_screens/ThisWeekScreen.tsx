@@ -2,12 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { addDays, parseIsoDate, weekStartOf } from "@launchstack/pipelines/vantage/week";
-import { ChevronDown, ChevronLeft, ChevronRight, FlaskConical, History } from "lucide-react";
+import { ChevronLeft, ChevronRight, FlaskConical, History } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import {
     Select,
     SelectContent,
@@ -27,7 +26,7 @@ import { useVantageFormat } from "../_lib/format";
 import { weeklyBriefPath } from "../_lib/paths";
 import { WeeklyReviewTopicCard } from "../_components/WeeklyReviewTopicCard";
 import { ReviewCitationDialog } from "../_components/ReviewCitationDialog";
-import { ReviewCitationChips, reviewSources } from "../_components/ReviewCitationChips";
+import { reviewSources } from "../_components/ReviewCitationChips";
 import { ReviewGenerationProgress } from "../_components/ReviewGenerationProgress";
 import { ReportSources } from "../_components/ReportSources";
 import { V2PlanPanel } from "../_components/V2PlanPanel";
@@ -297,20 +296,12 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                         ) : null}
                         {review ? (
                             <>
-                                <Card className={s.brief}>
-                                    <p className={s.label}>{t("founder.briefLabel")}</p>
-                                    <h1 className={cn(s.title, s.prose, "line-clamp-2")}>
+                                <div className="flex items-center gap-3">
+                                    <h1 className="min-w-0 truncate" title={review.report.headline}>
                                         {review.report.headline}
                                     </h1>
-                                    <p className={cn(s.prose, "line-clamp-3")}>
-                                        {review.report.brief}
-                                    </p>
                                     {briefHref ? (
-                                        <Button
-                                            asChild
-                                            variant="link"
-                                            className="h-auto self-start p-0"
-                                        >
+                                        <Button asChild variant="link" size="sm" className="px-0">
                                             {nav ? (
                                                 <ToolLink href={briefHref}>
                                                     {t("reading.open")}
@@ -322,69 +313,7 @@ export function ThisWeekScreen({ week: initialWeek }: { week?: string | null }) 
                                             )}
                                         </Button>
                                     ) : null}
-                                    {review.evidence.judgeIndependent === false ? (
-                                        <p role="status" className="text-warn-ink text-sm">
-                                            {t("sharedJudgeTesting")}
-                                        </p>
-                                    ) : null}
-                                    <Collapsible>
-                                        <CollapsibleTrigger asChild>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-auto gap-2 p-0"
-                                            >
-                                                {t("founder.readSummary")}
-                                                <ChevronDown
-                                                    aria-hidden="true"
-                                                    className="size-4"
-                                                />
-                                            </Button>
-                                        </CollapsibleTrigger>
-                                        <CollapsibleContent className={s.accordionContent}>
-                                            <p
-                                                className={cn(
-                                                    s.prose,
-                                                    "line-clamp-4 whitespace-pre-wrap pt-3"
-                                                )}
-                                            >
-                                                {review.report.summary}
-                                            </p>
-                                        </CollapsibleContent>
-                                    </Collapsible>
-                                    {review.report.keyFigures.length ? (
-                                        <div className={s.stats}>
-                                            {review.report.keyFigures.map((figure, index) => (
-                                                <div
-                                                    key={index}
-                                                    className={cn(s.stat, "space-y-2")}
-                                                >
-                                                    <p className={s.label}>{figure.label}</p>
-                                                    <p className={s.title}>{figure.value}</p>
-                                                    {figure.derivation ? (
-                                                        <p className={s.label}>
-                                                            {t(
-                                                                `founder.derivation.${figure.derivation.op}`
-                                                            )}
-                                                            :{" "}
-                                                            {fmt.list(
-                                                                figure.derivation.inputs.map(
-                                                                    input => fmt.number(input.value)
-                                                                )
-                                                            )}
-                                                        </p>
-                                                    ) : null}
-                                                    <ReviewCitationChips
-                                                        refs={figure.refs}
-                                                        sources={sources}
-                                                        documents={context?.documents}
-                                                        onInspect={inspect}
-                                                    />
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ) : null}
-                                </Card>
+                                </div>
                                 <section
                                     className="space-y-2"
                                     aria-label={t("founder.decisionCount", {

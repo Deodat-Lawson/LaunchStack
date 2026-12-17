@@ -270,7 +270,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d pdr_ai_v2"]
       interval: 5s
@@ -373,7 +373,7 @@ services:
       TRANSCRIPTION_API_KEY: ${TRANSCRIPTION_SERVICE_API_KEY:-pdr_local_sidecar_key}
       WHISPER_MODEL: ${WHISPER_MODEL:-base}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 15s
@@ -396,7 +396,7 @@ services:
       # references entirely and documents must be uploaded inline.
       ALLOWED_FETCH_ORIGINS: ${ADEU_ALLOWED_FETCH_ORIGINS:-http://app:3000,http://seaweedfs:8333}
     ports:
-      - "8003:8000"
+      - "127.0.0.1:8003:8000"
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 15s
@@ -476,7 +476,7 @@ services:
       GOTENBERG_API_BASIC_AUTH_USERNAME: launchstack
       GOTENBERG_API_BASIC_AUTH_PASSWORD: ${GOTENBERG_SERVICE_PASSWORD:-pdr_local_gotenberg_key}
     ports:
-      - "8004:3000"
+      - "127.0.0.1:8004:3000"
     healthcheck:
       test:
         [
@@ -516,7 +516,7 @@ services:
       LANDING_AI_API_KEY: ${LANDING_AI_API_KEY:-}
       DATALAB_API_KEY: ${DATALAB_API_KEY:-}
     ports:
-      - "8002:8002"
+      - "127.0.0.1:8002:8002"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8002/health || exit 1"]
       interval: 15s
@@ -623,7 +623,7 @@ services:
       SCENARIOS_GRAPH_URL: ${SCENARIOS_GRAPH_URL:-}
       SCENARIO_GRAPH_TOKEN: ${SCENARIO_GRAPH_TOKEN:-}
     ports:
-      - "8020:8020"
+      - "127.0.0.1:8020:8020"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8020/healthz || exit 1"]
       interval: 15s
@@ -672,7 +672,7 @@ services:
     container_name: pdr_ai_v2-inngest
     restart: unless-stopped
     ports:
-      - "${INNGEST_PORT:-8288}:8288"
+      - "127.0.0.1:${INNGEST_PORT:-8288}:8288"
     # Durable functions are served by the worker, not the app (ADR-003).
     command: inngest dev -u http://worker:8020/api/inngest
     depends_on:

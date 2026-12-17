@@ -1,0 +1,39 @@
+{
+  "hero": {
+    "badge": "Free and open source",
+    "seeApps": "See the apps"
+  },
+  "sample": {
+    "label": "Sample workspace",
+    "hint": "Click around: it runs on sample data from a fictional company, Acme."
+  },
+  "jobs": {
+    "title": "What do you need to get done?",
+    "lede": "Each job runs through one or more apps. Pick one and follow it."
+  },
+  "apps": {
+    "kicker": "The apps",
+    "title": "One workspace, an app for each job."
+  },
+  "bring": {
+    "kicker": "What you can bring",
+    "title": "Keep your tools. Bring what they hold.",
+    "lede": "Files, recordings, links and connected drives all land in one library that answers can cite.",
+    "more": "See every source and connection"
+  },
+  "own": {
+    "kicker": "On your terms",
+    "title": "Your company. Your context. Your call.",
+    "lede": "Open source, so the workspace that holds your knowledge is one you can inspect, change and run yourself."
+  },
+  "faq": {
+    "kicker": "Questions",
+    "title": "Good questions.",
+    "lede": "Each answer links to the page that backs it. Something else? <link>Write to us</link>."
+  },
+  "band": {
+    "title": "Start with a few files and one question.",
+    "text": "Free. Open source, and yours to self-host.",
+    "selfHost": "Host it yourself"
+  }
+}

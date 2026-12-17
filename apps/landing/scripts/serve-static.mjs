@@ -9,7 +9,9 @@
  *
  *   /pricing             pricing.html (the export writes <route>.html)
  *   /deployment/storage  deployment/storage.html
+ *   /zh-CN/pricing       zh-CN/pricing.html (the Chinese site, the same paths under /zh-CN)
  *   /pricing/            308 to /pricing (canonical URLs have no trailing slash)
+ *   /zh-CN/anything-else zh-CN/not-found.html with status 404 (the Chinese 404)
  *   anything else        404.html with status 404
  *
  * Usage: node scripts/serve-static.mjs [--port 3001] [--host <address>] [--dir out]
@@ -82,7 +84,8 @@ const TYPES = {
 const CARD_NAME = "opengraph-image";
 
 // Files under /_next/static carry a content hash in their name, so a name
-// never changes meaning. Everything else is revalidated on every use.
+// never changes meaning, and so does the icon sprite's address
+// (/icons.svg?v=<hash>). Everything else is revalidated on every use.
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const REVALIDATE = "public, max-age=0, must-revalidate";
 
@@ -91,6 +94,15 @@ const REVALIDATE = "public, max-age=0, must-revalidate";
 const TRAILING_SLASH = /^((?:\/[A-Za-z0-9._~-]+)+)\/$/;
 
 const NOT_FOUND_PAGE = path.join(root, "404.html");
+// The Chinese site's 404: the answer for anything missing under /zh-CN.
+const ZH_PREFIX = "/zh-CN";
+const ZH_NOT_FOUND_PAGE = path.join(root, "zh-CN", "not-found.html");
+
+/** The not-found page for a path: the Chinese one under /zh-CN, the English one elsewhere. */
+function notFoundPageFor(pathname) {
+    const chinese = pathname === ZH_PREFIX || pathname.startsWith(`${ZH_PREFIX}/`);
+    return chinese && fileSize(ZH_NOT_FOUND_PAGE) !== null ? ZH_NOT_FOUND_PAGE : NOT_FOUND_PAGE;
+}
 
 /** The file a path is served from: itself, or its exported `.html`. */
 function resolveFile(pathname) {
@@ -149,13 +161,17 @@ function handle(req, res) {
     }
 
     const file = resolveFile(pathname);
-    // The not-found page is only ever the answer to something that is missing,
-    // never a page of its own with status 200.
-    if (file === null || file === NOT_FOUND_PAGE) {
-        if (fileSize(NOT_FOUND_PAGE) === null) return sendText(req, res, 404);
-        return sendFile(req, res, 404, NOT_FOUND_PAGE, REVALIDATE);
+    // The not-found pages are only ever the answer to something that is
+    // missing, never pages of their own with status 200.
+    if (file === null || file === NOT_FOUND_PAGE || file === ZH_NOT_FOUND_PAGE) {
+        const page = notFoundPageFor(pathname);
+        if (fileSize(page) === null) return sendText(req, res, 404);
+        return sendFile(req, res, 404, page, REVALIDATE);
     }
-    sendFile(req, res, 200, file, pathname.startsWith("/_next/static/") ? IMMUTABLE : REVALIDATE);
+    const hashed =
+        pathname.startsWith("/_next/static/") ||
+        (pathname === "/icons.svg" && /[?&]v=/.test(query));
+    sendFile(req, res, 200, file, hashed ? IMMUTABLE : REVALIDATE);
 }
 
 const server = createServer((req, res) => {

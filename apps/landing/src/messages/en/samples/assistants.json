@@ -1,0 +1,82 @@
+{
+  "app": {
+    "title": "Assistants (MCP)"
+  },
+  "settings": {
+    "description": "Let Claude, ChatGPT and Gemini search this workspace, save conversations into it and add documents to folders you can edit. Each connection acts as you, in this workspace only, and sees only what you can.",
+    "serverUrl": "Server URL",
+    "pasteIt": "Paste it into the assistant. It sends you here to sign in and asks which workspace to use.",
+    "copy": "Copy",
+    "copyLabel": "Copy {label}",
+    "copyLabels": {
+      "serverUrl": "server URL",
+      "command": "command",
+      "signInCommand": "sign-in command"
+    },
+    "copyNote": "{what, select, serverUrl {In the app, this copies the server URL to your clipboard.} command {In the app, this copies the command to your clipboard.} other {In the app, this copies the sign-in command to your clipboard.}}",
+    "connectTitle": "Connect an assistant",
+    "assistantTabs": "Assistant"
+  },
+  "clients": {
+    "claude": {
+      "step1": "In Claude (claude.ai or the desktop app), open {menu} and paste the server URL.",
+      "step1Menu": "Customize › Connectors › Add custom connector",
+      "step2": "Choose {signIn}, and for the OAuth client pick {identity} ({register} also works).",
+      "step2SignIn": "Sign in now",
+      "step2Identity": "Use Claude''s published identity",
+      "step2Register": "Register automatically"
+    },
+    "chatgpt": {
+      "step1": "In ChatGPT, open {menu} and turn on {mode}.",
+      "step1Menu": "Settings › Apps & Connectors › Advanced settings",
+      "step1Mode": "Developer mode",
+      "step2": "Create a connector named LaunchStack with the server URL, and choose OAuth for authentication."
+    },
+    "signInPick": "Sign in to LaunchStack and pick this workspace.",
+    "claudeCode": {
+      "note": "Then run {code} in Claude Code, choose launchstack and sign in."
+    },
+    "codex": {
+      "note": "The second command opens your browser to sign in."
+    },
+    "geminiCli": {
+      "note": "Then run {code} in Gemini CLI to sign in."
+    }
+  },
+  "signin": {
+    "sub": "It will see only the files you can open there, and it can't switch workspaces by itself.",
+    "workspace": "Workspace",
+    "roles": {
+      "owner": "Owner",
+      "viewer": "Viewer"
+    },
+    "access": "Allow access",
+    "actsAs": "{assistant} will act as {email} in {workspace}. It will be able to:",
+    "scopes": {
+      "read": "Search and read the files you can open in {workspace}",
+      "write": "Save conversations to {workspace}, visible only to you, with a follow-up note LaunchStack writes",
+      "addDocuments": "Add documents and files you give it to a folder you can edit in {workspace}, after asking you which one; anyone who can open that folder can see them"
+    },
+    "allow": "Allow",
+    "deny": "Deny",
+    "limits": "It can never see more than you can. Disconnect it any time in Settings › Account.",
+    "allowNote": "In the app, Allow connects the assistant and sends you back to it.",
+    "denyNote": "In the app, Deny turns the connection down and sends you back to the assistant."
+  },
+  "chat": {
+    "assistant": "Your assistant",
+    "badge": {
+      "write": "Read, save and add",
+      "read": "Read only"
+    },
+    "acting": "Acting as you in {workspace}",
+    "question": "What did customers say about onboarding?",
+    "query": "“customer feedback on onboarding”",
+    "documents": "{count, plural, one {# document} other {# documents}}",
+    "fullText": "Full text",
+    "answer": "Customers liked the product once they were set up, but getting there took too long. In {docA}, four of six people stalled when connecting their data. {docB} shows the same step behind most first-week tickets.",
+    "tools": "Tools",
+    "toolOff": "Not available to your role in {workspace}",
+    "access": "{level, select, write {Access: Search, read, save conversations and add documents.} other {Access: Search and read. Saving conversations and adding documents need permission to add documents, which your role doesn't include.}}"
+  }
+}

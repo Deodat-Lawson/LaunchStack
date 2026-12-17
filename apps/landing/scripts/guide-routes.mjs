@@ -2,7 +2,7 @@
 //
 // smoke.test.mjs checks a served build against these lists, and
 // behavior.test.ts checks the lists against the guide's source
-// (src/app/deployment/deploymentContent.ts), so a section or a retired id
+// (src/site/guide/content.ts), so a section or a retired id
 // added to the guide fails a test until it is listed, and so covered, here.
 
 /**

@@ -1,0 +1,82 @@
+{
+  "app": {
+    "title": "助手（MCP）"
+  },
+  "settings": {
+    "description": "让 Claude、ChatGPT 和 Gemini 搜索此工作区、将对话保存进来，并向你可编辑的文件夹添加文档。每个连接都以你的身份运行，仅限此工作区，且只能看到你能看到的内容。",
+    "serverUrl": "服务器 URL",
+    "pasteIt": "将它粘贴到助手中。助手会带你来这里登录，并询问要使用哪个工作区。",
+    "copy": "复制",
+    "copyLabel": "复制{label}",
+    "copyLabels": {
+      "serverUrl": "服务器 URL",
+      "command": "命令",
+      "signInCommand": "登录命令"
+    },
+    "copyNote": "{what, select, serverUrl {在应用中，这会把服务器 URL 复制到剪贴板。} command {在应用中，这会把命令复制到剪贴板。} other {在应用中，这会把登录命令复制到剪贴板。}}",
+    "connectTitle": "连接助手",
+    "assistantTabs": "助手"
+  },
+  "clients": {
+    "claude": {
+      "step1": "在 Claude（claude.ai 或桌面应用）中，打开 {menu}，然后粘贴服务器 URL。",
+      "step1Menu": "Customize › Connectors › Add custom connector",
+      "step2": "选择 {signIn}，OAuth 客户端选择 {identity}（{register} 也可以）。",
+      "step2SignIn": "Sign in now",
+      "step2Identity": "Use Claude''s published identity",
+      "step2Register": "Register automatically"
+    },
+    "chatgpt": {
+      "step1": "在 ChatGPT 中，打开 {menu}，然后开启 {mode}。",
+      "step1Menu": "Settings › Apps & Connectors › Advanced settings",
+      "step1Mode": "Developer mode",
+      "step2": "使用服务器 URL 创建一个名为 LaunchStack 的连接器，并选择 OAuth 作为认证方式。"
+    },
+    "signInPick": "登录 LaunchStack 并选择此工作区。",
+    "claudeCode": {
+      "note": "然后在 Claude Code 中运行 {code}，选择 launchstack 并登录。"
+    },
+    "codex": {
+      "note": "第二条命令会打开浏览器让你登录。"
+    },
+    "geminiCli": {
+      "note": "然后在 Gemini CLI 中运行 {code} 进行登录。"
+    }
+  },
+  "signin": {
+    "sub": "它只能看到你在该工作区中可以打开的文件，且无法自行切换工作区。",
+    "workspace": "工作区",
+    "roles": {
+      "owner": "所有者",
+      "viewer": "查看者"
+    },
+    "access": "允许访问",
+    "actsAs": "{assistant} 将以 {email} 的身份在 {workspace} 中操作。它将能够：",
+    "scopes": {
+      "read": "搜索和读取你在 {workspace} 中可以打开的文件",
+      "write": "将对话保存到 {workspace}，仅你自己可见，并附上 LaunchStack 撰写的跟进笔记",
+      "addDocuments": "把你交给它的文档和文件添加到 {workspace} 中你可编辑的文件夹，添加前会先问你放在哪里；能打开该文件夹的人都能看到"
+    },
+    "allow": "允许",
+    "deny": "拒绝",
+    "limits": "它能看到的内容永远不会超过你。你可以随时在 设置 › 账户 中断开连接。",
+    "allowNote": "在应用中，点击“允许”会连接这个助手，并带你回到助手。",
+    "denyNote": "在应用中，点击“拒绝”会取消这次连接，并带你回到助手。"
+  },
+  "chat": {
+    "assistant": "你的助手",
+    "badge": {
+      "write": "读取、保存和添加",
+      "read": "只读"
+    },
+    "acting": "在 {workspace} 中以你的身份操作",
+    "question": "客户对上手流程有什么反馈？",
+    "query": "“客户对上手流程的反馈”",
+    "documents": "{count, plural, other {# 份文档}}",
+    "fullText": "全文",
+    "answer": "客户完成设置后都很喜欢这个产品，但设置花的时间太长了。在 {docA} 中，六个人里有四个卡在连接数据这一步。{docB} 也显示，第一周的大部分工单都出在这一步。",
+    "tools": "工具",
+    "toolOff": "你在 {workspace} 中的角色无法使用",
+    "access": "{level, select, write {访问权限：搜索、阅读、保存对话并添加文档。} other {访问权限：搜索和阅读。保存对话和添加文档都需要添加文档的权限，而你的角色不包含该权限。}}"
+  }
+}

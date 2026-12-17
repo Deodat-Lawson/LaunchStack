@@ -1,0 +1,331 @@
+{
+  "app": {
+    "title": "增长",
+    "areas": "增长板块",
+    "prospects": "潜在客户",
+    "brand": "品牌",
+    "prospectsScreens": "潜在客户页面",
+    "brandScreens": "品牌页面"
+  },
+  "nav": {
+    "home": "首页",
+    "companies": "公司",
+    "deals": "商机",
+    "compose": "撰写"
+  },
+  "seg": {
+    "title": "你的客户是谁？",
+    "body": "回答三个问题，Growth 就开始查找。之后可以在“细分”里修改每一项。",
+    "intent": "要查找什么",
+    "partners": "查找买家",
+    "companies": "查找类似的公司",
+    "buyers": "谁会购买你的产品",
+    "buyersPlaceholder": "餐厅、咖啡店、牙科诊所",
+    "buyersHint": "要查找的公司类型，用逗号分隔。完全不涉及这些内容的公司会被排除。",
+    "where": "地点",
+    "wherePlaceholder": "Baltimore, MD, USA; Netherlands",
+    "whereFromProfile": "来自你的公司资料。如需在别处查找请修改。",
+    "whereHintCompanies": "城市、州或国家。多个地点用“;”分隔。同一地区的周边城市也算在内。",
+    "offering": "你销售什么",
+    "offeringPlaceholder": "为独立餐厅提供记账和薪资服务",
+    "offeringFromProfile": "根据你的公司资料起草。可按这群客户修改。",
+    "describe": "描述你要找的公司",
+    "describePlaceholder": "市值 30 亿美元以上的科技公司，消费类或企业类均可",
+    "describeHint": "行业、规模、阶段，以及其他重要条件。找到的每家公司都会按此核对。",
+    "submit": "查找公司",
+    "whoValue": "餐厅、咖啡馆、烘焙店",
+    "whereValue": "美国马里兰州巴尔的摩",
+    "whatValue": "为独立餐厅提供记账和薪资服务",
+    "describeValue": "拥有两到五家门店、自己发放工资的独立餐饮集团"
+  },
+  "companies": {
+    "title": "公司",
+    "subNew": "该细分市场共 {count} 家 · 自上次运行以来新增 {fresh} 家",
+    "view": "视图",
+    "views": {
+      "all": "全部",
+      "new": "新增"
+    },
+    "running": "正在查找公司 · 正在搜索来源",
+    "simulate": "模拟这个细分市场",
+    "simulateHint": "打开情景模拟，基于这个细分市场的潜在客户，或你选定的公司。",
+    "simulateNote": "在应用中，这会打开情景模拟，用这个细分市场的潜在客户构建模拟人物。",
+    "newBadge": "新",
+    "select": "选择 {name}",
+    "open": "打开 {name}",
+    "people": "联系人",
+    "ruledOut": "已排除",
+    "ruledOutWhy": "已排除：{reason}"
+  },
+  "fit": {
+    "label": "契合度 {value}/100",
+    "labelled": "匹配度 {value}"
+  },
+  "stages": {
+    "lead": "线索",
+    "qualified": "已确认",
+    "contacted": "已联系",
+    "meeting": "会议",
+    "proposal": "提案",
+    "negotiating": "谈判中",
+    "won": "赢单",
+    "lost": "不合适",
+    "nurture": "培育中"
+  },
+  "mail": {
+    "verified": "已验证",
+    "found": "已找到",
+    "generic": "通用邮箱",
+    "guess": "推测",
+    "help": {
+      "verified": "邮箱已由服务商确认。",
+      "found": "公开于我们抓取的页面上，未经验证。",
+      "generic": "共享邮箱，如 info@ 或 sales@。",
+      "guess": "根据公司的邮箱格式推测得出，使用前请先确认。"
+    }
+  },
+  "bulk": {
+    "selected": "已选 {count} 项",
+    "outreach": "加入外联",
+    "outreachNote": "在应用中，这会在邮件中为{count, plural, other {这 # 家公司}}的联系人起草营销活动。请在那里审批；这里不会发送任何邮件。",
+    "qualify": "移至“已确认”",
+    "moved": "已将 {count} 家公司移至“已确认”",
+    "notMoved": "未移动：{names}",
+    "exclude": "排除",
+    "excludeNote": "在应用中，这会让{count, plural, other {这 # 家公司}}不再出现在后续运行中。",
+    "clear": "清除"
+  },
+  "moves": {
+    "aria": "阶段：{stage}。更改阶段",
+    "moveTo": "移至",
+    "current": "当前",
+    "moveFirst": "请先移至“{stage, select, lead {线索} qualified {已确认} contacted {已联系} meeting {会议} proposal {提案} negotiating {谈判中} won {赢单} lost {不合适} nurture {培育中} other {{stage}}}”",
+    "notFrom": "无法从“{stage, select, lead {线索} qualified {已确认} contacted {已联系} meeting {会议} proposal {提案} negotiating {谈判中} won {赢单} lost {不合适} nurture {培育中} other {{stage}}}”移至此阶段",
+    "backOne": "请一次只后退一个阶段",
+    "owner": "需要指定负责人",
+    "nextStep": "需要设置下一步"
+  },
+  "company": {
+    "staff": "{size} 名员工",
+    "addPeople": "将联系人加入外联",
+    "addPeopleNote": "在应用中，这会在邮件中为 {company} 起草营销活动，由你在那里审批；这里不会发送任何邮件。",
+    "whyFit": "匹配原因",
+    "evidence": "证据",
+    "evidenceAside": "{count, plural, other {# 个来源}}",
+    "quote": "“{quote}”",
+    "people": "联系人",
+    "inbox": "{local}@ 共享邮箱",
+    "sharedInbox": "共享邮箱",
+    "outreachRule": "“已验证”和“已找到”的邮箱可以用于外联，“推测”的邮箱需要先确认。",
+    "foundVia": "发现渠道",
+    "profileSaved": "画像已作为“{title}”保存到{sources}。",
+    "sources": "来源",
+    "sourcesNote": "在应用中，这会在来源中打开这份画像，对话和各个应用都可以引用它。",
+    "notProfiled": "尚未生成画像",
+    "notProfiledBody": "已找到这家公司，但尚未为它生成画像。如果它的匹配度仍高于阈值，将在下次运行时生成画像。",
+    "noPeople": "尚未找到联系人。每次运行后会为排名靠前的公司查找联系人。",
+    "noPeopleYet": "尚未找到联系人",
+    "fitTitle": "匹配度 {fit}",
+    "notAFit": "不匹配项"
+  },
+  "deals": {
+    "title": "商机",
+    "inMotion": "{count} 个推进中",
+    "leads": "{count, plural, other {# 条线索}}尚未确认",
+    "board": "商机看板",
+    "noActivity": "已 {count} 天无动态",
+    "lastActivity": "最近动态：{when}",
+    "justNow": "刚刚",
+    "you": "你",
+    "empty": "空"
+  },
+  "co": {
+    "hq": "美国巴尔的摩",
+    "lantern": {
+      "why": "三家咖啡馆，之前一直用电子表格记账。",
+      "fit1": "三家咖啡馆",
+      "fit2": "直到今年还在用电子表格记账",
+      "ev1t": "新闻",
+      "ev1q": "我们终于告别了那张电子表格。",
+      "role": "店主",
+      "next": "11月12日已签约"
+    },
+    "copper": {
+      "why": "两家厨房，第三家春季开业；正在招聘兼职记账员。",
+      "fit1": "经营两家厨房并已宣布开第三家，薪资将覆盖三个门店",
+      "fit2": "正在招聘兼职记账员：账目还没有交给专业机构",
+      "ev1t": "招聘",
+      "ev1q": "我们正在为第二家厨房招聘一名兼职记账员。",
+      "ev2t": "我们的厨房",
+      "ev2q": "城里有两家厨房，第三家将于今年春天开业。",
+      "role": "店主"
+    },
+    "fig": {
+      "why": "酒吧兼厨房，31 名员工；店主写过周日晚上自己做工资的经历。",
+      "fit1": "酒吧和厨房共 31 名员工",
+      "fit2": "店主亲自做工资，常常在周日深夜",
+      "ev1t": "日志",
+      "ev1q": "周日晚上是做工资的时间。请送咖啡来。",
+      "ev2t": "团队",
+      "ev2q": "我们共 31 人，前厅和后厨都有。",
+      "role": "联合店主",
+      "next": "确认 Lionel 的邮箱地址"
+    },
+    "gulls": {
+      "why": "海鲜餐厅，40 名员工；后厨和前厅共享小费池。",
+      "fit1": "40 名员工",
+      "fit2": "后厨和前厅共享小费池",
+      "ev1t": "在这里工作",
+      "ev1q": "后厨和前厅共享小费。",
+      "role": "店主",
+      "next": "周四下午 2 点，在对方店里"
+    },
+    "marigold": {
+      "why": "家族经营的烘焙咖啡馆，22 名员工，按周发薪，团队页面上没有财务岗位。",
+      "fit1": "烘焙坊和咖啡馆共 22 名员工",
+      "fit2": "员工按周领薪，正是你提供的薪资服务",
+      "ev1t": "关于我们",
+      "ev1q": "三代人，22 名员工，还有一台很旧的收银机。",
+      "ev2t": "加入我们",
+      "ev2q": "按周发薪。小费由整个班次共同分享。",
+      "role": "总经理"
+    },
+    "secondproof": {
+      "why": "批发兼零售的烘焙坊，正在招聘司机和柜台员工。",
+      "fit1": "既做批发也做门店零售，要处理两套薪资",
+      "fit2": "正在招聘早班员工，人数在增长",
+      "ev1t": "招聘",
+      "ev1q": "现招聘早班司机和柜台员工。",
+      "role": "运营",
+      "next": "2 天前已发送介绍邮件"
+    },
+    "plum": {
+      "why": "咖啡馆和餐饮外包同属一个老板，有两支团队要发薪。",
+      "fit1": "同一老板旗下有咖啡馆团队和餐饮外包团队",
+      "ev1t": "关于",
+      "ev1q": "餐饮外包和咖啡馆两支团队，一家人。",
+      "role": "店主",
+      "next": "周一已发送提案"
+    },
+    "tinkettle": {
+      "why": "同一老板旗下的三家咖啡馆；值班主管仍在手工分小费。",
+      "fit1": "同一老板旗下有三家咖啡馆",
+      "fit2": "每晚手工清点并分配小费",
+      "ev1t": "值班主管",
+      "ev1q": "值班主管在打烊时清点小费罐并分配。",
+      "ev2t": "门店",
+      "ev2q": "我们在三个街区都有门店。"
+    },
+    "thimble": {
+      "why": "熟食店兼午餐柜台，14 名员工。",
+      "fit1": "一个柜台后有 14 名员工",
+      "ev1t": "我们的故事",
+      "ev1q": "柜台后面有我们 14 个人。",
+      "role": "经理",
+      "next": "希望按月计费"
+    },
+    "brothwick": {
+      "why": "三月开了第二家店，两家店都在招人。",
+      "fit1": "三月开了第二家店",
+      "fit2": "两家店都在招聘厨师和服务员",
+      "ev1t": "新闻",
+      "ev1q": "第二家店现已开业，新增十二名团队成员。",
+      "ev2t": "加入我们",
+      "ev2q": "两家面馆都在招聘厨师和服务员。",
+      "role": "店主"
+    },
+    "brindle": {
+      "why": "港口边的两家咖啡馆，每年夏天员工翻倍。",
+      "fit1": "5 月到 9 月有季节性员工",
+      "ev1t": "暑期工作",
+      "ev1q": "每年夏天，我们的团队都会扩大一倍。"
+    },
+    "saltbox": {
+      "ruledOut": "它向餐厅供应厨房用品，本身并不经营餐厅。",
+      "ev1t": "批发",
+      "ev1q": "我们为马里兰州 300 多家餐厅厨房供货。"
+    }
+  },
+  "compose": {
+    "heading": "一次撰写，{accent}",
+    "accent": "多处发布",
+    "platform": "选择平台",
+    "characters": "{count} 个字符",
+    "placeholder": "这周你想让大家知道什么？",
+    "tone": "语气",
+    "generate": "生成营销活动草稿",
+    "generateNote": "在应用中，你在这里写的内容会在约 30 秒内变成可直接使用的营销草稿。",
+    "channel": "{network} · {kind}",
+    "kinds": {
+      "page": "主页",
+      "account": "账号"
+    }
+  },
+  "status": {
+    "draft": "草稿",
+    "scheduled": "已排期",
+    "published": "已发布"
+  },
+  "tones": {
+    "conversational": "口语化",
+    "formal": "正式",
+    "technical": "技术性",
+    "bold": "大胆"
+  },
+  "posts": {
+    "conversational": {
+      "a": "打烊又能早一点了。Acme 现在帮你分配小费池：每个班次、每个岗位，直接计入工资。支持按周和按双周发薪",
+      "b": "，还能为经理每周节省三个小时",
+      "c": "。今天起，Acme 上的每家餐厅都能使用。"
+    },
+    "formal": {
+      "a": "Acme 薪资现已支持小费池。小费按班次和岗位分配，随工资一同发放。该功能支持按周和按双周发薪",
+      "b": "，并可为经理每周节省三个小时",
+      "c": "。即日起向 Acme 上的所有餐厅开放。"
+    },
+    "technical": {
+      "a": "Acme 薪资新功能：小费池。按岗位和班次设置分配规则，分配结果计入每次发薪。支持按周和按双周发薪",
+      "b": "，可为经理每周节省三个小时",
+      "c": "。今天起已为 Acme 上的所有餐厅启用。"
+    },
+    "bold": {
+      "a": "别再在餐巾纸上算小费了。Acme 替你管理小费池，每个班次都直接计入工资。按周还是按双周发薪，都能搞定。",
+      "b": "它能为经理每周节省三个小时。",
+      "c": "今天起，Acme 上的每家餐厅都能用。"
+    }
+  },
+  "claims": {
+    "checking": "对照你的文档核对论断",
+    "title": "已对照你的文档和公司档案核对论断（{supported}/{total} 条有依据）",
+    "c0": "Acme 上的所有餐厅都已可以使用小费池",
+    "c1": "支持按周和按双周发薪",
+    "c2": "每周为经理节省三个小时",
+    "supported": "见于 {doc}",
+    "unsupported": "你的文档和公司档案中都没有这样的陈述",
+    "gateTitle": "{count, plural, other {# 条论断}}在文档和公司档案中都没有依据",
+    "gateConfirm": "仍然发布",
+    "gateCancel": "返回修改"
+  },
+  "publish": {
+    "title": "发布时间",
+    "whenAria": "发布时间",
+    "later": "排期于",
+    "now": "立即发布",
+    "draft": "存为草稿",
+    "laterAt": "排期于 {when}",
+    "week": "帖子所在的这一周",
+    "slotNow": "现在",
+    "publishTo": "发布到 {count, plural, other {# 个渠道}}",
+    "schedule": "排期",
+    "saveDraft": "保存草稿",
+    "saving": "保存中…",
+    "published": "已发布到 {count, plural, other {# 个渠道}}",
+    "scheduled": "已排期到 {count, plural, other {# 个渠道}}",
+    "saved": "已保存 {count, plural, other {# 篇草稿}}",
+    "nowNote": "在应用中，这会立即把帖子发布到 {network}。",
+    "laterNote": "在应用中，这会把帖子放进日历，到时发布到 {network}。",
+    "draftNote": "在应用中，这会把帖子作为草稿保存在日历上。",
+    "test": "测试这篇帖子",
+    "testNote": "在应用中，这会在发布前把草稿逐轮展示给根据你的资料构建的模拟读者。"
+  }
+}

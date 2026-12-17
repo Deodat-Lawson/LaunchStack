@@ -67,7 +67,7 @@ export default async function OGImage() {
                         fontSize: 18,
                     }}
                 >
-                    The open-source startup operating system
+                    The AI workspace for startups, on your own infrastructure
                 </div>
             </div>
         ),

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { config as loadDotenv } from "dotenv";
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 // `.env` lives at the monorepo root, but Next (running from apps/landing/) only
 // auto-loads `.env` from its own cwd. Load the root file here so NEXT_PUBLIC_*
@@ -47,6 +48,20 @@ const config: NextConfig = {
     eslint: { ignoreDuringBuilds: true },
 
     productionBrowserSourceMaps: false,
+
+    experimental: {
+        // The site has two root layouts, one per language (app/(en) and
+        // app/(zh)), so no single layout can wrap the 404. app/global-not-found.tsx
+        // renders its own <html> and becomes out/404.html, the English 404;
+        // the Chinese one is the page /zh-CN/not-found, which the static
+        // servers (Caddyfile, scripts/serve-static.mjs) send for unknown
+        // /zh-CN/... addresses.
+        globalNotFound: true,
+    },
 };
 
-export default config;
+// Words come from next-intl catalogues (src/messages/<locale>/*.json), read
+// while the pages are rendered at build time; see src/i18n/request.ts.
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+
+export default withNextIntl(config);

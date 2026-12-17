@@ -1,0 +1,78 @@
+{
+  "items": {
+    "0": {
+      "name": "Google Drive",
+      "kind": "每 15 分钟",
+      "scope": "工作区",
+      "text": "从 Drive 选择文件，它们会保持同步。整个文件夹导入需要实例的运维人员开启。"
+    },
+    "1": {
+      "name": "Gmail",
+      "kind": "每 15 分钟",
+      "scope": "个人",
+      "text": "只读，包含附件，存入私有文件夹。"
+    },
+    "2": {
+      "name": "Notion",
+      "kind": "每 15 分钟",
+      "scope": "个人",
+      "text": "选择要导入的页面和数据库。在你共享之前，只有你能看到。"
+    },
+    "3": {
+      "name": "OneDrive 和 SharePoint",
+      "kind": "每 15 分钟",
+      "scope": "工作区",
+      "text": "只读，由负责管理连接的人管理。"
+    },
+    "4": {
+      "name": "Outlook",
+      "kind": "每 15 分钟",
+      "scope": "个人",
+      "text": "你的邮箱，只读，存入私有文件夹。"
+    },
+    "5": {
+      "name": "Obsidian",
+      "kind": "导入",
+      "scope": "个人",
+      "text": "以文件夹或 ZIP 的形式导入仓库。再次导入即可更新。"
+    },
+    "6": {
+      "name": "Claude 工件",
+      "kind": "粘贴或上传文件",
+      "scope": "一次性",
+      "text": "HTML、React、SVG、Markdown 或 Mermaid，最大 10 MB。"
+    },
+    "7": {
+      "name": "编程会话",
+      "kind": "导入",
+      "scope": "自托管",
+      "text": "读取服务器所在机器上的 Claude Code 和 Codex 转录文本，需运维人员开启后才能使用。"
+    }
+  },
+  "fileTypes": {
+    "0": {
+      "label": "文档",
+      "items": "PDF、Word、PowerPoint、Markdown、纯文本、HTML"
+    },
+    "1": {
+      "label": "表格",
+      "items": "Excel、CSV"
+    },
+    "2": {
+      "label": "图片和扫描件",
+      "items": "PNG、JPG、TIFF 和 WEBP，用 OCR 读取；配置 OCR 服务后，扫描版 PDF 也可以"
+    },
+    "3": {
+      "label": "音频和视频",
+      "items": "MP3、M4A、WAV、AAC、FLAC、OGG 和 MP4，自动转录"
+    },
+    "4": {
+      "label": "链接",
+      "items": "网页，或通过转录文本导入的 YouTube 视频"
+    },
+    "5": {
+      "label": "文件夹和压缩包",
+      "items": "文件夹保留原有结构；ZIP 会解压成其中的各个文件"
+    }
+  }
+}

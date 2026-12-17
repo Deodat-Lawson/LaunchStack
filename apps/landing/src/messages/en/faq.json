@@ -1,0 +1,33 @@
+{
+  "readMore": "Read more",
+  "items": {
+    "0": {
+      "q": "What is Launchstack?",
+      "a": "An AI workspace for startup founders and small teams. You bring in your company's documents, notes, recordings and code, and Launchstack answers questions about them with citations to the exact passage. The same knowledge powers tools for the work founders do: reading a pile of documents into one table, testing decisions, writing proposals, finding investors and buyers."
+    },
+    "1": {
+      "q": "How is it different from asking ChatGPT or Claude?",
+      "a": "It is built around your company's own sources. Answers cite the passage they came from, so you can check them. The workspace keeps that knowledge between conversations and shares it with your team on your terms. You can also connect Claude or ChatGPT to it, so the assistant you already use answers from your sources."
+    },
+    "2": {
+      "q": "What can I bring in?",
+      "a": "Documents, spreadsheets, slides, images, audio and video, Markdown, and ZIP archives including zipped repositories. A web page or a YouTube video by its link. Instances with the provider switched on can also connect Google Drive, Notion, OneDrive, SharePoint, Gmail and Outlook, and an Obsidian vault comes in as an import."
+    },
+    "3": {
+      "q": "Is it really free?",
+      "a": "Yes. The software is free and open source under Apache 2.0, and the hosted workspace has no paid plans and no billing. If you self-host, your hosting, storage and model providers may charge for their services."
+    },
+    "4": {
+      "q": "Can I keep control of my data?",
+      "a": "Yes. When you self-host, your documents live in your database and your storage, and AI requests go to the providers you configure. New top-level folders, loose files and chats are private to whoever made them; anything added inside a shared folder takes that folder's audience."
+    },
+    "5": {
+      "q": "Which models does it use?",
+      "a": "The server's own models, unless your workspace brings its own key: OpenAI, Anthropic, Gemini, OpenRouter or any OpenAI-compatible endpoint. Admins name the models people may pick. When you self-host, you choose every provider."
+    },
+    "6": {
+      "q": "What are the beta apps?",
+      "a": "Brand, the half of Growth that writes and publishes posts, and Vantage are still being built. They are hidden until someone who manages the workspace turns on Beta apps in Workspace › Labs. Prospects, the rest of Growth, is always on."
+    }
+  }
+}

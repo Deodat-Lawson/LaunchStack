@@ -1,0 +1,11 @@
+{
+  "costs": {
+    "kicker": "Self-hosting",
+    "title": "What you pay for when you run it yourself.",
+    "lede": "Launchstack takes nothing. These go to the providers you choose."
+  },
+  "faq": {
+    "kicker": "Questions",
+    "title": "About price and control."
+  }
+}

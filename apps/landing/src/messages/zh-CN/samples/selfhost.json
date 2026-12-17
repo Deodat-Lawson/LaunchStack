@@ -1,0 +1,54 @@
+{
+  "app": {
+    "title": "你的服务器",
+    "tag": "示意输出"
+  },
+  "terminal": {
+    "label": "终端",
+    "copy": "复制",
+    "copyLabel": "复制安装命令",
+    "copied": "已复制安装命令。",
+    "copyFailed": "复制失败。请在终端里选中命令后再复制。"
+  },
+  "ops": {
+    "label": "日常命令",
+    "hint": "选择一个命令，看看它的作用。",
+    "status": "查看哪些服务已启动、运行正常。",
+    "logs": "实时查看日志，可以看全部服务，也可以只看一个。",
+    "update": "先备份，再升级到更新的版本，迁移数据库并重启。",
+    "backup": "把数据库、上传的文件和设置打包成一个归档文件。",
+    "restore": "从备份恢复。",
+    "config": "查看当前设置，密钥已隐藏。"
+  },
+  "runs": {
+    "label": "运行的服务",
+    "running": "{count} 个正在运行",
+    "notStarted": "尚未启动",
+    "optional": "可选",
+    "services": {
+      "app": "应用",
+      "worker": "Worker",
+      "db": "Postgres（含 pgvector）",
+      "storage": "对象存储",
+      "converter": "文档转换",
+      "editing": "文档编辑",
+      "pdf": "PDF 渲染",
+      "jobs": "任务调度",
+      "redis": "Redis",
+      "https": "HTTPS（Caddy）"
+    },
+    "extras": {
+      "docling": {
+        "note": "本地 OCR"
+      },
+      "transcription": {
+        "name": "转录",
+        "note": "在本机运行"
+      },
+      "searxng": {
+        "note": "无需密钥的网页搜索"
+      }
+    },
+    "requirements": "x86-64 Linux · Docker Compose 2.24+ · 4 GB 内存"
+  }
+}

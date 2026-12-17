@@ -1,0 +1,78 @@
+{
+  "items": {
+    "0": {
+      "name": "Google Drive",
+      "kind": "Every 15 minutes",
+      "scope": "Workspace",
+      "text": "Pick files from Drive and they stay in sync. Whole-folder import is a switch the instance operator turns on."
+    },
+    "1": {
+      "name": "Gmail",
+      "kind": "Every 15 minutes",
+      "scope": "Each person",
+      "text": "Read-only, attachments included, into a private folder."
+    },
+    "2": {
+      "name": "Notion",
+      "kind": "Every 15 minutes",
+      "scope": "Each person",
+      "text": "Choose the pages and databases. Only you see them until you share."
+    },
+    "3": {
+      "name": "OneDrive and SharePoint",
+      "kind": "Every 15 minutes",
+      "scope": "Workspace",
+      "text": "Read-only, managed by whoever manages connections."
+    },
+    "4": {
+      "name": "Outlook",
+      "kind": "Every 15 minutes",
+      "scope": "Each person",
+      "text": "Your mailbox, read-only, into a private folder."
+    },
+    "5": {
+      "name": "Obsidian",
+      "kind": "Import",
+      "scope": "Each person",
+      "text": "Bring a vault in as a folder or a ZIP. Import again to update."
+    },
+    "6": {
+      "name": "Claude artifact",
+      "kind": "Paste or file",
+      "scope": "One time",
+      "text": "HTML, React, SVG, Markdown or Mermaid, up to 10 MB."
+    },
+    "7": {
+      "name": "Coding sessions",
+      "kind": "Import",
+      "scope": "Self-hosted",
+      "text": "Claude Code and Codex transcripts from the machine the server runs on, once the operator turns it on."
+    }
+  },
+  "fileTypes": {
+    "0": {
+      "label": "Documents",
+      "items": "PDF, Word, PowerPoint, Markdown, text, HTML"
+    },
+    "1": {
+      "label": "Tables",
+      "items": "Excel, CSV"
+    },
+    "2": {
+      "label": "Images and scans",
+      "items": "PNG, JPG, TIFF and WEBP, read with OCR; scanned PDFs too, once an OCR service is set up"
+    },
+    "3": {
+      "label": "Recordings",
+      "items": "MP3, M4A, WAV, AAC, FLAC, OGG and MP4, transcribed"
+    },
+    "4": {
+      "label": "Links",
+      "items": "A web page, or a YouTube video by its transcript"
+    },
+    "5": {
+      "label": "Folders and archives",
+      "items": "A folder keeps its structure; a ZIP is expanded into its files"
+    }
+  }
+}

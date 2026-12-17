@@ -1,0 +1,9 @@
+/* What the pricing, docs, What's new, contact, legal and not-found pages
+   share. A Chinese heading breaks at its punctuation and spaces, never
+   inside a word ("从几份文件、/ 一个问题开始。", not "一 / 个"); keep-all
+   changes nothing in English, and a heading with nowhere to break still
+   wraps rather than run off the screen. */
+.page :where(h1, h2, h3, h4) {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+}

@@ -1,0 +1,64 @@
+{
+  "headline": "Open source. Nothing is for sale today.",
+  "lede": "Launchstack is open source under Apache 2.0. The hosted workspace is free, with no paid plans, and you can run the whole stack yourself with your own keys.",
+  "plans": {
+    "hosted": {
+      "name": "Hosted workspace",
+      "badge": "Available now",
+      "price": "Free",
+      "per": "no paid plans today",
+      "text": "Create a workspace and start adding sources. There is no billing.",
+      "points": {
+        "0": "Every app on this site",
+        "1": "Invite your team",
+        "2": "Private until you share it",
+        "3": "Brand and Vantage behind a Beta switch"
+      },
+      "cta": "Create a free workspace"
+    },
+    "self": {
+      "name": "Self-hosted",
+      "badge": "Available now",
+      "price": "$0",
+      "per": "plus your own keys",
+      "text": "Deploy on a server you control. You pay your model and hosting providers directly.",
+      "points": {
+        "0": "Full source on GitHub",
+        "1": "No token limits from us",
+        "2": "Your database, your storage",
+        "3": "No telemetry"
+      },
+      "cta": "Read the deployment guide"
+    },
+    "cloud": {
+      "name": "Managed cloud",
+      "badge": "On the roadmap",
+      "price": "Later",
+      "per": "not available today",
+      "text": "A managed version is planned. There is nothing to buy yet.",
+      "points": {
+        "0": "No billing exists",
+        "1": "Watch the repository for news"
+      },
+      "cta": "Watch on GitHub"
+    }
+  },
+  "costs": {
+    "0": {
+      "title": "A server",
+      "text": "x86-64 Linux with Docker and 4 GB of RAM."
+    },
+    "1": {
+      "title": "A chat model",
+      "text": "Any OpenAI-compatible endpoint, on your account."
+    },
+    "2": {
+      "title": "An embeddings model",
+      "text": "Needed before uploads become searchable."
+    },
+    "3": {
+      "title": "Optional services",
+      "text": "Web search, OCR and transcription providers, if you want them."
+    }
+  }
+}

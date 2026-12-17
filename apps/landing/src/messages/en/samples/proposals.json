@@ -1,0 +1,316 @@
+{
+  "app": {
+    "title": "Proposals",
+    "nav": "Proposals screens"
+  },
+  "screens": {
+    "home": "Home",
+    "write": "Write",
+    "funders": "Funders",
+    "profile": "Profile",
+    "library": "Library"
+  },
+  "common": {
+    "source": "Source {n}",
+    "fit": "Fit {value} of 100",
+    "page": "Page {page}",
+    "twoDaysAgo": "2 days ago",
+    "fourMinutesAgo": "4 min ago"
+  },
+  "home": {
+    "title": "Your proposals,",
+    "accent": "this week",
+    "subOpen": "{count, plural, one {# application} other {# applications}} open",
+    "subSaved": "{count, plural, one {# funder} other {# funders}} saved",
+    "subProfileBuilt": "profile built {time}",
+    "todo": "To do",
+    "todoCount": "{count, plural, one {# item} other {# items}}",
+    "deadline": "{days, plural, =0 {{application} is due today} one {{application} is due in # day} other {{application} is due in # days}}",
+    "deadlineDetail": "{readiness}% ready · {written} of {total} sections written{blockers, plural, =0 {} one { · # blocker} other { · # blockers}}",
+    "open": "Open",
+    "fundersToDecide": "{count, plural, one {# strong-fit funder} other {# strong-fit funders}} to decide on",
+    "sectionsToWrite": "{count, plural, one {# section} other {# sections}} to write for {application}",
+    "draft": "Draft",
+    "fundersWorth": "Funders worth a look",
+    "strongOf": "{strong} strong of {candidates} found",
+    "profileNote": "Every draft starts from your profile: {facts, plural, one {# fact} other {# facts}} from {documents, plural, one {# source} other {# sources}}, built {time}. {review} after you add reports or proposals.",
+    "reviewIt": "Review it"
+  },
+  "profile": {
+    "title": "What your sources",
+    "accent": "can prove",
+    "sub": "{facts, plural, one {# fact} other {# facts}} from {sources, plural, one {# source} other {# sources}} · built {when}",
+    "note": "Each fact read from your sources keeps the excerpt that proves it. An admin can also add a fact the documents do not say.",
+    "sources": "Sources",
+    "read": "{count} read for the profile",
+    "facts": "{count, plural, one {# fact} other {# facts}}"
+  },
+  "facts": {
+    "mission": {
+      "label": "Mission",
+      "value": "Help every child in grades K–5 read at grade level.",
+      "quote": "Our mission is to {m1}, with free tutoring after school.",
+      "m1": "help every child in grades K–5 read at grade level"
+    },
+    "programs": {
+      "label": "Programs",
+      "value": "Reading Clubs in five elementary schools, a summer Book Bus and family reading nights.",
+      "quote": "Acme Reads runs {m1}, a summer Book Bus and monthly family reading nights.",
+      "m1": "Reading Clubs in five elementary schools"
+    },
+    "serves": {
+      "label": "Who it serves",
+      "value": "412 children in grades K–5; 71% qualify for free or reduced-price lunch.",
+      "quote": "{m1} were enrolled in 2025–26, and {m2} qualified for free or reduced-price lunch.",
+      "m1": "412 children",
+      "m2": "71%"
+    },
+    "outcomes": {
+      "label": "Outcomes",
+      "value": "78% of regular attendees gained at least one reading level in 2025–26.",
+      "quote": "Of the 318 children who attended at least twice a week, {m1}.",
+      "m1": "78% gained one reading level or more"
+    },
+    "budget": {
+      "label": "Annual budget",
+      "value": "$486,000 in FY2026, 58% of it from foundations.",
+      "quote": "Total operating budget for FY2026: {m1}. Foundation grants make up {m2} of revenue.",
+      "m1": "$486,000",
+      "m2": "58%"
+    }
+  },
+  "funders": {
+    "title": "Funders that",
+    "accent": "fit",
+    "subWeb": "Searches Grants.gov and the web",
+    "subNoWeb": "Searches Grants.gov · web search is off",
+    "searchingWeb": "Searching Grants.gov and the web…",
+    "searching": "Searching Grants.gov…",
+    "scoring": "Scoring fit…",
+    "focus": "Focus — leave empty to plan from your profile",
+    "focusValue": "youth literacy, after-school",
+    "where": "Where",
+    "whereValue": "Oregon",
+    "includeWeb": "Include the web",
+    "find": "Find funders",
+    "source": {
+      "grants_gov": "Grants.gov",
+      "web": "Web"
+    },
+    "upTo": "up to {amount}",
+    "closesIn": "{days, plural, one {closes in # day} other {closes in # days}}",
+    "noCloseDate": "no close date",
+    "whyFits": "Why it fits",
+    "concerns": "Concerns",
+    "apply": "Apply",
+    "applyTo": "Apply to {title}",
+    "footer": "{count, plural, one {# funder} other {# funders}} · fit above 70 is a strong match for your profile",
+    "equity": "Raising equity instead of grants? {link} finds the venture funds raising now and drafts the pitch from the same sources.",
+    "investors": "Investor relations",
+    "investorsNote": "In the app, this opens Investor relations.",
+    "data": {
+      "resilience": {
+        "why": "Funds after-school literacy for grades K–5 and favours rural schools, like three of yours.",
+        "concern": "Asks for a 25% match in cash or in kind.",
+        "date": "30 Nov 2026",
+        "by": "Submit by 30 November 2026, 5 pm Pacific"
+      },
+      "cascade": {
+        "why": "Puts reading by third grade first, and funds Oregon organisations with budgets under $1M.",
+        "concern": "Last year its grants went to school districts, not to non-profits.",
+        "date": "4 Jan 2027",
+        "by": "Submit by 4 January 2027, 5 pm Pacific"
+      },
+      "alderwen": {
+        "why": "Supports programmes for children in rural Oregon.",
+        "concern": "Its largest grant is below what you need, and it does not pay for salaries.",
+        "by": "No closing date; requests are read each quarter"
+      }
+    }
+  },
+  "library": {
+    "title": "Answers worth",
+    "accent": "reusing",
+    "sub": "{count, plural, one {# saved answer} other {# saved answers}} · reused automatically when a question matches",
+    "from": "from {title} · not reused yet",
+    "show": "Show answer",
+    "hide": "Hide answer"
+  },
+  "application": {
+    "status": {
+      "in_progress": "In progress",
+      "in_review": "In review",
+      "ready": "Ready"
+    },
+    "dueIn": "due in {days} days",
+    "noDeadline": "no deadline",
+    "ready": "{value}% ready",
+    "draftEvery": "Draft every section",
+    "draftSome": "Draft {count, plural, one {# section} other {# sections}}",
+    "allDrafted": "All drafted",
+    "exportToSources": "Export to Sources",
+    "tabsLabel": "Application",
+    "tabs": {
+      "write": "Write",
+      "checklist": "Checklist",
+      "review": "Review",
+      "request": "Request",
+      "preview": "Preview"
+    }
+  },
+  "write": {
+    "position": "Section {n} of {total}",
+    "status": {
+      "empty": "Not written",
+      "drafted": "Drafted",
+      "edited": "Edited",
+      "approved": "Approved"
+    },
+    "drafting": "Drafting",
+    "rewriting": "Rewriting",
+    "empty": "Nothing written yet.",
+    "draftFromSources": "Draft from sources",
+    "answerLabel": "Answer: {question}",
+    "wordsOf": "{words, plural, one {# word} other {# words}} of {limit}",
+    "overLimit": "over the limit",
+    "drafted": "drafted {time}",
+    "rewrite": "Rewrite",
+    "presets": {
+      "tighten": "Tighten to the limit",
+      "specific": "Make it more specific",
+      "plainer": "Make it plainer",
+      "stronger": "Make it stronger",
+      "custom": "Rewrite with instructions…"
+    },
+    "customLabel": "Rewrite instruction",
+    "customPlaceholder": "Open with the outcome for families, then the numbers.",
+    "customNote": "In the app, this rewrites the answer to your instruction and lists anything your sources cannot support as a gap.",
+    "saveToLibrary": "Save to the library",
+    "savedToLibrary": "Saved to the library",
+    "approve": "Approve",
+    "unapprove": "Unapprove",
+    "approved": "Section approved",
+    "evidence": "Evidence",
+    "cited": "{count} cited",
+    "noneCited": "none cited",
+    "page": "p. {page}",
+    "gaps": "Still needed from you",
+    "evidenceEmpty": "Excerpts from your sources appear here once the section is drafted."
+  },
+  "sections": {
+    "background": {
+      "q": "Organisation background",
+      "text": "Acme Reads is an Oregon non-profit founded in 2014. We run free after-school Reading Clubs in five elementary schools, a summer Book Bus and monthly family reading nights [1]. Eleven staff and about sixty trained volunteers deliver the programme [2]."
+    },
+    "need": {
+      "q": "Statement of need",
+      "base": "In the five elementary schools Acme Reads works with, three in five third-graders read below grade level, and the gap is widest for children from low-income families [1]. Third grade is the turning point: a child who is still learning to read at the end of it struggles in every subject that follows. None of the five schools has reading support on site after 3 pm, and families tell us they cannot pay for tutoring [1]. Our free after-school Reading Clubs fill that gap. Last year 412 children took part, and 78% of those who came at least twice a week gained one reading level or more [2]. Ninety-six children are on the waiting list today [2].",
+      "tighten": "In the five elementary schools Acme Reads works with, three in five third-graders read below grade level, and the gap is widest for children from low-income families [1]. None of the schools has reading support on site after 3 pm, and families cannot pay for tutoring [1]. Our free after-school Reading Clubs fill that gap. Last year 412 children took part, and 78% of those who came at least twice a week gained one reading level or more [2]. Ninety-six children are on the waiting list [2].",
+      "specific": "In spring 2025, 61% of third-graders in Acme Reads’ five partner schools scored below grade level in reading; among children who qualify for free or reduced-price lunch it was 74% [1]. None of the five schools has reading support on site after 3 pm [1]. Our free after-school Reading Clubs fill that gap. In 2025–26, 412 children enrolled and 318 came at least twice a week; 78% of those 318 gained one reading level or more [2]. In June 2026 the waiting list stood at 96 children [2].",
+      "plainer": "Most third-graders in our five schools cannot yet read at grade level. Three in five are behind, and children from low-income families are furthest behind [1]. Third grade matters. After it, children have to read to learn everything else. The schools have no reading help after 3 pm, and families cannot pay for a tutor [1]. Our Reading Clubs are free and meet after school. Last year 412 children came. Of those who came twice a week or more, 78% moved up at least one reading level [2]. Another 96 children are waiting for a place [2].",
+      "stronger": "Last year, 78% of the children who came to our Reading Clubs at least twice a week gained one reading level or more [2]. They started behind: in our five partner schools, three in five third-graders read below grade level, and children from low-income families are furthest behind [1]. No school has reading support on site after 3 pm, and families cannot pay for tutoring [1]. Reading Clubs are free, they work, and they are full: 412 children took part and 96 more are on the waiting list [2].",
+      "ev1": "In spring 2025, 61% of third-graders in the five partner schools read below grade level (74% of those on free or reduced-price lunch). No school has reading support after 3 pm, and most parents surveyed cannot pay for tutoring.",
+      "ev2": "412 children enrolled; 318 came at least twice a week, and 78% of them gained a reading level or more. Waiting list in June 2026: 96.",
+      "gap": "How many families were surveyed"
+    },
+    "programme": {
+      "q": "Programme description",
+      "text": "Reading Clubs meet four afternoons a week for 32 weeks. Children work in groups of four with a trained tutor on a structured phonics curriculum, then read aloud for twenty minutes [1]. Every child is assessed in September, January and May [2]."
+    },
+    "serves": {
+      "q": "Who it serves",
+      "text": "412 children in grades K–5 at five rural and small-town schools in Oregon. 71% qualify for free or reduced-price lunch, and 34% are learning English at school [1]."
+    },
+    "outcomes": {
+      "q": "Outcomes and evaluation",
+      "text": "In 2025–26, 78% of children who attended at least twice a week gained one reading level or more, measured with the assessment their schools already use [1]. An outside evaluator reviews the data each summer and publishes the report [1]."
+    },
+    "budget": {
+      "q": "Budget narrative",
+      "text": "We request {ask} toward a Reading Clubs budget of $186,000. The grant goes to site coordinators, tutor training and books; schools give classroom space in kind [1]."
+    },
+    "plan": {
+      "q": "Sustainability plan",
+      "text": "Foundation grants make up 58% of our revenue today. Over three years we plan to bring that under half by growing school district contracts and individual giving [1]. Two districts already pay part of the cost of their Reading Clubs [2].",
+      "ev1": "Foundation grants: 58% of revenue. Target for FY2029: below 50%, through district contracts and individual giving.",
+      "ev2": "Two partner districts now contribute to the cost of the Reading Clubs in their schools.",
+      "gap": "Signed district contracts for 2027–28"
+    }
+  },
+  "checklist": {
+    "reading": "Reading the request…",
+    "extracting": "Extracting requirements…",
+    "building": "Building the checklist…",
+    "doneOf": "{done} of {total}",
+    "builtFrom": "Built from the funder's request.",
+    "kinds": {
+      "eligibility": "Eligibility",
+      "deadline": "Deadline",
+      "budget": "Budget",
+      "attachments": "Attachments",
+      "sections": "Sections",
+      "format": "Format"
+    },
+    "rows": {
+      "e1": "Registered 501(c)(3) non-profit",
+      "e2": "Serves children in Oregon",
+      "b1": "Request between ${min} and ${max}",
+      "a1": "IRS determination letter",
+      "a2": "Board list",
+      "f1": "One PDF, 12-point type, 10 pages at most"
+    },
+    "open": "open",
+    "openLabel": "Open {question}",
+    "sectionTicks": "A section ticks itself when it is approved."
+  },
+  "review": {
+    "checking": "Checking the checklist",
+    "reviewing": "Reviewing the drafts",
+    "headline": "Readiness {readiness}/100 · {findings, plural, one {# finding} other {# findings}}",
+    "blockers": "{count, plural, one {# blocker} other {# blockers}}",
+    "reviewNow": "Review now",
+    "readinessLabel": "Readiness {readiness} of 100",
+    "weights": "70% required sections, 30% checklist",
+    "nothing": "Nothing to fix.",
+    "severity": {
+      "blocker": "Blocker",
+      "warning": "Warning",
+      "note": "Note"
+    },
+    "missing": "\"{question}\" has no answer yet.",
+    "missingTip": "Draft it from your sources, or write it by hand.",
+    "overLimit": "{section}: {words} words against a limit of {limit}.",
+    "overLimitTip": "Cut to the limit; funders often truncate or reject over-length answers.",
+    "eligibility": "Eligibility not confirmed: {rule}",
+    "eligibilityTip": "Tick it once you have checked it, or drop the application if it does not apply.",
+    "attachment": "Attachment still to gather: {item}",
+    "goTo": "Go to section"
+  },
+  "request": {
+    "title": "The funder's request",
+    "modesLabel": "How the request is given",
+    "modes": {
+      "paste": "Paste",
+      "link": "Link",
+      "sources": "From Sources"
+    },
+    "urlLabel": "The request's URL",
+    "urlHint": "The page is read once; portals behind a login will not open.",
+    "inSources": "a file in your sources",
+    "text": "{title}: call for proposals\n\nWho can apply: registered 501(c)(3) non-profits serving children in Oregon.\nGrants between ${min} and ${max} for after-school literacy, grades K–5.\n{by}.\n\nAnswer seven questions; word limits apply. Attach your IRS determination letter and a board list. Send one PDF, 12-point type, 10 pages at most.",
+    "start": "Start and read the request",
+    "startNote": "It becomes a checklist of everything they ask for."
+  },
+  "preview": {
+    "label": "Preview of the proposal",
+    "written": "{written} of {total} written",
+    "exported": "Exported to Sources — it is now citable knowledge",
+    "copy": "Copy as markdown",
+    "copyNote": "In the app, this copies the whole proposal as Markdown.",
+    "inSources": "In Sources",
+    "inSourcesNote": "In the app, this opens the exported proposal in Sources.",
+    "exporting": "Exporting…",
+    "exportNote": "A finished proposal can be exported back into Sources.",
+    "library": "Library"
+  }
+}

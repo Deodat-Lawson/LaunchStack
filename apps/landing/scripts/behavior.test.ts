@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
-import {
-    SAMPLE_SOURCES,
-    SAMPLE_QUESTIONS,
-    resolveSampleQuestion,
-} from "../src/app/_components/workspaceDemoModel";
 import {
     CONFIG_REVISION,
     GUIDES,
@@ -17,44 +12,15 @@ import {
     filterGuides,
     guideHref,
     resolveGuide,
-} from "../src/app/deployment/deploymentContent";
+} from "../src/site/guide/content";
 import {
     LEGACY_SECTION_SCRIPT,
     legacySectionPath,
+    legacySectionScript,
     legacySectionTarget,
-} from "../src/app/deployment/legacySection";
+} from "../src/site/guide/legacy";
 import { GUIDE_SECTIONS, LEGACY_SECTIONS, guidePath } from "./guide-routes.mjs";
 
-const sourceIds = SAMPLE_SOURCES.map(source => source.id);
-void test("sample answers only resolve when their required context is selected", () => {
-    SAMPLE_QUESTIONS.forEach((question, index) => {
-        assert.deepEqual(resolveSampleQuestion(question.question, sourceIds), {
-            kind: "answer",
-            index,
-        });
-        assert.deepEqual(resolveSampleQuestion(question.question, []), {
-            kind: "missing",
-            missing: question.sources,
-        });
-        for (const required of question.sources) {
-            const answer = resolveSampleQuestion(
-                question.question,
-                sourceIds.filter(id => id !== required)
-            );
-            assert.equal(answer.kind, "missing");
-            if (answer.kind === "missing") assert.deepEqual(answer.missing, [required]);
-        }
-    });
-});
-void test("custom prompts are not presented as generated answers", () => {
-    assert.deepEqual(resolveSampleQuestion("Tell me my revenue", sourceIds), {
-        kind: "unsupported",
-    });
-    assert.deepEqual(resolveSampleQuestion("  WHAT SHOULD WE FOCUS ON?!  ", sourceIds), {
-        kind: "answer",
-        index: 0,
-    });
-});
 void test("all legacy guide links resolve and unknown ids fail safely", () => {
     for (const [legacy, current] of Object.entries(LEGACY_GUIDE_IDS))
         assert.equal(resolveGuide(legacy).id, current);
@@ -123,70 +89,72 @@ void test("old ?section= links resolve to the section's page", () => {
     );
     assert.equal(legacySectionTarget("?section=nope", "#step-1"), "/deployment#step-1");
 });
-void test("the inline forward script does what legacySectionTarget says", () => {
-    // The script is written into a <script> element as is.
-    assert.ok(!LEGACY_SECTION_SCRIPT.includes("</"));
+for (const prefix of ["", "/zh-CN"])
+    void test(`the inline forward script does what legacySectionTarget says (${prefix || "English"})`, () => {
+        const script = prefix ? legacySectionScript(prefix) : LEGACY_SECTION_SCRIPT;
+        // The script is written into a <script> element as is.
+        assert.ok(!script.includes("</"));
 
-    function load(search: string, hash = "") {
-        const calls: [string, string][] = [];
-        const style: { visibility?: string } = {};
-        const timers: (() => void)[] = [];
-        vm.runInNewContext(LEGACY_SECTION_SCRIPT, {
-            URL,
-            location: {
-                href: `https://launchstack.app/deployment${search}${hash}`,
-                replace: (target: string) => calls.push(["replace", target]),
-            },
-            history: {
-                state: null,
-                replaceState: (_state: unknown, _title: string, target: string) =>
-                    calls.push(["replaceState", target]),
-            },
-            document: { documentElement: { style } },
-            setTimeout: (callback: () => void) => timers.push(callback),
-        });
-        return { calls, style, timers };
-    }
-
-    const sections = [
-        ...GUIDES.map(guide => guide.id),
-        ...Object.keys(LEGACY_GUIDE_IDS),
-        "missing",
-        "",
-        "constructor",
-        "__proto__",
-        "toString",
-    ];
-    for (const section of sections)
-        for (const [extra, hash] of [
-            ["", ""],
-            ["&utm_source=docs&ref=a%20b", "#step-2"],
-        ] as const) {
-            const search = `?section=${encodeURIComponent(section)}${extra}`;
-            const expected = legacySectionTarget(search, hash)!;
-            const { calls, style, timers } = load(search, hash);
-            if (expected.split(/[?#]/)[0] === "/deployment") {
-                // Already on the right page: the address is corrected in place.
-                assert.deepEqual(calls, [["replaceState", expected]], search);
-                assert.equal(style.visibility, undefined, search);
-            } else {
-                // Another page: left without a history entry, and without the
-                // front page showing on the way out.
-                assert.deepEqual(calls, [["replace", expected]], search);
-                assert.equal(style.visibility, "hidden", search);
-                // ...and shown again if the browser is somehow still here.
-                assert.equal(timers.length, 1, search);
-                timers[0]!();
-                assert.equal(style.visibility, "", search);
-            }
+        function load(search: string, hash = "") {
+            const calls: [string, string][] = [];
+            const style: { visibility?: string } = {};
+            const timers: (() => void)[] = [];
+            vm.runInNewContext(script, {
+                URL,
+                location: {
+                    href: `https://launchstack.app${prefix}/deployment${search}${hash}`,
+                    replace: (target: string) => calls.push(["replace", target]),
+                },
+                history: {
+                    state: null,
+                    replaceState: (_state: unknown, _title: string, target: string) =>
+                        calls.push(["replaceState", target]),
+                },
+                document: { documentElement: { style } },
+                setTimeout: (callback: () => void) => timers.push(callback),
+            });
+            return { calls, style, timers };
         }
 
-    for (const search of ["", "?utm_source=docs", "?sections=storage"]) {
-        const { calls, style } = load(search);
-        assert.deepEqual(calls, [], search);
-        assert.equal(style.visibility, undefined, search);
-    }
-});
+        const sections = [
+            ...GUIDES.map(guide => guide.id),
+            ...Object.keys(LEGACY_GUIDE_IDS),
+            "missing",
+            "",
+            "constructor",
+            "__proto__",
+            "toString",
+        ];
+        for (const section of sections)
+            for (const [extra, hash] of [
+                ["", ""],
+                ["&utm_source=docs&ref=a%20b", "#step-2"],
+            ] as const) {
+                const search = `?section=${encodeURIComponent(section)}${extra}`;
+                const expected = `${prefix}${legacySectionTarget(search, hash)!}`;
+                const { calls, style, timers } = load(search, hash);
+                if (expected.split(/[?#]/)[0] === `${prefix}/deployment`) {
+                    // Already on the right page: the address is corrected in place.
+                    assert.deepEqual(calls, [["replaceState", expected]], search);
+                    assert.equal(style.visibility, undefined, search);
+                } else {
+                    // Another page: left without a history entry, and without the
+                    // front page showing on the way out.
+                    assert.deepEqual(calls, [["replace", expected]], search);
+                    assert.equal(style.visibility, "hidden", search);
+                    // ...and shown again if the browser is somehow still here.
+                    assert.equal(timers.length, 1, search);
+                    timers[0]!();
+                    assert.equal(style.visibility, "", search);
+                }
+            }
+
+        for (const search of ["", "?utm_source=docs", "?sections=storage"]) {
+            const { calls, style } = load(search);
+            assert.deepEqual(calls, [], search);
+            assert.equal(style.visibility, undefined, search);
+        }
+    });
 void test("guide search finds actual environment variables and supports multiple terms", () => {
     assert.ok(filterGuides("EMBEDDING_INDEX").some(guide => guide.id === "ai-providers"));
     assert.ok(filterGuides("google oauth").some(guide => guide.id === "connections"));
@@ -196,17 +164,31 @@ void test("guide search finds actual environment variables and supports multiple
 });
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-void test("new landing styles reference real shared tokens", () => {
+void test("the site's styles reference real shared tokens", () => {
     const tokens = readFileSync(
         path.resolve(appRoot, "../../packages/design-tokens/tokens.css"),
         "utf8"
     );
-    const known = new Set([...tokens.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]));
-    for (const file of ["workspaceDemo.module.css", "deploymentGuide.module.css"]) {
-        const css = readFileSync(path.join(appRoot, "src/styles", file), "utf8");
+    const declared = (css: string) => [...css.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]);
+    // Every stylesheet in src, whatever it is called: the site's own, the pages'
+    // modules and the samples' kit.
+    const files = (readdirSync(path.join(appRoot, "src"), { recursive: true }) as string[])
+        .filter(file => file.endsWith(".css"))
+        .map(file => path.join("src", file))
+        .map(file => [file, readFileSync(path.join(appRoot, file), "utf8")] as const);
+    assert.ok(files.length > 5, "found the site's stylesheets");
+    // Besides the tokens: what the site's own stylesheets declare (--ease and
+    // --header-h on :root, a job's --job), and what components set inline (an
+    // app tile's size, a sample's height).
+    const known = new Set([
+        ...declared(tokens),
+        ...files.flatMap(([, css]) => declared(css)),
+        "--tile",
+        "--d-h",
+    ]);
+    for (const [file, css] of files)
         for (const variable of css.matchAll(/var\((--[\w-]+)/g))
             assert.ok(known.has(variable[1]), `${file}: ${variable[1]}`);
-    }
 });
 
 // Set this to the product checkout to audit the published reference against its actual configuration.

@@ -1,0 +1,29 @@
+{
+  "title": "Say hello.",
+  "lede": "Questions, a problem with your instance, or something we got wrong on this site.",
+  "other": {
+    "title": "Other ways to reach us",
+    "tracked": "Bugs and feature requests are tracked in the open.",
+    "issue": "Open an issue on GitHub",
+    "privacy": "Privacy, data and account-deletion requests:"
+  },
+  "form": {
+    "title": "Write to us",
+    "name": "Your name",
+    "email": "Email",
+    "emailHint": "We reply to this address.",
+    "subject": "Subject",
+    "message": "Message",
+    "send": "Send message",
+    "sending": "Sending…",
+    "sent": "Message sent. We’ll reply to the address you gave.",
+    "failed": "Your message could not be sent. Please try again.",
+    "errors": {
+      "name": "Enter your name.",
+      "email": "Enter your email address.",
+      "emailInvalid": "That email address doesn’t look complete.",
+      "subject": "Enter a subject.",
+      "message": "Write your message."
+    }
+  }
+}

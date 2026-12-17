@@ -1,0 +1,52 @@
+{
+  "journey": {
+    "kicker": "使用流程",
+    "title": "从头到尾，共 {n} 步。"
+  },
+  "outputs": {
+    "kicker": "产出",
+    "title": "你最终得到什么。"
+  },
+  "proof": {
+    "kicker": "为什么值得信任",
+    "title": "经得起核查。"
+  },
+  "types": {
+    "kicker": "可以导入什么",
+    "title": "各种来源都能导入。"
+  },
+  "connections": {
+    "kicker": "连接",
+    "title": "会自动保持最新的来源。",
+    "lede": "实例的运维人员添加了某个服务商的密钥后，对应的连接才会出现。"
+  },
+  "agents": {
+    "kicker": "智能体",
+    "title": "同一批智能体，既在对话里回答，也在会议里入座。"
+  },
+  "install": {
+    "kicker": "安装",
+    "title": "两条命令。",
+    "guide": "阅读部署指南"
+  },
+  "where": {
+    "kicker": "上下游",
+    "title": "它在工作区中的位置。"
+  },
+  "limits": {
+    "kicker": "实话实说",
+    "title": "它不做什么。"
+  },
+  "jobs": {
+    "kicker": "任务",
+    "title": "经过“{app}”的任务。"
+  },
+  "pager": {
+    "label": "更多应用",
+    "previous": "上一个",
+    "next": "下一个"
+  },
+  "band": {
+    "title": "用你自己的文件试试“{app}”。"
+  }
+}

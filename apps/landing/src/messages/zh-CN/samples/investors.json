@@ -1,0 +1,110 @@
+{
+  "app": {
+    "title": "投资人关系",
+    "screens": "投资人关系页面"
+  },
+  "find": {
+    "title": "寻找投资人",
+    "sub": "正在募集新基金的风投机构。",
+    "searching": "正在搜索 SEC 申报",
+    "focusPlaceholder": "关注领域——气候、医疗、金融科技…",
+    "focusLabel": "关注领域：基金名称中的关键词",
+    "stateLabel": "基金所在州",
+    "anywhere": "不限地区",
+    "withinLabel": "申报时间",
+    "search": "搜索",
+    "spvs": "包括单笔交易 SPV 和联合投资",
+    "sourceNote": "数据来自 SEC Form D 申报。"
+  },
+  "within": {
+    "d30": "最近 30 天",
+    "d90": "最近 90 天",
+    "d180": "最近 6 个月",
+    "d365": "最近 12 个月"
+  },
+  "raise": {
+    "raisingNothing": "计划募集 {target} · 尚未完成募集",
+    "raisingClosed": "计划募集 {target} · 已募集 {sold}"
+  },
+  "summary": {
+    "funds": "{count, plural, other {# 只基金}}",
+    "filings": "该时间段内共 {count, number} 份申报",
+    "hidden": "已隐藏 {count, plural, other {# 个单笔交易工具}}"
+  },
+  "filed": "申报于 {date}",
+  "results": {
+    "label": "基金",
+    "sortLabel": "基金排序",
+    "newest": "最新",
+    "largest": "规模最大",
+    "empty": "在这个时间段内，没有名称包含这些关键词的风投基金提交申报。试试减少关键词、换一个州，或延长时间段。",
+    "sampleOnly": "本示例只包含气候领域的基金。"
+  },
+  "save": {
+    "save": "将列表保存为来源",
+    "saved": "已保存为来源：{title}",
+    "open": "在来源中打开",
+    "note": "在应用中，这会打开“添加来源”，列表已经粘贴好；在那里添加后，之后的回答就能用上它。"
+  },
+  "card": {
+    "draftIntro": "起草介绍信",
+    "draftIntroAria": "为 {fund} 起草介绍信",
+    "filing": "申报文件",
+    "filingNote": "在应用中，这会打开该基金在 SEC 的 Form D 申报文件。",
+    "website": "网站",
+    "websiteNote": "在应用中，这会在网上搜索该基金自己的网站。Form D 申报文件里没有网址。"
+  },
+  "intro": {
+    "to": "致 {fund} 的 {name}",
+    "close": "关闭草稿",
+    "mailAria": "介绍信草稿",
+    "subject": "主题：{company} · 聊 20 分钟？",
+    "greeting": "{name}，你好：",
+    "filing": "我注意到 {fund} 于 {date} 提交了 Form D，{raise}。",
+    "raiseClosed": "正在募集 {target}，已募集 {sold}",
+    "raiseNothing": "正在募集 {target}，尚未完成募集",
+    "about": "我是 {company} 的联合创始人。我们的控制系统能降低小型商业楼宇的供暖和制冷能耗：目前已用于 41 栋楼，年度经常性收入达 78 万美元。",
+    "ask": "下周能否抽出 20 分钟聊聊？",
+    "sign": "{name}，{company}",
+    "markWord": "标记",
+    "marked": "{word}部分来自申报文件，其余内容引用你的来源。",
+    "guess": "它不会猜测这只基金投资什么。请补充你所了解的情况。",
+    "knownLabel": "你对这只基金的了解",
+    "knownPlaceholder": "他们在一次座谈中提到…",
+    "add": "添加",
+    "openInChat": "在对话中打开",
+    "inChat": "“起草介绍信”会在对话中开始，根据你的来源撰写。"
+  },
+  "pitch": {
+    "title": "融资材料起稿",
+    "sub": "每一项都会在对话中根据你的来源起草，附上引用，并列出缺失的内容。先把路演材料、财务数据和指标添加为来源，草稿会更具体。",
+    "draftInChat": "在对话中起草",
+    "draftInChatAria": "在对话中起草：{title}"
+  },
+  "starters": {
+    "onePager": {
+      "title": "投资人一页纸",
+      "desc": "问题、方案、市场、增长势头、商业模式、团队与融资"
+    },
+    "deck": {
+      "title": "路演 PPT 大纲",
+      "desc": "十到十二页，每页都有标题和支撑依据"
+    },
+    "hardQuestions": {
+      "title": "尖锐问题",
+      "desc": "持怀疑态度的合伙人会问什么，以及我们的最佳回答"
+    },
+    "metrics": {
+      "title": "增长数据摘要",
+      "desc": "关键数据，以及每个数据的出处"
+    },
+    "update": {
+      "title": "投资人月报",
+      "desc": "写给现有投资人的月度更新"
+    },
+    "dataRoom": {
+      "title": "资料室清单",
+      "desc": "尽调会要哪些资料，以及我们已经有哪些"
+    }
+  }
+}

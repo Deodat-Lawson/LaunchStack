@@ -1,0 +1,339 @@
+{
+  "app": {
+    "title": "情景模拟",
+    "tabRuns": "情景模拟",
+    "tabNew": "新建"
+  },
+  "caveat": "基于你的记录构建的模拟人物。可供思考参考，并非预测。",
+  "form": {
+    "situation": "如果……会怎样",
+    "try": "试试",
+    "tryLabel": "试一个示例情景",
+    "starters": {
+      "raisePrices": "我们从 1 月起对新客户涨价 20%。",
+      "freeCompetitor": "竞争对手推出了我们产品的免费替代品。",
+      "chatOnly": "我们把客服从电话改为仅限在线聊天。",
+      "oldestPlan": "我们宣布停用最早的套餐。"
+    },
+    "seats": "谁来坐这些座位",
+    "switches": {
+      "profile": "公司资料",
+      "files": "搜索我的文件",
+      "prospects": "潜在客户",
+      "comments": "你帖子下的评论"
+    },
+    "beta": "测试版",
+    "betaNote": "评论来自测试版应用“品牌”：开启“测试版应用”后才会显示这个开关。",
+    "prospectsFrom": "使用哪些潜在客户",
+    "prospectsAll": "所有细分市场中最匹配的",
+    "prospectsSegment": "{name}（{count, plural, other {# 家公司}}）",
+    "segments": {
+      "logistics": "物流与快递",
+      "services": "专业服务"
+    },
+    "size": "规模",
+    "sizeHint": "人物 × 轮数",
+    "presetsLabel": "规模预设",
+    "presets": {
+      "quick": "快速了解",
+      "standard": "标准",
+      "deep": "深入分析"
+    },
+    "presetAria": "{label}：{people, plural, other {# 个人物}}，{rounds, plural, other {# 轮}}",
+    "estimate": "预估",
+    "credits": "≈ {credits, number} 额度",
+    "run": "运行情景",
+    "status": {
+      "pending": "{count, plural, other {# 个座位}}，尚无结果",
+      "gathering": "正在收集来源",
+      "grounding": "正在梳理证据",
+      "casting": "{count, plural, other {正在构建 # 个人物}}",
+      "simulating": "第 {round, number} 轮，共 {rounds, number} 轮",
+      "reporting": "正在撰写报告",
+      "done": "已完成"
+    }
+  },
+  "room": {
+    "label": "你的房间",
+    "title": "每个人坐在哪里",
+    "ofTotal": "/ {total, number}",
+    "supportive": "支持",
+    "seatsWord": "{count, plural, other {个座位}}",
+    "summaryAria": "{round, plural, =0 {开始时} other {第 # 轮后}}：{supportive, number} 人支持，{neutral, number} 人中立，{critical, number} 人反对。",
+    "seatTitle": "{name}，{stance}",
+    "seatAria": "{name}，第 {round, number} 轮后：{stance}",
+    "seatAtStart": "{name}，开始时：{stance}",
+    "replay": "回放",
+    "pause": "暂停",
+    "replayAria": "回放各轮",
+    "pauseAria": "暂停回放",
+    "round": "轮次",
+    "scrubLabel": "查看某一轮后的座位",
+    "start": "开始",
+    "scrubOf": "{round, number}/{rounds, number}"
+  },
+  "stance": {
+    "stronglyCritical": "强烈反对",
+    "critical": "反对",
+    "neutral": "中立",
+    "supportive": "支持",
+    "stronglySupportive": "强烈支持"
+  },
+  "wallet": {
+    "yes": "愿意付费",
+    "maybe": "可能付费",
+    "no": "不愿付费"
+  },
+  "info": {
+    "size": "{people, plural, other {# 个座位}}，{rounds, plural, other {# 轮}}",
+    "eachRound": "每一轮，每个人都会阅读动态，然后可能发帖、回复、转发或改变想法。",
+    "split": "{grounded, number} 个基于你的记录构建，{invented, number} 个为补足空缺而虚构。",
+    "builtFrom": "人物优先基于这些你能查看的材料构建，剩余的座位由虚构人物补足。",
+    "atStart": "开始时",
+    "afterRound": "第 {round, number} 轮后",
+    "eventAdded": "新增事件",
+    "sides": {
+      "critical": "{count} 人反对",
+      "neutral": "{count} 人中立",
+      "supportive": "{count} 人支持"
+    },
+    "startNeutral": "{total, number} 人中有 {neutral, number} 人起初持中立态度。",
+    "moved": "立场有变化的人：{names}。",
+    "nobody": "没有人改变立场。",
+    "more": "另外 {count, number} 人"
+  },
+  "card": {
+    "pickSeat": "选择一个座位，看看坐在那里的是谁。",
+    "building": "{count, plural, other {正在根据来源构建 # 个人物…}}",
+    "close": "关闭 {name}",
+    "grounded": "有据可依",
+    "invented": "为补足空缺而虚构",
+    "journey": "立场如何变化",
+    "stanceByRound": "各轮立场：{stances}",
+    "dotRound": "第 {round, number} 轮：{stance}",
+    "dotStart": "开始：{stance}",
+    "throughout": "始终{stance}",
+    "atStart": "开始时：{stance}",
+    "move": "{from} → {to}",
+    "quote": "“{text}”"
+  },
+  "people": {
+    "prospectRole": "{company} {title}",
+    "summary": "{count, plural, other {# 个人物}}：{grounded, number} 个基于你的记录构建，{invented, number} 个为补足空缺而虚构",
+    "grounded": "有据可依",
+    "invented": "虚构",
+    "more": "房间里还有 {count, number} 人"
+  },
+  "titles": {
+    "ops": "运营负责人",
+    "finance": "财务负责人",
+    "it": "IT 管理员",
+    "support": "客服负责人",
+    "buyer": "采购",
+    "founder": "创始人"
+  },
+  "roles": {
+    "opsLogistics": "物流公司运营负责人",
+    "financeClinics": "连锁诊所财务经理",
+    "founderStudio": "两人工作室创始人",
+    "officeRetailer": "家族零售店办公室经理",
+    "itSchools": "学区 IT 管理员",
+    "headOfSupport": "客服主管，200 个席位",
+    "accountAgency": "12 人代理公司客户负责人",
+    "buyerContractor": "建筑承包商采购",
+    "programmeNonprofit": "小型非营利组织项目负责人",
+    "partnerAccounting": "会计师事务所合伙人",
+    "practiceDental": "牙科诊所经理",
+    "ownerRoaster": "三家门店咖啡烘焙商老板",
+    "teamLeadOldPlan": "团队负责人，仍在用最早的套餐",
+    "bookkeeper": "自由职业记账员"
+  },
+  "record": {
+    "file": "{file} · {unit, select, interview {第 {n, number} 次访谈} page {第 {n, number} 页} other {第 {n, number} 份回复}}",
+    "prospect": "潜在客户：{name}",
+    "comment": "你帖子下的评论",
+    "profile": "公司资料：{subject, select, customers {客户} other {定价}}"
+  },
+  "tabs": {
+    "label": "此情景的视图",
+    "report": "报告",
+    "feed": "动态",
+    "people": "人物",
+    "ask": "提问",
+    "sources": "来源"
+  },
+  "share": "与工作区共享",
+  "waiting": {
+    "report": "报告会在最后一轮结束后撰写。",
+    "feed": "还没有人发帖。人物构建完成后会出现开场帖子。",
+    "people": "来源收集完成后才会构建人物。",
+    "ask": "第一轮结束后，人物才能回答。",
+    "sources": "人物优先基于这些你能查看的材料构建，剩余的座位由虚构人物补足。",
+    "gathering": "正在收集来源…"
+  },
+  "report": {
+    "turningPoints": "转折点",
+    "round": "第 {round, number} 轮",
+    "hardened": "{text}{count, number} 人态度更加强硬。",
+    "softened": "新增事件：{event}{count, number} 人态度缓和。",
+    "whoMoved": "立场变化最大的人",
+    "moverLine": "从{from}到{to}，变化 {count, number} 次",
+    "whatMoved": "是什么让他们改变",
+    "quoteBy": "{who}，第 {round, number} 轮",
+    "open": "打开 {name}"
+  },
+  "feed": {
+    "tags": {
+      "situation": "情景",
+      "event": "模拟期间加入的事件"
+    },
+    "opening": "旁白，开场",
+    "whatHappensIf": "如果：{text}",
+    "round": "第 {round, number} 轮",
+    "meta": "{likes, plural, other {# 个赞}}，{comments, plural, other {# 条评论}}"
+  },
+  "ask": {
+    "label": "你的问题",
+    "placeholder": "为什么批评者在第 4 轮之后态度缓和了？",
+    "ask": "提问",
+    "note": "在应用中，这会向分析师提问。分析师读过整个模拟，可以回答与之相关的任何问题。",
+    "analyst": "分析师",
+    "question": "为什么批评者在第 {round, number} 轮之后态度缓和了？"
+  },
+  "sources": {
+    "builtFrom": "构建依据：{used}",
+    "used": {
+      "search": "对你文件的搜索",
+      "prospects": "潜在客户",
+      "comments": "你帖子下的评论",
+      "profile": "公司资料",
+      "nothing": "无：所有人物都是虚构的"
+    },
+    "groups": {
+      "prospects": "潜在客户",
+      "comments": "你帖子下的评论",
+      "profile": "公司资料"
+    },
+    "peopleBuilt": "据此构建了 {count, number} 人"
+  },
+  "list": {
+    "separator": "、",
+    "last": "{rest}和{last}"
+  },
+  "packs": {
+    "raisePrices": {
+      "hard": "早期回复按十人团队算了一笔账。",
+      "event": "现有客户的现价保持一年不变。",
+      "answer": "大多数批评者是在担心涨价迟早会落到自己头上。第 {turn} 轮后加入的事件说明现有客户的现价保持一年不变，于是 {crit} 位批评者中有 {up} 位在第 {next} 轮态度缓和了一步。仍持反对意见的 {left} 人，要么从第一天起就得付新价格，要么不相信续约时这个承诺还算数。",
+      "crit": {
+        "0": "涨 20% 却没有新功能，我很难说服老板。",
+        "1": "我们选 Acme 就是因为它便宜。这下账算不过来了。",
+        "2": "新客户现在要多付钱，我猜续约时我也得多付。",
+        "3": "除了“成本上涨”，得再给我一个理由，我才会推荐它。"
+      },
+      "soft": {
+        "0": "如果现有客户的价格不变，我就能提前做好计划。",
+        "1": "按老价格再用一年，我就有时间做预算。",
+        "2": "对现有客户的承诺让我改变了看法。请写进书面条款。",
+        "3": "只要我们的续约价格不变，对新客户涨价我没意见。"
+      },
+      "mid": {
+        "0": "今年影响不到我们。我在看续约怎么处理。",
+        "1": "两边的道理我都明白。提前通知的时间比涨幅更重要。"
+      },
+      "pro": {
+        "0": "比它替代掉的那两个工具还是便宜。",
+        "1": "我宁愿他们多收点钱，也要保证客服一天内回复。",
+        "2": "我们买它从来不是因为价格。"
+      }
+    },
+    "freeCompetitor": {
+      "hard": "免费版的功能清单被到处转发。",
+      "event": "免费版最多三个席位，而且不能导出。",
+      "answer": "前几轮只比价格，而比价格免费版一定赢。第 {turn} 轮后加入的事件列出了免费版的限制：最多三个席位，不能导出，于是 {crit} 位批评者中有 {up} 位在第 {next} 轮态度缓和了一步。仍持反对意见的 {left} 人带的都是小团队，正好在这些限制之内。",
+      "crit": {
+        "0": "预算正在审核的时候，免费很难反驳。",
+        "1": "肯定有人会问：现在明明有免费的，我们为什么还要付钱。",
+        "2": "除非 Acme 有所回应，否则下个季度我们就试用免费版。"
+      },
+      "soft": {
+        "0": "三个席位，还不能导出。那不是我们要用的东西。",
+        "1": "迁移两年的数据，比订阅费还贵。",
+        "2": "免费只是暂时的。那种迁移我经历过。"
+      },
+      "mid": {
+        "0": "我会看看，但不会在年中让团队换工具。"
+      },
+      "pro": {
+        "0": "我们付的是服务的钱，不是软件的钱。",
+        "1": "免费工具说停就停。我要一个收费的供应商。"
+      }
+    },
+    "chatOnly": {
+      "hard": "有两个人想起出故障时一直在排队等客服。",
+      "event": "出现故障时，一小时内回电。",
+      "answer": "批评者想象的是出了故障却找不到人可以打电话。第 {turn} 轮后加入的事件承诺故障时一小时内回电，于是 {crit} 位批评者中有 {up} 位在第 {next} 轮态度缓和了一步。仍持反对意见的 {left} 人，他们的团队根本不会用在线聊天。",
+      "crit": {
+        "0": "工资系统出问题时，我要的是电话那头有人，而不是排队。",
+        "1": "咨询问题用在线聊天没问题，紧急情况可不行。",
+        "2": "我团队里一半的人不会把问题打成文字，他们干脆就不问了。"
+      },
+      "soft": {
+        "0": "一小时内回电，已经满足我打电话的需求。",
+        "1": "如果在线聊天几分钟就有回复，我不会怀念电话里的等待音乐。",
+        "2": "只要为故障保留一条电话线，我就没意见。"
+      },
+      "mid": {
+        "0": "三年里我只打过两次电话。我大概都不会注意到。"
+      },
+      "pro": {
+        "0": "在线聊天有文字记录，这对我们更好。",
+        "1": "我从来不打电话。反正我本来就会这样联系他们。"
+      }
+    },
+    "oldestPlan": {
+      "hard": "老客户觉得这是在赶他们走。",
+      "event": "旧套餐客户可以按原价再用一年。",
+      "answer": "用最早套餐的人把这则通知理解成变相涨价。第 {turn} 轮后加入的事件让他们可以按原价再用一年，于是 {crit} 位批评者中有 {up} 位在第 {next} 轮态度缓和了一步。仍持反对意见的 {left} 人，不管价格如何都得重新审批供应商。",
+      "crit": {
+        "0": "我们从一开始就用这个套餐。这感觉像是在赶我们走。",
+        "1": "每封说“定价更简单了”的邮件，最后都是账单变多。",
+        "2": "我得重新审批这个供应商，光这一项就要一个季度。"
+      },
+      "soft": {
+        "0": "换到新套餐还能按原价用一年，这个过渡挺公道。",
+        "1": "我主要想要一个日期和一个数字。现在两个都有了。",
+        "2": "只要迁移由他们来做，而且什么都不出问题，那就行。"
+      },
+      "mid": {
+        "0": "我们几年前就不用那个套餐了。我只是看看。"
+      },
+      "pro": {
+        "0": "套餐少了，意外也少了。挺好。",
+        "1": "反正旧套餐缺了我们一半要用的功能。"
+      }
+    },
+    "custom": {
+      "hard": "最初的回复都在问这会让他们多花多少钱。",
+      "event": "向现有客户说明哪些保持不变。",
+      "answer": "前几轮讨论的都是这会让每个人多花多少钱。第 {turn} 轮后加入的事件讲清楚了哪些对现有客户保持不变，于是 {crit} 位批评者中有 {up} 位在第 {next} 轮态度缓和了一步。仍持反对意见的 {left} 人希望拿到书面说明。",
+      "crit": {
+        "0": "在支持之前，我得知道这会让我的团队多花多少钱。",
+        "1": "这读起来像是已经拍板的决定。没人问过我们。",
+        "2": "要我据此做计划，得先给我书面说明。"
+      },
+      "soft": {
+        "0": "看到哪些对我们保持不变之后，我就放心了。",
+        "1": "一个日期、一个数字，我能拿去给老板看。就这些。",
+        "2": "谈不上高兴，但我能接受。"
+      },
+      "mid": {
+        "0": "不管怎样，对我们影响都不大。"
+      },
+      "pro": {
+        "0": "我觉得合理。换我早就这么做了。",
+        "1": "只要能让产品健康发展，我就支持。"
+      }
+    }
+  }
+}

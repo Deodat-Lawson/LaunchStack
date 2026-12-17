@@ -1,0 +1,177 @@
+{
+  "app": {
+    "title": "Chat"
+  },
+  "rail": {
+    "tabs": "Sidebar tabs",
+    "sources": "Sources",
+    "history": "History",
+    "filterSources": "Filter sources",
+    "filterHistory": "Filter history",
+    "workspace": "Workspace",
+    "clear": "Clear",
+    "selectAll": "Select all",
+    "historyLabel": "Chats and tool runs",
+    "noSources": "No sources match.",
+    "noHistory": "Nothing in history matches that."
+  },
+  "sources": {
+    "customers": {
+      "name": "Customer discovery",
+      "meta": "8 interview notes"
+    },
+    "strategy": {
+      "name": "Product strategy",
+      "meta": "Launch plan, 6 pages"
+    },
+    "engineering": {
+      "name": "Engineering",
+      "meta": "Design notes, 4 pages"
+    },
+    "pricing": {
+      "meta": "Markdown note"
+    },
+    "funnel": {
+      "meta": "Spreadsheet, 2 sheets"
+    }
+  },
+  "history": {
+    "today": "Chat · Today",
+    "yesterday": "Chat · Yesterday",
+    "monday": "Chat · Monday",
+    "funderSearch": "Funder search",
+    "funderSearchMeta": "Proposals · 3 funders found, 2 strong fits",
+    "openNote": "In the app, this opens {title}."
+  },
+  "main": {
+    "title": "Ask over your sources",
+    "newChat": "New chat"
+  },
+  "empty": {
+    "title": "Ask grounded questions over your knowledge",
+    "selected": "{count, plural, one {# source selected} other {# sources selected}}",
+    "none": "Ask anything, or add sources to focus the answer."
+  },
+  "composer": {
+    "label": "Chat message",
+    "placeholder": "Ask anything…",
+    "placeholderSources": "{count, plural, one {Ask anything about this source…} other {Ask anything about these # sources…}}",
+    "send": "Send message",
+    "noSources": "No sources selected",
+    "remove": "Remove {title} from context",
+    "starters": "Starter questions",
+    "shuffle": "Shuffle"
+  },
+  "trace": {
+    "thoughtFor": "Thought for {seconds}s",
+    "label": "What the answer did",
+    "searching": "{count, plural, one {Searching # source} other {Searching # sources}}",
+    "found": "Found {passages, plural, one {# passage} other {# passages}} in {sources, plural, one {# source} other {# sources}}",
+    "nothing": "Nothing relevant in your sources",
+    "searchingFor": "Searching your sources for “{query}”",
+    "writing": "Writing the answer",
+    "wrote": "Wrote the answer",
+    "nameSeparator": ", "
+  },
+  "answer": {
+    "sampleFor": "Sample answer to: {question}",
+    "onlyStarters": "This sample workspace answers the three starter questions. Pick one below to see an answer with citations.",
+    "grounded": "Grounded in {count, plural, one {# source} other {# sources}}",
+    "part": "{text} {cite} ",
+    "citation": "Citation {n}: {title}"
+  },
+  "cite": {
+    "label": "Cited passage",
+    "excerpt": "{before} {cited} {after}",
+    "close": "Close",
+    "open": "Open {title} at the cited passage",
+    "openNote": "In the app, this opens {title} at the cited passage."
+  },
+  "actions": {
+    "save": "Save answer as a source",
+    "saveNote": "In the app, this saves the answer as a source that later answers can cite.",
+    "share": "Share this chat",
+    "continue": "Continue in a new chat",
+    "continueNote": "In the app, this carries the conversation on in a new chat of your own.",
+    "sharedTitle": "Shared with Product team",
+    "sharedBody": "They can read this chat and continue it as their own."
+  },
+  "qa": {
+    "focus": {
+      "q": "What should we focus on next?",
+      "title": "Make the first five minutes count.",
+      "query": "next priorities",
+      "p1": {
+        "text": "Customer interviews point to a simpler onboarding experience.",
+        "where": "Interview 5 of 8",
+        "before": "It took us until Thursday.",
+        "cited": "If the first five minutes were simpler, the whole team would have been in by lunch."
+      },
+      "p2": {
+        "text": "The product plan makes it the next milestone,",
+        "alone": "The product plan makes simpler onboarding the next milestone.",
+        "where": "Launch plan · Page 2",
+        "before": "Milestone 3 of 6.",
+        "cited": "Simpler onboarding is next: a new account reaches its first result in under five minutes."
+      },
+      "p3": {
+        "text": "and the engineering notes show the foundations are in place.",
+        "alone": "The engineering notes show the foundations for simpler onboarding are in place.",
+        "where": "Design notes · Onboarding",
+        "before": "Setup lives in one module.",
+        "cited": "Account creation, the sample workspace and the import step already run behind one service."
+      }
+    },
+    "asking": {
+      "q": "What are customers asking for?",
+      "title": "A faster start and one clear price.",
+      "query": "customer requests",
+      "p1": {
+        "text": "Most of the eight interviews ask for a shorter setup.",
+        "where": "Interview 2 of 8",
+        "before": "I liked it once it was running.",
+        "cited": "I wanted to skip half the setup questions and see something working first."
+      },
+      "p2": {
+        "text": "The funnel agrees: more than half of new accounts stop at the second step.",
+        "alone": "More than half of new accounts stop at the second step of the funnel.",
+        "where": "Sheet 1 · Weekly funnel",
+        "before": "Step 1, create account: 120.",
+        "cited": "Step 2, connect a data source: 52 of 120 continue.",
+        "after": "Step 3, invite the team: 41."
+      },
+      "p3": {
+        "text": "Several also ask for one simple price, which the pricing notes already propose.",
+        "alone": "The pricing notes propose one simple plan for small teams.",
+        "where": "{file} · Options",
+        "before": "Three tiers confused people on calls.",
+        "cited": "Option B: one plan for small teams, priced per workspace, with no feature gates."
+      }
+    },
+    "launch": {
+      "q": "Are we ready to launch?",
+      "title": "Nearly. Two things are still open.",
+      "query": "launch readiness",
+      "p1": {
+        "text": "The launch plan lists six milestones, and four are done.",
+        "where": "Launch plan · Page 5",
+        "before": "Status at the end of the quarter.",
+        "cited": "Four of six milestones are complete; simpler onboarding and the import tool remain."
+      },
+      "p2": {
+        "text": "Engineering marks sign-in and billing as finished, with the import tool still in review.",
+        "where": "Design notes · Status",
+        "before": "Sign-in and billing shipped last sprint.",
+        "cited": "The import tool is in review and has two open issues."
+      },
+      "p3": {
+        "text": "The plan also waits for onboarding to improve, and the funnel shows it has not yet.",
+        "alone": "The funnel shows 34% of new accounts finish setup, below the launch target.",
+        "where": "Sheet 1 · Weekly funnel",
+        "before": "Target for launch: 50% finish setup.",
+        "cited": "This week: 41 of 120 finished setup (34%).",
+        "after": "Last week: 38 of 115."
+      }
+    }
+  }
+}

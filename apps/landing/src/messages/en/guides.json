@@ -1,0 +1,46 @@
+{
+  "groups": {
+    "start": "Get started",
+    "configure": "Configure",
+    "operate": "Operate"
+  },
+  "main": {
+    "title": "Deploy your workspace"
+  },
+  "docker": {
+    "title": "Local Docker setup"
+  },
+  "production": {
+    "title": "Production with Compose"
+  },
+  "local-dev": {
+    "title": "Local development"
+  },
+  "ai-providers": {
+    "title": "Chat & embeddings"
+  },
+  "storage": {
+    "title": "Files & object storage"
+  },
+  "auth": {
+    "title": "Accounts & access"
+  },
+  "workers": {
+    "title": "Workers & scheduled jobs"
+  },
+  "processing": {
+    "title": "Documents, audio & editing"
+  },
+  "connections": {
+    "title": "Workspace connections"
+  },
+  "capabilities": {
+    "title": "Search, images & campaigns"
+  },
+  "operations": {
+    "title": "Health, updates & backups"
+  },
+  "vercel": {
+    "title": "Vercel & split hosting"
+  }
+}

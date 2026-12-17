@@ -1,0 +1,199 @@
+{
+  "app": {
+    "title": "Meetings"
+  },
+  "flows": {
+    "label": "Start from a workflow",
+    "hint": "Everything is editable before you start.",
+    "phases": "Phases",
+    "daciDecision": {
+      "title": "DACI decision",
+      "tagline": "One driver, clear contributors, a recommendation you approve.",
+      "phases": {
+        "frame": "Frame",
+        "contribute": "Contribute",
+        "challenge": "Challenge",
+        "recommend": "Recommend"
+      }
+    },
+    "sixThinkingHats": {
+      "title": "Six Thinking Hats",
+      "tagline": "Facts, feelings, benefits, risks, alternatives — one at a time.",
+      "phases": {
+        "blueOpen": "Blue hat: set up",
+        "white": "White hat: facts",
+        "red": "Red hat: gut",
+        "yellow": "Yellow hat: benefits",
+        "black": "Black hat: risks",
+        "green": "Green hat: alternatives",
+        "blueClose": "Blue hat: decide"
+      }
+    },
+    "lightningDecisionJam": {
+      "title": "Lightning decision jam",
+      "tagline": "Problems, then priorities, then solutions — no open discussion.",
+      "phases": {
+        "working": "What is working",
+        "problems": "What is not",
+        "prioritise": "Prioritise and reframe",
+        "solutions": "Solutions",
+        "decide": "Decide the experiment"
+      }
+    },
+    "premortem": {
+      "title": "Pre-mortem",
+      "tagline": "It is a year later and the plan failed. Why?",
+      "phases": {
+        "brief": "Brief the plan",
+        "imagine": "Imagine the failure",
+        "rank": "Rank the causes",
+        "mitigate": "Mitigate"
+      }
+    },
+    "prfaqReview": {
+      "title": "Working-backwards PR/FAQ review",
+      "tagline": "Start from the customer's press release; work back to what must be true.",
+      "phases": {
+        "pr": "The press release",
+        "customer": "The customer questions",
+        "hardFaq": "The hard FAQ",
+        "verdict": "Verdict"
+      }
+    },
+    "pitchReview": {
+      "title": "Pitch review",
+      "tagline": "Purpose, problem, solution, why now, market, model, team — the investor's outline.",
+      "phases": {
+        "purpose": "Purpose and problem",
+        "solution": "Solution and why now",
+        "market": "Market and competition",
+        "model": "Business model and financials",
+        "questions": "The hard questions"
+      }
+    },
+    "retrospective4ls": {
+      "title": "Retrospective (4Ls)",
+      "tagline": "Loved, loathed, longed for, learned — then actions.",
+      "phases": {
+        "loved": "Loved",
+        "loathed": "Loathed",
+        "longed": "Longed for",
+        "learned": "Learned",
+        "actions": "Actions"
+      }
+    },
+    "openDiscussion": {
+      "title": "Open discussion",
+      "tagline": "No phases — just the objective and the room."
+    }
+  },
+  "form": {
+    "title": "New meeting",
+    "flowTag": "{count, plural, =0 {{workflow}} one {{workflow} · # phase} other {{workflow} · # phases}}",
+    "description": "A workflow fills in the plan. Picking another one replaces your changes.",
+    "titleLabel": "Title",
+    "titleHint": "Becomes the channel name.",
+    "objective": "Objective",
+    "objectiveHint": "What the meeting has to produce. Every agent sees it on every turn.",
+    "agenda": "Agenda",
+    "agendaHint": "One item per line.",
+    "start": "Start meeting",
+    "startNote": "In the app, this starts a meeting from the workflow you picked. This sample always plays the Pre-mortem."
+  },
+  "defaults": {
+    "title": "Q3 pricing review",
+    "objective": "Agree a Q3 price change and name who ships it",
+    "agenda": "Current margin\nProposed change\nOwner and timing"
+  },
+  "seats": {
+    "ada": "Facilitator",
+    "ravi": "Analyst",
+    "dana": "Finance partner",
+    "kai": "Customer voice",
+    "vera": "Devil's advocate"
+  },
+  "you": "You",
+  "human": "human",
+  "room": {
+    "label": "In the room",
+    "face": "{name}, {role}",
+    "seated": "{count} of {total} seated",
+    "chair": "Chair",
+    "whoSpeaks": "Who speaks next",
+    "turnLimit": "Turn limit",
+    "policy": "{policy, select, moderated {chaired} reactive {reactive} other {round robin}}",
+    "upNext": "{name} is up next…",
+    "youHaveFloor": "You have the floor"
+  },
+  "policies": {
+    "roundRobin": {
+      "label": "Round robin",
+      "description": "Everyone speaks in turn. Predictable, and no one dominates."
+    },
+    "moderated": {
+      "label": "Moderated",
+      "description": "A chair opens, closes, and hands the floor to whoever they name."
+    },
+    "reactive": {
+      "label": "Reactive",
+      "description": "Whoever was addressed speaks next; otherwise the closest role picks it up."
+    }
+  },
+  "status": {
+    "scheduled": "Scheduled",
+    "live": "Live",
+    "human": "Human control",
+    "ended": "Ended"
+  },
+  "channel": {
+    "controls": "Meeting controls",
+    "transcript": "Transcript",
+    "workflowTitle": "The workflow this meeting follows",
+    "phaseChip": "Phase {number}/{total} · {title}",
+    "turnOf": "Turn {turn} of {max}",
+    "turn": "turn {n}",
+    "nothingSaid": "Nothing said yet. Press Run to let the agents take their turns, or write the first message yourself.",
+    "ended": "This meeting has ended.",
+    "newMeeting": "New meeting"
+  },
+  "controls": {
+    "run": "Run",
+    "oneTurn": "One turn",
+    "runToEnd": "Run to the end",
+    "takeOver": "Take over",
+    "handBack": "Hand back",
+    "addComment": "Add a comment",
+    "end": "End"
+  },
+  "composer": {
+    "label": "Add a comment",
+    "placeholder": "Add a comment. The agents will read it on their next turn.",
+    "send": "Send",
+    "haveFloor": "You have the floor — the agents are on hold",
+    "lands": "Enter to send · your message lands in the transcript before the next agent turn"
+  },
+  "minutes": {
+    "title": "Minutes",
+    "decisions": "Decisions",
+    "noDecisions": "Nothing decided yet.",
+    "actionItems": "Action items",
+    "noActionItems": "No owners assigned yet.",
+    "keyPoints": "Key points",
+    "noKeyPoints": "Nothing said yet.",
+    "saidBy": "Said by {name}",
+    "owner": "Owner: {name}",
+    "stats": "{turns, plural, one {# agent turn} other {# agent turns}} · {humans, plural, one {# human message} other {# human messages}}",
+    "note": "Extracted from the transcript, never generated — every line above was said by someone in this channel."
+  },
+  "turns": {
+    "t0": "The plan: raise prices 20% for new customers from 1 July. It is a year later and the plan failed: why?",
+    "t1": "New sign-ups fell further than we modelled. A 20% rise only pays if we lose fewer than 1 new deal in 6.",
+    "t2": "Current customers assumed they were next. Nobody told them their price was safe.",
+    "t3": "We changed the price for every new customer on one day. We had nothing to compare against, so we argued about the cause for months.",
+    "t4": "A competitor undercut us the same week and we had no answer ready. I would not ship this without a way back.",
+    "t5": "Three causes matter most: lost sign-ups, worried customers, and no test. One mitigation each, with a name on it.",
+    "t6": "We'll go with a 12-month price lock for current customers. I'll own the billing change.",
+    "t7": "I'll take the test: half of new sign-ups see the new price for four weeks. If we lose more than 1 deal in 6, we stop.",
+    "t8": "Decision: Dana ships the 20% rise on 1 July if the test holds. Kai owns the note to current customers."
+  }
+}

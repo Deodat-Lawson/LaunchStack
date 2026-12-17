@@ -1,0 +1,1084 @@
+{
+  "groups": {
+    "know": {
+      "name": "Know",
+      "line": "One place your company's knowledge can be asked and cited from."
+    },
+    "decide": {
+      "name": "Decide",
+      "line": "Work a decision with evidence, a room of viewpoints, or a table of facts."
+    },
+    "grow": {
+      "name": "Raise and grow",
+      "line": "Funding, investors, buyers and the weekly rhythm that keeps it moving."
+    },
+    "platform": {
+      "name": "Platform",
+      "line": "Who can see what, which models and assistants it works with, and where it runs."
+    }
+  },
+  "chat": {
+    "name": "Chat",
+    "tagline": "Ask grounded questions over your knowledge",
+    "headline": "Answers you can check.",
+    "lede": "Ask across every file, recording and diagram you can open in the workspace. When an answer comes from your sources, it cites the passage behind it, and one click opens the source at that passage.",
+    "who": "For anyone who keeps asking where the team wrote something down.",
+    "inApp": "Studio › Workspace › Chat",
+    "journey": {
+      "0": {
+        "title": "Pick what to ask over",
+        "ui": "Ask over your sources",
+        "text": "Tick sources in the rail or drop them into the message as chips, and later turns keep asking over the same set. With none picked, Chat can still search everything you can open."
+      },
+      "1": {
+        "title": "Ask in plain language",
+        "ui": "Starter questions",
+        "text": "Start from a question written from your own company profile and files, or type your own."
+      },
+      "2": {
+        "title": "See what it did",
+        "ui": "What the answer did",
+        "text": "A trace lists the steps: searching your workspace, the passages it found, and any web pages it read."
+      },
+      "3": {
+        "title": "Open the citation",
+        "ui": "Grounded in 3 sources",
+        "text": "A citation opens the source at the cited passage. Citations to sources you can't open are hidden."
+      },
+      "4": {
+        "title": "Keep it or pass it on",
+        "ui": "Share this chat",
+        "text": "Save the answer as a source, share the chat read-only, or continue it in a new chat of your own."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "A cited answer",
+        "text": "The passages it rests on, each one a click away."
+      },
+      "1": {
+        "title": "A source of its own",
+        "text": "Save answer as a source, and later answers can cite it. Or keep it as a note in your notebook."
+      },
+      "2": {
+        "title": "A shared chat",
+        "text": "Read-only for the people you choose. They can continue it in a chat of their own."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Citations open at the passage",
+        "text": "Not just the file name: the reader lands on the cited lines."
+      },
+      "1": {
+        "title": "The web is a tool, not a default",
+        "text": "The model searches the web only when the question needs it, and lists web sources apart from yours."
+      },
+      "2": {
+        "title": "Access is respected in answers",
+        "text": "Citations to sources a reader can't open are hidden from that reader."
+      },
+      "3": {
+        "title": "It says when it isn't grounded",
+        "text": "When it has no sources to look through, the trace reads Answering from general knowledge."
+      }
+    },
+    "limits": {
+      "0": "Web search needs a search provider configured on the instance.",
+      "1": "Shared chats are read-only; only the person who started a chat can share it."
+    },
+    "from": {
+      "knowledge": "Everything you can open in Knowledge is what Chat can cite.",
+      "mindmap": "Diagrams you add to sources are cited like files.",
+      "extract": "Chat can read your extraction tables."
+    },
+    "to": {
+      "knowledge": "Save an answer as a source.",
+      "sharing": "Share the chat with a person or a group."
+    }
+  },
+  "knowledge": {
+    "name": "Knowledge",
+    "tagline": "Browse, filter, and grow everything the workspace can cite — and watch new files being read and indexed",
+    "headline": "Everything your company knows, somewhere it can be cited from.",
+    "lede": "Add documents, spreadsheets, slides, images, recordings, web pages and zipped repositories. Images are read with OCR, recordings are transcribed, and a queue shows each file being read.",
+    "who": "For teams whose knowledge is spread across drives, inboxes, notes and calls.",
+    "inApp": "Studio › Workspace › Knowledge",
+    "journey": {
+      "0": {
+        "title": "Add a source",
+        "ui": "Add a source",
+        "text": "Write a file, paste text or draw a diagram, upload files and folders, or connect a drive, an inbox or a notes app."
+      },
+      "1": {
+        "title": "Watch it being read",
+        "ui": "Running now",
+        "text": "The queue shows what is waiting, what is running and what needs attention, file by file."
+      },
+      "2": {
+        "title": "Browse and filter",
+        "ui": "Everything this workspace can reason over",
+        "text": "Folders sit in three sections: Workspace, Shared and Private. Nested folders keep their structure."
+      },
+      "3": {
+        "title": "Open a file at the page",
+        "ui": "Find in document",
+        "text": "The PDF viewer has search, highlights in four colours, contents and thumbnails."
+      },
+      "4": {
+        "title": "Keep it current",
+        "ui": "Re-embed",
+        "text": "Google Drive, OneDrive, Notion and mailboxes re-sync every 15 minutes. Re-embed one file when you want it read again."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "One library",
+        "text": "Files, recordings, pages and diagrams, each with a place and an audience."
+      },
+      "1": {
+        "title": "Transcripts",
+        "text": "Audio and video are transcribed, so what was said becomes searchable."
+      },
+      "2": {
+        "title": "Sources that stay current",
+        "text": "Google Drive files, OneDrive folders, Notion pages and mailboxes re-sync every 15 minutes."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Scans are read, not skipped",
+        "text": "Images are read with OCR on the server itself, and scanned PDFs too once an OCR service is set up."
+      },
+      "1": {
+        "title": "You see the work",
+        "text": "Needs attention, Running now, Waiting: the queue names the stage each file is in."
+      },
+      "2": {
+        "title": "Private until shared",
+        "text": "A new top-level folder or loose file is visible only to the person who added it."
+      },
+      "3": {
+        "title": "Mail and notes stay personal",
+        "text": "Gmail, Outlook and Notion connect per person, into a private folder."
+      }
+    },
+    "limits": {
+      "0": "Connections (Google, Microsoft, Notion) appear only when the instance operator has switched that provider on and added its keys.",
+      "1": "Recordings need a transcription service, and scanned PDFs an OCR service, set up on the instance.",
+      "2": "Slack and GitHub connections do not bring content in. Add a repository as a ZIP.",
+      "3": "Obsidian is an import you repeat, not a live sync."
+    },
+    "from": {
+      "assistants": "Assistants can add documents and save conversations here.",
+      "mindmap": "Diagrams become sources with Add to sources.",
+      "proposals": "Finished proposals are exported back as sources."
+    },
+    "to": {
+      "chat": "Ask across everything you can open.",
+      "extract": "Select files, then Extract fields.",
+      "scenarios": "Simulated people are built from your files."
+    }
+  },
+  "mindmap": {
+    "name": "Mindmap",
+    "tagline": "Diagrams, mindmaps and flowcharts — sources you draw",
+    "headline": "Draw how the work gets done. Then ask about it.",
+    "lede": "Describe a process and AI draws it, or type steps and watch the flowchart build. When it's ready, add it to your sources so answers can cite it.",
+    "who": "For teams that explain processes on whiteboards and lose them by Friday.",
+    "inApp": "Add knowledge › Create › Mindmap",
+    "journey": {
+      "0": {
+        "title": "Describe it and AI draws it",
+        "ui": "Describe it and AI draws it",
+        "text": "Say what the diagram should show and pick a type (mind map, flowchart, org chart or tree), or start from one of 15 templates."
+      },
+      "1": {
+        "title": "Type steps, not boxes",
+        "ui": "Type your first step",
+        "text": "Tab adds the next step, Shift+Tab adds a branch, and a label that ends in a question mark becomes a decision."
+      },
+      "2": {
+        "title": "Expand a topic",
+        "ui": "Expand with AI",
+        "text": "On a mind map, ask for more on one topic. One undo takes it back if it is not what you wanted."
+      },
+      "3": {
+        "title": "Pick a look and present",
+        "ui": "Present",
+        "text": "Ten themes, 68 shapes, and a presentation link you can copy."
+      },
+      "4": {
+        "title": "Make it citable",
+        "ui": "Add to sources",
+        "text": "The diagram becomes a versioned source. Chat can quote it, and so can an assistant you connect."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "A picture",
+        "text": "PNG, SVG, or a one-page PDF sized to the diagram."
+      },
+      "1": {
+        "title": "Text you can reuse",
+        "text": "A Markdown outline, Mermaid, or lossless JSON that re-imports."
+      },
+      "2": {
+        "title": "A source",
+        "text": "Published to your library, where answers can cite it."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Agents write steps, never coordinates",
+        "text": "People and models edit the same step language, so an AI edit can't scramble your layout."
+      },
+      "1": {
+        "title": "An AI edit can be taken back",
+        "text": "Expand is a single undo. When Chat or an assistant edits a diagram, the version before is kept as Before an AI edit."
+      },
+      "2": {
+        "title": "Chat and assistants can draw",
+        "text": "Find, read, create and edit diagrams from Chat, or from an assistant connected over MCP."
+      },
+      "3": {
+        "title": "Readable in every theme",
+        "text": "Contrast is tested across all ten themes."
+      }
+    },
+    "limits": {
+      "0": "Collaboration shows who else is here. It is not live co-editing; a conflicting save is refused."
+    },
+    "from": {
+      "assistants": "An assistant can create and edit diagrams over MCP."
+    },
+    "to": {
+      "knowledge": "Add to sources publishes it to your library.",
+      "chat": "Chat can find, read, create and edit your diagrams."
+    }
+  },
+  "extract": {
+    "name": "Extract",
+    "tagline": "Pull the same fields out of many files into one table",
+    "headline": "The same questions, every document.",
+    "lede": "A row per document, a column per field, and every value backed by the sentence and page it came from.",
+    "who": "For anyone who reads the same facts out of a pile of files by hand: invoices, contracts, résumés.",
+    "inApp": "Studio › Tools › Extract",
+    "journey": {
+      "0": {
+        "title": "Choose the documents",
+        "ui": "Choose documents",
+        "text": "These are the rows. Pick files one by one, a whole folder, or everything in view."
+      },
+      "1": {
+        "title": "Name the fields",
+        "ui": "Start from",
+        "text": "These are the columns. Start from Invoice, Contract or Résumé, or add your own with a type and what to look for."
+      },
+      "2": {
+        "title": "Run it and walk away",
+        "ui": "Run",
+        "text": "Reading starts at once. You can leave the tab; the table keeps filling."
+      },
+      "3": {
+        "title": "Check any value",
+        "ui": "Open source",
+        "text": "Select a value to see the sentence it came from and its page. What nobody could find says Not found."
+      },
+      "4": {
+        "title": "Export, or ask about it",
+        "ui": "Ask about these results",
+        "text": "Download CSV, or Excel with an evidence sheet, share the table with the workspace, or take it into Chat."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "One cited table",
+        "text": "Every cell keeps its quote and page."
+      },
+      "1": {
+        "title": "CSV or Excel",
+        "text": "The Excel file carries a Results sheet and an Evidence sheet."
+      },
+      "2": {
+        "title": "A table Chat can read",
+        "text": "Ask about these results opens Chat on the table."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "No quote, no value",
+        "text": "A value is kept only if its quote appears in the document's text. Otherwise the cell is Not found."
+      },
+      "1": {
+        "title": "Whole documents, any length",
+        "text": "Files are read in page-labelled passages, start to finish."
+      },
+      "2": {
+        "title": "Photos count too",
+        "text": "For an image file the picture itself is read, and the cell is marked Read from image."
+      },
+      "3": {
+        "title": "It finishes without you",
+        "text": "Runs continue in the background and pick up again after a restart."
+      }
+    },
+    "limits": {
+      "0": "Up to 30 fields and 500 documents per table.",
+      "1": "You only see cells from files you are allowed to open."
+    },
+    "from": {
+      "knowledge": "Select files in Knowledge, then Extract fields."
+    },
+    "to": {
+      "chat": "Ask about these results.",
+      "sharing": "Share the table with the workspace."
+    }
+  },
+  "scenarios": {
+    "name": "Scenarios",
+    "tagline": "Simulate how people built from your records react to a situation — the feed, who changed their mind and why, and a report. Something to think with, not a forecast",
+    "headline": "See how the room reacts before you decide.",
+    "lede": "Describe a situation. People built from your files, prospects and company profile react to it round by round, and a report shows who changed their mind and why.",
+    "who": "For founders about to change a price, a plan or a message.",
+    "caveat": "Simulated people built from your records. Use it to think with, not as a forecast.",
+    "inApp": "Studio › Tools › Scenarios",
+    "journey": {
+      "0": {
+        "title": "Say what happens",
+        "ui": "What happens if…",
+        "text": "Type the situation or try a starter, such as We raise prices 20% for new customers in January."
+      },
+      "1": {
+        "title": "Fill the seats",
+        "ui": "Who fills the seats",
+        "text": "Draw people from your files, your prospects and the company profile, or paste material. Prospects can come from every segment, from one, or from the companies you picked. Comments on your posts join them when Brand, a beta app, is on."
+      },
+      "2": {
+        "title": "Pick a size and run",
+        "ui": "Run scenario",
+        "text": "Quick read, Standard or Deep dive. You see the room and an estimate before anything runs."
+      },
+      "3": {
+        "title": "Watch the room",
+        "ui": "Where everyone sits",
+        "text": "Critical on the left, supportive on the right. Replay the rounds, or add an event and see who moves."
+      },
+      "4": {
+        "title": "Read why they moved",
+        "ui": "Turning points",
+        "text": "The report names the turning points and who moved most. Then ask the analyst, or any person in the room."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "A report",
+        "text": "How it was received, round by round, turning points, and what to watch for in the real world."
+      },
+      "1": {
+        "title": "A room you can replay",
+        "text": "Every seat, every round, and the post that moved them."
+      },
+      "2": {
+        "title": "Interviews",
+        "text": "Ask a simulated person What would change your mind?"
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "It tells you who is grounded",
+        "text": "Each person is marked Grounded, with the record they came from, or Invented to fill a gap."
+      },
+      "1": {
+        "title": "Opinions move slowly",
+        "text": "A person shifts at most one step per round, weighing cost, switching and proof."
+      },
+      "2": {
+        "title": "Honest about what it is",
+        "text": "The setup screen and the report both say it: use it to think with, not as a forecast."
+      },
+      "3": {
+        "title": "Runs once, durably",
+        "text": "A run that is interrupted resumes from its last finished step."
+      }
+    },
+    "limits": {
+      "0": "5 to 200 people and 1 to 30 rounds.",
+      "1": "Results stay in the app; there is no file export."
+    },
+    "from": {
+      "knowledge": "People are built from your files and company profile.",
+      "growth": "Prospects can fill seats, and Simulate this segment opens a scenario built from them. Comments on your posts can too, when Brand (beta) is on."
+    },
+    "to": {
+      "sharing": "Share the scenario with the workspace."
+    }
+  },
+  "meetings": {
+    "name": "Meetings",
+    "tagline": "Agents work an objective in a channel — step in whenever you want",
+    "headline": "Put your agents in a room and give them a job.",
+    "lede": "Pick a meeting format, seat the agents, set the objective. They work it in a channel while you watch, comment or take a seat yourself. Minutes come out the other end.",
+    "who": "For a team that talks a lot and decides little.",
+    "inApp": "Studio › Workspace › Meetings",
+    "journey": {
+      "0": {
+        "title": "Pick a workflow",
+        "ui": "Start from a workflow",
+        "text": "DACI decision, Pre-mortem, Six Thinking Hats, Retrospective and seven more. Each brings its own phases."
+      },
+      "1": {
+        "title": "Set the objective",
+        "ui": "New meeting",
+        "text": "A title, an objective such as Agree a Q3 price change and name who ships it, and an agenda."
+      },
+      "2": {
+        "title": "Choose the room",
+        "ui": "In the room",
+        "text": "Seat your agents, choose who speaks next (round robin, moderated or reactive), a chair and a turn limit."
+      },
+      "3": {
+        "title": "Run it, step in any time",
+        "ui": "Take over",
+        "text": "Run to the end or one turn at a time. Add a comment, or take over a seat and hand it back."
+      },
+      "4": {
+        "title": "Read the minutes",
+        "ui": "Minutes",
+        "text": "Decisions, action items and key points, extracted from the transcript, never generated."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "Minutes",
+        "text": "Decisions, action items and key points, lifted from what was said."
+      },
+      "1": {
+        "title": "The transcript",
+        "text": "Every turn, in the channel, with who said it."
+      },
+      "2": {
+        "title": "A Slack mirror",
+        "text": "Optional. Turns go to a channel and replies come back."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Minutes are extracted, not written",
+        "text": "Rules pull decisions and actions from the transcript. A model does not summarise it."
+      },
+      "1": {
+        "title": "Formats are enforced",
+        "text": "Each phase decides who may speak and what it must reach."
+      },
+      "2": {
+        "title": "You outrank the room",
+        "text": "Take the floor or a seat at any point. The chip reads Human control."
+      },
+      "3": {
+        "title": "The most cautious agent sets the ceiling",
+        "text": "What a meeting may do follows the least autonomous agent in it."
+      }
+    },
+    "limits": {
+      "0": "Up to 60 turns per meeting.",
+      "1": "Minutes stay in the app; there is no export.",
+      "2": "The Slack mirror needs Slack connected on the instance."
+    },
+    "agents": {
+      "tagline": "Who your agents are: try them, edit their instructions, import a definition file",
+      "text": "The same agents answer in Chat and sit in Meetings. Each has instructions you can edit and an autonomy level: Read only, Propose, Write or Full."
+    },
+    "from": {
+      "chat": "The agents you use in Chat are the ones you seat."
+    },
+    "toNone": "Minutes stay in the meeting. With the Slack mirror on, turns also go to a channel."
+  },
+  "proposals": {
+    "name": "Proposals",
+    "tagline": "Write grant and funding proposals from what your sources prove: profile the organisation once, find the funders that fit, turn a call into a checklist, draft every answer with citations, review before you submit",
+    "headline": "Write the proposal from what your sources can prove.",
+    "lede": "Profile the organisation once. Find funders that fit, turn the call into a checklist, draft every answer with citations, and review it before you submit.",
+    "who": "For a small organisation with no grants department.",
+    "inApp": "Studio › Tools › Proposals",
+    "journey": {
+      "0": {
+        "title": "Build the profile",
+        "ui": "What your sources can prove",
+        "text": "Mission, programs, who it serves, outcomes, budget. A fact read from your files is kept only with the sentence it came from; admins can add their own."
+      },
+      "1": {
+        "title": "Find funders that fit",
+        "ui": "Find funders",
+        "text": "Search Grants.gov and the web. Each result says why it fits, what the concerns are, and scores the fit."
+      },
+      "2": {
+        "title": "Turn the call into a checklist",
+        "ui": "Start and read the request",
+        "text": "Paste the request, link it, or pick it from your sources. Eligibility, deadline, budget, sections, attachments, format."
+      },
+      "3": {
+        "title": "Draft with citations",
+        "ui": "Draft every section",
+        "text": "Each answer cites your sources, and what's missing is listed as Still needed from you. Rewrite to tighten, sharpen or simplify."
+      },
+      "4": {
+        "title": "Review before you submit",
+        "ui": "Review now",
+        "text": "A readiness score out of 100 and a list of findings: missing sections, open checklist items."
+      },
+      "5": {
+        "title": "Keep what you wrote",
+        "ui": "Export to Sources",
+        "text": "Approved answers go to the Library for the next application. The finished proposal becomes a source."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "A checklist of the call",
+        "text": "Every requirement the funder set, with what is done."
+      },
+      "1": {
+        "title": "A cited draft",
+        "text": "Section by section, with its evidence beside it."
+      },
+      "2": {
+        "title": "A library of answers",
+        "text": "Approved answers are offered again when a later call asks the same thing."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Gaps are named, not invented",
+        "text": "Only real citation numbers survive a draft. What your sources can't support is listed for you to supply."
+      },
+      "1": {
+        "title": "Funder search needs no key",
+        "text": "Grants.gov is searched directly; the web is added when you tick Include the web."
+      },
+      "2": {
+        "title": "Readiness is arithmetic",
+        "text": "70% required sections, 30% checklist, nothing else."
+      },
+      "3": {
+        "title": "The profile quotes its sources",
+        "text": "A fact read from your files carries the sentence it was taken from. Admins can also add facts by hand."
+      }
+    },
+    "limits": {
+      "0": "Web search of funders needs a search provider configured.",
+      "1": "Only admins edit profile facts and choose which sources count."
+    },
+    "from": {
+      "knowledge": "The profile is built from your sources."
+    },
+    "to": {
+      "knowledge": "Export to Sources makes the proposal citable.",
+      "investors": "The Funders screen links to Investor relations."
+    }
+  },
+  "investors": {
+    "name": "Investor relations",
+    "tagline": "Find venture funds raising now from their SEC filings, and draft the one-pager, deck and intro emails from your sources",
+    "headline": "Find the funds that are raising right now.",
+    "lede": "Search the SEC's Form D filings for venture funds raising a new fund, then draft the intro, the one-pager and the deck outline from your own sources.",
+    "who": "For founders building an investor list from scratch.",
+    "inApp": "Studio › Tools › Investor relations",
+    "journey": {
+      "0": {
+        "title": "Set your focus",
+        "ui": "Focus — climate, health, fintech…",
+        "text": "A focus, the fund's state, and how recently it filed: the last 30 days up to 12 months."
+      },
+      "1": {
+        "title": "Read the filings",
+        "ui": "Raising $X · $Y closed",
+        "text": "Each card shows what the fund is raising, what has closed, the people on the filing, and a link to it."
+      },
+      "2": {
+        "title": "Draft the intro",
+        "ui": "Draft intro",
+        "text": "Opens a chat draft grounded in the filing. It is told not to invent a fund's thesis."
+      },
+      "3": {
+        "title": "Save the list",
+        "ui": "Save list as a source",
+        "text": "The list becomes a document in your sources, so later answers can use it."
+      },
+      "4": {
+        "title": "Start the pitch",
+        "ui": "Pitch starters",
+        "text": "Investor one-pager, pitch deck outline, hard questions, traction summary, investor update, data-room checklist."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "A fund list",
+        "text": "Saved to your sources as a document."
+      },
+      "1": {
+        "title": "Intro emails",
+        "text": "Drafted from the filing and your own material."
+      },
+      "2": {
+        "title": "Pitch drafts",
+        "text": "Six starters, each opened as a chat over your sources."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Straight from the SEC",
+        "text": "A live search of EDGAR Form D filings. No account or key."
+      },
+      "1": {
+        "title": "Funds, not one-off vehicles",
+        "text": "Single-deal SPVs and syndicates are hidden unless you ask for them."
+      },
+      "2": {
+        "title": "No made-up thesis",
+        "text": "The intro prompt forbids inventing what a fund invests in."
+      }
+    },
+    "limits": {
+      "0": "A Form D says a fund is raising. It does not say what the fund invests in; you still do that research."
+    },
+    "from": {
+      "knowledge": "Pitch starters draft from your sources."
+    },
+    "to": {
+      "chat": "Draft intro and the starters open in Chat.",
+      "knowledge": "Save list as a source."
+    }
+  },
+  "growth": {
+    "name": "Growth",
+    "tagline": "Find the companies that will buy and make the company known — Prospects finds buyers with cited profiles and runs the deals, Brand (beta) schedules and publishes across networks",
+    "headline": "Find the companies that will buy, and get known.",
+    "lede": "Two halves of one motion. Prospects finds companies that fit, with a cited reason for each, and runs the deals. Brand, which is still in beta, writes, checks, schedules and publishes your posts.",
+    "who": "For founders doing sales and marketing themselves.",
+    "inApp": "Studio › Tools › Growth",
+    "betaPart": {
+      "name": "Brand",
+      "note": "Brand is a beta app. Someone who manages the workspace can turn beta apps on in Workspace › Labs. Prospects is here for everyone."
+    },
+    "journey": {
+      "0": {
+        "title": "Say who you sell to",
+        "ui": "Who do you sell to?",
+        "text": "Who buys from you, where, and what you sell; what you sell and where start from your company profile. Or choose Find companies like this and describe the companies themselves."
+      },
+      "1": {
+        "title": "Read why each company fits",
+        "ui": "Why they fit",
+        "text": "Each company comes as a card with a picture from its own website, where it has one, and the evidence behind the match. One that doesn't fit says Ruled out, with the reason. Profiles are saved to your sources."
+      },
+      "2": {
+        "title": "Work the deals",
+        "ui": "Move to Qualified",
+        "text": "A board from Qualified to Won; leads wait in Companies until you qualify them. Each person carries an email confidence: Verified, Found, Generic or Guess."
+      },
+      "3": {
+        "title": "Write the post",
+        "ui": "What do you want people to know this week?",
+        "text": "Pick a platform and describe what to promote. A campaign-ready draft comes back in about 30 seconds."
+      },
+      "4": {
+        "title": "Check the claims",
+        "ui": "Claims checked against your documents and company profile",
+        "text": "A claim that neither your documents nor your company profile backs blocks posting until you choose Post anyway."
+      },
+      "5": {
+        "title": "Publish or schedule",
+        "ui": "Schedule for",
+        "text": "Post now, schedule, or save a draft, to the LinkedIn and Bluesky accounts you connect."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "A list of buyers",
+        "text": "Companies with cited profiles, saved to your sources."
+      },
+      "1": {
+        "title": "A deals board",
+        "text": "Qualified, Contacted, Meeting, Proposal, Negotiating, Won."
+      },
+      "2": {
+        "title": "Posts that went out",
+        "text": "Published or scheduled, with analytics and replies in one place."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Claims are checked before posting",
+        "text": "Posts are compared with your documents and your company profile. A claim neither backs stops the post until you choose Post anyway."
+      },
+      "1": {
+        "title": "Prospecting works with no keys",
+        "text": "A keyless mode finds local businesses from OpenStreetMap and reads their own websites. A search provider adds web company search."
+      },
+      "2": {
+        "title": "Test a post first",
+        "text": "Test this post runs it past a small room of simulated readers."
+      },
+      "3": {
+        "title": "Each match shows its evidence",
+        "text": "Why they fit is a list of quotes, not a score alone."
+      }
+    },
+    "limits": {
+      "0": "Brand is a beta app: it stays hidden until someone who manages the workspace turns on Beta apps in Workspace › Labs. Prospects is always on.",
+      "1": "Publishing to LinkedIn needs the instance operator's LinkedIn keys.",
+      "2": "It posts to four networks. You connect LinkedIn and Bluesky yourself; X and Reddit post only through accounts the instance operator sets up. For nine more (Instagram, Threads, Facebook, TikTok, YouTube, Mastodon, Hacker News, Product Hunt and Discord) it writes the draft and you post it yourself."
+    },
+    "from": {
+      "knowledge": "What you sell and where start from your company profile."
+    },
+    "to": {
+      "knowledge": "Company profiles are saved to your sources.",
+      "scenarios": "Simulate this segment opens a scenario on your prospects. With Brand on, Test this post runs a small one."
+    }
+  },
+  "vantage": {
+    "name": "Vantage",
+    "tagline": "Every week: the decisions that matter, an agenda where every claim cites its source, and follow-through on what was agreed — with a triage view for the program",
+    "headline": "Your week, prepared.",
+    "lede": "Log what happened and the numbers. Vantage drafts the three to five decisions that matter, each claim cited, and next week checks whether you did what you agreed.",
+    "who": "For founders who hold a weekly meeting and forget what the last one decided.",
+    "inApp": "Studio › Tools › Vantage",
+    "journey": {
+      "0": {
+        "title": "Log the week",
+        "ui": "Add evidence",
+        "text": "Notes, interviews, links and claims, plus your numbers, typed in or imported as CSV."
+      },
+      "1": {
+        "title": "Draft this week",
+        "ui": "Draft this week",
+        "text": "Three to five topics. Each fact is labelled Observed, Interpretation, Suggestion, Unknown or Conflict."
+      },
+      "2": {
+        "title": "Get it ready",
+        "ui": "Mark ready",
+        "text": "Add suggestions to the agenda or ignore them, then mark it Ready for the meeting."
+      },
+      "3": {
+        "title": "Record what you decided",
+        "ui": "Record the decision",
+        "text": "Open a commitment with an action, an owner and the test that will show it worked."
+      },
+      "4": {
+        "title": "Check in next week",
+        "ui": "Check in",
+        "text": "Done, Missed or Dropped. Then copy the weekly update, built from shared topics only."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "A cited agenda",
+        "text": "The decisions for this week, with the evidence under each."
+      },
+      "1": {
+        "title": "Commitments",
+        "text": "Who does what, and the test for whether it worked."
+      },
+      "2": {
+        "title": "A weekly update",
+        "text": "Markdown you can paste, built from shared topics only."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Unsupported stays visible",
+        "text": "A claim the evidence can't confirm is marked unsupported, not quietly dropped."
+      },
+      "1": {
+        "title": "It notices when numbers disagree",
+        "text": "Two figures for the same metric are raised as a conflict."
+      },
+      "2": {
+        "title": "Private evidence stays private",
+        "text": "Private notes are never quoted in shared output."
+      },
+      "3": {
+        "title": "Works without a model",
+        "text": "With no model configured it falls back to a rules-based draft."
+      }
+    },
+    "limits": {
+      "0": "Beta: off until someone who manages the workspace turns on Beta apps in Workspace › Labs.",
+      "1": "Vantage works from the evidence and numbers you log in it, not from your wider sources."
+    },
+    "fromNone": "Starts from what you log in it.",
+    "toNone": "It stays in Vantage. Copy the weekly update to share it elsewhere."
+  },
+  "sharing": {
+    "name": "Team and sharing",
+    "tagline": "People and what you share with each, groups to share with in one step, and who added, shared or moved what",
+    "headline": "Private until you share it.",
+    "lede": "New folders, files and chats belong to whoever made them. Share with a person or a group, send a public link when someone outside needs to read it, and see who did what.",
+    "who": "For teams that add people over time and need to know who can see what.",
+    "inApp": "Studio › Workspace › Team",
+    "journey": {
+      "0": {
+        "title": "New things start private",
+        "ui": "Private",
+        "text": "Sources sit in three sections: Workspace, Shared and Private. A file inside a folder takes the folder's audience."
+      },
+      "1": {
+        "title": "Share with a person or a group",
+        "ui": "Can view",
+        "text": "Three levels: Can view, Can edit, Can manage. Groups let you share in one step."
+      },
+      "2": {
+        "title": "Send a public link",
+        "ui": "Copy for AI",
+        "text": "One link gives people a page and agents the same file as Markdown. Set an expiry, allow download, or turn it off."
+      },
+      "3": {
+        "title": "Bring people in",
+        "ui": "Require approval",
+        "text": "An invite link carries a role, an expiry and a use limit, and can wait for your approval."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "Clear audiences",
+        "text": "Every file and chat shows who can open it."
+      },
+      "1": {
+        "title": "Public links",
+        "text": "A page for people, Markdown for agents, off with one switch."
+      },
+      "2": {
+        "title": "An activity trail",
+        "text": "Who added, shared or moved what."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Five roles",
+        "text": "Owner, Admin, Member, Viewer and Guest."
+      },
+      "1": {
+        "title": "Answers respect access",
+        "text": "A citation to a source you can't open is hidden from you."
+      },
+      "2": {
+        "title": "Public links are not indexed",
+        "text": "Every public page is rate-limited and marked noindex. Admins can turn public links off for the workspace."
+      },
+      "3": {
+        "title": "Shared chats can't be edited",
+        "text": "Continue in a new chat makes your own private copy."
+      }
+    },
+    "limits": {
+      "0": "Only people who Can manage a file can create its public link."
+    },
+    "fromNone": "Starts with every file, folder and chat someone adds.",
+    "to": {
+      "knowledge": "Applies to every source.",
+      "chat": "Applies to every chat."
+    }
+  },
+  "models": {
+    "name": "Models and usage",
+    "tagline": "The workspace's API keys and the models people can pick, who is active, what they ask and add, the AI it takes and what it costs — and your own numbers",
+    "headline": "Your keys, your models, your limits.",
+    "lede": "Bring your own API key, name the models your team may pick, set an AI limit per person, and see what the workspace uses and what it costs.",
+    "who": "For whoever pays the model bill.",
+    "inApp": "Studio › Management › Models & usage",
+    "journey": {
+      "0": {
+        "title": "Add a key",
+        "ui": "API keys",
+        "text": "OpenAI, Anthropic, Gemini, OpenRouter, or any OpenAI-compatible endpoint. OpenRouter connects with one sign-in."
+      },
+      "1": {
+        "title": "Name the models",
+        "ui": "Models",
+        "text": "People see the name you give a model, never the provider's id. Standard and Fast are always offered."
+      },
+      "2": {
+        "title": "Set a limit per person",
+        "ui": "AI limit per person",
+        "text": "A monthly allowance for each member, so one long run can't spend the month."
+      },
+      "3": {
+        "title": "Read the usage",
+        "ui": "Overview",
+        "text": "Who is active, what they ask and add, the AI it takes, and what it costs."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "Your own endpoint",
+        "text": "Requests go to the provider you chose, on your account."
+      },
+      "1": {
+        "title": "Limits that hold",
+        "text": "A person who reaches the allowance is told so."
+      },
+      "2": {
+        "title": "Numbers you can read",
+        "text": "Usage by person, by kind and over time."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Any OpenAI-compatible endpoint",
+        "text": "Including Azure, OpenRouter, Ollama and vLLM when you self-host."
+      },
+      "1": {
+        "title": "No silent fallback",
+        "text": "If your endpoint fails, the request fails. It is not rerouted to someone else's model."
+      },
+      "2": {
+        "title": "Search and OCR are choices too",
+        "text": "Web search through Exa, Serper, Brave, Tavily or SearXNG. OCR through Azure, Docling and others."
+      }
+    },
+    "limits": {
+      "0": "Signing in with a Claude or ChatGPT subscription is not supported. Use an API key.",
+      "1": "Uploads become searchable only once an embeddings provider is configured."
+    },
+    "fromNone": "Set once for the whole workspace.",
+    "to": {
+      "selfhost": "On your own server you choose every provider."
+    }
+  },
+  "assistants": {
+    "name": "Assistants",
+    "tagline": "Let Claude, ChatGPT and Gemini search this workspace, save conversations into it and add documents to folders you can edit",
+    "headline": "Let the assistant you already use work from your workspace.",
+    "lede": "Launchstack is an MCP server. Connect Claude, ChatGPT, Gemini, Claude Code or Codex, and the assistant can search your sources, read them, save conversations back, draw diagrams and find companies like your buyers.",
+    "who": "For people who live in an assistant or a coding agent all day.",
+    "inApp": "Settings › Account › Assistants (MCP)",
+    "journey": {
+      "0": {
+        "title": "Copy the server URL",
+        "ui": "Server URL",
+        "text": "One address for the server. Paste it into the assistant; signing in asks which workspace to use."
+      },
+      "1": {
+        "title": "Add it to your assistant",
+        "ui": "Add custom connector",
+        "text": "Step-by-step for Claude, ChatGPT, Gemini Enterprise, Claude Code, Codex and Gemini CLI."
+      },
+      "2": {
+        "title": "Sign in and pick the workspace",
+        "ui": "Sign in to LaunchStack and pick this workspace.",
+        "text": "The connection acts as you, in this workspace only, and sees only what you can."
+      },
+      "3": {
+        "title": "Search, read, save back",
+        "ui": "Search, read, save conversations and add documents",
+        "text": "Tools to search, fetch and list your sources, save a conversation, add a document or upload a file, work on diagrams, and find companies like your buyers."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "Answers from your sources",
+        "text": "In the assistant you already have open."
+      },
+      "1": {
+        "title": "Conversations kept",
+        "text": "Saved into the workspace, where they become sources."
+      },
+      "2": {
+        "title": "Diagrams drawn for you",
+        "text": "An assistant can create and edit your flowcharts."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "It acts as you",
+        "text": "Each connection is one person in one workspace, with that person's access."
+      },
+      "1": {
+        "title": "Two access levels",
+        "text": "Search and read, or also save conversations and add documents."
+      },
+      "2": {
+        "title": "Keys for scripts",
+        "text": "Access keys act as you in one workspace. Revoke them any time."
+      }
+    },
+    "limits": {
+      "0": "The server must be reachable over HTTPS.",
+      "1": "Which plans allow custom connectors is set by each assistant's maker."
+    },
+    "fromNone": "Starts from the assistant you already use.",
+    "to": {
+      "knowledge": "Search, read and add to your sources.",
+      "mindmap": "List, read, create and edit diagrams."
+    }
+  },
+  "selfhost": {
+    "name": "Self-hosting",
+    "tagline": "Run your own instance on a machine that has only Docker",
+    "headline": "Run it on your own machine.",
+    "lede": "One command installs it on a Linux server with Docker. A setup wizard asks for an address, a chat key and an embeddings key, offers a few optional extras, generates every secret and starts the stack. No telemetry, and no token limits from us.",
+    "who": "For teams that want their documents on infrastructure they control.",
+    "inApp": "Your server",
+    "journey": {
+      "0": {
+        "title": "Install",
+        "ui": "curl -fsSL …/deploy/install.sh | bash",
+        "text": "Puts the launchstack command and the stack's files in ~/.launchstack."
+      },
+      "1": {
+        "title": "Answer a few questions",
+        "ui": "launchstack setup",
+        "text": "The address, a chat key and an embeddings key, then a yes or no for each optional extra. HTTPS is automatic for a domain or a public IP."
+      },
+      "2": {
+        "title": "Check it",
+        "ui": "launchstack doctor",
+        "text": "Checks the settings, then probes every running service and says what is wrong."
+      },
+      "3": {
+        "title": "Keep it running",
+        "ui": "launchstack update",
+        "text": "Update backs up first, migrates and restarts. Backup and restore are one command each."
+      }
+    },
+    "outputs": {
+      "0": {
+        "title": "Your own instance",
+        "text": "App, worker, Postgres with pgvector, object storage and the document services."
+      },
+      "1": {
+        "title": "One-file backups",
+        "text": "Database, uploaded files and settings in a single archive."
+      },
+      "2": {
+        "title": "Your data, on your terms",
+        "text": "Documents stay in your database and your storage."
+      }
+    },
+    "proof": {
+      "0": {
+        "title": "Apache 2.0",
+        "text": "Read it, change it, run it. The licence gives you room to make it yours."
+      },
+      "1": {
+        "title": "No telemetry",
+        "text": "Nothing phones home. Usage is recorded in your own database, for your own Usage screen."
+      },
+      "2": {
+        "title": "Updates back up first",
+        "text": "launchstack update takes a backup, then migrates and restarts."
+      }
+    },
+    "limits": {
+      "0": "x86-64 Linux, Docker Compose 2.24 or newer, 4 GB of RAM. ARM and Apple silicon run from source.",
+      "1": "Sign-up is open to anyone who can reach the instance; there is no invite-only switch yet."
+    },
+    "fromNone": "Starts from a machine with Docker.",
+    "to": {
+      "models": "Choose your chat, embeddings, search and OCR providers.",
+      "docs": "The deployment guide covers the settings setup leaves out."
+    }
+  }
+}

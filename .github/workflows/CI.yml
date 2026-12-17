@@ -638,6 +638,14 @@ jobs:
       - name: Build landing site
         run: pnpm --filter @launchstack/landing build
 
+      # The site's own checks: both languages carry the same messages (keys,
+      # ICU arguments, every message parses), styles use only design tokens,
+      # and the deployment guide matches this checkout's configuration.
+      - name: Landing unit tests
+        run: pnpm --filter @launchstack/landing test:unit
+        env:
+          DEPLOYMENT_SOURCE_ROOT: ${{ github.workspace }}
+
       - name: Build web app
         run: pnpm --filter @launchstack/web build
 

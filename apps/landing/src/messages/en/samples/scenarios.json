@@ -1,0 +1,339 @@
+{
+  "app": {
+    "title": "Scenarios",
+    "tabRuns": "Scenarios",
+    "tabNew": "New"
+  },
+  "caveat": "Simulated people built from your records. Use it to think with, not as a forecast.",
+  "form": {
+    "situation": "What happens if…",
+    "try": "Try",
+    "tryLabel": "Try a starter",
+    "starters": {
+      "raisePrices": "We raise prices 20% for new customers in January.",
+      "freeCompetitor": "A competitor launches a free version of our product.",
+      "chatOnly": "We move support from phone to chat only.",
+      "oldestPlan": "We announce we are shutting down our oldest plan."
+    },
+    "seats": "Who fills the seats",
+    "switches": {
+      "profile": "Company profile",
+      "files": "Search my files",
+      "prospects": "Prospects",
+      "comments": "Comments on your posts"
+    },
+    "beta": "Beta",
+    "betaNote": "Comments come from Brand, a beta app: this switch shows when Beta apps is on.",
+    "prospectsFrom": "Which prospects",
+    "prospectsAll": "Best fits from every segment",
+    "prospectsSegment": "{name} ({count, plural, one {# company} other {# companies}})",
+    "segments": {
+      "logistics": "Logistics and couriers",
+      "services": "Professional services"
+    },
+    "size": "Size",
+    "sizeHint": "people × rounds",
+    "presetsLabel": "Size presets",
+    "presets": {
+      "quick": "Quick read",
+      "standard": "Standard",
+      "deep": "Deep dive"
+    },
+    "presetAria": "{label}: {people, plural, one {# person} other {# people}}, {rounds, plural, one {# round} other {# rounds}}",
+    "estimate": "Estimate",
+    "credits": "≈ {credits, number} credits",
+    "run": "Run scenario",
+    "status": {
+      "pending": "{count, plural, one {# seat} other {# seats}}, no result yet",
+      "gathering": "Gathering sources",
+      "grounding": "Mapping the evidence",
+      "casting": "{count, plural, one {Building # person} other {Building # people}}",
+      "simulating": "Round {round, number} of {rounds, number}",
+      "reporting": "Writing the report",
+      "done": "Done"
+    }
+  },
+  "room": {
+    "label": "Your room",
+    "title": "Where everyone sits",
+    "ofTotal": "of {total, number}",
+    "supportive": "supportive",
+    "seatsWord": "{count, plural, one {seat} other {seats}}",
+    "summaryAria": "{round, plural, =0 {At the start} other {After round #}}: {supportive, number} supportive, {neutral, number} neutral, {critical, number} critical.",
+    "seatTitle": "{name}, {stance}",
+    "seatAria": "{name}, {stance} after round {round, number}",
+    "seatAtStart": "{name}, {stance} at the start",
+    "replay": "Replay",
+    "pause": "Pause",
+    "replayAria": "Replay the rounds",
+    "pauseAria": "Pause the replay",
+    "round": "Round",
+    "scrubLabel": "Show the room after a round",
+    "start": "Start",
+    "scrubOf": "{round, number} of {rounds, number}"
+  },
+  "stance": {
+    "stronglyCritical": "Strongly critical",
+    "critical": "Critical",
+    "neutral": "Neutral",
+    "supportive": "Supportive",
+    "stronglySupportive": "Strongly supportive"
+  },
+  "wallet": {
+    "yes": "Would pay",
+    "maybe": "Might pay",
+    "no": "Wouldn't pay"
+  },
+  "info": {
+    "size": "{people, plural, one {# seat} other {# seats}}, {rounds, plural, one {# round} other {# rounds}}",
+    "eachRound": "Each round, everyone reads the feed and may post, reply, share or change their mind.",
+    "split": "{grounded, number} built from your records, {invented, number} invented to fill gaps.",
+    "builtFrom": "People are built from these first, from material you can see. Seats left over go to invented people.",
+    "atStart": "At the start",
+    "afterRound": "After round {round, number}",
+    "eventAdded": "Event added",
+    "sides": {
+      "critical": "{count} critical",
+      "neutral": "{count} neutral",
+      "supportive": "{count} supportive"
+    },
+    "startNeutral": "{neutral, number} of {total, number} start out neutral.",
+    "moved": "Moved: {names}.",
+    "nobody": "Nobody moved.",
+    "more": "{count, number} more"
+  },
+  "card": {
+    "pickSeat": "Select a seat to see who sits there.",
+    "building": "{count, plural, one {Building # person from the sources…} other {Building # people from the sources…}}",
+    "close": "Close {name}",
+    "grounded": "Grounded",
+    "invented": "Invented to fill a gap",
+    "journey": "How they moved",
+    "stanceByRound": "Stance by round: {stances}",
+    "dotRound": "Round {round, number}: {stance}",
+    "dotStart": "Start: {stance}",
+    "throughout": "{stance} throughout",
+    "atStart": "{stance} at the start",
+    "move": "{from} → {to}",
+    "quote": "“{text}”"
+  },
+  "people": {
+    "prospectRole": "{title}, {company}",
+    "summary": "{count, plural, one {# person} other {# people}}: {grounded, number} built from your records, {invented, number} invented to fill gaps",
+    "grounded": "Grounded",
+    "invented": "Invented",
+    "more": "and {count, number} more in the room"
+  },
+  "titles": {
+    "ops": "Ops lead",
+    "finance": "Finance lead",
+    "it": "IT admin",
+    "support": "Support lead",
+    "buyer": "Buyer",
+    "founder": "Founder"
+  },
+  "roles": {
+    "opsLogistics": "Operations lead, logistics firm",
+    "financeClinics": "Finance manager, clinic group",
+    "founderStudio": "Founder, two-person studio",
+    "officeRetailer": "Office manager, family retailer",
+    "itSchools": "IT admin, school district",
+    "headOfSupport": "Head of support, 200 seats",
+    "accountAgency": "Account lead, 12-person agency",
+    "buyerContractor": "Buyer, building contractor",
+    "programmeNonprofit": "Programme lead, small nonprofit",
+    "partnerAccounting": "Partner, accounting practice",
+    "practiceDental": "Practice manager, dental clinic",
+    "ownerRoaster": "Owner, three-site coffee roaster",
+    "teamLeadOldPlan": "Team lead, on the oldest plan",
+    "bookkeeper": "Bookkeeper, freelance"
+  },
+  "record": {
+    "file": "{file} · {unit, select, interview {interview {n, number}} page {page {n, number}} other {response {n, number}}}",
+    "prospect": "Prospect: {name}",
+    "comment": "Comment on your post",
+    "profile": "Company profile: {subject, select, customers {Customers} other {Pricing}}"
+  },
+  "tabs": {
+    "label": "Views of this run",
+    "report": "Report",
+    "feed": "Feed",
+    "people": "People",
+    "ask": "Ask",
+    "sources": "Sources"
+  },
+  "share": "Share with workspace",
+  "waiting": {
+    "report": "The report is written after the last round.",
+    "feed": "Nothing posted yet. The opening post appears once the people are built.",
+    "people": "People are built once the sources are gathered.",
+    "ask": "People can answer once the first round has finished.",
+    "sources": "People are built from these first, from material you can see. Seats left over go to invented people.",
+    "gathering": "Gathering sources…"
+  },
+  "report": {
+    "turningPoints": "Turning points",
+    "round": "Round {round, number}",
+    "hardened": "{text} {count, number} hardened.",
+    "softened": "Event added: {event} {count, number} softened.",
+    "whoMoved": "Who moved most",
+    "moverLine": "{from} to {to}, {count, plural, one {# move} other {# moves}}",
+    "whatMoved": "What moved them",
+    "quoteBy": "{who}, round {round, number}",
+    "open": "Open {name}"
+  },
+  "feed": {
+    "tags": {
+      "situation": "The situation",
+      "event": "Event added during the run"
+    },
+    "opening": "the narrator, opening",
+    "whatHappensIf": "What happens if: {text}",
+    "round": "Round {round, number}",
+    "meta": "{likes, plural, one {# like} other {# likes}}, {comments, plural, one {# comment} other {# comments}}"
+  },
+  "ask": {
+    "label": "Your question",
+    "placeholder": "Why did the critics soften after round 4?",
+    "ask": "Ask",
+    "note": "In the app, this asks the analyst, who has read the whole run and answers about all of it.",
+    "analyst": "The analyst",
+    "question": "Why did the critics soften after round {round, number}?"
+  },
+  "sources": {
+    "builtFrom": "Built from {used}",
+    "used": {
+      "search": "a search of your files",
+      "prospects": "prospects",
+      "comments": "comments on your posts",
+      "profile": "the company profile",
+      "nothing": "nothing: every person was invented"
+    },
+    "groups": {
+      "prospects": "Prospects",
+      "comments": "Comments on your posts",
+      "profile": "Company profile"
+    },
+    "peopleBuilt": "{count, plural, one {# person built from it} other {# people built from it}}"
+  },
+  "list": {
+    "separator": ", ",
+    "last": "{rest} and {last}"
+  },
+  "packs": {
+    "raisePrices": {
+      "hard": "Early replies priced it for a ten-seat team.",
+      "event": "Current customers keep today's price for a year.",
+      "answer": "Most critics were reacting to a rise they assumed would reach them. The event added after round {turn} said current customers keep today's price for a year, and {up} of the {crit} critics moved one step in round {next}. The {left} still critical would pay the new price from day one, or doubt the promise holds at renewal.",
+      "crit": {
+        "0": "Twenty percent with no new features is a hard sell to my boss.",
+        "1": "We chose Acme because it was the affordable one. This changes the maths.",
+        "2": "If new customers pay more today, I assume I pay more at renewal.",
+        "3": "I'd need a reason beyond “costs went up” before I recommend it."
+      },
+      "soft": {
+        "0": "If current customers keep their price, I can plan for it.",
+        "1": "A year at the old rate gives me time to budget.",
+        "2": "The promise to current customers changed my mind. Put it in writing.",
+        "3": "Fine for new customers, as long as our renewal stays where it is."
+      },
+      "mid": {
+        "0": "It doesn't touch us this year. I'm watching how renewals are handled.",
+        "1": "I can see both sides. The notice period matters more than the number."
+      },
+      "pro": {
+        "0": "Still cheaper than the two tools it replaced for us.",
+        "1": "I'd rather they charge more and keep support answering in a day.",
+        "2": "Price was never why we bought it."
+      }
+    },
+    "freeCompetitor": {
+      "hard": "The free plan's feature list was passed around.",
+      "event": "The free version stops at three seats, with no export.",
+      "answer": "The first rounds compared price only, and free wins that. The event added after round {turn} gave the free plan's limits, three seats and no export, and {up} of the {crit} critics moved one step in round {next}. The {left} still critical run small teams that fit inside those limits.",
+      "crit": {
+        "0": "Free is hard to argue with when the budget is under review.",
+        "1": "I'll be asked why we pay for something that now costs nothing.",
+        "2": "Unless Acme answers this, we trial the free one next quarter."
+      },
+      "soft": {
+        "0": "Three seats and no export. That isn't what we use.",
+        "1": "Moving two years of data costs more than the subscription.",
+        "2": "Free until it isn't. I've been through that migration before."
+      },
+      "mid": {
+        "0": "I'll look at it, but I'm not moving a team mid-year."
+      },
+      "pro": {
+        "0": "We pay for the support, not the software.",
+        "1": "Free tools get shut down. I want a vendor that charges."
+      }
+    },
+    "chatOnly": {
+      "hard": "Two people recalled an outage spent in a queue.",
+      "event": "Outages get a call-back within the hour.",
+      "answer": "Critics were picturing an outage with nobody to call. The event added after round {turn} promised a call-back within the hour for outages, and {up} of the {crit} critics moved one step in round {next}. The {left} still critical have teams that won't use chat at all.",
+      "crit": {
+        "0": "When payroll is down I want a person on the phone, not a queue.",
+        "1": "Chat is fine for questions. It is not fine for emergencies.",
+        "2": "Half my team won't type a problem out. They'll just stop asking."
+      },
+      "soft": {
+        "0": "A call-back within the hour covers what I phone for.",
+        "1": "If chat answers in minutes, I won't miss the hold music.",
+        "2": "Keep a line for outages and I have no complaint."
+      },
+      "mid": {
+        "0": "I've phoned twice in three years. I doubt I'd notice."
+      },
+      "pro": {
+        "0": "Chat keeps a written record. That's better for us.",
+        "1": "I never call anyone. This is how I'd reach them anyway."
+      }
+    },
+    "oldestPlan": {
+      "hard": "Long-time customers read it as being pushed out.",
+      "event": "Old-plan customers get a year at the old price.",
+      "answer": "People on the oldest plan read the notice as a price rise in disguise. The event added after round {turn} gave them a year at the old price, and {up} of the {crit} critics moved one step in round {next}. The {left} still critical have to re-approve the vendor whatever the price.",
+      "crit": {
+        "0": "We've been on that plan since the start. This feels like being pushed out.",
+        "1": "Every “simpler pricing” email I get ends with a bigger bill.",
+        "2": "I'd have to re-approve the vendor. That alone takes a quarter."
+      },
+      "soft": {
+        "0": "A year at the old price on the new plan is a fair landing.",
+        "1": "I mostly needed a date and a number. Now I have both.",
+        "2": "If the move is done for us and nothing breaks, fine."
+      },
+      "mid": {
+        "0": "We left that plan years ago. I'm reading along."
+      },
+      "pro": {
+        "0": "Fewer plans means fewer surprises. Good.",
+        "1": "The old plan was missing half of what we use anyway."
+      }
+    },
+    "custom": {
+      "hard": "The first replies asked what it would cost them.",
+      "event": "Current customers are told what stays the same.",
+      "answer": "The first rounds were about what it would cost each person. The event added after round {turn} spelled out what stays the same for current customers, and {up} of the {crit} critics moved one step in round {next}. The {left} still critical want it in writing.",
+      "crit": {
+        "0": "I need to know what this costs my team before I back it.",
+        "1": "It reads like a decision already made. Nobody asked us.",
+        "2": "I'd want it in writing before I plan around it."
+      },
+      "soft": {
+        "0": "Once I saw what stays the same for us, I calmed down.",
+        "1": "A date and a number I can take to my boss. That was all.",
+        "2": "Not thrilled, but I can work with it."
+      },
+      "mid": {
+        "0": "It doesn't change much for us either way."
+      },
+      "pro": {
+        "0": "Makes sense to me. I'd have done it sooner.",
+        "1": "If it keeps the product healthy, I'm for it."
+      }
+    }
+  }
+}

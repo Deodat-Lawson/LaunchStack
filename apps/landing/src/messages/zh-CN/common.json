@@ -1,0 +1,123 @@
+{
+  "brand": {
+    "line": "懂你创业公司的 AI 工作区",
+    "home": "Launchstack 首页"
+  },
+  "skipToContent": "跳到正文",
+  "nav": {
+    "label": "主导航",
+    "product": "产品",
+    "signIn": "登录",
+    "startFree": "免费开始",
+    "openMenu": "打开菜单",
+    "closeMenu": "关闭菜单",
+    "menu": "产品菜单",
+    "notSure": "不确定该用哪个应用？",
+    "startFromJob": "从要做的事开始",
+    "backHome": "返回首页",
+    "breadcrumb": "页面路径"
+  },
+  "search": {
+    "button": "搜索",
+    "open": "搜索本站",
+    "title": "快速跳转",
+    "placeholder": "搜索应用、任务和部署指南",
+    "inputLabel": "搜索页面、应用、任务和指南章节",
+    "results": "结果",
+    "empty": "没有与“{query}”匹配的内容。",
+    "toMove": "移动",
+    "toOpen": "打开",
+    "loading": "加载中…",
+    "failed": "搜索无法加载。请检查网络连接后重试。",
+    "close": "关闭搜索",
+    "escKey": "Esc",
+    "groups": {
+      "site": "网站",
+      "apps": "应用",
+      "platform": "平台",
+      "jobs": "任务",
+      "guide": "部署指南",
+      "actions": "操作"
+    }
+  },
+  "theme": {
+    "toggle": "切换主题",
+    "light": "浅色",
+    "dark": "深色"
+  },
+  "language": {
+    "switch": "以英文阅读本页",
+    "short": "English",
+    "names": {
+      "en": "English",
+      "zhCN": "简体中文"
+    }
+  },
+  "beta": "测试版",
+  "newTab": "（在新标签页中打开）",
+  "sample": {
+    "data": "示例数据",
+    "loading": "正在加载示例…",
+    "failed": "这个示例无法加载。"
+  },
+  "journey": {
+    "play": "播放整个流程",
+    "stop": "停止",
+    "previous": "上一步",
+    "next": "下一步",
+    "position": "第 {n} 步，共 {total} 步 · {title}",
+    "inTheApp": "在应用中",
+    "inTerminal": "在终端中",
+    "inAssistant": "在你的助手中",
+    "runsOn": "运行于"
+  },
+  "stops": {
+    "allJobs": "全部任务",
+    "line": "这项任务的各站",
+    "position": "第 {n} 站，共 {total} 站",
+    "inTheApp": "在应用中",
+    "changeHere": "在这里换乘",
+    "next": "下一站",
+    "finish": "完成",
+    "previous": "上一站",
+    "endOfLine": "终点站",
+    "whatYouHave": "你得到的成果",
+    "walkAway": "你最终得到的是这些。",
+    "doItYourself": "用你自己的文件试试",
+    "anotherJob": "其他任务",
+    "backOneStop": "返回上一站"
+  },
+  "footer": {
+    "tagline": "懂你创业公司的 AI 工作区。基于 {license} 许可证免费开源。",
+    "site": "网站",
+    "github": "GitHub",
+    "copyright": "© {year} Launchstack",
+    "jump": "快速跳转"
+  },
+  "pages": {
+    "home": "首页",
+    "jobs": "任务",
+    "pricing": "价格",
+    "docs": "文档",
+    "whatsNew": "更新动态",
+    "contact": "联系我们",
+    "privacy": "隐私政策",
+    "terms": "服务条款",
+    "notFound": "找不到页面"
+  },
+  "meta": {
+    "title": "Launchstack — 懂你创业公司的 AI 工作区",
+    "description": "导入文档、笔记、录音和代码，得到注明确切出处的回答。免费开源：可以免费创建托管工作区，也可以自行部署。",
+    "jobs": "选一项要做的事，跟着它一站一站走过完成这件事的各个应用。",
+    "pricing": "托管工作区免费，现已可用。你也可以用自己的密钥自行部署这套开源系统。全托管云服务正在规划中。",
+    "docsTitle": "部署指南 — 自托管 Launchstack",
+    "docsDescription": "部署当前版本的 Launchstack 应用和 Worker，配置 Docker、对话模型、嵌入模型、存储、文档服务和工作区连接。指南正文为英文。",
+    "docsSection": "{title} — 部署指南",
+    "guideSection": "{title}：Launchstack 自托管部署指南中的一章。指南正文为英文。",
+    "whatsNew": "Launchstack 最近的更新，摘自代码仓库的更新日志。",
+    "contact": "写信给 Launchstack 团队：提问、反馈实例遇到的问题，或指出本站写错的地方。",
+    "privacy": "Launchstack 收集哪些信息、如何使用、由谁处理、如何处理 Google 用户数据，以及如何删除你的数据。具有约束力的是英文版本。",
+    "terms": "使用 Launchstack 托管服务的条款：你的账户、你的内容、可接受的使用方式、AI 输出以及我们的责任。具有约束力的是英文版本。",
+    "notFound": "找不到这个页面。"
+  }
+}

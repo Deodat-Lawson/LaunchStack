@@ -13,7 +13,7 @@ services:
     environment:
       TRANSCRIPTION_API_KEY: ${TRANSCRIPTION_SERVICE_API_KEY:-pdr_local_sidecar_key}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     healthcheck:
       # python:3.12-slim images ship no curl; use the same urllib probe as the
       # main compose file.
@@ -30,7 +30,7 @@ services:
     environment:
       ADEU_SERVICE_API_KEY: ${ADEU_SERVICE_API_KEY:-pdr_local_adeu_key}
     ports:
-      - "8003:8000"
+      - "127.0.0.1:8003:8000"
     healthcheck:
       # python:3.12-slim images ship no curl; use the same urllib probe as the
       # main compose file.
